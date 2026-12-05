@@ -1926,6 +1926,24 @@ print(False)
 print(0)
 '''
 
+# 第 117 轮：标记（html 转义 + XML 元素树）与文本模板。
+CASES['117_标记与模板'] = r'''
+import html
+import xml.etree.ElementTree as ET
+import string
+print(html.escape("<a> & 'b'"))
+print(html.unescape("&lt;a&gt; &amp;"))
+print(html.unescape("&#x27;") == chr(39))
+root = ET.fromstring("<根><项 名='甲'>一</项><项 名='乙'>二</项></根>")
+print(root.tag)
+print(len(root))
+print(root.find("项").text)
+print(root.findall("项")[1].get("名"))
+print(root[0].get("名"))
+print(string.Template("你好 $name，剩余 $left 个").substitute({"name": "甲", "left": 2}))
+print(string.Template("价钱 $$5 和 ${thing}").substitute({"thing": "苹果"}))
+'''
+
 for name, code in CASES.items():
     src = os.path.join(tmp, name + '.py')
     io.open(src, 'w', encoding='utf-8', newline='').write(code)

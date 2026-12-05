@@ -3170,7 +3170,7 @@ fn build_unittest() -> Value {
 
 /// 把全部内建模块注册进 `Vm`。由 `Vm::new` 调用。
 pub fn install(vm: &mut Vm) -> Result<(), RuntimeError> {
-    let modules: [(&str, fn() -> Value); 51] = [
+    let modules: [(&str, fn() -> Value); 53] = [
         ("数学", build_math),
         ("时间", build_time),
         ("随机", build_random),
@@ -3222,6 +3222,8 @@ pub fn install(vm: &mut Vm) -> Result<(), RuntimeError> {
         ("密钥", build_secrets),
         ("网络服务", build_http_server),
         ("性能分析", build_profile),
+        ("标记", build_markup),
+        ("文本模板", build_template),
     ];
     for (name, build) in modules {
         let m = build();
@@ -3261,7 +3263,7 @@ pub fn is_builtin_module(name: &str) -> bool {
             | "线程"
             | "网络套接字"
             | "子进程" | "枚举" | "数据类" | "网络请求" | "调度" | "选择器" | "反汇编" | "输入输出" | "唯一标识" | "密钥" | "虚拟环境"
-                | "网络服务" | "性能分析"
+                | "网络服务" | "性能分析" | "标记" | "文本模板"
             | "数据交换"
             | "日期"
             | "迭代工具"
@@ -6620,3 +6622,4 @@ include!("反汇编模块.rs");
 include!("虚拟环境.rs");
 include!("网络服务模块.rs");
 include!("性能分析模块.rs");
+include!("标记模块.rs");
