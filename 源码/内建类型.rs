@@ -215,7 +215,7 @@ impl 内建类型表 {
             ("转为整数", "to_int", str_to_int),
             ("转为浮点数", "to_float", str_to_float),
         ]);
-        let str_type = make("文本", Some(object_type.clone()), d, 类型种类::Str)?;
+        let str_type = make("文本", Some(object_type.clone()), d, 类型种类::文本)?;
 
         // —— 列表 ——
         let mut d: HashMap<String, 值> = HashMap::new();
@@ -232,7 +232,7 @@ impl 内建类型表 {
             ("反转", "reverse", list_reverse),
             ("复制", "copy", list_copy),
         ]);
-        let list_type = make("列表", Some(object_type.clone()), d, 类型种类::List)?;
+        let list_type = make("列表", Some(object_type.clone()), d, 类型种类::列表)?;
 
         // —— 字典 ——
         let mut d: HashMap<String, 值> = HashMap::new();
@@ -249,7 +249,7 @@ impl 内建类型表 {
             ("复制", "copy", dict_copy),
             ("从键创建", "fromkeys", dict_fromkeys),
         ]);
-        let dict_type = make("字典", Some(object_type.clone()), d, 类型种类::Dict)?;
+        let dict_type = make("字典", Some(object_type.clone()), d, 类型种类::字典)?;
         let dict_keys_type = make("字典键视图", Some(object_type.clone()), HashMap::new(), 类型种类::Object)?;
         let dict_values_type = make("字典值视图", Some(object_type.clone()), HashMap::new(), 类型种类::Object)?;
         let dict_items_type = make("字典项视图", Some(object_type.clone()), HashMap::new(), 类型种类::Object)?;
@@ -275,7 +275,7 @@ impl 内建类型表 {
             ("对称差集", "symmetric_difference", set_symmetric_difference),
             ("复制", "copy", set_copy),
         ]);
-        let set_type = make("集合", Some(object_type.clone()), d, 类型种类::Set)?;
+        let set_type = make("集合", Some(object_type.clone()), d, 类型种类::集合)?;
 
         // —— 冻结集合 ——
         let mut d: HashMap<String, 值> = HashMap::new();
@@ -297,7 +297,7 @@ impl 内建类型表 {
             ("计数", "count", tuple_count),
             ("索引", "index", tuple_index),
         ]);
-        let tuple_type = make("元组", Some(object_type.clone()), d, 类型种类::Tuple)?;
+        let tuple_type = make("元组", Some(object_type.clone()), d, 类型种类::元组)?;
 
         // —— 字节串 ——
         let mut d: HashMap<String, 值> = HashMap::new();
@@ -378,7 +378,7 @@ impl 内建类型表 {
             ("转字节", "to_bytes", int_to_bytes),
             ("从字节", "from_bytes", int_from_bytes),
         ]);
-        let int_type = make("整数", Some(object_type.clone()), d, 类型种类::Int)?;
+        let int_type = make("整数", Some(object_type.clone()), d, 类型种类::整数)?;
 
         // —— 浮点数 ——
         let mut d: HashMap<String, 值> = HashMap::new();
@@ -390,7 +390,7 @@ impl 内建类型表 {
             ("十六进制", "hex", float_hex),
             ("整数比", "as_integer_ratio", float_integer_ratio),
         ]);
-        let float_type = make("浮点数", Some(object_type.clone()), d, 类型种类::Float)?;
+        let float_type = make("浮点数", Some(object_type.clone()), d, 类型种类::浮点)?;
 
         // —— 复数 ——
         let mut d: HashMap<String, 值> = HashMap::new();
@@ -432,7 +432,7 @@ impl 内建类型表 {
 
         // —— 其余无方法的类型 ——
         let none_type = make("空类型", Some(object_type.clone()), HashMap::new(), 类型种类::NoneType)?;
-        let bool_type = make("布尔值", Some(object_type.clone()), HashMap::new(), 类型种类::Bool)?;
+        let bool_type = make("布尔值", Some(object_type.clone()), HashMap::new(), 类型种类::布尔)?;
         let range_type = make("整数范围", Some(object_type.clone()), HashMap::new(), 类型种类::Object)?;
         let type_type = make("类型", Some(object_type.clone()), HashMap::new(), 类型种类::Type)?;
         let function_type = make("函数", Some(object_type.clone()), HashMap::new(), 类型种类::函数对象)?;

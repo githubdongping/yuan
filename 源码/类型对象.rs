@@ -23,15 +23,15 @@ use crate::值模块::值;
 pub enum 类型种类 {
     Object,
     NoneType,
-    Bool,
-    Int,
-    Float,
-    Str,
+    布尔,
+    整数,
+    浮点,
+    文本,
     Bytes,
-    List,
-    Tuple,
-    Dict,
-    Set,
+    列表,
+    元组,
+    字典,
+    集合,
     Type,
     函数对象,
     Builtin,
@@ -44,12 +44,12 @@ impl 类型种类 {
     /// 该类型对应的内建数据承载方式。
     pub fn payload_kind(self) -> Option<载荷种类> {
         match self {
-            类型种类::Str => Some(载荷种类::Str),
+            类型种类::文本 => Some(载荷种类::文本),
             类型种类::Bytes => Some(载荷种类::Bytes),
-            类型种类::List => Some(载荷种类::List),
-            类型种类::Tuple => Some(载荷种类::Tuple),
-            类型种类::Dict => Some(载荷种类::Dict),
-            类型种类::Set => Some(载荷种类::Set),
+            类型种类::列表 => Some(载荷种类::列表),
+            类型种类::元组 => Some(载荷种类::元组),
+            类型种类::字典 => Some(载荷种类::字典),
+            类型种类::集合 => Some(载荷种类::集合),
             _ => None,
         }
     }
@@ -58,12 +58,12 @@ impl 类型种类 {
 /// 内建类型的存储种类。
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum 载荷种类 {
-    Str,
+    文本,
     Bytes,
-    List,
-    Tuple,
-    Dict,
-    Set,
+    列表,
+    元组,
+    字典,
+    集合,
 }
 
 macro_rules! 定义槽位 {

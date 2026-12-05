@@ -125,7 +125,7 @@ enum 下标形式 {
     /// 普通下标 `a[b]`。
     Index(语法树::表达式),
     /// 切片 `a[b:c]`、`a[b:]`、`a[:c]`、`a[::2]`。
-    Slice(Option<语法树::表达式>, Option<语法树::表达式>, Option<语法树::表达式>),
+    切片(Option<语法树::表达式>, Option<语法树::表达式>, Option<语法树::表达式>),
 }
 
 // ---------------------------------------------------------------------------
@@ -206,7 +206,7 @@ impl 解析器对象 {
 
     /// 当前记号是否是指定名字（用于 `不是` / `不在` 这类非关键字写法）。
     fn at_name(&self, name: &str) -> bool {
-        matches!(&self.peek().种类, 记号种类::Name(n) if n == name)
+        matches!(&self.peek().种类, 记号种类::名字(n) if n == name)
     }
 
     /// 消费指定运算符，成功返回 `true`。
@@ -308,13 +308,13 @@ impl 解析器对象 {
     /// 描述当前记号，用于错误信息。
     fn describe(&self) -> String {
         match &self.peek().种类 {
-            记号种类::Name(n) => n.clone(),
+            记号种类::名字(n) => n.clone(),
             记号种类::关键字实参(k) => k.chinese().to_string(),
             记号种类::操作(o) => o.clone(),
-            记号种类::Int(v) => v.to_string(),
-            记号种类::Float(v) => v.to_string(),
-            记号种类::Str(_) => "字符串".to_string(),
-            记号种类::FStr(_) => "f-string".to_string(),
+            记号种类::整数(v) => v.to_string(),
+            记号种类::浮点(v) => v.to_string(),
+            记号种类::文本(_) => "字符串".to_string(),
+            记号种类::格式文本(_) => "f-string".to_string(),
             记号种类::Newline => "换行".to_string(),
             记号种类::Indent => "缩进".to_string(),
             记号种类::Dedent => "反缩进".to_string(),
@@ -325,7 +325,7 @@ impl 解析器对象 {
     /// 读一个标识符。
     fn 解析_标识符(&mut self) -> Result<String, 编译错误> {
         match self.peek().种类.clone() {
-            记号种类::Name(n) => {
+            记号种类::名字(n) => {
                 self.bump();
                 Ok(n)
             }
@@ -376,7 +376,7 @@ impl 解析器对象 {
             记号种类::操作(o) => o == "@",
             记号种类::关键字实参(k) => matches!(
                 k,
-                关键字种类::If | 关键字种类::While | 关键字种类::For | 关键字种类::Def | 关键字种类::Class | 关键字种类::Try | 关键字种类::With | 关键字种类::Match | 关键字种类::Async
+                关键字种类::如果 | 关键字种类::当 | 关键字种类::循环 | 关键字种类::Def | 关键字种类::类 | 关键字种类::尝试 | 关键字种类::使用 | 关键字种类::匹配 | 关键字种类::Async
             ),
             _ => false,
         }
@@ -453,14 +453,14 @@ impl 解析器对象 {
         let pos = self.peek_pos();
         match self.peek().种类.clone() {
             记号种类::关键字实参(kw) => match kw {
-                关键字种类::Return => {
+                关键字种类::返回 => {
                     self.bump();
                     let value = if self.at_expr_start() {
                         Some(self.解析_表达式列表()?)
                     } else {
                         None
                     };
-                    Ok(stmt(语法树::语句::Return(value), pos))
+                    Ok(stmt(语法树::语句::返回(value), pos))
                 }
                 关键字种类::Del => {
                     self.bump();
@@ -471,21 +471,21 @@ impl 解析器对象 {
                             break;
                         }
                     }
-                    Ok(stmt(语法树::语句::Delete(targets), pos))
+                    Ok(stmt(语法树::语句::删除(targets), pos))
                 }
-                关键字种类::Pass => {
+                关键字种类::空语句 => {
                     self.bump();
-                    Ok(stmt(语法树::语句::Pass, pos))
+                    Ok(stmt(语法树::语句::空语句, pos))
                 }
-                关键字种类::Break => {
+                关键字种类::跳出 => {
                     self.bump();
-                    Ok(stmt(语法树::语句::Break, pos))
+                    Ok(stmt(语法树::语句::跳出, pos))
                 }
-                关键字种类::Continue => {
+                关键字种类::继续 => {
                     self.bump();
-                    Ok(stmt(语法树::语句::Continue, pos))
+                    Ok(stmt(语法树::语句::继续, pos))
                 }
-                关键字种类::Raise => {
+                关键字种类::抛出 => {
                     self.bump();
                     let exc = if self.at_expr_start() {
                         Some(self.解析_表达式()?)
@@ -497,9 +497,9 @@ impl 解析器对象 {
                     } else {
                         None
                     };
-                    Ok(stmt(语法树::语句::Raise { exc, cause }, pos))
+                    Ok(stmt(语法树::语句::抛出 { exc, cause }, pos))
                 }
-                关键字种类::Assert => {
+                关键字种类::断言 => {
                     self.bump();
                     let test = self.解析_表达式()?;
                     let msg = if self.eat_op(",") {
@@ -507,13 +507,13 @@ impl 解析器对象 {
                     } else {
                         None
                     };
-                    Ok(stmt(语法树::语句::Assert { test, msg }, pos))
+                    Ok(stmt(语法树::语句::断言 { test, msg }, pos))
                 }
                 关键字种类::Case => Err(self.err("语法错误：'为' 分句只能出现在 '匹配' 语句中")),
-                关键字种类::Import => self.解析_导入语句(),
+                关键字种类::导入 => self.解析_导入语句(),
                 关键字种类::From => self.解析_从导入(),
-                关键字种类::Global => self.解析_全局声明(),
-                关键字种类::Nonlocal => self.解析_非局部声明(),
+                关键字种类::全局 => self.解析_全局声明(),
+                关键字种类::非局部 => self.解析_非局部声明(),
                 关键字种类::Else | 关键字种类::Elif | 关键字种类::Except | 关键字种类::Finally => Err(self.err(format!(
                     "语法错误：'{}' 没有匹配的语句头",
                     kw.chinese()
@@ -542,7 +542,7 @@ impl 解析器对象 {
                 None
             };
             return Ok(stmt(
-                语法树::语句::AnnAssign {
+                语法树::语句::注解赋值 {
                     目标: first,
                     annotation,
                     value,
@@ -568,7 +568,7 @@ impl 解析器对象 {
             for t in &targets {
                 self.check_assignable(t)?;
             }
-            return Ok(stmt(语法树::语句::Assign { targets, value }, pos));
+            return Ok(stmt(语法树::语句::赋值 { targets, value }, pos));
         }
 
         // 增强赋值 `x += 1`
@@ -576,7 +576,7 @@ impl 解析器对象 {
             self.bump();
             let value = self.解析_表达式列表()?;
             return Ok(stmt(
-                语法树::语句::AugAssign {
+                语法树::语句::增强赋值 {
                     目标: first,
                     op,
                     value,
@@ -615,13 +615,13 @@ impl 解析器对象 {
     /// 检查目标是否可以赋值。
     fn check_assignable(&self, target: &语法树::表达式) -> Result<(), 编译错误> {
         let ok = match target {
-            语法树::表达式::Name(_)
-            | 语法树::表达式::Attribute { .. }
+            语法树::表达式::名字(_)
+            | 语法树::表达式::属性 { .. }
             | 语法树::表达式::下标形式 { .. } => true,
-            语法树::表达式::Tuple(items) | 语法树::表达式::List(items) => {
-                items.iter().all(|e| matches!(e, 语法树::表达式::Name(_) | 语法树::表达式::Starred(_)))
+            语法树::表达式::元组(items) | 语法树::表达式::列表(items) => {
+                items.iter().all(|e| matches!(e, 语法树::表达式::名字(_) | 语法树::表达式::星号(_)))
             }
-            语法树::表达式::Starred(_) => true,
+            语法树::表达式::星号(_) => true,
             _ => false,
         };
         if ok {
@@ -646,21 +646,21 @@ impl 解析器对象 {
             }
             match self.peek().种类.clone() {
                 记号种类::关键字实参(关键字种类::Def) => return self.解析_函数定义(decorators, Some(pos), false),
-                记号种类::关键字实参(关键字种类::Class) => return self.解析_类定义(decorators, Some(pos)),
+                记号种类::关键字实参(关键字种类::类) => return self.解析_类定义(decorators, Some(pos)),
                 _ => {
                     return Err(self.err("语法错误：装饰器之后必须跟 '定义' 或 '类'"));
                 }
             }
         }
         match self.peek().种类.clone() {
-            记号种类::关键字实参(关键字种类::If) => self.解析_如果语句(),
-            记号种类::关键字实参(关键字种类::While) => self.解析_当语句(),
-            记号种类::关键字实参(关键字种类::For) => self.解析_循环语句(false),
+            记号种类::关键字实参(关键字种类::如果) => self.解析_如果语句(),
+            记号种类::关键字实参(关键字种类::当) => self.解析_当语句(),
+            记号种类::关键字实参(关键字种类::循环) => self.解析_循环语句(false),
             记号种类::关键字实参(关键字种类::Def) => self.解析_函数定义(Vec::new(), None, false),
-            记号种类::关键字实参(关键字种类::Class) => self.解析_类定义(Vec::new(), None),
-            记号种类::关键字实参(关键字种类::Try) => self.解析_尝试语句(),
-            记号种类::关键字实参(关键字种类::With) => self.解析_使用语句(false),
-            记号种类::关键字实参(关键字种类::Match) => self.解析_匹配语句(),
+            记号种类::关键字实参(关键字种类::类) => self.解析_类定义(Vec::new(), None),
+            记号种类::关键字实参(关键字种类::尝试) => self.解析_尝试语句(),
+            记号种类::关键字实参(关键字种类::使用) => self.解析_使用语句(false),
+            记号种类::关键字实参(关键字种类::匹配) => self.解析_匹配语句(),
             记号种类::关键字实参(关键字种类::Async) => self.解析_异步语句(),
             _ => Err(self.err("语法错误：此处不是复合语句")),
         }
@@ -676,7 +676,7 @@ impl 解析器对象 {
         let test = self.解析_表达式()?;
         let body = self.解析_块()?;
         let orelse = self.解析_或如否则()?;
-        Ok(stmt(语法树::语句::If { test, body, orelse }, pos))
+        Ok(stmt(语法树::语句::如果 { test, body, orelse }, pos))
     }
 
     /// `或如` / `否则` 分支。
@@ -687,7 +687,7 @@ impl 解析器对象 {
             let test = self.解析_表达式()?;
             let body = self.解析_块()?;
             let orelse = self.解析_或如否则()?;
-            Ok(vec![stmt(语法树::语句::If { test, body, orelse }, pos)])
+            Ok(vec![stmt(语法树::语句::如果 { test, body, orelse }, pos)])
         } else if self.eat_kw(关键字种类::Else) {
             self.解析_块()
         } else {
@@ -706,7 +706,7 @@ impl 解析器对象 {
         } else {
             Vec::new()
         };
-        Ok(stmt(语法树::语句::While { test, body, orelse }, pos))
+        Ok(stmt(语法树::语句::当 { test, body, orelse }, pos))
     }
 
     /// `循环`（for）
@@ -723,7 +723,7 @@ impl 解析器对象 {
             Vec::new()
         };
         Ok(stmt(
-            语法树::语句::For {
+            语法树::语句::循环 {
                 目标: target,
                 iter,
                 body,
@@ -868,7 +868,7 @@ impl 解析器对象 {
                     break;
                 }
                 // 形如 `元类=类型` 的关键字实参
-                if let 记号种类::Name(n) = self.peek().种类.clone() {
+                if let 记号种类::名字(n) = self.peek().种类.clone() {
                     if matches!(&self.peek_at(1).种类, 记号种类::操作(o) if o == "=") {
                         self.bump();
                         self.bump();
@@ -940,7 +940,7 @@ impl 解析器对象 {
             Vec::new()
         };
         Ok(stmt(
-            语法树::语句::Try {
+            语法树::语句::尝试 {
                 body,
                 handlers,
                 orelse,
@@ -972,7 +972,7 @@ impl 解析器对象 {
             }
         }
         let body = self.解析_块()?;
-        Ok(stmt(语法树::语句::With { items, body, is_async }, pos))
+        Ok(stmt(语法树::语句::使用 { items, body, is_async }, pos))
     }
 
     /// `异步`：`异步 定义` / `异步 循环` / `异步 使用`
@@ -984,10 +984,10 @@ impl 解析器对象 {
         // 本实现里 `等待` 是把子协程一路驱动到结束，没有真正的调度器，
         // 所以「异步迭代 / 异步上下文」与普通迭代 / 普通上下文行为一致，
         // 这里直接按普通语句解析，而不是报错。
-        if self.at_kw(关键字种类::For) {
+        if self.at_kw(关键字种类::循环) {
             return self.解析_循环语句(true);
         }
-        if self.at_kw(关键字种类::With) {
+        if self.at_kw(关键字种类::使用) {
             return self.解析_使用语句(true);
         }
         Err(self.err("语法错误：'异步' 之后只能是 '定义' / '循环' / '使用'"))
@@ -1008,7 +1008,7 @@ impl 解析器对象 {
         while !self.at_dedent() && !self.at_end() {
             self.expect_kw(关键字种类::Case)?;
             let pattern = self.解析_模式()?;
-            let guard = if self.eat_kw(关键字种类::If) {
+            let guard = if self.eat_kw(关键字种类::如果) {
                 Some(self.解析_表达式()?)
             } else {
                 None
@@ -1025,7 +1025,7 @@ impl 解析器对象 {
         } else {
             return Err(self.err("语法错误：'匹配' 语句缺少反缩进"));
         }
-        Ok(stmt(语法树::语句::Match { subject, cases }, pos))
+        Ok(stmt(语法树::语句::匹配 { subject, cases }, pos))
     }
 
     // -- 导入与作用域 ----------------------------------------------------
@@ -1052,7 +1052,7 @@ impl 解析器对象 {
                 break;
             }
         }
-        Ok(stmt(语法树::语句::Import { names }, pos))
+        Ok(stmt(语法树::语句::导入 { names }, pos))
     }
 
     /// `从 ... 导入 ...`
@@ -1065,7 +1065,7 @@ impl 解析器对象 {
             level += 1;
         }
         let mut module = String::new();
-        if !self.at_kw(关键字种类::Import) {
+        if !self.at_kw(关键字种类::导入) {
             module.push_str(&self.解析_标识符()?);
             while self.at_op(".") {
                 self.bump();
@@ -1073,7 +1073,7 @@ impl 解析器对象 {
                 module.push_str(&self.解析_标识符()?);
             }
         }
-        self.expect_kw(关键字种类::Import)?;
+        self.expect_kw(关键字种类::导入)?;
         let mut names = Vec::new();
         loop {
             if self.eat_op("*") {
@@ -1095,7 +1095,7 @@ impl 解析器对象 {
             }
         }
         Ok(stmt(
-            语法树::语句::ImportFrom {
+            语法树::语句::从导入 {
                 module,
                 names,
                 level,
@@ -1115,7 +1115,7 @@ impl 解析器对象 {
                 break;
             }
         }
-        Ok(stmt(语法树::语句::Global(names), pos))
+        Ok(stmt(语法树::语句::全局(names), pos))
     }
 
     /// `外层`（nonlocal）
@@ -1129,7 +1129,7 @@ impl 解析器对象 {
                 break;
             }
         }
-        Ok(stmt(语法树::语句::Nonlocal(names), pos))
+        Ok(stmt(语法树::语句::非局部(names), pos))
     }
 
     // -- 表达式 ---------------------------------------------------------
@@ -1153,12 +1153,12 @@ impl 解析器对象 {
     fn 解析_表达式内层(&mut self) -> Result<语法树::表达式, 编译错误> {
         let body = self.解析_或表达式()?;
         // 条件表达式 `a 如果 c 否则 b`
-        if self.at_kw(关键字种类::If) {
+        if self.at_kw(关键字种类::如果) {
             self.bump();
             let test = self.解析_或表达式()?;
             self.expect_kw(关键字种类::Else)?;
             let orelse = self.解析_表达式()?;
-            return Ok(语法树::表达式::IfExp {
+            return Ok(语法树::表达式::条件表达式 {
                 test: Box::new(test),
                 body: Box::new(body),
                 orelse: Box::new(orelse),
@@ -1169,8 +1169,8 @@ impl 解析器对象 {
             self.bump();
             let value = self.解析_表达式()?;
             return match body {
-                语法树::表达式::Name(name) => Ok(语法树::表达式::NamedExpr {
-                    目标: Box::new(语法树::表达式::Name(name)),
+                语法树::表达式::名字(name) => Ok(语法树::表达式::命名表达式 {
+                    目标: Box::new(语法树::表达式::名字(name)),
                     value: Box::new(value),
                 }),
                 _ => Err(self.err("语法错误：海象表达式的左侧必须是变量名")),
@@ -1215,7 +1215,7 @@ impl 解析器对象 {
     fn 解析_非表达式(&mut self) -> Result<语法树::表达式, 编译错误> {
         if self.eat_kw(关键字种类::非) {
             let operand = self.解析_非表达式()?;
-            return Ok(语法树::表达式::UnaryOp {
+            return Ok(语法树::表达式::一元运算 {
                 op: 语法树::一元运算::非,
                 operand: Box::new(operand),
             });
@@ -1280,7 +1280,7 @@ impl 解析器对象 {
         if ops.is_empty() {
             Ok(left)
         } else {
-            Ok(语法树::表达式::Compare {
+            Ok(语法树::表达式::比较 {
                 left: Box::new(left),
                 ops,
                 comparators,
@@ -1424,7 +1424,7 @@ impl 解析器对象 {
         if let Some(op) = op {
             self.bump();
             let operand = self.解析_一元()?;
-            return Ok(语法树::表达式::UnaryOp {
+            return Ok(语法树::表达式::一元运算 {
                 op,
                 operand: Box::new(operand),
             });
@@ -1464,13 +1464,13 @@ impl 解析器对象 {
                     }
                     _ => self.解析_标识符()?,
                 };
-                e = 语法树::表达式::Attribute {
+                e = 语法树::表达式::属性 {
                     value: Box::new(e),
                     attr,
                 };
             } else if self.at_op("(") {
                 let (args, keywords) = self.解析_调用实参()?;
-                e = 语法树::表达式::Call {
+                e = 语法树::表达式::调用 {
                     func: Box::new(e),
                     args,
                     keywords,
@@ -1483,12 +1483,12 @@ impl 解析器对象 {
                             index: Box::new(index),
                         };
                     }
-                    下标形式::Slice(lower, upper, step) => {
+                    下标形式::切片(lower, upper, step) => {
                         // 切片必须是**下标的形态**：`a[1:4]` → `下标形式 { value: a, index: Slice{..} }`。
                         // 早先直接把整个表达式编成 `表达式::Slice`，会丢掉被切的对象。
                         e = 语法树::表达式::下标形式 {
                             value: Box::new(e),
-                            index: Box::new(语法树::表达式::Slice {
+                            index: Box::new(语法树::表达式::切片 {
                                 lower: lower.map(Box::new),
                                 upper: upper.map(Box::new),
                                 step: step.map(Box::new),
@@ -1513,7 +1513,7 @@ impl 解析器对象 {
                 break;
             }
             // 关键字实参 `名字=值`
-            if let 记号种类::Name(n) = self.peek().种类.clone() {
+            if let 记号种类::名字(n) = self.peek().种类.clone() {
                 if matches!(&self.peek_at(1).种类, 记号种类::操作(o) if o == "=") {
                     self.bump();
                     self.bump();
@@ -1531,7 +1531,7 @@ impl 解析器对象 {
                 keywords.push(语法树::关键字实参 {
                     // 「**」解包没有参数名，用 "**" 标记以便编译器区分
                     名称: "**".to_string(),
-                    值项: 语法树::表达式::Starred(Box::new(value)),
+                    值项: 语法树::表达式::星号(Box::new(value)),
                 });
                 if !self.eat_op(",") {
                     break;
@@ -1543,7 +1543,7 @@ impl 解析器对象 {
                 let value = self.解析_表达式()?;
                 args.push(语法树::实参节点 {
                     名称: None,
-                    值项: 语法树::表达式::Starred(Box::new(value)),
+                    值项: 语法树::表达式::星号(Box::new(value)),
                 });
                 if !self.eat_op(",") {
                     break;
@@ -1599,7 +1599,7 @@ impl 解析器对象 {
                 None
             };
             self.expect_op("]")?;
-            return Ok(下标形式::Slice(lower, upper, step));
+            return Ok(下标形式::切片(lower, upper, step));
         }
         self.expect_op("]")?;
         match lower {
@@ -1611,44 +1611,44 @@ impl 解析器对象 {
     /// 原子表达式。
     fn 解析_原子(&mut self) -> Result<语法树::表达式, 编译错误> {
         match self.peek().种类.clone() {
-            记号种类::Int(v) => {
+            记号种类::整数(v) => {
                 self.bump();
-                Ok(语法树::表达式::Int(v))
+                Ok(语法树::表达式::整数(v))
             }
-            记号种类::Float(v) => {
+            记号种类::浮点(v) => {
                 self.bump();
-                Ok(语法树::表达式::Float(v))
+                Ok(语法树::表达式::浮点(v))
             }
-            记号种类::Str(_) | 记号种类::FStr(_) => self.解析_文本字面量(),
-            记号种类::Name(n) if n == "让出自" => {
+            记号种类::文本(_) | 记号种类::格式文本(_) => self.解析_文本字面量(),
+            记号种类::名字(n) if n == "让出自" => {
                 self.bump();
                 let e = self.解析_表达式()?;
-                Ok(语法树::表达式::YieldFrom(Box::new(e)))
+                Ok(语法树::表达式::让出自(Box::new(e)))
             }
-            记号种类::Name(n) => {
+            记号种类::名字(n) => {
                 self.bump();
-                Ok(语法树::表达式::Name(n))
+                Ok(语法树::表达式::名字(n))
             }
             记号种类::关键字实参(kw) => match kw {
                 关键字种类::True => {
                     self.bump();
-                    Ok(语法树::表达式::Bool(true))
+                    Ok(语法树::表达式::布尔(true))
                 }
                 关键字种类::False => {
                     self.bump();
-                    Ok(语法树::表达式::Bool(false))
+                    Ok(语法树::表达式::布尔(false))
                 }
                 关键字种类::None => {
                     self.bump();
                     Ok(语法树::表达式::None)
                 }
-                关键字种类::Lambda => self.解析_匿名函数(),
-                关键字种类::Await => {
+                关键字种类::匿名函数 => self.解析_匿名函数(),
+                关键字种类::等待 => {
                     self.bump();
                     let e = self.解析_后缀()?;
-                    Ok(语法树::表达式::Await(Box::new(e)))
+                    Ok(语法树::表达式::等待(Box::new(e)))
                 }
-                关键字种类::Yield => self.解析_让出(),
+                关键字种类::让出 => self.解析_让出(),
                 other => Err(self.err(format!(
                     "语法错误：关键字 '{}' 不能出现在表达式中",
                     other.chinese()
@@ -1661,7 +1661,7 @@ impl 解析器对象 {
                 "*" => {
                     self.bump();
                     let e = self.解析_表达式()?;
-                    Ok(语法树::表达式::Starred(Box::new(e)))
+                    Ok(语法树::表达式::星号(Box::new(e)))
                 }
                 _ => Err(self.err(format!("语法错误：意外的运算符 '{}'", o))),
             },
@@ -1676,15 +1676,15 @@ impl 解析器对象 {
         let mut has_fstring = false;
         loop {
             match self.peek().种类.clone() {
-                记号种类::Str(s) => {
+                记号种类::文本(s) => {
                     self.bump();
                     lit.push_str(&s);
                 }
-                记号种类::FStr(segs) => {
+                记号种类::格式文本(segs) => {
                     let tok = self.bump();
                     has_fstring = true;
                     if !lit.is_empty() {
-                        parts.push(语法树::格式化部分::Lit(std::mem::take(&mut lit)));
+                        parts.push(语法树::格式化部分::字面(std::mem::take(&mut lit)));
                     }
                     let converted = self.convert_fstring(&segs, tok.行, tok.列)?;
                     parts.extend(converted);
@@ -1693,12 +1693,12 @@ impl 解析器对象 {
             }
         }
         if !has_fstring {
-            return Ok(语法树::表达式::Str(lit));
+            return Ok(语法树::表达式::文本(lit));
         }
         if !lit.is_empty() {
-            parts.push(语法树::格式化部分::Lit(lit));
+            parts.push(语法树::格式化部分::字面(lit));
         }
-        Ok(语法树::表达式::FStr(parts))
+        Ok(语法树::表达式::格式文本(parts))
     }
 
     /// 把词法层的 f-string 片段转换成 AST 片段。
@@ -1714,7 +1714,7 @@ impl 解析器对象 {
         let mut parts = Vec::new();
         for seg in segs {
             match &seg.种类 {
-                格式化段种类::Lit(s) => parts.push(语法树::格式化部分::Lit(s.clone())),
+                格式化段种类::字面(s) => parts.push(语法树::格式化部分::字面(s.clone())),
                 格式化段种类::表达式 {
                     tokens,
                     conv,
@@ -1724,10 +1724,10 @@ impl 解析器对象 {
                     match (conv, spec) {
                         // 转换符与格式规格同时出现时优先保留转换符
                         // TODO(ast)：`格式化部分` 无法同时表达转换符与格式规格。
-                        (Some(c), _) => parts.push(语法树::格式化部分::ExprConv(expr, *c)),
+                        (Some(c), _) => parts.push(语法树::格式化部分::表达式转换(expr, *c)),
                         (None, Some(spec)) => {
                             let text = render_spec(spec);
-                            parts.push(语法树::格式化部分::ExprFormat(expr, text));
+                            parts.push(语法树::格式化部分::表达式格式(expr, text));
                         }
                         (None, None) => parts.push(语法树::格式化部分::表达式(expr)),
                     }
@@ -1774,10 +1774,10 @@ impl 解析器对象 {
     fn 解析_圆括号(&mut self) -> Result<语法树::表达式, 编译错误> {
         self.expect_op("(")?;
         if self.eat_op(")") {
-            return Ok(语法树::表达式::Tuple(Vec::new()));
+            return Ok(语法树::表达式::元组(Vec::new()));
         }
         let first = self.解析_表达式或星号()?;
-        if self.at_kw(关键字种类::For) {
+        if self.at_kw(关键字种类::循环) {
             let generators = self.解析_推导子句()?;
             self.expect_op(")")?;
             return Ok(语法树::表达式::推导 {
@@ -1796,7 +1796,7 @@ impl 解析器对象 {
                 elts.push(self.解析_表达式或星号()?);
             }
             self.expect_op(")")?;
-            return Ok(语法树::表达式::Tuple(elts));
+            return Ok(语法树::表达式::元组(elts));
         }
         self.expect_op(")")?;
         Ok(first)
@@ -1806,14 +1806,14 @@ impl 解析器对象 {
     fn 解析_列表显示(&mut self) -> Result<语法树::表达式, 编译错误> {
         self.expect_op("[")?;
         if self.eat_op("]") {
-            return Ok(语法树::表达式::List(Vec::new()));
+            return Ok(语法树::表达式::列表(Vec::new()));
         }
         let first = self.解析_表达式或星号()?;
-        if self.at_kw(关键字种类::For) {
+        if self.at_kw(关键字种类::循环) {
             let generators = self.解析_推导子句()?;
             self.expect_op("]")?;
             return Ok(语法树::表达式::推导 {
-                种类: 语法树::推导种类::List,
+                种类: 语法树::推导种类::列表,
                 elt: Box::new(first),
                 value: None,
                 generators,
@@ -1827,14 +1827,14 @@ impl 解析器对象 {
             elts.push(self.解析_表达式或星号()?);
         }
         self.expect_op("]")?;
-        Ok(语法树::表达式::List(elts))
+        Ok(语法树::表达式::列表(elts))
     }
 
     /// 花括号：字典、集合或它们的推导式。
     fn 解析_花括号显示(&mut self) -> Result<语法树::表达式, 编译错误> {
         self.expect_op("{")?;
         if self.eat_op("}") {
-            return Ok(语法树::表达式::Dict(Vec::new()));
+            return Ok(语法树::表达式::字典(Vec::new()));
         }
         // 以 `**` 开头只能是字典
         if self.at_op("**") {
@@ -1857,17 +1857,17 @@ impl 解析器对象 {
                 }
             }
             self.expect_op("}")?;
-            return Ok(语法树::表达式::Dict(items));
+            return Ok(语法树::表达式::字典(items));
         }
         let first = self.解析_表达式()?;
         if self.at_op(":") {
             self.bump();
             let value = self.解析_表达式()?;
-            if self.at_kw(关键字种类::For) {
+            if self.at_kw(关键字种类::循环) {
                 let generators = self.解析_推导子句()?;
                 self.expect_op("}")?;
                 return Ok(语法树::表达式::推导 {
-                    种类: 语法树::推导种类::Dict,
+                    种类: 语法树::推导种类::字典,
                     elt: Box::new(first),
                     value: Some(Box::new(value)),
                     generators,
@@ -1889,14 +1889,14 @@ impl 解析器对象 {
                 }
             }
             self.expect_op("}")?;
-            return Ok(语法树::表达式::Dict(items));
+            return Ok(语法树::表达式::字典(items));
         }
         // 集合
-        if self.at_kw(关键字种类::For) {
+        if self.at_kw(关键字种类::循环) {
             let generators = self.解析_推导子句()?;
             self.expect_op("}")?;
             return Ok(语法树::表达式::推导 {
-                种类: 语法树::推导种类::Set,
+                种类: 语法树::推导种类::集合,
                 elt: Box::new(first),
                 value: None,
                 generators,
@@ -1910,7 +1910,7 @@ impl 解析器对象 {
             elts.push(self.解析_表达式()?);
         }
         self.expect_op("}")?;
-        Ok(语法树::表达式::Set(elts))
+        Ok(语法树::表达式::集合(elts))
     }
 
     /// 推导式的 `循环 ... 在 ... [如果 ...]` 子句链。
@@ -1923,7 +1923,7 @@ impl 解析器对象 {
             } else {
                 false
             };
-            if !self.eat_kw(关键字种类::For) {
+            if !self.eat_kw(关键字种类::循环) {
                 if is_async {
                     return Err(self.err("语法错误：'异步' 之后必须跟 '循环'"));
                 }
@@ -1933,7 +1933,7 @@ impl 解析器对象 {
             self.expect_kw(关键字种类::在)?;
             let iter = self.解析_或表达式()?;
             let mut ifs = Vec::new();
-            while self.at_kw(关键字种类::If) {
+            while self.at_kw(关键字种类::如果) {
                 self.bump();
                 ifs.push(self.解析_或表达式()?);
             }
@@ -1943,7 +1943,7 @@ impl 解析器对象 {
                 ifs,
                 是异步: is_async,
             });
-            if !(self.at_kw(关键字种类::For) || self.at_kw(关键字种类::Async)) {
+            if !(self.at_kw(关键字种类::循环) || self.at_kw(关键字种类::Async)) {
                 break;
             }
         }
@@ -1984,7 +1984,7 @@ impl 解析器对象 {
         }
         self.expect_op(":")?;
         let body = self.解析_表达式()?;
-        Ok(语法树::表达式::Lambda {
+        Ok(语法树::表达式::匿名函数 {
             args: Box::new(args),
             body: Box::new(body),
         })
@@ -1994,17 +1994,17 @@ impl 解析器对象 {
     fn 解析_让出(&mut self) -> Result<语法树::表达式, 编译错误> {
         self.bump(); // 让出
         let is_from = self.at_kw(关键字种类::From)
-            || matches!(&self.peek().种类, 记号种类::Name(n) if n == "自");
+            || matches!(&self.peek().种类, 记号种类::名字(n) if n == "自");
         if is_from {
             self.bump();
             let e = self.解析_表达式()?;
-            return Ok(语法树::表达式::YieldFrom(Box::new(e)));
+            return Ok(语法树::表达式::让出自(Box::new(e)));
         }
         if self.at_expr_start() {
             let value = self.解析_表达式列表()?;
-            return Ok(语法树::表达式::Yield(Some(Box::new(value))));
+            return Ok(语法树::表达式::让出(Some(Box::new(value))));
         }
-        Ok(语法树::表达式::Yield(None))
+        Ok(语法树::表达式::让出(None))
     }
 
     // -- 表达式列表与目标 ------------------------------------------------
@@ -2014,7 +2014,7 @@ impl 解析器对象 {
         if self.at_op("*") {
             self.bump();
             let e = self.解析_表达式()?;
-            return Ok(语法树::表达式::Starred(Box::new(e)));
+            return Ok(语法树::表达式::星号(Box::new(e)));
         }
         self.解析_表达式()
     }
@@ -2032,7 +2032,7 @@ impl 解析器对象 {
             }
             elts.push(self.解析_表达式或星号()?);
         }
-        Ok(语法树::表达式::Tuple(elts))
+        Ok(语法树::表达式::元组(elts))
     }
 
     /// 解析赋值目标（可以带逗号，构成元组目标）。
@@ -2053,7 +2053,7 @@ impl 解析器对象 {
             }
             elts.push(self.解析_目标项()?);
         }
-        Ok(语法树::表达式::Tuple(elts))
+        Ok(语法树::表达式::元组(elts))
     }
 
     /// 单个赋值目标项（允许 `*` 解包）。
@@ -2061,7 +2061,7 @@ impl 解析器对象 {
         if self.at_op("*") {
             self.bump();
             let e = self.解析_目标表达式()?;
-            return Ok(语法树::表达式::Starred(Box::new(e)));
+            return Ok(语法树::表达式::星号(Box::new(e)));
         }
         self.解析_目标表达式()
     }
@@ -2084,11 +2084,11 @@ impl 解析器对象 {
     /// 当前记号是否可以开始一个表达式。
     fn at_expr_start(&self) -> bool {
         match &self.peek().种类 {
-            记号种类::Name(_) | 记号种类::Int(_) | 记号种类::Float(_) | 记号种类::Str(_) => true,
-            记号种类::FStr(_) => true,
+            记号种类::名字(_) | 记号种类::整数(_) | 记号种类::浮点(_) | 记号种类::文本(_) => true,
+            记号种类::格式文本(_) => true,
             记号种类::关键字实参(k) => matches!(
                 k,
-                关键字种类::True | 关键字种类::False | 关键字种类::None | 关键字种类::Lambda | 关键字种类::Await | 关键字种类::Yield | 关键字种类::非
+                关键字种类::True | 关键字种类::False | 关键字种类::None | 关键字种类::匿名函数 | 关键字种类::等待 | 关键字种类::让出 | 关键字种类::非
             ),
             记号种类::操作(o) => matches!(o.as_str(), "(" | "[" | "{" | "-" | "+" | "~" | "*"),
             _ => false,
@@ -2104,7 +2104,7 @@ impl 解析器对象 {
             alts.push(self.解析_闭合模式()?);
         }
         if alts.len() == 1 {
-            Ok(alts.pop().unwrap_or(语法树::模式节点::Wildcard))
+            Ok(alts.pop().unwrap_or(语法树::模式节点::通配))
         } else {
             Ok(语法树::模式节点::或(alts))
         }
@@ -2117,7 +2117,7 @@ impl 解析器对象 {
             self.bump();
             let name = self.解析_标识符()?;
             // TODO(ast)：`模式节点` 没有星号捕获的表示，用 "*名字" 标记。
-            return Ok(语法树::模式节点::Capture(format!("*{}", name)));
+            return Ok(语法树::模式节点::捕获(format!("*{}", name)));
         }
         // 序列模式 `[a, b]`
         if self.at_op("[") {
@@ -2130,7 +2130,7 @@ impl 解析器对象 {
                 }
             }
             self.expect_op("]")?;
-            return Ok(语法树::模式节点::Sequence(items));
+            return Ok(语法树::模式节点::序列(items));
         }
         // 序列模式 `(a, b)`
         if self.at_op("(") {
@@ -2143,7 +2143,7 @@ impl 解析器对象 {
                 }
             }
             self.expect_op(")")?;
-            return Ok(语法树::模式节点::Sequence(items));
+            return Ok(语法树::模式节点::序列(items));
         }
         // 映射模式 `{"键": 模式}`
         if self.at_op("{") {
@@ -2164,13 +2164,13 @@ impl 解析器对象 {
                 }
             }
             self.expect_op("}")?;
-            return Ok(语法树::模式节点::Mapping(items, rest));
+            return Ok(语法树::模式节点::映射(items, rest));
         }
         // 名字：通配 / 捕获 / 值模式 / 类模式
-        if let 记号种类::Name(name) = self.peek().种类.clone() {
+        if let 记号种类::名字(name) = self.peek().种类.clone() {
             if name == "_" {
                 self.bump();
-                return Ok(语法树::模式节点::Wildcard);
+                return Ok(语法树::模式节点::通配);
             }
             // 类模式 `名字(...)`
             if matches!(&self.peek_at(1).种类, 记号种类::操作(o) if o == "(") {
@@ -2179,7 +2179,7 @@ impl 解析器对象 {
                 let mut args = Vec::new();
                 let mut kwd_attrs = Vec::new();
                 while !self.at_op(")") {
-                    if let 记号种类::Name(n) = self.peek().种类.clone() {
+                    if let 记号种类::名字(n) = self.peek().种类.clone() {
                         if matches!(&self.peek_at(1).种类, 记号种类::操作(o) if o == "=") {
                             self.bump();
                             self.bump();
@@ -2197,7 +2197,7 @@ impl 解析器对象 {
                     }
                 }
                 self.expect_op(")")?;
-                return Ok(语法树::模式节点::Class {
+                return Ok(语法树::模式节点::类 {
                     cls,
                     args,
                     kwd_attrs,
@@ -2209,7 +2209,7 @@ impl 解析器对象 {
                 return Ok(语法树::模式节点::值(expr));
             }
             self.bump();
-            return Ok(语法树::模式节点::Capture(name));
+            return Ok(语法树::模式节点::捕获(name));
         }
         // 其余都是字面量模式。注意只解析到「按位或」之下：顶层的 `|` 属于或模式。
         let expr = self.解析_按位异或()?;
@@ -2218,11 +2218,11 @@ impl 解析器对象 {
 
     /// 解析点号连接的名称（值模式与类模式都用它）。
     fn 解析_点分名(&mut self) -> Result<语法树::表达式, 编译错误> {
-        let mut expr = 语法树::表达式::Name(self.解析_标识符()?);
+        let mut expr = 语法树::表达式::名字(self.解析_标识符()?);
         while self.at_op(".") {
             self.bump();
             let attr = self.解析_标识符()?;
-            expr = 语法树::表达式::Attribute {
+            expr = 语法树::表达式::属性 {
                 value: Box::new(expr),
                 attr,
             };
@@ -2244,7 +2244,7 @@ impl 解析器对象 {
 /// 返回 `(剩余语句体, 文档字符串)`。
 fn split_doc(body: Vec<语法树::Stmt>) -> (Vec<语法树::Stmt>, Option<String>) {
     if let Some(语法树::Stmt {
-        node: 语法树::语句::表达式(语法树::表达式::Str(s)),
+        node: 语法树::语句::表达式(语法树::表达式::文本(s)),
         ..
     }) = body.first()
     {
@@ -2267,7 +2267,7 @@ fn render_spec(spec: &[格式化段]) -> String {
     let mut out = String::new();
     for seg in spec {
         match &seg.种类 {
-            格式化段种类::Lit(s) => out.push_str(s),
+            格式化段种类::字面(s) => out.push_str(s),
             格式化段种类::表达式 { tokens, .. } => out.push_str(&render_tokens(tokens)),
         }
     }
@@ -2279,16 +2279,16 @@ fn render_tokens(tokens: &[记号]) -> String {
     let mut out = String::new();
     for t in tokens {
         match &t.种类 {
-            记号种类::Name(n) => out.push_str(n),
+            记号种类::名字(n) => out.push_str(n),
             记号种类::关键字实参(k) => out.push_str(k.english()),
-            记号种类::Int(v) => out.push_str(&v.to_string()),
-            记号种类::Float(v) => out.push_str(&v.to_string()),
-            记号种类::Str(v) => {
+            记号种类::整数(v) => out.push_str(&v.to_string()),
+            记号种类::浮点(v) => out.push_str(&v.to_string()),
+            记号种类::文本(v) => {
                 out.push('"');
                 out.push_str(&v.replace('\\', "\\\\").replace('"', "\\\""));
                 out.push('"');
             }
-            记号种类::FStr(_) => out.push_str("..."),
+            记号种类::格式文本(_) => out.push_str("..."),
             记号种类::操作(o) => out.push_str(o),
             记号种类::Newline => out.push(' '),
             记号种类::Indent | 记号种类::Dedent | 记号种类::EndMarker => {}

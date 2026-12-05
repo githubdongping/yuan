@@ -13,10 +13,10 @@ pub use 表::{DUNDER, EXCEPTIONS, KEYWORDS};
 /// 关键字枚举。中文与英文各占一个 `关键字种类`，二者语义完全等价。
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
 pub enum 关键字种类 {
-    与, As, Assert, Async, Await, Break, Case, Class, Continue, Def, Del,
-    Elif, Else, Except, False, Finally, For, From, Global, If, Import,
-    在, 是, Lambda, Match, None, Nonlocal, 非, 或, Pass, Raise, Return,
-    True, Try, While, With, Yield, 不是, 不在,
+    与, As, 断言, Async, 等待, 跳出, Case, 类, 继续, Def, Del,
+    Elif, Else, Except, False, Finally, 循环, From, 全局, 如果, 导入,
+    在, 是, 匿名函数, 匹配, None, 非局部, 非, 或, 空语句, 抛出, 返回,
+    True, 尝试, 当, 使用, 让出, 不是, 不在,
 }
 
 impl 关键字种类 {
@@ -24,14 +24,14 @@ impl 关键字种类 {
     pub fn english(self) -> &'static str {
         use 关键字种类::*;
         match self {
-            与 => "and", As => "as", Assert => "assert", Async => "async", Await => "await",
-            Break => "break", Case => "case", Class => "class", Continue => "continue",
+            与 => "and", As => "as", 断言 => "assert", Async => "async", 等待 => "await",
+            跳出 => "break", Case => "case", 类 => "class", 继续 => "continue",
             Def => "def", Del => "del", Elif => "elif", Else => "else", Except => "except",
-            False => "False", Finally => "finally", For => "for", From => "from",
-            Global => "global", If => "if", Import => "import", 在 => "in", 是 => "is",
-            Lambda => "lambda", Match => "match", None => "None", Nonlocal => "nonlocal",
-            非 => "not", 或 => "or", Pass => "pass", Raise => "raise", Return => "return",
-            True => "True", Try => "try", While => "while", With => "with", Yield => "yield",
+            False => "False", Finally => "finally", 循环 => "for", From => "from",
+            全局 => "global", 如果 => "if", 导入 => "import", 在 => "in", 是 => "is",
+            匿名函数 => "lambda", 匹配 => "match", None => "None", 非局部 => "nonlocal",
+            非 => "not", 或 => "or", 空语句 => "pass", 抛出 => "raise", 返回 => "return",
+            True => "True", 尝试 => "try", 当 => "while", 使用 => "with", 让出 => "yield",
             不是 => "is not", 不在 => "not in",
         }
     }
@@ -40,14 +40,14 @@ impl 关键字种类 {
     pub fn chinese(self) -> &'static str {
         use 关键字种类::*;
         match self {
-            与 => "与", As => "作为", Assert => "断言", Async => "异步", Await => "等待",
-            Break => "跳出", Case => "为", Class => "类", Continue => "继续",
+            与 => "与", As => "作为", 断言 => "断言", Async => "异步", 等待 => "等待",
+            跳出 => "跳出", Case => "为", 类 => "类", 继续 => "继续",
             Def => "定义", Del => "删除", Elif => "或如", Else => "否则", Except => "捕获",
-            False => "假", Finally => "最终", For => "循环", From => "从",
-            Global => "全局", If => "如果", Import => "导入", 在 => "在", 是 => "是",
-            Lambda => "匿名", Match => "匹配", None => "空", Nonlocal => "外层",
-            非 => "非", 或 => "或", Pass => "无操作", Raise => "抛出", Return => "返回",
-            True => "真", Try => "尝试", While => "当", With => "使用", Yield => "让出",
+            False => "假", Finally => "最终", 循环 => "循环", From => "从",
+            全局 => "全局", 如果 => "如果", 导入 => "导入", 在 => "在", 是 => "是",
+            匿名函数 => "匿名", 匹配 => "匹配", None => "空", 非局部 => "外层",
+            非 => "非", 或 => "或", 空语句 => "无操作", 抛出 => "抛出", 返回 => "返回",
+            True => "真", 尝试 => "尝试", 当 => "当", 使用 => "使用", 让出 => "让出",
             不是 => "不是", 不在 => "不在",
         }
     }
@@ -57,14 +57,14 @@ impl 关键字种类 {
 pub fn kw_from_english(s: &str) -> Option<关键字种类> {
     use 关键字种类::*;
     Some(match s {
-        "and" => 与, "as" => As, "assert" => Assert, "async" => Async, "await" => Await,
-        "break" => Break, "case" => Case, "class" => Class, "continue" => Continue,
+        "and" => 与, "as" => As, "assert" => 断言, "async" => Async, "await" => 等待,
+        "break" => 跳出, "case" => Case, "class" => 类, "continue" => 继续,
         "def" => Def, "del" => Del, "elif" => Elif, "else" => Else, "except" => Except,
-        "False" => False, "finally" => Finally, "for" => For, "from" => From,
-        "global" => Global, "if" => If, "import" => Import, "in" => 在, "is" => 是,
-        "lambda" => Lambda, "match" => Match, "None" => None, "nonlocal" => Nonlocal,
-        "not" => 非, "or" => 或, "pass" => Pass, "raise" => Raise, "return" => Return,
-        "True" => True, "try" => Try, "while" => While, "with" => With, "yield" => Yield,
+        "False" => False, "finally" => Finally, "for" => 循环, "from" => From,
+        "global" => 全局, "if" => 如果, "import" => 导入, "in" => 在, "is" => 是,
+        "lambda" => 匿名函数, "match" => 匹配, "None" => None, "nonlocal" => 非局部,
+        "not" => 非, "or" => 或, "pass" => 空语句, "raise" => 抛出, "return" => 返回,
+        "True" => True, "try" => 尝试, "while" => 当, "with" => 使用, "yield" => 让出,
         "is not" => 不是, "not in" => 不在,
         // 注意：`use 关键字种类::*` 会把 `关键字种类::None` 遮蔽掉 prelude 的 `Option::None`，
         // 这里必须写全 `Option::None`，否则类型不匹配。

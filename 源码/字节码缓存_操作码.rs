@@ -93,7 +93,7 @@ fn handlerkind_id(x: &处理器种类) -> u8 {
     match x {
         处理器种类::Except => 0,
         处理器种类::Finally => 1,
-        处理器种类::With => 2,
+        处理器种类::使用 => 2,
         处理器种类::WithAsync => 3,
     }
 }
@@ -102,7 +102,7 @@ fn handlerkind_from(id: u8) -> Option<处理器种类> {
     Some(match id {
         0 => 处理器种类::Except,
         1 => 处理器种类::Finally,
-        2 => 处理器种类::With,
+        2 => 处理器种类::使用,
         3 => 处理器种类::WithAsync,
         _ => return None,
     })
@@ -189,7 +189,7 @@ impl 操作 {
                 w.u16(19);
                 w.var(*v0 as u64);
             }
-            操作::Call(v0) => {
+            操作::调用(v0) => {
                 w.u16(20);
                 w.var(*v0 as u64);
             }
@@ -208,11 +208,11 @@ impl 操作 {
                 w.u16(23);
                 w.u8(binop_id(v0));
             }
-            操作::UnaryOp(v0) => {
+            操作::一元运算(v0) => {
                 w.u16(24);
                 w.u8(unop_id(v0));
             }
-            操作::Compare(v0) => {
+            操作::比较(v0) => {
                 w.u16(25);
                 w.u8(cmpop_id(v0));
             }
@@ -269,16 +269,16 @@ impl 操作 {
                 w.u16(39);
                 w.var(*v0 as u64);
             }
-            操作::Return => {
+            操作::返回 => {
                 w.u16(40);
             }
             操作::AwaitValue => {
                 w.u16(41);
             }
-            操作::Yield => {
+            操作::让出 => {
                 w.u16(42);
             }
-            操作::YieldFrom => {
+            操作::让出自 => {
                 w.u16(43);
             }
             操作::PushHandler { 目标, 种类, 槽位 } => {
@@ -302,23 +302,23 @@ impl 操作 {
                 w.u8(if 下一个最终块.is_some() { 1 } else { 0 });
                 if let Some(x) = 下一个最终块 { w.var(*x as u64); }
             }
-            操作::Raise => {
+            操作::抛出 => {
                 w.u16(48);
             }
             操作::RaiseFrom => {
                 w.u16(49);
             }
-            操作::Import(v0) => {
+            操作::导入(v0) => {
                 w.u16(50);
                 w.var(*v0 as u64);
             }
-            操作::ImportFrom { module, name, level } => {
+            操作::从导入 { module, name, level } => {
                 w.u16(51);
                 w.var(*module as u64);
                 w.var(*name as u64);
                 w.var(*level as u64);
             }
-            操作::Assert(v0) => {
+            操作::断言(v0) => {
                 w.u16(52);
                 w.u8(if v0.is_some() { 1 } else { 0 });
                 if let Some(x) = v0 { w.var(*x as u64); }
@@ -497,12 +497,12 @@ pub fn op_解码(r: &mut 读器<'_>) -> Result<操作, String> {
         17 => 操作::LoadAttr(r.var()? as usize),
         18 => 操作::StoreAttr(r.var()? as usize),
         19 => 操作::DeleteAttr(r.var()? as usize),
-        20 => 操作::Call(r.var()? as usize),
+        20 => 操作::调用(r.var()? as usize),
         21 => 操作::CallMethod(r.var()? as usize, r.var()? as usize),
         22 => 操作::CallMethodKw(r.var()? as usize, r.var()? as usize, r.var()? as usize),
         23 => 操作::BinaryOp(binop_from(r.u8()?).ok_or_else(|| format!("未知 二元运算 编号"))?),
-        24 => 操作::UnaryOp(unop_from(r.u8()?).ok_or_else(|| format!("未知 一元运算 编号"))?),
-        25 => 操作::Compare(cmpop_from(r.u8()?).ok_or_else(|| format!("未知 比较运算 编号"))?),
+        24 => 操作::一元运算(unop_from(r.u8()?).ok_or_else(|| format!("未知 一元运算 编号"))?),
+        25 => 操作::比较(cmpop_from(r.u8()?).ok_or_else(|| format!("未知 比较运算 编号"))?),
         26 => 操作::BuildList(r.var()? as usize),
         27 => 操作::BuildTuple(r.var()? as usize),
         28 => 操作::BuildSet(r.var()? as usize),
@@ -517,19 +517,19 @@ pub fn op_解码(r: &mut 读器<'_>) -> Result<操作, String> {
         37 => 操作::Jump(r.var()? as usize),
         38 => 操作::PopJumpIfFalse(r.var()? as usize),
         39 => 操作::PopJumpIfTrue(r.var()? as usize),
-        40 => 操作::Return,
+        40 => 操作::返回,
         41 => 操作::AwaitValue,
-        42 => 操作::Yield,
-        43 => 操作::YieldFrom,
+        42 => 操作::让出,
+        43 => 操作::让出自,
         44 => 操作::PushHandler { 目标: r.var()? as usize, 种类: handlerkind_from(r.u8()?).ok_or_else(|| format!("未知 处理器种类 编号"))?, 槽位: (if r.u8()? == 0 { None } else { Some(r.var()? as usize) }) },
         45 => 操作::PopHandler,
         46 => 操作::PopException,
         47 => 操作::FinallyEnd { 待返回值: r.var()? as usize, 有待返回值: r.var()? as usize, 待跳转目标: r.var()? as usize, 下一个最终块: (if r.u8()? == 0 { None } else { Some(r.var()? as usize) }) },
-        48 => 操作::Raise,
+        48 => 操作::抛出,
         49 => 操作::RaiseFrom,
-        50 => 操作::Import(r.var()? as usize),
-        51 => 操作::ImportFrom { module: r.var()? as usize, name: r.var()? as usize, level: r.var()? as usize },
-        52 => 操作::Assert((if r.u8()? == 0 { None } else { Some(r.var()? as usize) })),
+        50 => 操作::导入(r.var()? as usize),
+        51 => 操作::从导入 { module: r.var()? as usize, name: r.var()? as usize, level: r.var()? as usize },
+        52 => 操作::断言((if r.u8()? == 0 { None } else { Some(r.var()? as usize) })),
         53 => 操作::AssertFail,
         54 => 操作::CheckExcept { 目标: r.var()? as usize, 绑定: (if r.u8()? == 0 { None } else { Some(r.var()? as usize) }), 失败目标: r.var()? as usize },
         55 => 操作::CatchAll { 目标: r.var()? as usize, 绑定: (if r.u8()? == 0 { None } else { Some(r.var()? as usize) }) },

@@ -32,7 +32,7 @@ pub enum 处理器种类 {
     /// `finally` 处理器。
     Finally,
     /// `with` 上下文退出处理器。
-    With,
+    使用,
     /// `async with` 上下文退出处理器：退出可调用对象返回的等待对象也要驱动完。
     WithAsync,
 }
@@ -109,7 +109,7 @@ pub enum 操作 {
     /// 删属性。
     DeleteAttr(usize),
     /// 调用可调用对象（参数已在栈上）。
-    Call(usize),
+    调用(usize),
     /// 方法调用：`CallMethod(名字下标, 位置参数个数)`。
     CallMethod(usize, usize),
     /// 方法调用（带关键字）：`CallMethodKw(名字下标, 位置参数个数, 关键字名元组常量下标)`。
@@ -117,9 +117,9 @@ pub enum 操作 {
     /// 二元运算。
     BinaryOp(二元运算),
     /// 一元运算。
-    UnaryOp(一元运算),
+    一元运算(一元运算),
     /// 比较，压入布尔值。
-    Compare(比较运算),
+    比较(比较运算),
     /// 构造列表。
     BuildList(usize),
     /// 构造元组。
@@ -151,16 +151,16 @@ pub enum 操作 {
     /// 真则跳转（弹栈）。
     PopJumpIfTrue(usize),
     /// 返回。
-    Return,
+    返回,
     /// 等待一个协程跑完，把它的返回值压栈：栈 `[协程]` → `[返回值]`。
     AwaitValue,
     /// 让出（生成器）。
-    Yield,
+    让出,
     /// `让出自`：栈 `[可迭代对象]` → 委托它，逐个让出。
     ///
     /// 委托目标是生成器时，`发送`/`抛入`/`关闭` 都会被转发过去，
     /// 委托结束时把子生成器的返回值压栈；普通迭代器只逐个让出、结束压 `空`。
-    YieldFrom,
+    让出自,
     /// 压入处理器。
     /// `slot` 仅对 `处理器种类::With` 有意义：保存「退出可调用对象」的隐藏局部变量下标。
     PushHandler {
@@ -184,20 +184,20 @@ pub enum 操作 {
         下一个最终块: Option<usize>,
     },
     /// 抛出栈顶的异常值。
-    Raise,
+    抛出,
     /// 抛出异常并显式指定原因：栈 `[原因, 异常]` → 立即抛出。
     ///
     /// 与 `Raise` 的区别是会写入 `__原因__` 并置 `__抑制上下文__`，
     /// 对应 CPython 的 `raise ... from ...`。
     RaiseFrom,
     /// `import` 模块：`Import(名字下标)`，压入模块对象。
-    Import(usize),
+    导入(usize),
     /// `from X import Y`：`ImportFrom { module: 常量下标, name: 常量下标, level }`。
     ///
     /// `level` 是相对导入的点数（`从 . 导入 x` 为 1），0 表示绝对导入。
-    ImportFrom { module: usize, name: usize, level: usize },
+    从导入 { module: usize, name: usize, level: usize },
     /// `assert`：`Assert(消息常量下标)`。
-    Assert(Option<usize>),
+    断言(Option<usize>),
     /// `assert` 失败且带自定义消息：栈顶是消息字符串。
     AssertFail,
     /// 异常匹配：栈布局 `[异常, 类型]`（类型在栈顶）。若异常是该类型的实例，
@@ -466,13 +466,13 @@ pub fn describe_op(op: &操作, consts: &[值], names: &[String]) -> String {
         操作::LoadAttr(i) => format!("加载属性 {}", name_of(*i)),
         操作::StoreAttr(i) => format!("存储属性 {}", name_of(*i)),
         操作::DeleteAttr(i) => format!("删除属性 {}", name_of(*i)),
-        操作::Call(n) => format!("调用 {}", n),
+        操作::调用(n) => format!("调用 {}", n),
         操作::CallKw { 参数个数, 关键字个数, .. } => format!("调用 位置{}个 关键字{}个", 参数个数, 关键字个数),
         操作::CallMethod(n, a) => format!("调用方法 {} {}", name_of(*n), a),
         操作::CallMethodKw(n, a, _) => format!("调用方法关键字 {} {}", name_of(*n), a),
         操作::BinaryOp(o) => format!("二元运算 {}", o.symbol()),
-        操作::UnaryOp(o) => format!("一元运算 {:?}", o),
-        操作::Compare(o) => format!("比较 {:?}", o),
+        操作::一元运算(o) => format!("一元运算 {:?}", o),
+        操作::比较(o) => format!("比较 {:?}", o),
         操作::BuildList(n) => format!("构造列表 {}", n),
         操作::BuildTuple(n) => format!("构造元组 {}", n),
         操作::BuildSet(n) => format!("构造集合 {}", n),
@@ -492,9 +492,9 @@ pub fn describe_op(op: &操作, consts: &[值], names: &[String]) -> String {
         操作::Jump(t) => format!("跳转 {}", t),
         操作::PopJumpIfFalse(t) => format!("假跳转 {}", t),
         操作::PopJumpIfTrue(t) => format!("真跳转 {}", t),
-        操作::Return => "返回".into(),
-        操作::Yield => "让出".into(),
-        操作::YieldFrom => "委托让出".into(),
+        操作::返回 => "返回".into(),
+        操作::让出 => "让出".into(),
+        操作::让出自 => "委托让出".into(),
         操作::AwaitValue => "等待".into(),
         操作::PushHandler { 目标, 种类, .. } => format!("压入处理器 {:?} -> {}", 种类, 目标),
         操作::PopHandler => "弹出处理器".into(),
@@ -505,14 +505,14 @@ pub fn describe_op(op: &操作, consts: &[值], names: &[String]) -> String {
                 待返回值, 待跳转目标, 下一个最终块
             )
         }
-        操作::Raise => "抛出".into(),
+        操作::抛出 => "抛出".into(),
         操作::RaiseFrom => "抛出（带原因）".into(),
-        操作::Import(i) => format!("导入 {}", name_of(*i)),
-        操作::ImportFrom { module, name, level } => {
+        操作::导入(i) => format!("导入 {}", name_of(*i)),
+        操作::从导入 { module, name, level } => {
             let dots = ".".repeat(*level);
             format!("从 {}{} 导入 {}", dots, const_of(*module), const_of(*name))
         }
-        操作::Assert(i) => match i {
+        操作::断言(i) => match i {
             Some(i) => format!("断言 {}", const_of(*i)),
             None => "断言".into(),
         },

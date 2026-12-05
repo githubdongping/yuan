@@ -8,7 +8,7 @@ enum 正则式 {
     Char(char),
     CharCi(char),
     Any,
-    Class(Vec<(char, char)>, bool, bool),
+    类(Vec<(char, char)>, bool, bool),
     Word(bool),
     Start(bool),
     End(bool),
@@ -357,16 +357,16 @@ impl 正则式解析器 {
     fn 解析转义(&mut self, in_class: bool) -> Result<正则式, 运行时错误> {
         let c = self.下一个字符()?;
         Ok(match c {
-            'd' => 正则式::Class(vec![('0', '9')], false, self.icase),
-            'D' => 正则式::Class(vec![('0', '9')], true, self.icase),
+            'd' => 正则式::类(vec![('0', '9')], false, self.icase),
+            'D' => 正则式::类(vec![('0', '9')], true, self.icase),
             'w' => 正则式::Word(false),
             'W' => 正则式::Word(true),
-            's' => 正则式::Class(
+            's' => 正则式::类(
                 vec![(' ', ' '), ('\t', '\t'), ('\n', '\n'), ('\r', '\r')],
                 false,
                 self.icase,
             ),
-            'S' => 正则式::Class(
+            'S' => 正则式::类(
                 vec![(' ', ' '), ('\t', '\t'), ('\n', '\n'), ('\r', '\r')],
                 true,
                 self.icase,
@@ -464,7 +464,7 @@ impl 正则式解析器 {
                 ranges.push((c, c));
             }
         }
-        Ok(正则式::Class(ranges, neg, self.icase))
+        Ok(正则式::类(ranges, neg, self.icase))
     }
 }
 
@@ -508,7 +508,7 @@ fn 新正则_结束位置(node: &正则式, t: &[char], pos: usize, caps: &Caps)
                 Vec::new()
             }
         }
-        正则式::Class(ranges, neg, ci) => {
+        正则式::类(ranges, neg, ci) => {
             if pos >= t.len() {
                 return Vec::new();
             }

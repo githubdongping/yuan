@@ -2400,9 +2400,9 @@ enum 结构化字节序 {
 #[derive(Clone)]
 enum 结构化项 {
     Num(char, usize),
-    Str(usize),
+    文本(usize),
     Pad(usize),
-    Bool(usize),
+    布尔(usize),
 }
 
 fn struct_format(fmt: &str) -> Result<(结构化字节序, Vec<结构化项>), 运行时错误> {
@@ -2438,9 +2438,9 @@ fn struct_format(fmt: &str) -> Result<(结构化字节序, Vec<结构化项>), �
         i += 1;
         match c {
             'b' | 'B' | 'h' | 'H' | 'i' | 'I' | 'q' | 'Q' | 'f' | 'd' => items.push(结构化项::Num(c, n)),
-            's' => items.push(结构化项::Str(n)),
+            's' => items.push(结构化项::文本(n)),
             'x' => items.push(结构化项::Pad(n)),
-            '?' => items.push(结构化项::Bool(n)),
+            '?' => items.push(结构化项::布尔(n)),
             other => return Err(运行时错误::新建("ValueError", format!("结构化 不支持的格式字符：{}", other))),
         }
     }
@@ -2519,7 +2519,7 @@ fn 结构化_打包(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行�
                     struct_put_num(&mut out, order, code, &v)?;
                 }
             }
-            结构化项::Str(n) => {
+            结构化项::文本(n) => {
                 let v = 取实参(&args, ai)?;
                 ai += 1;
                 let mut b = struct_bytes_of(&v).ok_or_else(|| 运行时错误::新建("TypeError", "打包 的 s 需要字节数据"))?;
@@ -2530,7 +2530,7 @@ fn 结构化_打包(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行�
             结构化项::Pad(n) => {
                 for _ in 0..n { out.push(0); }
             }
-            结构化项::Bool(n) => {
+            结构化项::布尔(n) => {
                 for _ in 0..n {
                     let v = 取实参(&args, ai)?;
                     ai += 1;
@@ -2556,14 +2556,14 @@ fn 结构化_解包(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行�
     for item in items {
         match item {
             结构化项::Pad(n) => pos += n,
-            结构化项::Str(n) => {
+            结构化项::文本(n) => {
                 if pos + n > data.len() {
                     return Err(运行时错误::新建("ValueError", "解包 的数据长度不足"));
                 }
                 out.push(值::字节串(std::rc::Rc::new(data[pos..pos + n].to_vec())));
                 pos += n;
             }
-            结构化项::Bool(n) => {
+            结构化项::布尔(n) => {
                 for _ in 0..n {
                     if pos >= data.len() {
                         return Err(运行时错误::新建("ValueError", "解包 的数据长度不足"));
@@ -4876,7 +4876,7 @@ fn 建命名元组(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时�
         &name,
         &[tuple_type],
         d,
-        crate::类型对象::类型种类::Tuple,
+        crate::类型对象::类型种类::元组,
         false,
     )?;
     Ok(值::类型(t))
@@ -5415,7 +5415,7 @@ enum 正则节点 {
     Char(char),
     CharCi(char),
     Any,
-    Class(Vec<(char, char)>, bool, bool),
+    类(Vec<(char, char)>, bool, bool),
     Start(bool),
     End(bool),
     WordBoundary(bool),
@@ -5557,12 +5557,12 @@ impl 正则解析器 {
     fn 解析转义(&mut self) -> Result<正则节点, 运行时错误> {
         let c = self.下一个字符()?;
         Ok(match c {
-            'd' => 正则节点::Class(vec![('0', '9')], false, self.icase),
-            'D' => 正则节点::Class(vec![('0', '9')], true, self.icase),
-            'w' => 正则节点::Class(vec![('a', 'z'), ('A', 'Z'), ('0', '9'), ('_', '_')], false, self.icase),
-            'W' => 正则节点::Class(vec![('a', 'z'), ('A', 'Z'), ('0', '9'), ('_', '_')], true, self.icase),
-            's' => 正则节点::Class(vec![(' ', ' '), ('\t', '\t'), ('\n', '\n'), ('\r', '\r')], false, self.icase),
-            'S' => 正则节点::Class(vec![(' ', ' '), ('\t', '\t'), ('\n', '\n'), ('\r', '\r')], true, self.icase),
+            'd' => 正则节点::类(vec![('0', '9')], false, self.icase),
+            'D' => 正则节点::类(vec![('0', '9')], true, self.icase),
+            'w' => 正则节点::类(vec![('a', 'z'), ('A', 'Z'), ('0', '9'), ('_', '_')], false, self.icase),
+            'W' => 正则节点::类(vec![('a', 'z'), ('A', 'Z'), ('0', '9'), ('_', '_')], true, self.icase),
+            's' => 正则节点::类(vec![(' ', ' '), ('\t', '\t'), ('\n', '\n'), ('\r', '\r')], false, self.icase),
+            'S' => 正则节点::类(vec![(' ', ' '), ('\t', '\t'), ('\n', '\n'), ('\r', '\r')], true, self.icase),
             'n' => 正则节点::Char('\n'),
             't' => 正则节点::Char('\t'),
             'r' => 正则节点::Char('\r'),
@@ -5625,7 +5625,7 @@ impl 正则解析器 {
                 ranges.push((c, c));
             }
         }
-        Ok(正则节点::Class(ranges, neg, self.icase))
+        Ok(正则节点::类(ranges, neg, self.icase))
     }
 }
 
@@ -5652,7 +5652,7 @@ fn 正则_结束位置(node: &正则节点, t: &[char], pos: usize) -> Vec<usize
                 Vec::new()
             }
         }
-        正则节点::Class(ranges, neg, ci) => {
+        正则节点::类(ranges, neg, ci) => {
             if pos < t.len() {
                 let c = t[pos];
                 let mut hit = ranges.iter().any(|(a, b)| *a <= c && c <= *b);

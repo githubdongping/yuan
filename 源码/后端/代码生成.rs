@@ -80,7 +80,7 @@ pub fn compile_module(module: &模块节点) -> (原生模块, Vec<(String, Stri
 }
 
 fn int_annotation(e: &Option<表达式>) -> bool {
-    matches!(e, Some(表达式::Name(n)) if n == "整数")
+    matches!(e, Some(表达式::名字(n)) if n == "整数")
 }
 
 fn compile_function(f: &函数定义) -> Result<原生函数, String> {
@@ -216,19 +216,19 @@ impl<'a> 函数编译器<'a> {
 
     fn stmt(&mut self, s: &语句) -> Result<(), String> {
         match s {
-            语句::Return(v) => {
+            语句::返回(v) => {
                 let v = v.as_ref().ok_or_else(|| "整数函数必须 `返回` 一个值".to_string())?;
                 self.expr(v)?;
                 let j = self.a.jmp_placeholder();
                 self.epilogue_jumps.push(j);
                 Ok(())
             }
-            语句::Pass => Ok(()),
+            语句::空语句 => Ok(()),
             语句::表达式(e) => {
                 self.expr(e)?;
                 Ok(())
             }
-            语句::If { test, body, orelse } => {
+            语句::如果 { test, body, orelse } => {
                 self.cond_jump_if_false(test)?;
                 let to_else = self.a.jcc_placeholder(条件::Equal);
                 self.loop_body(body)?;
@@ -242,7 +242,7 @@ impl<'a> 函数编译器<'a> {
                 }
                 Ok(())
             }
-            语句::While { test, body, orelse } => {
+            语句::当 { test, body, orelse } => {
                 if !orelse.is_empty() {
                     // `当 … 否则` 的「正常结束才执行」语义要额外维护一个标志位，
                     // 第一版先不接，免得编出「跳出也执行」的错误行为。
@@ -262,7 +262,7 @@ impl<'a> 函数编译器<'a> {
                 }
                 Ok(())
             }
-            语句::Break => {
+            语句::跳出 => {
                 let ctx = self
                     .loops
                     .last_mut()
@@ -271,7 +271,7 @@ impl<'a> 函数编译器<'a> {
                 ctx.breaks.push(j);
                 Ok(())
             }
-            语句::Continue => {
+            语句::继续 => {
                 let ctx = self
                     .loops
                     .last()
@@ -281,7 +281,7 @@ impl<'a> 函数编译器<'a> {
                 self.a.patch_to(j, to);
                 Ok(())
             }
-            语句::Assign { targets, value } => {
+            语句::赋值 { targets, value } => {
                 if targets.len() != 1 {
                     return Err("多目标赋值暂不原生编译".to_string());
                 }
@@ -289,15 +289,15 @@ impl<'a> 函数编译器<'a> {
                 self.store_target(&targets[0])?;
                 Ok(())
             }
-            语句::AnnAssign { 目标, value, .. } => {
+            语句::注解赋值 { 目标, value, .. } => {
                 let v = value.as_ref().ok_or_else(|| "只有注解没有值的赋值".to_string())?;
                 self.expr(v)?;
                 self.store_target(目标)?;
                 Ok(())
             }
-            语句::AugAssign { 目标, op, value } => {
+            语句::增强赋值 { 目标, op, value } => {
                 let name = match 目标 {
-                    表达式::Name(n) => n.clone(),
+                    表达式::名字(n) => n.clone(),
                     _ => return Err("增强赋值的目标必须是变量".to_string()),
                 };
                 let slot = self.slot_read(&name)?;
@@ -324,7 +324,7 @@ impl<'a> 函数编译器<'a> {
 
     fn store_target(&mut self, t: &表达式) -> Result<(), String> {
         match t {
-            表达式::Name(n) => {
+            表达式::名字(n) => {
                 let slot = self.slot_write(n);
                 self.a.store_rbp(-(8 * (slot as i32 + 1)), 寄存器::Rax);
                 Ok(())
@@ -393,15 +393,15 @@ impl<'a> 函数编译器<'a> {
 
     fn expr(&mut self, e: &表达式) -> Result<(), String> {
         match e {
-            表达式::Int(i) => {
+            表达式::整数(i) => {
                 self.a.mov_imm64(寄存器::Rax, *i);
                 Ok(())
             }
-            表达式::Bool(b) => {
+            表达式::布尔(b) => {
                 self.a.mov_imm64(寄存器::Rax, *b as i64);
                 Ok(())
             }
-            表达式::Name(n) => {
+            表达式::名字(n) => {
                 let slot = self.slot_read(n)?;
                 self.a.load_rbp(寄存器::Rax, -(8 * (slot as i32 + 1)));
                 Ok(())
@@ -414,7 +414,7 @@ impl<'a> 函数编译器<'a> {
                 self.a.弹出元素(寄存器::Rax);
                 self.arith(*op)
             }
-            表达式::UnaryOp { op, operand } => {
+            表达式::一元运算 { op, operand } => {
                 self.expr(operand)?;
                 match op {
                     一元运算::负 => self.a.neg(寄存器::Rax),
@@ -424,7 +424,7 @@ impl<'a> 函数编译器<'a> {
                 }
                 Ok(())
             }
-            表达式::Compare { left, ops, comparators } => {
+            表达式::比较 { left, ops, comparators } => {
                 if ops.len() != 1 || comparators.len() != 1 {
                     return Err("链式比较暂不原生编译".to_string());
                 }
@@ -469,7 +469,7 @@ impl<'a> 函数编译器<'a> {
                 self.a.patch_here(done);
                 Ok(())
             }
-            表达式::IfExp { test, body, orelse } => {
+            表达式::条件表达式 { test, body, orelse } => {
                 self.cond_jump_if_false(test)?;
                 let to_else = self.a.jcc_placeholder(条件::Equal);
                 self.expr(body)?;
@@ -479,9 +479,9 @@ impl<'a> 函数编译器<'a> {
                 self.a.patch_here(to_end);
                 Ok(())
             }
-            表达式::Call { func, args, keywords } => {
+            表达式::调用 { func, args, keywords } => {
                 let name = match func.as_ref() {
-                    表达式::Name(n) => n.clone(),
+                    表达式::名字(n) => n.clone(),
                     _ => return Err("只支持调用具名函数".to_string()),
                 };
                 if !keywords.is_empty() {
@@ -524,60 +524,60 @@ impl<'a> 函数编译器<'a> {
 fn stmt_name(s: &语句) -> &'static str {
     match s {
         语句::表达式(_) => "表达式语句",
-        语句::Assign { .. } => "赋值",
-        语句::AugAssign { .. } => "增强赋值",
-        语句::AnnAssign { .. } => "注解赋值",
-        语句::Return(_) => "返回",
-        语句::Delete(_) => "删除",
-        语句::Pass => "无操作",
-        语句::Break => "跳出",
-        语句::Continue => "继续",
-        语句::If { .. } => "如果",
-        语句::While { .. } => "当",
-        语句::For { .. } => "循环",
+        语句::赋值 { .. } => "赋值",
+        语句::增强赋值 { .. } => "增强赋值",
+        语句::注解赋值 { .. } => "注解赋值",
+        语句::返回(_) => "返回",
+        语句::删除(_) => "删除",
+        语句::空语句 => "无操作",
+        语句::跳出 => "跳出",
+        语句::继续 => "继续",
+        语句::如果 { .. } => "如果",
+        语句::当 { .. } => "当",
+        语句::循环 { .. } => "循环",
         语句::函数定义(_) => "函数定义",
         语句::类定义(_) => "类定义",
-        语句::Import { .. } => "导入",
-        语句::ImportFrom { .. } => "从…导入",
-        语句::Global(_) => "全局",
-        语句::Nonlocal(_) => "外层",
-        语句::Try { .. } => "尝试",
-        语句::Raise { .. } => "抛出",
-        语句::Assert { .. } => "断言",
-        语句::With { .. } => "使用",
-        语句::Match { .. } => "匹配",
+        语句::导入 { .. } => "导入",
+        语句::从导入 { .. } => "从…导入",
+        语句::全局(_) => "全局",
+        语句::非局部(_) => "外层",
+        语句::尝试 { .. } => "尝试",
+        语句::抛出 { .. } => "抛出",
+        语句::断言 { .. } => "断言",
+        语句::使用 { .. } => "使用",
+        语句::匹配 { .. } => "匹配",
     }
 }
 
 fn expr_name(e: &表达式) -> &'static str {
     match e {
-        表达式::Bool(_) => "布尔",
+        表达式::布尔(_) => "布尔",
         表达式::None => "空",
-        表达式::Int(_) => "整数",
-        表达式::Float(_) => "浮点数",
-        表达式::Str(_) => "文本",
-        表达式::FStr(_) => "f-string",
-        表达式::Name(_) => "名字",
-        表达式::Attribute { .. } => "属性",
-        表达式::Call { .. } => "调用",
+        表达式::整数(_) => "整数",
+        表达式::浮点(_) => "浮点数",
+        表达式::文本(_) => "文本",
+        表达式::格式文本(_) => "f-string",
+        表达式::名字(_) => "名字",
+        表达式::属性 { .. } => "属性",
+        表达式::调用 { .. } => "调用",
         表达式::下标形式 { .. } => "下标",
-        表达式::Tuple(_) => "元组",
-        表达式::List(_) => "列表",
-        表达式::Dict(_) => "字典",
-        表达式::Set(_) => "集合",
-        表达式::Slice { .. } => "切片",
+        表达式::元组(_) => "元组",
+        表达式::列表(_) => "列表",
+        表达式::字典(_) => "字典",
+        表达式::集合(_) => "集合",
+        表达式::切片 { .. } => "切片",
         表达式::二元运算 { .. } => "二元运算",
-        表达式::UnaryOp { .. } => "一元运算",
+        表达式::一元运算 { .. } => "一元运算",
         表达式::布尔运算 { .. } => "与/或",
-        表达式::Compare { .. } => "比较",
-        表达式::IfExp { .. } => "条件表达式",
-        表达式::Lambda { .. } => "lambda",
+        表达式::比较 { .. } => "比较",
+        表达式::条件表达式 { .. } => "条件表达式",
+        表达式::匿名函数 { .. } => "lambda",
         表达式::推导 { .. } => "推导式",
-        表达式::Starred(_) => "星号",
-        表达式::Yield(_) => "让出",
-        表达式::YieldFrom(_) => "让出自",
-        表达式::Await(_) => "等待",
-        表达式::NamedExpr { .. } => "海象",
+        表达式::星号(_) => "星号",
+        表达式::让出(_) => "让出",
+        表达式::让出自(_) => "让出自",
+        表达式::等待(_) => "等待",
+        表达式::命名表达式 { .. } => "海象",
     }
 }
 

@@ -23,17 +23,17 @@ use crate::语法规范::{self, 关键字种类};
 #[derive(Clone, Debug, PartialEq)]
 pub enum 记号种类 {
     /// 标识符（允许 Unicode 汉字，例如 `矩形`）。
-    Name(String),
+    名字(String),
     /// 关键字（只有中文写法）。
     关键字实参(关键字种类),
     /// 整数字面量。
-    Int(i64),
+    整数(i64),
     /// 浮点数字面量。
-    Float(f64),
+    浮点(f64),
     /// 字符串字面量（已完成转义解码）。
-    Str(String),
+    文本(String),
     /// f-string 字面量。
-    FStr(Vec<格式化段>),
+    格式文本(Vec<格式化段>),
     /// 运算符与分隔符。
     操作(String),
     /// 逻辑行结束。
@@ -61,7 +61,7 @@ pub struct 记号 {
 #[derive(Clone, Debug, PartialEq)]
 pub enum 格式化段种类 {
     /// 字面文本（`{{`/`}}` 已还原成单个大括号）。
-    Lit(String),
+    字面(String),
     /// 替换字段 `{表达式}`。
     表达式 {
         /// 表达式词法分析的结果，可直接交给语法分析器。
@@ -464,7 +464,7 @@ impl 词法分析器 {
         let 文本错误: String = self.chars[start..self.位置].iter().collect();
         match 语法规范::kw_of(&文本错误) {
             Some(kw) => self.压入(记号种类::关键字实参(kw)),
-            None => self.压入(记号种类::Name(文本错误)),
+            None => self.压入(记号种类::名字(文本错误)),
         }
     }
 
@@ -550,7 +550,7 @@ impl 词法分析器 {
                 }
                 let value = i64::from_str_radix(&digits, radix)
                     .map_err(|_| self.err("整数字面量超出 64 位有符号整数范围"))?;
-                self.压入(记号种类::Int(value));
+                self.压入(记号种类::整数(value));
                 return Ok(());
             }
         }
@@ -604,10 +604,10 @@ impl 词法分析器 {
         }
         if is_float {
             let value: f64 = 文本错误.parse().map_err(|_| self.err("浮点数字面量无效"))?;
-            self.压入(记号种类::Float(value));
+            self.压入(记号种类::浮点(value));
         } else {
             let value: i64 = 文本错误.parse().map_err(|_| self.err("整数字面量超出 64 位有符号整数范围"))?;
-            self.压入(记号种类::Int(value));
+            self.压入(记号种类::整数(value));
         }
         Ok(())
     }
@@ -670,14 +670,14 @@ impl 词法分析器 {
 
         let kind = if prefix.fstring {
             let segs = self.lex_fstring_body(prefix.raw, triple, quote)?;
-            记号种类::FStr(segs)
+            记号种类::格式文本(segs)
         } else {
             if prefix.bytes {
                 // TODO(bytes)：字节串字面量目前按普通字符串处理并解码成文本，
                 // 等 `值::字节串` 就绪后应改为保存原始字节。
             }
             let 文本错误 = self.lex_str_body(prefix.raw, triple, quote)?;
-            记号种类::Str(文本错误)
+            记号种类::文本(文本错误)
         };
         Ok(记号 {
             种类: kind,
@@ -843,12 +843,12 @@ impl 词法分析器 {
                     let (seg, self_doc) = self.lex_fstring_field(raw)?;
                     if !lit.is_empty() {
                         segs.push(格式化段 {
-                            种类: 格式化段种类::Lit(std::mem::take(&mut lit)),
+                            种类: 格式化段种类::字面(std::mem::take(&mut lit)),
                         });
                     }
                     if let Some(prefix) = self_doc {
                         segs.push(格式化段 {
-                            种类: 格式化段种类::Lit(prefix),
+                            种类: 格式化段种类::字面(prefix),
                         });
                     }
                     segs.push(seg);
@@ -864,7 +864,7 @@ impl 词法分析器 {
         }
         if !lit.is_empty() {
             segs.push(格式化段 {
-                种类: 格式化段种类::Lit(lit),
+                种类: 格式化段种类::字面(lit),
             });
         }
         Ok(segs)
@@ -1010,12 +1010,12 @@ impl 词法分析器 {
                     let (seg, self_doc) = self.lex_fstring_field(raw)?;
                     if !lit.is_empty() {
                         segs.push(格式化段 {
-                            种类: 格式化段种类::Lit(std::mem::take(&mut lit)),
+                            种类: 格式化段种类::字面(std::mem::take(&mut lit)),
                         });
                     }
                     if let Some(prefix) = self_doc {
                         segs.push(格式化段 {
-                            种类: 格式化段种类::Lit(prefix),
+                            种类: 格式化段种类::字面(prefix),
                         });
                     }
                     segs.push(seg);
@@ -1025,7 +1025,7 @@ impl 词法分析器 {
                     self.bump();
                     if !lit.is_empty() {
                         segs.push(格式化段 {
-                            种类: 格式化段种类::Lit(lit),
+                            种类: 格式化段种类::字面(lit),
                         });
                     }
                     return Ok(segs);

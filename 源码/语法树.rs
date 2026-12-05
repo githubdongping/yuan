@@ -219,30 +219,30 @@ pub struct 形参表 {
 #[derive(Clone, Debug)]
 pub enum 格式化部分 {
     /// 字面文本。
-    Lit(String),
+    字面(String),
     /// `{表达式}`。
     表达式(表达式),
     /// `{表达式!转换}`，转换取 `s` / `r` / `a`。
-    ExprConv(表达式, char),
+    表达式转换(表达式, char),
     /// `{表达式:格式规格}`。
-    ExprFormat(表达式, String),
+    表达式格式(表达式, String),
 }
 
 /// 表达式。对应 CPython 的 `ast_expr`。
 #[derive(Clone, Debug)]
 pub enum 表达式 {
-    Bool(bool),
+    布尔(bool),
     None,
-    Int(i64),
-    Float(f64),
-    Str(String),
-    FStr(Vec<格式化部分>),
-    Name(String),
-    Attribute {
+    整数(i64),
+    浮点(f64),
+    文本(String),
+    格式文本(Vec<格式化部分>),
+    名字(String),
+    属性 {
         value: Box<表达式>,
         attr: String,
     },
-    Call {
+    调用 {
         func: Box<表达式>,
         args: Vec<实参节点>,
         keywords: Vec<关键字实参>,
@@ -254,12 +254,12 @@ pub enum 表达式 {
         /// 下标表达式。
         index: Box<表达式>,
     },
-    Tuple(Vec<表达式>),
-    List(Vec<表达式>),
+    元组(Vec<表达式>),
+    列表(Vec<表达式>),
     /// 字典字面量；`None` 的键表示 `**expr` 解包。
-    Dict(Vec<(Option<表达式>, 表达式)>),
-    Set(Vec<表达式>),
-    Slice {
+    字典(Vec<(Option<表达式>, 表达式)>),
+    集合(Vec<表达式>),
+    切片 {
         lower: Option<Box<表达式>>,
         upper: Option<Box<表达式>>,
         step: Option<Box<表达式>>,
@@ -269,7 +269,7 @@ pub enum 表达式 {
         op: 二元运算,
         right: Box<表达式>,
     },
-    UnaryOp {
+    一元运算 {
         op: 一元运算,
         operand: Box<表达式>,
     },
@@ -277,17 +277,17 @@ pub enum 表达式 {
         op: 布尔运算,
         values: Vec<表达式>,
     },
-    Compare {
+    比较 {
         left: Box<表达式>,
         ops: Vec<比较运算>,
         comparators: Vec<表达式>,
     },
-    IfExp {
+    条件表达式 {
         test: Box<表达式>,
         body: Box<表达式>,
         orelse: Box<表达式>,
     },
-    Lambda {
+    匿名函数 {
         args: Box<形参表>,
         body: Box<表达式>,
     },
@@ -298,13 +298,13 @@ pub enum 表达式 {
         generators: Vec<推导>,
     },
     /// `*expr`（仅在调用与容器字面量中出现）。
-    Starred(Box<表达式>),
-    Yield(Option<Box<表达式>>),
+    星号(Box<表达式>),
+    让出(Option<Box<表达式>>),
     /// `让出自 e`（yield from）：把 `e` 的每个元素依次让出。
-    YieldFrom(Box<表达式>),
-    Await(Box<表达式>),
+    让出自(Box<表达式>),
+    等待(Box<表达式>),
     /// `名字 := 值`。
-    NamedExpr {
+    命名表达式 {
         目标: Box<表达式>,
         value: Box<表达式>,
     },
@@ -313,9 +313,9 @@ pub enum 表达式 {
 /// 推导式类型。
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum 推导种类 {
-    List,
-    Set,
-    Dict,
+    列表,
+    集合,
+    字典,
     生成器对象,
 }
 
@@ -388,55 +388,55 @@ pub struct 匹配分支 {
 #[derive(Clone, Debug)]
 pub enum 模式节点 {
     /// 捕获全部（`_`）。
-    Wildcard,
+    通配,
     /// 字面量匹配。
     值(表达式),
     /// 捕获单个名字。
-    Capture(String),
+    捕获(String),
     /// 序列模式。
-    Sequence(Vec<模式节点>),
+    序列(Vec<模式节点>),
     /// 映射模式。
-    Mapping(Vec<(表达式, 模式节点)>, Option<Box<模式节点>>),
+    映射(Vec<(表达式, 模式节点)>, Option<Box<模式节点>>),
     /// 或模式。
     或(Vec<模式节点>),
     /// 类模式。
-    Class { cls: 表达式, args: Vec<模式节点>, kwd_attrs: Vec<(String, 模式节点)> },
+    类 { cls: 表达式, args: Vec<模式节点>, kwd_attrs: Vec<(String, 模式节点)> },
 }
 
 /// 语句节点种类。对应 CPython 的 `ast_stmt`。
 #[derive(Clone, Debug)]
 pub enum 语句 {
     表达式(表达式),
-    Assign {
+    赋值 {
         targets: Vec<表达式>,
         value: 表达式,
     },
-    AugAssign {
+    增强赋值 {
         目标: 表达式,
         op: 二元运算,
         value: 表达式,
     },
-    AnnAssign {
+    注解赋值 {
         目标: 表达式,
         annotation: 表达式,
         value: Option<表达式>,
     },
-    Return(Option<表达式>),
-    Delete(Vec<表达式>),
-    Pass,
-    Break,
-    Continue,
-    If {
+    返回(Option<表达式>),
+    删除(Vec<表达式>),
+    空语句,
+    跳出,
+    继续,
+    如果 {
         test: 表达式,
         body: Vec<Stmt>,
         orelse: Vec<Stmt>,
     },
-    While {
+    当 {
         test: 表达式,
         body: Vec<Stmt>,
         orelse: Vec<Stmt>,
     },
-    For {
+    循环 {
         目标: 表达式,
         iter: 表达式,
         body: Vec<Stmt>,
@@ -446,37 +446,37 @@ pub enum 语句 {
     },
     函数定义(函数定义),
     类定义(类定义),
-    Import {
+    导入 {
         names: Vec<别名>,
     },
-    ImportFrom {
+    从导入 {
         module: String,
         names: Vec<别名>,
         level: usize,
     },
-    Global(Vec<String>),
-    Nonlocal(Vec<String>),
-    Try {
+    全局(Vec<String>),
+    非局部(Vec<String>),
+    尝试 {
         body: Vec<Stmt>,
         handlers: Vec<捕获处理器>,
         orelse: Vec<Stmt>,
         finalbody: Vec<Stmt>,
     },
-    Raise {
+    抛出 {
         exc: Option<表达式>,
         cause: Option<表达式>,
     },
-    Assert {
+    断言 {
         test: 表达式,
         msg: Option<表达式>,
     },
-    With {
+    使用 {
         items: Vec<使用项>,
         body: Vec<Stmt>,
         /// 异步 使用：走 __进入异步__ / __退出异步__ 协议。
         is_async: bool,
     },
-    Match {
+    匹配 {
         subject: 表达式,
         cases: Vec<匹配分支>,
     },

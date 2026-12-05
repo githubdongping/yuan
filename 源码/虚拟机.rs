@@ -38,13 +38,13 @@ use crate::值模块::{
 /// 一次执行的控制流。
 enum 流程 {
     /// 继续执行下一条指令。
-    Continue,
+    继续,
     /// 从当前帧返回。
-    Return(值),
+    返回(值),
     /// 生成器让出（帧已回存到生成器对象里，执行循环应当退出）。
     Suspend,
     /// 任务在等一个还没完成的未来（帧原样留在任务里，执行循环应当退出）。
-    Await,
+    等待,
 }
 
 /// `让出自` 的委托目标。
@@ -543,8 +543,8 @@ impl 虚拟机 {
                 continue;
             }
             match self.exec(instr) {
-                Ok(流程::Continue) => {}
-                Ok(流程::Await) => {
+                Ok(流程::继续) => {}
+                Ok(流程::等待) => {
                     // 任务挂起在某个未来上：帧原样留在任务里，直接退出。
                     return Ok(result);
                 }
@@ -554,7 +554,7 @@ impl 虚拟机 {
                         return Ok(result);
                     }
                 }
-                Ok(流程::Return(v)) => {
+                Ok(流程::返回(v)) => {
                     let f = self.帧列表.pop().unwrap();
                     if self.keep_finished {
                         self.finished = Some(f);
@@ -980,7 +980,7 @@ impl 虚拟机 {
                     f.pc = handler.目标;
                     return Ok(Some(()));
                 }
-                处理器种类::With => {
+                处理器种类::使用 => {
                     // 调用 `__退出__(异常类型, 异常值, None)`。
                     let exit = match handler.数据.clone() {
                         Some(v) => v,
@@ -1206,7 +1206,7 @@ impl 虚拟机 {
                 let obj = 弹出!();
                 self.del_attr(&obj, &name)?;
             }
-            操作::Call(n) => {
+            操作::调用(n) => {
                 let args = 弹出多个!(n);
                 let callee = 弹出!();
                 let v = self.调用值(&callee, args, vec![])?;
@@ -1278,12 +1278,12 @@ impl 虚拟机 {
                 let v = self.binary_op(op, &a, &b)?;
                 帧!().stack.push(v);
             }
-            操作::UnaryOp(op) => {
+            操作::一元运算(op) => {
                 let a = 弹出!();
                 let v = self.unary_op(op, &a)?;
                 帧!().stack.push(v);
             }
-            操作::Compare(op) => {
+            操作::比较(op) => {
                 let b = 弹出!();
                 let a = 弹出!();
                 let v = self.compare(op, &a, &b)?;
@@ -1427,7 +1427,7 @@ impl 虚拟机 {
                     帧!().pc = t;
                 }
             }
-            操作::Return => {
+            操作::返回 => {
                 let v = 弹出!();
                 // 「等待 某协程」压进来的子帧：返回时把结果交回协程对象。
                 let awaited = self.帧列表.last().and_then(|f| f.await_target.clone());
@@ -1457,7 +1457,7 @@ impl 虚拟机 {
                     }
                     return Ok(流程::Suspend);
                 }
-                return Ok(流程::Return(v));
+                return Ok(流程::返回(v));
             }
             操作::AwaitValue => {
                 let v = 弹出!();
@@ -1476,7 +1476,7 @@ impl 虚拟机 {
                                     ));
                                 }
                                 self.pending_future = Some(f);
-                                return Ok(流程::Await);
+                                return Ok(流程::等待);
                             }
                         }
                     }
@@ -1509,7 +1509,7 @@ impl 虚拟机 {
                     other => 帧!().stack.push(other.clone()),
                 }
             }
-            操作::Yield => {
+            操作::让出 => {
                 let v = 弹出!();
                 self.last_yield = Some(v);
                 self.gen_finished = false;
@@ -1527,7 +1527,7 @@ impl 虚拟机 {
                 }
                 return Ok(流程::Suspend);
             }
-            操作::YieldFrom => {
+            操作::让出自 => {
                 let v = 弹出!();
                 let parent = match self.gen_stack.last() {
                     Some(g) => g.clone(),
@@ -1585,7 +1585,7 @@ impl 虚拟机 {
             操作::FinallyEnd { .. } => {
                 // `finally` 收尾：正常路径继续往下走。
             }
-            操作::Raise => {
+            操作::抛出 => {
                 let v = 弹出!();
                 let mut err = self.exception_value_to_error(&v)?;
                 self.push_trace_frame(&mut err);
@@ -1622,7 +1622,7 @@ impl 虚拟机 {
             操作::SetPendingExc => {
                 帧!().stack.pop();
             }
-            操作::Import(i) => {
+            操作::导入(i) => {
                 let name = 帧!().代码.名称表[i].clone();
                 // 导入 包.子 要先把整条链都导进来，但**绑定的名字是顶层包**
                 // （与 Python 一致：import a.b 之后只有  可见）。
@@ -1631,7 +1631,7 @@ impl 虚拟机 {
                 let m = if top == name { full } else { self.import_module(&top)? };
                 帧!().stack.push(m);
             }
-            操作::ImportFrom {
+            操作::从导入 {
                 module,
                 name,
                 level,
@@ -1670,7 +1670,7 @@ impl 虚拟机 {
                     }
                 }
             }
-            操作::Assert(msg) => {
+            操作::断言(msg) => {
                 let v = 弹出!();
                 if !self.为真(&v)? {
                     let 文本错误 = match msg {
@@ -2208,7 +2208,7 @@ impl 虚拟机 {
                 // 保留操作码，语义与 `ListAppend` 相同。
             }
         }
-        Ok(流程::Continue)
+        Ok(流程::继续)
     }
 
     // —— 垃圾回收 ——
