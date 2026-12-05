@@ -405,7 +405,7 @@ impl RxParser {
         })
     }
 
-    fn class_escape(&mut self, ranges: &mut Vec<(char, char)>) -> Result<(), RuntimeError> {
+    fn 正则_类转义(&mut self, ranges: &mut Vec<(char, char)>) -> Result<(), RuntimeError> {
         let c = self.next_char()?;
         match c {
             'd' => ranges.push(('0', '9')),
@@ -453,7 +453,7 @@ impl RxParser {
             first = false;
             let c = self.next_char()?;
             if c == '\\' {
-                self.class_escape(&mut ranges)?;
+                self.正则_类转义(&mut ranges)?;
                 continue;
             }
             if self.peek() == Some('-') && self.chars.get(self.pos + 1).copied() != Some(']') {
@@ -470,7 +470,7 @@ impl RxParser {
 
 type Caps = Vec<Option<(usize, usize)>>;
 
-fn rx_ends(node: &Rx, t: &[char], pos: usize, caps: &Caps) -> Vec<(usize, Caps)> {
+fn 新正则_结束位置(node: &Rx, t: &[char], pos: usize, caps: &Caps) -> Vec<(usize, Caps)> {
     match node {
         Rx::Empty => vec![(pos, caps.clone())],
         Rx::Char(c) => {
@@ -554,7 +554,7 @@ fn rx_ends(node: &Rx, t: &[char], pos: usize, caps: &Caps) -> Vec<(usize, Caps)>
         }
         Rx::Group(idx, inner) => {
             let mut out = Vec::new();
-            for (e, mut c) in rx_ends(inner, t, pos, caps) {
+            for (e, mut c) in 新正则_结束位置(inner, t, pos, caps) {
                 if *idx < c.len() {
                     c[*idx] = Some((pos, e));
                 }
@@ -565,7 +565,7 @@ fn rx_ends(node: &Rx, t: &[char], pos: usize, caps: &Caps) -> Vec<(usize, Caps)>
         Rx::Alt(alts) => {
             let mut out = Vec::new();
             for a in alts {
-                out.extend(rx_ends(a, t, pos, caps));
+                out.extend(新正则_结束位置(a, t, pos, caps));
             }
             out
         }
@@ -583,9 +583,9 @@ fn rx_ends(node: &Rx, t: &[char], pos: usize, caps: &Caps) -> Vec<(usize, Caps)>
         Rx::Cond(idx, yes, no) => {
             let taken = caps.get(*idx).map(|c| c.is_some()).unwrap_or(false);
             if taken {
-                rx_ends(yes, t, pos, caps)
+                新正则_结束位置(yes, t, pos, caps)
             } else {
-                rx_ends(no, t, pos, caps)
+                新正则_结束位置(no, t, pos, caps)
             }
         }
         Rx::Concat(parts) => {
@@ -593,7 +593,7 @@ fn rx_ends(node: &Rx, t: &[char], pos: usize, caps: &Caps) -> Vec<(usize, Caps)>
             for part in parts {
                 let mut next: Vec<(usize, Caps)> = Vec::new();
                 for (p, c) in cur {
-                    next.extend(rx_ends(part, t, p, &c));
+                    next.extend(新正则_结束位置(part, t, p, &c));
                 }
                 cur = next;
                 if cur.is_empty() {
@@ -609,7 +609,7 @@ fn rx_ends(node: &Rx, t: &[char], pos: usize, caps: &Caps) -> Vec<(usize, Caps)>
             while count <= limit {
                 let mut next: Vec<(usize, Caps)> = Vec::new();
                 for (p, c) in levels.last().unwrap() {
-                    for (e, c2) in rx_ends(inner, t, *p, c) {
+                    for (e, c2) in 新正则_结束位置(inner, t, *p, c) {
                         if e > *p {
                             next.push((e, c2));
                         }
@@ -641,12 +641,12 @@ fn rx_ends(node: &Rx, t: &[char], pos: usize, caps: &Caps) -> Vec<(usize, Caps)>
         }
         Rx::Atomic(inner) | Rx::Possessive(inner) => {
             // 原子组/占有量词：只保留第一个（最长）结束位置，后续不再回溯进入。
-            let mut r = rx_ends(inner, t, pos, caps);
+            let mut r = 新正则_结束位置(inner, t, pos, caps);
             r.truncate(1);
             r
         }
         Rx::Ahead(inner, neg) => {
-            let results = rx_ends(inner, t, pos, caps);
+            let results = 新正则_结束位置(inner, t, pos, caps);
             let hit = !results.is_empty();
             if hit != *neg {
                 if *neg {
@@ -662,7 +662,7 @@ fn rx_ends(node: &Rx, t: &[char], pos: usize, caps: &Caps) -> Vec<(usize, Caps)>
         Rx::Behind(inner, neg) => {
             let mut res: Vec<(usize, Caps)> = Vec::new();
             for s in 0..=pos {
-                for (e, c) in rx_ends(inner, t, s, caps) {
+                for (e, c) in 新正则_结束位置(inner, t, s, caps) {
                     if e == pos {
                         res.push((pos, c));
                     }
@@ -693,7 +693,7 @@ struct RxHit {
     caps: Caps,
 }
 
-fn rx_compile(pattern: &str) -> Result<RxCompiled, RuntimeError> {
+fn 新正则_编译(pattern: &str) -> Result<RxCompiled, RuntimeError> {
     let mut pat = pattern.to_string();
     let mut icase = false;
     let mut multiline = false;
@@ -719,10 +719,10 @@ fn rx_compile(pattern: &str) -> Result<RxCompiled, RuntimeError> {
     })
 }
 
-fn rx_find(c: &RxCompiled, t: &[char], from: usize) -> Option<RxHit> {
+fn 新正则_查找(c: &RxCompiled, t: &[char], from: usize) -> Option<RxHit> {
     for s in from..=t.len() {
         let caps: Caps = vec![None; c.groups + 1];
-        if let Some((e, caps2)) = rx_ends(&c.node, t, s, &caps).into_iter().next() {
+        if let Some((e, caps2)) = 新正则_结束位置(&c.node, t, s, &caps).into_iter().next() {
             return Some(RxHit {
                 start: s,
                 end: e,
@@ -733,10 +733,10 @@ fn rx_find(c: &RxCompiled, t: &[char], from: usize) -> Option<RxHit> {
     None
 }
 
-fn rx_find_all(c: &RxCompiled, t: &[char]) -> Vec<RxHit> {
+fn 新正则_查找全部位置(c: &RxCompiled, t: &[char]) -> Vec<RxHit> {
     let mut out: Vec<RxHit> = Vec::new();
     let mut from = 0usize;
-    while let Some(h) = rx_find(c, t, from) {
+    while let Some(h) = 新正则_查找(c, t, from) {
         let next = if h.end == h.start { h.end + 1 } else { h.end };
         out.push(h);
         if next > t.len() {
@@ -747,7 +747,7 @@ fn rx_find_all(c: &RxCompiled, t: &[char]) -> Vec<RxHit> {
     out
 }
 
-fn caps_text(t: &[char], span: Option<(usize, usize)>) -> String {
+fn 捕获组文本(t: &[char], span: Option<(usize, usize)>) -> String {
     match span {
         Some((s, e)) => t[s..e].iter().collect(),
         None => String::new(),
@@ -765,7 +765,7 @@ fn rx_str(v: &Value, en: &str) -> Result<String, RuntimeError> {
     }
 }
 
-fn rx_count_arg(args: &[Value]) -> Option<usize> {
+fn 新正则_计数参数(args: &[Value]) -> Option<usize> {
     match args.get(3) {
         Some(Value::Int(n)) => Some((*n).max(0) as usize),
         _ => None,
@@ -774,48 +774,48 @@ fn rx_count_arg(args: &[Value]) -> Option<usize> {
 
 fn build_re() -> Value {
     let mut b = ModBuilder::new();
-    b.func("搜索", "search", rx_search)
-        .func("全部匹配", "findall", rx_findall)
+    b.func("搜索", "search", 新正则_搜索)
+        .func("全部匹配", "findall", 新正则_全部匹配)
         .func("替换", "sub", rx_sub)
         .func("分割", "split", rx_split)
         .func("是否匹配", "ismatch", rx_is_match)
-        .func("全匹配", "fullmatch", rx_fullmatch)
+        .func("全匹配", "fullmatch", 新正则_全匹配)
         .func("替换计数", "subn", rx_subn)
-        .func("查找全部", "finditer", rx_finditer)
-        .func("搜索组", "search_groups", rx_search_groups)
-        .func("全部匹配组", "findall_groups", rx_findall_groups)
-        .func("分组字典", "groupdict", rx_groupdict)
-        .func("搜索对象", "search_object", rx_search_object)
-        .func("转义", "escape", rx_escape);
+        .func("查找全部", "finditer", 新正则_查找全部)
+        .func("搜索组", "search_groups", 新正则_搜索组)
+        .func("全部匹配组", "findall_groups", 新正则_全部匹配组)
+        .func("分组字典", "groupdict", 新正则_分组字典)
+        .func("搜索对象", "search_object", 新正则_搜索对象)
+        .func("转义", "escape", 新正则_转义);
     b.finish("正则")
 }
 
-fn rx_search(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 新正则_搜索(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let pat = rx_str(&取实参(&args, 0)?, "搜索")?;
     let 文本错误 = rx_str(&取实参(&args, 1)?, "搜索")?;
-    let c = rx_compile(&pat)?;
+    let c = 新正则_编译(&pat)?;
     let t: Vec<char> = 文本错误.chars().collect();
-    match rx_find(&c, &t, 0) {
+    match 新正则_查找(&c, &t, 0) {
         Some(h) => Ok(文本值(rx_text(&t, &h))),
         None => Ok(Value::None),
     }
 }
 
-fn rx_findall(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 新正则_全部匹配(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let pat = rx_str(&取实参(&args, 0)?, "全部匹配")?;
     let 文本错误 = rx_str(&取实参(&args, 1)?, "全部匹配")?;
-    let c = rx_compile(&pat)?;
+    let c = 新正则_编译(&pat)?;
     let t: Vec<char> = 文本错误.chars().collect();
-    let out: Vec<Value> = rx_find_all(&c, &t)
+    let out: Vec<Value> = 新正则_查找全部位置(&c, &t)
         .iter()
         .map(|h| {
             if c.groups == 0 {
                 文本值(rx_text(&t, h))
             } else if c.groups == 1 {
-                文本值(caps_text(&t, h.caps.get(1).and_then(|x| *x)))
+                文本值(捕获组文本(&t, h.caps.get(1).and_then(|x| *x)))
             } else {
                 let items: Vec<Value> = (1..=c.groups)
-                    .map(|i| 文本值(caps_text(&t, h.caps.get(i).and_then(|x| *x))))
+                    .map(|i| 文本值(捕获组文本(&t, h.caps.get(i).and_then(|x| *x))))
                     .collect();
                 Value::Tuple(std::rc::Rc::new(items))
             }
@@ -851,7 +851,7 @@ fn rx_replacement(
                             if n == 0 {
                                 out.push_str(&rx_text(t, h));
                             } else if let Some(Some(span)) = h.caps.get(n) {
-                                out.push_str(&caps_text(t, Some(*span)));
+                                out.push_str(&捕获组文本(t, Some(*span)));
                             }
                         }
                         Some('g') => {
@@ -876,7 +876,7 @@ fn rx_replacement(
                                     if idx == 0 {
                                         out.push_str(&rx_text(t, h));
                                     } else if let Some(Some(span)) = h.caps.get(idx) {
-                                        out.push_str(&caps_text(t, Some(*span)));
+                                        out.push_str(&捕获组文本(t, Some(*span)));
                                     }
                                 }
                             }
@@ -908,13 +908,13 @@ fn rx_sub_impl(
     let pat = rx_str(&取实参(&args, 0)?, "替换")?;
     let repl = 取实参(&args, 1)?;
     let 文本错误 = rx_str(&取实参(&args, 2)?, "替换")?;
-    let limit = rx_count_arg(&args).unwrap_or(usize::MAX);
-    let c = rx_compile(&pat)?;
+    let limit = 新正则_计数参数(&args).unwrap_or(usize::MAX);
+    let c = 新正则_编译(&pat)?;
     let t: Vec<char> = 文本错误.chars().collect();
     let mut out = String::new();
     let mut last = 0usize;
     let mut n = 0usize;
-    for h in rx_find_all(&c, &t) {
+    for h in 新正则_查找全部位置(&c, &t) {
         if n >= limit {
             break;
         }
@@ -940,15 +940,15 @@ fn rx_subn(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
 fn rx_split(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let pat = rx_str(&取实参(&args, 0)?, "分割")?;
     let 文本错误 = rx_str(&取实参(&args, 1)?, "分割")?;
-    let c = rx_compile(&pat)?;
+    let c = 新正则_编译(&pat)?;
     let t: Vec<char> = 文本错误.chars().collect();
     let mut out: Vec<Value> = Vec::new();
     let mut last = 0usize;
-    for h in rx_find_all(&c, &t) {
+    for h in 新正则_查找全部位置(&c, &t) {
         out.push(文本值(t[last..h.start].iter().collect::<String>()));
         // CPython 的 re.split 会把捕获组内容插进结果里。
         for gi in 1..=c.groups {
-            out.push(文本值(caps_text(&t, h.caps.get(gi).and_then(|x| *x))));
+            out.push(文本值(捕获组文本(&t, h.caps.get(gi).and_then(|x| *x))));
         }
         last = h.end;
     }
@@ -959,88 +959,88 @@ fn rx_split(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
 fn rx_is_match(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let pat = rx_str(&取实参(&args, 0)?, "是否匹配")?;
     let 文本错误 = rx_str(&取实参(&args, 1)?, "是否匹配")?;
-    let c = rx_compile(&pat)?;
+    let c = 新正则_编译(&pat)?;
     let t: Vec<char> = 文本错误.chars().collect();
-    Ok(Value::Bool(rx_find(&c, &t, 0).is_some()))
+    Ok(Value::Bool(新正则_查找(&c, &t, 0).is_some()))
 }
 
-fn rx_fullmatch(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 新正则_全匹配(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let pat = rx_str(&取实参(&args, 0)?, "全匹配")?;
     let 文本错误 = rx_str(&取实参(&args, 1)?, "全匹配")?;
-    let c = rx_compile(&pat)?;
+    let c = 新正则_编译(&pat)?;
     let t: Vec<char> = 文本错误.chars().collect();
     let caps: Caps = vec![None; c.groups + 1];
-    let ok = rx_ends(&c.node, &t, 0, &caps)
+    let ok = 新正则_结束位置(&c.node, &t, 0, &caps)
         .iter()
         .any(|(e, _)| *e == t.len());
     Ok(Value::Bool(ok))
 }
 
-fn rx_finditer(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 新正则_查找全部(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let pat = rx_str(&取实参(&args, 0)?, "查找全部")?;
     let 文本错误 = rx_str(&取实参(&args, 1)?, "查找全部")?;
-    let c = rx_compile(&pat)?;
+    let c = 新正则_编译(&pat)?;
     let t: Vec<char> = 文本错误.chars().collect();
-    let out: Vec<Value> = rx_find_all(&c, &t)
+    let out: Vec<Value> = 新正则_查找全部位置(&c, &t)
         .iter()
         .map(|h| 文本值(rx_text(&t, h)))
         .collect();
     Ok(Value::new_list(out))
 }
 
-fn rx_search_groups(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 新正则_搜索组(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let pat = rx_str(&取实参(&args, 0)?, "搜索组")?;
     let 文本错误 = rx_str(&取实参(&args, 1)?, "搜索组")?;
-    let c = rx_compile(&pat)?;
+    let c = 新正则_编译(&pat)?;
     let t: Vec<char> = 文本错误.chars().collect();
-    let h = rx_find(&c, &t, 0)
+    let h = 新正则_查找(&c, &t, 0)
         .ok_or_else(|| RuntimeError::new("RegexError", "没有匹配"))?;
     let mut out: Vec<Value> = vec![文本值(rx_text(&t, &h))];
     for gi in 1..=c.groups {
-        out.push(文本值(caps_text(&t, h.caps.get(gi).copied().flatten())));
+        out.push(文本值(捕获组文本(&t, h.caps.get(gi).copied().flatten())));
     }
     Ok(Value::new_list(out))
 }
 
-fn rx_findall_groups(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 新正则_全部匹配组(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let pat = rx_str(&取实参(&args, 0)?, "全部匹配组")?;
     let 文本错误 = rx_str(&取实参(&args, 1)?, "全部匹配组")?;
-    let c = rx_compile(&pat)?;
+    let c = 新正则_编译(&pat)?;
     let t: Vec<char> = 文本错误.chars().collect();
     let mut out: Vec<Value> = Vec::new();
-    for h in rx_find_all(&c, &t) {
+    for h in 新正则_查找全部位置(&c, &t) {
         let mut groups: Vec<Value> = Vec::new();
         for gi in 1..=c.groups {
-            groups.push(文本值(caps_text(&t, h.caps.get(gi).copied().flatten())));
+            groups.push(文本值(捕获组文本(&t, h.caps.get(gi).copied().flatten())));
         }
         out.push(Value::new_list(groups));
     }
     Ok(Value::new_list(out))
 }
 
-fn rx_groupdict(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 新正则_分组字典(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let pat = rx_str(&取实参(&args, 0)?, "分组字典")?;
     let 文本错误 = rx_str(&取实参(&args, 1)?, "分组字典")?;
-    let c = rx_compile(&pat)?;
+    let c = 新正则_编译(&pat)?;
     let t: Vec<char> = 文本错误.chars().collect();
     let mut d = crate::值::PyDict::new();
-    if let Some(h) = rx_find(&c, &t, 0) {
+    if let Some(h) = 新正则_查找(&c, &t, 0) {
         for (name, idx) in &c.names {
             d.insert(
                 文本值(name.clone()),
-                文本值(caps_text(&t, h.caps.get(*idx).copied().flatten())),
+                文本值(捕获组文本(&t, h.caps.get(*idx).copied().flatten())),
             );
         }
     }
     Ok(Value::new_dict(d))
 }
 
-fn rx_search_object(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 新正则_搜索对象(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let pat = rx_str(&取实参(&args, 0)?, "搜索对象")?;
     let 文本错误 = rx_str(&取实参(&args, 1)?, "搜索对象")?;
-    let c = rx_compile(&pat)?;
+    let c = 新正则_编译(&pat)?;
     let t: Vec<char> = 文本错误.chars().collect();
-    let Some(h) = rx_find(&c, &t, 0) else {
+    let Some(h) = 新正则_查找(&c, &t, 0) else {
         return Ok(Value::None);
     };
     let mut d = crate::值::PyDict::new();
@@ -1049,13 +1049,13 @@ fn rx_search_object(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeErro
     d.insert(文本值("结束"), Value::Int(h.end as i64));
     let mut groups: Vec<Value> = Vec::new();
     for gi in 1..=c.groups {
-        groups.push(文本值(caps_text(&t, h.caps.get(gi).copied().flatten())));
+        groups.push(文本值(捕获组文本(&t, h.caps.get(gi).copied().flatten())));
     }
     d.insert(文本值("分组"), Value::new_list(groups));
     Ok(Value::new_dict(d))
 }
 
-fn rx_escape(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 新正则_转义(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let 文本错误 = rx_str(&取实参(&args, 0)?, "转义")?;
     let mut out = String::new();
     for ch in 文本错误.chars() {

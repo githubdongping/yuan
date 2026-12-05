@@ -400,8 +400,8 @@ fn 时间_睡眠(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> 
 
 fn 时间_世界时(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let secs = 数值实参(&args, 0)?;
-    let (y, mo, d, h, mi, se, days) = fields_of(secs);
-    let yday = days - days_from_civil(y, 1, 1) + 1;
+    let (y, mo, d, h, mi, se, days) = 数据类_字段(secs);
+    let yday = days - 日期转天数(y, 1, 1) + 1;
     let wday = (days + 3).rem_euclid(7);
     let mut dict: crate::值::PyDict = Default::default();
     dict.insert(文本值("年"), Value::Int(y));
@@ -448,7 +448,7 @@ fn 格式化纪元(secs: f64, fmt: &str) -> String {
             Some('S') => out.push_str(&format!("{:02}", sec)),
             Some('y') => out.push_str(&format!("{:02}", year.rem_euclid(100))),
             Some('j') => {
-                let yday = days - days_from_civil(year, 1, 1) + 1;
+                let yday = days - 日期转天数(year, 1, 1) + 1;
                 out.push_str(&format!("{:03}", yday));
             }
             Some('w') => out.push_str(&((days + 4).rem_euclid(7)).to_string()), // %w 星期日=0
@@ -592,8 +592,8 @@ fn 时间_解析时间(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeE
             _ => return Err(RuntimeError::new("ValueError", "解析时间：不支持的转换符")),
         }
     }
-    let days = days_from_civil(年, 月 as u32, 日 as u32);
-    let yday = days - days_from_civil(年, 1, 1) + 1;
+    let days = 日期转天数(年, 月 as u32, 日 as u32);
+    let yday = days - 日期转天数(年, 1, 1) + 1;
     let wday = (days + 3).rem_euclid(7);
     let mut dict: crate::值::PyDict = Default::default();
     dict.insert(文本值("年"), Value::Int(年));
@@ -1466,7 +1466,7 @@ fn 建临时文件() -> Value {
 // -- 通配符（glob 轻量） -------------------------------------------------
 
 /// 把 `*`、`?`、`[...]` 转成正则（只做基础通配）。
-fn glob_pattern_re(pat: &str) -> String {
+fn 通配符_模式正则(pat: &str) -> String {
     let mut out = String::new();
     let chars: Vec<char> = pat.chars().collect();
     let mut i = 0;
@@ -1509,7 +1509,7 @@ fn glob_pattern_re(pat: &str) -> String {
                 i = j + 1;
             }
             _ => {
-                out.push_str(&regex_escape(c));
+                out.push_str(&正则_字符转义(c));
                 i += 1;
             }
         }
@@ -1518,7 +1518,7 @@ fn glob_pattern_re(pat: &str) -> String {
 }
 
 /// 正则里要转义的字符。
-fn regex_escape(c: char) -> String {
+fn 正则_字符转义(c: char) -> String {
     if "\\.+*?()|[]{}^$#&-~".contains(c) {
         format!("\\{}", c)
     } else {
@@ -1528,7 +1528,7 @@ fn regex_escape(c: char) -> String {
 
 /// 通配符匹配（`fnmatch`）。
 fn 通配符_是否匹配(pat: &str, name: &str) -> bool {
-    let re_src = format!("^{}$", glob_pattern_re(pat));
+    let re_src = format!("^{}$", 通配符_模式正则(pat));
     match 正则_编译(&re_src) {
         Ok(node) => {
             let chars: Vec<char> = name.chars().collect();
@@ -1962,7 +1962,7 @@ fn 建哈希() -> Value {
 
 // —— 编码（十六进制 / Base64，binascii 与 base64 的核心部分） ——
 
-fn enc_input_bytes(args: &[Value]) -> Result<Vec<u8>, RuntimeError> {
+fn 编码_输入字节(args: &[Value]) -> Result<Vec<u8>, RuntimeError> {
     let v = 取实参(args, 0)?;
     match &v {
         Value::Str(s) => Ok(s.as_bytes().to_vec()),
@@ -2044,7 +2044,7 @@ fn 编码_Base64解码字节(文本错误: &str) -> Result<Vec<u8>, RuntimeError
 }
 
 fn 编码_十六进制化(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
-    let data = enc_input_bytes(&args)?;
+    let data = 编码_输入字节(&args)?;
     let hex: String = data.iter().map(|b| format!("{:02x}", b)).collect();
     Ok(文本值(hex))
 }
@@ -2065,7 +2065,7 @@ fn 编码_从十六进制(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, Runti
 }
 
 fn 编码_Base64编码(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
-    let data = enc_input_bytes(&args)?;
+    let data = 编码_输入字节(&args)?;
     Ok(文本值(编码_Base64编码字节(&data)))
 }
 
@@ -2217,7 +2217,7 @@ fn want_year_month(args: &[Value]) -> Result<(i64, u32), RuntimeError> {
     Ok((y, m as u32))
 }
 
-fn c_month_days_in(y: i64, m: u32) -> u32 {
+fn 日历_月天数判断(y: i64, m: u32) -> u32 {
     match m {
         1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
         4 | 6 | 9 | 11 => 30,
@@ -2233,7 +2233,7 @@ fn c_month_days_in(y: i64, m: u32) -> u32 {
 
 fn 日历_月天数(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let (y, m) = want_year_month(&args)?;
-    Ok(Value::Int(c_month_days_in(y, m) as i64))
+    Ok(Value::Int(日历_月天数判断(y, m) as i64))
 }
 
 fn 日历_一年天数(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
@@ -2244,7 +2244,7 @@ fn 日历_一年天数(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeE
 
 fn 日历_月首星期(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let (y, m) = want_year_month(&args)?;
-    let days = days_from_civil(y, m, 1);
+    let days = 日期转天数(y, m, 1);
     // 1970-01-01 是星期四，按「周一 = 0」的 CPython 约定换算。
     let wd = (days + 3).rem_euclid(7);
     Ok(Value::Int(wd))
@@ -2254,15 +2254,15 @@ fn 日历_星期几(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeErro
     let y = 整数实参(&args, 0)?;
     let m = 整数实参(&args, 1)?;
     let d = 整数实参(&args, 2)?;
-    let days = days_from_civil(y, m as u32, d as u32);
+    let days = 日期转天数(y, m as u32, d as u32);
     Ok(Value::Int((days + 3).rem_euclid(7)))
 }
 
 
 fn 日历_月各周(year: i64, month: i64) -> Vec<String> {
-    let first = days_from_civil(year, month as u32, 1);
+    let first = 日期转天数(year, month as u32, 1);
     let start = (first + 3).rem_euclid(7) as usize;
-    let dim = c_month_days_in(year, month as u32) as usize;
+    let dim = 日历_月天数判断(year, month as u32) as usize;
     let mut weeks = Vec::new();
     let mut day = 1usize;
     let mut cell = 0usize;
@@ -2360,7 +2360,7 @@ fn 日历_年历文本(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeE
     Ok(文本值(out.trim_end_matches('\n').to_string()))
 }
 
-fn days_from_civil(y: i64, m: u32, d: u32) -> i64 {
+fn 日期转天数(y: i64, m: u32, d: u32) -> i64 {
     let y = if m <= 2 { y - 1 } else { y };
     let era = if y >= 0 { y } else { y - 399 } / 400;
     let yoe = y - era * 400;
@@ -2370,7 +2370,7 @@ fn days_from_civil(y: i64, m: u32, d: u32) -> i64 {
     era * 146097 + doe - 719468
 }
 
-fn c_year_days(y: i64) -> i64 {
+fn 日历_年总天数(y: i64) -> i64 {
     if (y % 4 == 0 && y % 100 != 0) || y % 400 == 0 {
         366
     } else {
@@ -2640,28 +2640,28 @@ fn 建结构化() -> Value {
 
 // —— 复制 ——
 
-fn cp_deep(v: &Value) -> Result<Value, RuntimeError> {
+fn 复制_深拷贝(v: &Value) -> Result<Value, RuntimeError> {
     match v {
         Value::List(items) => {
             let mut out = Vec::new();
-            for it in items.borrow().iter() { out.push(cp_deep(it)?); }
+            for it in items.borrow().iter() { out.push(复制_深拷贝(it)?); }
             Ok(Value::List(std::rc::Rc::new(std::cell::RefCell::new(out))))
         }
         Value::Tuple(items) => {
             let mut out = Vec::new();
-            for it in items.iter() { out.push(cp_deep(it)?); }
+            for it in items.iter() { out.push(复制_深拷贝(it)?); }
             Ok(Value::Tuple(std::rc::Rc::new(out)))
         }
         Value::Dict(d) => {
             let mut out = crate::值::PyDict::new();
             for (k, val) in d.borrow().items() {
-                out.insert(cp_deep(&k)?, cp_deep(&val)?);
+                out.insert(复制_深拷贝(&k)?, 复制_深拷贝(&val)?);
             }
             Ok(Value::Dict(std::rc::Rc::new(std::cell::RefCell::new(out))))
         }
         Value::Set(items) => {
             let mut out = Vec::new();
-            for it in items.borrow().iter() { out.push(cp_deep(it)?); }
+            for it in items.borrow().iter() { out.push(复制_深拷贝(it)?); }
             Ok(Value::new_set(out))
         }
         Value::ByteArray(b) => Ok(Value::ByteArray(std::rc::Rc::new(std::cell::RefCell::new(b.borrow().clone())))),
@@ -2669,7 +2669,7 @@ fn cp_deep(v: &Value) -> Result<Value, RuntimeError> {
     }
 }
 
-fn cp_shallow(v: &Value) -> Result<Value, RuntimeError> {
+fn 复制_浅拷贝(v: &Value) -> Result<Value, RuntimeError> {
     match v {
         Value::List(items) => Ok(Value::List(std::rc::Rc::new(std::cell::RefCell::new(items.borrow().clone())))),
         Value::Dict(d) => { let mut nd = crate::值::PyDict::new(); for (k, v) in d.borrow().items() { nd.insert(k, v); } Ok(Value::Dict(std::rc::Rc::new(std::cell::RefCell::new(nd)))) }
@@ -2679,20 +2679,20 @@ fn cp_shallow(v: &Value) -> Result<Value, RuntimeError> {
     }
 }
 
-fn cp_do_deep(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 复制_深拷贝执行(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let v = 取实参(&args, 0)?;
-    cp_deep(&v)
+    复制_深拷贝(&v)
 }
 
-fn cp_do_shallow(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 复制_浅拷贝执行(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let v = 取实参(&args, 0)?;
-    cp_shallow(&v)
+    复制_浅拷贝(&v)
 }
 
 fn 建复制() -> Value {
     let mut b = ModBuilder::new();
-    b.func("深拷贝", "deepcopy", cp_do_deep);
-    b.func("浅拷贝", "copy", cp_do_shallow);
+    b.func("深拷贝", "deepcopy", 复制_深拷贝执行);
+    b.func("浅拷贝", "copy", 复制_浅拷贝执行);
     b.finish("复制")
 }
 
@@ -2933,27 +2933,27 @@ fn 建序列化() -> Value {
 // -- 日志（logging 的轻量子集） ------------------------------------------
 
 /// 日志记录器：保存级别与已写出的记录。
-fn log_get_logger(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 日志_取记录器(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let name = if args.is_empty() {
         "根".to_string()
     } else {
         string(&args, 0)?
     };
     // 记录器用一个简单的实例类，支持属性访问。
-    let t = log_logger_type(vm)?;
+    let t = 日志_记录器类型(vm)?;
     let mut fields: HashMap<String, Value> = HashMap::new();
     fields.insert("名称".to_string(), 文本值(name));
     fields.insert("级别".to_string(), Value::Int(30));
-    fields.insert("记录".to_string(), Value::new_list(log_records_snapshot()));
+    fields.insert("记录".to_string(), Value::new_list(日志_记录快照()));
     Ok(Value::new_instance_with(&t, fields))
 }
 
 /// 造（并缓存）记录器的类型。
-fn log_logger_type(vm: &mut Vm) -> Result<Rc<crate::类型对象::TypeObject>, RuntimeError> {
+fn 日志_记录器类型(vm: &mut Vm) -> Result<Rc<crate::类型对象::TypeObject>, RuntimeError> {
     let mut d: HashMap<String, Value> = HashMap::new();
     d.insert(
         "记录".to_string(),
-        Value::Builtin(BuiltinFunc::new("记录", "log", log_log, "")),
+        Value::Builtin(BuiltinFunc::new("记录", "log", 日志_输出, "")),
     );
     let base = vm.btypes.object_type.clone();
     crate::类型对象::type_new(
@@ -2974,14 +2974,14 @@ fn 建日志() -> Value {
         .value("警告", "WARNING", Value::Int(30))
         .value("错误", "ERROR", Value::Int(40))
         .value("严重", "CRITICAL", Value::Int(50))
-        .func("级别名", "getLevelName", log_level_name)
-        .func("取记录器", "getLogger", log_get_logger)
-        .func("配置", "basicConfig", log_basic_config);
+        .func("级别名", "getLevelName", 日志_级别名)
+        .func("取记录器", "getLogger", 日志_取记录器)
+        .func("配置", "basicConfig", 日志_基础配置);
     b.finish("日志")
 }
 
 /// 日志配置：设定级别。
-fn log_basic_config(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 日志_基础配置(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let level = if args.is_empty() {
         "警告".to_string()
     } else {
@@ -2992,7 +2992,7 @@ fn log_basic_config(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeErro
 }
 
 /// 级别值转名字。
-fn log_level_name(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 日志_级别名(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let n = 整数实参(&args, 0)?;
     let name = match n {
         10 => "调试",
@@ -3006,12 +3006,12 @@ fn log_level_name(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError>
 }
 
 /// 当前日志级别。
-fn log_level() -> String {
+fn 日志_级别() -> String {
     LOG_LEVEL.with(|l| l.borrow().clone())
 }
 
 /// 写一条日志记录（返回格式化后的文本）。
-fn log_log(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 日志_输出(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let level = if args.is_empty() {
         "信息".to_string()
     } else {
@@ -3024,7 +3024,7 @@ fn log_log(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
         String::new()
     };
     let line = format!("{}:{}", level, msg);
-    log_push(文本值(line.clone()));
+    日志_追加(文本值(line.clone()));
     println!("{}", line);
     Ok(文本值(line))
 }
@@ -3035,19 +3035,19 @@ thread_local! {
 }
 
 /// 日志记录列表（返回克隆，避免借用跨越作用域）。
-fn log_records_snapshot() -> Vec<Value> {
+fn 日志_记录快照() -> Vec<Value> {
     LOG_RECORDS.with(|r| r.borrow().clone())
 }
 
 /// 追加一条日志记录。
-fn log_push(line: Value) {
+fn 日志_追加(line: Value) {
     LOG_RECORDS.with(|r| r.borrow_mut().push(line));
 }
 
 // -- 命令行参数（argparse 的轻量子集） ----------------------------------
 
 /// 参数解析器：构造时给出「位置参数名」与「选项名」。
-fn ap_parser(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 命令行解析_构造(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let prog = string(&args, 0)?;
     let mut positionals: Vec<Value> = Vec::new();
     let mut options: Vec<Value> = Vec::new();
@@ -3083,7 +3083,7 @@ fn ap_parser(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
 }
 
 /// 解析命令行参数：返回字典（位置参数按声明顺序，选项用长名）。
-fn ap_parse_known_args(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 命令行解析_已知参数(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let spec = 取实参(&args, 0)?;
     let argv: Vec<Value> = if args.len() > 1 {
         match &args[1] {
@@ -3225,9 +3225,9 @@ fn ap_parse_known_args(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeEr
 /// 参数解析模块。
 fn 建命令行参数() -> Value {
     let mut b = ModBuilder::new();
-    b.func("解析器", "ArgumentParser", ap_parser)
-        .func("解析", "parse_known_args", ap_parse_known_args)
-        .func("解析全部", "parse_args", ap_parse_known_args);
+    b.func("解析器", "ArgumentParser", 命令行解析_构造)
+        .func("解析", "parse_known_args", 命令行解析_已知参数)
+        .func("解析全部", "parse_args", 命令行解析_已知参数);
     b.finish("命令行参数")
 }
 
@@ -3520,7 +3520,7 @@ fn 数据交换_转文本(vm: &mut Vm, args: Vec<Value>) -> Result<Value, Runtim
     let indent = 数据交换_缩进宽度(vm).unwrap_or(0);
     JSON_ASCII.with(|c| c.set(ascii));
     JSON_INDENT_W.with(|c| c.set(indent));
-    let r = json_encode(&v, 0, indent > 0);
+    let r = 数据交换_编码(&v, 0, indent > 0);
     JSON_INDENT_W.with(|c| c.set(0));
     Ok(文本值(r?))
 }
@@ -3529,7 +3529,7 @@ fn 数据交换_美化(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeE
     let v = args.first().cloned().unwrap_or(Value::None);
     JSON_ASCII.with(|c| c.set(true));
     JSON_INDENT_W.with(|c| c.set(2));
-    let r = json_encode(&v, 0, true);
+    let r = 数据交换_编码(&v, 0, true);
     JSON_INDENT_W.with(|c| c.set(0));
     Ok(文本值(r?))
 }
@@ -3560,15 +3560,15 @@ thread_local! {
     static JSON_ASCII: std::cell::Cell<bool> = std::cell::Cell::new(true);
 }
 
-fn json_indent(depth: usize) -> String {
+fn 数据交换_缩进(depth: usize) -> String {
     let w = JSON_INDENT_W.with(|c| c.get());
     " ".repeat(w * depth)
 }
 
-fn json_encode(v: &Value, depth: usize, pretty: bool) -> Result<String, RuntimeError> {
+fn 数据交换_编码(v: &Value, depth: usize, pretty: bool) -> Result<String, RuntimeError> {
     let nl = |d: usize| -> String {
         if pretty {
-            format!("\n{}", json_indent(d))
+            format!("\n{}", 数据交换_缩进(d))
         } else {
             String::new()
         }
@@ -3587,7 +3587,7 @@ fn json_encode(v: &Value, depth: usize, pretty: bool) -> Result<String, RuntimeE
             }
             crate::内建类型::fmt_float(*f)
         }
-        Value::Str(s) => json_escape(s),
+        Value::Str(s) => 数据交换_转义(s),
         Value::List(items) => {
             let l = items.borrow();
             if l.is_empty() {
@@ -3599,7 +3599,7 @@ fn json_encode(v: &Value, depth: usize, pretty: bool) -> Result<String, RuntimeE
                         out.push(',');
                     }
                     out.push_str(&nl(depth + 1));
-                    out.push_str(&json_encode(item, depth + 1, pretty)?);
+                    out.push_str(&数据交换_编码(item, depth + 1, pretty)?);
                 }
                 out.push_str(&nl(depth));
                 out.push(']');
@@ -3608,7 +3608,7 @@ fn json_encode(v: &Value, depth: usize, pretty: bool) -> Result<String, RuntimeE
         }
         Value::Tuple(items) => {
             let l: Vec<Value> = items.as_ref().clone();
-            json_encode(&Value::List(Rc::new(std::cell::RefCell::new(l))), depth, pretty)?
+            数据交换_编码(&Value::List(Rc::new(std::cell::RefCell::new(l))), depth, pretty)?
         }
         Value::Dict(d) => {
             let items = d.borrow().items();
@@ -3625,12 +3625,12 @@ fn json_encode(v: &Value, depth: usize, pretty: bool) -> Result<String, RuntimeE
                         Value::Str(s) => s.to_string(),
                         other => format!("{:?}", other),
                     };
-                    out.push_str(&json_escape(&key));
+                    out.push_str(&数据交换_转义(&key));
                     out.push(':');
                     if pretty {
                         out.push(' ');
                     }
-                    out.push_str(&json_encode(val, depth + 1, pretty)?);
+                    out.push_str(&数据交换_编码(val, depth + 1, pretty)?);
                 }
                 out.push_str(&nl(depth));
                 out.push('}');
@@ -3646,7 +3646,7 @@ fn json_encode(v: &Value, depth: usize, pretty: bool) -> Result<String, RuntimeE
     })
 }
 
-fn json_escape(s: &str) -> String {
+fn 数据交换_转义(s: &str) -> String {
     let ascii = JSON_ASCII.with(|c| c.get());
     let mut out = String::with_capacity(s.len() + 2);
     out.push('"');
@@ -3949,7 +3949,7 @@ fn 日期_今天(_vm: &mut Vm, _args: Vec<Value>) -> Result<Value, RuntimeError>
     Ok(浮点值((secs.div_euclid(86_400) * 86_400) as f64))
 }
 
-fn fields_of(secs: f64) -> (i64, u32, u32, u32, u32, u32, i64) {
+fn 数据类_字段(secs: f64) -> (i64, u32, u32, u32, u32, u32, i64) {
     let total = secs.floor() as i64;
     let days = total.div_euclid(86_400);
     let rem = total.rem_euclid(86_400);
@@ -3978,7 +3978,7 @@ fn 日期_构造(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> 
     if !(1..=31).contains(&d) {
         return Err(RuntimeError::new("ValueError", "日必须在 1..31 之间"));
     }
-    let days = days_from_civil(y, mo, d);
+    let days = 日期转天数(y, mo, d);
     Ok(浮点值((days * 86_400 + h * 3600 + mi * 60 + se) as f64))
 }
 
@@ -4007,37 +4007,37 @@ fn 日期_解析(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> 
 }
 
 fn 日期_年(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
-    Ok(Value::Int(fields_of(数值实参(&args, 0)?).0))
+    Ok(Value::Int(数据类_字段(数值实参(&args, 0)?).0))
 }
 
 fn 日期_月(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
-    Ok(Value::Int(fields_of(数值实参(&args, 0)?).1 as i64))
+    Ok(Value::Int(数据类_字段(数值实参(&args, 0)?).1 as i64))
 }
 
 fn 日期_日(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
-    Ok(Value::Int(fields_of(数值实参(&args, 0)?).2 as i64))
+    Ok(Value::Int(数据类_字段(数值实参(&args, 0)?).2 as i64))
 }
 
 fn 日期_时(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
-    Ok(Value::Int(fields_of(数值实参(&args, 0)?).3 as i64))
+    Ok(Value::Int(数据类_字段(数值实参(&args, 0)?).3 as i64))
 }
 
 fn 日期_分(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
-    Ok(Value::Int(fields_of(数值实参(&args, 0)?).4 as i64))
+    Ok(Value::Int(数据类_字段(数值实参(&args, 0)?).4 as i64))
 }
 
 fn 日期_秒(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
-    Ok(Value::Int(fields_of(数值实参(&args, 0)?).5 as i64))
+    Ok(Value::Int(数据类_字段(数值实参(&args, 0)?).5 as i64))
 }
 
 fn 日期_星期(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
-    let days = fields_of(数值实参(&args, 0)?).6;
+    let days = 数据类_字段(数值实参(&args, 0)?).6;
     // 1970-01-01 是星期四；以周一为 0。
     Ok(Value::Int((days + 3).rem_euclid(7)))
 }
 
 fn 日期_星期名(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
-    let days = fields_of(数值实参(&args, 0)?).6;
+    let days = 数据类_字段(数值实参(&args, 0)?).6;
     let idx = (days + 3).rem_euclid(7) as usize;
     const NAMES: [&str; 7] = ["星期一", "星期二", "星期三", "星期四", "星期五", "星期六", "星期日"];
     Ok(文本值(NAMES[idx]))
@@ -4308,21 +4308,21 @@ fn 默认字典类型(vm: &mut Vm) -> Result<Rc<crate::类型对象::TypeObject>
     Ok(t)
 }
 
-fn cd_inst(args: &[Value]) -> Result<Rc<RefCell<crate::值::Instance>>, RuntimeError> {
+fn 默认字典_实例(args: &[Value]) -> Result<Rc<RefCell<crate::值::Instance>>, RuntimeError> {
     match 取实参(args, 0)? {
         Value::Instance(i) => Ok(i),
         other => Err(文本错误(format!("需要默认字典实例，得到「{}」", other.type_name()))),
     }
 }
 
-fn cd_key(args: &[Value]) -> Result<String, RuntimeError> {
+fn 默认字典_键(args: &[Value]) -> Result<String, RuntimeError> {
     match 取实参(args, 1)? {
         Value::Str(s) => Ok(s.to_string()),
         other => Err(文本错误(format!("默认字典的键必须是文本，得到「{}」", other.type_name()))),
     }
 }
 
-fn cd_factory(vm: &mut Vm, inst: &Rc<RefCell<crate::值::Instance>>, key: &str) -> Result<Value, RuntimeError> {
+fn 默认字典_工厂(vm: &mut Vm, inst: &Rc<RefCell<crate::值::Instance>>, key: &str) -> Result<Value, RuntimeError> {
     let factory = inst.borrow().dict.borrow().get("工厂").cloned();
     let factory = match factory {
         Some(f) => f,
@@ -4333,11 +4333,11 @@ fn cd_factory(vm: &mut Vm, inst: &Rc<RefCell<crate::值::Instance>>, key: &str) 
         .dict
         .borrow_mut()
         .insert(key.to_string(), made.clone());
-    cd_mark(inst, key);
+    默认字典_标记(inst, key);
     Ok(made)
 }
 
-fn cd_order(inst: &Rc<RefCell<crate::值::Instance>>) -> Vec<String> {
+fn 默认字典_顺序(inst: &Rc<RefCell<crate::值::Instance>>) -> Vec<String> {
     let d = inst.borrow();
     let dict = d.dict.borrow();
     match dict.get("键序") {
@@ -4350,8 +4350,8 @@ fn cd_order(inst: &Rc<RefCell<crate::值::Instance>>) -> Vec<String> {
     }
 }
 
-fn cd_mark(inst: &Rc<RefCell<crate::值::Instance>>, key: &str) {
-    let mut order = cd_order(inst);
+fn 默认字典_标记(inst: &Rc<RefCell<crate::值::Instance>>, key: &str) {
+    let mut order = 默认字典_顺序(inst);
     if !order.iter().any(|k| k == key) {
         order.push(key.to_string());
     }
@@ -4366,31 +4366,31 @@ fn cd_mark(inst: &Rc<RefCell<crate::值::Instance>>, key: &str) {
 }
 
 fn 默认字典取项(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
-    let inst = cd_inst(&args)?;
-    let key = cd_key(&args)?;
+    let inst = 默认字典_实例(&args)?;
+    let key = 默认字典_键(&args)?;
     if let Some(v) = inst.borrow().dict.borrow().get(&key).cloned() {
         return Ok(v);
     }
-    cd_factory(vm, &inst, &key)
+    默认字典_工厂(vm, &inst, &key)
 }
 
 fn 默认字典设项(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
-    let inst = cd_inst(&args)?;
-    let key = cd_key(&args)?;
+    let inst = 默认字典_实例(&args)?;
+    let key = 默认字典_键(&args)?;
     let value = 取实参(&args, 2)?;
     inst.borrow_mut()
         .dict
         .borrow_mut()
         .insert(key.clone(), value);
-    cd_mark(&inst, &key);
+    默认字典_标记(&inst, &key);
     Ok(Value::None)
 }
 
 fn 默认字典删项(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
-    let inst = cd_inst(&args)?;
-    let key = cd_key(&args)?;
+    let inst = 默认字典_实例(&args)?;
+    let key = 默认字典_键(&args)?;
     inst.borrow_mut().dict.borrow_mut().remove(&key);
-    let order = cd_order(&inst);
+    let order = 默认字典_顺序(&inst);
     let vals: Vec<Value> = order
         .iter()
         .filter(|k| **k != key)
@@ -4404,20 +4404,20 @@ fn 默认字典删项(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeEr
 }
 
 fn 默认字典包含(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
-    let inst = cd_inst(&args)?;
-    let key = cd_key(&args)?;
+    let inst = 默认字典_实例(&args)?;
+    let key = 默认字典_键(&args)?;
     let has = inst.borrow().dict.borrow().contains_key(&key);
     Ok(Value::Bool(has))
 }
 
 fn 默认字典长度(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
-    let inst = cd_inst(&args)?;
-    Ok(Value::Int(cd_order(&inst).len() as i64))
+    let inst = 默认字典_实例(&args)?;
+    Ok(Value::Int(默认字典_顺序(&inst).len() as i64))
 }
 
 fn 默认字典迭代(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
-    let inst = cd_inst(&args)?;
-    let out: Vec<Value> = cd_order(&inst)
+    let inst = 默认字典_实例(&args)?;
+    let out: Vec<Value> = 默认字典_顺序(&inst)
         .iter()
         .map(|k| Value::Str(Rc::from(k.clone())))
         .collect();
@@ -4425,14 +4425,14 @@ fn 默认字典迭代(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeEr
 }
 
 fn 默认字典表示(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
-    let inst = cd_inst(&args)?;
+    let inst = 默认字典_实例(&args)?;
     let factory = inst.borrow().dict.borrow().get("工厂").cloned();
     let fname = match factory {
         Some(Value::Builtin(f)) => f.name.clone(),
         Some(other) => vm.repr_of(&other)?,
         None => "空".to_string(),
     };
-    let order = cd_order(&inst);
+    let order = 默认字典_顺序(&inst);
     let entries: Vec<(String, Value)> = {
         let d = inst.borrow();
         let dict = d.dict.borrow();
@@ -5284,7 +5284,7 @@ fn 数学_整数开方(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeE
     Ok(Value::Int(r))
 }
 
-fn combinatoric(n: i64, k: i64) -> Result<i64, RuntimeError> {
+fn 组合数计算(n: i64, k: i64) -> Result<i64, RuntimeError> {
     if n < 0 || k < 0 || k > n {
         return Err(文本错误("组合数/排列数的参数非法"));
     }
@@ -5307,7 +5307,7 @@ fn 数学_组合数(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeErro
     if k > n {
         return Ok(Value::Int(0));
     }
-    Ok(Value::Int(combinatoric(n, k.min(n - k))?))
+    Ok(Value::Int(组合数计算(n, k.min(n - k))?))
 }
 
 fn 数学_排列数(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
@@ -5966,7 +5966,7 @@ fn 建正则_旧() -> Value {
 
 // —— 函数工具（functools 的核心部分） ——
 
-fn ft_reduce(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 函数工具_归约(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let f = 取实参(&args, 0)?;
     let items = vm.iterate_to_vec(&取实参(&args, 1)?)?;
     let mut acc = match args.get(2) {
@@ -5992,7 +5992,7 @@ fn ft_reduce(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(acc)
 }
 
-fn ft_partial(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 函数工具_部分(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let f = 取实参(&args, 0)?;
     let bound: Vec<Value> = args.iter().skip(1).cloned().collect();
     Ok(Value::Partial(Rc::new(crate::值::Partial {
@@ -6006,14 +6006,14 @@ thread_local! {
         std::cell::RefCell::new(None);
 }
 
-fn ft_memo_type(vm: &mut Vm) -> Result<Rc<crate::类型对象::TypeObject>, RuntimeError> {
+fn 函数工具_缓存类型(vm: &mut Vm) -> Result<Rc<crate::类型对象::TypeObject>, RuntimeError> {
     if let Some(t) = FT_MEMO_TYPE.with(|c| c.borrow().clone()) {
         return Ok(t);
     }
     let mut d: HashMap<String, Value> = HashMap::new();
     d.insert(
         "__调用__".to_string(),
-        Value::Builtin(BuiltinFunc::new("__调用__", "__call__", ft_memo_call, "")),
+        Value::Builtin(BuiltinFunc::new("__调用__", "__call__", 函数工具_缓存调用, "")),
     );
     let t = crate::类型对象::type_new(
         "缓存函数",
@@ -6028,19 +6028,19 @@ fn ft_memo_type(vm: &mut Vm) -> Result<Rc<crate::类型对象::TypeObject>, Runt
     Ok(t)
 }
 
-fn ft_memo(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 函数工具_缓存(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let f = 取实参(&args, 0)?;
     let mut fields: HashMap<String, Value> = HashMap::new();
     fields.insert("被包装".to_string(), f);
     fields.insert("缓存".to_string(), Value::new_dict(crate::值::PyDict::new()));
     fields.insert("顺序".to_string(), Value::new_list(Vec::new()));
     fields.insert("上限".to_string(), Value::None);
-    let t = ft_memo_type(vm)?;
+    let t = 函数工具_缓存类型(vm)?;
     Ok(Value::new_instance_with(&t, fields))
 }
 
-fn ft_lru(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
-    let v = ft_memo(vm, args.clone())?;
+fn 函数工具_最近最少使用(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+    let v = 函数工具_缓存(vm, args.clone())?;
     let n = match args.get(1) {
         Some(Value::Int(i)) => *i,
         _ => -1,
@@ -6054,7 +6054,7 @@ fn ft_lru(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(v)
 }
 
-fn ft_memo_call(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 函数工具_缓存调用(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let inst = match 取实参(&args, 0)? {
         Value::Instance(i) => i,
         _ => return Err(文本错误("缓存函数调用需要实例")),
@@ -6107,10 +6107,10 @@ fn ft_memo_call(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
 
 fn 建函数工具() -> Value {
     let mut b = ModBuilder::new();
-    b.func("归约", "reduce", ft_reduce);
-    b.func("部分", "partial", ft_partial);
-    b.func("缓存", "cache", ft_memo);
-    b.func("最近最少使用", "lru_cache", ft_lru);
+    b.func("归约", "reduce", 函数工具_归约);
+    b.func("部分", "partial", 函数工具_部分);
+    b.func("缓存", "cache", 函数工具_缓存);
+    b.func("最近最少使用", "lru_cache", 函数工具_最近最少使用);
     b.finish("函数工具")
 }
 
@@ -6171,20 +6171,20 @@ fn ty_generic(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
 
 fn 建调试() -> Value {
     let mut b = ModBuilder::new();
-    b.func("断点", "breakpoint", dbg_breakpoint)
-        .func("启用", "enable", dbg_enable)
-        .func("加断点", "set_breakpoint", dbg_set_breakpoint)
-        .func("加函数断点", "break_on", dbg_break_on)
-        .func("清除断点", "clear_breakpoints", dbg_clear);
+    b.func("断点", "breakpoint", 调试_断点)
+        .func("启用", "enable", 调试_启用)
+        .func("加断点", "set_breakpoint", 调试_设置断点)
+        .func("加函数断点", "break_on", 调试_断点函数)
+        .func("清除断点", "clear_breakpoints", 调试_清除);
     b.finish("调试")
 }
 
-fn dbg_breakpoint(vm: &mut Vm, _args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 调试_断点(vm: &mut Vm, _args: Vec<Value>) -> Result<Value, RuntimeError> {
     vm.调试断点()?;
     Ok(Value::None)
 }
 
-fn dbg_enable(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 调试_启用(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     if vm.调试.is_none() {
         vm.启用调试(Vec::new());
     }
@@ -6200,18 +6200,18 @@ fn dbg_enable(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(Value::None)
 }
 
-fn dbg_break_on(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 调试_断点函数(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let name = string(&args, 0)?;
     vm.加函数断点(name);
     Ok(Value::None)
 }
 
-fn dbg_clear(vm: &mut Vm, _args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 调试_清除(vm: &mut Vm, _args: Vec<Value>) -> Result<Value, RuntimeError> {
     vm.清除断点();
     Ok(Value::None)
 }
 
-fn dbg_set_breakpoint(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 调试_设置断点(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let line = 整数实参(&args, 0)? as u32;
     let file = vm
         .frames
