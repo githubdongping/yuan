@@ -670,7 +670,7 @@ fn render_failure(e: &yuanyu::RuntimeError) {
 fn compile(
     src: &str,
     filename: &str,
-) -> Result<std::rc::Rc<yuanyu::字节码::CodeObject>, yuanyu::CompileError> {
+) -> Result<std::rc::Rc<yuanyu::字节码::代码对象>, yuanyu::CompileError> {
     let module = yuanyu::解析器::parse_source(src, filename)?;
 
     // 类型检查在符号表之后、编译之前 —— 它需要的名字归属信息正是符号表算出来的。

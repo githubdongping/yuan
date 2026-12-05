@@ -27,7 +27,7 @@ use std::rc::Rc;
 
 use crate::语法树::{BinOp, CmpOp, UnOp};
 use crate::内建类型::BuiltinTypes;
-use crate::字节码::{CodeObject, Handler, HandlerKind, Instr, Op};
+use crate::字节码::{代码对象, Handler, HandlerKind, 指令, Op};
 use crate::错误::{RuntimeError, TraceEntry};
 use crate::异常::ExceptionRegistry;
 use crate::值::{
@@ -82,7 +82,7 @@ pub struct Generator {
 /// 一个执行帧 —— 对应 CPython 的 `_PyInterpreterFrame`。
 pub struct Frame {
     /// 当前代码对象。
-    pub code: Rc<CodeObject>,
+    pub code: Rc<代码对象>,
     /// 下一条要执行的指令下标。
     pub pc: usize,
     /// 值栈。
@@ -114,7 +114,7 @@ pub struct Frame {
 
 impl Frame {
     fn new(
-        code: Rc<CodeObject>,
+        code: Rc<代码对象>,
         globals: Rc<RefCell<HashMap<String, Value>>>,
         closure: Vec<Rc<RefCell<Value>>>,
     ) -> Frame {
@@ -428,7 +428,7 @@ impl Vm {
 
     /// 执行一段代码（模块）。
     /// 交互模式执行：返回模块层最后一个表达式语句的值。
-    pub fn run_repl_code(&mut self, code: Rc<CodeObject>) -> Result<Value, RuntimeError> {
+    pub fn run_repl_code(&mut self, code: Rc<代码对象>) -> Result<Value, RuntimeError> {
         self.last_popped = None;
         self.repl_echo = true;
         let result = self.run_code(code);
@@ -440,7 +440,7 @@ impl Vm {
         }
     }
 
-    pub fn run_code(&mut self, code: Rc<CodeObject>) -> Result<Value, RuntimeError> {
+    pub fn run_code(&mut self, code: Rc<代码对象>) -> Result<Value, RuntimeError> {
         let frame = Frame::new(code, self.globals.clone(), Vec::new());
         let base = self.frames.len();
         self.frames.push(frame);
@@ -612,7 +612,7 @@ impl Vm {
     }
 
     /// 主循环里每条指令调用一次：只在换行时判断要不要停下。
-    fn 调试检查(&mut self, instr: &Instr) -> Result<(), RuntimeError> {
+    fn 调试检查(&mut self, instr: &指令) -> Result<(), RuntimeError> {
         let (file, line, func, depth) = {
             let f = self.frames.last().unwrap();
             (
@@ -1023,7 +1023,7 @@ impl Vm {
     }
 
     /// 执行一条指令。
-    fn exec(&mut self, instr: crate::字节码::Instr) -> Result<Flow, RuntimeError> {        let op = instr.op;
+    fn exec(&mut self, instr: crate::字节码::指令) -> Result<Flow, RuntimeError> {        let op = instr.op;
         let line = instr.line;
         let _ = line;
         macro_rules! frame {
@@ -2782,7 +2782,7 @@ impl Vm {
     /// 从**当前帧**按名字读一个局部（含闭包单元），零参 `超级()` 要用。
     pub fn frame_local(
         &self,
-        code: &Rc<CodeObject>,
+        code: &Rc<代码对象>,
         name: &str,
     ) -> Result<Value, RuntimeError> {
         let f = match self.frames.last() {
@@ -5208,7 +5208,7 @@ impl Vm {
     /// 把实参绑定到局部槽。
     fn bind_arguments(
         &self,
-        code: &Rc<CodeObject>,
+        code: &Rc<代码对象>,
         defaults: &[Value],
         args: Vec<Value>,
         kwargs: Vec<(String, Value)>,
@@ -5220,7 +5220,7 @@ impl Vm {
             Local(usize),
             Cell(usize),
         }
-        fn slot_of(code: &CodeObject, name: &str) -> Option<Slot> {
+        fn slot_of(code: &代码对象, name: &str) -> Option<Slot> {
             if let Some(i) = code.varnames.iter().position(|n| n == name) {
                 return Some(Slot::Local(i));
             }
@@ -5229,7 +5229,7 @@ impl Vm {
             }
             None
         }
-        fn put(frame: &mut Frame, code: &CodeObject, name: &str, v: Value) -> bool {
+        fn put(frame: &mut Frame, code: &代码对象, name: &str, v: Value) -> bool {
             match slot_of(code, name) {
                 Some(Slot::Local(i)) => {
                     frame.locals[i] = v;
@@ -6010,7 +6010,7 @@ impl Vm {
     /// 返回 `(命名空间, 按执行顺序记录的名字表格)`。
     fn exec_class_body(
         &mut self,
-        code: &Rc<CodeObject>,
+        code: &Rc<代码对象>,
         ns: Value,
     ) -> Result<(Value, Vec<(String, Value)>), RuntimeError> {
         let globals = self

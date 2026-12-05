@@ -12,7 +12,7 @@ use std::collections::HashMap;
 use std::hash::{Hash, Hasher};
 use std::rc::Rc;
 
-use crate::字节码::CodeObject;
+use crate::字节码::代码对象;
 use crate::错误::RuntimeError;
 use crate::类型对象::TypeObject;
 
@@ -20,7 +20,7 @@ use crate::类型对象::TypeObject;
 ///
 /// 这与 Python 层 `__初始化__(self, ...)` 的约定一致，因此槽表里的
 /// 每一项——无论是 C 层实现还是 Python 层重写——都能用同一条路径调用。
-pub type NativeFn = fn(&mut crate::虚拟机::Vm, Vec<Value>) -> Result<Value, RuntimeError>;
+pub type 原生函数 = fn(&mut crate::虚拟机::Vm, Vec<Value>) -> Result<Value, RuntimeError>;
 
 /// 内存视图对象：共享字节缓冲 + 可见区间 + 格式 + 形状。
 ///
@@ -321,12 +321,12 @@ impl MemoryViewObj {
 #[derive(Default)]
 /// 集合的存储：保序的条目表 + 哈希索引（成员判断 O(1)）。
 /// 集合的存储：保序的条目表 + 哈希索引（成员判断 O(1)）。
-pub struct PySet {
+pub struct 集合值 {
     pub entries: Vec<Value>,
     pub index: std::collections::HashSet<Value>,
 }
 
-impl PySet {
+impl 集合值 {
     pub fn new() -> Self {
         Self::default()
     }
@@ -444,7 +444,7 @@ pub enum Value {
     /// 字典视图（`d.键视图()` / `值视图` / `项视图`；第二项 0 键 1 值 2 项）。
     DictView(Rc<RefCell<PyDict>>, u8),
     /// 集合（可变，保持插入顺序）。
-    Set(Rc<RefCell<PySet>>),
+    Set(Rc<RefCell<集合值>>),
     /// 冻结集合（不可变集合 `frozenset`）。
     FrozenSet(Rc<Vec<Value>>),
     /// 用户定义类的实例。
@@ -522,7 +522,7 @@ pub struct Function {
     /// 限定名（`类.方法`）。
     pub qualname: String,
     /// 编译产物。
-    pub code: Rc<CodeObject>,
+    pub code: Rc<代码对象>,
     /// 定义处的全局命名空间。
     pub globals: Rc<RefCell<HashMap<String, Value>>>,
     /// 闭包捕获的自由变量单元（对应 CPython 的 cell 数组）。
@@ -556,13 +556,13 @@ pub struct BuiltinFunc {
     /// 英文名字（用于对照与英文名兼容），可为空串。
     pub en_name: String,
     /// 实现。
-    pub func: NativeFn,
+    pub func: 原生函数,
     /// 文档字符串。
     pub doc: Option<String>,
 }
 
 impl BuiltinFunc {
-    pub fn new(name: &str, en_name: &str, func: NativeFn, doc: &str) -> Rc<BuiltinFunc> {
+    pub fn new(name: &str, en_name: &str, func: 原生函数, doc: &str) -> Rc<BuiltinFunc> {
         Rc::new(BuiltinFunc {
             name: name.to_string(),
             en_name: en_name.to_string(),
@@ -674,7 +674,7 @@ impl Value {
 
     /// 新建集合（会登记进垃圾回收器）。
     pub fn new_set(items: Vec<Value>) -> Value {
-        let rc = Rc::new(RefCell::new(PySet::from_vec(items)));
+        let rc = Rc::new(RefCell::new(集合值::from_vec(items)));
         crate::回收器::register_set(&rc);
         Value::Set(rc)
     }

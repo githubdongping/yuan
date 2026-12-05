@@ -13,7 +13,7 @@ use crate::语法树::CmpOp;
 use crate::内建类型::BuiltinTypes;
 use crate::错误::RuntimeError;
 use crate::类型对象::TypeKind;
-use crate::值::{BuiltinFunc, Instance, NativeFn, PyDict, Value};
+use crate::值::{BuiltinFunc, Instance, 原生函数, PyDict, Value};
 use crate::虚拟机::Vm;
 
 // ———————————————————————————————————————————————————————————
@@ -43,7 +43,7 @@ fn reg_func(
     map: &mut HashMap<String, Value>,
     cn: &str,
     en: &str,
-    f: NativeFn,
+    f: 原生函数,
 ) {
     crate::语法规范::register_chinese_alias(en, cn);
     let v = Value::Builtin(BuiltinFunc::new(cn, en, f, ""));
@@ -195,12 +195,12 @@ pub fn install(vm: &mut Vm) -> Result<(), RuntimeError> {
     let obj_type = bt.object_type.clone();
     let mut 属性字典: HashMap<String, Value> = HashMap::new();
     for (cn, en, f) in [
-        ("__获取描述器__", "__get__", prop_get as crate::值::NativeFn),
-        ("__设置描述器__", "__set__", prop_set as crate::值::NativeFn),
-        ("__删除描述器__", "__delete__", prop_del as crate::值::NativeFn),
-        ("获取器", "getter", prop_getter as crate::值::NativeFn),
-        ("设置器", "setter", prop_setter as crate::值::NativeFn),
-        ("删除器", "deleter", prop_deleter as crate::值::NativeFn),
+        ("__获取描述器__", "__get__", prop_get as crate::值::原生函数),
+        ("__设置描述器__", "__set__", prop_set as crate::值::原生函数),
+        ("__删除描述器__", "__delete__", prop_del as crate::值::原生函数),
+        ("获取器", "getter", prop_getter as crate::值::原生函数),
+        ("设置器", "setter", prop_setter as crate::值::原生函数),
+        ("删除器", "deleter", prop_deleter as crate::值::原生函数),
     ] {
         属性字典.insert(cn.to_string(), bf(cn, en, f));
     }
@@ -215,7 +215,7 @@ pub fn install(vm: &mut Vm) -> Result<(), RuntimeError> {
 
     let mut 类方法字典: HashMap<String, Value> = HashMap::new();
     for (cn, en, f) in [
-        ("__获取描述器__", "__get__", cm_get as crate::值::NativeFn),
+        ("__获取描述器__", "__get__", cm_get as crate::值::原生函数),
     ] {
         类方法字典.insert(cn.to_string(), bf(cn, en, f));
     }
@@ -230,7 +230,7 @@ pub fn install(vm: &mut Vm) -> Result<(), RuntimeError> {
 
     let mut 静态方法字典: HashMap<String, Value> = HashMap::new();
     for (cn, en, f) in [
-        ("__获取描述器__", "__get__", sm_get as crate::值::NativeFn),
+        ("__获取描述器__", "__get__", sm_get as crate::值::原生函数),
     ] {
         静态方法字典.insert(cn.to_string(), bf(cn, en, f));
     }
@@ -1427,7 +1427,7 @@ fn _kind_hint(_: TypeKind) {}
 // ———————————————————————————————————————————————————————————
 
 /// 造一个内建函数值。
-fn bf(cn: &str, en: &str, f: crate::值::NativeFn) -> Value {
+fn bf(cn: &str, en: &str, f: crate::值::原生函数) -> Value {
     Value::Builtin(crate::值::BuiltinFunc::new(cn, en, f, ""))
 }
 

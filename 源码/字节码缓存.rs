@@ -1,7 +1,7 @@
 //! 字节码缓存的编解码与文件读写。
 //!
 //! 缓存文件放在 `<源目录>\__源缓存__\<主名>.yc`，内容是序列化后的
-//! [`CodeObject`] 树：指令、常量、名字表、参数信息。头部保存源文件
+//! [`代码对象`] 树：指令、常量、名字表、参数信息。头部保存源文件
 //! 大小与哈希，源文件一改就自动作废、回落到重新编译。
 //!
 //! 操作码的编码/解码在 `cache_op.rs` 里，由 `工具/生成缓存.py` 生成，
@@ -11,7 +11,7 @@ use std::io::Read;
 use std::path::Path;
 use std::rc::Rc;
 
-use crate::字节码::{CodeObject, Instr};
+use crate::字节码::{代码对象, 指令};
 use crate::值::Value;
 
 /// 缓存文件魔数。
@@ -264,7 +264,7 @@ fn 读列表(r: &mut 读器<'_>) -> Result<Vec<String>, String> {
     Ok(out)
 }
 
-fn 写代码对象(w: &mut 写器, c: &CodeObject) -> Result<(), String> {
+fn 写代码对象(w: &mut 写器, c: &代码对象) -> Result<(), String> {
     w.str(&c.name);
     w.str(&c.qualname);
     w.str(&c.filename);
@@ -311,7 +311,7 @@ fn 写代码对象(w: &mut 写器, c: &CodeObject) -> Result<(), String> {
     Ok(())
 }
 
-fn 读代码对象(r: &mut 读器<'_>) -> Result<Rc<CodeObject>, String> {
+fn 读代码对象(r: &mut 读器<'_>) -> Result<Rc<代码对象>, String> {
     let name = r.str()?;
     let qualname = r.str()?;
     let filename = r.str()?;
@@ -336,7 +336,7 @@ fn 读代码对象(r: &mut 读器<'_>) -> Result<Rc<CodeObject>, String> {
         let op = op_解码(r)?;
         let line = r.var()? as u32;
         let col = r.var()? as u32;
-        instrs.push(Instr::new(op, line, col));
+        instrs.push(指令::new(op, line, col));
     }
     let argcount = r.var()? as usize;
     let posonlyargcount = r.var()? as usize;
@@ -347,7 +347,7 @@ fn 读代码对象(r: &mut 读器<'_>) -> Result<Rc<CodeObject>, String> {
     let varargname = if r.u8()? == 0 { None } else { Some(r.str()?) };
     let kwargname = if r.u8()? == 0 { None } else { Some(r.str()?) };
     let flags = r.var()? as u32;
-    Ok(Rc::new(CodeObject {
+    Ok(Rc::new(代码对象 {
         name,
         qualname,
         filename,
@@ -388,7 +388,7 @@ pub fn 源哈希(src: &[u8]) -> u64 {
 
 /// 尝试读缓存；任何不符（文件缺失、魔数不对、版本变了、源变了、内容坏）
 /// 都返回 `None`，由调用方回落编译。
-pub fn 读缓存(path: &Path, src: &[u8]) -> Option<Rc<CodeObject>> {
+pub fn 读缓存(path: &Path, src: &[u8]) -> Option<Rc<代码对象>> {
     let mut f = std::fs::File::open(path).ok()?;
     let mut buf = Vec::new();
     f.read_to_end(&mut buf).ok()?;
@@ -419,7 +419,7 @@ pub fn 读缓存(path: &Path, src: &[u8]) -> Option<Rc<CodeObject>> {
 }
 
 /// 写缓存；失败静默忽略（缓存只是加速，不影响正确性）。
-pub fn 写缓存(path: &Path, src: &[u8], code: &CodeObject) {
+pub fn 写缓存(path: &Path, src: &[u8], code: &代码对象) {
     if let Some(dir) = path.parent() {
         let _ = std::fs::create_dir_all(dir);
     }

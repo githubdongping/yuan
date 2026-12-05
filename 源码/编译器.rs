@@ -3,7 +3,7 @@
 //! 把 AST 翻译成栈式字节码。整体流程与 CPython 一致：
 //!
 //! ```文本错误
-//! Mod ──► 符号表 ──► 单元(Unit) ──► 指令序列 ──► CodeObject
+//! Mod ──► 符号表 ──► 单元(Unit) ──► 指令序列 ──► 代码对象
 //! ```
 //!
 //! ## 单元与帧的对应
@@ -25,7 +25,7 @@ use std::collections::HashMap;
 use std::rc::Rc;
 
 use crate::语法树::*;
-use crate::字节码::{flags, CodeObject, HandlerKind, Instr, Op};
+use crate::字节码::{flags, 代码对象, HandlerKind, 指令, Op};
 use crate::错误::CompileError;
 use crate::符号表::{ScopeKind, SymTable, SymbolKind};
 use crate::值::Value;
@@ -100,9 +100,9 @@ struct Unit {
     /// 自由变量名（来自外层）。
     freevars: Vec<String>,
     /// 指令序列。
-    instrs: Vec<Instr>,
+    instrs: Vec<指令>,
     /// 嵌套代码对象池。
-    children: Vec<Rc<CodeObject>>,
+    children: Vec<Rc<代码对象>>,
     /// 编译期栈深。
     depth: i32,
     /// 运行期处理器栈深（编译期记账）。
@@ -180,7 +180,7 @@ impl Compiler {
     }
 
     /// 编译模块，返回顶层代码对象。
-    pub fn compile(mut self, mod_ast: &Mod) -> Result<Rc<CodeObject>, CompileError> {
+    pub fn compile(mut self, mod_ast: &Mod) -> Result<Rc<代码对象>, CompileError> {
         let unit = self.new_unit(0, "<模块>", "<模块>", 1);
         self.units.push(unit);
         self.compile_stmts(&mod_ast.body)?;
@@ -229,7 +229,7 @@ impl Compiler {
     }
 
     /// 结束当前单元并返回代码对象（不挂到父单元）。
-    fn finish_unit(&mut self) -> Result<Rc<CodeObject>, CompileError> {
+    fn finish_unit(&mut self) -> Result<Rc<代码对象>, CompileError> {
         self.build_unit_code()
     }
 
@@ -241,9 +241,9 @@ impl Compiler {
         Ok(parent.children.len() - 1)
     }
 
-    fn build_unit_code(&mut self) -> Result<Rc<CodeObject>, CompileError> {
+    fn build_unit_code(&mut self) -> Result<Rc<代码对象>, CompileError> {
         let u = self.units.pop().expect("单元栈为空");
-        let code = Rc::new(CodeObject {
+        let code = Rc::new(代码对象 {
             defining_class: std::cell::RefCell::new(None),
             name: u.name,
             qualname: u.qualname,
@@ -320,7 +320,7 @@ impl Compiler {
         let u = self.unit_mut();
         u.depth -= pops;
         u.depth += pushes;
-        u.instrs.push(Instr {
+        u.instrs.push(指令 {
             op,
             line: pos.line,
             col: pos.col,

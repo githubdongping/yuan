@@ -43,7 +43,7 @@ pub struct CallFixup {
 
 /// 一个编译好的原生函数。
 #[derive(Debug)]
-pub struct NativeFn {
+pub struct 原生函数 {
     pub name: String,
     pub arity: usize,
     pub code: Vec<u8>,
@@ -53,11 +53,11 @@ pub struct NativeFn {
 /// 一个模块里所有原生函数的集合。
 #[derive(Debug, Default)]
 pub struct NativeModule {
-    pub funcs: Vec<NativeFn>,
+    pub funcs: Vec<原生函数>,
 }
 
 impl NativeModule {
-    pub fn get(&self, name: &str) -> Option<&NativeFn> {
+    pub fn get(&self, name: &str) -> Option<&原生函数> {
         self.funcs.iter().find(|f| f.name == name)
     }
 }
@@ -83,7 +83,7 @@ fn int_annotation(e: &Option<Expr>) -> bool {
     matches!(e, Some(Expr::Name(n)) if n == "整数")
 }
 
-fn compile_function(f: &FunctionDef) -> Result<NativeFn, String> {
+fn compile_function(f: &FunctionDef) -> Result<原生函数, String> {
     if f.is_async {
         return Err("异步函数暂不原生编译".to_string());
     }
@@ -177,7 +177,7 @@ impl<'a> FnCompiler<'a> {
         Ok(())
     }
 
-    fn finish(mut self) -> NativeFn {
+    fn finish(mut self) -> 原生函数 {
         let epilogue = self.a.here();
         for at in std::mem::take(&mut self.epilogue_jumps) {
             self.a.patch_to(at, epilogue);
@@ -189,7 +189,7 @@ impl<'a> FnCompiler<'a> {
         let frame = (8 * self.nslots + 15) & !15;
         let mut bytes = self.a.into_bytes();
         bytes[self.frame_patch..self.frame_patch + 4].copy_from_slice(&(frame as i32).to_le_bytes());
-        NativeFn {
+        原生函数 {
             name: self.f.name.clone(),
             arity: self.arity,
             code: bytes,

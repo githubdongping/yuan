@@ -14,7 +14,7 @@ use std::rc::Rc;
 use crate::错误::RuntimeError;
 use crate::类型对象::{type_new, TypeKind, TypeObject};
 use crate::虚拟机::Vm;
-use crate::值::{BoundMethod, BuiltinFunc, NativeFn, PyDict, PyIterator, Value};
+use crate::值::{BoundMethod, BuiltinFunc, 原生函数, PyDict, PyIterator, Value};
 
 /// 内建类型集合。
 pub struct BuiltinTypes {
@@ -149,7 +149,7 @@ macro_rules! methods {
         $(
             {
                 crate::语法规范::register_chinese_alias($en, $cn);
-                let f = Value::Builtin(BuiltinFunc::new($cn, $en, $f as NativeFn, ""));
+                let f = Value::Builtin(BuiltinFunc::new($cn, $en, $f as 原生函数, ""));
                 $dict.entry($cn.to_string()).or_insert(f);
             }
         )*
@@ -1709,7 +1709,7 @@ fn dict_fromkeys(vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Valu
 // 集合方法
 // ———————————————————————————————————————————————————————————
 
-fn a_set(args: &[Value], i: usize, en: &str) -> Result<Rc<std::cell::RefCell<crate::值::PySet>>, RuntimeError> {
+fn a_set(args: &[Value], i: usize, en: &str) -> Result<Rc<std::cell::RefCell<crate::值::集合值>>, RuntimeError> {
     match arg(args, i, en)? {
         Value::Set(s) => Ok(s.clone()),
         other => Err(typo(

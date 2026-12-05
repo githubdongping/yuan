@@ -50,7 +50,7 @@ pub struct Handler {
 
 /// 一条指令。
 #[derive(Clone, Debug)]
-pub struct Instr {
+pub struct 指令 {
     /// 操作码。
     pub op: Op,
     /// 源码行号（用于回溯）。
@@ -59,9 +59,9 @@ pub struct Instr {
     pub col: u32,
 }
 
-impl Instr {
+impl 指令 {
     pub fn new(op: Op, line: u32, col: u32) -> Self {
-        Instr { op, line, col }
+        指令 { op, line, col }
     }
 }
 
@@ -348,7 +348,7 @@ pub enum Op {
 }
 
 /// 代码对象 —— 对应 CPython 的 `PyCodeObject`。
-pub struct CodeObject {
+pub struct 代码对象 {
     /// 代码名（函数名 / `<模块>`）。
     pub name: String,
     /// 限定名。
@@ -362,7 +362,7 @@ pub struct CodeObject {
     /// 常量池。
     pub consts: Vec<Value>,
     /// 嵌套代码对象池（函数体、类体）。
-    pub codes: Vec<Rc<CodeObject>>,
+    pub codes: Vec<Rc<代码对象>>,
     /// 名字池。
     pub names: Vec<String>,
     /// 局部变量名（按索引）。
@@ -372,7 +372,7 @@ pub struct CodeObject {
     /// 自由变量名（来自外层作用域）。
     pub freevars: Vec<String>,
     /// 指令序列。
-    pub instrs: Vec<Instr>,
+    pub instrs: Vec<指令>,
     /// 位置参数个数。
     pub argcount: usize,
     /// 仅位置参数个数。
@@ -393,7 +393,7 @@ pub struct CodeObject {
     pub flags: u32,
 }
 
-impl CodeObject {
+impl 代码对象 {
     /// 是否为生成器函数。
     pub fn is_generator(&self) -> bool {
         self.flags & flags::GENERATOR != 0
@@ -560,9 +560,9 @@ pub fn describe_op(op: &Op, consts: &[Value], names: &[String]) -> String {
 }
 
 /// 便捷别名：代码对象的共享引用。
-pub type Code = Rc<CodeObject>;
+pub type Code = Rc<代码对象>;
 
-impl std::fmt::Debug for CodeObject {
+impl std::fmt::Debug for 代码对象 {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(f, "<代码 {}>", self.qualname)
     }

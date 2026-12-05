@@ -5,7 +5,7 @@
 //!
 //! 设计约定：
 //! - 模块名、函数名、常量名都是中文，同时注册英文别名（`数学.sqrt` 也能用）；
-//! - 全部函数都是 [`NativeFn`]，调用约定统一为「第一个实参是 self」，所以既能在
+//! - 全部函数都是 [`原生函数`]，调用约定统一为「第一个实参是 self」，所以既能在
 //!   `数学.开方(2)` 里当方法用，也能通过 `从 数学 导入 开方` 拿出来当普通函数用；
 //! - 不引入任何第三方 crate —— 外部网络不可达是本项目的硬约束。
 
@@ -14,7 +14,7 @@ use std::collections::HashMap;
 use std::rc::Rc;
 
 use crate::错误::RuntimeError;
-use crate::值::{BuiltinFunc, Module, NativeFn, Value};
+use crate::值::{BuiltinFunc, Module, 原生函数, Value};
 use crate::虚拟机::Vm;
 
 // -- 小工具 -------------------------------------------------------------
@@ -87,7 +87,7 @@ impl ModBuilder {
         }
     }
 
-    fn func(&mut self, cn: &str, en: &str, f: NativeFn) -> &mut Self {
+    fn func(&mut self, cn: &str, en: &str, f: 原生函数) -> &mut Self {
         let b = Rc::new(BuiltinFunc {
             name: cn.to_string(),
             en_name: en.to_string(),
