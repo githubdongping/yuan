@@ -5,7 +5,7 @@
 //! 异常类型对象，`PyErr_ExceptionMatches` 则沿类型对象的 MRO 判断
 //! 「某异常是不是某类异常的子类」。本模块沿用那张表的写法搬到 Rust 侧：
 //! [`HIERARCHY`] 就是那张表（层级约定见其文档注释），
-//! 异常类型对象则由 [`ExceptionRegistry`] 统一建好。
+//! 异常类型对象则由 [`异常登记表`] 统一建好。
 //!
 //! 与 CPython 最大的不同是**命名**：源语言 以中文为母语，
 //! 于是每个异常都有两个等价的名字——
@@ -14,8 +14,8 @@
 //! 中文名（`值错误`）用于书写与阅读。
 //! 两个名字指向**同一个**类型对象：
 //!
-//! - `ExceptionRegistry::types` 以英文名为键；
-//! - `ExceptionRegistry::by_chinese` 以中文名为键；
+//! - `异常登记表::types` 以英文名为键；
+//! - `异常登记表::by_chinese` 以中文名为键；
 //! - 类型自己的字典里同时放入中英文两个名字（值都是该类型自身），
 //!   于是 `捕获 值错误:` 与 `捕获 ValueError:` 走同一条 `LoadName` 路径，
 //!   捕到的也是同一个类型对象。
@@ -29,13 +29,13 @@ use std::rc::Rc;
 
 use crate::错误::运行时错误;
 use crate::语法规范;
-use crate::类型对象::{type_new, TypeKind, 类型对象};
+use crate::类型对象::{type_new, 类型种类, 类型对象};
 use crate::值模块::{实例, 值};
 
 /// 异常层级（英文名 -> 直接基类英文名）。
 ///
 /// 表按**拓扑序**排列：直接基类一定排在子类之前，
-/// 因此 [`ExceptionRegistry::new`] 可以顺序建类型，不必再拓扑排序。
+/// 因此 [`异常登记表::new`] 可以顺序建类型，不必再拓扑排序。
 ///
 /// 根节点 `BaseException` 的父写作它自己，表示「没有基类」——
 /// CPython 里它的父是 `object`，而 `object` 不是异常，不在本表内。
@@ -219,7 +219,7 @@ const DOCS: &[(&str, &str)] = &[
 /// 之所以要把类型对象**预先建好**（而不是等到第一次 `raise` 才建），
 /// 是因为异常类本身也是名字：`捕获 值错误:` 需要在名字查找阶段
 /// 就拿到 `值错误` 这个类型对象。
-pub struct ExceptionRegistry {
+pub struct 异常登记表 {
     /// 键：英文异常名（`"ValueError"`）。
     types: HashMap<String, Rc<类型对象>>,
     /// 键：中文异常名（`"值错误"`）。
@@ -244,7 +244,7 @@ fn install_names(t: &Rc<类型对象>, en: &str) {
     d.insert("__文档__".to_string(), 值::文本(Rc::from(doc)));
 }
 
-impl ExceptionRegistry {
+impl 异常登记表 {
     /// 构造全部异常类型。
     ///
     /// 依照 [`HIERARCHY`] 的拓扑序逐个建立：基类先建，子类才能把它
@@ -254,7 +254,7 @@ impl ExceptionRegistry {
     /// - `__名字__` / `__名称__` / `__限定名__` → 英文名字符串；
     /// - `__文档__` → 一句中文说明。
     pub fn new() -> Self {
-        let mut reg = ExceptionRegistry {
+        let mut reg = 异常登记表 {
             types: HashMap::new(),
             by_chinese: HashMap::new(),
             en_of_chinese: HashMap::new(),
@@ -273,7 +273,7 @@ impl ExceptionRegistry {
 
             // 类型名用中文（用户可见）；英文名只留在注册表里做内部查找。
             let zh = 语法规范::exception_chinese(en).unwrap_or(en);
-            let t = match type_new(zh, &bases, HashMap::new(), TypeKind::Exception, false) {
+            let t = match type_new(zh, &bases, HashMap::new(), 类型种类::Exception, false) {
                 Ok(t) => t,
                 Err(e) => panic!("创建异常类型 {} 失败：{}", en, e),
             };
@@ -296,7 +296,7 @@ impl ExceptionRegistry {
                 "异常组",
                 &[base_group, exception],
                 HashMap::new(),
-                TypeKind::Exception,
+                类型种类::Exception,
                 false,
             )
             .unwrap_or_else(|e| panic!("重建异常类型 ExceptionGroup 失败：{}", e));
@@ -371,9 +371,9 @@ impl ExceptionRegistry {
     }
 }
 
-impl Default for ExceptionRegistry {
+impl Default for 异常登记表 {
     fn default() -> Self {
-        ExceptionRegistry::new()
+        异常登记表::new()
     }
 }
 
@@ -404,7 +404,7 @@ mod tests {
 
     #[test]
     fn 全部异常都能建出来() {
-        let reg = ExceptionRegistry::new();
+        let reg = 异常登记表::new();
         // 规格表里的异常必须一条不多一条不少地建出来。
         assert_eq!(reg.names().len(), 语法规范::EXCEPTIONS.len());
         assert_eq!(reg.names().len(), 67);
@@ -416,7 +416,7 @@ mod tests {
 
     #[test]
     fn 中文名与英文名等价() {
-        let reg = ExceptionRegistry::new();
+        let reg = 异常登记表::new();
         for &(en, zh) in 语法规范::EXCEPTIONS {
             let by_en = reg.get(en).unwrap();
             let by_zh = reg.get_chinese(zh).unwrap();
@@ -434,7 +434,7 @@ mod tests {
 
     #[test]
     fn 层级与项目约定一致() {
-        let reg = ExceptionRegistry::new();
+        let reg = 异常登记表::new();
         let zh = |en: &str| -> String {
             crate::语法规范::exception_chinese(en)
                 .map(|s| s.to_string())
@@ -496,7 +496,7 @@ mod tests {
 
     #[test]
     fn 实例带着消息与参数() {
-        let reg = ExceptionRegistry::new();
+        let reg = 异常登记表::new();
         let v = reg.make_instance("ValueError", "值不合适").unwrap();
         let (class_name, message, args) = match &v {
             值::实例(i) => {
@@ -530,7 +530,7 @@ mod tests {
 
     #[test]
     fn 未知异常类型报名称错误() {
-        let reg = ExceptionRegistry::new();
+        let reg = 异常登记表::new();
         let e = reg.make_instance("不存在的异常", "消息").unwrap_err();
         assert_eq!(&*e.exc_type, "NameError");
         assert!(e.message.contains("不存在的异常"));

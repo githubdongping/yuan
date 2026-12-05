@@ -59,7 +59,7 @@ pub struct Token {
 
 /// f-string 片段的种类。
 #[derive(Clone, Debug, PartialEq)]
-pub enum FStrSegKind {
+pub enum 格式化段种类 {
     /// 字面文本（`{{`/`}}` 已还原成单个大括号）。
     Lit(String),
     /// 替换字段 `{表达式}`。
@@ -77,7 +77,7 @@ pub enum FStrSegKind {
 #[derive(Clone, Debug, PartialEq)]
 pub struct FStrSeg {
     /// 片段内容。
-    pub kind: FStrSegKind,
+    pub kind: 格式化段种类,
 }
 
 // ---------------------------------------------------------------------------
@@ -843,12 +843,12 @@ impl Lexer {
                     let (seg, self_doc) = self.lex_fstring_field(raw)?;
                     if !lit.is_empty() {
                         segs.push(FStrSeg {
-                            kind: FStrSegKind::Lit(std::mem::take(&mut lit)),
+                            kind: 格式化段种类::Lit(std::mem::take(&mut lit)),
                         });
                     }
                     if let Some(prefix) = self_doc {
                         segs.push(FStrSeg {
-                            kind: FStrSegKind::Lit(prefix),
+                            kind: 格式化段种类::Lit(prefix),
                         });
                     }
                     segs.push(seg);
@@ -864,7 +864,7 @@ impl Lexer {
         }
         if !lit.is_empty() {
             segs.push(FStrSeg {
-                kind: FStrSegKind::Lit(lit),
+                kind: 格式化段种类::Lit(lit),
             });
         }
         Ok(segs)
@@ -973,7 +973,7 @@ impl Lexer {
         };
         Ok((
             FStrSeg {
-                kind: FStrSegKind::Expr {
+                kind: 格式化段种类::Expr {
                     tokens,
                     conv,
                     spec,
@@ -1010,12 +1010,12 @@ impl Lexer {
                     let (seg, self_doc) = self.lex_fstring_field(raw)?;
                     if !lit.is_empty() {
                         segs.push(FStrSeg {
-                            kind: FStrSegKind::Lit(std::mem::take(&mut lit)),
+                            kind: 格式化段种类::Lit(std::mem::take(&mut lit)),
                         });
                     }
                     if let Some(prefix) = self_doc {
                         segs.push(FStrSeg {
-                            kind: FStrSegKind::Lit(prefix),
+                            kind: 格式化段种类::Lit(prefix),
                         });
                     }
                     segs.push(seg);
@@ -1025,7 +1025,7 @@ impl Lexer {
                     self.bump();
                     if !lit.is_empty() {
                         segs.push(FStrSeg {
-                            kind: FStrSegKind::Lit(lit),
+                            kind: 格式化段种类::Lit(lit),
                         });
                     }
                     return Ok(segs);

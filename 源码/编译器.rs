@@ -25,9 +25,9 @@ use std::collections::HashMap;
 use std::rc::Rc;
 
 use crate::语法树::*;
-use crate::字节码::{flags, 代码对象, HandlerKind, 指令, 操作};
+use crate::字节码::{flags, 代码对象, 处理器种类, 指令, 操作};
 use crate::错误::CompileError;
-use crate::符号表::{ScopeKind, SymTable, SymbolKind};
+use crate::符号表::{作用域种类, 符号表对象, 符号种类};
 use crate::值模块::值;
 
 /// 名字在当前作用域里的位置。
@@ -162,7 +162,7 @@ enum Transfer {
 /// 编译器。
 pub struct Compiler {
     /// 符号表。
-    sym: SymTable,
+    sym: 符号表对象,
     /// 单元栈。
     units: Vec<Unit>,
     /// 文件名。
@@ -171,7 +171,7 @@ pub struct Compiler {
 
 impl Compiler {
     /// 新建编译器。
-    pub fn new(sym: SymTable, filename: &str) -> Self {
+    pub fn new(sym: 符号表对象, filename: &str) -> Self {
         Compiler {
             sym,
             units: Vec::new(),
@@ -371,7 +371,7 @@ impl Compiler {
         }
     }
 
-    fn emit_push_handler(&mut self, target: usize, kind: HandlerKind, slot: Option<usize>, pos: Pos) {
+    fn emit_push_handler(&mut self, target: usize, kind: 处理器种类, slot: Option<usize>, pos: Pos) {
         self.emit(操作::PushHandler { target, kind, slot }, pos);
         self.unit_mut().handler_depth += 1;
     }
@@ -396,18 +396,18 @@ impl Compiler {
             }
         }
         let scope = u.scope;
-        let is_class = self.sym.scope(scope).kind == ScopeKind::Class;
+        let is_class = self.sym.scope(scope).kind == 作用域种类::Class;
         match self.sym.symbol_kind(scope, name) {
             // 类体的名字走**类命名空间**（`LOAD_NAME` / `STORE_NAME`），
             // 与函数作用域的快速局部槽不同：类体可以直接使用 `__准备__`
             // 预置的名字，赋值也按执行顺序进入命名空间映射。
-            SymbolKind::Local if is_class => NameLoc::Name,
-            SymbolKind::Local => NameLoc::Local(
+            符号种类::Local if is_class => NameLoc::Name,
+            符号种类::Local => NameLoc::Local(
                 self.sym
                     .varname_index(scope, name)
                     .expect("局部变量缺少槽位"),
             ),
-            SymbolKind::Cell => {
+            符号种类::Cell => {
                 let idx = self
                     .sym
                     .cellvar_index(scope, name)
@@ -415,12 +415,12 @@ impl Compiler {
                 // 帧单元数组：自由变量在前，闭包单元在后。
                 NameLoc::Cell(u.n_cells() - self.sym.scope(scope).cellvars.len() + idx)
             }
-            SymbolKind::Free => NameLoc::Free(
+            符号种类::Free => NameLoc::Free(
                 self.sym
                     .freevar_index(scope, name)
                     .expect("自由变量缺失"),
             ),
-            SymbolKind::Global => NameLoc::Global,
+            符号种类::Global => NameLoc::Global,
         }
     }
 
@@ -945,12 +945,12 @@ impl Compiler {
         let mut finally_handler_idx = 0usize;
         if has_finally {
             finally_handler_idx = self.here();
-            self.emit_push_handler(0, HandlerKind::Finally, None, pos);
+            self.emit_push_handler(0, 处理器种类::Finally, None, pos);
         }
         let mut dispatch_target = 0usize;
         if has_except {
             dispatch_target = self.here();
-            self.emit_push_handler(dispatch_target, HandlerKind::Except, None, pos);
+            self.emit_push_handler(dispatch_target, 处理器种类::Except, None, pos);
         }
 
         // —— 正常路径 ——
@@ -1407,9 +1407,9 @@ impl Compiler {
             }
         }
         let kind = if is_async {
-            HandlerKind::WithAsync
+            处理器种类::WithAsync
         } else {
-            HandlerKind::With
+            处理器种类::With
         };
         // 处理器先登记，目标地址等 `with` 体编译完再回填——异常被
         // `__退出__` 抑制时应跳到 `with` 之后的代码，而不是 `with` 开头。

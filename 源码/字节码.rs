@@ -26,7 +26,7 @@ pub mod flags {
 
 /// 处理器种类 —— 对应 CPython 的块类型。
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum HandlerKind {
+pub enum 处理器种类 {
     /// `except` 处理器。
     Except,
     /// `finally` 处理器。
@@ -43,7 +43,7 @@ pub struct Handler {
     /// 跳转到哪继续执行。
     pub target: usize,
     /// 处理器种类。
-    pub kind: HandlerKind,
+    pub kind: 处理器种类,
     /// `with` 处理器保存 `__退出__` 可调用对象。
     pub data: Option<值>,
 }
@@ -162,10 +162,10 @@ pub enum 操作 {
     /// 委托结束时把子生成器的返回值压栈；普通迭代器只逐个让出、结束压 `空`。
     YieldFrom,
     /// 压入处理器。
-    /// `slot` 仅对 `HandlerKind::With` 有意义：保存「退出可调用对象」的隐藏局部变量下标。
+    /// `slot` 仅对 `处理器种类::With` 有意义：保存「退出可调用对象」的隐藏局部变量下标。
     PushHandler {
         target: usize,
-        kind: HandlerKind,
+        kind: 处理器种类,
         slot: Option<usize>,
     },
     /// 弹出处理器。

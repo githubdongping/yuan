@@ -32,7 +32,7 @@ pub struct Section {
 
 /// 解析出来的 PE 头部信息（只保留我们真要用的字段）。
 #[derive(Debug, Clone)]
-pub struct PeLayout {
+pub struct 可执行文件布局 {
     pub image_base: u64,
     pub section_alignment: u32,
     pub file_alignment: u32,
@@ -77,7 +77,7 @@ fn align_up(v: u32, a: u32) -> u32 {
 }
 
 /// 解析 PE32+ 头部。遇到 32 位或损坏的文件一律报错。
-pub fn parse(bytes: &[u8]) -> Result<PeLayout, String> {
+pub fn parse(bytes: &[u8]) -> Result<可执行文件布局, String> {
     if bytes.len() < 0x40 || &bytes[0..2] != b"MZ" {
         return Err("不是 MZ 开头，不是可执行文件".to_string());
     }
@@ -116,7 +116,7 @@ pub fn parse(bytes: &[u8]) -> Result<PeLayout, String> {
             characteristics: rd32(bytes, at + 36)?,
         });
     }
-    Ok(PeLayout {
+    Ok(可执行文件布局 {
         image_base,
         section_alignment,
         file_alignment,
@@ -142,7 +142,7 @@ pub fn section_bytes<'a>(bytes: &'a [u8], s: &Section) -> &'a [u8] {
 }
 
 /// 按名字找一个节区。
-pub fn find_section<'a>(bytes: &'a [u8], pe: &PeLayout, name: &str) -> Option<(Section, &'a [u8])> {
+pub fn find_section<'a>(bytes: &'a [u8], pe: &可执行文件布局, name: &str) -> Option<(Section, &'a [u8])> {
     pe.sections
         .iter()
         .find(|s| s.name == name)
@@ -156,7 +156,7 @@ pub fn find_section<'a>(bytes: &'a [u8], pe: &PeLayout, name: &str) -> Option<(S
 /// 这里显式检查，不够就报错而不是写出一个损坏的文件。
 pub fn append_section(
     bytes: &[u8],
-    pe: &mut PeLayout,
+    pe: &mut 可执行文件布局,
     name: &str,
     data: &[u8],
     characteristics: u32,
@@ -255,7 +255,7 @@ pub fn force_fixed_base(bytes: &mut [u8]) -> Result<(), String> {
 }
 
 /// 把 VA 换成 RVA（我们保持 ImageBase 不变，所以就是减一下）。
-pub fn va_to_rva(pe: &PeLayout, va: u64) -> Option<u32> {
+pub fn va_to_rva(pe: &可执行文件布局, va: u64) -> Option<u32> {
     if va < pe.image_base {
         return None;
     }

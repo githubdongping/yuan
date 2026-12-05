@@ -14,7 +14,7 @@ use std::rc::Rc;
 
 use crate::语法树;
 use crate::错误::CompileError;
-use crate::词法器::{self, FStrSeg, FStrSegKind, TokKind, Token};
+use crate::词法器::{self, FStrSeg, 格式化段种类, TokKind, Token};
 use crate::语法规范::Kw;
 
 // ---------------------------------------------------------------------------
@@ -1714,8 +1714,8 @@ impl Parser {
         let mut parts = Vec::new();
         for seg in segs {
             match &seg.kind {
-                FStrSegKind::Lit(s) => parts.push(语法树::FStrPart::Lit(s.clone())),
-                FStrSegKind::Expr {
+                格式化段种类::Lit(s) => parts.push(语法树::FStrPart::Lit(s.clone())),
+                格式化段种类::Expr {
                     tokens,
                     conv,
                     spec,
@@ -2267,8 +2267,8 @@ fn render_spec(spec: &[FStrSeg]) -> String {
     let mut out = String::new();
     for seg in spec {
         match &seg.kind {
-            FStrSegKind::Lit(s) => out.push_str(s),
-            FStrSegKind::Expr { tokens, .. } => out.push_str(&render_tokens(tokens)),
+            格式化段种类::Lit(s) => out.push_str(s),
+            格式化段种类::Expr { tokens, .. } => out.push_str(&render_tokens(tokens)),
         }
     }
     out

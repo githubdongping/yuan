@@ -20,7 +20,7 @@ use crate::值模块::值;
 
 /// 类型种类 —— 对应 CPython 的 `Py类型对象` 中的固定槽位组合。
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum TypeKind {
+pub enum 类型种类 {
     Object,
     NoneType,
     Bool,
@@ -40,16 +40,16 @@ pub enum TypeKind {
     Exception,
 }
 
-impl TypeKind {
+impl 类型种类 {
     /// 该类型对应的内建数据承载方式。
-    pub fn payload_kind(self) -> Option<PayloadKind> {
+    pub fn payload_kind(self) -> Option<载荷种类> {
         match self {
-            TypeKind::Str => Some(PayloadKind::Str),
-            TypeKind::Bytes => Some(PayloadKind::Bytes),
-            TypeKind::List => Some(PayloadKind::List),
-            TypeKind::Tuple => Some(PayloadKind::Tuple),
-            TypeKind::Dict => Some(PayloadKind::Dict),
-            TypeKind::Set => Some(PayloadKind::Set),
+            类型种类::Str => Some(载荷种类::Str),
+            类型种类::Bytes => Some(载荷种类::Bytes),
+            类型种类::List => Some(载荷种类::List),
+            类型种类::Tuple => Some(载荷种类::Tuple),
+            类型种类::Dict => Some(载荷种类::Dict),
+            类型种类::Set => Some(载荷种类::Set),
             _ => None,
         }
     }
@@ -57,7 +57,7 @@ impl TypeKind {
 
 /// 内建类型的存储种类。
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum PayloadKind {
+pub enum 载荷种类 {
     Str,
     Bytes,
     List,
@@ -210,7 +210,7 @@ pub struct 类型对象 {
     /// 特殊方法槽表。
     pub slots: RefCell<Slots>,
     /// 类型种类。
-    pub kind: TypeKind,
+    pub kind: 类型种类,
     /// 元类：创建本类型的那个类。`空` 表示内建 `类型`。
     pub metaclass: RefCell<Option<Rc<类型对象>>>,
     /// 是否为用户用 `类` 语句定义的类。
@@ -287,7 +287,7 @@ pub fn type_new(
     name: &str,
     bases: &[Rc<类型对象>],
     dict: HashMap<String, 值>,
-    kind: TypeKind,
+    kind: 类型种类,
     is_user_defined: bool,
 ) -> Result<Rc<类型对象>, 运行时错误> {
     let t = Rc::new(类型对象 {
@@ -299,7 +299,7 @@ pub fn type_new(
         kind,
         metaclass: RefCell::new(None),
         is_user_defined,
-        is_exception: kind == TypeKind::Exception,
+        is_exception: kind == 类型种类::Exception,
     });
 
     // MRO = [自身] + C3(bases 的 MRO 序列)

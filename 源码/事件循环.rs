@@ -10,7 +10,7 @@
 //!    任务可跑时睡到最近的截止时刻，而不是忙等。
 //!
 //! 尚未做的是 socket 就绪队列（`select`）：`src/网络.y` 那种非阻塞 I/O
-//! 要等下一轮，机制已经就位 —— 加一种 `PendingOp` 并在 `step` 里
+//! 要等下一轮，机制已经就位 —— 加一种 `待办操作` 并在 `step` 里
 //! 用 `select` 等待即可。
 
 use std::cell::RefCell;
@@ -23,7 +23,7 @@ use crate::值模块::值;
 use crate::虚拟机::{帧, 虚拟机};
 
 /// 还没完成的操作。
-pub enum PendingOp {
+pub enum 待办操作 {
     /// 睡到这个时刻。
     Sleep(Instant),
     /// 等用户代码调 `完成(未来, 值)`。也可能永远没人完成它 ——
@@ -32,43 +32,43 @@ pub enum PendingOp {
 }
 
 /// 未来对象的状态。
-pub enum FutureState {
+pub enum 未来状态 {
     /// 还没完成。
-    Pending(PendingOp),
+    Pending(待办操作),
     /// 已经完成，带着结果值。
     Ready(值),
 }
 
 /// 一个未来对象（可以被多个任务等待）。
 pub struct Future {
-    pub state: FutureState,
+    pub state: 未来状态,
     /// 正在等它的任务编号。
     pub waiters: Vec<u64>,
 }
 
 impl Future {
-    pub fn pending(op: PendingOp) -> Rc<RefCell<Future>> {
+    pub fn pending(op: 待办操作) -> Rc<RefCell<Future>> {
         Rc::new(RefCell::new(Future {
-            state: FutureState::Pending(op),
+            state: 未来状态::Pending(op),
             waiters: Vec::new(),
         }))
     }
 
     pub fn ready(v: 值) -> Rc<RefCell<Future>> {
         Rc::new(RefCell::new(Future {
-            state: FutureState::Ready(v),
+            state: 未来状态::Ready(v),
             waiters: Vec::new(),
         }))
     }
 
     pub fn is_pending(&self) -> bool {
-        matches!(self.state, FutureState::Pending(_))
+        matches!(self.state, 未来状态::Pending(_))
     }
 
     pub fn result(&self) -> Option<值> {
         match &self.state {
-            FutureState::Ready(v) => Some(v.clone()),
-            FutureState::Pending(_) => None,
+            未来状态::Ready(v) => Some(v.clone()),
+            未来状态::Pending(_) => None,
         }
     }
 
@@ -77,7 +77,7 @@ impl Future {
         if !self.is_pending() {
             return Vec::new();
         }
-        self.state = FutureState::Ready(v);
+        self.state = 未来状态::Ready(v);
         std::mem::take(&mut self.waiters)
     }
 }
@@ -98,7 +98,7 @@ pub struct Task {
 }
 
 /// 事件循环。
-pub struct EventLoop {
+pub struct 事件循环对象 {
     next_id: u64,
     ready: VecDeque<u64>,
     tasks: HashMap<u64, Rc<RefCell<Task>>>,
@@ -109,15 +109,15 @@ pub struct EventLoop {
     pub step_limit: usize,
 }
 
-impl Default for EventLoop {
+impl Default for 事件循环对象 {
     fn default() -> Self {
-        EventLoop::new()
+        事件循环对象::new()
     }
 }
 
-impl EventLoop {
-    pub fn new() -> EventLoop {
-        EventLoop {
+impl 事件循环对象 {
+    pub fn new() -> 事件循环对象 {
+        事件循环对象 {
             next_id: 1,
             ready: VecDeque::new(),
             tasks: HashMap::new(),
@@ -141,7 +141,7 @@ impl EventLoop {
         &mut self,
         coro: &Rc<RefCell<crate::虚拟机::生成器对象>>,
     ) -> Result<Rc<RefCell<Future>>, 运行时错误> {
-        let handle = Future::pending(PendingOp::Manual);
+        let handle = Future::pending(待办操作::Manual);
         self.adopt(coro, handle.clone())?;
         Ok(handle)
     }

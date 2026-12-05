@@ -26,10 +26,10 @@ use std::collections::HashMap;
 use std::rc::Rc;
 
 use crate::语法树::{BinOp, CmpOp, UnOp};
-use crate::内建类型::BuiltinTypes;
-use crate::字节码::{代码对象, Handler, HandlerKind, 指令, 操作};
+use crate::内建类型::内建类型表;
+use crate::字节码::{代码对象, Handler, 处理器种类, 指令, 操作};
 use crate::错误::{运行时错误, TraceEntry};
-use crate::异常::ExceptionRegistry;
+use crate::异常::异常登记表;
 use crate::值模块::{
     decimal_align, decimal_cmp_parts, decimal_parse, decimal_to_string, 绑定方法对象, 函数对象,
     实例, 迭代来源, Module, 字典, 迭代器对象, 值,
@@ -49,7 +49,7 @@ enum Flow {
 
 /// `让出自` 的委托目标。
 #[derive(Clone)]
-pub enum Delegate {
+pub enum 委托 {
     /// 委托给另一个生成器：`发送`/`抛入`/`关闭` 都要转发过去。
     Gen(Rc<RefCell<生成器对象>>),
     /// 委托给普通迭代器：只逐个取出元素，不接收发送值。
@@ -76,7 +76,7 @@ pub struct 生成器对象 {
     /// CPython 据此拒绝「向刚创建的生成器发送非空值」。
     pub started: bool,
     /// `让出自` 的委托目标（`None` 表示没有在委托）。
-    pub delegate: Option<Delegate>,
+    pub delegate: Option<委托>,
 }
 
 /// 一个执行帧 —— 对应 CPython 的 `_PyInterpreter帧`。
@@ -207,9 +207,9 @@ pub struct 虚拟机 {
     /// 帧栈。
     pub frames: Vec<帧>,
     /// 内建类型。
-    pub btypes: Rc<BuiltinTypes>,
+    pub btypes: Rc<内建类型表>,
     /// 异常类型注册表。
-    pub exceptions: ExceptionRegistry,
+    pub exceptions: 异常登记表,
     /// 最大调用深度。
     pub max_depth: usize,
     /// 最近一次未处理的异常。
@@ -239,7 +239,7 @@ pub struct 虚拟机 {
     /// 挂起原因：正在等的那个未来。
     pub pending_future: Option<Rc<RefCell<crate::事件循环::Future>>>,
     /// 事件循环状态（任务表、定时器、就绪队列）。
-    pub evloop: crate::事件循环::EventLoop,
+    pub evloop: crate::事件循环::事件循环对象,
     /// 任务运行期间登记的定时器（此时 `evloop` 正被借出去跑，先暂存在这里）。
     pub pending_timers: Vec<(std::time::Instant, Rc<RefCell<crate::事件循环::Future>>)>,
     /// 任务运行期间提交的子任务（同上）。
@@ -264,14 +264,14 @@ pub struct 虚拟机 {
 impl 虚拟机 {
     /// 新建虚拟机。
     pub fn new() -> Result<虚拟机, 运行时错误> {
-        let btypes = BuiltinTypes::new()?;
+        let btypes = 内建类型表::new()?;
         let mut vm = 虚拟机 {
             globals: Rc::new(RefCell::new(HashMap::new())),
             builtins: Rc::new(RefCell::new(HashMap::new())),
             modules: Rc::new(RefCell::new(HashMap::new())),
             frames: Vec::new(),
             btypes,
-            exceptions: ExceptionRegistry::new(),
+            exceptions: 异常登记表::new(),
             max_depth: 200,
             last_error: None,
             finished: None,
@@ -283,7 +283,7 @@ impl 虚拟机 {
             gen_finished: false,
             task_mode: false,
             pending_future: None,
-            evloop: crate::事件循环::EventLoop::new(),
+            evloop: crate::事件循环::事件循环对象::new(),
             pending_timers: Vec::new(),
             pending_submits: Vec::new(),
             pending_wake: Vec::new(),
@@ -952,7 +952,7 @@ impl 虚拟机 {
                 None => return Ok(None),
             };
             match handler.kind {
-                HandlerKind::Except => {
+                处理器种类::Except => {
                     let tb = self.traceback_chain(&err.traceback);
                     let f = self.frames.last_mut().unwrap();
                     // 与 CPython 的 exc_info 栈一致：进入新的 `except` 体时，
@@ -974,13 +974,13 @@ impl 虚拟机 {
                     f.pc = handler.target;
                     return Ok(Some(()));
                 }
-                HandlerKind::Finally => {
+                处理器种类::Finally => {
                     let f = self.frames.last_mut().unwrap();
                     f.stack.push(exc_value.clone());
                     f.pc = handler.target;
                     return Ok(Some(()));
                 }
-                HandlerKind::With => {
+                处理器种类::With => {
                     // 调用 `__退出__(异常类型, 异常值, None)`。
                     let exit = match handler.data.clone() {
                         Some(v) => v,
@@ -999,7 +999,7 @@ impl 虚拟机 {
                     // 返回假 → 异常继续传播。
                     continue;
                 }
-                HandlerKind::WithAsync => {
+                处理器种类::WithAsync => {
                     // 与 `With` 相同，但退出可调用对象返回的等待对象要驱动完。
                     let exit = match handler.data.clone() {
                         Some(v) => v,
@@ -1538,10 +1538,10 @@ impl 虚拟机 {
                     }
                 };
                 if let 值::生成器(child) = &v {
-                    parent.borrow_mut().delegate = Some(Delegate::Gen(child.clone()));
+                    parent.borrow_mut().delegate = Some(委托::Gen(child.clone()));
                 } else {
                     let it = self.get_iter(&v)?;
-                    parent.borrow_mut().delegate = Some(Delegate::Iter(it));
+                    parent.borrow_mut().delegate = Some(委托::Iter(it));
                 }
                 match self.drive_delegate(&parent) {
                     Ok(Some(y)) => {
@@ -3594,7 +3594,7 @@ impl 虚拟机 {
     ) -> Result<Option<值>, 运行时错误> {
         let d = g.borrow().delegate.clone();
         match d {
-            Some(Delegate::Gen(child)) => match self.resume_generator_ex(&child, None, None)? {
+            Some(委托::Gen(child)) => match self.resume_generator_ex(&child, None, None)? {
                 Some(v) => Ok(Some(v)),
                 None => {
                     let rv = child.borrow().return_value.clone().unwrap_or(值::空);
@@ -3605,7 +3605,7 @@ impl 虚拟机 {
                     Ok(None)
                 }
             },
-            Some(Delegate::Iter(it)) => match self.iter_next(&it)? {
+            Some(委托::Iter(it)) => match self.iter_next(&it)? {
                 Some(v) => Ok(Some(v)),
                 None => {
                     g.borrow_mut().delegate = None;
@@ -3631,7 +3631,7 @@ impl 虚拟机 {
     ) -> Result<Option<值>, 运行时错误> {
         let d = g.borrow().delegate.clone();
         match d {
-            Some(Delegate::Gen(child)) => match self.resume_generator_ex(&child, sent, thrown)? {
+            Some(委托::Gen(child)) => match self.resume_generator_ex(&child, sent, thrown)? {
                 Some(v) => Ok(Some(v)),
                 None => {
                     let rv = child.borrow().return_value.clone().unwrap_or(值::空);
@@ -3642,7 +3642,7 @@ impl 虚拟机 {
                     Ok(None)
                 }
             },
-            Some(Delegate::Iter(it)) => match self.iter_next(&it)? {
+            Some(委托::Iter(it)) => match self.iter_next(&it)? {
                 Some(v) => Ok(Some(v)),
                 None => {
                     g.borrow_mut().delegate = None;
@@ -5967,7 +5967,7 @@ impl 虚拟机 {
             &cname,
             &base_types,
             dict,
-            crate::类型对象::TypeKind::Object,
+            crate::类型对象::类型种类::Object,
             true,
         )?;
         *t.metaclass.borrow_mut() = Some(meta.clone());

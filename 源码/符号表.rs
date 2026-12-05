@@ -19,7 +19,7 @@ use crate::语法树::{
 
 /// 作用域种类。
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum ScopeKind {
+pub enum 作用域种类 {
     /// 模块顶层。
     Module,
     /// 函数体。
@@ -32,19 +32,19 @@ pub enum ScopeKind {
     Comprehension,
 }
 
-impl ScopeKind {
+impl 作用域种类 {
     /// 是否提供闭包（能被内层作用域捕获）。
     pub fn provides_closure(&self) -> bool {
         matches!(
             self,
-            ScopeKind::函数对象 | ScopeKind::Lambda | ScopeKind::Comprehension
+            作用域种类::函数对象 | 作用域种类::Lambda | 作用域种类::Comprehension
         )
     }
 }
 
 /// 名字归属。
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum SymbolKind {
+pub enum 符号种类 {
     /// 本作用域的局部变量（走快速局部槽）。
     Local,
     /// 本作用域定义、被内层捕获（走闭包单元）。
@@ -59,7 +59,7 @@ pub enum SymbolKind {
 #[derive(Debug)]
 pub struct Scope {
     /// 作用域种类。
-    pub kind: ScopeKind,
+    pub kind: 作用域种类,
     /// 作用域名（函数名 / 类名 / `<模块>`）。
     pub name: String,
     /// 父作用域下标。
@@ -75,7 +75,7 @@ pub struct Scope {
     /// `nonlocal` 声明的名字。
     pub nonlocals: HashSet<String>,
     /// 最终的名字归属表。
-    pub symbols: HashMap<String, SymbolKind>,
+    pub symbols: HashMap<String, 符号种类>,
     /// 局部变量顺序（索引即槽位）。
     pub varnames: Vec<String>,
     /// 闭包单元顺序（本作用域定义、被内层捕获）。
@@ -85,7 +85,7 @@ pub struct Scope {
 }
 
 impl Scope {
-    fn new(kind: ScopeKind, name: String, parent: Option<usize>) -> Self {
+    fn new(kind: 作用域种类, name: String, parent: Option<usize>) -> Self {
         Scope {
             kind,
             name,
@@ -105,7 +105,7 @@ impl Scope {
 
 /// 符号表。
 #[derive(Debug)]
-pub struct SymTable {
+pub struct 符号表对象 {
     /// 所有作用域。
     pub scopes: Vec<Scope>,
     /// 模块作用域下标。
@@ -118,19 +118,19 @@ pub struct SymTable {
     pub node_scopes: HashMap<usize, usize>,
 }
 
-impl SymTable {
+impl 符号表对象 {
     /// 取作用域。
     pub fn scope(&self, idx: usize) -> &Scope {
         &self.scopes[idx]
     }
 
     /// 查名字的归属。
-    pub fn symbol_kind(&self, scope: usize, name: &str) -> SymbolKind {
+    pub fn symbol_kind(&self, scope: usize, name: &str) -> 符号种类 {
         self.scopes[scope]
             .symbols
             .get(name)
             .copied()
-            .unwrap_or(SymbolKind::Global)
+            .unwrap_or(符号种类::Global)
     }
 
     /// 局部变量下标。
@@ -155,16 +155,16 @@ impl SymTable {
 }
 
 /// 构建符号表。
-pub fn build(mod_ast: &Mod) -> SymTable {
+pub fn build(mod_ast: &Mod) -> 符号表对象 {
     let mut b = Builder {
-        scopes: vec![Scope::new(ScopeKind::Module, "<模块>".into(), None)],
+        scopes: vec![Scope::new(作用域种类::Module, "<模块>".into(), None)],
         stack: vec![0],
         node_scopes: HashMap::new(),
     };
     for stmt in &mod_ast.body {
         b.visit_stmt(stmt);
     }
-    let mut table = SymTable {
+    let mut table = 符号表对象 {
         scopes: b.scopes,
         root: 0,
         node_scopes: b.node_scopes,
@@ -184,7 +184,7 @@ impl Builder {
         *self.stack.last().unwrap()
     }
 
-    fn push_scope(&mut self, kind: ScopeKind, name: String) -> usize {
+    fn push_scope(&mut self, kind: 作用域种类, name: String) -> usize {
         let parent = self.cur();
         let idx = self.scopes.len();
         self.scopes.push(Scope::new(kind, name, Some(parent)));
@@ -406,7 +406,7 @@ impl Builder {
             self.visit_expr(r);
         }
         self.bind(&f.name);
-        let idx = self.push_scope(ScopeKind::函数对象, f.name.clone());
+        let idx = self.push_scope(作用域种类::函数对象, f.name.clone());
         self.node_scopes.insert(key, idx);
         self.bind_params(&f.args);
         for s in &f.body {
@@ -444,7 +444,7 @@ impl Builder {
             self.visit_expr(&k.value);
         }
         self.bind(&c.name);
-        let idx = self.push_scope(ScopeKind::Class, c.name.clone());
+        let idx = self.push_scope(作用域种类::Class, c.name.clone());
         self.node_scopes.insert(key, idx);
         for s in &c.body {
             self.visit_stmt(s);
@@ -537,7 +537,7 @@ impl Builder {
             }
             Expr::Lambda { args, body } => {
                 let key = e as *const Expr as usize;
-                let idx = self.push_scope(ScopeKind::Lambda, "<匿名函数>".into());
+                let idx = self.push_scope(作用域种类::Lambda, "<匿名函数>".into());
                 self.node_scopes.insert(key, idx);
                 self.bind_params(args);
                 self.visit_expr(body);
@@ -550,7 +550,7 @@ impl Builder {
                 generators,
             } => {
                 let key = e as *const Expr as usize;
-                let idx = self.push_scope(ScopeKind::Comprehension, "<推导式>".into());
+                let idx = self.push_scope(作用域种类::Comprehension, "<推导式>".into());
                 self.node_scopes.insert(key, idx);
                 self.visit_generators(generators);
                 self.visit_expr(elt);
@@ -696,7 +696,7 @@ fn find_home(scopes: &[Scope], from: usize, name: &str) -> Option<usize> {
 }
 
 /// 判定每个作用域里每个名字的归属，并整理槽位顺序。
-fn resolve(table: &mut SymTable) {
+fn resolve(table: &mut 符号表对象) {
     let n = table.scopes.len();
 
     // 需要升级为闭包单元的名字：needed[作用域] = { 被内层捕获的名字 }
@@ -716,35 +716,35 @@ fn resolve(table: &mut SymTable) {
         names.sort();
         names.dedup();
 
-        let mut kinds: HashMap<String, SymbolKind> = HashMap::new();
+        let mut kinds: HashMap<String, 符号种类> = HashMap::new();
         for name in names {
             let s = &table.scopes[i];
             // 模块作用域：所有名字都走全局命名空间
-            if s.kind == ScopeKind::Module {
-                kinds.insert(name, SymbolKind::Global);
+            if s.kind == 作用域种类::Module {
+                kinds.insert(name, 符号种类::Global);
                 continue;
             }
             let kind = if s.globals.contains(&name) {
-                SymbolKind::Global
+                符号种类::Global
             } else if s.nonlocals.contains(&name) {
                 match find_home(&table.scopes, i, &name) {
                     Some(h) => {
                         needed[h].insert(name.clone());
                         origin[i].insert(name.clone(), h);
-                        SymbolKind::Free
+                        符号种类::Free
                     }
-                    None => SymbolKind::Global,
+                    None => 符号种类::Global,
                 }
             } else if s.bound.contains(&name) {
-                SymbolKind::Local
+                符号种类::Local
             } else {
                 match find_home(&table.scopes, i, &name) {
                     Some(h) => {
                         needed[h].insert(name.clone());
                         origin[i].insert(name.clone(), h);
-                        SymbolKind::Free
+                        符号种类::Free
                     }
-                    None => SymbolKind::Global,
+                    None => 符号种类::Global,
                 }
             };
             kinds.insert(name, kind);
@@ -775,8 +775,8 @@ fn resolve(table: &mut SymTable) {
                         origin[jj].insert(name.clone(), h);
                         needed[h].insert(name.clone());
                         // 中间作用域不得把这个名字当成局部变量
-                        if table.scopes[jj].symbols.get(&name) != Some(&SymbolKind::Global) {
-                            table.scopes[jj].symbols.insert(name.clone(), SymbolKind::Free);
+                        if table.scopes[jj].symbols.get(&name) != Some(&符号种类::Global) {
+                            table.scopes[jj].symbols.insert(name.clone(), 符号种类::Free);
                         }
                         changed = true;
                     }
@@ -790,8 +790,8 @@ fn resolve(table: &mut SymTable) {
     for i in 0..n {
         let names: Vec<String> = needed[i].iter().cloned().collect();
         for name in names {
-            if table.scopes[i].symbols.get(&name) == Some(&SymbolKind::Local) {
-                table.scopes[i].symbols.insert(name, SymbolKind::Cell);
+            if table.scopes[i].symbols.get(&name) == Some(&符号种类::Local) {
+                table.scopes[i].symbols.insert(name, 符号种类::Cell);
             }
         }
     }
@@ -806,12 +806,12 @@ fn resolve(table: &mut SymTable) {
         let mut freevars = Vec::new();
         for name in names {
             match s.symbols[name] {
-                SymbolKind::Local => varnames.push(name.clone()),
-                SymbolKind::Cell => {
+                符号种类::Local => varnames.push(name.clone()),
+                符号种类::Cell => {
                     cellvars.push(name.clone());
                 }
-                SymbolKind::Free => freevars.push(name.clone()),
-                SymbolKind::Global => {}
+                符号种类::Free => freevars.push(name.clone()),
+                符号种类::Global => {}
             }
         }
         let scope = &mut table.scopes[i];

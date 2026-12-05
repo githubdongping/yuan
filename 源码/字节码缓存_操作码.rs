@@ -1,6 +1,6 @@
 // 本文件由 工具/生成缓存.py 生成，请勿手改。
 use crate::语法树::{BinOp, CmpOp, UnOp};
-use crate::字节码::{HandlerKind, 操作};
+use crate::字节码::{处理器种类, 操作};
 
 fn binop_id(x: &BinOp) -> u8 {
     match x {
@@ -89,21 +89,21 @@ fn cmpop_from(id: u8) -> Option<CmpOp> {
     })
 }
 
-fn handlerkind_id(x: &HandlerKind) -> u8 {
+fn handlerkind_id(x: &处理器种类) -> u8 {
     match x {
-        HandlerKind::Except => 0,
-        HandlerKind::Finally => 1,
-        HandlerKind::With => 2,
-        HandlerKind::WithAsync => 3,
+        处理器种类::Except => 0,
+        处理器种类::Finally => 1,
+        处理器种类::With => 2,
+        处理器种类::WithAsync => 3,
     }
 }
 
-fn handlerkind_from(id: u8) -> Option<HandlerKind> {
+fn handlerkind_from(id: u8) -> Option<处理器种类> {
     Some(match id {
-        0 => HandlerKind::Except,
-        1 => HandlerKind::Finally,
-        2 => HandlerKind::With,
-        3 => HandlerKind::WithAsync,
+        0 => 处理器种类::Except,
+        1 => 处理器种类::Finally,
+        2 => 处理器种类::With,
+        3 => 处理器种类::WithAsync,
         _ => return None,
     })
 }
@@ -521,7 +521,7 @@ pub fn op_解码(r: &mut 读器<'_>) -> Result<操作, String> {
         41 => 操作::AwaitValue,
         42 => 操作::Yield,
         43 => 操作::YieldFrom,
-        44 => 操作::PushHandler { target: r.var()? as usize, kind: handlerkind_from(r.u8()?).ok_or_else(|| format!("未知 HandlerKind 编号"))?, slot: (if r.u8()? == 0 { None } else { Some(r.var()? as usize) }) },
+        44 => 操作::PushHandler { target: r.var()? as usize, kind: handlerkind_from(r.u8()?).ok_or_else(|| format!("未知 处理器种类 编号"))?, slot: (if r.u8()? == 0 { None } else { Some(r.var()? as usize) }) },
         45 => 操作::PopHandler,
         46 => 操作::PopException,
         47 => 操作::FinallyEnd { pending_ret: r.var()? as usize, pending_has_ret: r.var()? as usize, pending_jump: r.var()? as usize, next_finally: (if r.u8()? == 0 { None } else { Some(r.var()? as usize) }) },

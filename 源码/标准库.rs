@@ -2960,7 +2960,7 @@ fn 日志_记录器类型(vm: &mut 虚拟机) -> Result<Rc<crate::类型对象::
         "记录器",
         &[base],
         d,
-        crate::类型对象::TypeKind::Object,
+        crate::类型对象::类型种类::Object,
         false,
     )
 }
@@ -4299,7 +4299,7 @@ fn 默认字典类型(vm: &mut 虚拟机) -> Result<Rc<crate::类型对象::类�
         "默认字典",
         &[vm.btypes.object_type.clone()],
         d,
-        crate::类型对象::TypeKind::Object,
+        crate::类型对象::类型种类::Object,
         false,
     )?;
     coll_defaultdict_type_cache.with(|c| {
@@ -4876,7 +4876,7 @@ fn 建命名元组(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时�
         &name,
         &[tuple_type],
         d,
-        crate::类型对象::TypeKind::Tuple,
+        crate::类型对象::类型种类::Tuple,
         false,
     )?;
     Ok(值::类型(t))
@@ -6019,7 +6019,7 @@ fn 函数工具_缓存类型(vm: &mut 虚拟机) -> Result<Rc<crate::类型对�
         "缓存函数",
         &[vm.btypes.object_type.clone()],
         d,
-        crate::类型对象::TypeKind::Object,
+        crate::类型对象::类型种类::Object,
         false,
     )?;
     FT_MEMO_TYPE.with(|c| {

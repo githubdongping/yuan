@@ -150,13 +150,13 @@ impl fmt::Display for Ty {
 
 /// 一条类型诊断。
 #[derive(Clone, Debug)]
-pub struct Diagnostic {
+pub struct 诊断 {
     pub filename: String,
     pub pos: 语法树::Pos,
     pub message: String,
 }
 
-impl Diagnostic {
+impl 诊断 {
     /// 转成编译器认识的错误格式（带文件/行/列）。
     pub fn to_compile_error(&self) -> CompileError {
         CompileError {
@@ -168,7 +168,7 @@ impl Diagnostic {
     }
 }
 
-impl fmt::Display for Diagnostic {
+impl fmt::Display for 诊断 {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(
             f,
@@ -205,7 +205,7 @@ struct ClassInfo {
 }
 
 /// 检查入口：返回全部诊断（空 = 通过）。
-pub fn check(module: &Mod, filename: &str) -> Vec<Diagnostic> {
+pub fn check(module: &Mod, filename: &str) -> Vec<诊断> {
     let mut c = Checker {
         filename: filename.to_string(),
         diags: Vec::new(),
@@ -225,7 +225,7 @@ pub fn check(module: &Mod, filename: &str) -> Vec<Diagnostic> {
 
 struct Checker {
     filename: String,
-    diags: Vec<Diagnostic>,
+    diags: Vec<诊断>,
     classes: HashMap<String, ClassInfo>,
     funcs: HashMap<String, FuncSig>,
     scopes: Vec<HashMap<String, Ty>>,
@@ -244,7 +244,7 @@ impl Checker {
     // ---- 诊断 ----------------------------------------------------------
 
     fn err(&mut self, pos: 语法树::Pos, msg: impl Into<String>) {
-        self.diags.push(Diagnostic {
+        self.diags.push(诊断 {
             filename: self.filename.clone(),
             pos,
             message: format!("类型错误: {}", msg.into()),

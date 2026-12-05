@@ -35,7 +35,7 @@ const PACK_TAIL: u64 = 24;
 // 比导出表简单：不需要 `.def`、不需要链接器配合。
 
 #[repr(C)]
-pub struct SymEntry {
+pub struct 符号项 {
     /// 定长名字（最长 31 字节 + 结尾 0）。
     pub name: [u8; 32],
     /// 函数在映像里的**虚拟地址**（不是 RVA）。
@@ -47,7 +47,7 @@ pub struct SymEntry {
 }
 
 // 裸指针不是 `Sync`，但这张表在运行时只读，打包器也只从文件里读字节。
-unsafe impl Sync for SymEntry {}
+unsafe impl Sync for 符号项 {}
 
 const fn sym_name(s: &str) -> [u8; 32] {
     let mut out = [0u8; 32];
@@ -93,13 +93,13 @@ pub static yuanyu_native_entry: std::sync::atomic::AtomicU64 = std::sync::atomic
 #[used]
 #[no_mangle]
 #[link_section = ".yysym"]
-pub static yuanyu_symbols: [SymEntry; 2] = [
-    SymEntry { name: sym_name("源语言_打印整数"), addr: yuanyu_print_i64 as *const () },
-    SymEntry { name: sym_name("源语言_退出"), addr: yuanyu_exit as *const () },
+pub static yuanyu_symbols: [符号项; 2] = [
+    符号项 { name: sym_name("源语言_打印整数"), addr: yuanyu_print_i64 as *const () },
+    符号项 { name: sym_name("源语言_退出"), addr: yuanyu_exit as *const () },
 ];
 
 /// 读宿主自己的 `.yysym`，得到「符号名 → 虚拟地址」。
-fn read_symbols(buf: &[u8], pel: &yuanyu::可执行文件::PeLayout) -> Result<std::collections::HashMap<String, u64>, String> {
+fn read_symbols(buf: &[u8], pel: &yuanyu::可执行文件::可执行文件布局) -> Result<std::collections::HashMap<String, u64>, String> {
     let (_, data) = yuanyu::可执行文件::find_section(buf, pel, ".yysym")
         .ok_or_else(|| "宿主 exe 里没有 .yysym 节（符号表没链进去）".to_string())?;
     let mut out = std::collections::HashMap::new();
