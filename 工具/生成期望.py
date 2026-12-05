@@ -1727,6 +1727,25 @@ b = 带属性()
 b.数 = 5
 print(b.数)'''
 
+CASES['89_环视捕获'] = r'''import re
+m = re.search(r'(?=(a))', 'abc'); print([m.group(0), m.group(1)])
+m = re.search(r'(?<=(a))b', 'xab'); print([m.group(0), m.group(1)])
+m = re.search(r'(?P<名>a)(?=b)', 'ab'); print([m.group(0), m.group(1)])
+m = re.search(r'(?<=(ab))c', 'xabc'); print([m.group(0), m.group(1)])
+print(re.findall(r'(?=(\d))', 'a1b2'))
+m = re.search(r'(a)(?=\1)', 'aa'); print([m.group(0), m.group(1)])
+'''
+
+CASES['90_内存视图多维'] = r'''v = memoryview(bytes([1, 2, 3, 4, 5, 6, 7, 8]))
+w = v.cast('H', (2, 2))
+print(len(w), w.itemsize, w.nbytes, w.format)
+print(w.tolist())
+print(len(v), v.format, v[2])
+mv = memoryview(bytearray(b'ab'))
+b = mv.cast('B')
+print(len(b), list(b), b[0])
+'''
+
 for name, code in CASES.items():
     src = os.path.join(tmp, name + '.py')
     io.open(src, 'w', encoding='utf-8', newline='').write(code)

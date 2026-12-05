@@ -344,6 +344,7 @@ pub const EXCEPTIONS: &[(&str, &str)] = &[
     ("SystemError", "系统错误"),
     ("TypeError", "类型错误"),
     ("ValueError", "值错误"),
+    ("RegexError", "正则错误"),
     ("UnicodeError", "Unicode错误"),
     ("UnicodeDecodeError", "Unicode解码错误"),
     ("UnicodeEncodeError", "Unicode编码错误"),

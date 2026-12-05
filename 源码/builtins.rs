@@ -417,7 +417,7 @@ fn bi_len(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
         Value::Str(s) => s.chars().count() as i64,
         Value::Bytes(b) => b.len() as i64,
         Value::ByteArray(b) => b.borrow().len() as i64,
-        Value::MemoryView(_, _, len) => *len as i64,
+        Value::MemoryView(m) => m.len() as i64,
         Value::List(l) => l.borrow().len() as i64,
         Value::Tuple(t) => t.len() as i64,
         Value::Dict(d) => d.borrow().len() as i64,

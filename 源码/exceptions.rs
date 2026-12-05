@@ -1,4 +1,4 @@
-//! 异常体系 —— 对应 CPython 的 `Python/exceptions.c` 与 `Include/pyerrors.h`。
+﻿//! 异常体系 —— 对应 CPython 的 `Python/exceptions.c` 与 `Include/pyerrors.h`。
 //!
 //! CPython 在 `Python/exceptions.c` 里用一张静态表描述全部内置异常：
 //! 每条记录给出**异常名**与**直接基类**。`PyErr_NewException` 依此建出
@@ -94,6 +94,8 @@ pub const HIERARCHY: &[(&str, &str)] = &[
     ("SystemError", "Exception"),
     ("TypeError", "Exception"),
     ("ValueError", "Exception"),
+    // 正则表达式错误（对应 CPython 的 `re.error`，中文名见 tables.rs）。
+    ("RegexError", "Exception"),
     ("Warning", "Exception"),
     // —— ArithmeticError 的子类 ——
     ("FloatingPointError", "ArithmeticError"),
@@ -405,7 +407,7 @@ mod tests {
         let reg = ExceptionRegistry::new();
         // 规格表里的异常必须一条不多一条不少地建出来。
         assert_eq!(reg.names().len(), spec::EXCEPTIONS.len());
-        assert_eq!(reg.names().len(), 66);
+        assert_eq!(reg.names().len(), 67);
         for &(en, _) in spec::EXCEPTIONS {
             assert!(reg.get(en).is_some(), "缺少异常类型 {}", en);
             assert!(reg.get_chinese(spec::exception_chinese(en).unwrap()).is_some());

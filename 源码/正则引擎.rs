@@ -627,23 +627,34 @@ fn rx_ends(node: &Rx, t: &[char], pos: usize, caps: &Caps) -> Vec<(usize, Caps)>
             out
         }
         Rx::Ahead(inner, neg) => {
-            let hit = !rx_ends(inner, t, pos, caps).is_empty();
+            let results = rx_ends(inner, t, pos, caps);
+            let hit = !results.is_empty();
             if hit != *neg {
-                vec![(pos, caps.clone())]
+                if *neg {
+                    vec![(pos, caps.clone())]
+                } else {
+                    // 正向环视匹配成功：把环视内部捕获组的结果带出来（CPython 语义）。
+                    results.into_iter().map(|(_, c)| (pos, c)).collect()
+                }
             } else {
                 Vec::new()
             }
         }
         Rx::Behind(inner, neg) => {
-            let mut hit = false;
+            let mut res: Vec<(usize, Caps)> = Vec::new();
             for s in 0..=pos {
-                if rx_ends(inner, t, s, caps).iter().any(|(e, _)| *e == pos) {
-                    hit = true;
-                    break;
+                for (e, c) in rx_ends(inner, t, s, caps) {
+                    if e == pos {
+                        res.push((pos, c));
+                    }
                 }
             }
-            if hit != *neg {
-                vec![(pos, caps.clone())]
+            if !res.is_empty() != *neg {
+                if *neg {
+                    vec![(pos, caps.clone())]
+                } else {
+                    res
+                }
             } else {
                 Vec::new()
             }

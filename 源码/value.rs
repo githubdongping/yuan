@@ -22,6 +22,216 @@ use crate::types::TypeObject;
 /// 每一项——无论是 C 层实现还是 Python 层重写——都能用同一条路径调用。
 pub type NativeFn = fn(&mut crate::vm::Vm, Vec<Value>) -> Result<Value, RuntimeError>;
 
+/// 内存视图对象：共享字节缓冲 + 可见区间 + 格式 + 形状。
+///
+/// 对应 CPython 的 `memoryview`：`format` 决定如何按元素解释字节（如 `H`、
+/// `>i`），`shape` 为形状（空表示一维、长度由 `nbytes / itemsize` 得到）。
+#[derive(Clone, Debug)]
+pub struct MemoryViewObj {
+    pub buf: Rc<RefCell<Vec<u8>>>,
+    pub off: usize,
+    pub nbytes: usize,
+    pub format: Rc<str>,
+    pub itemsize: usize,
+    pub shape: Vec<usize>,
+}
+
+impl MemoryViewObj {
+    /// 字节视图（格式 `B`、一维）。
+    pub fn new(buf: Rc<RefCell<Vec<u8>>>, off: usize, nbytes: usize) -> Self {
+        MemoryViewObj {
+            buf,
+            off,
+            nbytes,
+            format: Rc::from("B"),
+            itemsize: 1,
+            shape: Vec::new(),
+        }
+    }
+
+    fn little_endian(&self) -> bool {
+        !(self.format.starts_with('>') || self.format.starts_with('!'))
+    }
+
+    fn fmt_char(&self) -> char {
+        self.format.chars().last().unwrap_or('B')
+    }
+
+    /// 第一维长度（`len(memoryview)`）。
+    pub fn len(&self) -> usize {
+        if self.shape.is_empty() {
+            self.nbytes / self.itemsize.max(1)
+        } else {
+            self.shape[0]
+        }
+    }
+
+    /// 元素总数（形状各维乘积）。
+    pub fn elem_count(&self) -> usize {
+        if self.shape.is_empty() {
+            self.nbytes / self.itemsize.max(1)
+        } else {
+            self.shape.iter().product()
+        }
+    }
+
+    /// 解码第 `i` 个元素（不看形状，供 `转列表`/迭代使用）。
+    pub fn decode_elem(&self, i: usize) -> Option<Value> {
+        if i >= self.elem_count() {
+            return None;
+        }
+        let start = self.off + i * self.itemsize;
+        let end = start + self.itemsize;
+        if end > self.off + self.nbytes {
+            return None;
+        }
+        let buf = self.buf.borrow();
+        let le = self.little_endian();
+        let b = |k: usize| buf[start + k];
+        Some(match (self.fmt_char(), self.itemsize) {
+            ('b', 1) => Value::Int(b(0) as i8 as i64),
+            ('B', 1) | ('c', 1) => Value::Int(b(0) as i64),
+            ('h', 2) => Value::Int(if le {
+                i16::from_le_bytes([b(0), b(1)]) as i64
+            } else {
+                i16::from_be_bytes([b(0), b(1)]) as i64
+            }),
+            ('H', 2) => Value::Int(if le {
+                u16::from_le_bytes([b(0), b(1)]) as i64
+            } else {
+                u16::from_be_bytes([b(0), b(1)]) as i64
+            }),
+            ('i' | 'l', 4) => Value::Int(if le {
+                i32::from_le_bytes([b(0), b(1), b(2), b(3)]) as i64
+            } else {
+                i32::from_be_bytes([b(0), b(1), b(2), b(3)]) as i64
+            }),
+            ('I' | 'L', 4) => Value::Int(if le {
+                u32::from_le_bytes([b(0), b(1), b(2), b(3)]) as i64
+            } else {
+                u32::from_be_bytes([b(0), b(1), b(2), b(3)]) as i64
+            }),
+            ('q', 8) => Value::Int(if le {
+                i64::from_le_bytes([b(0), b(1), b(2), b(3), b(4), b(5), b(6), b(7)])
+            } else {
+                i64::from_be_bytes([b(0), b(1), b(2), b(3), b(4), b(5), b(6), b(7)])
+            }),
+            ('Q', 8) => Value::Int(if le {
+                u64::from_le_bytes([b(0), b(1), b(2), b(3), b(4), b(5), b(6), b(7)]) as i64
+            } else {
+                u64::from_be_bytes([b(0), b(1), b(2), b(3), b(4), b(5), b(6), b(7)]) as i64
+            }),
+            ('f', 4) => Value::Float(if le {
+                f32::from_le_bytes([b(0), b(1), b(2), b(3)]) as f64
+            } else {
+                f32::from_be_bytes([b(0), b(1), b(2), b(3)]) as f64
+            }),
+            ('d', 8) => Value::Float(if le {
+                f64::from_le_bytes([b(0), b(1), b(2), b(3), b(4), b(5), b(6), b(7)])
+            } else {
+                f64::from_be_bytes([b(0), b(1), b(2), b(3), b(4), b(5), b(6), b(7)])
+            }),
+            _ => return None,
+        })
+    }
+
+    /// 解码第 `i` 个元素（仅一维下标可用）。
+    pub fn decode(&self, i: usize) -> Option<Value> {
+        if self.shape.len() > 1 {
+            return None;
+        }
+        self.decode_elem(i)
+    }
+
+    /// 把第 `i` 个元素写回底层缓冲（仅一维）；值不合适时返回 false。
+    pub fn encode(&self, i: usize, v: &Value) -> bool {
+        if self.shape.len() > 1 || i >= self.elem_count() {
+            return false;
+        }
+        let start = self.off + i * self.itemsize;
+        let end = start + self.itemsize;
+        if end > self.off + self.nbytes {
+            return false;
+        }
+        let le = self.little_endian();
+        let num = match v {
+            Value::Int(n) => Some(*n as f64),
+            Value::Bool(b) => Some(if *b { 1.0 } else { 0.0 }),
+            Value::Float(f) => Some(*f),
+            _ => None,
+        };
+        let mut buf = self.buf.borrow_mut();
+        match (self.fmt_char(), self.itemsize) {
+            ('b', 1) | ('B', 1) | ('c', 1) => {
+                if let Some(n) = v.as_int() {
+                    buf[start] = n as u8;
+                    true
+                } else {
+                    false
+                }
+            }
+            ('h' | 'H', 2) => {
+                if let Some(n) = v.as_int() {
+                    let bytes = if le {
+                        (n as i16).to_le_bytes()
+                    } else {
+                        (n as i16).to_be_bytes()
+                    };
+                    buf[start..start + 2].copy_from_slice(&bytes);
+                    true
+                } else {
+                    false
+                }
+            }
+            ('i' | 'I' | 'l' | 'L', 4) => {
+                if let Some(n) = v.as_int() {
+                    let bytes = if le {
+                        (n as i32).to_le_bytes()
+                    } else {
+                        (n as i32).to_be_bytes()
+                    };
+                    buf[start..start + 4].copy_from_slice(&bytes);
+                    true
+                } else {
+                    false
+                }
+            }
+            ('q' | 'Q', 8) => {
+                if let Some(n) = v.as_int() {
+                    let bytes = if le { n.to_le_bytes() } else { n.to_be_bytes() };
+                    buf[start..start + 8].copy_from_slice(&bytes);
+                    true
+                } else {
+                    false
+                }
+            }
+            ('f', 4) => {
+                if let Some(n) = num {
+                    let bytes = if le {
+                        (n as f32).to_le_bytes()
+                    } else {
+                        (n as f32).to_be_bytes()
+                    };
+                    buf[start..start + 4].copy_from_slice(&bytes);
+                    true
+                } else {
+                    false
+                }
+            }
+            ('d', 8) => {
+                if let Some(n) = num {
+                    let bytes = if le { n.to_le_bytes() } else { n.to_be_bytes() };
+                    buf[start..start + 8].copy_from_slice(&bytes);
+                    true
+                } else {
+                    false
+                }
+            }
+            _ => false,
+        }
+    }
+}
+
 /// 运行期的值。
 #[derive(Clone)]
 pub enum Value {
@@ -47,7 +257,7 @@ pub enum Value {
     /// 十进制（系数, 小数位数）。
     Decimal(i128, u32),
     /// 内存视图（共享字节缓冲、起始偏移、长度）。
-    MemoryView(Rc<RefCell<Vec<u8>>>, usize, usize),
+    MemoryView(Rc<MemoryViewObj>),
     /// 部分应用函数（`functools.partial`）。
     Partial(Rc<Partial>),
     /// 文本（不可变）。
@@ -337,7 +547,7 @@ impl Value {
             Value::Complex(re, im) => *re != 0.0 || *im != 0.0,
             Value::Fraction(num, _) => *num != 0,
             Value::Decimal(v, _) => *v != 0,
-            Value::MemoryView(_, _, len) => *len != 0,
+            Value::MemoryView(m) => m.nbytes != 0,
             Value::Str(s) => !s.is_empty(),
             Value::Bytes(b) => !b.is_empty(),
             Value::ByteArray(b) => !b.borrow().is_empty(),
@@ -366,7 +576,7 @@ impl Value {
             Value::Complex(_, _) => "复数",
             Value::Fraction(_, _) => "分数",
             Value::Decimal(_, _) => "十进制",
-            Value::MemoryView(_, _, _) => "内存视图",
+            Value::MemoryView(_) => "内存视图",
             Value::Partial(_) => "部分函数",
             Value::Str(_) => "文本",
             Value::Bytes(_) => "字节串",
@@ -555,8 +765,12 @@ impl PartialEq for Value {
             (Value::Decimal(a, sa), Value::Decimal(b, sb)) => {
                 crate::value::decimal_cmp_parts(*a, *sa, *b, *sb) == Some(std::cmp::Ordering::Equal)
             }
-            (Value::MemoryView(a, ao, al), Value::MemoryView(b, bo, bl)) => {
-                Rc::ptr_eq(a, b) && ao == bo && al == bl
+            (Value::MemoryView(a), Value::MemoryView(b)) => {
+                Rc::ptr_eq(&a.buf, &b.buf)
+                    && a.off == b.off
+                    && a.nbytes == b.nbytes
+                    && a.format == b.format
+                    && a.shape == b.shape
             }
             (Value::Partial(a), Value::Partial(b)) => Rc::ptr_eq(a, b),
             (Value::Bytes(a), Value::Bytes(b)) => a == b,
@@ -690,11 +904,11 @@ impl Hash for Value {
                 state.write_i128(v);
                 state.write_u32(s);
             }
-            Value::MemoryView(b, off, len) => {
+            Value::MemoryView(m) => {
                 state.write_u8(22);
-                state.write_usize(Rc::as_ptr(b) as usize);
-                state.write_usize(*off);
-                state.write_usize(*len);
+                state.write_usize(Rc::as_ptr(&m.buf) as usize);
+                state.write_usize(m.off);
+                state.write_usize(m.nbytes);
             }
             Value::Partial(p) => {
                 state.write_u8(23);
@@ -786,8 +1000,8 @@ impl std::fmt::Debug for Value {
             Value::Complex(re, im) => write!(fmt, "复数({:?},{:?})", re, im),
             Value::Fraction(num, den) => write!(fmt, "分数({}/{})", num, den),
             Value::Decimal(v, s) => write!(fmt, "十进制({:?}E-{})", v, s),
-            Value::MemoryView(b, off, len) => {
-                write!(fmt, "内存视图({}..{})", off, off + len)
+            Value::MemoryView(m) => {
+                write!(fmt, "内存视图({}..{})", m.off, m.off + m.nbytes)
             }
             Value::Partial(p) => write!(fmt, "部分函数({:?}, {:?})", p.func, p.args),
             Value::Str(s) => write!(fmt, "{:?}", s),

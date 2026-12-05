@@ -409,6 +409,10 @@ impl BuiltinTypes {
             ("转列表", "tolist", memoryview_tolist),
             ("十六进制", "hex", memoryview_hex),
             ("转换", "cast", memoryview_cast),
+            ("格式", "format", memoryview_format),
+            ("项目大小", "itemsize", memoryview_itemsize),
+            ("形状", "shape", memoryview_shape),
+            ("字节数", "nbytes", memoryview_nbytes),
         ]);
         let memoryview_type = make("内存视图", Some(object_type.clone()), d, TypeKind::Object)?;
 
@@ -2898,66 +2902,29 @@ fn decimal_ceil(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, Runt
     Ok(Value::Int(q as i64))
 }
 
-fn mv_bytes(v: &Value) -> Result<(Rc<std::cell::RefCell<Vec<u8>>>, usize, usize), RuntimeError> {
+fn mv_obj(v: &Value) -> Result<Rc<crate::value::MemoryViewObj>, RuntimeError> {
     match v {
-        Value::MemoryView(b, off, len) => Ok((b.clone(), *off, *len)),
-        _ => Err(RuntimeError::new("TypeError", "“转字节串”需要内存视图实参")),
+        Value::MemoryView(m) => Ok(m.clone()),
+        _ => Err(RuntimeError::new("TypeError", "需要内存视图实参")),
     }
 }
 
-fn memoryview_tobytes(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
-    let (b, off, len) = mv_bytes(&args[0])?;
-    let bytes = b.borrow()[off..off + len].to_vec();
-    Ok(Value::Bytes(Rc::new(bytes)))
-}
-
-fn memoryview_tolist(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
-    let (b, off, len) = mv_bytes(&args[0])?;
-    let items: Vec<Value> = b.borrow()[off..off + len]
-        .iter()
-        .map(|x| Value::Int(*x as i64))
-        .collect();
-    Ok(Value::List(Rc::new(std::cell::RefCell::new(items))))
-}
-
-/// `内存视图.转换(格式)`：按字节序把可见字节解码成数值列表。
-///
-/// 与 CPython 的差异：CPython 返回新的 memoryview（带 format/shape），
-/// 这里返回**数值列表**（`Value::List`），因为本解释器的内存视图只有字节形态。
-fn memoryview_cast(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
-    let (b, off, len) = mv_bytes(&args[0])?;
-    let fmt = match args.get(1) {
-        Some(Value::Str(s)) => s.to_string(),
-        _ => return Err(RuntimeError::new("TypeError", "“转换”需要格式字符串")),
-    };
-    let data = b.borrow()[off..off + len].to_vec();
-
-    let mut chars: Vec<char> = fmt.chars().collect();
-    let mut little = cfg!(target_endian = "little");
-    if let Some(c) = chars.first() {
-        match c {
-            '<' => {
-                little = true;
-                chars.remove(0);
-            }
-            '>' | '!' => {
-                little = false;
-                chars.remove(0);
-            }
-            '=' | '@' => {
-                little = cfg!(target_endian = "little");
-                chars.remove(0);
-            }
-            _ => {}
+/// 解析格式字符串（`B`、`<H`、`>i` 等），返回（归一化格式, 元素大小）。
+fn parse_mv_format(fmt: &str) -> Result<(Rc<str>, usize), RuntimeError> {
+    let mut it = fmt.chars();
+    let mut prefix: Option<char> = None;
+    let c = match it.next() {
+        Some(p @ ('<' | '>' | '!' | '=' | '@')) => {
+            prefix = Some(p);
+            it.next()
         }
-    }
-    if chars.len() != 1 {
-        return Err(RuntimeError::new(
-            "ValueError",
-            "“转换”暂只支持单一的格式字符（B/b/H/h/I/i/L/l/Q/q/f/d）",
-        ));
-    }
-    let c = chars[0];
+        Some(c) => Some(c),
+        None => None,
+    };
+    let c = match c {
+        Some(c) => c,
+        None => return Err(RuntimeError::new("ValueError", "内存视图格式不能为空")),
+    };
     let size = match c {
         'b' | 'B' | 'c' => 1,
         'h' | 'H' => 2,
@@ -2970,69 +2937,145 @@ fn memoryview_cast(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, R
             ))
         }
     };
-    if data.len() % size != 0 {
+    let normalized = match prefix {
+        Some(p) if p != '=' && p != '@' => format!("{}{}", p, c),
+        _ => c.to_string(),
+    };
+    Ok((Rc::from(normalized.as_str()), size))
+}
+
+fn memoryview_tobytes(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+    let m = mv_obj(&args[0])?;
+    let bytes = m.buf.borrow()[m.off..m.off + m.nbytes].to_vec();
+    Ok(Value::Bytes(Rc::new(bytes)))
+}
+
+fn mv_nest(items: &[Value], dims: &[usize], pos: &mut usize) -> Value {
+    if dims.is_empty() {
+        let v = items.get(*pos).cloned().unwrap_or(Value::None);
+        *pos += 1;
+        return v;
+    }
+    let mut out = Vec::with_capacity(dims[0]);
+    for _ in 0..dims[0] {
+        out.push(mv_nest(items, &dims[1..], pos));
+    }
+    Value::List(Rc::new(std::cell::RefCell::new(out)))
+}
+
+fn memoryview_tolist(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+    let m = mv_obj(&args[0])?;
+    let items: Vec<Value> = (0..m.elem_count())
+        .map(|i| m.decode_elem(i).unwrap_or(Value::None))
+        .collect();
+    if m.shape.is_empty() {
+        return Ok(Value::List(Rc::new(std::cell::RefCell::new(items))));
+    }
+    let mut pos = 0usize;
+    Ok(mv_nest(&items, &m.shape, &mut pos))
+}
+
+/// `内存视图.转换(格式, 形状?)`：返回**新的内存视图**（带 format/itemsize/shape）。
+fn memoryview_cast(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+    let m = mv_obj(&args[0])?;
+    let fmt = match args.get(1) {
+        Some(Value::Str(s)) => s.to_string(),
+        _ => return Err(RuntimeError::new("TypeError", "“转换”需要格式字符串")),
+    };
+    let (format, itemsize) = parse_mv_format(&fmt)?;
+    let elem_count = m.nbytes / itemsize;
+    if elem_count * itemsize != m.nbytes {
         return Err(RuntimeError::new(
             "ValueError",
             "“转换”的字节长度不是元素大小的整数倍",
         ));
     }
-
-    let mut out: Vec<Value> = Vec::new();
-    for chunk in data.chunks(size) {
-        let v = match (c, size) {
-            ('b', _) => Value::Int(chunk[0] as i8 as i64),
-            ('B' | 'c', _) => Value::Int(chunk[0] as i64),
-            ('h', 2) => Value::Int(if little {
-                i16::from_le_bytes([chunk[0], chunk[1]]) as i64
-            } else {
-                i16::from_be_bytes([chunk[0], chunk[1]]) as i64
-            }),
-            ('H', 2) => Value::Int(if little {
-                u16::from_le_bytes([chunk[0], chunk[1]]) as i64
-            } else {
-                u16::from_be_bytes([chunk[0], chunk[1]]) as i64
-            }),
-            ('i' | 'l', 4) => Value::Int(if little {
-                i32::from_le_bytes([chunk[0], chunk[1], chunk[2], chunk[3]]) as i64
-            } else {
-                i32::from_be_bytes([chunk[0], chunk[1], chunk[2], chunk[3]]) as i64
-            }),
-            ('I' | 'L', 4) => Value::Int(if little {
-                u32::from_le_bytes([chunk[0], chunk[1], chunk[2], chunk[3]]) as i64
-            } else {
-                u32::from_be_bytes([chunk[0], chunk[1], chunk[2], chunk[3]]) as i64
-            }),
-            ('q', 8) => Value::Int(if little {
-                i64::from_le_bytes(chunk.try_into().unwrap())
-            } else {
-                i64::from_be_bytes(chunk.try_into().unwrap())
-            }),
-            ('Q', 8) => Value::Float(if little {
-                u64::from_le_bytes(chunk.try_into().unwrap()) as f64
-            } else {
-                u64::from_be_bytes(chunk.try_into().unwrap()) as f64
-            }),
-            ('f', 4) => Value::Float(if little {
-                f32::from_le_bytes(chunk.try_into().unwrap()) as f64
-            } else {
-                f32::from_be_bytes(chunk.try_into().unwrap()) as f64
-            }),
-            ('d', 8) => Value::Float(if little {
-                f64::from_le_bytes(chunk.try_into().unwrap())
-            } else {
-                f64::from_be_bytes(chunk.try_into().unwrap())
-            }),
-            _ => unreachable!(),
-        };
-        out.push(v);
+    let shape: Vec<usize> = match args.get(2) {
+        Some(Value::List(l)) => {
+            let l = l.borrow();
+            let mut dims = Vec::with_capacity(l.len());
+            for d in l.iter() {
+                match d.as_int() {
+                    Some(n) if n >= 0 => dims.push(n as usize),
+                    _ => {
+                        return Err(RuntimeError::new(
+                            "TypeError",
+                            "“转换”的形状必须是正整数列表",
+                        ))
+                    }
+                }
+            }
+            dims
+        }
+        Some(Value::Tuple(tup)) => {
+            let mut dims = Vec::with_capacity(tup.len());
+            for d in tup.iter() {
+                match d.as_int() {
+                    Some(n) if n >= 0 => dims.push(n as usize),
+                    _ => {
+                        return Err(RuntimeError::new(
+                            "TypeError",
+                            "“转换”的形状必须是正整数列表",
+                        ))
+                    }
+                }
+            }
+            dims
+        }
+        Some(Value::None) | None => vec![elem_count],
+        _ => {
+            return Err(RuntimeError::new(
+                "TypeError",
+                "“转换”的形状必须是正整数列表",
+            ))
+        }
+    };
+    let total: usize = shape.iter().product();
+    if total * itemsize != m.nbytes {
+        return Err(RuntimeError::new(
+            "ValueError",
+            "“转换”的形状与字节长度不匹配",
+        ));
     }
-    Ok(Value::List(Rc::new(std::cell::RefCell::new(out))))
+    Ok(Value::MemoryView(Rc::new(crate::value::MemoryViewObj {
+        buf: m.buf.clone(),
+        off: m.off,
+        nbytes: m.nbytes,
+        format,
+        itemsize,
+        shape,
+    })))
+}
+
+fn memoryview_format(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+    let m = mv_obj(&args[0])?;
+    Ok(Value::Str(m.format.clone()))
+}
+
+fn memoryview_itemsize(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+    let m = mv_obj(&args[0])?;
+    Ok(Value::Int(m.itemsize as i64))
+}
+
+fn memoryview_shape(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+    let m = mv_obj(&args[0])?;
+    let shape: Vec<Value> = if m.shape.is_empty() {
+        vec![Value::Int(m.len() as i64)]
+    } else {
+        m.shape.iter().map(|d| Value::Int(*d as i64)).collect()
+    };
+    Ok(Value::List(Rc::new(std::cell::RefCell::new(shape))))
+}
+
+fn memoryview_nbytes(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+    let m = mv_obj(&args[0])?;
+    Ok(Value::Int(m.nbytes as i64))
 }
 
 fn memoryview_hex(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
-    let (b, off, len) = mv_bytes(&args[0])?;
-    let mut out = String::with_capacity(len * 2);
-    for x in b.borrow()[off..off + len].iter() {
+    let m = mv_obj(&args[0])?;
+    let mut out = String::with_capacity(m.nbytes * 2);
+    for x in m.buf.borrow()[m.off..m.off + m.nbytes].iter() {
         out.push_str(&format!("{:02x}", x));
     }
     Ok(Value::Str(Rc::from(out.as_str())))

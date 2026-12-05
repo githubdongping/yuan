@@ -362,7 +362,7 @@ impl Vm {
             Value::Str(_) => b.str_type.clone(),
             Value::Bytes(_) => b.bytes_type.clone(),
             Value::ByteArray(_) => b.bytearray_type.clone(),
-            Value::MemoryView(_, _, _) => b.memoryview_type.clone(),
+            Value::MemoryView(_) => b.memoryview_type.clone(),
             Value::Partial(_) => b.object_type.clone(),
             Value::List(_) => b.list_type.clone(),
             Value::Tuple(_) => b.tuple_type.clone(),
@@ -2486,7 +2486,7 @@ impl Vm {
             }
             Value::Str(_) | Value::Bytes(_) | Value::List(_) | Value::Tuple(_)
             | Value::Set(_) | Value::Generator(_) | Value::ByteArray(_) | Value::FrozenSet(_)
-            | Value::Decimal(_, _) | Value::MemoryView(_, _, _) => {
+            | Value::Decimal(_, _) | Value::MemoryView(_) => {
                 // 内建类型的方法直接挂在自己的类型字典里。
                 let t = self.type_of(obj);
                 if let Some(v) = t.lookup_in_mro(name) {
@@ -2892,15 +2892,16 @@ impl Vm {
                     )),
                 }
             }
-            Value::MemoryView(b, off, len) => {
-                let end = off + len;
-                let items: Vec<Value> = b.borrow()[*off..end]
-                    .iter()
-                    .map(|x| Value::Int(*x as i64))
-                    .collect();
+            Value::MemoryView(m) => {
                 match idx {
                     Value::Int(i) => {
-                        let n = items.len() as i64;
+                        if m.shape.len() > 1 {
+                            return Err(self.runtime_error(
+                                "TypeError",
+                                "多维内存视图暂不支持下标",
+                            ));
+                        }
+                        let n = m.len() as i64;
                         let i = if *i < 0 { i + n } else { *i };
                         if i < 0 || i >= n {
                             return Err(self.runtime_error(
@@ -2908,24 +2909,46 @@ impl Vm {
                                 format!("内存视图索引越界：{}", i),
                             ));
                         }
-                        Ok(items[i as usize].clone())
+                        match m.decode(i as usize) {
+                            Some(v) => Ok(v),
+                            None => Err(self.runtime_error(
+                                "ValueError",
+                                "无法解码内存视图元素",
+                            )),
+                        }
                     }
                     Value::Slice { .. } => {
-                        let (start, stop, st) = self.slice_bounds(items.len(), idx)?;
+                        if m.shape.len() > 1 {
+                            return Err(self.runtime_error(
+                                "TypeError",
+                                "多维内存视图暂不支持切片",
+                            ));
+                        }
+                        let n = m.len() as i64;
+                        let (start, stop, st) = self.slice_bounds(m.len(), idx)?;
                         if st != 1 {
                             return Err(self.runtime_error(
                                 "TypeError",
                                 "内存视图切片暂只支持步长 1",
                             ));
                         }
-                        let n = items.len() as i64;
                         let s = start.max(0).min(n);
                         let e = stop.max(s).min(n);
-                        Ok(Value::MemoryView(
-                            b.clone(),
-                            *off + s as usize,
-                            (e - s) as usize,
-                        ))
+                        let shape = if m.shape.is_empty() {
+                            Vec::new()
+                        } else {
+                            vec![(e - s) as usize]
+                        };
+                        Ok(Value::MemoryView(Rc::new(
+                            crate::value::MemoryViewObj {
+                                buf: m.buf.clone(),
+                                off: m.off + (s as usize) * m.itemsize,
+                                nbytes: ((e - s) as usize) * m.itemsize,
+                                format: m.format.clone(),
+                                itemsize: m.itemsize,
+                                shape,
+                            },
+                        )))
                     }
                     other => Err(self.runtime_error(
                         "TypeError",
@@ -3300,12 +3323,9 @@ impl Vm {
                     index: 0,
                 },
             }))),
-            Value::MemoryView(b, off, len) => Value::Iterator(Rc::new(RefCell::new(PyIterator {
+            Value::MemoryView(m) => Value::Iterator(Rc::new(RefCell::new(PyIterator {
                 source: IteratorSource::Seq {
-                    items: b.borrow()[*off..(*off + *len)]
-                        .iter()
-                        .map(|x| Value::Int(*x as i64))
-                        .collect(),
+                    items: (0..m.elem_count()).filter_map(|i| m.decode(i)).collect(),
                     index: 0,
                 },
             }))),
@@ -4696,10 +4716,10 @@ impl Vm {
                 let items = crate::value::dict_view_items(d, *kind);
                 Ok(items.iter().any(|x| x == item))
             }
-            Value::MemoryView(b, off, len) => match item.as_int() {
-                Some(x) => Ok(b.borrow()[*off..*off + *len]
-                    .iter()
-                    .any(|v| *v as i64 == x)),
+            Value::MemoryView(m) => match item.as_int() {
+                Some(x) => Ok((0..m.elem_count())
+                    .filter_map(|i| m.decode(i))
+                    .any(|v| v.as_int() == Some(x))),
                 None => Ok(false),
             },
             Value::Instance(inst) => {
@@ -5121,17 +5141,19 @@ impl Vm {
                     }
                 };
                 return match &v {
-                    Value::MemoryView(b, off, len) => {
-                        Ok(Value::MemoryView(b.clone(), *off, *len))
-                    }
-                    Value::Bytes(b) => Ok(Value::MemoryView(
-                        Rc::new(RefCell::new(b.as_ref().clone())),
-                        0,
-                        b.len(),
-                    )),
+                    Value::MemoryView(m) => Ok(Value::MemoryView(m.clone())),
+                    Value::Bytes(b) => Ok(Value::MemoryView(Rc::new(
+                        crate::value::MemoryViewObj::new(
+                            Rc::new(RefCell::new(b.as_ref().clone())),
+                            0,
+                            b.len(),
+                        ),
+                    ))),
                     Value::ByteArray(b) => {
                         let len = b.borrow().len();
-                        Ok(Value::MemoryView(b.clone(), 0, len))
+                        Ok(Value::MemoryView(Rc::new(
+                            crate::value::MemoryViewObj::new(b.clone(), 0, len),
+                        )))
                     }
                     other => Err(self.runtime_error(
                         "TypeError",
@@ -5960,9 +5982,11 @@ impl Vm {
             Value::Complex(re, im) => Ok(complex_repr(*re, *im)),
             Value::Fraction(num, den) => Ok(fraction_repr(*num, *den)),
             Value::Decimal(v, s) => Ok(format!("十进制('{}')", decimal_to_string(*v, *s))),
-            Value::MemoryView(_, off, len) => Ok(format!(
-                "<内存视图 起始={} 长度={}>",
-                off, len
+            Value::MemoryView(m) => Ok(format!(
+                "<内存视图 格式={} 长度={} 偏移={}>",
+                m.format,
+                m.len(),
+                m.off
             )),
 
               Value::Partial(p) => {
