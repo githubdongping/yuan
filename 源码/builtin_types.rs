@@ -179,6 +179,8 @@ impl BuiltinTypes {
             ("结束于", "endswith", str_endswith),
             ("查找", "find", str_find),
             ("右查找", "rfind", str_rfind),
+            ("右分割", "rsplit", str_rsplit),
+            ("右索引", "rindex", str_rindex),
             ("索引", "index", str_index),
             ("计数", "count", str_count),
             ("替换", "replace", str_replace),
@@ -263,6 +265,7 @@ impl BuiltinTypes {
             ("对称差集更新", "symmetric_difference_update", set_symmetric_difference_update),
             ("是子集", "issubset", set_issubset),
             ("是超集", "issuperset", set_issuperset),
+            ("是否无交集", "isdisjoint", set_isdisjoint),
             ("并集", "union", set_union),
             ("交集", "intersection", set_intersection),
             ("差集", "difference", set_difference),
@@ -579,6 +582,56 @@ fn str_split(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, Runtime
     Ok(Value::List(Rc::new(std::cell::RefCell::new(
         parts.into_iter().map(text).collect(),
     ))))
+}
+fn str_rsplit(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+    let s = a_str(&args, 0, "rsplit")?;
+    let maxs = a_opt_int(&args, 2).unwrap_or(-1);
+    let merged: Vec<String> = if args.len() > 1 && !matches!(args[1], Value::None) {
+        let sep = a_str(&args, 1, "rsplit")?;
+        if sep.is_empty() {
+            return Err(RuntimeError::new("ValueError", "右分割：分隔符不能为空"));
+        }
+        let pieces: Vec<String> = s.split(sep.as_str()).map(|x| x.to_string()).collect();
+        if maxs < 0 {
+            pieces
+        } else {
+            let keep = (maxs + 1) as usize;
+            if pieces.len() <= keep {
+                pieces
+            } else {
+                let cut = pieces.len() - keep;
+                let head = pieces[..=cut].join(sep.as_str());
+                let mut out = vec![head];
+                out.extend(pieces[cut + 1..].iter().cloned());
+                out
+            }
+        }
+    } else {
+        let pieces: Vec<String> = s.split_whitespace().map(|x| x.to_string()).collect();
+        if maxs < 0 {
+            pieces
+        } else {
+            let keep = (maxs + 1) as usize;
+            if pieces.len() <= keep {
+                pieces
+            } else {
+                let cut = pieces.len() - keep;
+                let head = pieces[..=cut].join(" ");
+                let mut out = vec![head];
+                out.extend(pieces[cut + 1..].iter().cloned());
+                out
+            }
+        }
+    };
+    Ok(Value::List(Rc::new(std::cell::RefCell::new(
+        merged.into_iter().map(text).collect(),
+    ))))
+}
+fn str_rindex(vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+    match str_rfind(vm, args.clone())? {
+        Value::Int(n) if n >= 0 => Ok(Value::Int(n)),
+        _ => Err(RuntimeError::new("ValueError", "子串未找到")),
+    }
 }
 fn str_splitlines(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let s = a_str(&args, 0, "splitlines")?;
@@ -1583,6 +1636,12 @@ fn set_issuperset(vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, Run
     let other = vm.iterate_to_vec(arg(&args, 1, "issuperset")?)?;
     let b = s.borrow();
     Ok(Value::Bool(other.iter().all(|x| b.contains(x))))
+}
+fn set_isdisjoint(vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+    let s = a_set(&args, 0, "isdisjoint")?;
+    let other = vm.iterate_to_vec(arg(&args, 1, "isdisjoint")?)?;
+    let b = s.borrow();
+    Ok(Value::Bool(other.iter().all(|x| !b.contains(x))))
 }
 fn set_union(vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let s = a_set(&args, 0, "union")?;

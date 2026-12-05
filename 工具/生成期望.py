@@ -1834,6 +1834,26 @@ except AttributeError:
 print("%(名前)s" % {"名前": "值"})
 '''
 
+CASES['110_右分割与无交集'] = r"""
+print("a,b,c".rsplit(",", 1))
+print("a b c d".rsplit(None, 2))
+print("a,b,c".rsplit(",", 2))
+print("abc".rindex("b"))
+print({1, 2}.isdisjoint({3}))
+print({1, 2}.isdisjoint([2]))
+try:
+    "abc".rindex("z")
+except ValueError:
+    print("右索引报错")
+"""
+
+CASES['109_排序关键字'] = r"""
+print(sorted([3, 1, 2], reverse=True))
+print(sorted(["bb", "a", "ccc"], key=len, reverse=True))
+print(max(["bb", "a", "ccc"], key=len))
+print(min([3, 1, 2], key=lambda x: -x))
+"""
+
 CASES['108_正则原子组'] = r"""
 import re
 print(bool(re.match(r'(?>a+)ab', 'aaab')))

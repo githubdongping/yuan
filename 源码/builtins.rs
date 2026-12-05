@@ -697,11 +697,29 @@ fn extremum(vm: &mut Vm, args: Vec<Value>, want_max: bool, en: &str) -> Result<V
             format!("{}()：参数为空", en),
         ));
     }
+    // 关键字 `键=`/`key=`：先映射再比较（与 CPython 的 key= 一致）。
+    let kw = std::mem::take(&mut vm.pending_kwargs);
+    let mut key: Option<Value> = None;
+    for (k, v) in kw {
+        match k.as_str() {
+            "键" | "key" => key = Some(v),
+            _ => return Err(typo(format!("{}() 不支持关键字参数 “{}”", en, k))),
+        }
+    }
+    let keyof = |vm: &mut Vm, v: &Value| -> Result<Value, RuntimeError> {
+        match &key {
+            Some(f) => vm.call_value(f, vec![v.clone()], vec![]),
+            None => Ok(v.clone()),
+        }
+    };
     let mut best = cands[0].clone();
+    let mut best_key = keyof(vm, &best)?;
     for c in cands.iter().skip(1) {
+        let ck = keyof(vm, c)?;
         let op = if want_max { CmpOp::Gt } else { CmpOp::Lt };
-        if vm.compare(op, c, &best)?.is_truthy() {
+        if vm.compare(op, &ck, &best_key)?.is_truthy() {
             best = c.clone();
+            best_key = ck;
         }
     }
     Ok(best)
@@ -725,13 +743,21 @@ fn bi_sum(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
 
 fn bi_sorted(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let mut items = each(vm, arg(&args, 0, "sorted")?)?;
-    let reverse = if args.len() > 2 {
+    let mut reverse = if args.len() > 2 {
         vm.is_truthy(&args[2])?
     } else {
         false
     };
-    // 第二参数是「键函数」，第三参数是「是否倒序」。
-    let key = args.get(1).cloned().filter(|v| !matches!(v, Value::None));
+    // 第二参数是「键函数」，第三参数是「是否倒序」；也接受关键字 `键=`/`key=`、`逆序=`/`reverse=`。
+    let mut key = args.get(1).cloned().filter(|v| !matches!(v, Value::None));
+    let kw = std::mem::take(&mut vm.pending_kwargs);
+    for (k, v) in kw {
+        match k.as_str() {
+            "键" | "key" => key = Some(v),
+            "逆序" | "reverse" => reverse = vm.is_truthy(&v)?,
+            _ => return Err(typo(format!("排序() 不支持关键字参数 “{}”", k))),
+        }
+    }
     let mut keyed: Vec<(Value, Value)> = Vec::with_capacity(items.len());
     for it in items {
         let k = match &key {
