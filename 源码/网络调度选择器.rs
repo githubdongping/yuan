@@ -9,14 +9,14 @@ use std::time::Duration;
 fn 网络字典(pairs: Vec<(&str, 值)>) -> 值 {
     let mut d = 字典::new();
     for (k, v) in pairs {
-        d.insert(值::Str(Rc::from(k)), v);
+        d.insert(值::文本(Rc::from(k)), v);
     }
     值::new_dict(d)
 }
 
 fn 网络文本(v: &值) -> Result<String, 运行时错误> {
     match v {
-        值::Str(s) => Ok(s.to_string()),
+        值::文本(s) => Ok(s.to_string()),
         other => Err(文本错误(format!("需要文本，得到「{}」", other.type_name()))),
     }
 }
@@ -44,26 +44,26 @@ fn 网络解析网址(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行
         None => (path_part.clone(), String::new()),
     };
     let port_val = if port.is_empty() {
-        值::None
+        值::空
     } else {
         match port.parse::<i64>() {
-            Ok(n) => 值::Int(n),
-            Err(_) => 值::None,
+            Ok(n) => 值::整数(n),
+            Err(_) => 值::空,
         }
     };
     Ok(网络字典(vec![
-        ("方案", 值::Str(Rc::from(scheme.as_str()))),
-        ("主机", 值::Str(Rc::from(host.as_str()))),
+        ("方案", 值::文本(Rc::from(scheme.as_str()))),
+        ("主机", 值::文本(Rc::from(host.as_str()))),
         ("端口", port_val),
-        ("路径", 值::Str(Rc::from(path.as_str()))),
-        ("查询", 值::Str(Rc::from(query.as_str()))),
+        ("路径", 值::文本(Rc::from(path.as_str()))),
+        ("查询", 值::文本(Rc::from(query.as_str()))),
     ]))
 }
 
 fn 网络打开(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     let url = string(&args, 0)?;
     let timeout_ms = match args.get(1) {
-        Some(值::Int(n)) => *n,
+        Some(值::整数(n)) => *n,
         _ => 5000,
     };
     if !url.starts_with("http://") {
@@ -109,20 +109,20 @@ fn 网络打开(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错
         .and_then(|s| s.parse().ok())
         .unwrap_or(0);
     Ok(网络字典(vec![
-        ("状态", 值::Int(status)),
-        ("头", 值::Str(Rc::from(head.as_str()))),
-        ("正文", 值::Str(Rc::from(body.as_str()))),
+        ("状态", 值::整数(status)),
+        ("头", 值::文本(Rc::from(head.as_str()))),
+        ("正文", 值::文本(Rc::from(body.as_str()))),
     ]))
 }
 
 fn 网络获取(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     let r = 网络打开(vm, args)?;
-    if let 值::Dict(d) = &r {
-        if let Some(v) = d.borrow().get(&值::Str(Rc::from("正文"))) {
+    if let 值::字典(d) = &r {
+        if let Some(v) = d.borrow().get(&值::文本(Rc::from("正文"))) {
             return Ok(v.clone());
         }
     }
-    Ok(值::None)
+    Ok(值::空)
 }
 
 fn 建网络请求() -> 值 {
@@ -136,8 +136,8 @@ fn 建网络请求() -> 值 {
 // —— 调度 ——
 
 fn 调度项(v: &值) -> Result<Rc<RefCell<Vec<值>>>, 运行时错误> {
-    if let 值::Dict(d) = v {
-        if let Some(值::List(l)) = d.borrow().get(&值::Str(Rc::from("任务"))) {
+    if let 值::字典(d) = v {
+        if let Some(值::列表(l)) = d.borrow().get(&值::文本(Rc::from("任务"))) {
             return Ok(l.clone());
         }
     }
@@ -146,7 +146,7 @@ fn 调度项(v: &值) -> Result<Rc<RefCell<Vec<值>>>, 运行时错误> {
 
 fn 调度新建(_vm: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行时错误> {
     let mut d = 字典::new();
-    d.insert(值::Str(Rc::from("任务")), 值::new_list(Vec::new()));
+    d.insert(值::文本(Rc::from("任务")), 值::new_list(Vec::new()));
     Ok(值::new_dict(d))
 }
 
@@ -154,8 +154,8 @@ fn 调度进入(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错
     let sched = 取实参(&args, 0)?;
     let items = 调度项(&sched)?;
     let delay = match 取实参(&args, 1)? {
-        值::Int(n) => n,
-        值::Float(f) => f as i64,
+        值::整数(n) => n,
+        值::浮点(f) => f as i64,
         other => return Err(文本错误(format!("延迟必须是数字，得到「{}」", other.type_name()))),
     };
     let func = 取实参(&args, 2)?;
@@ -164,11 +164,11 @@ fn 调度进入(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错
         params.push(a.clone());
     }
     items.borrow_mut().push(网络字典(vec![
-        ("时间", 值::Int(delay)),
+        ("时间", 值::整数(delay)),
         ("函数", func),
         ("参数", 值::new_list(params)),
     ]));
-    Ok(值::None)
+    Ok(值::空)
 }
 
 fn 调度运行(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
@@ -177,35 +177,35 @@ fn 调度运行(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错�
     let mut tasks: Vec<值> = items.borrow().clone();
     items.borrow_mut().clear();
     tasks.sort_by_key(|t| match t {
-        值::Dict(d) => match d.borrow().get(&值::Str(Rc::from("时间"))) {
-            Some(值::Int(n)) => *n,
+        值::字典(d) => match d.borrow().get(&值::文本(Rc::from("时间"))) {
+            Some(值::整数(n)) => *n,
             _ => 0,
         },
         _ => 0,
     });
     for t in tasks {
-        if let 值::Dict(d) = &t {
+        if let 值::字典(d) = &t {
             let d = d.borrow();
             let func = d
-                .get(&值::Str(Rc::from("函数")))
+                .get(&值::文本(Rc::from("函数")))
                 .cloned()
-                .unwrap_or(值::None);
-            let params = match d.get(&值::Str(Rc::from("参数"))) {
-                Some(值::List(l)) => l.borrow().clone(),
+                .unwrap_or(值::空);
+            let params = match d.get(&值::文本(Rc::from("参数"))) {
+                Some(值::列表(l)) => l.borrow().clone(),
                 _ => Vec::new(),
             };
             drop(d);
             vm.call_value(&func, params, Vec::new())?;
         }
     }
-    Ok(值::None)
+    Ok(值::空)
 }
 
 fn 调度空(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     let sched = 取实参(&args, 0)?;
     let items = 调度项(&sched)?;
     let empty = items.borrow().is_empty();
-    Ok(值::Bool(empty))
+    Ok(值::布尔(empty))
 }
 
 fn 建调度() -> 值 {
@@ -220,8 +220,8 @@ fn 建调度() -> 值 {
 // —— 选择器 ——
 
 fn 选择器项(v: &值) -> Result<Rc<RefCell<Vec<值>>>, 运行时错误> {
-    if let 值::Dict(d) = v {
-        if let Some(值::List(l)) = d.borrow().get(&值::Str(Rc::from("项"))) {
+    if let 值::字典(d) = v {
+        if let Some(值::列表(l)) = d.borrow().get(&值::文本(Rc::from("项"))) {
             return Ok(l.clone());
         }
     }
@@ -230,7 +230,7 @@ fn 选择器项(v: &值) -> Result<Rc<RefCell<Vec<值>>>, 运行时错误> {
 
 fn 选择器新建(_vm: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行时错误> {
     let mut d = 字典::new();
-    d.insert(值::Str(Rc::from("项")), 值::new_list(Vec::new()));
+    d.insert(值::文本(Rc::from("项")), 值::new_list(Vec::new()));
     Ok(值::new_dict(d))
 }
 
@@ -238,7 +238,7 @@ fn 选择器注册(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时
     let sel = 取实参(&args, 0)?;
     let items = 选择器项(&sel)?;
     let obj = 取实参(&args, 1)?;
-    let ev = args.get(2).cloned().unwrap_or(值::Str(Rc::from("读")));
+    let ev = args.get(2).cloned().unwrap_or(值::文本(Rc::from("读")));
     let key = 网络字典(vec![("对象", obj), ("事件", ev)]);
     items.borrow_mut().push(key.clone());
     Ok(key)
@@ -257,10 +257,10 @@ fn 选择器注销(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时
     let obj = 取实参(&args, 1)?;
     let mut v = items.borrow_mut();
     v.retain(|k| match k {
-        值::Dict(d) => d.borrow().get(&值::Str(Rc::from("对象"))) != Some(&obj),
+        值::字典(d) => d.borrow().get(&值::文本(Rc::from("对象"))) != Some(&obj),
         _ => true,
     });
-    Ok(值::None)
+    Ok(值::空)
 }
 
 fn 建选择器() -> 值 {

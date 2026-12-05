@@ -17,8 +17,8 @@ fn 反汇编源码文本(src: &str) -> Result<值, 运行时错误> {
 fn 反汇编模块(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     let arg = 取实参(&args, 0)?;
     match &arg {
-        值::Str(src) => 反汇编源码文本(src),
-        值::Function(f) => {
+        值::文本(src) => 反汇编源码文本(src),
+        值::函数(f) => {
             let code = f.code.clone();
             Ok(文本值(code.dis()))
         }

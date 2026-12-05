@@ -38,7 +38,7 @@ fn 生成唯一标识四(_vm: &mut 虚拟机, _args: Vec<值>) -> Result<值, �
 fn 密钥令牌十六进制(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     let _ = vm;
     let n = match args.first() {
-        Some(值::Int(n)) => (*n).max(0) as usize,
+        Some(值::整数(n)) => (*n).max(0) as usize,
         _ => 32,
     };
     let bytes = 随机字节(n);
@@ -49,10 +49,10 @@ fn 密钥令牌十六进制(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, �
 fn 密钥令牌字节(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     let _ = vm;
     let n = match args.first() {
-        Some(值::Int(n)) => (*n).max(0) as usize,
+        Some(值::整数(n)) => (*n).max(0) as usize,
         _ => 32,
     };
-    Ok(值::Bytes(std::rc::Rc::new(随机字节(n))))
+    Ok(值::字节串(std::rc::Rc::new(随机字节(n))))
 }
 
 fn 密钥选择(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {

@@ -336,7 +336,7 @@ pub fn is_data_descriptor(v: &值) -> bool {
 
 /// 判断一个值是否为「描述符」（会在实例访问时被绑定）。
 pub fn is_descriptor(v: &值) -> bool {
-    matches!(v, 值::Function(_) | 值::Builtin(_)) || is_data_descriptor(v)
+    matches!(v, 值::函数(_) | 值::内建(_)) || is_data_descriptor(v)
 }
 
 impl std::fmt::Debug for 类型对象 {

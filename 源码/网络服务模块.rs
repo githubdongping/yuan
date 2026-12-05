@@ -20,7 +20,7 @@ use std::sync::Arc;
 fn 服务字典(pairs: Vec<(&str, 值)>) -> 值 {
     let mut d = 字典::new();
     for (k, v) in pairs {
-        d.insert(值::Str(Rc::from(k)), v);
+        d.insert(值::文本(Rc::from(k)), v);
     }
     值::new_dict(d)
 }
@@ -69,7 +69,7 @@ fn 处理连接(stream: &mut TcpStream, 目录: &str) {
 fn 服务启动(_vm: &mut crate::虚拟机::虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     let dir = string(&args, 0)?;
     let port = match args.get(1) {
-        Some(值::Int(n)) => *n as u16,
+        Some(值::整数(n)) => *n as u16,
         _ => 0u16,
     };
     let listener = match TcpListener::bind(("127.0.0.1", port)) {
@@ -111,20 +111,20 @@ fn 服务启动(_vm: &mut crate::虚拟机::虚拟机, args: Vec<值>) -> Result
     let name = addr.clone();
     服务表.with(|t| t.borrow_mut().push((name, 句柄.clone())));
     Ok(服务字典(vec![
-        ("地址", 值::Str(Rc::from(addr.as_str()))),
-        ("端口", 值::Int(real_port as i64)),
-        ("目录", 值::Str(Rc::from(dir.as_str()))),
+        ("地址", 值::文本(Rc::from(addr.as_str()))),
+        ("端口", 值::整数(real_port as i64)),
+        ("目录", 值::文本(Rc::from(dir.as_str()))),
     ]))
 }
 
 /// `停止服务器(服务器对象或地址)`。
 fn 服务停止(_vm: &mut crate::虚拟机::虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     let addr = match args.first() {
-        Some(值::Dict(d)) => match d.borrow().get(&值::Str(Rc::from("地址"))) {
-            Some(值::Str(s)) => s.to_string(),
+        Some(值::字典(d)) => match d.borrow().get(&值::文本(Rc::from("地址"))) {
+            Some(值::文本(s)) => s.to_string(),
             _ => String::new(),
         },
-        Some(值::Str(s)) => s.to_string(),
+        Some(值::文本(s)) => s.to_string(),
         _ => String::new(),
     };
     let mut stopped = false;
@@ -144,7 +144,7 @@ fn 服务停止(_vm: &mut crate::虚拟机::虚拟机, args: Vec<值>) -> Result
             format!("没有正在运行的服务器 “{}”", addr),
         ));
     }
-    Ok(值::None)
+    Ok(值::空)
 }
 
 fn 建网络服务() -> 值 {

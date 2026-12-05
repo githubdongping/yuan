@@ -237,11 +237,11 @@ fn install_names(t: &Rc<类型对象>, en: &str) {
     语法规范::register_chinese_alias(en, zh);
     let doc = doc_of(en);
     let mut d = t.dict.borrow_mut();
-    d.insert(zh.to_string(), 值::Type(t.clone()));
-    d.insert("__名字__".to_string(), 值::Str(Rc::from(zh)));
-    d.insert("__名称__".to_string(), 值::Str(Rc::from(zh)));
-    d.insert("__限定名__".to_string(), 值::Str(Rc::from(zh)));
-    d.insert("__文档__".to_string(), 值::Str(Rc::from(doc)));
+    d.insert(zh.to_string(), 值::类型(t.clone()));
+    d.insert("__名字__".to_string(), 值::文本(Rc::from(zh)));
+    d.insert("__名称__".to_string(), 值::文本(Rc::from(zh)));
+    d.insert("__限定名__".to_string(), 值::文本(Rc::from(zh)));
+    d.insert("__文档__".to_string(), 值::文本(Rc::from(doc)));
 }
 
 impl ExceptionRegistry {
@@ -357,10 +357,10 @@ impl ExceptionRegistry {
         })?;
 
         let mut dict: HashMap<String, 值> = HashMap::new();
-        dict.insert("__消息__".to_string(), 值::Str(Rc::from(message)));
+        dict.insert("__消息__".to_string(), 值::文本(Rc::from(message)));
         dict.insert(
             "实参".to_string(),
-            值::Tuple(Rc::new(vec![值::Str(Rc::from(message))])),
+            值::元组(Rc::new(vec![值::文本(Rc::from(message))])),
         );
 
         Ok(值::new_instance(实例 {
@@ -425,7 +425,7 @@ mod tests {
             // 运行时 API 只保留中文名：类型字典里只有中文名指向自身。
             let d = by_en.dict.borrow();
             match d.get(zh) {
-                Some(值::Type(x)) => assert!(Rc::ptr_eq(x, by_en)),
+                Some(值::类型(x)) => assert!(Rc::ptr_eq(x, by_en)),
                 _ => panic!("{} 的字典里没有自身", zh),
             }
             assert!(d.get(en).is_none(), "{} 的字典里不应再有英文名", en);
@@ -503,15 +503,15 @@ mod tests {
                 let inst = i.borrow();
                 let class_name = inst.class.name.borrow().clone();
                 let message = match inst.dict.borrow().get("__消息__") {
-                    Some(值::Str(s)) => Some(s.to_string()),
+                    Some(值::文本(s)) => Some(s.to_string()),
                     _ => None,
                 };
                 let args = match inst.dict.borrow().get("实参") {
-                    Some(值::Tuple(items)) => {
+                    Some(值::元组(items)) => {
                         let mut v = Vec::new();
                         for item in items.iter() {
                             match item {
-                                值::Str(s) => v.push(s.to_string()),
+                                值::文本(s) => v.push(s.to_string()),
                                 _ => v.push(String::new()),
                             }
                         }

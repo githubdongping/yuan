@@ -760,14 +760,14 @@ fn rx_text(t: &[char], h: &RxHit) -> String {
 
 fn rx_str(v: &值, en: &str) -> Result<String, 运行时错误> {
     match v {
-        值::Str(s) => Ok(s.to_string()),
+        值::文本(s) => Ok(s.to_string()),
         _ => Err(运行时错误::new("TypeError", format!("{} 需要文本", en))),
     }
 }
 
 fn 新正则_计数参数(args: &[值]) -> Option<usize> {
     match args.get(3) {
-        Some(值::Int(n)) => Some((*n).max(0) as usize),
+        Some(值::整数(n)) => Some((*n).max(0) as usize),
         _ => None,
     }
 }
@@ -797,7 +797,7 @@ fn 新正则_搜索(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行�
     let t: Vec<char> = 文本错误.chars().collect();
     match 新正则_查找(&c, &t, 0) {
         Some(h) => Ok(文本值(rx_text(&t, &h))),
-        None => Ok(值::None),
+        None => Ok(值::空),
     }
 }
 
@@ -817,7 +817,7 @@ fn 新正则_全部匹配(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, �
                 let items: Vec<值> = (1..=c.groups)
                     .map(|i| 文本值(捕获组文本(&t, h.caps.get(i).and_then(|x| *x))))
                     .collect();
-                值::Tuple(std::rc::Rc::new(items))
+                值::元组(std::rc::Rc::new(items))
             }
         })
         .collect();
@@ -832,7 +832,7 @@ fn rx_replacement(
     h: &RxHit,
 ) -> Result<String, 运行时错误> {
     match repl {
-        值::Str(s) => {
+        值::文本(s) => {
             let mut out = String::new();
             let mut chars = s.chars().peekable();
             while let Some(ch) = chars.next() {
@@ -934,7 +934,7 @@ fn rx_sub(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
 
 fn rx_subn(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     let (s, n) = rx_sub_impl(vm, args, true)?;
-    Ok(值::Tuple(std::rc::Rc::new(vec![文本值(s), 值::Int(n as i64)])))
+    Ok(值::元组(std::rc::Rc::new(vec![文本值(s), 值::整数(n as i64)])))
 }
 
 fn rx_split(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
@@ -961,7 +961,7 @@ fn rx_is_match(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错�
     let 文本错误 = rx_str(&取实参(&args, 1)?, "是否匹配")?;
     let c = 新正则_编译(&pat)?;
     let t: Vec<char> = 文本错误.chars().collect();
-    Ok(值::Bool(新正则_查找(&c, &t, 0).is_some()))
+    Ok(值::布尔(新正则_查找(&c, &t, 0).is_some()))
 }
 
 fn 新正则_全匹配(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
@@ -973,7 +973,7 @@ fn 新正则_全匹配(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运�
     let ok = 新正则_结束位置(&c.node, &t, 0, &caps)
         .iter()
         .any(|(e, _)| *e == t.len());
-    Ok(值::Bool(ok))
+    Ok(值::布尔(ok))
 }
 
 fn 新正则_查找全部(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
@@ -1041,12 +1041,12 @@ fn 新正则_搜索对象(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, �
     let c = 新正则_编译(&pat)?;
     let t: Vec<char> = 文本错误.chars().collect();
     let Some(h) = 新正则_查找(&c, &t, 0) else {
-        return Ok(值::None);
+        return Ok(值::空);
     };
     let mut d = crate::值模块::字典::new();
     d.insert(文本值("文本"), 文本值(rx_text(&t, &h)));
-    d.insert(文本值("起始"), 值::Int(h.start as i64));
-    d.insert(文本值("结束"), 值::Int(h.end as i64));
+    d.insert(文本值("起始"), 值::整数(h.start as i64));
+    d.insert(文本值("结束"), 值::整数(h.end as i64));
     let mut groups: Vec<值> = Vec::new();
     for gi in 1..=c.groups {
         groups.push(文本值(捕获组文本(&t, h.caps.get(gi).copied().flatten())));

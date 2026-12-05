@@ -3,7 +3,7 @@
 // ———————————————————————————————————————————————————————————
 
 fn 枚举成员字典(v: &值) -> Result<Rc<RefCell<字典>>, 运行时错误> {
-    if let 值::Dict(d) = v {
+    if let 值::字典(d) = v {
         Ok(d.clone())
     } else {
         Err(文本错误("枚举对象的「成员」必须是字典"))
@@ -18,21 +18,21 @@ fn 枚举构造(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错
     let name = string(&args, 0)?;
     let src = 取实参(&args, 1)?;
     let items = match &src {
-        值::Dict(d) => d.borrow().items(),
+        值::字典(d) => d.borrow().items(),
         _ => return Err(文本错误("枚举() 的成员必须是字典")),
     };
     let mut d = 字典::new();
     for (k, v) in items {
         d.insert(k, v);
     }
-    d.insert(值::Str(Rc::from("名字")), 值::Str(Rc::from(name.as_str())));
-    d.insert(值::Str(Rc::from("成员")), src);
+    d.insert(值::文本(Rc::from("名字")), 值::文本(Rc::from(name.as_str())));
+    d.insert(值::文本(Rc::from("成员")), src);
     Ok(值::new_dict(d))
 }
 
 fn 枚举名字(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     let d = 枚举成员字典(&取实参(&args, 0)?)?;
-    let inner = d.borrow().get(&值::Str(Rc::from("成员"))).cloned();
+    let inner = d.borrow().get(&值::文本(Rc::from("成员"))).cloned();
     let inner = match inner {
         Some(v) => 枚举成员字典(&v)?,
         None => return Err(文本错误("枚举对象缺少「成员」")),
@@ -43,7 +43,7 @@ fn 枚举名字(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错
 
 fn 枚举值(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     let d = 枚举成员字典(&取实参(&args, 0)?)?;
-    let inner = d.borrow().get(&值::Str(Rc::from("成员"))).cloned();
+    let inner = d.borrow().get(&值::文本(Rc::from("成员"))).cloned();
     let inner = match inner {
         Some(v) => 枚举成员字典(&v)?,
         None => return Err(文本错误("枚举对象缺少「成员」")),
@@ -65,10 +65,10 @@ fn 建枚举() -> 值 {
 fn 字段名列表(t: &Rc<crate::类型对象::类型对象>) -> Vec<String> {
     let d = t.dict.borrow();
     match d.get("__字段__") {
-        Some(值::List(l)) => l
+        Some(值::列表(l)) => l
             .borrow()
             .iter()
-            .filter_map(|x| if let 值::Str(s) = x { Some(s.to_string()) } else { None })
+            .filter_map(|x| if let 值::文本(s) = x { Some(s.to_string()) } else { None })
             .collect(),
         _ => Vec::new(),
     }
@@ -85,10 +85,10 @@ fn 数据类初始化(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行
     let inst = 数据类实例(&args)?;
     let fields = 字段名列表(&inst.borrow().class);
     for (i, f) in fields.iter().enumerate() {
-        let v = args.get(i + 1).cloned().unwrap_or(值::None);
+        let v = args.get(i + 1).cloned().unwrap_or(值::空);
         inst.borrow_mut().dict.borrow_mut().insert(f.clone(), v);
     }
-    Ok(值::None)
+    Ok(值::空)
 }
 
 fn 数据类表示(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
@@ -103,7 +103,7 @@ fn 数据类表示(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时�
             .borrow()
             .get(f)
             .cloned()
-            .unwrap_or(值::None);
+            .unwrap_or(值::空);
         parts.push(format!("{}={}", f, vm.repr_of(&v)?));
     }
     Ok(文本值(format!("{}({})", name, parts.join(", "))))
@@ -114,7 +114,7 @@ fn 数据类字段(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时
     let fields = 字段名列表(&inst.borrow().class);
     let out: Vec<值> = fields
         .iter()
-        .map(|f| 值::Str(Rc::from(f.as_str())))
+        .map(|f| 值::文本(Rc::from(f.as_str())))
         .collect();
     Ok(值::new_list(out))
 }
@@ -138,13 +138,13 @@ fn 数据类替换(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时�
 fn 数据类构造(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     let name = string(&args, 0)?;
     let field_list = match 取实参(&args, 1)? {
-        值::List(l) => l.borrow().clone(),
+        值::列表(l) => l.borrow().clone(),
         _ => return Err(文本错误("数据类() 的字段必须是列表")),
     };
     let fields: Vec<值> = field_list
         .iter()
         .map(|x| match x {
-            值::Str(s) => Ok(值::Str(s.clone())),
+            值::文本(s) => Ok(值::文本(s.clone())),
             _ => Err(文本错误("数据类() 的字段名必须是文本")),
         })
         .collect::<Result<_, _>>()?;
@@ -152,19 +152,19 @@ fn 数据类构造(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时�
     d.insert("__字段__".to_string(), 值::new_list(fields));
     d.insert(
         "__初始化__".to_string(),
-        值::Builtin(BuiltinFunc::new("初始化", "init", 数据类初始化, "")),
+        值::内建(BuiltinFunc::new("初始化", "init", 数据类初始化, "")),
     );
     d.insert(
         "__表示__".to_string(),
-        值::Builtin(BuiltinFunc::new("表示", "repr", 数据类表示, "")),
+        值::内建(BuiltinFunc::new("表示", "repr", 数据类表示, "")),
     );
     d.insert(
         "字段".to_string(),
-        值::Builtin(BuiltinFunc::new("字段", "fields", 数据类字段, "")),
+        值::内建(BuiltinFunc::new("字段", "fields", 数据类字段, "")),
     );
     d.insert(
         "替换".to_string(),
-        值::Builtin(BuiltinFunc::new("替换", "replace", 数据类替换, "")),
+        值::内建(BuiltinFunc::new("替换", "replace", 数据类替换, "")),
     );
     let t = crate::类型对象::type_new(
         &name,
@@ -173,7 +173,7 @@ fn 数据类构造(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时�
         crate::类型对象::TypeKind::Object,
         false,
     )?;
-    Ok(值::Type(t))
+    Ok(值::类型(t))
 }
 
 fn 建数据类() -> 值 {

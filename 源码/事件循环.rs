@@ -156,7 +156,7 @@ impl EventLoop {
             let mut b = coro.borrow_mut();
             if b.done {
                 // 已经跑完了：把手就是它的结果。
-                let v = b.return_value.clone().unwrap_or(值::None);
+                let v = b.return_value.clone().unwrap_or(值::空);
                 drop(b);
                 let waiters = handle.borrow_mut().complete(v);
                 self.wake(waiters);
@@ -252,7 +252,7 @@ impl EventLoop {
         });
         if !fired.is_empty() {
             for f in fired {
-                let waiters = { f.borrow_mut().complete(值::None) };
+                let waiters = { f.borrow_mut().complete(值::空) };
                 self.wake(waiters);
             }
             return Ok(true);
@@ -292,7 +292,7 @@ impl EventLoop {
             // 「把手」也是个未来：任务跑完后它变成就绪，
             // 于是 `等待 创建任务(...)` 能拿到任务的返回值。
             let handle = task.borrow().handle.clone();
-            let waiters = handle.borrow_mut().complete(result.unwrap_or(值::None));
+            let waiters = handle.borrow_mut().complete(result.unwrap_or(值::空));
             self.wake(waiters);
             return Ok(());
         }

@@ -163,18 +163,18 @@ pub fn tracked() -> usize {
 /// 所有可能形成环的堆对象的类别号。
 fn kind_of(v: &值) -> Option<(u8, usize)> {
     Some(match v {
-        值::List(r) => (0, Rc::as_ptr(r) as *const () as usize),
-        值::Dict(r) => (1, Rc::as_ptr(r) as *const () as usize),
-        值::Set(r) => (2, Rc::as_ptr(r) as *const () as usize),
+        值::列表(r) => (0, Rc::as_ptr(r) as *const () as usize),
+        值::字典(r) => (1, Rc::as_ptr(r) as *const () as usize),
+        值::集合(r) => (2, Rc::as_ptr(r) as *const () as usize),
         值::实例(r) => (3, Rc::as_ptr(r) as *const () as usize),
-        值::Type(r) => (4, Rc::as_ptr(r) as *const () as usize),
-        值::Function(r) => (5, Rc::as_ptr(r) as *const () as usize),
-        值::Module(r) => (6, Rc::as_ptr(r) as *const () as usize),
-        值::BoundMethod(r) => (7, Rc::as_ptr(r) as *const () as usize),
-        值::Iterator(r) => (8, Rc::as_ptr(r) as *const () as usize),
-        值::Generator(r) => (9, Rc::as_ptr(r) as *const () as usize),
-        值::Tuple(r) => (10, Rc::as_ptr(r) as *const () as usize),
-        值::Builtin(_) => return None,
+        值::类型(r) => (4, Rc::as_ptr(r) as *const () as usize),
+        值::函数(r) => (5, Rc::as_ptr(r) as *const () as usize),
+        值::模块(r) => (6, Rc::as_ptr(r) as *const () as usize),
+        值::绑定方法(r) => (7, Rc::as_ptr(r) as *const () as usize),
+        值::迭代器(r) => (8, Rc::as_ptr(r) as *const () as usize),
+        值::生成器(r) => (9, Rc::as_ptr(r) as *const () as usize),
+        值::元组(r) => (10, Rc::as_ptr(r) as *const () as usize),
+        值::内建(_) => return None,
         _ => return None,
     })
 }
@@ -182,18 +182,18 @@ fn kind_of(v: &值) -> Option<(u8, usize)> {
 /// 一个值**强引用**着哪些值（用于追踪可达性）。
 fn children_of(v: &值, out: &mut Vec<值>) {
     match v {
-        值::List(r) => {
+        值::列表(r) => {
             if let Ok(b) = r.try_borrow() {
                 out.extend(b.iter().cloned());
             }
         }
-        值::Set(r) => {
+        值::集合(r) => {
             if let Ok(b) = r.try_borrow() {
                 out.extend(b.iter().cloned());
             }
         }
-        值::Tuple(r) => out.extend(r.iter().cloned()),
-        值::Dict(r) => {
+        值::元组(r) => out.extend(r.iter().cloned()),
+        值::字典(r) => {
             if let Ok(b) = r.try_borrow() {
                 for (k, val) in b.items() {
                     out.push(k);
@@ -209,18 +209,18 @@ fn children_of(v: &值, out: &mut Vec<值>) {
                 if let Some(p) = i.payload.borrow().as_ref() {
                     out.push(p.clone());
                 }
-                out.push(值::Type(i.class.clone()));
+                out.push(值::类型(i.class.clone()));
             }
         }
-        值::Type(t) => {
+        值::类型(t) => {
             for val in t.dict.borrow().values() {
                 out.push(val.clone());
             }
             for b in t.bases.borrow().iter() {
-                out.push(值::Type(b.clone()));
+                out.push(值::类型(b.clone()));
             }
         }
-        值::Function(f) => {
+        值::函数(f) => {
             for c in f.closure.iter() {
                 out.push(c.borrow().clone());
             }
@@ -229,33 +229,33 @@ fn children_of(v: &值, out: &mut Vec<值>) {
                 out.push(v.clone());
             }
         }
-        值::Module(m) => {
+        值::模块(m) => {
             if let Ok(md) = m.try_borrow() {
                 for val in md.dict.borrow().values() {
                     out.push(val.clone());
                 }
             }
         }
-        值::BoundMethod(bm) => {
+        值::绑定方法(bm) => {
             out.push(bm.func.clone());
             out.push(bm.self_obj.clone());
         }
-        值::Iterator(it) => {
+        值::迭代器(it) => {
             if let Ok(i) = it.try_borrow() {
                 match &i.source {
-                    crate::值模块::IteratorSource::Seq { items, .. } => {
+                    crate::值模块::IteratorSource::序列 { items, .. } => {
                         out.extend(items.iter().cloned());
                     }
-                    crate::值模块::IteratorSource::Dict { items, .. } => {
+                    crate::值模块::IteratorSource::字典 { items, .. } => {
                         out.extend(items.iter().cloned());
                     }
-                    crate::值模块::IteratorSource::Custom { obj } => out.push(obj.clone()),
-                    crate::值模块::IteratorSource::Gen { value } => out.push(value.clone()),
+                    crate::值模块::IteratorSource::自定义 { obj } => out.push(obj.clone()),
+                    crate::值模块::IteratorSource::生成器 { value } => out.push(value.clone()),
                     _ => {}
                 }
             }
         }
-        值::Generator(g) => {
+        值::生成器(g) => {
             if let Ok(b) = g.try_borrow() {
                 b.trace_children(out);
             }
@@ -436,7 +436,7 @@ mod 测试 {
     #[test]
     fn 自己引用自己的列表会被回收() {
         let l = 值::new_list(Vec::new());
-        if let 值::List(rc) = &l {
+        if let 值::列表(rc) = &l {
             rc.borrow_mut().push(l.clone());
         }
         drop(l);
@@ -447,12 +447,12 @@ mod 测试 {
     #[test]
     fn 可达的环不会被回收() {
         let l = 值::new_list(Vec::new());
-        if let 值::List(rc) = &l {
+        if let 值::列表(rc) = &l {
             rc.borrow_mut().push(l.clone());
         }
         let n = collect(&[l.clone()]);
         assert_eq!(n, 0, "可达的环不该被回收");
-        if let 值::List(rc) = &l {
+        if let 值::列表(rc) = &l {
             assert_eq!(rc.borrow().len(), 1, "内容不该被清空");
         }
     }
@@ -476,8 +476,8 @@ mod 测试 {
     #[test]
     fn 字典里的环会被回收() {
         let d = 值::new_dict(字典::new());
-        if let 值::Dict(rc) = &d {
-            rc.borrow_mut().insert(值::Str(std::rc::Rc::from("我")), d.clone());
+        if let 值::字典(rc) = &d {
+            rc.borrow_mut().insert(值::文本(std::rc::Rc::from("我")), d.clone());
         }
         drop(d);
         let n = collect(&[]);

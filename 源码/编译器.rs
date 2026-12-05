@@ -185,7 +185,7 @@ impl Compiler {
         self.units.push(unit);
         self.compile_stmts(&mod_ast.body)?;
         // 模块结束：返回空值。
-        let c = self.intern_const(值::None);
+        let c = self.intern_const(值::空);
         self.emit(操作::LoadConst(c), Pos::default());
         self.emit(操作::Return, Pos::default());
         self.finish_unit()
@@ -616,7 +616,7 @@ impl Compiler {
                         self.emit(操作::StoreFast(slot), pos);
                     }
                     None => {
-                        let c = self.intern_const(值::None);
+                        let c = self.intern_const(值::空);
                         self.emit(操作::LoadConst(c), pos);
                         self.emit(操作::StoreFast(slot), pos);
                     }
@@ -793,13 +793,13 @@ impl Compiler {
                 names,
                 level,
             } => {
-                let m = self.intern_const(值::Str(module.as_str().into()));
+                let m = self.intern_const(值::文本(module.as_str().into()));
                 for alias in names {
                     if alias.name == "*" {
                         self.emit(操作::ImportStar { module: m, level: *level }, pos);
                         continue;
                     }
-                    let n = self.intern_const(值::Str(alias.name.as_str().into()));
+                    let n = self.intern_const(值::文本(alias.name.as_str().into()));
                     self.emit(
                         操作::ImportFrom {
                             module: m,
@@ -1279,7 +1279,7 @@ impl Compiler {
         self.units.push(unit);
         self.compile_stmts(&f.body)?;
         // 隐式返回空值。
-        { let c = self.intern_const(值::None); self.emit(操作::LoadConst(c), pos); }
+        { let c = self.intern_const(值::空); self.emit(操作::LoadConst(c), pos); }
         self.emit(操作::Return, pos);
         self.pop_unit()
     }
@@ -1329,7 +1329,7 @@ impl Compiler {
             .iter()
             .map(|kw| self.intern_name(&kw.name))
             .collect();
-        let name_idx = self.intern_const(值::Str(c.name.as_str().into()));
+        let name_idx = self.intern_const(值::文本(c.name.as_str().into()));
 
         // 3. 装饰器。
         let mut dec_slots = Vec::new();
@@ -1374,7 +1374,7 @@ impl Compiler {
         let unit = self.new_unit(scope, &c.name, qualname, pos.line);
         self.units.push(unit);
         self.compile_stmts(&c.body)?;
-        { let c = self.intern_const(值::None); self.emit(操作::LoadConst(c), pos); }
+        { let c = self.intern_const(值::空); self.emit(操作::LoadConst(c), pos); }
         self.emit(操作::Return, pos);
         self.pop_unit()
     }
@@ -1485,7 +1485,7 @@ impl Compiler {
     ) -> Result<(), CompileError> {
         match pat {
             Pattern::Wildcard => {
-                { let c = self.intern_const(值::Bool(true)); self.emit(操作::LoadConst(c), pos); }
+                { let c = self.intern_const(值::布尔(true)); self.emit(操作::LoadConst(c), pos); }
             }
             Pattern::值(e) => {
                 self.emit(操作::LoadFast(subj_slot), pos);
@@ -1495,7 +1495,7 @@ impl Compiler {
             Pattern::Capture(name) => {
                 self.emit(操作::LoadFast(subj_slot), pos);
                 self.compile_store(name, pos);
-                { let c = self.intern_const(值::Bool(true)); self.emit(操作::LoadConst(c), pos); }
+                { let c = self.intern_const(值::布尔(true)); self.emit(操作::LoadConst(c), pos); }
             }
             Pattern::Or(ps) => {
                 let mut end = Vec::new();
@@ -1504,14 +1504,14 @@ impl Compiler {
                     let j = self.emit_jump(操作::PopJumpIfFalse(0), pos);
                     // 成功：留下真并跳出。
                     {
-                        let c = self.intern_const(值::Bool(true));
+                        let c = self.intern_const(值::布尔(true));
                         self.emit(操作::LoadConst(c), pos);
                     }
                     end.push(self.emit_jump(操作::Jump(0), pos));
                     let next = self.here();
                     self.patch(j, next);
                     if i + 1 == ps.len() {
-                        let c = self.intern_const(值::Bool(false));
+                        let c = self.intern_const(值::布尔(false));
                         self.emit(操作::LoadConst(c), pos);
                     }
                 }
@@ -1536,7 +1536,7 @@ impl Compiler {
                 self.emit(操作::Len, pos);
                 let need = star_at.map(|i| i).unwrap_or(ps.len());
                 {
-                    let c = self.intern_const(值::Int(need as i64));
+                    let c = self.intern_const(值::整数(need as i64));
                     self.emit(操作::LoadConst(c), pos);
                 }
                 let cmp = if star_at.is_some() { CmpOp::GtE } else { CmpOp::Eq };
@@ -1549,13 +1549,13 @@ impl Compiler {
                             // 绑定剩余元素：对象[起始:长度]
                             self.emit(操作::LoadFast(subj_slot), pos);
                             {
-                                let c = self.intern_const(值::Int(i as i64));
+                                let c = self.intern_const(值::整数(i as i64));
                                 self.emit(操作::LoadConst(c), pos);
                             }
                             self.emit(操作::LoadFast(subj_slot), pos);
                             self.emit(操作::Len, pos);
                             {
-                                let c = self.intern_const(值::Int(1));
+                                let c = self.intern_const(值::整数(1));
                                 self.emit(操作::LoadConst(c), pos);
                             }
                             self.emit(操作::BuildSlice, pos);
@@ -1566,7 +1566,7 @@ impl Compiler {
                     }
                     self.emit(操作::LoadFast(subj_slot), pos);
                     {
-                        let c = self.intern_const(值::Int(i as i64));
+                        let c = self.intern_const(值::整数(i as i64));
                         self.emit(操作::LoadConst(c), pos);
                     }
                     self.emit(操作::GetItem, pos);
@@ -1575,7 +1575,7 @@ impl Compiler {
                     fails.push(self.emit_jump(操作::PopJumpIfFalse(0), pos));
                 }
                 {
-                    let c = self.intern_const(值::Bool(true));
+                    let c = self.intern_const(值::布尔(true));
                     self.emit(操作::LoadConst(c), pos);
                 }
                 let ok_end = self.emit_jump(操作::Jump(0), pos);
@@ -1583,7 +1583,7 @@ impl Compiler {
                 for j in fails {
                     self.patch(j, fail_label);
                 }
-                let c = self.intern_const(值::Bool(false));
+                let c = self.intern_const(值::布尔(false));
                 self.emit(操作::LoadConst(c), pos);
                 let fin = self.here();
                 self.patch(ok_end, fin);
@@ -1620,7 +1620,7 @@ impl Compiler {
                     }
                 }
                 {
-                    let c = self.intern_const(值::Bool(true));
+                    let c = self.intern_const(值::布尔(true));
                     self.emit(操作::LoadConst(c), pos);
                 }
                 let ok_end = self.emit_jump(操作::Jump(0), pos);
@@ -1628,7 +1628,7 @@ impl Compiler {
                 for j in fails {
                     self.patch(j, fail_label);
                 }
-                let c = self.intern_const(值::Bool(false));
+                let c = self.intern_const(值::布尔(false));
                 self.emit(操作::LoadConst(c), pos);
                 let fin = self.here();
                 self.patch(ok_end, fin);
@@ -1658,7 +1658,7 @@ impl Compiler {
                     fails.push(self.emit_jump(操作::PopJumpIfFalse(0), pos));
                 }
                 {
-                    let c = self.intern_const(值::Bool(true));
+                    let c = self.intern_const(值::布尔(true));
                     self.emit(操作::LoadConst(c), pos);
                 }
                 let ok_end = self.emit_jump(操作::Jump(0), pos);
@@ -1666,7 +1666,7 @@ impl Compiler {
                 for j in fails {
                     self.patch(j, fail_label);
                 }
-                let c = self.intern_const(值::Bool(false));
+                let c = self.intern_const(值::布尔(false));
                 self.emit(操作::LoadConst(c), pos);
                 let fin = self.here();
                 self.patch(ok_end, fin);
@@ -1683,41 +1683,41 @@ impl Compiler {
     fn compile_expr(&mut self, e: &Expr, pos: Pos) -> Result<(), CompileError> {
         match e {
             Expr::Bool(b) => {
-                let c = self.intern_const(值::Bool(*b));
+                let c = self.intern_const(值::布尔(*b));
                 self.emit(操作::LoadConst(c), pos);
             }
             Expr::None => {
-                let c = self.intern_const(值::None);
+                let c = self.intern_const(值::空);
                 self.emit(操作::LoadConst(c), pos);
             }
             Expr::Int(i) => {
-                let c = self.intern_const(值::Int(*i));
+                let c = self.intern_const(值::整数(*i));
                 self.emit(操作::LoadConst(c), pos);
             }
             Expr::Float(f) => {
-                let c = self.intern_const(值::Float(*f));
+                let c = self.intern_const(值::浮点(*f));
                 self.emit(操作::LoadConst(c), pos);
             }
             Expr::Str(s) => {
-                let c = self.intern_const(值::Str(s.as_str().into()));
+                let c = self.intern_const(值::文本(s.as_str().into()));
                 self.emit(操作::LoadConst(c), pos);
             }
             Expr::FStr(parts) => {
                 for p in parts {
                     match p {
                         FStrPart::Lit(s) => {
-                            let c = self.intern_const(值::Str(s.as_str().into()));
+                            let c = self.intern_const(值::文本(s.as_str().into()));
                             self.emit(操作::LoadConst(c), pos);
                         }
                         FStrPart::Expr(x) => {
                             self.compile_expr(x, pos)?;
-                            let s = self.intern_const(值::Str(Rc::from("")));
+                            let s = self.intern_const(值::文本(Rc::from("")));
                             self.emit(操作::LoadConst(s), pos);
                             self.emit(操作::FormatValue(0), pos);
                         }
                         FStrPart::ExprConv(x, ch) => {
                             self.compile_expr(x, pos)?;
-                            let s = self.intern_const(值::Str(Rc::from("")));
+                            let s = self.intern_const(值::文本(Rc::from("")));
                             self.emit(操作::LoadConst(s), pos);
                             let code = match ch {
                                 'r' => 2u8,
@@ -1728,7 +1728,7 @@ impl Compiler {
                         }
                         FStrPart::ExprFormat(x, spec) => {
                             self.compile_expr(x, pos)?;
-                            let s = self.intern_const(值::Str(Rc::from(spec.as_str())));
+                            let s = self.intern_const(值::文本(Rc::from(spec.as_str())));
                             self.emit(操作::LoadConst(s), pos);
                             self.emit(操作::FormatValue(0), pos);
                         }
@@ -1803,7 +1803,7 @@ impl Compiler {
                     match part {
                         Some(x) => self.compile_expr(x, pos)?,
                         None => {
-                            let c = self.intern_const(值::None);
+                            let c = self.intern_const(值::空);
                             self.emit(操作::LoadConst(c), pos);
                         }
                     }
@@ -1869,7 +1869,7 @@ impl Compiler {
                 match v {
                     Some(v) => self.compile_expr(v, pos)?,
                     None => {
-                        let c = self.intern_const(值::None);
+                        let c = self.intern_const(值::空);
                         self.emit(操作::LoadConst(c), pos);
                     }
                 }
@@ -1928,7 +1928,7 @@ impl Compiler {
         pos: Pos,
     ) -> Result<(), CompileError> {
         if values.is_empty() {
-            let c = self.intern_const(值::Bool(true));
+            let c = self.intern_const(值::布尔(true));
             self.emit(操作::LoadConst(c), pos);
             return Ok(());
         }
@@ -2011,9 +2011,9 @@ impl Compiler {
                 }
                 let names: Vec<值> = keywords
                     .iter()
-                    .map(|k| 值::Str(k.name.as_str().into()))
+                    .map(|k| 值::文本(k.name.as_str().into()))
                     .collect();
-                let kwnames = self.fresh_const(值::Tuple(Rc::new(names)));
+                let kwnames = self.fresh_const(值::元组(Rc::new(names)));
                 self.emit(
                     操作::CallKw {
                         nargs: args.len(),
@@ -2054,7 +2054,7 @@ impl Compiler {
                 self.compile_expr(&k.value, pos)?;
                 self.emit(操作::DictUpdate(dict_slot), pos);
             } else {
-                let c = self.intern_const(值::Str(k.name.as_str().into()));
+                let c = self.intern_const(值::文本(k.name.as_str().into()));
                 self.emit(操作::LoadConst(c), pos);
                 self.compile_expr(&k.value, pos)?;
                 self.emit(操作::DictSetItem(dict_slot), pos);
@@ -2201,7 +2201,7 @@ impl Compiler {
         self.emit(操作::GetIter, pos);
         self.compile_genexp_loop(generators, 0, elt, pos)?;
         {
-            let c = self.intern_const(值::None);
+            let c = self.intern_const(值::空);
             self.emit(操作::LoadConst(c), pos);
         }
         self.emit(操作::Return, pos);
@@ -2285,7 +2285,7 @@ impl Compiler {
                     if let Some(v) = value {
                         self.compile_expr(v, pos)?;
                     } else {
-                        let c = self.intern_const(值::None);
+                        let c = self.intern_const(值::空);
                         self.emit(操作::LoadConst(c), pos);
                     }
                     self.emit(操作::DictSetItem(res_slot), pos);

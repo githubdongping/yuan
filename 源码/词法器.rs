@@ -674,7 +674,7 @@ impl Lexer {
         } else {
             if prefix.bytes {
                 // TODO(bytes)：字节串字面量目前按普通字符串处理并解码成文本，
-                // 等 `值::Bytes` 就绪后应改为保存原始字节。
+                // 等 `值::字节串` 就绪后应改为保存原始字节。
             }
             let 文本错误 = self.lex_str_body(prefix.raw, triple, quote)?;
             TokKind::Str(文本错误)

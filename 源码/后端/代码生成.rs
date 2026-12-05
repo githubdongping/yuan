@@ -714,11 +714,11 @@ mod tests {
             .cloned()
             .unwrap_or_else(|| panic!("全局里没有 `{}`", name));
         let vals: Vec<crate::值模块::值> =
-            args.iter().map(|x| crate::值模块::值::Int(*x)).collect();
+            args.iter().map(|x| crate::值模块::值::整数(*x)).collect();
         match vm.call_value(&f, vals, Vec::new()).expect("调用失败") {
-            crate::值模块::值::Int(i) => i,
+            crate::值模块::值::整数(i) => i,
             // 比较运算在解释器里产出的是 `布尔值`，原生侧是 0/1 —— 统一成整数再比。
-            crate::值模块::值::Bool(b) => b as i64,
+            crate::值模块::值::布尔(b) => b as i64,
             other => panic!("期望整数，得到 {:?}", other),
         }
     }

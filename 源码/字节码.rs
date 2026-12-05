@@ -441,7 +441,7 @@ impl 代码对象 {
 pub fn describe_op(op: &操作, consts: &[值], names: &[String]) -> String {
     let name_of = |i: usize| names.get(i).cloned().unwrap_or_else(|| "?".into());
     let const_of = |i: usize| match consts.get(i) {
-        Some(值::Str(s)) => format!("{:?}", s),
+        Some(值::文本(s)) => format!("{:?}", s),
         Some(v) => format!("{:?}", v),
         None => "?".into(),
     };

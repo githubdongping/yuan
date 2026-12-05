@@ -131,44 +131,44 @@ impl MemoryViewObj {
         let le = self.little_endian();
         let b = |k: usize| buf[start + k];
         Some(match (self.fmt_char(), self.itemsize) {
-            ('b', 1) => 值::Int(b(0) as i8 as i64),
-            ('B', 1) | ('c', 1) => 值::Int(b(0) as i64),
-            ('h', 2) => 值::Int(if le {
+            ('b', 1) => 值::整数(b(0) as i8 as i64),
+            ('B', 1) | ('c', 1) => 值::整数(b(0) as i64),
+            ('h', 2) => 值::整数(if le {
                 i16::from_le_bytes([b(0), b(1)]) as i64
             } else {
                 i16::from_be_bytes([b(0), b(1)]) as i64
             }),
-            ('H', 2) => 值::Int(if le {
+            ('H', 2) => 值::整数(if le {
                 u16::from_le_bytes([b(0), b(1)]) as i64
             } else {
                 u16::from_be_bytes([b(0), b(1)]) as i64
             }),
-            ('i' | 'l', 4) => 值::Int(if le {
+            ('i' | 'l', 4) => 值::整数(if le {
                 i32::from_le_bytes([b(0), b(1), b(2), b(3)]) as i64
             } else {
                 i32::from_be_bytes([b(0), b(1), b(2), b(3)]) as i64
             }),
-            ('I' | 'L', 4) => 值::Int(if le {
+            ('I' | 'L', 4) => 值::整数(if le {
                 u32::from_le_bytes([b(0), b(1), b(2), b(3)]) as i64
             } else {
                 u32::from_be_bytes([b(0), b(1), b(2), b(3)]) as i64
             }),
-            ('q', 8) => 值::Int(if le {
+            ('q', 8) => 值::整数(if le {
                 i64::from_le_bytes([b(0), b(1), b(2), b(3), b(4), b(5), b(6), b(7)])
             } else {
                 i64::from_be_bytes([b(0), b(1), b(2), b(3), b(4), b(5), b(6), b(7)])
             }),
-            ('Q', 8) => 值::Int(if le {
+            ('Q', 8) => 值::整数(if le {
                 u64::from_le_bytes([b(0), b(1), b(2), b(3), b(4), b(5), b(6), b(7)]) as i64
             } else {
                 u64::from_be_bytes([b(0), b(1), b(2), b(3), b(4), b(5), b(6), b(7)]) as i64
             }),
-            ('f', 4) => 值::Float(if le {
+            ('f', 4) => 值::浮点(if le {
                 f32::from_le_bytes([b(0), b(1), b(2), b(3)]) as f64
             } else {
                 f32::from_be_bytes([b(0), b(1), b(2), b(3)]) as f64
             }),
-            ('d', 8) => 值::Float(if le {
+            ('d', 8) => 值::浮点(if le {
                 f64::from_le_bytes([b(0), b(1), b(2), b(3), b(4), b(5), b(6), b(7)])
             } else {
                 f64::from_be_bytes([b(0), b(1), b(2), b(3), b(4), b(5), b(6), b(7)])
@@ -194,7 +194,7 @@ impl MemoryViewObj {
         let n = match v.as_int() {
             Some(n) => n,
             None => match v {
-                值::Float(f) => {
+                值::浮点(f) => {
                     let mut buf = self.buf.borrow_mut();
                     if self.fmt_char() == 'f' && self.itemsize == 4 {
                         let b = (*f as f32).to_le_bytes();
@@ -290,13 +290,13 @@ impl MemoryViewObj {
                     items.push(v);
                 }
             }
-            return 值::List(Rc::new(RefCell::new(items)));
+            return 值::列表(Rc::new(RefCell::new(items)));
         }
         let mut items = Vec::with_capacity(self.shape[0]);
         for i in 0..self.shape[0] {
             items.push(self.child(i).tolist());
         }
-        值::List(Rc::new(RefCell::new(items)))
+        值::列表(Rc::new(RefCell::new(items)))
     }
 
     /// 按元素顺序收集原始字节（非连续视图会逐元素收集）。
@@ -405,68 +405,68 @@ impl 集合值 {
 #[derive(Clone)]
 pub enum 值 {
     /// `空` —— `None`。
-    None,
+    空,
     /// `未实现` —— 二元运算回退用的哨兵，对应 CPython 的 `NotImplemented`。
-    NotImplemented,
+    未实现,
     /// 布尔。
-    Bool(bool),
+    布尔(bool),
     /// 整数。
-    Int(i64),
+    整数(i64),
     /// 任意精度整数（超出 64 位范围时使用）。
     ///
     /// 不变式：能被 `i64` 表示的数**永远**以 `Int` 形式存在，
     /// 所以 `大整数` 与 `Int` 之间只有「不相等」一种关系。
-    Big(Rc<crate::大整数::大整数>),
+    大整数(Rc<crate::大整数::大整数>),
     /// 浮点数。
-    Float(f64),
+    浮点(f64),
     /// 复数（实部、虚部）。
-    Complex(f64, f64),
+    复数(f64, f64),
     /// 分数（已约分，`den > 0`）。
-    Fraction(i64, i64),
+    分数(i64, i64),
     /// 十进制（系数, 小数位数）。
-    Decimal(i128, u32),
+    十进制(i128, u32),
     /// 内存视图（共享字节缓冲、起始偏移、长度）。
-    MemoryView(Rc<MemoryViewObj>),
+    内存视图(Rc<MemoryViewObj>),
     /// 部分应用函数（`functools.partial`）。
-    Partial(Rc<Partial>),
+    部分(Rc<Partial>),
     /// 文本（不可变）。
-    Str(Rc<str>),
+    文本(Rc<str>),
     /// 字节串（不可变）。
-    Bytes(Rc<Vec<u8>>),
+    字节串(Rc<Vec<u8>>),
     /// 字节数组（可变，`bytearray`）。
-    ByteArray(Rc<RefCell<Vec<u8>>>),
+    字节数组(Rc<RefCell<Vec<u8>>>),
     /// 列表（可变）。
-    List(Rc<RefCell<Vec<值>>>),
+    列表(Rc<RefCell<Vec<值>>>),
     /// 元组（不可变）。
-    Tuple(Rc<Vec<值>>),
+    元组(Rc<Vec<值>>),
     /// 字典（可变，保持插入顺序）。
-    Dict(Rc<RefCell<字典>>),
+    字典(Rc<RefCell<字典>>),
     /// 字典视图（`d.键视图()` / `值视图` / `项视图`；第二项 0 键 1 值 2 项）。
-    DictView(Rc<RefCell<字典>>, u8),
+    字典视图(Rc<RefCell<字典>>, u8),
     /// 集合（可变，保持插入顺序）。
-    Set(Rc<RefCell<集合值>>),
+    集合(Rc<RefCell<集合值>>),
     /// 冻结集合（不可变集合 `frozenset`）。
-    FrozenSet(Rc<Vec<值>>),
+    冻结集合(Rc<Vec<值>>),
     /// 用户定义类的实例。
     实例(Rc<RefCell<实例>>),
     /// 类对象本身。
-    Type(Rc<类型对象>),
+    类型(Rc<类型对象>),
     /// 函数。
-    Function(Rc<Function>),
+    函数(Rc<Function>),
     /// 内建函数或内建方法。
-    Builtin(Rc<BuiltinFunc>),
+    内建(Rc<BuiltinFunc>),
     /// 绑定方法（方法 + 绑定的 `self`）。
-    BoundMethod(Rc<BoundMethod>),
+    绑定方法(Rc<BoundMethod>),
     /// 模块。
-    Module(Rc<RefCell<Module>>),
+    模块(Rc<RefCell<Module>>),
     /// 迭代器。
-    Iterator(Rc<RefCell<PyIterator>>),
+    迭代器(Rc<RefCell<迭代器对象>>),
     /// 生成器对象（`让出` 产生的惰性序列）。
-    Generator(Rc<RefCell<crate::虚拟机::Generator>>),
+    生成器(Rc<RefCell<crate::虚拟机::Generator>>),
     /// 未来对象（`睡眠` 之类「还没完成的事情」，事件循环等它）。
-    Future(Rc<RefCell<crate::事件循环::Future>>),
+    未来(Rc<RefCell<crate::事件循环::Future>>),
     /// 切片（`a[1:2]` 的下标部分）。
-    Slice {
+    切片 {
         /// 下界。
         lower: Option<Box<值>>,
         /// 上界。
@@ -480,22 +480,22 @@ pub enum 值 {
 #[derive(Debug)]
 pub enum IteratorSource {
     /// 序列：列表、元组等。
-    Seq { items: Vec<值>, index: usize },
+    序列 { items: Vec<值>, index: usize },
     /// 整数区间。
-    Range { current: i64, end: i64, step: i64 },
+    范围 { current: i64, end: i64, step: i64 },
     /// 字典：产出键。
-    Dict { items: Vec<值>, index: usize },
+    字典 { items: Vec<值>, index: usize },
     /// 文本：产出字符。
-    Str { chars: Vec<char>, index: usize },
+    文本 { chars: Vec<char>, index: usize },
     /// 自定义：走对象的 `__下一个__`。
-    Custom { obj: 值 },
+    自定义 { obj: 值 },
     /// 生成器：每次迭代都恢复它的帧。
-    Gen { value: 值 },
+    生成器 { value: 值 },
 }
 
 /// 迭代器对象。
 #[derive(Debug)]
-pub struct PyIterator {
+pub struct 迭代器对象 {
     /// 数据来源。
     pub source: IteratorSource,
 }
@@ -662,28 +662,28 @@ impl 值 {
     // —— 带垃圾回收登记的构造器 ——
     //
     // 所有**新分配**的容器都必须走这四个函数，否则循环垃圾收集器看不到它，
-    // 环状引用就漏了。读代码时看到 `值::List(Rc::new(...))` 直接新建的，
+    // 环状引用就漏了。读代码时看到 `值::列表(Rc::new(...))` 直接新建的，
     // 一律应当改写成 `值::new_list(...)`。
 
     /// 新建列表（会登记进垃圾回收器）。
     pub fn new_list(items: Vec<值>) -> 值 {
         let rc = Rc::new(RefCell::new(items));
         crate::回收器::register_list(&rc);
-        值::List(rc)
+        值::列表(rc)
     }
 
     /// 新建集合（会登记进垃圾回收器）。
     pub fn new_set(items: Vec<值>) -> 值 {
         let rc = Rc::new(RefCell::new(集合值::from_vec(items)));
         crate::回收器::register_set(&rc);
-        值::Set(rc)
+        值::集合(rc)
     }
 
     /// 新建字典（会登记进垃圾回收器）。
     pub fn new_dict(d: 字典) -> 值 {
         let rc = Rc::new(RefCell::new(d));
         crate::回收器::register_dict(&rc);
-        值::Dict(rc)
+        值::字典(rc)
     }
 
     /// 造一个实例并直接带上初始字段（描述符、super 这类内建对象用）。
@@ -707,25 +707,25 @@ impl 值 {
     /// 真值判定，对应 CPython 的 `PyObject_IsTrue`。
     pub fn is_truthy(&self) -> bool {
         match self {
-            值::None => false,
-            值::NotImplemented => true,
-            值::Bool(b) => *b,
-            值::Int(i) => *i != 0,
-            值::Big(b) => !b.是否为零(),
-            值::Float(f) => *f != 0.0,
-            值::Complex(re, im) => *re != 0.0 || *im != 0.0,
-            值::Fraction(num, _) => *num != 0,
-            值::Decimal(v, _) => *v != 0,
-            值::MemoryView(m) => m.nbytes != 0,
-            值::Str(s) => !s.is_empty(),
-            值::Bytes(b) => !b.is_empty(),
-            值::ByteArray(b) => !b.borrow().is_empty(),
-            值::List(l) => !l.borrow().is_empty(),
-            值::Tuple(t) => !t.is_empty(),
-            值::Dict(d) => !d.borrow().is_empty(),
-            值::DictView(d, _) => !d.borrow().is_empty(),
-            值::Set(s) => !s.borrow().is_empty(),
-            值::FrozenSet(s) => !s.is_empty(),
+            值::空 => false,
+            值::未实现 => true,
+            值::布尔(b) => *b,
+            值::整数(i) => *i != 0,
+            值::大整数(b) => !b.是否为零(),
+            值::浮点(f) => *f != 0.0,
+            值::复数(re, im) => *re != 0.0 || *im != 0.0,
+            值::分数(num, _) => *num != 0,
+            值::十进制(v, _) => *v != 0,
+            值::内存视图(m) => m.nbytes != 0,
+            值::文本(s) => !s.is_empty(),
+            值::字节串(b) => !b.is_empty(),
+            值::字节数组(b) => !b.borrow().is_empty(),
+            值::列表(l) => !l.borrow().is_empty(),
+            值::元组(t) => !t.is_empty(),
+            值::字典(d) => !d.borrow().is_empty(),
+            值::字典视图(d, _) => !d.borrow().is_empty(),
+            值::集合(s) => !s.borrow().is_empty(),
+            值::冻结集合(s) => !s.is_empty(),
             // 自定义对象的真值由 `__布尔__` 槽决定；这里拿不到虚拟机，
             // 交由 `虚拟机::虚拟机::is_truthy` 处理，此处只做保守判断。
             值::实例(_) => true,
@@ -736,69 +736,69 @@ impl 值 {
     /// 中文类型名，对应 `类型(x).__名称__`。
     pub fn type_name(&self) -> &'static str {
         match self {
-            值::None => "空值",
-            值::NotImplemented => "未实现",
-            值::Bool(_) => "布尔值",
-            值::Int(_) => "整数",
-            值::Big(_) => "整数",
-            值::Float(_) => "浮点数",
-            值::Complex(_, _) => "复数",
-            值::Fraction(_, _) => "分数",
-            值::Decimal(_, _) => "十进制",
-            值::MemoryView(_) => "内存视图",
-            值::Partial(_) => "部分函数",
-            值::Str(_) => "文本",
-            值::Bytes(_) => "字节串",
-            值::ByteArray(_) => "字节数组",
-            值::List(_) => "列表",
-            值::Tuple(_) => "元组",
-            值::Dict(_) => "字典",
-            值::DictView(_, 0) => "字典键视图",
-            值::DictView(_, 1) => "字典值视图",
-            值::DictView(_, _) => "字典项视图",
-            值::Set(_) => "集合",
-            值::FrozenSet(_) => "冻结集合",
+            值::空 => "空值",
+            值::未实现 => "未实现",
+            值::布尔(_) => "布尔值",
+            值::整数(_) => "整数",
+            值::大整数(_) => "整数",
+            值::浮点(_) => "浮点数",
+            值::复数(_, _) => "复数",
+            值::分数(_, _) => "分数",
+            值::十进制(_, _) => "十进制",
+            值::内存视图(_) => "内存视图",
+            值::部分(_) => "部分函数",
+            值::文本(_) => "文本",
+            值::字节串(_) => "字节串",
+            值::字节数组(_) => "字节数组",
+            值::列表(_) => "列表",
+            值::元组(_) => "元组",
+            值::字典(_) => "字典",
+            值::字典视图(_, 0) => "字典键视图",
+            值::字典视图(_, 1) => "字典值视图",
+            值::字典视图(_, _) => "字典项视图",
+            值::集合(_) => "集合",
+            值::冻结集合(_) => "冻结集合",
             值::实例(_) => "对象",
-            值::Type(_) => "类型",
-            值::Function(_) => "函数",
-            值::Builtin(_) => "内建函数",
-            值::BoundMethod(_) => "方法",
-            值::Module(_) => "模块",
-            值::Iterator(_) => "迭代器",
-            值::Generator(g) => {
+            值::类型(_) => "类型",
+            值::函数(_) => "函数",
+            值::内建(_) => "内建函数",
+            值::绑定方法(_) => "方法",
+            值::模块(_) => "模块",
+            值::迭代器(_) => "迭代器",
+            值::生成器(g) => {
                 if g.borrow().is_coroutine {
                     "协程"
                 } else {
                     "生成器"
                 }
             }
-            值::Future(_) => "未来",
-            值::Slice { .. } => "切片",
+            值::未来(_) => "未来",
+            值::切片 { .. } => "切片",
         }
     }
 
     /// 取文本内容。
     pub fn as_str(&self) -> Option<&str> {
         match self {
-            值::Str(s) => Some(s.as_ref()),
+            值::文本(s) => Some(s.as_ref()),
             _ => None,
         }
     }
 
     /// 用任意精度整数造一个数值：能塞进 `i64` 就退回 `Int`。
-    pub fn 整数(v: crate::大整数::大整数) -> 值 {
+    pub fn 自动整数(v: crate::大整数::大整数) -> 值 {
         match v.到_i64() {
-            Some(i) => 值::Int(i),
-            None => 值::Big(Rc::new(v)),
+            Some(i) => 值::整数(i),
+            None => 值::大整数(Rc::new(v)),
         }
     }
 
     /// 取这个值的任意精度整数形式（布尔按 0/1）；不是整数则返回 `None`。
     pub fn 大整数值(&self) -> Option<crate::大整数::大整数> {
         match self {
-            值::Bool(b) => Some(crate::大整数::大整数::从_i64(*b as i64)),
-            值::Int(i) => Some(crate::大整数::大整数::从_i64(*i)),
-            值::Big(b) => Some((**b).clone()),
+            值::布尔(b) => Some(crate::大整数::大整数::从_i64(*b as i64)),
+            值::整数(i) => Some(crate::大整数::大整数::从_i64(*i)),
+            值::大整数(b) => Some((**b).clone()),
             _ => None,
         }
     }
@@ -806,8 +806,8 @@ impl 值 {
     /// 取整数值（布尔按 0/1）。
     pub fn as_int(&self) -> Option<i64> {
         match self {
-            值::Bool(b) => Some(*b as i64),
-            值::Int(i) => Some(*i),
+            值::布尔(b) => Some(*b as i64),
+            值::整数(i) => Some(*i),
             _ => None,
         }
     }
@@ -815,9 +815,9 @@ impl 值 {
     /// 数值塔：整数与浮点数互转。
     pub fn as_number(&self) -> Option<Number> {
         match self {
-            值::Bool(b) => Some(Number::Int(*b as i64)),
-            值::Int(i) => Some(Number::Int(*i)),
-            值::Float(f) => Some(Number::Float(*f)),
+            值::布尔(b) => Some(Number::整数(*b as i64)),
+            值::整数(i) => Some(Number::整数(*i)),
+            值::浮点(f) => Some(Number::浮点(*f)),
             _ => None,
         }
     }
@@ -826,7 +826,7 @@ impl 值 {
     pub fn is_hashable(&self) -> bool {
         !matches!(
             self,
-            值::List(_) | 值::Dict(_) | 值::DictView(_, _) | 值::Set(_) | 值::实例(_)
+            值::列表(_) | 值::字典(_) | 值::字典视图(_, _) | 值::集合(_) | 值::实例(_)
         )
     }
 }
@@ -841,7 +841,7 @@ pub fn dict_view_items(d: &Rc<RefCell<字典>>, kind: u8) -> Vec<值> {
         _ => d
             .items()
             .into_iter()
-            .map(|(k, v)| 值::Tuple(Rc::new(vec![k, v])))
+            .map(|(k, v)| 值::元组(Rc::new(vec![k, v])))
             .collect(),
     }
 }
@@ -849,27 +849,27 @@ pub fn dict_view_items(d: &Rc<RefCell<字典>>, kind: u8) -> Vec<值> {
 /// 数值：整数或浮点数。
 #[derive(Clone, Copy, Debug)]
 pub enum Number {
-    Int(i64),
-    Float(f64),
+    整数(i64),
+    浮点(f64),
 }
 
 impl Number {
     pub fn as_f64(&self) -> f64 {
         match self {
-            Number::Int(i) => *i as f64,
-            Number::Float(f) => *f,
+            Number::整数(i) => *i as f64,
+            Number::浮点(f) => *f,
         }
     }
 
     pub fn is_int(&self) -> bool {
-        matches!(self, Number::Int(_))
+        matches!(self, Number::整数(_))
     }
 
     /// 取整数值（浮点数截断）。
     pub fn as_i64(&self) -> i64 {
         match self {
-            Number::Int(i) => *i,
-            Number::Float(f) => *f as i64,
+            Number::整数(i) => *i,
+            Number::浮点(f) => *f as i64,
         }
     }
 }
@@ -877,13 +877,13 @@ impl Number {
 /// 数值相等：跨类型统一（`1 == 1.0 == True`）。
 fn numeric_eq(a: &值, b: &值) -> bool {
     match (a, b) {
-        (值::Bool(x), 值::Bool(y)) => x == y,
-        (值::Bool(x), 值::Int(y)) => (*x as i64) == *y,
-        (值::Int(x), 值::Bool(y)) => *x == (*y as i64),
-        (值::Int(x), 值::Int(y)) => x == y,
-        (值::Float(x), 值::Float(y)) => x == y,
-        (值::Int(x), 值::Float(y)) => (*x as f64) == *y,
-        (值::Float(x), 值::Int(y)) => *x == (*y as f64),
+        (值::布尔(x), 值::布尔(y)) => x == y,
+        (值::布尔(x), 值::整数(y)) => (*x as i64) == *y,
+        (值::整数(x), 值::布尔(y)) => *x == (*y as i64),
+        (值::整数(x), 值::整数(y)) => x == y,
+        (值::浮点(x), 值::浮点(y)) => x == y,
+        (值::整数(x), 值::浮点(y)) => (*x as f64) == *y,
+        (值::浮点(x), 值::整数(y)) => *x == (*y as f64),
         _ => false,
     }
 }
@@ -893,108 +893,108 @@ impl PartialEq for 值 {
         // 任意精度整数：与自身精确比较；按不变式不会与 `Int`/`Bool` 相等；
         // 与浮点数按 `到_f64` 比较（超过 53 位有效位时是已知偏差）。
         match (self, other) {
-            (值::Big(a), 值::Big(b)) => return a == b,
-            (值::Big(a), 值::Float(f)) | (值::Float(f), 值::Big(a)) => {
+            (值::大整数(a), 值::大整数(b)) => return a == b,
+            (值::大整数(a), 值::浮点(f)) | (值::浮点(f), 值::大整数(a)) => {
                 return a.到_f64() == *f;
             }
-            (值::Big(_), _) | (_, 值::Big(_)) => return false,
+            (值::大整数(_), _) | (_, 值::大整数(_)) => return false,
             _ => {}
         }
         match (self, other) {
-            (值::None, 值::None) => true,
-            (值::NotImplemented, 值::NotImplemented) => true,
+            (值::空, 值::空) => true,
+            (值::未实现, 值::未实现) => true,
             _ if matches!(
                 (self, other),
-                (值::Bool(_), 值::Bool(_))
-                    | (值::Bool(_), 值::Int(_))
-                    | (值::Int(_), 值::Bool(_))
-                    | (值::Int(_), 值::Int(_))
-                    | (值::Float(_), 值::Float(_))
-                    | (值::Int(_), 值::Float(_))
-                    | (值::Float(_), 值::Int(_))
+                (值::布尔(_), 值::布尔(_))
+                    | (值::布尔(_), 值::整数(_))
+                    | (值::整数(_), 值::布尔(_))
+                    | (值::整数(_), 值::整数(_))
+                    | (值::浮点(_), 值::浮点(_))
+                    | (值::整数(_), 值::浮点(_))
+                    | (值::浮点(_), 值::整数(_))
             ) => numeric_eq(self, other),
-            (值::Str(a), 值::Str(b)) => a == b,
-            (值::Complex(re, im), 值::Complex(re2, im2)) => re == re2 && im == im2,
-            (值::Complex(re, im), 值::Float(f)) | (值::Float(f), 值::Complex(re, im)) => {
+            (值::文本(a), 值::文本(b)) => a == b,
+            (值::复数(re, im), 值::复数(re2, im2)) => re == re2 && im == im2,
+            (值::复数(re, im), 值::浮点(f)) | (值::浮点(f), 值::复数(re, im)) => {
                 *im == 0.0 && *re == *f
             }
-            (值::Complex(re, im), 值::Int(i)) | (值::Int(i), 值::Complex(re, im)) => {
+            (值::复数(re, im), 值::整数(i)) | (值::整数(i), 值::复数(re, im)) => {
                 *im == 0.0 && *re == *i as f64
             }
-            (值::Complex(re, im), 值::Bool(b)) | (值::Bool(b), 值::Complex(re, im)) => {
+            (值::复数(re, im), 值::布尔(b)) | (值::布尔(b), 值::复数(re, im)) => {
                 *im == 0.0 && *re == (*b as i64) as f64
             }
-            (值::Fraction(a, b), 值::Fraction(c, d)) => a == c && b == d,
-            (值::Fraction(a, b), 值::Int(i)) | (值::Int(i), 值::Fraction(a, b)) => {
+            (值::分数(a, b), 值::分数(c, d)) => a == c && b == d,
+            (值::分数(a, b), 值::整数(i)) | (值::整数(i), 值::分数(a, b)) => {
                 *b == 1 && *a == *i
             }
-            (值::Fraction(a, b), 值::Bool(v)) | (值::Bool(v), 值::Fraction(a, b)) => {
+            (值::分数(a, b), 值::布尔(v)) | (值::布尔(v), 值::分数(a, b)) => {
                 *b == 1 && *a == (*v as i64)
             }
-            (值::Decimal(a, sa), 值::Decimal(b, sb)) => {
+            (值::十进制(a, sa), 值::十进制(b, sb)) => {
                 crate::值模块::decimal_cmp_parts(*a, *sa, *b, *sb) == Some(std::cmp::Ordering::Equal)
             }
-            (值::MemoryView(a), 值::MemoryView(b)) => {
+            (值::内存视图(a), 值::内存视图(b)) => {
                 Rc::ptr_eq(&a.buf, &b.buf)
                     && a.off == b.off
                     && a.nbytes == b.nbytes
                     && a.format == b.format
                     && a.shape == b.shape
             }
-            (值::Partial(a), 值::Partial(b)) => Rc::ptr_eq(a, b),
-            (值::Bytes(a), 值::Bytes(b)) => a == b,
-            (值::ByteArray(a), 值::ByteArray(b)) => Rc::ptr_eq(a, b),
-            (值::Bytes(a), 值::ByteArray(b)) | (值::ByteArray(b), 值::Bytes(a)) => {
+            (值::部分(a), 值::部分(b)) => Rc::ptr_eq(a, b),
+            (值::字节串(a), 值::字节串(b)) => a == b,
+            (值::字节数组(a), 值::字节数组(b)) => Rc::ptr_eq(a, b),
+            (值::字节串(a), 值::字节数组(b)) | (值::字节数组(b), 值::字节串(a)) => {
                 a.as_slice() == b.borrow().as_slice()
             }
-            (值::List(a), 值::List(b)) => {
+            (值::列表(a), 值::列表(b)) => {
                 let (a, b) = (a.borrow(), b.borrow());
                 a.len() == b.len() && a.iter().zip(b.iter()).all(|(x, y)| x == y)
             }
-            (值::Tuple(a), 值::Tuple(b)) => {
+            (值::元组(a), 值::元组(b)) => {
                 a.len() == b.len() && a.iter().zip(b.iter()).all(|(x, y)| x == y)
             }
-            (值::Dict(a), 值::Dict(b)) => {
+            (值::字典(a), 值::字典(b)) => {
                 let (a, b) = (a.borrow(), b.borrow());
                 a.len() == b.len()
                     && a.entries
                         .iter()
                         .all(|(k, v)| b.get(k).map(|o| o == v).unwrap_or(false))
             }
-            (值::Set(a), 值::Set(b)) => {
+            (值::集合(a), 值::集合(b)) => {
                 let (a, b) = (a.borrow(), b.borrow());
                 a.len() == b.len() && a.iter().all(|x| b.contains(x))
             }
             // 字典视图：同类视图按内容（顺序无关）比较；键视图与集合/冻结集合也按内容比。
-            (值::DictView(a, ka), 值::DictView(b, kb)) => {
+            (值::字典视图(a, ka), 值::字典视图(b, kb)) => {
                 if ka != kb {
                     return false;
                 }
                 let (va, vb) = (dict_view_items(a, *ka), dict_view_items(b, *kb));
                 va.len() == vb.len() && va.iter().all(|x| vb.iter().any(|y| x == y))
             }
-            (值::DictView(a, 0), 值::Set(s)) | (值::Set(s), 值::DictView(a, 0)) => {
+            (值::字典视图(a, 0), 值::集合(s)) | (值::集合(s), 值::字典视图(a, 0)) => {
                 let va = dict_view_items(a, 0);
                 let vb = s.borrow();
                 va.len() == vb.len() && va.iter().all(|x| vb.contains(x))
             }
-            (值::DictView(a, 0), 值::FrozenSet(s)) | (值::FrozenSet(s), 值::DictView(a, 0)) => {
+            (值::字典视图(a, 0), 值::冻结集合(s)) | (值::冻结集合(s), 值::字典视图(a, 0)) => {
                 let va = dict_view_items(a, 0);
                 va.len() == s.len() && va.iter().all(|x| s.contains(x))
             }
-            (值::FrozenSet(a), 值::FrozenSet(b)) => {
+            (值::冻结集合(a), 值::冻结集合(b)) => {
                 a.len() == b.len() && a.iter().all(|x| b.contains(x))
             }
             (值::实例(a), 值::实例(b)) => Rc::ptr_eq(a, b),
-            (值::Type(a), 值::Type(b)) => Rc::ptr_eq(a, b),
-            (值::Function(a), 值::Function(b)) => Rc::ptr_eq(a, b),
-            (值::Builtin(a), 值::Builtin(b)) => Rc::ptr_eq(a, b),
-            (值::BoundMethod(a), 值::BoundMethod(b)) => Rc::ptr_eq(a, b),
-            (值::Module(a), 值::Module(b)) => Rc::ptr_eq(a, b),
-            (值::Iterator(a), 值::Iterator(b)) => Rc::ptr_eq(a, b),
-            (值::Generator(a), 值::Generator(b)) => Rc::ptr_eq(a, b),
-            (值::Future(a), 值::Future(b)) => Rc::ptr_eq(a, b),
-            (值::Slice { lower: l1, upper: u1, step: s1 }, 值::Slice { lower: l2, upper: u2, step: s2 }) => {
+            (值::类型(a), 值::类型(b)) => Rc::ptr_eq(a, b),
+            (值::函数(a), 值::函数(b)) => Rc::ptr_eq(a, b),
+            (值::内建(a), 值::内建(b)) => Rc::ptr_eq(a, b),
+            (值::绑定方法(a), 值::绑定方法(b)) => Rc::ptr_eq(a, b),
+            (值::模块(a), 值::模块(b)) => Rc::ptr_eq(a, b),
+            (值::迭代器(a), 值::迭代器(b)) => Rc::ptr_eq(a, b),
+            (值::生成器(a), 值::生成器(b)) => Rc::ptr_eq(a, b),
+            (值::未来(a), 值::未来(b)) => Rc::ptr_eq(a, b),
+            (值::切片 { lower: l1, upper: u1, step: s1 }, 值::切片 { lower: l2, upper: u2, step: s2 }) => {
                 let opt_eq = |a: &Option<Box<值>>, b: &Option<Box<值>>| match (a, b) {
                     (None, None) => true,
                     (Some(x), Some(y)) => x == y,
@@ -1013,15 +1013,15 @@ impl Hash for 值 {
     fn hash<H: Hasher>(&self, state: &mut H) {
         // 数值统一：整数 1、浮点 1.0、布尔 True 必须得到相同的哈希。
         match self {
-            值::Bool(b) => {
+            值::布尔(b) => {
                 state.write_u8(0);
                 state.write_i64(*b as i64);
             }
-            值::Int(i) => {
+            值::整数(i) => {
                 state.write_u8(0);
                 state.write_i64(*i);
             }
-            值::Big(b) => {
+            值::大整数(b) => {
                 // 标记 2 与整数的 0 区分开；因为超出 `i64` 的数永远不以 `Int` 存在，
                 // 两者不可能代表同一个值，也就不需要哈希一致。
                 state.write_u8(2);
@@ -1030,7 +1030,7 @@ impl Hash for 值 {
                     state.write_u32(*d);
                 }
             }
-            值::Float(f) => {
+            值::浮点(f) => {
                 state.write_u8(0);
                 if f.fract() == 0.0 && f.is_finite() && *f >= i64::MIN as f64 && *f <= i64::MAX as f64
                 {
@@ -1039,75 +1039,75 @@ impl Hash for 值 {
                     state.write_u64(f.to_bits());
                 }
             }
-            值::None => {
+            值::空 => {
                 state.write_u8(1);
             }
-            值::NotImplemented => {
+            值::未实现 => {
                 state.write_u8(2);
             }
-            值::Str(s) => {
+            值::文本(s) => {
                 state.write_u8(3);
                 state.write(s.as_bytes());
             }
-            值::Bytes(b) => {
+            值::字节串(b) => {
                 state.write_u8(4);
                 state.write(b);
             }
-            值::ByteArray(b) => {
+            值::字节数组(b) => {
                 state.write_u8(17);
                 state.write_usize(Rc::as_ptr(b) as usize);
             }
-            值::Complex(re, im) => {
+            值::复数(re, im) => {
                 state.write_u8(19);
                 state.write_u64(re.to_bits());
                 state.write_u64(im.to_bits());
             }
-            值::Fraction(数值实参, den) => {
+            值::分数(数值实参, den) => {
                 state.write_u8(20);
                 state.write_i64(*数值实参);
                 state.write_i64(*den);
             }
-            值::Decimal(v, s) => {
+            值::十进制(v, s) => {
                 state.write_u8(21);
                 let (v, s) = decimal_strip(*v, *s);
                 state.write_i128(v);
                 state.write_u32(s);
             }
-            值::MemoryView(m) => {
+            值::内存视图(m) => {
                 state.write_u8(22);
                 state.write_usize(Rc::as_ptr(&m.buf) as usize);
                 state.write_usize(m.off);
                 state.write_usize(m.nbytes);
             }
-            值::Partial(p) => {
+            值::部分(p) => {
                 state.write_u8(23);
                 state.write_usize(Rc::as_ptr(p) as usize);
             }
-            值::Tuple(t) => {
+            值::元组(t) => {
                 state.write_u8(5);
                 state.write_usize(t.len());
                 for v in t.iter() {
                     v.hash(state);
                 }
             }
-            值::List(l) => {
+            值::列表(l) => {
                 state.write_u8(6);
                 state.write_usize(l.borrow().len());
             }
-            值::Dict(d) => {
+            值::字典(d) => {
                 state.write_u8(7);
                 state.write_usize(d.borrow().len());
             }
-            值::DictView(d, k) => {
+            值::字典视图(d, k) => {
                 state.write_u8(24);
                 state.write_u8(*k);
                 state.write_usize(d.borrow().len());
             }
-            值::Set(s) => {
+            值::集合(s) => {
                 state.write_u8(8);
                 state.write_usize(s.borrow().len());
             }
-            值::FrozenSet(s) => {
+            值::冻结集合(s) => {
                 state.write_u8(18);
                 state.write_usize(s.len());
                 for v in s.iter() {
@@ -1118,38 +1118,38 @@ impl Hash for 值 {
                 state.write_u8(9);
                 state.write_usize(Rc::as_ptr(i) as usize);
             }
-            值::Type(t) => {
+            值::类型(t) => {
                 state.write_u8(10);
                 state.write_usize(Rc::as_ptr(t) as usize);
             }
-            值::Function(f) => {
+            值::函数(f) => {
                 state.write_u8(11);
                 state.write_usize(Rc::as_ptr(f) as usize);
             }
-            值::Builtin(f) => {
+            值::内建(f) => {
                 state.write_u8(12);
                 state.write_usize(Rc::as_ptr(f) as usize);
             }
-            值::BoundMethod(m) => {
+            值::绑定方法(m) => {
                 state.write_u8(13);
                 state.write_usize(Rc::as_ptr(m) as usize);
             }
-            值::Module(m) => {
+            值::模块(m) => {
                 state.write_u8(14);
                 state.write_usize(Rc::as_ptr(m) as usize);
             }
-            值::Generator(g) => {
+            值::生成器(g) => {
                 std::ptr::hash(Rc::as_ptr(g), state);
             }
-            值::Future(f) => {
+            值::未来(f) => {
                 state.write_u8(16);
                 std::ptr::hash(Rc::as_ptr(f), state);
             }
-            值::Iterator(i) => {
+            值::迭代器(i) => {
                 state.write_u8(15);
                 state.write_usize(Rc::as_ptr(i) as usize);
             }
-            值::Slice { .. } => {
+            值::切片 { .. } => {
                 state.write_u8(16);
                 state.write_u8(0);
             }
@@ -1160,53 +1160,53 @@ impl Hash for 值 {
 impl std::fmt::Debug for 值 {
     fn fmt(&self, fmt: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            值::None => write!(fmt, "空"),
-            值::NotImplemented => write!(fmt, "未实现"),
-            值::Bool(b) => write!(fmt, "{}", b),
-            值::Int(i) => write!(fmt, "{}", i),
-            值::Big(b) => write!(fmt, "{}", b),
-            值::Float(x) => write!(fmt, "{}", x),
-            值::Complex(re, im) => write!(fmt, "复数({:?},{:?})", re, im),
-            值::Fraction(num, den) => write!(fmt, "分数({}/{})", num, den),
-            值::Decimal(v, s) => write!(fmt, "十进制({:?}E-{})", v, s),
-            值::MemoryView(m) => {
+            值::空 => write!(fmt, "空"),
+            值::未实现 => write!(fmt, "未实现"),
+            值::布尔(b) => write!(fmt, "{}", b),
+            值::整数(i) => write!(fmt, "{}", i),
+            值::大整数(b) => write!(fmt, "{}", b),
+            值::浮点(x) => write!(fmt, "{}", x),
+            值::复数(re, im) => write!(fmt, "复数({:?},{:?})", re, im),
+            值::分数(num, den) => write!(fmt, "分数({}/{})", num, den),
+            值::十进制(v, s) => write!(fmt, "十进制({:?}E-{})", v, s),
+            值::内存视图(m) => {
                 write!(fmt, "内存视图({}..{})", m.off, m.off + m.nbytes)
             }
-            值::Partial(p) => write!(fmt, "部分函数({:?}, {:?})", p.func, p.args),
-            值::Str(s) => write!(fmt, "{:?}", s),
-            值::Bytes(b) => write!(fmt, "{:?}", b),
-            值::ByteArray(b) => write!(fmt, "bytearray({:?})", b.borrow()),
-            值::List(l) => write!(fmt, "列表({:?})", l.borrow()),
-            值::Tuple(t) => write!(fmt, "元组({:?})", t),
-            值::Dict(d) => write!(fmt, "字典({:?})", d.borrow().entries),
-            值::DictView(d, k) => {
+            值::部分(p) => write!(fmt, "部分函数({:?}, {:?})", p.func, p.args),
+            值::文本(s) => write!(fmt, "{:?}", s),
+            值::字节串(b) => write!(fmt, "{:?}", b),
+            值::字节数组(b) => write!(fmt, "bytearray({:?})", b.borrow()),
+            值::列表(l) => write!(fmt, "列表({:?})", l.borrow()),
+            值::元组(t) => write!(fmt, "元组({:?})", t),
+            值::字典(d) => write!(fmt, "字典({:?})", d.borrow().entries),
+            值::字典视图(d, k) => {
                 write!(fmt, "字典视图({}, {} 项)", k, d.borrow().len())
             }
-            值::Set(s) => write!(fmt, "集合({:?})", s.borrow().entries),
-            值::FrozenSet(s) => write!(fmt, "冻结集合({:?})", s),
+            值::集合(s) => write!(fmt, "集合({:?})", s.borrow().entries),
+            值::冻结集合(s) => write!(fmt, "冻结集合({:?})", s),
             值::实例(i) => {
                 write!(fmt, "实例<{}>", i.borrow().class.name.borrow())
             }
-            值::Type(t) => write!(fmt, "<类型 {}>", t.name.borrow()),
-            值::Function(func) => write!(fmt, "<函数 {}>", func.name),
-            值::Builtin(bf) => write!(fmt, "<内建函数 {}>", bf.name),
-            值::BoundMethod(m) => write!(fmt, "<方法 {:?}>", m.func),
-            值::Module(m) => write!(fmt, "<模块 {}>", m.borrow().name),
-            值::Iterator(i) => write!(fmt, "<迭代器 {:?}>", i.borrow().source),
-            值::Generator(g) => write!(
+            值::类型(t) => write!(fmt, "<类型 {}>", t.name.borrow()),
+            值::函数(func) => write!(fmt, "<函数 {}>", func.name),
+            值::内建(bf) => write!(fmt, "<内建函数 {}>", bf.name),
+            值::绑定方法(m) => write!(fmt, "<方法 {:?}>", m.func),
+            值::模块(m) => write!(fmt, "<模块 {}>", m.borrow().name),
+            值::迭代器(i) => write!(fmt, "<迭代器 {:?}>", i.borrow().source),
+            值::生成器(g) => write!(
                 fmt,
                 "<生成器 {}{}>",
                 g.borrow().name,
                 if g.borrow().done { "（已结束）" } else { "" }
             ),
-            值::Future(f) => {
+            值::未来(f) => {
                 if f.borrow().is_pending() {
                     write!(fmt, "<未来（等待中）>")
                 } else {
                     write!(fmt, "<未来（已完成）>")
                 }
             }
-            值::Slice { lower, upper, step } => write!(
+            值::切片 { lower, upper, step } => write!(
                 fmt,
                 "切片({:?},{:?},{:?})",
                 lower.as_deref(),
