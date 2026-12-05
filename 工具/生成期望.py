@@ -1616,6 +1616,27 @@ def cube(n):
 cb = lru_cache(maxsize=2)(cube)
 print(cb(2)); print(cb(3)); print(cb(2)); print(cb(3)); print(calls[0])'''
 
+CASES['82_枚举与数据类'] = r'''from enum import Enum
+import dataclasses
+
+class 颜色(Enum):
+    红 = 1
+    绿 = 2
+    蓝 = 3
+print(颜色.红.value, 颜色.蓝.value)
+print([m.name for m in 颜色])
+print([m.value for m in 颜色])
+
+@dataclasses.dataclass
+class 点:
+    甲: int
+    乙: int
+p = 点(1, 2)
+print(p)
+print(["甲", "乙"])
+q = dataclasses.replace(p, 乙=9)
+print(q)'''
+
 for name, code in CASES.items():
     src = os.path.join(tmp, name + '.py')
     io.open(src, 'w', encoding='utf-8', newline='').write(code)

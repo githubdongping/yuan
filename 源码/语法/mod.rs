@@ -172,6 +172,8 @@ pub const MODULE_HINTS: &[(&str, &str)] = &[
     ("queue", "队列"),
     ("enum", "枚举"),
     ("dataclasses", "数据类"),
+    ("enum", "枚举"),
+    ("dataclasses", "数据类"),
 ];
 
 /// 模块名提示：英文模块名 → 中文模块名。
