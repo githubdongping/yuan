@@ -922,8 +922,9 @@ fn 建子进程() -> 值 {
 
 fn 子进程运行(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 命令值 = 字符串(&实参, 0)?;
-    let 输出 = Command::new("cmd")
-        .args(["/C", &命令值])
+    let (外壳, 外壳参数) = crate::平台::外壳命令();
+    let 输出 = Command::new(外壳)
+        .args([外壳参数, &命令值])
         .output()
         .map_err(|e| 运行时错误::新建("OSError", format!("无法运行命令：{}", e)))?;
     let mut d = crate::值模块::字典::新建();
@@ -949,8 +950,9 @@ fn 子进程调用(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运�
 
 fn 子进程启动(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 命令值 = 字符串(&实参, 0)?;
-    let 子项 = Command::new("cmd")
-        .args(["/C", &命令值])
+    let (外壳, 外壳参数) = crate::平台::外壳命令();
+    let 子项 = Command::new(外壳)
+        .args([外壳参数, &命令值])
         .spawn()
         .map_err(|e| 运行时错误::新建("OSError", format!("无法启动命令：{}", e)))?;
     Ok(值::整数(子项.id() as i64))

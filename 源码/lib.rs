@@ -49,6 +49,8 @@ pub mod 异常;
 pub mod 词法器;
 #[path = "解析器.rs"]
 pub mod 解析器;
+#[path = "平台.rs"]
+pub mod 平台;
 #[path = "可执行文件.rs"]
 pub mod 可执行文件;
 #[path = "语法/模块.rs"]

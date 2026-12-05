@@ -690,123 +690,6 @@ fn 编译源码(
     yuanyu::编译器::编译器对象::新建(表, 文件名值).编译源码(&模块)
 }
 
-/// 查询父进程名（用于判断「是不是从资源管理器双击打开的」）。
-///
-/// Windows 上双击 exe 时父进程是 explorer.exe；在 cmd / PowerShell 窗口里
-/// 运行时父进程是 cmd.exe / powershell.exe，值得区分。
-#[cfg(windows)]
-#[allow(non_snake_case)]
-fn 父进程名() -> Option<String> {
-    #[repr(C)]
-    struct 进程项 {
-        dw_size: u32,
-        cnt_usage: u32,
-        th32_process_id: u32,
-        th32_default_heap_id: usize,
-        th32_module_id: u32,
-        cnt_threads: u32,
-        th32_parent_process_id: u32,
-        pc_pri_class_base: i32,
-        dw_flags: u32,
-        sz_exe_file: [u16; 260],
-    }
-    #[link(name = "kernel32")]
-    extern "system" {
-        fn CreateToolhelp32Snapshot(标志集: u32, 进程号: u32) -> isize;
-        fn Process32FirstW(快照: isize, 条目: *mut 进程项) -> i32;
-        fn Process32NextW(快照: isize, 条目: *mut 进程项) -> i32;
-        fn CloseHandle(h: isize) -> i32;
-    }
-    unsafe {
-        // TH32CS_SNAPPROCESS = 0x2
-        let 快照 = CreateToolhelp32Snapshot(2, 0);
-        if 快照 == -1 || 快照 == 0 {
-            return None;
-        }
-        let 我的值 = std::process::id();
-        let mut 父 = 0u32;
-        let mut 自身值 = std::mem::zeroed::<进程项>();
-        自身值.dw_size = std::mem::size_of::<进程项>() as u32;
-        if Process32FirstW(快照, &mut 自身值) != 0 {
-            loop {
-                if 自身值.th32_process_id == 我的值 {
-                    父 = 自身值.th32_parent_process_id;
-                    break;
-                }
-                if Process32NextW(快照, &mut 自身值) == 0 {
-                    break;
-                }
-            }
-        }
-        let mut 名称 = None;
-        if 父 != 0 {
-            let mut 条目值2 = std::mem::zeroed::<进程项>();
-            条目值2.dw_size = std::mem::size_of::<进程项>() as u32;
-            if Process32FirstW(快照, &mut 条目值2) != 0 {
-                loop {
-                    if 条目值2.th32_process_id == 父 {
-                        let len = 条目值2.sz_exe_file.iter().position(|&c| c == 0).unwrap_or(260);
-                        名称 = Some(String::from_utf16_lossy(&条目值2.sz_exe_file[..len]));
-                        break;
-                    }
-                    if Process32NextW(快照, &mut 条目值2) == 0 {
-                        break;
-                    }
-                }
-            }
-        }
-        CloseHandle(快照);
-        名称
-    }
-}
-
-#[cfg(not(windows))]
-fn 父进程名() -> Option<String> {
-    None
-}
-
-/// 当前进程是否已经在 Windows Terminal 里（WT 会给子进程设 WT_SESSION）。
-fn 在终端里() -> bool {
-    std::env::var_os("WT_SESSION").is_some()
-}
-
-/// 是否从「资源管理器 / 开始菜单」双击启动（而非已有 cmd / PowerShell 窗口）。
-fn 从资源管理器双击() -> bool {
-    match 父进程名() {
-        Some(n) => n.eq_ignore_ascii_case("explorer.exe"),
-        None => false,
-    }
-}
-
-/// 用 Windows Terminal 重新打开当前程序（原样转发参数），失败返回 false。
-#[cfg(windows)]
-fn 重新在终端里打开(实参: &[String]) -> bool {
-    let 宽类型 = std::env::var_os("LOCALAPPDATA")
-        .map(|p| {
-            std::path::PathBuf::from(p)
-                .join("Microsoft")
-                .join("WindowsApps")
-                .join("wt.exe")
-        })
-        .filter(|p| p.exists())
-        .unwrap_or_else(|| std::path::PathBuf::from("wt.exe"));
-    let 可执行路径 = match std::env::current_exe() {
-        Ok(e) => e,
-        Err(_) => return false,
-    };
-    let 当前目录 = std::env::current_dir().unwrap_or_else(|_| std::path::PathBuf::from("."));
-    let mut 命令值 = std::process::Command::new(&宽类型);
-    命令值.arg("-d").arg(&当前目录).arg(&可执行路径);
-    for a in 实参 {
-        命令值.arg(a);
-    }
-    命令值.spawn().is_ok()
-}
-
-#[cfg(not(windows))]
-fn 重新在终端里打开(_args: &[String]) -> bool {
-    false
-}
 
 /// 解释器每层调用都要消耗不少原生栈；在 64MB 栈上跑主程序，避免深递归
 /// 时原生栈先于解释器的递归限制溢出（CPython 也曾为此调大线程栈）。
@@ -823,7 +706,7 @@ fn main() -> ExitCode {
 fn 运行() -> ExitCode {
     // 双击打开时 Windows 控制台默认是 GBK 代码页，中文会显示成乱码；
     // 先切到 UTF-8（CPython 3.15 起也是这么做的）。
-    设置控制台为UTF8();
+    yuanyu::平台::设置控制台();
     // 让链接器知道这张符号表「有人在用」。
     // 只写 #[used] 不够：链接器的 /OPT:REF 仍会把没人引用的区块删掉，
     // 而打包器恰恰要**从文件里**把这块读出来 —— 所以这里必须真引用一次。
@@ -849,11 +732,11 @@ fn 运行() -> ExitCode {
         }
     }
     {
-        let 父 = 父进程名().unwrap_or_else(|| "<未知>".to_string());
+        let 父 = yuanyu::平台::父进程名().unwrap_or_else(|| "<未知>".to_string());
         let 行 = format!(
             "父进程={} 在终端里={} WT_SESSION={:?} 参数={:?}\n",
             父,
-            在终端里(),
+            yuanyu::平台::在终端里(),
             std::env::var("WT_SESSION").ok(),
             实参
         );
@@ -867,15 +750,15 @@ fn 运行() -> ExitCode {
     if 实参.iter().any(|a| a == "--诊断终端" || a == "--diagnose-terminal") {
         println!(
             "父进程：{}；在终端里：{}；WT_SESSION：{:?}",
-            父进程名().unwrap_or_else(|| "<未知>".to_string()),
-            在终端里(),
+            yuanyu::平台::父进程名().unwrap_or_else(|| "<未知>".to_string()),
+            yuanyu::平台::在终端里(),
             std::env::var("WT_SESSION").ok()
         );
         return ExitCode::SUCCESS;
     }
     let 禁用终端 = 实参.iter().any(|a| a == "--无终端" || a == "--no-wt");
     let 强制终端 = 实参.iter().any(|a| a == "--终端" || a == "--wt");
-    if !禁用终端 && (强制终端 || (!在终端里() && 从资源管理器双击())) {
+    if !禁用终端 && (强制终端 || (!yuanyu::平台::在终端里() && yuanyu::平台::从资源管理器双击())) {
         let 转发: Vec<String> = 实参
             .iter()
             .filter(|a| {
@@ -883,7 +766,7 @@ fn 运行() -> ExitCode {
             })
             .cloned()
             .collect();
-        let 重开 = 重新在终端里打开(&转发);
+        let 重开 = yuanyu::平台::重新在终端里打开(&转发);
         记启动日志(&format!("尝试重开={}\n", 重开));
         if 重开 {
             return ExitCode::SUCCESS;
@@ -1180,25 +1063,6 @@ fn 打印用法() {
 }
 
 /// 交互式解释器。
-/// 把当前控制台的输入/输出代码页切到 UTF-8。
-///
-/// 只对真正的控制台生效；被重定向到文件/管道时这两个调用无害（直接失败返回 0）。
-#[cfg(windows)]
-fn 设置控制台为UTF8() {
-    #[link(name = "kernel32")]
-    extern "system" {
-        fn SetConsoleOutputCP(复制值: u32) -> i32;
-        fn SetConsoleCP(复制值: u32) -> i32;
-    }
-    const 代码页_UTF8: u32 = 65001;
-    unsafe {
-        SetConsoleOutputCP(代码页_UTF8);
-        SetConsoleCP(代码页_UTF8);
-    }
-}
-
-#[cfg(not(windows))]
-fn 设置控制台为UTF8() {}
 
 fn 交互解释器() -> ExitCode {
     let 交互式 = io::stdin().is_terminal();
