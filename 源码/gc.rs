@@ -31,7 +31,7 @@ const PRUNE_INTERVAL: usize = 4096;
 struct Registry {
     lists: Vec<Weak<RefCell<Vec<Value>>>>,
     dicts: Vec<Weak<RefCell<PyDict>>>,
-    sets: Vec<Weak<RefCell<Vec<Value>>>>,
+    sets: Vec<Weak<RefCell<crate::value::PySet>>>,
     instances: Vec<Weak<RefCell<Instance>>>,
     generators: Vec<Weak<RefCell<crate::vm::Generator>>>,
     /// 自上次收集以来的容器分配数。
@@ -77,7 +77,7 @@ pub fn register_dict(rc: &Rc<RefCell<PyDict>>) {
 }
 
 /// 登记一个集合。
-pub fn register_set(rc: &Rc<RefCell<Vec<Value>>>) {
+pub fn register_set(rc: &Rc<RefCell<crate::value::PySet>>) {
     REG.with(|reg| {
         let mut r = reg.borrow_mut();
         r.sets.push(Rc::downgrade(rc));
@@ -273,7 +273,7 @@ pub fn collect(roots: &[Value]) -> usize {
         let lists: Vec<Rc<RefCell<Vec<Value>>>> =
             r.lists.iter().filter_map(|w| w.upgrade()).collect();
         let dicts: Vec<Rc<RefCell<PyDict>>> = r.dicts.iter().filter_map(|w| w.upgrade()).collect();
-        let sets: Vec<Rc<RefCell<Vec<Value>>>> =
+        let sets: Vec<Rc<RefCell<crate::value::PySet>>> =
             r.sets.iter().filter_map(|w| w.upgrade()).collect();
         let insts: Vec<Rc<RefCell<Instance>>> =
             r.instances.iter().filter_map(|w| w.upgrade()).collect();

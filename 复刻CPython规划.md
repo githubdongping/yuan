@@ -999,6 +999,18 @@ P7：六批（默认字典/命名元组/双端队列 → shutil/tempfile/glob �
 
 P4「内建类型清点」收尾完成：`字节数组`、`冻结集合`、`字节串`/`字节数组` 方法补全、`复数`、`分数`、`十进制`、`内存视图` 全部落地并有 12 个一致性用例覆盖（`10_回溯`–`19_内存视图`）。
 
+### 第 102 轮：集合底层哈希化（PySet）
+
+- `Value::Set` 从 `Rc<RefCell<Vec<Value>>>` 改为 `Rc<RefCell<PySet>>`：`PySet { entries: Vec<Value>, index: HashSet<Value> }`，保插入序 + O(1) 成员判断。
+- 新方法：`new`/`from_vec`/`insert`/`remove`/`discard`/`contains`/`len`/`is_empty`/`iter`/`to_vec`/`clear`/`pop`/`replace`/`retain`；`源码/gc.rs` 的 `register_set` 与 `sets` 链同步；集合方法、`SetAdd`、运算符、迭代、解包、repr、复制模块全部改走新接口。
+- 行为不变（`pop` 仍弹首个、插入序保持），`cargo test` lib 44 + 一致性 96 用例全绿。
+
+### 第 103 轮：内存视图 strides（负步长、非连续切片、多维子视图）
+
+- `MemoryViewObj` 增 `strides: Vec<isize>`；新增 `contiguous()`（C 顺序算 strides）、`len()`（第一维）、`elem_count()`、`byte_of()`、`decode`/`decode_elem`/`encode` 走 stride、`child(i)` 多维降维子视图、`slice_first(start, stop, step)`（支持负步长、`strides[0] *= step`）、`tolist()` 递归多维、`tobytes()` 逐元素收集。
+- `Vm`：多维下标返回子视图；切片支持任意步长（多维非连续切片报「多维内存视图切片暂只支持步长 1」）；迭代多维产出子视图。
+- 用例 `测试/一致性/96_内存视图步长.y`（`视图[::2]`、`视图[::-1]`、`格式/项目大小/字节数`、二维 `形状`/`转列表`），期望 96 字符与 CPython 孪生体逐字符一致。说明：CPython 3.13 对多维子视图抛 `NotImplementedError`，故该项属本语言扩展、不写进对照用例。
+
 ### 下一步（P7：标准库补齐，持续目标 6 批已完成）
 
 0. 持续目标 `goal-2cdb3b60-e31f-4d05-b6a0-e4fdf921070b` **六批全部完成**：① 集合工具第二批 ✅（第 75 轮）；② 文件工具/临时文件/通配符 ✅（第 76 轮）；③ 日志/命令行参数/单元测试 ✅（第 77 轮）；④ 压缩包/压缩/数据库 ✅（第 78 轮）；⑤ 线程/网络套接字/子进程 ✅（第 79 轮）；⑥ 修语义偏差（`with` 里 return 不调 `__退出__`、浮点打印不带 `.0`、`打印(字节串)` 显示 `b'...'`）✅（第 80 轮）。**第 81 轮**另完成：引号风格方案 A（定界符选择规则与 CPython 相同、首选双引号）、argparse 多余参数改列表、`78_引号风格` 用例、**仓库目录/源码目录/测试目录全部中文化**（`D:\8\源语言`、`源码/`、`源码/后端/`、`源码/语法/`、`测试/`）。**第 82 轮**按用户「用这些进行替代」落地三条替代路径：`.yc` 字节码缓存、精简调试器、`类型注解` 存根。**第 83 轮**把「在 Windows Terminal 里打开」集成进程序：双击（父进程 explorer.exe）且不在 WT 里时自动用 `wt.exe` 重开自己，`--终端`/`--无终端`/`--诊断终端` 控制。

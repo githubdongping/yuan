@@ -1476,7 +1476,7 @@ fn dict_fromkeys(vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, Runt
 // 集合方法
 // ———————————————————————————————————————————————————————————
 
-fn a_set(args: &[Value], i: usize, en: &str) -> Result<Rc<std::cell::RefCell<Vec<Value>>>, RuntimeError> {
+fn a_set(args: &[Value], i: usize, en: &str) -> Result<Rc<std::cell::RefCell<crate::value::PySet>>, RuntimeError> {
     match arg(args, i, en)? {
         Value::Set(s) => Ok(s.clone()),
         other => Err(typo(
@@ -1493,40 +1493,34 @@ fn set_contains(list: &[Value], v: &Value) -> bool {
 fn set_add(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let s = a_set(&args, 0, "add")?;
     let v = arg(&args, 1, "add")?.clone();
-    let mut b = s.borrow_mut();
-    if !set_contains(&b, &v) {
-        b.push(v);
-    }
+    s.borrow_mut().insert(v);
     Ok(Value::None)
 }
 fn set_remove(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let s = a_set(&args, 0, "remove")?;
     let v = arg(&args, 1, "remove")?;
-    let mut b = s.borrow_mut();
-    match b.iter().position(|x| x == v) {
-        Some(i) => {
-            b.remove(i);
-            Ok(Value::None)
-        }
+    let r = s.borrow_mut().remove(v);
+    match r {
+        Some(_) => Ok(Value::None),
         None => Err(RuntimeError::new("KeyError", "移除：元素不在集合中")),
     }
 }
 fn set_discard(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let s = a_set(&args, 0, "discard")?;
     let v = arg(&args, 1, "discard")?;
-    let mut b = s.borrow_mut();
-    if let Some(i) = b.iter().position(|x| x == v) {
-        b.remove(i);
-    }
+    s.borrow_mut().discard(v);
     Ok(Value::None)
 }
 fn set_pop(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let s = a_set(&args, 0, "pop")?;
-    let mut b = s.borrow_mut();
-    if b.is_empty() {
-        return Err(RuntimeError::new("KeyError", "从空集合弹出"));
+    let first = s.borrow().entries.first().cloned();
+    match first {
+        Some(v) => {
+            s.borrow_mut().remove(&v);
+            Ok(v)
+        }
+        None => Err(RuntimeError::new("KeyError", "从空集合弹出")),
     }
-    Ok(b.remove(0))
 }
 fn set_clear(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let s = a_set(&args, 0, "clear")?;
@@ -1538,26 +1532,20 @@ fn set_update(vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, Runtime
     let items = vm.iterate_to_vec(arg(&args, 1, "update")?)?;
     let mut b = s.borrow_mut();
     for v in items {
-        if !set_contains(&b, &v) {
-            b.push(v);
-        }
+        b.insert(v);
     }
     Ok(Value::None)
 }
 fn set_intersection_update(vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let s = a_set(&args, 0, "intersection_update")?;
     let other = vm.iterate_to_vec(arg(&args, 1, "intersection_update")?)?;
-    let b = s.borrow().clone();
-    let out: Vec<Value> = b.into_iter().filter(|x| set_contains(&other, x)).collect();
-    *s.borrow_mut() = out;
+    s.borrow_mut().retain(|x| set_contains(&other, x));
     Ok(Value::None)
 }
 fn set_difference_update(vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let s = a_set(&args, 0, "difference_update")?;
     let other = vm.iterate_to_vec(arg(&args, 1, "difference_update")?)?;
-    let b = s.borrow().clone();
-    let out: Vec<Value> = b.into_iter().filter(|x| !set_contains(&other, x)).collect();
-    *s.borrow_mut() = out;
+    s.borrow_mut().retain(|x| !set_contains(&other, x));
     Ok(Value::None)
 }
 fn set_symmetric_difference_update(
@@ -1566,9 +1554,8 @@ fn set_symmetric_difference_update(
 ) -> Result<Value, RuntimeError> {
     let s = a_set(&args, 0, "symmetric_difference_update")?;
     let other = vm.iterate_to_vec(arg(&args, 1, "symmetric_difference_update")?)?;
-    let b = s.borrow().clone();
-    let out = sym_diff(&b, &other);
-    *s.borrow_mut() = out;
+    let out = sym_diff(&s.borrow().to_vec(), &other);
+    s.borrow_mut().replace(out);
     Ok(Value::None)
 }
 fn sym_diff(a: &[Value], b: &[Value]) -> Vec<Value> {
@@ -1595,43 +1582,43 @@ fn set_issuperset(vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, Run
     let s = a_set(&args, 0, "issuperset")?;
     let other = vm.iterate_to_vec(arg(&args, 1, "issuperset")?)?;
     let b = s.borrow();
-    Ok(Value::Bool(other.iter().all(|x| set_contains(&b, x))))
+    Ok(Value::Bool(other.iter().all(|x| b.contains(x))))
 }
 fn set_union(vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let s = a_set(&args, 0, "union")?;
     let other = vm.iterate_to_vec(arg(&args, 1, "union")?)?;
-    let mut out = s.borrow().clone();
+    let mut out = s.borrow().to_vec();
     for v in other {
         if !set_contains(&out, &v) {
             out.push(v);
         }
     }
-    Ok(Value::Set(Rc::new(std::cell::RefCell::new(out))))
+    Ok(Value::new_set(out))
 }
 fn set_intersection(vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let s = a_set(&args, 0, "intersection")?;
     let other = vm.iterate_to_vec(arg(&args, 1, "intersection")?)?;
     let b = s.borrow();
     let out: Vec<Value> = b.iter().filter(|x| set_contains(&other, x)).cloned().collect();
-    Ok(Value::Set(Rc::new(std::cell::RefCell::new(out))))
+    Ok(Value::new_set(out))
 }
 fn set_difference(vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let s = a_set(&args, 0, "difference")?;
     let other = vm.iterate_to_vec(arg(&args, 1, "difference")?)?;
     let b = s.borrow();
     let out: Vec<Value> = b.iter().filter(|x| !set_contains(&other, x)).cloned().collect();
-    Ok(Value::Set(Rc::new(std::cell::RefCell::new(out))))
+    Ok(Value::new_set(out))
 }
 fn set_symmetric_difference(vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let s = a_set(&args, 0, "symmetric_difference")?;
     let other = vm.iterate_to_vec(arg(&args, 1, "symmetric_difference")?)?;
-    let out = sym_diff(&s.borrow(), &other);
-    Ok(Value::Set(Rc::new(std::cell::RefCell::new(out))))
+    let out = sym_diff(&s.borrow().to_vec(), &other);
+    Ok(Value::new_set(out))
 }
 fn set_copy(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let s = a_set(&args, 0, "copy")?;
-    let b = s.borrow().clone();
-    Ok(Value::Set(Rc::new(std::cell::RefCell::new(b))))
+    let b = s.borrow().to_vec();
+    Ok(Value::new_set(b))
 }
 
 // ———————————————————————————————————————————————————————————
@@ -2946,7 +2933,7 @@ fn parse_mv_format(fmt: &str) -> Result<(Rc<str>, usize), RuntimeError> {
 
 fn memoryview_tobytes(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let m = mv_obj(&args[0])?;
-    let bytes = m.buf.borrow()[m.off..m.off + m.nbytes].to_vec();
+    let bytes = m.tobytes();
     Ok(Value::Bytes(Rc::new(bytes)))
 }
 
@@ -2965,14 +2952,7 @@ fn mv_nest(items: &[Value], dims: &[usize], pos: &mut usize) -> Value {
 
 fn memoryview_tolist(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let m = mv_obj(&args[0])?;
-    let items: Vec<Value> = (0..m.elem_count())
-        .map(|i| m.decode_elem(i).unwrap_or(Value::None))
-        .collect();
-    if m.shape.is_empty() {
-        return Ok(Value::List(Rc::new(std::cell::RefCell::new(items))));
-    }
-    let mut pos = 0usize;
-    Ok(mv_nest(&items, &m.shape, &mut pos))
+    Ok(m.tolist())
 }
 
 /// `内存视图.转换(格式, 形状?)`：返回**新的内存视图**（带 format/itemsize/shape）。
@@ -3037,14 +3017,13 @@ fn memoryview_cast(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, R
             "“转换”的形状与字节长度不匹配",
         ));
     }
-    Ok(Value::MemoryView(Rc::new(crate::value::MemoryViewObj {
-        buf: m.buf.clone(),
-        off: m.off,
-        nbytes: m.nbytes,
+    Ok(Value::MemoryView(Rc::new(crate::value::MemoryViewObj::contiguous(
+        m.buf.clone(),
+        m.off,
         format,
         itemsize,
         shape,
-    })))
+    ))))
 }
 
 fn memoryview_format(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {

@@ -30,14 +30,17 @@ pub type NativeFn = fn(&mut crate::vm::Vm, Vec<Value>) -> Result<Value, RuntimeE
 pub struct MemoryViewObj {
     pub buf: Rc<RefCell<Vec<u8>>>,
     pub off: usize,
+    /// 元素总数 × itemsize（形状各维乘积 × 元素大小）。
     pub nbytes: usize,
     pub format: Rc<str>,
     pub itemsize: usize,
     pub shape: Vec<usize>,
+    /// 每一维前进一个元素跨过的字节数（可为负）。
+    pub strides: Vec<isize>,
 }
 
 impl MemoryViewObj {
-    /// 字节视图（格式 `B`、一维）。
+    /// 字节视图（格式 `B`、一维、连续）。
     pub fn new(buf: Rc<RefCell<Vec<u8>>>, off: usize, nbytes: usize) -> Self {
         MemoryViewObj {
             buf,
@@ -45,7 +48,36 @@ impl MemoryViewObj {
             nbytes,
             format: Rc::from("B"),
             itemsize: 1,
-            shape: Vec::new(),
+            shape: vec![nbytes],
+            strides: vec![1],
+        }
+    }
+
+    /// 按 C 顺序排布的连续视图（`转换` 用）。
+    pub fn contiguous(
+        buf: Rc<RefCell<Vec<u8>>>,
+        off: usize,
+        format: Rc<str>,
+        itemsize: usize,
+        shape: Vec<usize>,
+    ) -> Self {
+        let total: usize = shape.iter().product();
+        let nbytes = total * itemsize;
+        let mut strides = vec![0isize; shape.len().max(1)];
+        let mut acc = itemsize as isize;
+        for i in (0..shape.len()).rev() {
+            strides[i] = acc;
+            acc *= shape[i] as isize;
+        }
+        let shape = if shape.is_empty() { vec![total] } else { shape };
+        MemoryViewObj {
+            buf,
+            off,
+            nbytes,
+            format,
+            itemsize,
+            shape,
+            strides,
         }
     }
 
@@ -59,30 +91,40 @@ impl MemoryViewObj {
 
     /// 第一维长度（`len(memoryview)`）。
     pub fn len(&self) -> usize {
-        if self.shape.is_empty() {
-            self.nbytes / self.itemsize.max(1)
-        } else {
-            self.shape[0]
-        }
+        self.shape.first().copied().unwrap_or(0)
     }
 
     /// 元素总数（形状各维乘积）。
     pub fn elem_count(&self) -> usize {
-        if self.shape.is_empty() {
-            self.nbytes / self.itemsize.max(1)
-        } else {
-            self.shape.iter().product()
-        }
+        let n: usize = self.shape.iter().product();
+        n.max(self.len())
     }
 
-    /// 解码第 `i` 个元素（不看形状，供 `转列表`/迭代使用）。
-    pub fn decode_elem(&self, i: usize) -> Option<Value> {
-        if i >= self.elem_count() {
+    /// 第 `i` 个元素的**物理字节偏移**（第一维上按 stride 前进）。
+    fn byte_of(&self, i: usize) -> usize {
+        let stride = self.strides.first().copied().unwrap_or(1);
+        (self.off as isize + i as isize * stride).max(0) as usize
+    }
+
+    /// 解出第 `i` 个元素。
+    pub fn decode(&self, i: usize) -> Option<Value> {
+        if i >= self.len() {
             return None;
         }
-        let start = self.off + i * self.itemsize;
+        self.decode_at(self.byte_of(i))
+    }
+
+    /// 解出第一个维度（不看形状，供 `转列表`/迭代使用）。
+    pub fn decode_elem(&self, i: usize) -> Option<Value> {
+        if i >= self.len() {
+            return None;
+        }
+        self.decode_at(self.byte_of(i))
+    }
+
+    fn decode_at(&self, start: usize) -> Option<Value> {
         let end = start + self.itemsize;
-        if end > self.off + self.nbytes {
+        if end > self.buf.borrow().len() {
             return None;
         }
         let buf = self.buf.borrow();
@@ -135,100 +177,227 @@ impl MemoryViewObj {
         })
     }
 
-    /// 解码第 `i` 个元素（仅一维下标可用）。
-    pub fn decode(&self, i: usize) -> Option<Value> {
-        if self.shape.len() > 1 {
-            return None;
-        }
-        self.decode_elem(i)
-    }
-
-    /// 把第 `i` 个元素写回底层缓冲（仅一维）；值不合适时返回 false。
+    /// 把 `v` 写进第 `i` 个元素。
     pub fn encode(&self, i: usize, v: &Value) -> bool {
-        if self.shape.len() > 1 || i >= self.elem_count() {
+        if i >= self.len() {
             return false;
         }
-        let start = self.off + i * self.itemsize;
+        self.encode_at(self.byte_of(i), v)
+    }
+
+    fn encode_at(&self, start: usize, v: &Value) -> bool {
         let end = start + self.itemsize;
-        if end > self.off + self.nbytes {
+        if end > self.buf.borrow().len() {
             return false;
         }
         let le = self.little_endian();
-        let num = match v {
-            Value::Int(n) => Some(*n as f64),
-            Value::Bool(b) => Some(if *b { 1.0 } else { 0.0 }),
-            Value::Float(f) => Some(*f),
-            _ => None,
+        let n = match v.as_int() {
+            Some(n) => n,
+            None => match v {
+                Value::Float(f) => {
+                    let mut buf = self.buf.borrow_mut();
+                    if self.fmt_char() == 'f' && self.itemsize == 4 {
+                        let b = (*f as f32).to_le_bytes();
+                        if le { buf[start..end].copy_from_slice(&b[..4]); } else { buf[start..end].copy_from_slice(&(*f as f32).to_be_bytes()[..4]); }
+                    } else if self.fmt_char() == 'd' && self.itemsize == 8 {
+                        if le { buf[start..end].copy_from_slice(&f.to_le_bytes()); } else { buf[start..end].copy_from_slice(&f.to_be_bytes()); }
+                    } else {
+                        return false;
+                    }
+                    return true;
+                }
+                _ => return false,
+            },
         };
         let mut buf = self.buf.borrow_mut();
         match (self.fmt_char(), self.itemsize) {
-            ('b', 1) | ('B', 1) | ('c', 1) => {
-                if let Some(n) = v.as_int() {
-                    buf[start] = n as u8;
-                    true
-                } else {
-                    false
-                }
-            }
-            ('h' | 'H', 2) => {
-                if let Some(n) = v.as_int() {
-                    let bytes = if le {
-                        (n as i16).to_le_bytes()
-                    } else {
-                        (n as i16).to_be_bytes()
-                    };
-                    buf[start..start + 2].copy_from_slice(&bytes);
-                    true
-                } else {
-                    false
-                }
-            }
-            ('i' | 'I' | 'l' | 'L', 4) => {
-                if let Some(n) = v.as_int() {
-                    let bytes = if le {
-                        (n as i32).to_le_bytes()
-                    } else {
-                        (n as i32).to_be_bytes()
-                    };
-                    buf[start..start + 4].copy_from_slice(&bytes);
-                    true
-                } else {
-                    false
-                }
-            }
-            ('q' | 'Q', 8) => {
-                if let Some(n) = v.as_int() {
-                    let bytes = if le { n.to_le_bytes() } else { n.to_be_bytes() };
-                    buf[start..start + 8].copy_from_slice(&bytes);
-                    true
-                } else {
-                    false
-                }
-            }
-            ('f', 4) => {
-                if let Some(n) = num {
-                    let bytes = if le {
-                        (n as f32).to_le_bytes()
-                    } else {
-                        (n as f32).to_be_bytes()
-                    };
-                    buf[start..start + 4].copy_from_slice(&bytes);
-                    true
-                } else {
-                    false
-                }
-            }
-            ('d', 8) => {
-                if let Some(n) = num {
-                    let bytes = if le { n.to_le_bytes() } else { n.to_be_bytes() };
-                    buf[start..start + 8].copy_from_slice(&bytes);
-                    true
-                } else {
-                    false
-                }
-            }
-            _ => false,
+            ('b', 1) | ('B', 1) | ('c', 1) => buf[start] = n as u8,
+            ('h', 2) => { let b = (n as i16).to_le_bytes(); if le { buf[start..end].copy_from_slice(&b); } else { buf[start..end].copy_from_slice(&(n as i16).to_be_bytes()); } }
+            ('H', 2) => { if le { buf[start..end].copy_from_slice(&(n as u16).to_le_bytes()); } else { buf[start..end].copy_from_slice(&(n as u16).to_be_bytes()); } }
+            ('i' | 'l', 4) => { if le { buf[start..end].copy_from_slice(&(n as i32).to_le_bytes()); } else { buf[start..end].copy_from_slice(&(n as i32).to_be_bytes()); } }
+            ('I' | 'L', 4) => { if le { buf[start..end].copy_from_slice(&(n as u32).to_le_bytes()); } else { buf[start..end].copy_from_slice(&(n as u32).to_be_bytes()); } }
+            ('q', 8) => { if le { buf[start..end].copy_from_slice(&n.to_le_bytes()); } else { buf[start..end].copy_from_slice(&n.to_be_bytes()); } }
+            ('Q', 8) => { if le { buf[start..end].copy_from_slice(&(n as u64).to_le_bytes()); } else { buf[start..end].copy_from_slice(&(n as u64).to_be_bytes()); } }
+            _ => return false,
         }
+        true
+    }
+
+    /// 取第 `i` 个一维子视图（多维下标用）。
+    pub fn child(&self, i: usize) -> MemoryViewObj {
+        let stride = self.strides.first().copied().unwrap_or(1);
+        let off = (self.off as isize + i as isize * stride).max(0) as usize;
+        let shape = if self.shape.len() > 1 { self.shape[1..].to_vec() } else { vec![1] };
+        let strides = if self.strides.len() > 1 { self.strides[1..].to_vec() } else { vec![self.itemsize as isize] };
+        let nbytes = shape.iter().product::<usize>() * self.itemsize;
+        MemoryViewObj {
+            buf: self.buf.clone(),
+            off,
+            nbytes,
+            format: self.format.clone(),
+            itemsize: self.itemsize,
+            shape,
+            strides,
+        }
+    }
+
+    /// 对第一维做切片（`step` 可为负），产生带 stride 的新视图。
+    pub fn slice_first(&self, start: usize, stop: isize, step: isize) -> MemoryViewObj {
+        let stride0 = self.strides.first().copied().unwrap_or(1);
+        let off = (self.off as isize + start as isize * stride0).max(0) as usize;
+        let mut shape = self.shape.clone();
+        if shape.is_empty() {
+            shape.push(0);
+        }
+        let mut count = 0usize;
+        if step > 0 {
+            let mut i = start as isize;
+            while i < stop {
+                count += 1;
+                i += step;
+            }
+        } else if step < 0 {
+            let mut i = start as isize;
+            while i > stop {
+                count += 1;
+                i += step;
+            }
+        }
+        shape[0] = count;
+        let mut strides = self.strides.clone();
+        if strides.is_empty() {
+            strides.push(self.itemsize as isize);
+        }
+        strides[0] *= step;
+        let nbytes = shape.iter().product::<usize>() * self.itemsize;
+        MemoryViewObj {
+            buf: self.buf.clone(),
+            off,
+            nbytes,
+            format: self.format.clone(),
+            itemsize: self.itemsize,
+            shape,
+            strides,
+        }
+    }
+
+    /// 转成嵌套列表（与 `tolist()` 一致）。
+    pub fn tolist(&self) -> Value {
+        if self.shape.len() <= 1 {
+            let mut items = Vec::with_capacity(self.len());
+            for i in 0..self.len() {
+                if let Some(v) = self.decode(i) {
+                    items.push(v);
+                }
+            }
+            return Value::List(Rc::new(RefCell::new(items)));
+        }
+        let mut items = Vec::with_capacity(self.shape[0]);
+        for i in 0..self.shape[0] {
+            items.push(self.child(i).tolist());
+        }
+        Value::List(Rc::new(RefCell::new(items)))
+    }
+
+    /// 按元素顺序收集原始字节（非连续视图会逐元素收集）。
+    pub fn tobytes(&self) -> Vec<u8> {
+        let mut out = Vec::with_capacity(self.nbytes);
+        if self.shape.len() <= 1 {
+            let buf = self.buf.borrow();
+            for i in 0..self.len() {
+                let s = self.byte_of(i);
+                out.extend_from_slice(&buf[s..s + self.itemsize]);
+            }
+        } else {
+            for i in 0..self.shape[0] {
+                out.extend(self.child(i).tobytes());
+            }
+        }
+        out
+    }
+}
+
+
+#[derive(Default)]
+/// 集合的存储：保序的条目表 + 哈希索引（成员判断 O(1)）。
+/// 集合的存储：保序的条目表 + 哈希索引（成员判断 O(1)）。
+pub struct PySet {
+    pub entries: Vec<Value>,
+    pub index: std::collections::HashSet<Value>,
+}
+
+impl PySet {
+    pub fn new() -> Self {
+        Self::default()
+    }
+    pub fn from_vec(items: Vec<Value>) -> Self {
+        let mut s = Self::new();
+        for v in items {
+            s.insert(v);
+        }
+        s
+    }
+    pub fn insert(&mut self, v: Value) -> bool {
+        if self.index.insert(v.clone()) {
+            self.entries.push(v);
+            true
+        } else {
+            false
+        }
+    }
+    pub fn remove(&mut self, v: &Value) -> Option<Value> {
+        if self.index.remove(v) {
+            if let Some(i) = self.entries.iter().position(|x| x == v) {
+                return Some(self.entries.remove(i));
+            }
+        }
+        None
+    }
+    pub fn discard(&mut self, v: &Value) -> bool {
+        self.remove(v).is_some()
+    }
+    pub fn contains(&self, v: &Value) -> bool {
+        self.index.contains(v)
+    }
+    pub fn len(&self) -> usize {
+        self.entries.len()
+    }
+    pub fn is_empty(&self) -> bool {
+        self.entries.is_empty()
+    }
+    pub fn iter(&self) -> std::slice::Iter<'_, Value> {
+        self.entries.iter()
+    }
+    pub fn to_vec(&self) -> Vec<Value> {
+        self.entries.clone()
+    }
+    pub fn clear(&mut self) {
+        self.entries.clear();
+        self.index.clear();
+    }
+    pub fn pop(&mut self) -> Option<Value> {
+        let v = self.entries.pop()?;
+        self.index.remove(&v);
+        Some(v)
+    }
+    pub fn replace(&mut self, items: Vec<Value>) {
+        self.clear();
+        for v in items {
+            self.insert(v);
+        }
+    }
+    pub fn retain<F: FnMut(&Value) -> bool>(&mut self, mut f: F) {
+        let mut new = Vec::with_capacity(self.entries.len());
+        for v in self.entries.drain(..) {
+            if f(&v) {
+                new.push(v);
+            }
+        }
+        self.index.clear();
+        for v in &new {
+            self.index.insert(v.clone());
+        }
+        self.entries = new;
     }
 }
 
@@ -275,7 +444,7 @@ pub enum Value {
     /// 字典视图（`d.键视图()` / `值视图` / `项视图`；第二项 0 键 1 值 2 项）。
     DictView(Rc<RefCell<PyDict>>, u8),
     /// 集合（可变，保持插入顺序）。
-    Set(Rc<RefCell<Vec<Value>>>),
+    Set(Rc<RefCell<PySet>>),
     /// 冻结集合（不可变集合 `frozenset`）。
     FrozenSet(Rc<Vec<Value>>),
     /// 用户定义类的实例。
@@ -505,7 +674,7 @@ impl Value {
 
     /// 新建集合（会登记进垃圾回收器）。
     pub fn new_set(items: Vec<Value>) -> Value {
-        let rc = Rc::new(RefCell::new(items));
+        let rc = Rc::new(RefCell::new(PySet::from_vec(items)));
         crate::gc::register_set(&rc);
         Value::Set(rc)
     }
@@ -1013,7 +1182,7 @@ impl std::fmt::Debug for Value {
             Value::DictView(d, k) => {
                 write!(fmt, "字典视图({}, {} 项)", k, d.borrow().len())
             }
-            Value::Set(s) => write!(fmt, "集合({:?})", s.borrow()),
+            Value::Set(s) => write!(fmt, "集合({:?})", s.borrow().entries),
             Value::FrozenSet(s) => write!(fmt, "冻结集合({:?})", s),
             Value::Instance(i) => {
                 write!(fmt, "实例<{}>", i.borrow().class.name.borrow())

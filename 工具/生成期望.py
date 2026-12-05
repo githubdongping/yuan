@@ -1776,6 +1776,18 @@ print(id(丙()) == id(丙()))
 print(id(甲) == id("甲"))
 """
 
+CASES['96_内存视图步长'] = r"""
+mv = memoryview(bytearray(b"abcdefgh"))
+单步 = mv[::2]
+print(单步.tolist())
+print(mv[::-1].tolist())
+print(单步.format, 单步.itemsize, 单步.nbytes, len(单步))
+矩阵 = bytearray([1, 2, 3, 4, 5, 6])
+二维 = memoryview(矩阵).cast("B", (2, 3))
+print(len(二维.shape), 二维.shape[0], 二维.shape[1], 二维.nbytes)
+print(二维.tolist())
+"""
+
 for name, code in CASES.items():
     src = os.path.join(tmp, name + '.py')
     io.open(src, 'w', encoding='utf-8', newline='').write(code)

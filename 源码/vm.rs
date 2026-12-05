@@ -2061,10 +2061,7 @@ impl Vm {
                 let v = pop!();
                 let f = frame!();
                 if let Some(Value::Set(s)) = f.locals.get(slot) {
-                    let mut b = s.borrow_mut();
-                    if !b.contains(&v) {
-                        b.push(v);
-                    }
+                    s.borrow_mut().insert(v);
                 }
             }
             Op::DictSetItem(slot) => {
@@ -2905,17 +2902,7 @@ impl Vm {
                                     format!("内存视图索引越界：{}", i),
                                 ));
                             }
-                            let stride: usize = m.shape[1..].iter().product::<usize>() * m.itemsize;
-                            return Ok(Value::MemoryView(Rc::new(
-                                crate::value::MemoryViewObj {
-                                    buf: m.buf.clone(),
-                                    off: m.off + (i as usize) * stride,
-                                    nbytes: stride,
-                                    format: m.format.clone(),
-                                    itemsize: m.itemsize,
-                                    shape: m.shape[1..].to_vec(),
-                                },
-                            )));
+                            return Ok(Value::MemoryView(Rc::new(m.child(i as usize))));
                         }
                         let n = m.len() as i64;
                         let i = if *i < 0 { i + n } else { *i };
@@ -2934,37 +2921,31 @@ impl Vm {
                         }
                     }
                     Value::Slice { .. } => {
-                        if m.shape.len() > 1 {
+                        if m.shape.len() > 1 && m.strides.first().copied() != Some(m.itemsize as isize) {
                             return Err(self.runtime_error(
                                 "TypeError",
-                                "多维内存视图暂不支持切片",
+                                "多维内存视图切片暂只支持步长 1",
                             ));
                         }
                         let n = m.len() as i64;
                         let (start, stop, st) = self.slice_bounds(m.len(), idx)?;
-                        if st != 1 {
-                            return Err(self.runtime_error(
-                                "TypeError",
-                                "内存视图切片暂只支持步长 1",
-                            ));
-                        }
-                        let s = start.max(0).min(n);
-                        let e = stop.max(s).min(n);
-                        let shape = if m.shape.is_empty() {
-                            Vec::new()
+                        let s = start.max(0).min(n) as usize;
+                        let e = stop.max(s as i64).min(n) as usize;
+                        if st > 0 {
+                            Ok(Value::MemoryView(Rc::new(m.slice_first(
+                                s,
+                                e as isize,
+                                st as isize,
+                            ))))
                         } else {
-                            vec![(e - s) as usize]
-                        };
-                        Ok(Value::MemoryView(Rc::new(
-                            crate::value::MemoryViewObj {
-                                buf: m.buf.clone(),
-                                off: m.off + (s as usize) * m.itemsize,
-                                nbytes: ((e - s) as usize) * m.itemsize,
-                                format: m.format.clone(),
-                                itemsize: m.itemsize,
-                                shape,
-                            },
-                        )))
+                            let s2 = (start.max(0).min(n) as usize).min(n.saturating_sub(1) as usize);
+                            let e2: isize = if stop < 0 { -1 } else { stop.min(n) as isize };
+                            Ok(Value::MemoryView(Rc::new(m.slice_first(
+                                s2,
+                                e2,
+                                st as isize,
+                            ))))
+                        }
                     }
                     other => Err(self.runtime_error(
                         "TypeError",
@@ -3307,7 +3288,7 @@ impl Vm {
             }))),
             Value::Set(s) => Value::Iterator(Rc::new(RefCell::new(PyIterator {
                 source: IteratorSource::Seq {
-                    items: s.borrow().clone(),
+                    items: s.borrow().to_vec(),
                     index: 0,
                 },
             }))),
@@ -3342,19 +3323,8 @@ impl Vm {
             Value::MemoryView(m) => Value::Iterator(Rc::new(RefCell::new(PyIterator {
                 source: IteratorSource::Seq {
                     items: if m.shape.len() > 1 {
-                        let stride: usize =
-                            m.shape[1..].iter().product::<usize>() * m.itemsize;
                         (0..m.len())
-                            .map(|i| {
-                                Value::MemoryView(Rc::new(crate::value::MemoryViewObj {
-                                    buf: m.buf.clone(),
-                                    off: m.off + i * stride,
-                                    nbytes: stride,
-                                    format: m.format.clone(),
-                                    itemsize: m.itemsize,
-                                    shape: m.shape[1..].to_vec(),
-                                }))
-                            })
+                            .map(|i| Value::MemoryView(Rc::new(m.child(i))))
                             .collect()
                     } else {
                         (0..m.elem_count())
@@ -3769,7 +3739,7 @@ impl Vm {
         match v {
             Value::List(l) => Ok(l.borrow().clone()),
             Value::Tuple(t) => Ok(t.as_ref().clone()),
-            Value::Set(s) => Ok(s.borrow().clone()),
+            Value::Set(s) => Ok(s.borrow().to_vec()),
             Value::FrozenSet(s) => Ok(s.as_ref().clone()),
             Value::Dict(d) => Ok(d.borrow().keys()),
             Value::Str(s) => Ok(s.chars().map(|c| Value::Str(Rc::from(c.to_string().as_str()))).collect()),
@@ -4016,7 +3986,7 @@ impl Vm {
                     }
                     _ => unreachable!(),
                 }
-                return Ok(Value::Set(Rc::new(RefCell::new(out))));
+                return Ok(Value::new_set(out));
             }
         }
         if matches!(a, Value::Decimal(_, _)) || matches!(b, Value::Decimal(_, _)) {
@@ -6077,7 +6047,7 @@ impl Vm {
                 Ok(format!("{{{}}}", parts.join(", ")))
             }
             Value::Set(s) => {
-                let items = s.borrow().clone();
+                let items = s.borrow().to_vec();
                 let mut parts = Vec::new();
                 for it in items {
                     parts.push(self.repr_of(&it)?);
@@ -6960,7 +6930,7 @@ fn as_decimal(v: &Value) -> Option<(i128, u32)> {
 /// 把「集合类」值取成元素列表：集合、冻结集合、字典视图。
 fn set_like_items(v: &Value) -> Option<Vec<Value>> {
     match v {
-        Value::Set(s) => Some(s.borrow().clone()),
+        Value::Set(s) => Some(s.borrow().to_vec()),
         Value::FrozenSet(s) => Some(s.as_ref().clone()),
         Value::DictView(d, k) => Some(crate::value::dict_view_items(d, *k)),
         _ => None,

@@ -2457,7 +2457,7 @@ fn cp_deep(v: &Value) -> Result<Value, RuntimeError> {
         Value::Set(items) => {
             let mut out = Vec::new();
             for it in items.borrow().iter() { out.push(cp_deep(it)?); }
-            Ok(Value::Set(std::rc::Rc::new(std::cell::RefCell::new(out))))
+            Ok(Value::new_set(out))
         }
         Value::ByteArray(b) => Ok(Value::ByteArray(std::rc::Rc::new(std::cell::RefCell::new(b.borrow().clone())))),
         other => Ok(other.clone()),
@@ -2468,7 +2468,7 @@ fn cp_shallow(v: &Value) -> Result<Value, RuntimeError> {
     match v {
         Value::List(items) => Ok(Value::List(std::rc::Rc::new(std::cell::RefCell::new(items.borrow().clone())))),
         Value::Dict(d) => { let mut nd = crate::value::PyDict::new(); for (k, v) in d.borrow().items() { nd.insert(k, v); } Ok(Value::Dict(std::rc::Rc::new(std::cell::RefCell::new(nd)))) }
-        Value::Set(items) => Ok(Value::Set(std::rc::Rc::new(std::cell::RefCell::new(items.borrow().clone())))),
+        Value::Set(items) => Ok(Value::new_set(items.borrow().to_vec())),
         Value::ByteArray(b) => Ok(Value::ByteArray(std::rc::Rc::new(std::cell::RefCell::new(b.borrow().clone())))),
         other => Ok(other.clone()),
     }
