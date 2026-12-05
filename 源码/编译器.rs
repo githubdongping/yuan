@@ -290,7 +290,7 @@ impl 编译器对象 {
 
     fn intern_const(&mut self, v: 值) -> usize {
         let u = self.unit_mut();
-        if let Some(i) = u.consts.iter().position(|c| const_same(c, &v)) {
+        if let Some(i) = u.consts.iter().position(|c| 常量相等(c, &v)) {
             return i;
         }
         u.consts.push(v);
@@ -316,7 +316,7 @@ impl 编译器对象 {
     // —— 指令发射 ——
 
     fn emit(&mut self, op: 操作, pos: 位置) {
-        let (pops, pushes) = stack_effect(&op);
+        let (pops, pushes) = 栈效应(&op);
         let u = self.unit_mut();
         u.depth -= pops;
         u.depth += pushes;
@@ -591,7 +591,7 @@ impl 编译器对象 {
                     other => {
                         return Err(self.err_at(
                             pos,
-                            format!("不支持对{}做增强赋值", expr_kind(other)),
+                            format!("不支持对{}做增强赋值", 表达式种类(other)),
                         ))
                     }
                 }
@@ -640,7 +640,7 @@ impl 编译器对象 {
                             self.emit(操作::DelItem, pos);
                         }
                         other => {
-                            return Err(self.err_at(pos, format!("不能删除{}", expr_kind(other))))
+                            return Err(self.err_at(pos, format!("不能删除{}", 表达式种类(other))))
                         }
                     }
                 }
@@ -2364,7 +2364,7 @@ impl 编译器对象 {
 }
 
 /// 表达式种类（用于报错信息）。
-fn expr_kind(e: &Expr) -> &'static str {
+fn 表达式种类(e: &Expr) -> &'static str {
     match e {
         Expr::Name(_) => "名字",
         Expr::Attribute { .. } => "属性",
@@ -2380,7 +2380,7 @@ fn expr_kind(e: &Expr) -> &'static str {
 ///
 /// 不能直接用 `值: PartialEq` —— 它实现了数值塔，`真 == 1` 与 `1.0 == 1` 都成立，
 /// 会让 `真` 复用 `1` 的常量槽，打印出 `1` 而不是 `真`。
-fn const_same(a: &值, b: &值) -> bool {
+fn 常量相等(a: &值, b: &值) -> bool {
     if std::mem::discriminant(a) != std::mem::discriminant(b) {
         return false;
     }
@@ -2388,7 +2388,7 @@ fn const_same(a: &值, b: &值) -> bool {
 }
 
 /// 每条指令对栈的影响：(弹出数, 压入数)。
-pub fn stack_effect(op: &操作) -> (i32, i32) {
+pub fn 栈效应(op: &操作) -> (i32, i32) {
     match op {
         操作::LoadConst(_)
         | 操作::LoadName(_)

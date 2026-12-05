@@ -142,7 +142,7 @@ impl 帧 {
 }
 
 /// 把一个名字按执行顺序记进类体的 `class_entries`（同名覆盖，保留首次出现的位置）。
-fn record_class_entry(entries: &mut Vec<(String, 值)>, name: &str, value: 值) {
+fn 记录类入口(entries: &mut Vec<(String, 值)>, name: &str, value: 值) {
     if let Some(slot) = entries.iter_mut().find(|(n, _)| n == name) {
         slot.1 = value;
     } else {
@@ -1088,7 +1088,7 @@ impl 虚拟机 {
                     Some(ns) => {
                         self.ns_set(&ns, &name, &v)?;
                         let f = frame!();
-                        record_class_entry(&mut f.class_entries, &name, v);
+                        记录类入口(&mut f.class_entries, &name, v);
                     }
                     None => {
                         globals.borrow_mut().insert(name, v);
@@ -2229,15 +2229,15 @@ impl 虚拟机 {
             roots.push(v.clone());
         }
         for f in self.frames.iter() {
-            push_frame_roots(f, &mut roots);
+            压帧根(f, &mut roots);
         }
         if let Some(f) = self.finished.as_ref() {
-            push_frame_roots(f, &mut roots);
+            压帧根(f, &mut roots);
         }
         for g in self.gen_stack.iter() {
             let b = g.borrow();
             if let Some(f) = b.frame.as_ref() {
-                push_frame_roots(f, &mut roots);
+                压帧根(f, &mut roots);
             }
             if let Some(rv) = b.return_value.as_ref() {
                 roots.push(rv.clone());
@@ -2644,7 +2644,7 @@ impl 虚拟机 {
                     return Ok(());
                 }
                 // `__slots__`：只允许出现声明过的字段（以及 MRO 上任一类型的类属性）。
-                if let Some(allowed) = slots_of(&t) {
+                if let Some(allowed) = 取槽位表(&t) {
                     if !allowed.iter().any(|s| s == name) && t.lookup_in_mro(name).is_none() {
                         return Err(self.runtime_error(
                             "AttributeError",
@@ -4010,19 +4010,19 @@ impl 虚拟机 {
             (Add, 值::整数(x), 值::整数(y)) => {
                 return Ok(match x.checked_add(*y) {
                     Some(v) => 值::整数(v),
-                    None => 值::自动整数(to_big(&值::整数(*x)).加(&to_big(&值::整数(*y)))),
+                    None => 值::自动整数(转大整数(&值::整数(*x)).加(&转大整数(&值::整数(*y)))),
                 })
             }
             (Sub, 值::整数(x), 值::整数(y)) => {
                 return Ok(match x.checked_sub(*y) {
                     Some(v) => 值::整数(v),
-                    None => 值::自动整数(to_big(&值::整数(*x)).减(&to_big(&值::整数(*y)))),
+                    None => 值::自动整数(转大整数(&值::整数(*x)).减(&转大整数(&值::整数(*y)))),
                 })
             }
             (Mul, 值::整数(x), 值::整数(y)) => {
                 return Ok(match x.checked_mul(*y) {
                     Some(v) => 值::整数(v),
-                    None => 值::自动整数(to_big(&值::整数(*x)).乘(&to_big(&值::整数(*y)))),
+                    None => 值::自动整数(转大整数(&值::整数(*x)).乘(&转大整数(&值::整数(*y)))),
                 })
             }
             (LShift, 值::整数(x), 值::整数(y)) => {
@@ -4030,12 +4030,12 @@ impl 虚拟机 {
                     return Err(self.runtime_error("ValueError", "负数移位"));
                 }
                 if *y >= 127 {
-                    return Ok(值::自动整数(to_big(&值::整数(*x)).左移(*y as u32)));
+                    return Ok(值::自动整数(转大整数(&值::整数(*x)).左移(*y as u32)));
                 }
                 let wide = (*x as i128) << (*y as u32);
                 return Ok(match i64::try_from(wide) {
                     Ok(v) => 值::整数(v),
-                    Err(_) => 值::自动整数(to_big(&值::整数(*x)).左移(*y as u32)),
+                    Err(_) => 值::自动整数(转大整数(&值::整数(*x)).左移(*y as u32)),
                 });
             }
             (RShift, 值::整数(x), 值::整数(y)) => {
@@ -4067,8 +4067,8 @@ impl 虚拟机 {
         }
         // 集合类运算：`集合`/`冻结集合`/字典视图（与 CPython 的 Set 抽象一致）。
         if matches!(op, BitOr | BitAnd | BitXor | Sub) {
-            let sa = set_like_items(a);
-            let sb = set_like_items(b);
+            let sa = 集合类元素(a);
+            let sb = 集合类元素(b);
             if let (Some(xs), Some(ys)) = (sa, sb) {
                 let mut out: Vec<值> = Vec::new();
                 match op {
@@ -4111,7 +4111,7 @@ impl 虚拟机 {
             }
         }
         if matches!(a, 值::十进制(_, _)) || matches!(b, 值::十进制(_, _)) {
-            let (x, y) = match (as_decimal(a), as_decimal(b)) {
+            let (x, y) = match (转十进制(a), 转十进制(b)) {
                 (Some(x), Some(y)) => (x, y),
                 _ => {
                     return Err(self.runtime_error(
@@ -4133,7 +4133,7 @@ impl 虚拟机 {
         }
         if matches!(a, 值::分数(_, _)) || matches!(b, 值::分数(_, _)) {
             if matches!(a, 值::浮点(_)) || matches!(b, 值::浮点(_)) {
-                let (x, y) = (as_f64_any(a), as_f64_any(b));
+                let (x, y) = (转浮点(a), 转浮点(b));
                 if let (Some(x), Some(y)) = (x, y) {
                     if matches!(op, Add | Sub | Mul | Div | FloorDiv | Mod | Pow) {
                         return self.number_op(
@@ -4143,7 +4143,7 @@ impl 虚拟机 {
                         );
                     }
                 }
-            } else if let (Some(x), Some(y)) = (as_fraction(a), as_fraction(b)) {
+            } else if let (Some(x), Some(y)) = (转分数(a), 转分数(b)) {
                 if matches!(op, Add | Sub | Mul | Div | FloorDiv | Mod | Pow) {
                     return self.fraction_op(op, x, y);
                 }
@@ -4151,7 +4151,7 @@ impl 虚拟机 {
         }
         // 数值塔。
         if matches!(a, 值::复数(_, _)) || matches!(b, 值::复数(_, _)) {
-            if let (Some(x), Some(y)) = (as_complex(a), as_complex(b)) {
+            if let (Some(x), Some(y)) = (转复数(a), 转复数(b)) {
                 if matches!(op, Add | Sub | Mul | Div | Pow) {
                     return self.complex_op(op, x, y);
                 }
@@ -4167,7 +4167,7 @@ impl 虚拟机 {
             }
         }
         // 特殊方法分派。
-        let (cn, en) = binop_slot(op);
+        let (cn, en) = 二元槽位(op);
         let ta = self.type_of(a);
         if let Some(f) = ta.lookup_special(cn, en) {
             let r = self.call_value(&f, vec![a.clone(), b.clone()], vec![])?;
@@ -4176,7 +4176,7 @@ impl 虚拟机 {
             }
         }
         // 反向分派。
-        if let Some((rcn, ren)) = binop_reflected(op) {
+        if let Some((rcn, ren)) = 反射二元槽位(op) {
             let tb = self.type_of(b);
             if let Some(f) = tb.lookup_special(rcn, ren) {
                 let r = self.call_value(&f, vec![b.clone(), a.clone()], vec![])?;
@@ -4294,7 +4294,7 @@ impl 虚拟机 {
                 return Err(self.runtime_error("TypeError", "格式字符串的参数不足"));
             };
             let body = self.percent_item(conv, &v, prec)?;
-            out.push_str(&pad_text(body, width, left, zero, plus, space));
+            out.push_str(&填充文本(body, width, left, zero, plus, space));
         }
         if named.is_none() && used < items.len() {
             return Err(self.runtime_error("TypeError", "格式字符串还有多余参数"));
@@ -4382,7 +4382,7 @@ impl 虚拟机 {
             'g' | 'G' => match as_float(v) {
                 Some(x) => {
                     let p = prec.unwrap_or(6).max(1);
-                    Ok(format_g(x, p, conv == 'G'))
+                    Ok(格式化通用(x, p, conv == 'G'))
                 }
                 None => Err(self.runtime_error("TypeError", format!("%{} 需要数字", conv))),
             },
@@ -4448,7 +4448,7 @@ impl 虚拟机 {
                     if b == 0 {
                         return Err(self.runtime_error("ZeroDivisionError", "整数除以零"));
                     }
-                    return Ok(值::整数(py_divmod(a, b).0));
+                    return Ok(值::整数(整除取余(a, b).0));
                 }
                 if y.as_f64() == 0.0 {
                     return Err(self.runtime_error("ZeroDivisionError", "整除的除数为零"));
@@ -4461,7 +4461,7 @@ impl 虚拟机 {
                     if b == 0 {
                         return Err(self.runtime_error("ZeroDivisionError", "整数取模除以零"));
                     }
-                    return Ok(值::整数(py_divmod(a, b).1));
+                    return Ok(值::整数(整除取余(a, b).1));
                 }
                 // 浮点也一样：Python 的 `%` 结果与除数同号，不是 C 的 `fmod`。
                 let (xf, yf) = (x.as_f64(), y.as_f64());
@@ -4646,7 +4646,7 @@ impl 虚拟机 {
             Add => {
                 let 数值实参 = x.0 as i128 * y.1 as i128 + y.0 as i128 * x.1 as i128;
                 let den = x.1 as i128 * y.1 as i128;
-                match reduce_fraction(数值实参, den) {
+                match 约分(数值实参, den) {
                     Some(f) => Ok(f),
                     None => Err(overflow()),
                 }
@@ -4654,12 +4654,12 @@ impl 虚拟机 {
             Sub => {
                 let 数值实参 = x.0 as i128 * y.1 as i128 - y.0 as i128 * x.1 as i128;
                 let den = x.1 as i128 * y.1 as i128;
-                match reduce_fraction(数值实参, den) {
+                match 约分(数值实参, den) {
                     Some(f) => Ok(f),
                     None => Err(overflow()),
                 }
             }
-            Mul => match reduce_fraction(x.0 as i128 * y.0 as i128, x.1 as i128 * y.1 as i128) {
+            Mul => match 约分(x.0 as i128 * y.0 as i128, x.1 as i128 * y.1 as i128) {
                 Some(f) => Ok(f),
                 None => Err(overflow()),
             },
@@ -4667,7 +4667,7 @@ impl 虚拟机 {
                 if y.0 == 0 {
                     return Err(self.runtime_error("ZeroDivisionError", "分数除以零"));
                 }
-                match reduce_fraction(x.0 as i128 * y.1 as i128, x.1 as i128 * y.0 as i128) {
+                match 约分(x.0 as i128 * y.1 as i128, x.1 as i128 * y.0 as i128) {
                     Some(f) => Ok(f),
                     None => Err(overflow()),
                 }
@@ -4702,7 +4702,7 @@ impl 虚拟机 {
                 }
                 // x - floor(x/y) * y
                 let fnum = 数值实参 - q * den;
-                match reduce_fraction(fnum, x.1 as i128 * y.0 as i128) {
+                match 约分(fnum, x.1 as i128 * y.0 as i128) {
                     Some(f) => Ok(f),
                     None => Err(overflow()),
                 }
@@ -4742,7 +4742,7 @@ impl 虚拟机 {
                         return Err(overflow());
                     }
                 }
-                match reduce_fraction(acc.0, acc.1) {
+                match 约分(acc.0, acc.1) {
                     Some(f) => Ok(f),
                     None => Err(overflow()),
                 }
@@ -4872,7 +4872,7 @@ impl 虚拟机 {
             UnOp::Invert => {
                 if let 值::大整数(b) = a {
                     // 大整数的取反：`~x == -x - 1`。
-                    let r = b.取负().减(&to_big(&值::整数(1)));
+                    let r = b.取负().减(&转大整数(&值::整数(1)));
                     return Ok(值::自动整数(r));
                 }
                 if let Some(crate::值模块::数值::整数(i)) = a.as_number() {
@@ -4897,8 +4897,8 @@ impl 虚拟机 {
     pub fn compare(&mut self, op: CmpOp, a: &值, b: &值) -> Result<值, 运行时错误> {
         use CmpOp::*;
         match op {
-            Is => return Ok(值::布尔(value_identical(a, b))),
-            IsNot => return Ok(值::布尔(!value_identical(a, b))),
+            Is => return Ok(值::布尔(值同一(a, b))),
+            IsNot => return Ok(值::布尔(!值同一(a, b))),
             In => return Ok(值::布尔(self.contains(b, a)?)),
             NotIn => return Ok(值::布尔(!self.contains(b, a)?)),
             _ => {}
@@ -4949,7 +4949,7 @@ impl 虚拟机 {
             ));
         }
         if matches!(a, 值::十进制(_, _)) || matches!(b, 值::十进制(_, _)) {
-            let (x, y) = match (as_decimal(a), as_decimal(b)) {
+            let (x, y) = match (转十进制(a), 转十进制(b)) {
                 (Some(x), Some(y)) => (x, y),
                 _ => {
                     return Err(self.runtime_error(
@@ -4961,7 +4961,7 @@ impl 虚拟机 {
             return Ok(decimal_cmp_parts(x.0, x.1, y.0, y.1));
         }
         if matches!(a, 值::分数(_, _)) || matches!(b, 值::分数(_, _)) {
-            let (x, y) = match (as_fraction(a), as_fraction(b)) {
+            let (x, y) = match (转分数(a), 转分数(b)) {
                 (Some(x), Some(y)) => (x, y),
                 _ => {
                     return Err(self.runtime_error(
@@ -4975,7 +4975,7 @@ impl 虚拟机 {
             return Ok(lhs.partial_cmp(&rhs));
         }
         if matches!(a, 值::复数(_, _)) || matches!(b, 值::复数(_, _)) {
-            let (x, y) = match (as_complex(a), as_complex(b)) {
+            let (x, y) = match (转复数(a), 转复数(b)) {
                 (Some(x), Some(y)) => (x, y),
                 _ => {
                     return Err(self.runtime_error(
@@ -5002,7 +5002,7 @@ impl 虚拟机 {
             let (x, y) = (x.borrow(), y.borrow());
             for (u, v) in x.iter().zip(y.iter()) {
                 if u != v {
-                    return Ok(if value_less(u, v) {
+                    return Ok(if 值小于(u, v) {
                         Some(std::cmp::Ordering::Less)
                     } else {
                         Some(std::cmp::Ordering::Greater)
@@ -5493,7 +5493,7 @@ impl 虚拟机 {
                         )),
                     };
                 }
-                return Ok(match as_complex(&v) {
+                return Ok(match 转复数(&v) {
                     Some((re, im)) => 值::复数(re, im),
                     None => 值::复数(0.0, 0.0),
                 });
@@ -5600,7 +5600,7 @@ impl 虚拟机 {
                             "分数的分母不能为零",
                         ));
                     }
-                    return match reduce_fraction(数值实参 as i128, den as i128) {
+                    return match 约分(数值实参 as i128, den as i128) {
                         Some(v) => Ok(v),
                         None => Err(self.runtime_error(
                             "OverflowError",
@@ -5613,7 +5613,7 @@ impl 虚拟机 {
                     值::整数(i) => Some((*i, 1)),
                     值::布尔(b) => Some((*b as i64, 1)),
                     值::分数(n, d) => Some((*n, *d)),
-                    值::浮点(f) => float_to_fraction(*f, 1_000_000),
+                    值::浮点(f) => 浮点转分数(*f, 1_000_000),
                     值::文本(s) => match 解析_分数文本(s) {
                         Some(p) => Some(p),
                         None => {
@@ -5626,7 +5626,7 @@ impl 虚拟机 {
                     _ => None,
                 };
                 return match pair {
-                    Some((n, d)) => match reduce_fraction(n as i128, d as i128) {
+                    Some((n, d)) => match 约分(n as i128, d as i128) {
                         Some(v) => Ok(v),
                         None => Err(self.runtime_error(
                             "OverflowError",
@@ -6275,7 +6275,7 @@ impl 虚拟机 {
                 format!("{}/{}", 数值实参, den)
             }),
             值::十进制(v, s) => Ok(decimal_to_string(*v, *s)),
-            值::字节串(b) => Ok(bytes_repr(b)),
+            值::字节串(b) => Ok(字节串表示(b)),
             值::字典视图(d, kind) => {
                 let items = crate::值模块::dict_view_items(d, *kind);
                 let mut parts = Vec::new();
@@ -6289,7 +6289,7 @@ impl 虚拟机 {
                 };
                 Ok(format!("{}([{}])", name, parts.join(", ")))
             }
-            值::字节数组(b) => Ok(bytearray_repr(&b.borrow())),
+            值::字节数组(b) => Ok(字节数组表示(&b.borrow())),
             _ => {
                 if let 值::实例(i) = v {
                     let t = i.borrow().class.clone();
@@ -6346,9 +6346,9 @@ impl 虚拟机 {
             值::布尔(b) => Ok(if *b { "真".into() } else { "假".into() }),
             值::整数(i) => Ok(i.to_string()),
             值::大整数(b) => Ok(b.到文本()),
-            值::浮点(f) => Ok(float_repr(*f)),
-            值::复数(re, im) => Ok(complex_repr(*re, *im)),
-            值::分数(数值实参, den) => Ok(fraction_repr(*数值实参, *den)),
+            值::浮点(f) => Ok(浮点表示(*f)),
+            值::复数(re, im) => Ok(复数表示(*re, *im)),
+            值::分数(数值实参, den) => Ok(分数表示(*数值实参, *den)),
             值::十进制(v, s) => Ok(format!("十进制('{}')", decimal_to_string(*v, *s))),
             值::内存视图(m) => Ok(format!(
                 "<内存视图 格式={} 长度={} 偏移={}>",
@@ -6364,9 +6364,9 @@ impl 虚拟机 {
                       parts.push(self.repr_of(a)?);
                   }
                   Ok(format!("部分({}, [{}])", target, parts.join(", ")))
-              }            值::文本(s) => Ok(str_repr(s)),
-            值::字节串(b) => Ok(bytes_repr(b)),
-            值::字节数组(b) => Ok(bytearray_repr(&b.borrow())),
+              }            值::文本(s) => Ok(文本表示(s)),
+            值::字节串(b) => Ok(字节串表示(b)),
+            值::字节数组(b) => Ok(字节数组表示(&b.borrow())),
             值::列表(l) => {
                 let items = l.borrow().clone();
                 let mut parts = Vec::new();
@@ -6500,7 +6500,7 @@ impl 虚拟机 {
         }
 
         // 父包先就位（`导入 包.子` 之前，`包` 必须已经执行过）。
-        let parent = split_parent(&name);
+        let parent = 拆分父类(&name);
         if let Some((pkg, _)) = &parent {
             if !pkg.is_empty() && !self.modules.borrow().contains_key(pkg) {
                 self.import_module(pkg)?;
@@ -6805,24 +6805,24 @@ mod 测试 {
 
     #[test]
     fn 拆分父包() {
-        assert_eq!(split_parent("包.子"), Some(("包".into(), "子".into())));
-        assert_eq!(split_parent("工具"), None);
+        assert_eq!(拆分父类("包.子"), Some(("包".into(), "子".into())));
+        assert_eq!(拆分父类("工具"), None);
         assert_eq!(
-            split_parent("外.内.深"),
+            拆分父类("外.内.深"),
             Some(("外.内".into(), "深".into()))
         );
     }
 }
 
 /// 把 `包.子` 拆成 `("包", "子")`；没有点的名字返回 `None`。
-fn split_parent(name: &str) -> Option<(String, String)> {
+fn 拆分父类(name: &str) -> Option<(String, String)> {
     name.rfind('.').map(|i| {
         (name[..i].to_string(), name[i + 1..].to_string())
     })
 }
 
 /// 二元运算的槽名。
-fn binop_slot(op: BinOp) -> (&'static str, &'static str) {
+fn 二元槽位(op: BinOp) -> (&'static str, &'static str) {
     use BinOp::*;
     match op {
         Add => ("__加法__", "__add__"),
@@ -6842,7 +6842,7 @@ fn binop_slot(op: BinOp) -> (&'static str, &'static str) {
 }
 
 /// 二元运算的反向槽名。
-fn binop_reflected(op: BinOp) -> Option<(&'static str, &'static str)> {
+fn 反射二元槽位(op: BinOp) -> Option<(&'static str, &'static str)> {
     use BinOp::*;
     Some(match op {
         Add => ("__反向加法__", "__radd__"),
@@ -6866,11 +6866,11 @@ fn binop_reflected(op: BinOp) -> Option<(&'static str, &'static str)> {
 /// 不能直接用 `div_euclid`/`rem_euclid` —— 那是欧几里得除法，
 /// 余数恒非负，除数为负时与 Python 不一致（`7 // -2` 在 Python 里是 `-4`）。
 /// 取任意精度整数形式；不是整数时返回零（内部使用，调用方已保证类型）。
-fn to_big(v: &值) -> crate::大整数::大整数 {
+fn 转大整数(v: &值) -> crate::大整数::大整数 {
     v.大整数值().unwrap_or_else(crate::大整数::大整数::零)
 }
 
-fn py_divmod(a: i64, b: i64) -> (i64, i64) {
+fn 整除取余(a: i64, b: i64) -> (i64, i64) {
     // `i64::MIN / -1` 会溢出，单独处理。
     if b == -1 {
         return (a.wrapping_neg(), 0);
@@ -6885,7 +6885,7 @@ fn py_divmod(a: i64, b: i64) -> (i64, i64) {
 }
 
 /// 两个值的「小于」比较（`值` 没实现 `Ord`，只能手写）。
-fn value_less(a: &值, b: &值) -> bool {
+fn 值小于(a: &值, b: &值) -> bool {
     match (a.as_number(), b.as_number()) {
         (Some(x), Some(y)) => x.as_f64() < y.as_f64(),
         _ => match (a, b) {
@@ -6896,7 +6896,7 @@ fn value_less(a: &值, b: &值) -> bool {
 }
 
 /// 身份比较（对应 CPython 的 `is`）。
-pub fn value_identical(a: &值, b: &值) -> bool {
+pub fn 值同一(a: &值, b: &值) -> bool {
     match (a, b) {
         (值::空, 值::空) => true,
         (值::未实现, 值::未实现) => true,
@@ -6924,7 +6924,7 @@ pub fn value_identical(a: &值, b: &值) -> bool {
 ///
 /// 只在**没有虚拟机上下文**时可用；需要回调用户代码的场景请用
 /// `虚拟机::call_value`。
-pub fn call_callable(
+pub fn 调用可调用(
     callable: &值,
     args: Vec<值>,
     kwargs: Vec<(String, 值)>,
@@ -6971,7 +6971,7 @@ impl crate::虚拟机::生成器对象 {
     }
 }
 
-fn push_frame_roots(f: &帧, out: &mut Vec<值>) {
+fn 压帧根(f: &帧, out: &mut Vec<值>) {
     out.extend(f.stack.iter().cloned());
     out.extend(f.locals.iter().cloned());
     for c in f.cells.iter() {
@@ -6985,7 +6985,7 @@ fn push_frame_roots(f: &帧, out: &mut Vec<值>) {
 }
 
 /// 收集一个类型（沿 MRO）声明的 `__槽__`；没有任何类型声明过就返回 `None`。
-fn slots_of(t: &Rc<crate::类型对象::类型对象>) -> Option<Vec<String>> {
+fn 取槽位表(t: &Rc<crate::类型对象::类型对象>) -> Option<Vec<String>> {
     let mut out: Vec<String> = Vec::new();
     let mut found = false;
     for ty in t.mro.borrow().iter() {
@@ -7023,7 +7023,7 @@ fn slots_of(t: &Rc<crate::类型对象::类型对象>) -> Option<Vec<String>> {
 
 /// `浮点值` 的显示形式（与 CPython 一致：整数值带 `.0`，无穷/NaN 用
 /// `inf`/`nan`）。
-fn float_repr(f: f64) -> String {
+fn 浮点表示(f: f64) -> String {
     if f.is_nan() {
         return "nan".to_string();
     }
@@ -7048,7 +7048,7 @@ fn float_repr(f: f64) -> String {
 ///
 /// 这样源语言和 CPython 在**同一套规则**下产生输出，期望文件可以直接
 /// 逐字符比对，不需要任何「把单引号换成双引号」的后处理。
-fn quote_text(s: &str, quote: char) -> String {
+fn 引号文本(s: &str, quote: char) -> String {
     let mut out = String::with_capacity(s.len() + 2);
     out.push(quote);
     for c in s.chars() {
@@ -7069,25 +7069,25 @@ fn quote_text(s: &str, quote: char) -> String {
 }
 
 /// 文本值的显示形式（`repr`）：按上面的规则选定界符。
-fn str_repr(s: &str) -> String {
+fn 文本表示(s: &str) -> String {
     let quote = if s.contains('"') && !s.contains('\'') {
         '\''
     } else {
         '"'
     };
-    quote_text(s, quote)
+    引号文本(s, quote)
 }
 
 /// `bytearray(b'...')` 的显示形式（字节里的可打印字符原样，其余用 `\xNN`）。
-fn bytearray_repr(bytes: &[u8]) -> String {
+fn 字节数组表示(bytes: &[u8]) -> String {
     let mut out = String::from("bytearray(");
-    out.push_str(&bytes_repr(bytes));
+    out.push_str(&字节串表示(bytes));
     out.push(')');
     out
 }
 
 /// `b'...'` 的显示形式（定界符规则与文本一致）。
-fn bytes_repr(bytes: &[u8]) -> String {
+fn 字节串表示(bytes: &[u8]) -> String {
     // 字节串里若含双引号字节（0x22）而无单引号字节（0x27），用单引号。
     let has_dq = bytes.contains(&0x22);
     let has_sq = bytes.contains(&0x27);
@@ -7113,7 +7113,7 @@ fn bytes_repr(bytes: &[u8]) -> String {
 }
 
 /// 取复数的 `(实部, 虚部)`；整数/浮点/布尔/大整数按虚部为零的复数看待。
-fn as_complex(v: &值) -> Option<(f64, f64)> {
+fn 转复数(v: &值) -> Option<(f64, f64)> {
     match v {
         值::复数(re, im) => Some((*re, *im)),
         值::浮点(f) => Some((*f, 0.0)),
@@ -7125,7 +7125,7 @@ fn as_complex(v: &值) -> Option<(f64, f64)> {
 }
 
 /// 复数的表示：`(1+2j)`、`1j`、`-1.5j`。
-fn complex_repr(re: f64, im: f64) -> String {
+fn 复数表示(re: f64, im: f64) -> String {
     if re == 0.0 {
         return format!("{}j", im);
     }
@@ -7169,7 +7169,7 @@ fn 解析_复数文本(s: &str) -> Option<(f64, f64)> {
 }
 
 /// 任意数值的 f64 形式（分数/复数取近似）。
-fn as_f64_any(v: &值) -> Option<f64> {
+fn 转浮点(v: &值) -> Option<f64> {
     match v {
         值::浮点(f) => Some(*f),
         值::整数(i) => Some(*i as f64),
@@ -7188,7 +7188,7 @@ fn as_f64_any(v: &值) -> Option<f64> {
 }
 
 /// 取分数的 `(分子, 分母)`；整数按分母 1 处理。
-fn as_fraction(v: &值) -> Option<(i64, i64)> {
+fn 转分数(v: &值) -> Option<(i64, i64)> {
     match v {
         值::分数(n, d) => Some((*n, *d)),
         值::整数(i) => Some((*i, 1)),
@@ -7198,7 +7198,7 @@ fn as_fraction(v: &值) -> Option<(i64, i64)> {
 }
 
 /// 约分并规范化（`den > 0`）；溢出或除零返回 `None`。
-fn reduce_fraction(数值实参: i128, den: i128) -> Option<值> {
+fn 约分(数值实参: i128, den: i128) -> Option<值> {
     if den == 0 {
         return None;
     }
@@ -7222,7 +7222,7 @@ fn reduce_fraction(数值实参: i128, den: i128) -> Option<值> {
 }
 
 /// 分数的 `repr`：`分数(3, 4)`。
-fn fraction_repr(数值实参: i64, den: i64) -> String {
+fn 分数表示(数值实参: i64, den: i64) -> String {
     format!("分数({}, {})", 数值实参, den)
 }
 
@@ -7239,13 +7239,13 @@ fn 解析_分数文本(s: &str) -> Option<(i64, i64)> {
     }
     if t.contains('.') {
         let f: f64 = t.parse().ok()?;
-        return float_to_fraction(f, 1_000_000);
+        return 浮点转分数(f, 1_000_000);
     }
     t.parse::<i64>().ok().map(|i| (i, 1))
 }
 
 /// 用连分数把浮点数逼近成分数（限最大分母）。
-fn float_to_fraction(x: f64, max_den: i64) -> Option<(i64, i64)> {
+fn 浮点转分数(x: f64, max_den: i64) -> Option<(i64, i64)> {
     if !x.is_finite() {
         return None;
     }
@@ -7281,7 +7281,7 @@ fn float_to_fraction(x: f64, max_den: i64) -> Option<(i64, i64)> {
 }
 
 /// 取十进制的 `(系数, 小数位数)`；整数按 0 位处理。
-fn as_decimal(v: &值) -> Option<(i128, u32)> {
+fn 转十进制(v: &值) -> Option<(i128, u32)> {
     match v {
         值::十进制(n, s) => Some((*n, *s)),
         值::整数(i) => Some((*i as i128, 0)),
@@ -7291,7 +7291,7 @@ fn as_decimal(v: &值) -> Option<(i128, u32)> {
 }
 
 /// 把「集合类」值取成元素列表：集合、冻结集合、字典视图。
-fn set_like_items(v: &值) -> Option<Vec<值>> {
+fn 集合类元素(v: &值) -> Option<Vec<值>> {
     match v {
         值::集合(s) => Some(s.borrow().to_vec()),
         值::冻结集合(s) => Some(s.as_ref().clone()),
@@ -7354,7 +7354,7 @@ fn 解析_整数文本(文本错误: &str, base: u32) -> Option<值> {
 }
 
 /// `%` 格式化里按宽度/标志补齐。
-fn pad_text(body: String, width: usize, left: bool, zero: bool, plus: bool, space: bool) -> String {
+fn 填充文本(body: String, width: usize, left: bool, zero: bool, plus: bool, space: bool) -> String {
     let negative = body.starts_with('-');
     let sign = if negative {
         ""
@@ -7384,7 +7384,7 @@ fn pad_text(body: String, width: usize, left: bool, zero: bool, plus: bool, spac
 }
 
 /// `%g` 的近似实现。
-fn format_g(x: f64, p: usize, upper: bool) -> String {
+fn 格式化通用(x: f64, p: usize, upper: bool) -> String {
     if x == 0.0 {
         return "0".to_string();
     }
