@@ -8,7 +8,7 @@
 #[path = "表.rs"]
 pub mod 表;
 
-pub use 表::{DUNDER, EXCEPTIONS, KEYWORDS};
+pub use 表::{DUNDER, 异常表, 关键字表};
 
 /// 关键字枚举。中文与英文各占一个 `关键字种类`，二者语义完全等价。
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
@@ -74,7 +74,7 @@ pub fn kw_from_english(s: &str) -> Option<关键字种类> {
 
 /// 中文关键字 → `关键字种类`。
 pub fn kw_from_chinese(s: &str) -> Option<关键字种类> {
-    KEYWORDS
+    关键字表
         .iter()
         .find(|(zh, _)| *zh == s)
         .and_then(|(_, en)| kw_from_english(en))
@@ -100,12 +100,12 @@ pub fn dunder_chinese(en: &str) -> Option<&'static str> {
 
 /// 异常类英文名 → 中文名。
 pub fn exception_chinese(en: &str) -> Option<&'static str> {
-    EXCEPTIONS.iter().find(|(e, _)| *e == en).map(|(_, z)| *z)
+    异常表.iter().find(|(e, _)| *e == en).map(|(_, z)| *z)
 }
 
 /// 异常类中文名 → 英文名。
 pub fn exception_english(zh: &str) -> Option<&'static str> {
-    EXCEPTIONS.iter().find(|(_, z)| *z == zh).map(|(e, _)| *e)
+    异常表.iter().find(|(_, z)| *z == zh).map(|(e, _)| *e)
 }
 
 // ——— 中文别名提示：英文名 → 中文名（错误诊断用） ———
@@ -113,14 +113,14 @@ pub fn exception_english(zh: &str) -> Option<&'static str> {
 use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};
 
-static CHINESE_ALIASES: OnceLock<Mutex<HashMap<String, String>>> = OnceLock::new();
+static 中文别名: OnceLock<Mutex<HashMap<String, String>>> = OnceLock::new();
 
 /// 登记「英文名 → 中文名」，供「没有属性/没有定义/模块未找到」等错误提示用。
 pub fn register_chinese_alias(en: &str, cn: &str) {
     if en.is_empty() || cn.is_empty() || en == cn {
         return;
     }
-    let m = CHINESE_ALIASES.get_or_init(|| Mutex::new(HashMap::new()));
+    let m = 中文别名.get_or_init(|| Mutex::new(HashMap::new()));
     if let Ok(mut g) = m.lock() {
         g.entry(en.to_string()).or_insert_with(|| cn.to_string());
     }
@@ -128,7 +128,7 @@ pub fn register_chinese_alias(en: &str, cn: &str) {
 
 /// 查英文名对应的中文名。
 pub fn chinese_alias(en: &str) -> Option<String> {
-    let m = CHINESE_ALIASES.get()?;
+    let m = 中文别名.get()?;
     m.lock().ok()?.get(en).cloned()
 }
 
@@ -141,7 +141,7 @@ pub fn hint_suffix(名称: &str) -> String {
 }
 
 /// 内建模块的 CPython 英文名 → 源语言模块名（导入失败提示用）。
-pub const MODULE_HINTS: &[(&str, &str)] = &[
+pub const 模块提示: &[(&str, &str)] = &[
     ("性能", "性能分析"),
     ("cProfile", "性能分析"),
     ("http.server", "网络服务"),
@@ -196,21 +196,21 @@ pub const MODULE_HINTS: &[(&str, &str)] = &[
 
 /// 模块名提示：英文模块名 → 中文模块名。
 pub fn module_chinese_hint(en: &str) -> Option<&'static str> {
-    MODULE_HINTS.iter().find(|(e, _)| *e == en).map(|(_, z)| *z)
+    模块提示.iter().find(|(e, _)| *e == en).map(|(_, z)| *z)
 }
 
 /// 启动时把静态表里的英文名灌进别名表（关键字/异常/魔术方法/模块）。
 pub fn seed_chinese_aliases() {
-    for (cn, en) in KEYWORDS {
+    for (cn, en) in 关键字表 {
         register_chinese_alias(en, cn);
     }
-    for (en, cn) in EXCEPTIONS {
+    for (en, cn) in 异常表 {
         register_chinese_alias(en, cn);
     }
     for (cn, en) in DUNDER {
         register_chinese_alias(en, cn);
     }
-    for (en, cn) in MODULE_HINTS {
+    for (en, cn) in 模块提示 {
         register_chinese_alias(en, cn);
     }
 }

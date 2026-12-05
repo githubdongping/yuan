@@ -17,7 +17,7 @@ pub const IMAGE_SCN_MEM_READ: u32 = 0x4000_0000;
 pub const IMAGE_SCN_MEM_WRITE: u32 = 0x8000_0000;
 
 /// 代码节的特征位：可执行 + 可读。
-pub const CODE_FLAGS: u32 = IMAGE_SCN_CNT_CODE | IMAGE_SCN_MEM_EXECUTE | IMAGE_SCN_MEM_READ;
+pub const 代码标志: u32 = IMAGE_SCN_CNT_CODE | IMAGE_SCN_MEM_EXECUTE | IMAGE_SCN_MEM_READ;
 
 /// 一个节区在文件里的位置。
 #[derive(Debug, Clone)]
@@ -309,7 +309,7 @@ mod tests {
         let mut pel = 解析为(&bytes).expect("解析失败");
         let before = pel.节数;
         let data = vec![0x90u8; 37];
-        let (输出, rva) = 追加节区(&bytes, &mut pel, ".zhcode", &data, CODE_FLAGS).expect("追加失败");
+        let (输出, rva) = 追加节区(&bytes, &mut pel, ".zhcode", &data, 代码标志).expect("追加失败");
         assert_eq!(pel.节数, before + 1);
         assert!(rva >= 0x1000, "RVA 看着不对：{:#x}", rva);
         let pel2 = 解析为(&输出).expect("追加后解析失败");

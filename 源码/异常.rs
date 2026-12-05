@@ -40,7 +40,7 @@ use crate::值模块::{实例, 值};
 /// 根节点 `BaseException` 的父写作它自己，表示「没有基类」——
 /// CPython 里它的父是 `对象`，而 `对象` 不是异常，不在本表内。
 ///
-/// 表里出现的名字全部来自 `语法规范::EXCEPTIONS`（共 65 条），
+/// 表里出现的名字全部来自 `语法规范::异常表`（共 65 条），
 /// 中文名以该表为准；CPython 3.11+ 的 `ExceptionGroup` /
 /// `BaseExceptionGroup` 用 `异常组` / `基础异常组` 表示（`捕获*` 按它们拆分）。
 ///
@@ -406,9 +406,9 @@ mod tests {
     fn 全部异常都能建出来() {
         let reg = 异常登记表::新建();
         // 规格表里的异常必须一条不多一条不少地建出来。
-        assert_eq!(reg.名字表().len(), 语法规范::EXCEPTIONS.len());
+        assert_eq!(reg.名字表().len(), 语法规范::异常表.len());
         assert_eq!(reg.名字表().len(), 67);
-        for &(en, _) in 语法规范::EXCEPTIONS {
+        for &(en, _) in 语法规范::异常表 {
             assert!(reg.取(en).is_some(), "缺少异常类型 {}", en);
             assert!(reg.取中文(语法规范::exception_chinese(en).unwrap()).is_some());
         }
@@ -417,7 +417,7 @@ mod tests {
     #[test]
     fn 中文名与英文名等价() {
         let reg = 异常登记表::新建();
-        for &(en, zh) in 语法规范::EXCEPTIONS {
+        for &(en, zh) in 语法规范::异常表 {
             let by_en = reg.取(en).unwrap();
             let by_zh = reg.取中文(zh).unwrap();
             assert!(Rc::ptr_eq(by_en, by_zh), "{} 与 {} 不是同一个类型", en, zh);

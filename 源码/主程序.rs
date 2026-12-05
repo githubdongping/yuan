@@ -41,7 +41,7 @@ pub struct 符号项 {
     /// 函数在映像里的**虚拟地址**（不是 RVA）。
     ///
     /// 这里存**指针**而不是 `usize`：常量求值阶段不允许把指针转成整数
-    /// （`pointers cannot be cast to integers during const eval`），
+    /// （`pointers cannot be cast to integers during const 求值`），
     /// 而指针本身作为静态初值是允许的，链接器会把它重定位成最终地址。
     pub 地址: *const (),
 }
@@ -454,7 +454,7 @@ fn 打包原生(src_path: &str, out_path: &str) -> Result<(), i32> {
     let mut code = stub;
     code.extend_from_slice(&l.数据块);
 
-    let (mut 输出, rva) = match yuanyu::可执行文件::追加节区(&host, &mut pel, ".yycod", &code, yuanyu::可执行文件::CODE_FLAGS) {
+    let (mut 输出, rva) = match yuanyu::可执行文件::追加节区(&host, &mut pel, ".yycod", &code, yuanyu::可执行文件::代码标志) {
         Ok(v) => v,
         Err(e) => {
             eprintln!("追加节区失败：{}", e);

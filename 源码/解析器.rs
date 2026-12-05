@@ -25,15 +25,15 @@ use crate::语法规范::关键字种类;
 ///
 /// 递归下降解析的栈开销随嵌套深度线性增长，深层嵌套的源码可能把
 /// 调用线程的栈撑爆（Windows 主线程默认只有 1 MiB）。放到独立的大
-/// 栈线程里解析，再配合 [`MAX_DEPTH`] 的显式上限，就能把「栈溢出」
+/// 栈线程里解析，再配合 [`最大深度`] 的显式上限，就能把「栈溢出」
 /// 变成一条干净的编译错误。
-const PARSE_STACK_SIZE: usize = 16 * 1024 * 1024;
+const 解析栈大小: usize = 16 * 1024 * 1024;
 
 /// 允许的最大嵌套深度（表达式与语句共用一个计数器）。
 ///
 /// 与 CPython 词法器的括号嵌套上限（200）接近；超出即报编译错误，
 /// 而不是让进程因栈溢出而崩溃。
-const MAX_DEPTH: u32 = 100;
+const 最大深度: u32 = 100;
 
 /// 线程之间传递的错误。
 ///
@@ -88,7 +88,7 @@ where
     F: FnOnce() -> Result<语法树::模块节点, 解析失败> + Send + 'static,
 {
     let file = Rc::from(filename);
-    let builder = std::thread::Builder::new().stack_size(PARSE_STACK_SIZE);
+    let builder = std::thread::Builder::new().stack_size(解析栈大小);
     let handle = match builder.spawn(f) {
         Ok(handle) => handle,
         Err(e) => {
@@ -386,7 +386,7 @@ impl 解析器对象 {
     fn 解析_块(&mut self) -> Result<Vec<语法树::Stmt>, 编译错误> {
         self.expect_op(":")?;
         self.depth += 1;
-        if self.depth > MAX_DEPTH {
+        if self.depth > 最大深度 {
             self.depth -= 1;
             return Err(self.错误("语法错误：语句嵌套层级过深"));
         }
@@ -1136,11 +1136,11 @@ impl 解析器对象 {
 
     /// 表达式入口：处理条件表达式与海象赋值。
     ///
-    /// 这里同时承担嵌套深度的计数，超过 [`MAX_DEPTH`] 直接报错，
+    /// 这里同时承担嵌套深度的计数，超过 [`最大深度`] 直接报错，
     /// 避免极端嵌套的源码把解析线程的栈撑爆。
     fn 解析_表达式(&mut self) -> Result<语法树::表达式, 编译错误> {
         self.depth += 1;
-        if self.depth > MAX_DEPTH {
+        if self.depth > 最大深度 {
             self.depth -= 1;
             return Err(self.错误("语法错误：表达式嵌套层级过深"));
         }

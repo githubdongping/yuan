@@ -45,7 +45,7 @@ struct 登记表 {
 }
 
 thread_local! {
-    static REG: RefCell<登记表> = RefCell::new(登记表 {
+    static 寄存器表: RefCell<登记表> = RefCell::new(登记表 {
         threshold: 默认阈值,
         enabled: true,
         ..Default::default()
@@ -54,7 +54,7 @@ thread_local! {
 
 /// 登记一个列表。
 pub fn register_list(rc: &Rc<RefCell<Vec<值>>>) {
-    REG.with(|reg| {
+    寄存器表.with(|reg| {
         let mut r = reg.borrow_mut();
         r.lists.push(Rc::downgrade(rc));
         r.allocs += 1;
@@ -66,7 +66,7 @@ pub fn register_list(rc: &Rc<RefCell<Vec<值>>>) {
 
 /// 登记一个字典。
 pub fn register_dict(rc: &Rc<RefCell<字典>>) {
-    REG.with(|reg| {
+    寄存器表.with(|reg| {
         let mut r = reg.borrow_mut();
         r.dicts.push(Rc::downgrade(rc));
         r.allocs += 1;
@@ -78,7 +78,7 @@ pub fn register_dict(rc: &Rc<RefCell<字典>>) {
 
 /// 登记一个集合。
 pub fn register_set(rc: &Rc<RefCell<crate::值模块::集合值>>) {
-    REG.with(|reg| {
+    寄存器表.with(|reg| {
         let mut r = reg.borrow_mut();
         r.sets.push(Rc::downgrade(rc));
         r.allocs += 1;
@@ -90,7 +90,7 @@ pub fn register_set(rc: &Rc<RefCell<crate::值模块::集合值>>) {
 
 /// 登记一个生成器。
 pub fn register_generator(rc: &Rc<RefCell<crate::虚拟机::生成器对象>>) {
-    REG.with(|reg| {
+    寄存器表.with(|reg| {
         let mut r = reg.borrow_mut();
         r.generators.push(Rc::downgrade(rc));
         r.allocs += 1;
@@ -102,7 +102,7 @@ pub fn register_generator(rc: &Rc<RefCell<crate::虚拟机::生成器对象>>) {
 
 /// 登记一个实例。
 pub fn register_instance(rc: &Rc<RefCell<实例>>) {
-    REG.with(|reg| {
+    寄存器表.with(|reg| {
         let mut r = reg.borrow_mut();
         r.instances.push(Rc::downgrade(rc));
         r.allocs += 1;
@@ -122,7 +122,7 @@ fn prune(r: &mut 登记表) {
 
 /// 是否到了该做一次收集的时候（供解释循环的安全点查询）。
 pub fn due() -> bool {
-    REG.with(|reg| {
+    寄存器表.with(|reg| {
         let r = reg.borrow();
         r.enabled && r.threshold > 0 && r.allocs >= r.threshold
     })
@@ -130,7 +130,7 @@ pub fn due() -> bool {
 
 /// 打开/关闭自动回收，并设置阈值。
 pub fn configure(enabled: bool, threshold: usize) {
-    REG.with(|reg| {
+    寄存器表.with(|reg| {
         let mut r = reg.borrow_mut();
         r.enabled = enabled;
         r.threshold = threshold;
@@ -139,17 +139,17 @@ pub fn configure(enabled: bool, threshold: usize) {
 
 /// 累计收集到的垃圾对象数。
 pub fn collected_total() -> usize {
-    REG.with(|reg| reg.borrow().collected)
+    寄存器表.with(|reg| reg.borrow().collected)
 }
 
 /// 累计收集次数。
 pub fn rounds() -> usize {
-    REG.with(|reg| reg.borrow().rounds)
+    寄存器表.with(|reg| reg.borrow().rounds)
 }
 
 /// 登记表里当前还活着的容器数（调试 / 测试用）。
 pub fn tracked() -> usize {
-    REG.with(|reg| {
+    寄存器表.with(|reg| {
         let r = reg.borrow();
         r.lists.iter().filter(|w| w.strong_count() > 0).count()
             + r.dicts.iter().filter(|w| w.strong_count() > 0).count()
@@ -267,7 +267,7 @@ fn children_of(v: &值, 输出: &mut Vec<值>) {
 /// 从给定的根出发做一次收集，返回这次清掉的垃圾对象数。
 pub fn 回收(roots: &[值]) -> usize {
     // 1. 升级登记表，同时把这一轮的分配计数清零。
-    let (lists, dicts, sets, insts, gens) = REG.with(|reg| {
+    let (lists, dicts, sets, insts, gens) = 寄存器表.with(|reg| {
         let mut r = reg.borrow_mut();
         r.allocs = 0;
         let lists: Vec<Rc<RefCell<Vec<值>>>> =
@@ -404,7 +404,7 @@ pub fn 回收(roots: &[值]) -> usize {
         }
     }
 
-    REG.with(|reg| {
+    寄存器表.with(|reg| {
         let mut r = reg.borrow_mut();
         r.collected += removed;
         r.rounds += 1;

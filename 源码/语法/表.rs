@@ -9,7 +9,7 @@
 #![allow(dead_code)]
 
 /// (中文关键字, 英文关键字)
-pub const KEYWORDS: &[(&str, &str)] = &[
+pub const 关键字表: &[(&str, &str)] = &[
     ("与", "and"),
     ("为", "case"),
     ("从", "from"),
@@ -152,7 +152,7 @@ pub const DUNDER: &[(&str, &str)] = &[
 ];
 
 /// `str` 的中文方法名
-pub const METHODS_STR: &[&str] = &[
+pub const 方法表_文本: &[&str] = &[
     "大写",
     "小写",
     "首字母大写",
@@ -195,7 +195,7 @@ pub const METHODS_STR: &[&str] = &[
 ];
 
 /// `列表值` 的中文方法名
-pub const METHODS_LIST: &[&str] = &[
+pub const 方法表_列表: &[&str] = &[
     "添加",
     "扩展",
     "插入",
@@ -210,7 +210,7 @@ pub const METHODS_LIST: &[&str] = &[
 ];
 
 /// `字典` 的中文方法名
-pub const METHODS_DICT: &[&str] = &[
+pub const 方法表_字典: &[&str] = &[
     "获取",
     "更新",
     "弹出",
@@ -225,7 +225,7 @@ pub const METHODS_DICT: &[&str] = &[
 ];
 
 /// `set` 的中文方法名
-pub const METHODS_SET: &[&str] = &[
+pub const 方法表_集合: &[&str] = &[
     "添加",
     "移除",
     "丢弃",
@@ -245,13 +245,13 @@ pub const METHODS_SET: &[&str] = &[
 ];
 
 /// `tuple` 的中文方法名
-pub const METHODS_TUPLE: &[&str] = &[
+pub const 方法表_元组: &[&str] = &[
     "计数",
     "索引",
 ];
 
 /// `bytes` 的中文方法名
-pub const METHODS_BYTES: &[&str] = &[
+pub const 方法表_字节串: &[&str] = &[
     "解码",
     "十六进制",
     "分割",
@@ -292,7 +292,7 @@ pub const METHODS_BYTES: &[&str] = &[
 ];
 
 /// (英文异常名, 中文异常名)
-pub const EXCEPTIONS: &[(&str, &str)] = &[
+pub const 异常表: &[(&str, &str)] = &[
     ("BaseException", "基础异常"),
     ("Exception", "异常"),
     ("Error", "错误"),

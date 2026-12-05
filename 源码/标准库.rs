@@ -1413,7 +1413,7 @@ fn 建文件工具() -> 值 {
 
 thread_local! {
     /// 记着本进程建过的临时目录，退出时清理。
-    static TEMP_DIRS: RefCell<Vec<String>> = RefCell::new(Vec::new());
+    static 临时目录: RefCell<Vec<String>> = RefCell::new(Vec::new());
 }
 
 /// 建一个临时目录，返回它的路径。
@@ -1429,7 +1429,7 @@ fn 临时文件_建临时目录(_虚拟机: &mut 虚拟机, _args: Vec<值>) -> 
         运行时错误::新建("OSError", format!("创建临时目录失败：{}", e.kind()))
     })?;
     let path = dir.to_string_lossy().into_owned();
-    TEMP_DIRS.with(|t| t.borrow_mut().push(path.clone()));
+    临时目录.with(|t| t.borrow_mut().push(path.clone()));
     Ok(文本值(path))
 }
 
@@ -1847,7 +1847,7 @@ fn 建系统() -> 值 {
 
 // —— 哈希（hashlib 的 SHA-256 部分） ——
 
-const SHA256_K: [u32; 64] = [
+const sha256常量表: [u32; 64] = [
     0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
     0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
     0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
@@ -1897,7 +1897,7 @@ fn sha256摘要(data: &[u8]) -> [u8; 32] {
             let t1 = hh
                 .wrapping_add(s1)
                 .wrapping_add(ch)
-                .wrapping_add(SHA256_K[i])
+                .wrapping_add(sha256常量表[i])
                 .wrapping_add(w[i]);
             let s0 = a.rotate_right(2) ^ a.rotate_right(13) ^ a.rotate_right(22);
             let maj = (a & b) ^ (a & c) ^ (b & c);
@@ -1975,7 +1975,7 @@ fn 编码_输入字节(实参: &[值]) -> Result<Vec<u8>, 运行时错误> {
     }
 }
 
-const B64_ALPHABET: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+const BASE64字符表: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
 fn 编码_Base64编码字节(data: &[u8]) -> String {
     let mut 输出 = String::new();
@@ -1984,15 +1984,15 @@ fn 编码_Base64编码字节(data: &[u8]) -> String {
         let b1 = *chunk.get(1).unwrap_or(&0) as u32;
         let b2 = *chunk.get(2).unwrap_or(&0) as u32;
         let n = (b0 << 16) | (b1 << 8) | b2;
-        输出.push(B64_ALPHABET[(n >> 18) as usize & 63] as char);
-        输出.push(B64_ALPHABET[(n >> 12) as usize & 63] as char);
+        输出.push(BASE64字符表[(n >> 18) as usize & 63] as char);
+        输出.push(BASE64字符表[(n >> 12) as usize & 63] as char);
         if chunk.len() > 1 {
-            输出.push(B64_ALPHABET[(n >> 6) as usize & 63] as char);
+            输出.push(BASE64字符表[(n >> 6) as usize & 63] as char);
         } else {
             输出.push('=');
         }
         if chunk.len() > 2 {
-            输出.push(B64_ALPHABET[n as usize & 63] as char);
+            输出.push(BASE64字符表[n as usize & 63] as char);
         } else {
             输出.push('=');
         }
@@ -2011,7 +2011,7 @@ fn 编码_Base64解码字节(文本错误: &str) -> Result<Vec<u8>, 运行时错
             pad += 1;
             continue;
         }
-        let v = match B64_ALPHABET.iter().position(|&b| b as char == c) {
+        let v = match BASE64字符表.iter().position(|&b| b as char == c) {
             Some(v) => v as u8,
             None => {
                 return Err(运行时错误::新建(
@@ -2987,7 +2987,7 @@ fn 日志_基础配置(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<�
     } else {
         字符串(&实参, 0)?
     };
-    LOG_LEVEL.with(|l| *l.borrow_mut() = level);
+    日志等级.with(|l| *l.borrow_mut() = level);
     Ok(值::空)
 }
 
@@ -3007,7 +3007,7 @@ fn 日志_级别名(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值,
 
 /// 当前日志级别。
 fn 日志_级别() -> String {
-    LOG_LEVEL.with(|l| l.borrow().clone())
+    日志等级.with(|l| l.borrow().clone())
 }
 
 /// 写一条日志记录（返回格式化后的文本）。
@@ -3030,18 +3030,18 @@ fn 日志_输出(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时�
 }
 
 thread_local! {
-    static LOG_RECORDS: RefCell<Vec<值>> = RefCell::new(Vec::new());
-    static LOG_LEVEL: RefCell<String> = RefCell::new("警告".to_string());
+    static 日志记录: RefCell<Vec<值>> = RefCell::new(Vec::new());
+    static 日志等级: RefCell<String> = RefCell::new("警告".to_string());
 }
 
 /// 日志记录列表（返回克隆，避免借用跨越作用域）。
 fn 日志_记录快照() -> Vec<值> {
-    LOG_RECORDS.with(|r| r.borrow().clone())
+    日志记录.with(|r| r.borrow().clone())
 }
 
 /// 追加一条日志记录。
 fn 日志_追加(line: 值) {
-    LOG_RECORDS.with(|r| r.borrow_mut().push(line));
+    日志记录.with(|r| r.borrow_mut().push(line));
 }
 
 // -- 命令行参数（argparse 的轻量子集） ----------------------------------
@@ -3303,7 +3303,7 @@ fn 异常名中文(en: &str) -> String {
 
 /// 记录一次通过的断言。
 fn 单元测试_计数(pass: bool) {
-    UT_STATE.with(|s| {
+    单元测试状态.with(|s| {
         let mut st = s.borrow_mut();
         if pass {
             st.0 += 1;
@@ -3314,7 +3314,7 @@ fn 单元测试_计数(pass: bool) {
 }
 
 thread_local! {
-    static UT_STATE: RefCell<(usize, usize)> = RefCell::new((0, 0));
+    static 单元测试状态: RefCell<(usize, usize)> = RefCell::new((0, 0));
 }
 
 /// 测试用例：注册一个测试函数并立刻运行。
@@ -3342,13 +3342,13 @@ fn 单元测试_套件(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运�
 
 /// 断言统计。
 fn 单元测试_结果计数(_虚拟机: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行时错误> {
-    let (ok, bad) = UT_STATE.with(|s| *s.borrow());
+    let (ok, bad) = 单元测试状态.with(|s| *s.borrow());
     Ok(列表值(vec![值::整数(ok as i64), 值::整数(bad as i64)]))
 }
 
 /// 重置断言统计。
 fn 单元测试_重置(_虚拟机: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行时错误> {
-    UT_STATE.with(|s| *s.borrow_mut() = (0, 0));
+    单元测试状态.with(|s| *s.borrow_mut() = (0, 0));
     Ok(值::空)
 }
 
@@ -3518,19 +3518,19 @@ fn 数据交换_转文本(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, �
     let v = 实参.first().cloned().unwrap_or(值::空);
     let ascii = 数据交换_仅ASCII(vm);
     let indent = 数据交换_缩进宽度(vm).unwrap_or(0);
-    JSON_ASCII.with(|c| c.set(ascii));
-    JSON_INDENT_W.with(|c| c.set(indent));
+    数据交换ASCII.with(|c| c.set(ascii));
+    数据交换缩进宽.with(|c| c.set(indent));
     let r = 数据交换_编码(&v, 0, indent > 0);
-    JSON_INDENT_W.with(|c| c.set(0));
+    数据交换缩进宽.with(|c| c.set(0));
     Ok(文本值(r?))
 }
 
 fn 数据交换_美化(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let v = 实参.first().cloned().unwrap_or(值::空);
-    JSON_ASCII.with(|c| c.set(true));
-    JSON_INDENT_W.with(|c| c.set(2));
+    数据交换ASCII.with(|c| c.set(true));
+    数据交换缩进宽.with(|c| c.set(2));
     let r = 数据交换_编码(&v, 0, true);
-    JSON_INDENT_W.with(|c| c.set(0));
+    数据交换缩进宽.with(|c| c.set(0));
     Ok(文本值(r?))
 }
 
@@ -3556,12 +3556,12 @@ fn 数据交换_从文本(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Resul
 }
 
 thread_local! {
-    static JSON_INDENT_W: std::cell::Cell<usize> = std::cell::Cell::new(0);
-    static JSON_ASCII: std::cell::Cell<bool> = std::cell::Cell::new(true);
+    static 数据交换缩进宽: std::cell::Cell<usize> = std::cell::Cell::new(0);
+    static 数据交换ASCII: std::cell::Cell<bool> = std::cell::Cell::new(true);
 }
 
 fn 数据交换_缩进(depth: usize) -> String {
-    let w = JSON_INDENT_W.with(|c| c.get());
+    let w = 数据交换缩进宽.with(|c| c.get());
     " ".repeat(w * depth)
 }
 
@@ -3647,7 +3647,7 @@ fn 数据交换_编码(v: &值, depth: usize, pretty: bool) -> Result<String, �
 }
 
 fn 数据交换_转义(s: &str) -> String {
-    let ascii = JSON_ASCII.with(|c| c.get());
+    let ascii = 数据交换ASCII.with(|c| c.get());
     let mut 输出 = String::with_capacity(s.len() + 2);
     输出.push('"');
     for ch in s.chars() {
@@ -4039,8 +4039,8 @@ fn 日期_星期(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, �
 fn 日期_星期名(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let days = 数据类_字段(数值实参(&实参, 0)?).6;
     let idx = (days + 3).rem_euclid(7) as usize;
-    const NAMES: [&str; 7] = ["星期一", "星期二", "星期三", "星期四", "星期五", "星期六", "星期日"];
-    Ok(文本值(NAMES[idx]))
+    const 名称表: [&str; 7] = ["星期一", "星期二", "星期三", "星期四", "星期五", "星期六", "星期日"];
+    Ok(文本值(名称表[idx]))
 }
 
 /// 霍华德·辛顿的 `(year, month, day) -> 1970-01-01 起的天数`（`天数转日期` 的逆）。// —— 迭代工具（itertools 的核心部分） ——
@@ -4258,7 +4258,7 @@ fn 默认字典类型值(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, �
 /// 类型造一次就复用，这样 `类型(d) == 默认字典` 才为真；
 /// 不同工厂靠实例里的「工厂」字段区分。
 fn 默认字典类型(vm: &mut 虚拟机) -> Result<Rc<crate::类型对象::类型对象>, 运行时错误> {
-    let cached = coll_defaultdict_type_cache.with(|c| c.borrow().clone());
+    let cached = 默认字典类型缓存.with(|c| c.borrow().clone());
     if let Some(t) = cached {
         return Ok(t);
     }
@@ -4302,7 +4302,7 @@ fn 默认字典类型(vm: &mut 虚拟机) -> Result<Rc<crate::类型对象::类�
         crate::类型对象::类型种类::对象,
         false,
     )?;
-    coll_defaultdict_type_cache.with(|c| {
+    默认字典类型缓存.with(|c| {
         *c.borrow_mut() = Some(t.clone());
     });
     Ok(t)
@@ -4730,7 +4730,7 @@ fn 队列轮转(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运
 
 // 「默认字典」类型的缓存（造一次就复用）。
 thread_local! {
-    static coll_defaultdict_type_cache: RefCell<Option<Rc<crate::类型对象::类型对象>>> =
+    static 默认字典类型缓存: RefCell<Option<Rc<crate::类型对象::类型对象>>> =
         RefCell::new(None);
 }
 
@@ -6002,12 +6002,12 @@ fn 函数工具_部分(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<�
 }
 
 thread_local! {
-    static FT_MEMO_TYPE: std::cell::RefCell<Option<Rc<crate::类型对象::类型对象>>> =
+    static 缓存函数类型: std::cell::RefCell<Option<Rc<crate::类型对象::类型对象>>> =
         std::cell::RefCell::new(None);
 }
 
 fn 函数工具_缓存类型(vm: &mut 虚拟机) -> Result<Rc<crate::类型对象::类型对象>, 运行时错误> {
-    if let Some(t) = FT_MEMO_TYPE.with(|c| c.borrow().clone()) {
+    if let Some(t) = 缓存函数类型.with(|c| c.borrow().clone()) {
         return Ok(t);
     }
     let mut d: HashMap<String, 值> = HashMap::new();
@@ -6022,7 +6022,7 @@ fn 函数工具_缓存类型(vm: &mut 虚拟机) -> Result<Rc<crate::类型对�
         crate::类型对象::类型种类::对象,
         false,
     )?;
-    FT_MEMO_TYPE.with(|c| {
+    缓存函数类型.with(|c| {
         *c.borrow_mut() = Some(t.clone());
     });
     Ok(t)
@@ -6717,7 +6717,7 @@ fn 美化打印_字典单行(
 // 字符串常量（字符串 子集）
 // ———————————————————————————————————————————————————————————
 
-const STRING_PUNCTUATION: &str = "!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~";
+const 字符串标点: &str = "!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~";
 
 fn 建字符串常量() -> 值 {
     let digits = "0123456789";
@@ -6727,7 +6727,7 @@ fn 建字符串常量() -> 值 {
     let hexdigits = "0123456789abcdefABCDEF";
     let octdigits = "01234567";
     let whitespace = " \t\n\r\u{b}\u{c}";
-    let printable = format!("{}{}{}{}", digits, letters, STRING_PUNCTUATION, whitespace);
+    let printable = format!("{}{}{}{}", digits, letters, 字符串标点, whitespace);
     let mut b = 模块构建器::新建();
     b.值("ascii小写", "ascii_lowercase", 文本值(lower))
         .值("ascii大写", "ascii_uppercase", 文本值(upper))
@@ -6735,7 +6735,7 @@ fn 建字符串常量() -> 值 {
         .值("数字", "digits", 文本值(digits))
         .值("十六进制数字", "hexdigits", 文本值(hexdigits))
         .值("八进制数字", "octdigits", 文本值(octdigits))
-        .值("标点", "punctuation", 文本值(STRING_PUNCTUATION))
+        .值("标点", "punctuation", 文本值(字符串标点))
         .值("空白", "whitespace", 文本值(whitespace))
         .值("可打印", "printable", 文本值(printable))
         .函数("首字母大写", "capwords", 首词大写);
