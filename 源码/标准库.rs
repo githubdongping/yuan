@@ -659,12 +659,12 @@ fn next_u64() -> u64 {
     })
 }
 
-fn r_random(_vm: &mut Vm, _args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 随机_随机浮点(_vm: &mut Vm, _args: Vec<Value>) -> Result<Value, RuntimeError> {
     let x = next_u64() >> 11; // 53 位
     Ok(float(x as f64 / (1u64 << 53) as f64))
 }
 
-fn r_random_int(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 随机_随机整数(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let a = int(&args, 0)?;
     let b = int(&args, 1)?;
     if a > b {
@@ -677,7 +677,7 @@ fn r_random_int(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(Value::Int(a + (next_u64() % span) as i64))
 }
 
-fn r_random_range(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 随机_随机整数范围(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     match args.len() {
         1 => {
             let b = int(&args, 0)?;
@@ -697,14 +697,14 @@ fn r_random_range(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError>
     }
 }
 
-fn r_uniform(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 随机_均匀(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let a = num(&args, 0)?;
     let b = num(&args, 1)?;
     let x = (next_u64() >> 11) as f64 / (1u64 << 53) as f64;
     Ok(float(a + (b - a) * x))
 }
 
-fn r_choice(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 随机_选择(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let seq = want(&args, 0)?;
     match &seq {
         Value::List(l) => {
@@ -735,7 +735,7 @@ fn r_choice(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     }
 }
 
-fn r_shuffle(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 随机_打乱(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let seq = want(&args, 0)?;
     match &seq {
         Value::List(l) => {
@@ -754,7 +754,7 @@ fn r_shuffle(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     }
 }
 
-fn r_sample(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 随机_抽样(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let seq = want(&args, 0)?;
     let k = int(&args, 1)?;
     let items: Vec<Value> = match &seq {
@@ -779,7 +779,7 @@ fn r_sample(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(list(out))
 }
 
-fn r_seed(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 随机_种子(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let s = int(&args, 0)? as u64;
     RNG_STATE.with(|c| c.set(s | 1));
     Ok(Value::None)
@@ -787,14 +787,14 @@ fn r_seed(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
 
 fn 建随机() -> Value {
     let mut b = ModBuilder::new();
-    b.func("随机浮点", "random", r_random)
-        .func("随机整数", "randint", r_random_int)
-        .func("随机范围", "randrange", r_random_range)
-        .func("均匀", "uniform", r_uniform)
-        .func("选择", "choice", r_choice)
-        .func("打乱", "shuffle", r_shuffle)
-        .func("抽样", "sample", r_sample)
-        .func("种子", "seed", r_seed);
+    b.func("随机浮点", "random", 随机_随机浮点)
+        .func("随机整数", "randint", 随机_随机整数)
+        .func("随机范围", "randrange", 随机_随机整数范围)
+        .func("均匀", "uniform", 随机_均匀)
+        .func("选择", "choice", 随机_选择)
+        .func("打乱", "shuffle", 随机_打乱)
+        .func("抽样", "sample", 随机_抽样)
+        .func("种子", "seed", 随机_种子);
     b.finish("随机")
 }
 
@@ -1026,7 +1026,7 @@ fn 文件_写入字节(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeE
     Ok(Value::None)
 }
 
-fn p_absolute(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 路径_绝对路径(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let p = string(&args, 0)?;
     let abs = std::path::Path::new(&p);
     let out = if abs.is_absolute() {
@@ -1041,7 +1041,7 @@ fn p_absolute(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
 
 // -- 路径 ---------------------------------------------------------------
 
-fn p_join(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 路径_拼接(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let mut buf = std::path::PathBuf::new();
     for i in 0..args.len() {
         buf.push(string(&args, i)?);
@@ -1049,7 +1049,7 @@ fn p_join(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(text_value(buf.to_string_lossy().into_owned()))
 }
 
-fn p_dirname(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 路径_目录名(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let p = string(&args, 0)?;
     let out = std::path::Path::new(&p)
         .parent()
@@ -1058,7 +1058,7 @@ fn p_dirname(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(text_value(out))
 }
 
-fn p_basename(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 路径_基名(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let p = string(&args, 0)?;
     let out = std::path::Path::new(&p)
         .file_name()
@@ -1067,7 +1067,7 @@ fn p_basename(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(text_value(out))
 }
 
-fn p_stem(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 路径_主名(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let p = string(&args, 0)?;
     let out = std::path::Path::new(&p)
         .file_stem()
@@ -1076,7 +1076,7 @@ fn p_stem(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(text_value(out))
 }
 
-fn p_suffix(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 路径_后缀(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let p = string(&args, 0)?;
     let out = std::path::Path::new(&p)
         .extension()
@@ -1085,7 +1085,7 @@ fn p_suffix(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(text_value(out))
 }
 
-fn p_abspath(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 路径_规范绝对路径(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let p = string(&args, 0)?;
     match std::path::absolute(std::path::Path::new(&p)) {
         Ok(x) => Ok(text_value(x.to_string_lossy().into_owned())),
@@ -1093,12 +1093,12 @@ fn p_abspath(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     }
 }
 
-fn p_isabs(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 路径_是否绝对(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let p = string(&args, 0)?;
     Ok(Value::Bool(std::path::Path::new(&p).is_absolute()))
 }
 
-fn p_normpath(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 路径_规范化(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let p = string(&args, 0)?;
     let sep = std::path::MAIN_SEPARATOR;
     // 词法规范化：去空段与 "."，遇到 ".." 回退一段（不越过根）。
@@ -1146,15 +1146,15 @@ fn p_normpath(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
 fn 建路径() -> Value {
     let mut b = ModBuilder::new();
     b.value("分隔符", "sep", text_value(std::path::MAIN_SEPARATOR.to_string()))
-        .func("拼接", "join", p_join)
-        .func("目录名", "dirname", p_dirname)
-        .func("基名", "basename", p_basename)
-        .func("主名", "stem", p_stem)
-        .func("扩展名", "suffix", p_suffix)
-        .func("绝对路径", "abspath", p_abspath)
-        .func("是绝对", "isabs", p_isabs)
-        .func("绝对路径", "abspath", p_absolute)
-        .func("规范化", "normpath", p_normpath);
+        .func("拼接", "join", 路径_拼接)
+        .func("目录名", "dirname", 路径_目录名)
+        .func("基名", "basename", 路径_基名)
+        .func("主名", "stem", 路径_主名)
+        .func("扩展名", "suffix", 路径_后缀)
+        .func("绝对路径", "abspath", 路径_规范绝对路径)
+        .func("是绝对", "isabs", 路径_是否绝对)
+        .func("绝对路径", "abspath", 路径_绝对路径)
+        .func("规范化", "normpath", 路径_规范化);
     b.finish("路径")
 }
 
@@ -1417,7 +1417,7 @@ thread_local! {
 }
 
 /// 建一个临时目录，返回它的路径。
-fn tf_mkdtemp(_vm: &mut Vm, _args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 临时文件_建临时目录(_vm: &mut Vm, _args: Vec<Value>) -> Result<Value, RuntimeError> {
     let base = std::env::temp_dir();
     let stamp = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -1434,7 +1434,7 @@ fn tf_mkdtemp(_vm: &mut Vm, _args: Vec<Value>) -> Result<Value, RuntimeError> {
 }
 
 /// 建一个临时文件，返回它的路径（内容为空）。
-fn tf_namedtemp(_vm: &mut Vm, _args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 临时文件_命名临时文件(_vm: &mut Vm, _args: Vec<Value>) -> Result<Value, RuntimeError> {
     let base = std::env::temp_dir();
     let stamp = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -1449,7 +1449,7 @@ fn tf_namedtemp(_vm: &mut Vm, _args: Vec<Value>) -> Result<Value, RuntimeError> 
 }
 
 /// 临时目录的名字（不真的建目录）。
-fn tf_gettempdir(_vm: &mut Vm, _args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 临时文件_临时目录(_vm: &mut Vm, _args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(text_value(
         std::env::temp_dir().to_string_lossy().into_owned(),
     ))
@@ -1457,9 +1457,9 @@ fn tf_gettempdir(_vm: &mut Vm, _args: Vec<Value>) -> Result<Value, RuntimeError>
 
 fn 建临时文件() -> Value {
     let mut b = ModBuilder::new();
-    b.func("建临时目录", "mkdtemp", tf_mkdtemp)
-        .func("建临时文件", "NamedTemporaryFile", tf_namedtemp)
-        .func("临时目录", "gettempdir", tf_gettempdir);
+    b.func("建临时目录", "mkdtemp", 临时文件_建临时目录)
+        .func("建临时文件", "NamedTemporaryFile", 临时文件_命名临时文件)
+        .func("临时目录", "gettempdir", 临时文件_临时目录);
     b.finish("临时文件")
 }
 
@@ -1527,7 +1527,7 @@ fn regex_escape(c: char) -> String {
 }
 
 /// 通配符匹配（`fnmatch`）。
-fn gl_match(pat: &str, name: &str) -> bool {
+fn 通配符_是否匹配(pat: &str, name: &str) -> bool {
     let re_src = format!("^{}$", glob_pattern_re(pat));
     match 正则_编译(&re_src) {
         Ok(node) => {
@@ -1539,7 +1539,7 @@ fn gl_match(pat: &str, name: &str) -> bool {
 }
 
 /// 在目录里按通配符找文件（`glob`）。
-fn gl_glob(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 通配符_匹配(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let pat = string(&args, 0)?;
     // 拆成「目录部分」和「文件名模式」。
     let p = std::path::Path::new(&pat);
@@ -1553,7 +1553,7 @@ fn gl_glob(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
         if let Ok(entries) = std::fs::read_dir(".") {
             for entry in entries.flatten() {
                 let name = entry.file_name().to_string_lossy().to_string();
-                if gl_match(&name_pat, &name) {
+                if 通配符_是否匹配(&name_pat, &name) {
                     out.push(name);
                 }
             }
@@ -1561,7 +1561,7 @@ fn gl_glob(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     } else if let Ok(entries) = std::fs::read_dir(&dir) {
         for entry in entries.flatten() {
             let name = entry.file_name().to_string_lossy().to_string();
-            if gl_match(&name_pat, &name) {
+            if 通配符_是否匹配(&name_pat, &name) {
                 out.push(dir.join(&name).to_string_lossy().into_owned());
             }
         }
@@ -1571,23 +1571,23 @@ fn gl_glob(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
 }
 
 /// 通配符匹配（`fnmatch`）。
-fn gl_fnmatch(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 通配符_文件名匹配(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let pat = string(&args, 0)?;
     let name = string(&args, 1)?;
-    Ok(Value::Bool(gl_match(&pat, &name)))
+    Ok(Value::Bool(通配符_是否匹配(&pat, &name)))
 }
 
 /// 递归通配（`glob` 的 `**` 简版：目录部分逐层展开）。
-fn gl_glob_recursive(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 通配符_递归匹配(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let pat = string(&args, 0)?;
     let mut out: Vec<String> = Vec::new();
-    gl_glob_rec_walk(std::path::Path::new("."), &pat, &mut out);
+    通配符_递归遍历(std::path::Path::new("."), &pat, &mut out);
     out.sort();
     Ok(seq_iter(out.into_iter().map(text_value).collect()))
 }
 
 /// 递归通配的内部实现。
-fn gl_glob_rec_walk(dir: &std::path::Path, pat: &str, out: &mut Vec<String>) {
+fn 通配符_递归遍历(dir: &std::path::Path, pat: &str, out: &mut Vec<String>) {
     let entries = match std::fs::read_dir(dir) {
         Ok(x) => x,
         Err(_) => return,
@@ -1595,26 +1595,26 @@ fn gl_glob_rec_walk(dir: &std::path::Path, pat: &str, out: &mut Vec<String>) {
     for entry in entries.flatten() {
         let path = entry.path();
         let name = entry.file_name().to_string_lossy().to_string();
-        if gl_match(pat, &name) {
+        if 通配符_是否匹配(pat, &name) {
             out.push(path.to_string_lossy().into_owned());
         }
         if path.is_dir() {
-            gl_glob_rec_walk(&path, pat, out);
+            通配符_递归遍历(&path, pat, out);
         }
     }
 }
 
 fn 建通配符() -> Value {
     let mut b = ModBuilder::new();
-    b.func("通配", "glob", gl_glob)
-        .func("递归通配", "rglob", gl_glob_recursive)
-        .func("匹配", "fnmatch", gl_fnmatch);
+    b.func("通配", "glob", 通配符_匹配)
+        .func("递归通配", "rglob", 通配符_递归匹配)
+        .func("匹配", "fnmatch", 通配符_文件名匹配);
     b.finish("通配符")
 }
 
 // -- CSV ----------------------------------------------------------------
 
-fn csv_delim(args: &[Value]) -> char {
+fn 表格_分隔符(args: &[Value]) -> char {
     args.get(1)
         .and_then(|v| match v {
             Value::Str(sm) => sm.chars().next(),
@@ -1623,9 +1623,9 @@ fn csv_delim(args: &[Value]) -> char {
         .unwrap_or(',')
 }
 
-fn csv_parse(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 表格_解析(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let text = string(&args, 0)?;
-    let delim = csv_delim(&args);
+    let delim = 表格_分隔符(&args);
     let mut rows: Vec<Value> = Vec::new();
     let mut row: Vec<Value> = Vec::new();
     let mut field = String::new();
@@ -1670,7 +1670,7 @@ fn csv_parse(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(list(rows))
 }
 
-fn csv_field(field: &str, delim: char) -> String {
+fn 表格_转义字段(field: &str, delim: char) -> String {
     if field.contains(delim) || field.contains('"') || field.contains('\n') || field.contains('\r') {
         format!("\"{}\"", field.replace('"', "\"\""))
     } else {
@@ -1678,15 +1678,15 @@ fn csv_field(field: &str, delim: char) -> String {
     }
 }
 
-fn csv_format(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
-    let delim = csv_delim(&args);
+fn 表格_格式化(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+    let delim = 表格_分隔符(&args);
     let outer = vm.iterate_to_vec(&want(&args, 0)?)?;
     let mut out = String::new();
     for r in outer {
         let fields = vm.iterate_to_vec(&r)?;
         let mut parts: Vec<String> = Vec::new();
         for f in fields {
-            parts.push(csv_field(match &f { Value::Str(s) => s.as_ref(), other => return Err(text(format!("CSV 生成 的字段必须是文本，却得到 {}", other.type_name()))) }, delim));
+            parts.push(表格_转义字段(match &f { Value::Str(s) => s.as_ref(), other => return Err(text(format!("CSV 生成 的字段必须是文本，却得到 {}", other.type_name()))) }, delim));
         }
         out.push_str(&parts.join(&delim.to_string()));
         out.push('\n');
@@ -1696,8 +1696,8 @@ fn csv_format(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
 
 fn 建表格() -> Value {
     let mut b = ModBuilder::new();
-    b.func("解析", "parse", csv_parse);
-    b.func("生成", "format", csv_format);
+    b.func("解析", "parse", 表格_解析);
+    b.func("生成", "format", 表格_格式化);
     b.finish("表格")
 }
 
@@ -1940,22 +1940,22 @@ fn 哈希_输入字节(args: &[Value]) -> Result<Vec<u8>, RuntimeError> {
     }
 }
 
-fn h_sha256_hex(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 哈希_摘要(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let data = 哈希_输入字节(&args)?;
     let digest = sha256_digest(&data);
     let hex: String = digest.iter().map(|b| format!("{:02x}", b)).collect();
     Ok(text_value(hex))
 }
 
-fn h_sha256_bytes(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 哈希_摘要字节(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let data = 哈希_输入字节(&args)?;
     Ok(Value::Bytes(std::rc::Rc::new(sha256_digest(&data).to_vec())))
 }
 
 fn 建哈希() -> Value {
     let mut b = ModBuilder::new();
-    b.func("摘要", "sha256", h_sha256_hex);
-    b.func("摘要字节", "digest", h_sha256_bytes);
+    b.func("摘要", "sha256", 哈希_摘要);
+    b.func("摘要字节", "digest", 哈希_摘要字节);
     b.finish("哈希")
 }
 
@@ -1977,7 +1977,7 @@ fn enc_input_bytes(args: &[Value]) -> Result<Vec<u8>, RuntimeError> {
 
 const B64_ALPHABET: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
-fn 编码_Base64编码(data: &[u8]) -> String {
+fn 编码_Base64编码字节(data: &[u8]) -> String {
     let mut out = String::new();
     for chunk in data.chunks(3) {
         let b0 = chunk[0] as u32;
@@ -2000,7 +2000,7 @@ fn 编码_Base64编码(data: &[u8]) -> String {
     out
 }
 
-fn 编码_Base64解码(text: &str) -> Result<Vec<u8>, RuntimeError> {
+fn 编码_Base64解码字节(text: &str) -> Result<Vec<u8>, RuntimeError> {
     let mut vals: Vec<u8> = Vec::new();
     let mut pad = 0usize;
     for c in text.chars() {
@@ -2043,13 +2043,13 @@ fn 编码_Base64解码(text: &str) -> Result<Vec<u8>, RuntimeError> {
     Ok(out)
 }
 
-fn e_hexlify(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 编码_十六进制化(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let data = enc_input_bytes(&args)?;
     let hex: String = data.iter().map(|b| format!("{:02x}", b)).collect();
     Ok(text_value(hex))
 }
 
-fn e_unhexlify(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 编码_从十六进制(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let text = string(&args, 0)?;
     let chars: Vec<char> = text.chars().filter(|c| !c.is_whitespace()).collect();
     if chars.len() % 2 != 0 {
@@ -2064,22 +2064,22 @@ fn e_unhexlify(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(Value::Bytes(std::rc::Rc::new(out)))
 }
 
-fn e_b64encode(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 编码_Base64编码(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let data = enc_input_bytes(&args)?;
-    Ok(text_value(编码_Base64编码(&data)))
+    Ok(text_value(编码_Base64编码字节(&data)))
 }
 
-fn e_b64decode(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 编码_Base64解码(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let text = string(&args, 0)?;
-    Ok(Value::Bytes(std::rc::Rc::new(编码_Base64解码(&text)?)))
+    Ok(Value::Bytes(std::rc::Rc::new(编码_Base64解码字节(&text)?)))
 }
 
 fn 建编码() -> Value {
     let mut b = ModBuilder::new();
-    b.func("十六进制化", "hexlify", e_hexlify);
-    b.func("从十六进制", "unhexlify", e_unhexlify);
-    b.func("Base64编码", "b64encode", e_b64encode);
-    b.func("Base64解码", "b64decode", e_b64decode);
+    b.func("十六进制化", "hexlify", 编码_十六进制化);
+    b.func("从十六进制", "unhexlify", 编码_从十六进制);
+    b.func("Base64编码", "b64encode", 编码_Base64编码);
+    b.func("Base64解码", "b64decode", 编码_Base64解码);
     b.finish("编码")
 }
 
