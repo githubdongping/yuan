@@ -453,15 +453,15 @@ impl 内建类型表 {
         // 属性（property）：描述符，`__获取描述器__`/`__设置描述器__` 调用保存的获取器/设置器。
         let mut pd: HashMap<String, 值> = HashMap::new();
         方法表!(pd, [
-            ("__获取描述器__", "__get__", prop_get),
-            ("__设置描述器__", "__set__", prop_set),
+            ("__获取描述器__", "__get__", 属性取),
+            ("__设置描述器__", "__set__", 属性设),
         ]);
         let property_type = make("属性", Some(object_type.clone()), pd, 类型种类::对象)?;
         let mut cd: HashMap<String, 值> = HashMap::new();
-        方法表!(cd, [("__获取描述器__", "__get__", cm_get)]);
+        方法表!(cd, [("__获取描述器__", "__get__", 类方法取)]);
         let classmethod_type = make("类方法", Some(object_type.clone()), cd, 类型种类::对象)?;
         let mut sd: HashMap<String, 值> = HashMap::new();
-        方法表!(sd, [("__获取描述器__", "__get__", sm_get)]);
+        方法表!(sd, [("__获取描述器__", "__get__", 静态方法取)]);
         let staticmethod_type = make("静态方法", Some(object_type.clone()), sd, 类型种类::对象)?;
 
         Ok(Rc::new(内建类型表 {
@@ -3412,7 +3412,7 @@ fn memoryview_cast(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值
             "“转换”的形状与字节长度不匹配",
         ));
     }
-    Ok(值::内存视图(Rc::new(crate::值模块::内存视图对象::contiguous(
+    Ok(值::内存视图(Rc::new(crate::值模块::内存视图对象::连续(
         m.缓冲.clone(),
         m.偏移,
         format,
@@ -3460,7 +3460,7 @@ fn memoryview_hex(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>
 // ———————————————————————————————————————————————————————————
 
 /// `属性.__获取描述器__(自身, 实例, 所有者)`：调用 `获取器(实例)`。
-pub fn prop_get(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub fn 属性取(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let this = 实参.first().cloned().unwrap_or(值::空);
     let 实例 = 实参.get(1).cloned().unwrap_or(值::空);
     let getter = match &this {
@@ -3474,7 +3474,7 @@ pub fn prop_get(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时�
 }
 
 /// `属性.__设置描述器__(自身, 实例, 值)`：调用 `设置器(实例, 值)`。
-pub fn prop_set(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub fn 属性设(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let this = 实参.first().cloned().unwrap_or(值::空);
     let 实例 = 实参.get(1).cloned().unwrap_or(值::空);
     let 值 = 实参.get(2).cloned().unwrap_or(值::空);
@@ -3502,7 +3502,7 @@ fn descriptor_func(v: &值) -> Option<值> {
 }
 
 /// `类方法.__获取描述器__(自身, 实例, 所有类)`：把函数绑定到类。
-pub fn cm_get(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub fn 类方法取(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let this = 实参.first().cloned().unwrap_or(值::空);
     let owner = 实参.get(2).cloned().unwrap_or(值::空);
     match descriptor_func(&this) {
@@ -3518,7 +3518,7 @@ pub fn cm_get(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运�
 }
 
 /// `静态方法.__获取描述器__(自身, 实例, 所有类)`：原样返回函数。
-pub fn sm_get(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub fn 静态方法取(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let this = 实参.first().cloned().unwrap_or(值::空);
     match descriptor_func(&this) {
         Some(f) if !matches!(f, 值::空) => Ok(f),

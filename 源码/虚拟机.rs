@@ -3010,7 +3010,7 @@ impl 虚拟机 {
                                     format!("内存视图索引越界：{}", i),
                                 ));
                             }
-                            return Ok(值::内存视图(Rc::new(m.child(i as usize))));
+                            return Ok(值::内存视图(Rc::new(m.子视图(i as usize))));
                         }
                         let n = m.长度() as i64;
                         let i = if *i < 0 { i + n } else { *i };
@@ -3432,10 +3432,10 @@ impl 虚拟机 {
                 来源: 迭代来源::序列 {
                     项目: if m.形状.len() > 1 {
                         (0..m.长度())
-                            .map(|i| 值::内存视图(Rc::new(m.child(i))))
+                            .map(|i| 值::内存视图(Rc::new(m.子视图(i))))
                             .collect()
                     } else {
-                        (0..m.elem_count())
+                        (0..m.元素个数())
                             .filter_map(|i| m.decode_elem(i))
                             .collect()
                     },
@@ -5048,7 +5048,7 @@ impl 虚拟机 {
                 Ok(项目.iter().any(|x| x == item))
             }
             值::内存视图(m) => match item.as_int() {
-                Some(x) => Ok((0..m.elem_count())
+                Some(x) => Ok((0..m.元素个数())
                     .filter_map(|i| m.decode(i))
                     .any(|v| v.as_int() == Some(x))),
                 None => Ok(false),

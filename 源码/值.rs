@@ -54,7 +54,7 @@ impl 内存视图对象 {
     }
 
     /// 按 C 顺序排布的连续视图（`转换` 用）。
-    pub fn contiguous(
+    pub fn 连续(
         buf: Rc<RefCell<Vec<u8>>>,
         off: usize,
         format: Rc<str>,
@@ -81,7 +81,7 @@ impl 内存视图对象 {
         }
     }
 
-    fn little_endian(&self) -> bool {
+    fn 小端(&self) -> bool {
         !(self.格式.starts_with('>') || self.格式.starts_with('!'))
     }
 
@@ -95,13 +95,13 @@ impl 内存视图对象 {
     }
 
     /// 元素总数（形状各维乘积）。
-    pub fn elem_count(&self) -> usize {
+    pub fn 元素个数(&self) -> usize {
         let n: usize = self.形状.iter().product();
         n.max(self.长度())
     }
 
     /// 第 `i` 个元素的**物理字节偏移**（第一维上按 stride 前进）。
-    fn byte_of(&self, i: usize) -> usize {
+    fn 字节位置(&self, i: usize) -> usize {
         let stride = self.步长.first().copied().unwrap_or(1);
         (self.偏移 as isize + i as isize * stride).max(0) as usize
     }
@@ -111,7 +111,7 @@ impl 内存视图对象 {
         if i >= self.长度() {
             return None;
         }
-        self.decode_at(self.byte_of(i))
+        self.decode_at(self.字节位置(i))
     }
 
     /// 解出第一个维度（不看形状，供 `转列表`/迭代使用）。
@@ -119,7 +119,7 @@ impl 内存视图对象 {
         if i >= self.长度() {
             return None;
         }
-        self.decode_at(self.byte_of(i))
+        self.decode_at(self.字节位置(i))
     }
 
     fn decode_at(&self, start: usize) -> Option<值> {
@@ -128,7 +128,7 @@ impl 内存视图对象 {
             return None;
         }
         let buf = self.缓冲.borrow();
-        let le = self.little_endian();
+        let le = self.小端();
         let b = |k: usize| buf[start + k];
         Some(match (self.fmt_char(), self.项大小) {
             ('b', 1) => 值::整数(b(0) as i8 as i64),
@@ -182,7 +182,7 @@ impl 内存视图对象 {
         if i >= self.长度() {
             return false;
         }
-        self.encode_at(self.byte_of(i), v)
+        self.encode_at(self.字节位置(i), v)
     }
 
     fn encode_at(&self, start: usize, v: &值) -> bool {
@@ -190,7 +190,7 @@ impl 内存视图对象 {
         if end > self.缓冲.borrow().len() {
             return false;
         }
-        let le = self.little_endian();
+        let le = self.小端();
         let n = match v.as_int() {
             Some(n) => n,
             None => match v {
@@ -224,7 +224,7 @@ impl 内存视图对象 {
     }
 
     /// 取第 `i` 个一维子视图（多维下标用）。
-    pub fn child(&self, i: usize) -> 内存视图对象 {
+    pub fn 子视图(&self, i: usize) -> 内存视图对象 {
         let stride = self.步长.first().copied().unwrap_or(1);
         let off = (self.偏移 as isize + i as isize * stride).max(0) as usize;
         let shape = if self.形状.len() > 1 { self.形状[1..].to_vec() } else { vec![1] };
@@ -294,7 +294,7 @@ impl 内存视图对象 {
         }
         let mut 项目 = Vec::with_capacity(self.形状[0]);
         for i in 0..self.形状[0] {
-            项目.push(self.child(i).tolist());
+            项目.push(self.子视图(i).tolist());
         }
         值::列表(Rc::new(RefCell::new(项目)))
     }
@@ -305,12 +305,12 @@ impl 内存视图对象 {
         if self.形状.len() <= 1 {
             let buf = self.缓冲.borrow();
             for i in 0..self.长度() {
-                let s = self.byte_of(i);
+                let s = self.字节位置(i);
                 输出.extend_from_slice(&buf[s..s + self.项大小]);
             }
         } else {
             for i in 0..self.形状[0] {
-                输出.extend(self.child(i).tobytes());
+                输出.extend(self.子视图(i).tobytes());
             }
         }
         输出

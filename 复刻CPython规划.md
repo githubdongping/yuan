@@ -1208,3 +1208,6 @@ P4「内建类型清点」收尾完成：`字节数组`、`冻结集合`、`字�
 
 ## 第 176 轮：局部变量批 var→变量、obj→对象、inst→实例、cls→类、dict→字典
 - 修 `std::env::var` 误伤；审计总数 21131→（见审计报告）。
+
+## 第 177 轮：描述符/内存视图辅助函数中文化
+- `prop_get/prop_set/cm_get/sm_get → 属性取/属性设/类方法取/静态方法取`；`child→子视图、elem_count→元素个数、byte_of→字节位置、contiguous→连续、little_endian→小端`。

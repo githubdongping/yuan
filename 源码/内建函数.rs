@@ -195,8 +195,8 @@ pub fn install(vm: &mut 虚拟机) -> Result<(), 运行时错误> {
     let obj_type = bt.对象类型.clone();
     let mut 属性字典: HashMap<String, 值> = HashMap::new();
     for (cn, en, f) in [
-        ("__获取描述器__", "__get__", prop_get as crate::值模块::原生函数),
-        ("__设置描述器__", "__set__", prop_set as crate::值模块::原生函数),
+        ("__获取描述器__", "__get__", 属性取 as crate::值模块::原生函数),
+        ("__设置描述器__", "__set__", 属性设 as crate::值模块::原生函数),
         ("__删除描述器__", "__delete__", prop_del as crate::值模块::原生函数),
         ("获取器", "getter", prop_getter as crate::值模块::原生函数),
         ("设置器", "setter", prop_setter as crate::值模块::原生函数),
@@ -215,7 +215,7 @@ pub fn install(vm: &mut 虚拟机) -> Result<(), 运行时错误> {
 
     let mut 类方法字典: HashMap<String, 值> = HashMap::new();
     for (cn, en, f) in [
-        ("__获取描述器__", "__get__", cm_get as crate::值模块::原生函数),
+        ("__获取描述器__", "__get__", 类方法取 as crate::值模块::原生函数),
     ] {
         类方法字典.insert(cn.to_string(), bf(cn, en, f));
     }
@@ -230,7 +230,7 @@ pub fn install(vm: &mut 虚拟机) -> Result<(), 运行时错误> {
 
     let mut 静态方法字典: HashMap<String, 值> = HashMap::new();
     for (cn, en, f) in [
-        ("__获取描述器__", "__get__", sm_get as crate::值模块::原生函数),
+        ("__获取描述器__", "__get__", 静态方法取 as crate::值模块::原生函数),
     ] {
         静态方法字典.insert(cn.to_string(), bf(cn, en, f));
     }
@@ -1458,7 +1458,7 @@ fn prop_with(v: &值, key: &str, val: 值) -> 值 {
     }
 }
 
-fn prop_get(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+fn 属性取(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let this = 实参.first().cloned().unwrap_or(值::空);
     let 对象 = 实参.get(1).cloned().unwrap_or(值::空);
     // 类上访问（`类.属性`）返回属性对象本身，与 Python 一致。
@@ -1472,7 +1472,7 @@ fn prop_get(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误
     vm.调用值(&getter, vec![对象], vec![])
 }
 
-fn prop_set(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+fn 属性设(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let this = 实参.first().cloned().unwrap_or(值::空);
     let 对象 = 实参.get(1).cloned().unwrap_or(值::空);
     let val = 实参.get(2).cloned().unwrap_or(值::空);
@@ -1513,7 +1513,7 @@ fn prop_deleter(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运
     Ok(prop_with(&this, "删", f))
 }
 
-fn cm_get(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+fn 类方法取(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let this = 实参.first().cloned().unwrap_or(值::空);
     let owner = 实参.get(2).cloned().unwrap_or(值::空);
     let f = prop_field(&this, "函数");
@@ -1523,7 +1523,7 @@ fn cm_get(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时
     })))
 }
 
-fn sm_get(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+fn 静态方法取(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let this = 实参.first().cloned().unwrap_or(值::空);
     Ok(prop_field(&this, "函数"))
 }
