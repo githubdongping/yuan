@@ -18,9 +18,9 @@ use std::collections::{HashMap, VecDeque};
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
-use crate::error::RuntimeError;
-use crate::value::Value;
-use crate::vm::{Frame, Vm};
+use crate::错误::RuntimeError;
+use crate::值::Value;
+use crate::虚拟机::{Frame, Vm};
 
 /// 还没完成的操作。
 pub enum PendingOp {
@@ -139,7 +139,7 @@ impl EventLoop {
     /// 把协程包成任务并放进就绪队列。
     pub fn submit(
         &mut self,
-        coro: &Rc<RefCell<crate::vm::Generator>>,
+        coro: &Rc<RefCell<crate::虚拟机::Generator>>,
     ) -> Result<Rc<RefCell<Future>>, RuntimeError> {
         let handle = Future::pending(PendingOp::Manual);
         self.adopt(coro, handle.clone())?;
@@ -149,7 +149,7 @@ impl EventLoop {
     /// 同上，但用调用者给的「把手」（任务跑完时完成它）。
     pub fn adopt(
         &mut self,
-        coro: &Rc<RefCell<crate::vm::Generator>>,
+        coro: &Rc<RefCell<crate::虚拟机::Generator>>,
         handle: Rc<RefCell<Future>>,
     ) -> Result<(), RuntimeError> {
         let frame = {

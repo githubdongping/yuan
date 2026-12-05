@@ -11,8 +11,8 @@ use std::io::Read;
 use std::path::Path;
 use std::rc::Rc;
 
-use crate::code::{CodeObject, Instr};
-use crate::value::Value;
+use crate::字节码::{CodeObject, Instr};
+use crate::值::Value;
 
 /// 缓存文件魔数。
 const 魔数: &[u8; 8] = b"YYCACHE1";
@@ -439,4 +439,4 @@ pub fn 写缓存(path: &Path, src: &[u8], code: &CodeObject) {
     let _ = std::fs::write(path, all);
 }
 
-include!("cache_op.rs");
+include!("字节码缓存_操作码.rs");

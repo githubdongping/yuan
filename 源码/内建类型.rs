@@ -11,10 +11,10 @@
 use std::collections::HashMap;
 use std::rc::Rc;
 
-use crate::error::RuntimeError;
-use crate::types::{type_new, TypeKind, TypeObject};
-use crate::vm::Vm;
-use crate::value::{BoundMethod, BuiltinFunc, NativeFn, PyDict, PyIterator, Value};
+use crate::错误::RuntimeError;
+use crate::类型对象::{type_new, TypeKind, TypeObject};
+use crate::虚拟机::Vm;
+use crate::值::{BoundMethod, BuiltinFunc, NativeFn, PyDict, PyIterator, Value};
 
 /// 内建类型集合。
 pub struct BuiltinTypes {
@@ -148,7 +148,7 @@ macro_rules! methods {
     ($dict:ident, [ $( ($cn:literal, $en:literal, $f:path) ),* $(,)? ]) => {
         $(
             {
-                crate::spec::register_chinese_alias($en, $cn);
+                crate::语法规范::register_chinese_alias($en, $cn);
                 let f = Value::Builtin(BuiltinFunc::new($cn, $en, $f as NativeFn, ""));
                 $dict.entry($cn.to_string()).or_insert(f);
             }
@@ -507,13 +507,13 @@ impl BuiltinTypes {
 // 文本方法
 // ———————————————————————————————————————————————————————————
 
-fn str_upper(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn str_upper(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(text(a_str(&args, 0, "upper")?.to_uppercase()))
 }
-fn str_lower(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn str_lower(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(text(a_str(&args, 0, "lower")?.to_lowercase()))
 }
-fn str_capitalize(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn str_capitalize(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let s = a_str(&args, 0, "capitalize")?;
     let mut it = s.chars();
     let out = match it.next() {
@@ -522,7 +522,7 @@ fn str_capitalize(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, Ru
     };
     Ok(text(out))
 }
-fn str_title(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn str_title(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let s = a_str(&args, 0, "title")?;
     let mut out = String::new();
     let mut prev_alpha = false;
@@ -541,7 +541,7 @@ fn str_title(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, Runtime
     }
     Ok(text(out))
 }
-fn str_strip(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn str_strip(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let s = a_str(&args, 0, "strip")?;
     if args.len() > 1 {
         let cs = a_str(&args, 1, "strip")?;
@@ -550,7 +550,7 @@ fn str_strip(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, Runtime
         Ok(text(s.trim().to_string()))
     }
 }
-fn str_lstrip(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn str_lstrip(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let s = a_str(&args, 0, "lstrip")?;
     if args.len() > 1 {
         let cs = a_str(&args, 1, "lstrip")?;
@@ -559,7 +559,7 @@ fn str_lstrip(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, Runtim
         Ok(text(s.trim_start().to_string()))
     }
 }
-fn str_rstrip(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn str_rstrip(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let s = a_str(&args, 0, "rstrip")?;
     if args.len() > 1 {
         let cs = a_str(&args, 1, "rstrip")?;
@@ -568,7 +568,7 @@ fn str_rstrip(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, Runtim
         Ok(text(s.trim_end().to_string()))
     }
 }
-fn str_split(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn str_split(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let s = a_str(&args, 0, "split")?;
     let parts: Vec<String> = if args.len() > 1 && !matches!(args[1], Value::None) {
         let sep = a_str(&args, 1, "split")?;
@@ -594,7 +594,7 @@ fn str_split(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, Runtime
         parts.into_iter().map(text).collect(),
     ))))
 }
-fn str_rsplit(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn str_rsplit(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let s = a_str(&args, 0, "rsplit")?;
     let maxs = a_opt_int(&args, 2).unwrap_or(-1);
     let merged: Vec<String> = if args.len() > 1 && !matches!(args[1], Value::None) {
@@ -638,18 +638,18 @@ fn str_rsplit(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, Runtim
         merged.into_iter().map(text).collect(),
     ))))
 }
-fn str_rindex(vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn str_rindex(vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     match str_rfind(vm, args.clone())? {
         Value::Int(n) if n >= 0 => Ok(Value::Int(n)),
         _ => Err(RuntimeError::new("ValueError", "子串未找到")),
     }
 }
-fn str_splitlines(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn str_splitlines(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let s = a_str(&args, 0, "splitlines")?;
     let parts: Vec<Value> = s.lines().map(text).collect();
     Ok(Value::List(Rc::new(std::cell::RefCell::new(parts))))
 }
-fn str_join(vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn str_join(vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let sep = a_str(&args, 0, "join")?;
     let items = vm.iterate_to_vec(arg(&args, 1, "join")?)?;
     let mut out: Vec<String> = Vec::with_capacity(items.len());
@@ -666,17 +666,17 @@ fn str_join(vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeEr
     }
     Ok(text(out.join(sep.as_str())))
 }
-fn str_startswith(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn str_startswith(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let s = a_str(&args, 0, "startswith")?;
     let p = a_str(&args, 1, "startswith")?;
     Ok(Value::Bool(s.starts_with(p.as_str())))
 }
-fn str_endswith(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn str_endswith(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let s = a_str(&args, 0, "endswith")?;
     let p = a_str(&args, 1, "endswith")?;
     Ok(Value::Bool(s.ends_with(p.as_str())))
 }
-fn str_find(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn str_find(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let s = a_str(&args, 0, "find")?;
     let p = a_str(&args, 1, "find")?;
     Ok(Value::Int(match s.find(p.as_str()) {
@@ -684,7 +684,7 @@ fn str_find(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeE
         None => -1,
     }))
 }
-fn str_rfind(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn str_rfind(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let s = a_str(&args, 0, "rfind")?;
     let p = a_str(&args, 1, "rfind")?;
     Ok(Value::Int(match s.rfind(p.as_str()) {
@@ -692,7 +692,7 @@ fn str_rfind(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, Runtime
         None => -1,
     }))
 }
-fn str_index(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn str_index(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let s = a_str(&args, 0, "index")?;
     let p = a_str(&args, 1, "index")?;
     match s.find(p.as_str()) {
@@ -700,7 +700,7 @@ fn str_index(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, Runtime
         None => Err(RuntimeError::new("ValueError", "索引：子串未找到")),
     }
 }
-fn str_count(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn str_count(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let s = a_str(&args, 0, "count")?;
     let p = a_str(&args, 1, "count")?;
     if p.is_empty() {
@@ -708,7 +708,7 @@ fn str_count(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, Runtime
     }
     Ok(Value::Int(s.matches(p.as_str()).count() as i64))
 }
-fn str_replace(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn str_replace(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let s = a_str(&args, 0, "replace")?;
     let from = a_str(&args, 1, "replace")?;
     let to = a_str(&args, 2, "replace")?;
@@ -722,11 +722,11 @@ fn str_replace(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, Runti
         Ok(text(s.replace(from.as_str(), to.as_str())))
     }
 }
-fn str_encode(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn str_encode(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let s = a_str(&args, 0, "encode")?;
     Ok(Value::Bytes(Rc::new(s.into_bytes())))
 }
-fn str_format(vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn str_format(vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     // 支持 `{}`、`{0}`、`{0.属性}`、`{!r}`、`{:.2f}`、`{0:>8}` 等常见写法。
     let s = a_str(&args, 0, "format")?;
     let chars: Vec<char> = s.chars().collect();
@@ -851,7 +851,7 @@ fn str_format(vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, Runtime
 ///
 /// 语法：`[[填充]对齐][符号][#][0][宽度][,][.精度][类型]`。
 pub fn apply_format_spec(
-    vm: &mut crate::vm::Vm,
+    vm: &mut crate::虚拟机::Vm,
     v: &Value,
     spec: &str,
 ) -> Result<String, RuntimeError> {
@@ -958,7 +958,7 @@ pub fn apply_format_spec(
                         let t = format!("{:.*}", p, ax);
                         trim_zeros(&t)
                     } else {
-                        crate::builtin_types::fmt_float(ax)
+                        crate::内建类型::fmt_float(ax)
                     }
                 }
             };
@@ -1075,7 +1075,7 @@ fn group_digits(s: &str, sep: char) -> String {
     format!("{}{}", out, rest)
 }
 
-fn str_swapcase(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn str_swapcase(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let s = a_str(&args, 0, "swapcase")?;
     let out: String = s
         .chars()
@@ -1091,7 +1091,7 @@ fn str_swapcase(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, Runt
         .collect();
     Ok(text(out))
 }
-fn str_center(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn str_center(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let s = a_str(&args, 0, "center")?;
     let w = a_int(&args, 1, "center")?.max(0) as usize;
     let fill = if args.len() > 2 {
@@ -1115,7 +1115,7 @@ fn str_center(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, Runtim
         fc.repeat(right)
     )))
 }
-fn str_ljust(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn str_ljust(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let s = a_str(&args, 0, "ljust")?;
     let w = a_int(&args, 1, "ljust")?.max(0) as usize;
     let cur = s.chars().count();
@@ -1124,7 +1124,7 @@ fn str_ljust(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, Runtime
     }
     Ok(text(format!("{}{}", s, " ".repeat(w - cur))))
 }
-fn str_rjust(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn str_rjust(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let s = a_str(&args, 0, "rjust")?;
     let w = a_int(&args, 1, "rjust")?.max(0) as usize;
     let cur = s.chars().count();
@@ -1133,7 +1133,7 @@ fn str_rjust(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, Runtime
     }
     Ok(text(format!("{}{}", " ".repeat(w - cur), s)))
 }
-fn str_zfill(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn str_zfill(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let s = a_str(&args, 0, "zfill")?;
     let w = a_int(&args, 1, "zfill")?.max(0) as usize;
     let cur = s.chars().count();
@@ -1146,7 +1146,7 @@ fn str_zfill(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, Runtime
     };
     Ok(text(format!("{}{}{}", sign, "0".repeat(w - cur), body)))
 }
-fn str_expandtabs(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn str_expandtabs(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let s = a_str(&args, 0, "expandtabs")?;
     let n = if args.len() > 1 {
         a_int(&args, 1, "expandtabs")?.max(1) as usize
@@ -1170,7 +1170,7 @@ fn str_expandtabs(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, Ru
     }
     Ok(text(out))
 }
-fn str_partition(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn str_partition(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let s = a_str(&args, 0, "partition")?;
     let sep = a_str(&args, 1, "partition")?;
     let parts: Vec<Value> = match s.find(sep.as_str()) {
@@ -1183,7 +1183,7 @@ fn str_partition(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, Run
     };
     Ok(Value::Tuple(Rc::new(parts)))
 }
-fn str_rpartition(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn str_rpartition(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let s = a_str(&args, 0, "rpartition")?;
     let sep = a_str(&args, 1, "rpartition")?;
     let parts: Vec<Value> = match s.rfind(sep.as_str()) {
@@ -1196,62 +1196,62 @@ fn str_rpartition(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, Ru
     };
     Ok(Value::Tuple(Rc::new(parts)))
 }
-fn str_removeprefix(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn str_removeprefix(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let s = a_str(&args, 0, "removeprefix")?;
     let p = a_str(&args, 1, "removeprefix")?;
     Ok(text(s.strip_prefix(p.as_str()).unwrap_or(&s).to_string()))
 }
-fn str_removesuffix(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn str_removesuffix(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let s = a_str(&args, 0, "removesuffix")?;
     let p = a_str(&args, 1, "removesuffix")?;
     Ok(text(s.strip_suffix(p.as_str()).unwrap_or(&s).to_string()))
 }
-fn str_isdigit(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn str_isdigit(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let s = a_str(&args, 0, "isdigit")?;
     Ok(Value::Bool(!s.is_empty() && s.chars().all(|c| c.is_numeric())))
 }
-fn str_isalpha(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn str_isalpha(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let s = a_str(&args, 0, "isalpha")?;
     Ok(Value::Bool(!s.is_empty() && s.chars().all(|c| c.is_alphabetic())))
 }
-fn str_isalnum(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn str_isalnum(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let s = a_str(&args, 0, "isalnum")?;
     Ok(Value::Bool(
         !s.is_empty() && s.chars().all(|c| c.is_alphanumeric()),
     ))
 }
-fn str_islower(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn str_islower(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let s = a_str(&args, 0, "islower")?;
     Ok(Value::Bool(!s.is_empty() && s.chars().any(|c| c.is_lowercase()) && s == s.to_lowercase()))
 }
-fn str_isupper(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn str_isupper(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let s = a_str(&args, 0, "isupper")?;
     Ok(Value::Bool(!s.is_empty() && s.chars().any(|c| c.is_uppercase()) && s == s.to_uppercase()))
 }
-fn str_isspace(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn str_isspace(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let s = a_str(&args, 0, "isspace")?;
     Ok(Value::Bool(!s.is_empty() && s.chars().all(|c| c.is_whitespace())))
 }
-fn str_isprintable(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn str_isprintable(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let s = a_str(&args, 0, "isprintable")?;
     Ok(Value::Bool(!s.chars().any(|c| c.is_control())))
 }
-fn str_isidentifier(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn str_isidentifier(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let s = a_str(&args, 0, "isidentifier")?;
     let mut it = s.chars();
     let ok = match it.next() {
         Some(c) => (c.is_alphabetic() || c == '_')
             && it.all(|c| c.is_alphanumeric() || c == '_')
-            && crate::spec::kw_of(&s).is_none(),
+            && crate::语法规范::kw_of(&s).is_none(),
         None => false,
     };
     Ok(Value::Bool(ok))
 }
-fn str_isascii(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn str_isascii(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let s = a_str(&args, 0, "isascii")?;
     Ok(Value::Bool(s.is_ascii()))
 }
-fn str_translate(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn str_translate(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let s = a_str(&args, 0, "translate")?;
     let table = arg(&args, 1, "translate")?;
     let mut out = String::new();
@@ -1274,7 +1274,7 @@ fn str_translate(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, Run
     }
     Ok(text(out))
 }
-fn str_istitle(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn str_istitle(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let s = a_str(&args, 0, "istitle")?;
     let mut prev_cased = false;
     let mut seen_cased = false;
@@ -1295,9 +1295,9 @@ fn str_istitle(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, Runti
     }
     Ok(Value::Bool(seen_cased))
 }
-fn str_maketrans(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn str_maketrans(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     // 实例调用时 args[0] 是 self，跳过它；`x` 是第一个真正的参数。
-    let mut d = crate::value::PyDict::new();
+    let mut d = crate::值::PyDict::new();
     let x = if args.len() > 1 {
         arg(&args, 1, "maketrans")?
     } else {
@@ -1339,7 +1339,7 @@ fn str_maketrans(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, Run
     }
     Ok(Value::new_dict(d))
 }
-fn str_format_map(vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn str_format_map(vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let s = a_str(&args, 0, "format_map")?;
     let mapping = match arg(&args, 1, "format_map")? {
         Value::Dict(d) => d.clone(),
@@ -1407,7 +1407,7 @@ fn str_format_map(vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, Run
             if spec.is_empty() {
                 out.push_str(&vm.to_str(&v)?);
             } else {
-                out.push_str(&crate::builtin_types::apply_format_spec(vm, &v, &spec)?);
+                out.push_str(&crate::内建类型::apply_format_spec(vm, &v, &spec)?);
             }
             i = j + 1;
         } else if c == '}' {
@@ -1424,7 +1424,7 @@ fn str_format_map(vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, Run
     }
     Ok(text(out))
 }
-fn str_to_int(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn str_to_int(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let s = a_str(&args, 0, "to_int")?;
     let base = if args.len() > 1 { a_int(&args, 1, "to_int")? } else { 10 };
     match i64::from_str_radix(s.trim(), base as u32) {
@@ -1435,7 +1435,7 @@ fn str_to_int(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, Runtim
         )),
     }
 }
-fn str_to_float(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn str_to_float(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let s = a_str(&args, 0, "to_float")?;
     match s.trim().parse::<f64>() {
         Ok(f) => Ok(Value::Float(f)),
@@ -1450,18 +1450,18 @@ fn str_to_float(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, Runt
 // 列表方法
 // ———————————————————————————————————————————————————————————
 
-fn list_append(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn list_append(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let l = a_list(&args, 0, "append")?;
     l.borrow_mut().push(arg(&args, 1, "append")?.clone());
     Ok(Value::None)
 }
-fn list_extend(vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn list_extend(vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let l = a_list(&args, 0, "extend")?;
     let items = vm.iterate_to_vec(arg(&args, 1, "extend")?)?;
     l.borrow_mut().extend(items);
     Ok(Value::None)
 }
-fn list_insert(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn list_insert(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let l = a_list(&args, 0, "insert")?;
     let mut i = a_int(&args, 1, "insert")?;
     let n = l.borrow().len() as i64;
@@ -1472,19 +1472,19 @@ fn list_insert(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, Runti
     l.borrow_mut().insert(i, arg(&args, 2, "insert")?.clone());
     Ok(Value::None)
 }
-fn list_remove(vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn list_remove(vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let l = a_list(&args, 0, "remove")?;
     let target = arg(&args, 1, "remove")?;
     let items = l.borrow().clone();
     for (i, it) in items.iter().enumerate() {
-        if vm.compare(crate::ast::CmpOp::Eq, it, target)?.is_truthy() {
+        if vm.compare(crate::语法树::CmpOp::Eq, it, target)?.is_truthy() {
             l.borrow_mut().remove(i);
             return Ok(Value::None);
         }
     }
     Err(RuntimeError::new("ValueError", "移除：元素不在列表中"))
 }
-fn list_pop(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn list_pop(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let l = a_list(&args, 0, "pop")?;
     let n = l.borrow().len() as i64;
     if n == 0 {
@@ -1504,35 +1504,35 @@ fn list_pop(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeE
     let v = l.borrow_mut().remove(i as usize);
     Ok(v)
 }
-fn list_clear(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn list_clear(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let l = a_list(&args, 0, "clear")?;
     l.borrow_mut().clear();
     Ok(Value::None)
 }
-fn list_index(vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn list_index(vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let l = a_list(&args, 0, "index")?;
     let target = arg(&args, 1, "index")?;
     let items = l.borrow().clone();
     for (i, it) in items.iter().enumerate() {
-        if vm.compare(crate::ast::CmpOp::Eq, it, target)?.is_truthy() {
+        if vm.compare(crate::语法树::CmpOp::Eq, it, target)?.is_truthy() {
             return Ok(Value::Int(i as i64));
         }
     }
     Err(RuntimeError::new("ValueError", "索引：元素不在列表中"))
 }
-fn list_count(vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn list_count(vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let l = a_list(&args, 0, "count")?;
     let target = arg(&args, 1, "count")?;
     let items = l.borrow().clone();
     let mut n = 0i64;
     for it in &items {
-        if vm.compare(crate::ast::CmpOp::Eq, it, target)?.is_truthy() {
+        if vm.compare(crate::语法树::CmpOp::Eq, it, target)?.is_truthy() {
             n += 1;
         }
     }
     Ok(Value::Int(n))
 }
-fn list_sort(vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn list_sort(vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let l = a_list(&args, 0, "sort")?;
     let mut reverse = if args.len() > 1 {
         vm.is_truthy(arg(&args, 1, "sort")?)?
@@ -1563,7 +1563,7 @@ fn list_sort(vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeE
     for i in 1..n {
         let mut j = i;
         while j > 0 {
-            let less = vm.compare(crate::ast::CmpOp::Lt, &pairs[j].0, &pairs[j - 1].0)?;
+            let less = vm.compare(crate::语法树::CmpOp::Lt, &pairs[j].0, &pairs[j - 1].0)?;
             let lt = less.is_truthy();
             let swap = if reverse { !lt } else { lt };
             if swap {
@@ -1578,12 +1578,12 @@ fn list_sort(vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeE
     *l.borrow_mut() = sorted;
     Ok(Value::None)
 }
-fn list_reverse(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn list_reverse(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let l = a_list(&args, 0, "reverse")?;
     l.borrow_mut().reverse();
     Ok(Value::None)
 }
-fn list_copy(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn list_copy(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let l = a_list(&args, 0, "copy")?;
     let items = l.borrow().clone();
     Ok(Value::List(Rc::new(std::cell::RefCell::new(items))))
@@ -1603,13 +1603,13 @@ fn a_dict(args: &[Value], i: usize, en: &str) -> Result<Rc<std::cell::RefCell<Py
     }
 }
 
-fn dict_get(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn dict_get(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let d = a_dict(&args, 0, "get")?;
     let k = arg(&args, 1, "get")?;
     let found = d.borrow().get(k).cloned();
     Ok(found.unwrap_or_else(|| args.get(2).cloned().unwrap_or(Value::None)))
 }
-fn dict_update(vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn dict_update(vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let d = a_dict(&args, 0, "update")?;
     match arg(&args, 1, "update")? {
         Value::Dict(other) => {
@@ -1637,7 +1637,7 @@ fn dict_update(vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, Runtim
     }
     Ok(Value::None)
 }
-fn dict_pop(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn dict_pop(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let d = a_dict(&args, 0, "pop")?;
     let k = arg(&args, 1, "pop")?;
     let r = d.borrow_mut().remove(k);
@@ -1649,7 +1649,7 @@ fn dict_pop(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeE
         },
     }
 }
-fn dict_popitem(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn dict_popitem(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let d = a_dict(&args, 0, "popitem")?;
     let first = d.borrow().keys().first().cloned();
     match first {
@@ -1660,12 +1660,12 @@ fn dict_popitem(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, Runt
         None => Err(RuntimeError::new("KeyError", "弹出项：字典是空的")),
     }
 }
-fn dict_clear(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn dict_clear(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let d = a_dict(&args, 0, "clear")?;
     d.borrow_mut().clear();
     Ok(Value::None)
 }
-fn dict_setdefault(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn dict_setdefault(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let d = a_dict(&args, 0, "setdefault")?;
     let k = arg(&args, 1, "setdefault")?.clone();
     if let Some(v) = d.borrow().get(&k).cloned() {
@@ -1675,19 +1675,19 @@ fn dict_setdefault(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, R
     d.borrow_mut().insert(k, dflt.clone());
     Ok(dflt)
 }
-fn dict_keys(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn dict_keys(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let d = a_dict(&args, 0, "keys")?;
     Ok(Value::DictView(Rc::clone(&d), 0))
 }
-fn dict_values(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn dict_values(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let d = a_dict(&args, 0, "values")?;
     Ok(Value::DictView(Rc::clone(&d), 1))
 }
-fn dict_items(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn dict_items(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let d = a_dict(&args, 0, "items")?;
     Ok(Value::DictView(Rc::clone(&d), 2))
 }
-fn dict_copy(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn dict_copy(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let d = a_dict(&args, 0, "copy")?;
     let mut out = PyDict::new();
     for (k, v) in d.borrow().items() {
@@ -1695,7 +1695,7 @@ fn dict_copy(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, Runtime
     }
     Ok(Value::Dict(Rc::new(std::cell::RefCell::new(out))))
 }
-fn dict_fromkeys(vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn dict_fromkeys(vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let keys = vm.iterate_to_vec(arg(&args, 1, "fromkeys")?)?;
     let dflt = args.get(2).cloned().unwrap_or(Value::None);
     let mut out = PyDict::new();
@@ -1709,7 +1709,7 @@ fn dict_fromkeys(vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, Runt
 // 集合方法
 // ———————————————————————————————————————————————————————————
 
-fn a_set(args: &[Value], i: usize, en: &str) -> Result<Rc<std::cell::RefCell<crate::value::PySet>>, RuntimeError> {
+fn a_set(args: &[Value], i: usize, en: &str) -> Result<Rc<std::cell::RefCell<crate::值::PySet>>, RuntimeError> {
     match arg(args, i, en)? {
         Value::Set(s) => Ok(s.clone()),
         other => Err(typo(
@@ -1723,13 +1723,13 @@ fn set_contains(list: &[Value], v: &Value) -> bool {
     list.iter().any(|x| x == v)
 }
 
-fn set_add(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn set_add(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let s = a_set(&args, 0, "add")?;
     let v = arg(&args, 1, "add")?.clone();
     s.borrow_mut().insert(v);
     Ok(Value::None)
 }
-fn set_remove(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn set_remove(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let s = a_set(&args, 0, "remove")?;
     let v = arg(&args, 1, "remove")?;
     let r = s.borrow_mut().remove(v);
@@ -1738,13 +1738,13 @@ fn set_remove(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, Runtim
         None => Err(RuntimeError::new("KeyError", "移除：元素不在集合中")),
     }
 }
-fn set_discard(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn set_discard(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let s = a_set(&args, 0, "discard")?;
     let v = arg(&args, 1, "discard")?;
     s.borrow_mut().discard(v);
     Ok(Value::None)
 }
-fn set_pop(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn set_pop(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let s = a_set(&args, 0, "pop")?;
     let first = s.borrow().entries.first().cloned();
     match first {
@@ -1755,12 +1755,12 @@ fn set_pop(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeEr
         None => Err(RuntimeError::new("KeyError", "从空集合弹出")),
     }
 }
-fn set_clear(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn set_clear(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let s = a_set(&args, 0, "clear")?;
     s.borrow_mut().clear();
     Ok(Value::None)
 }
-fn set_update(vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn set_update(vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let s = a_set(&args, 0, "update")?;
     let items = vm.iterate_to_vec(arg(&args, 1, "update")?)?;
     let mut b = s.borrow_mut();
@@ -1769,20 +1769,20 @@ fn set_update(vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, Runtime
     }
     Ok(Value::None)
 }
-fn set_intersection_update(vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn set_intersection_update(vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let s = a_set(&args, 0, "intersection_update")?;
     let other = vm.iterate_to_vec(arg(&args, 1, "intersection_update")?)?;
     s.borrow_mut().retain(|x| set_contains(&other, x));
     Ok(Value::None)
 }
-fn set_difference_update(vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn set_difference_update(vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let s = a_set(&args, 0, "difference_update")?;
     let other = vm.iterate_to_vec(arg(&args, 1, "difference_update")?)?;
     s.borrow_mut().retain(|x| !set_contains(&other, x));
     Ok(Value::None)
 }
 fn set_symmetric_difference_update(
-    vm: &mut crate::vm::Vm,
+    vm: &mut crate::虚拟机::Vm,
     args: Vec<Value>,
 ) -> Result<Value, RuntimeError> {
     let s = a_set(&args, 0, "symmetric_difference_update")?;
@@ -1805,25 +1805,25 @@ fn sym_diff(a: &[Value], b: &[Value]) -> Vec<Value> {
     }
     out
 }
-fn set_issubset(vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn set_issubset(vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let s = a_set(&args, 0, "issubset")?;
     let other = vm.iterate_to_vec(arg(&args, 1, "issubset")?)?;
     let b = s.borrow();
     Ok(Value::Bool(b.iter().all(|x| set_contains(&other, x))))
 }
-fn set_issuperset(vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn set_issuperset(vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let s = a_set(&args, 0, "issuperset")?;
     let other = vm.iterate_to_vec(arg(&args, 1, "issuperset")?)?;
     let b = s.borrow();
     Ok(Value::Bool(other.iter().all(|x| b.contains(x))))
 }
-fn set_isdisjoint(vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn set_isdisjoint(vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let s = a_set(&args, 0, "isdisjoint")?;
     let other = vm.iterate_to_vec(arg(&args, 1, "isdisjoint")?)?;
     let b = s.borrow();
     Ok(Value::Bool(other.iter().all(|x| !b.contains(x))))
 }
-fn set_union(vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn set_union(vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let s = a_set(&args, 0, "union")?;
     let other = vm.iterate_to_vec(arg(&args, 1, "union")?)?;
     let mut out = s.borrow().to_vec();
@@ -1834,27 +1834,27 @@ fn set_union(vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeE
     }
     Ok(Value::new_set(out))
 }
-fn set_intersection(vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn set_intersection(vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let s = a_set(&args, 0, "intersection")?;
     let other = vm.iterate_to_vec(arg(&args, 1, "intersection")?)?;
     let b = s.borrow();
     let out: Vec<Value> = b.iter().filter(|x| set_contains(&other, x)).cloned().collect();
     Ok(Value::new_set(out))
 }
-fn set_difference(vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn set_difference(vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let s = a_set(&args, 0, "difference")?;
     let other = vm.iterate_to_vec(arg(&args, 1, "difference")?)?;
     let b = s.borrow();
     let out: Vec<Value> = b.iter().filter(|x| !set_contains(&other, x)).cloned().collect();
     Ok(Value::new_set(out))
 }
-fn set_symmetric_difference(vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn set_symmetric_difference(vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let s = a_set(&args, 0, "symmetric_difference")?;
     let other = vm.iterate_to_vec(arg(&args, 1, "symmetric_difference")?)?;
     let out = sym_diff(&s.borrow().to_vec(), &other);
     Ok(Value::new_set(out))
 }
-fn set_copy(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn set_copy(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let s = a_set(&args, 0, "copy")?;
     let b = s.borrow().to_vec();
     Ok(Value::new_set(b))
@@ -1874,22 +1874,22 @@ fn a_tuple(args: &[Value], i: usize, en: &str) -> Result<Rc<Vec<Value>>, Runtime
     }
 }
 
-fn tuple_count(vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn tuple_count(vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let t = a_tuple(&args, 0, "count")?;
     let target = arg(&args, 1, "count")?;
     let mut n = 0i64;
     for it in t.iter() {
-        if vm.compare(crate::ast::CmpOp::Eq, it, target)?.is_truthy() {
+        if vm.compare(crate::语法树::CmpOp::Eq, it, target)?.is_truthy() {
             n += 1;
         }
     }
     Ok(Value::Int(n))
 }
-fn tuple_index(vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn tuple_index(vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let t = a_tuple(&args, 0, "index")?;
     let target = arg(&args, 1, "index")?;
     for (i, it) in t.iter().enumerate() {
-        if vm.compare(crate::ast::CmpOp::Eq, it, target)?.is_truthy() {
+        if vm.compare(crate::语法树::CmpOp::Eq, it, target)?.is_truthy() {
             return Ok(Value::Int(i as i64));
         }
     }
@@ -1970,7 +1970,7 @@ fn find_in(hay: &[u8], needle: &[u8], start: usize, end: usize, rev: bool) -> Op
     pos.map(|p| start + p)
 }
 
-fn bytes_decode(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn bytes_decode(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let b = a_bytes(&args, 0, "decode")?;
     match std::str::from_utf8(&b) {
         Ok(s) => Ok(text(s.to_string())),
@@ -1980,7 +1980,7 @@ fn bytes_decode(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, Runt
         )),
     }
 }
-fn bytes_hex(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn bytes_hex(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let b = a_bytes(&args, 0, "hex")?;
     let mut s = String::with_capacity(b.len() * 2);
     for x in b.iter() {
@@ -2065,7 +2065,7 @@ fn split_pieces(b: &[u8], sep: &Option<Vec<u8>>, maxsplit: i64) -> Result<Vec<Ve
     Ok(pieces)
 }
 
-fn bytes_split(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn bytes_split(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let b = a_bytes(&args, 0, "split")?;
     let sep = a_opt_bytes(&args, 1, "split")?;
     let maxsplit = a_opt_int(&args, 2).unwrap_or(-1);
@@ -2073,7 +2073,7 @@ fn bytes_split(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, Runti
     let list: Vec<Value> = pieces.into_iter().map(|p| Value::Bytes(Rc::new(p))).collect();
     Ok(Value::List(Rc::new(std::cell::RefCell::new(list))))
 }
-fn bytes_replace(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn bytes_replace(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let b = a_bytes(&args, 0, "replace")?;
     let from = a_bytes(&args, 1, "replace")?;
     let to = a_bytes(&args, 2, "replace")?;
@@ -2120,25 +2120,25 @@ fn strip_bounds(b: &[u8], set: &Option<Vec<u8>>, left: bool, right: bool) -> (us
     }
     (start, end)
 }
-fn bytes_strip(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn bytes_strip(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let b = a_bytes(&args, 0, "strip")?;
     let set = a_opt_bytes(&args, 1, "strip")?;
     let (s, e) = strip_bounds(&b, &set, true, true);
     Ok(Value::Bytes(Rc::new(b[s..e].to_vec())))
 }
-fn bytes_lstrip(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn bytes_lstrip(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let b = a_bytes(&args, 0, "lstrip")?;
     let set = a_opt_bytes(&args, 1, "lstrip")?;
     let (s, _) = strip_bounds(&b, &set, true, false);
     Ok(Value::Bytes(Rc::new(b[s..].to_vec())))
 }
-fn bytes_rstrip(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn bytes_rstrip(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let b = a_bytes(&args, 0, "rstrip")?;
     let set = a_opt_bytes(&args, 1, "rstrip")?;
     let (_, e) = strip_bounds(&b, &set, false, true);
     Ok(Value::Bytes(Rc::new(b[..e].to_vec())))
 }
-fn bytes_startswith(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn bytes_startswith(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let b = a_bytes(&args, 0, "startswith")?;
     let p = a_bytes(&args, 1, "startswith")?;
     let (s, e) = clamp_range(b.len(), a_opt_int(&args, 2), a_opt_int(&args, 3));
@@ -2146,7 +2146,7 @@ fn bytes_startswith(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, 
         e - s >= p.len() && &b[s..s + p.len()] == p.as_slice(),
     ))
 }
-fn bytes_endswith(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn bytes_endswith(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let b = a_bytes(&args, 0, "endswith")?;
     let p = a_bytes(&args, 1, "endswith")?;
     let (s, e) = clamp_range(b.len(), a_opt_int(&args, 2), a_opt_int(&args, 3));
@@ -2163,7 +2163,7 @@ fn find_bytes(hay: &[u8], needle: &[u8]) -> Option<usize> {
     }
     (0..=hay.len() - needle.len()).find(|&i| &hay[i..i + needle.len()] == needle)
 }
-fn bytes_find(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn bytes_find(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let b = a_bytes(&args, 0, "find")?;
     let p = a_bytes(&args, 1, "find")?;
     let (s, e) = clamp_range(b.len(), a_opt_int(&args, 2), a_opt_int(&args, 3));
@@ -2171,7 +2171,7 @@ fn bytes_find(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, Runtim
         find_in(&b, &p, s, e, false).map(|i| i as i64).unwrap_or(-1),
     ))
 }
-fn bytes_rfind(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn bytes_rfind(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let b = a_bytes(&args, 0, "rfind")?;
     let p = a_bytes(&args, 1, "rfind")?;
     let (s, e) = clamp_range(b.len(), a_opt_int(&args, 2), a_opt_int(&args, 3));
@@ -2179,7 +2179,7 @@ fn bytes_rfind(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, Runti
         find_in(&b, &p, s, e, true).map(|i| i as i64).unwrap_or(-1),
     ))
 }
-fn bytes_count(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn bytes_count(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let b = a_bytes(&args, 0, "count")?;
     let p = a_bytes(&args, 1, "count")?;
     let (s, e) = clamp_range(b.len(), a_opt_int(&args, 2), a_opt_int(&args, 3));
@@ -2199,27 +2199,27 @@ fn bytes_count(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, Runti
     }
     Ok(Value::Int(n))
 }
-fn bytes_upper(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn bytes_upper(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let b = a_bytes(&args, 0, "upper")?;
     Ok(Value::Bytes(Rc::new(b.iter().map(|x| x.to_ascii_uppercase()).collect())))
 }
-fn bytes_lower(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn bytes_lower(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let b = a_bytes(&args, 0, "lower")?;
     Ok(Value::Bytes(Rc::new(b.iter().map(|x| x.to_ascii_lowercase()).collect())))
 }
-fn bytes_isdigit(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn bytes_isdigit(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let b = a_bytes(&args, 0, "isdigit")?;
     Ok(Value::Bool(!b.is_empty() && b.iter().all(|x| x.is_ascii_digit())))
 }
-fn bytes_isalpha(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn bytes_isalpha(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let b = a_bytes(&args, 0, "isalpha")?;
     Ok(Value::Bool(!b.is_empty() && b.iter().all(|x| x.is_ascii_alphabetic())))
 }
-fn bytes_isspace(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn bytes_isspace(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let b = a_bytes(&args, 0, "isspace")?;
     Ok(Value::Bool(!b.is_empty() && b.iter().all(|x| x.is_ascii_whitespace())))
 }
-fn bytes_join(vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn bytes_join(vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let sep = a_bytes(&args, 0, "join")?;
     let items = vm.iterate_to_vec(arg(&args, 1, "join")?)?;
     let mut out: Vec<u8> = Vec::new();
@@ -2257,7 +2257,7 @@ fn merge_front(mut pieces: Vec<Vec<u8>>, keep: usize, sep: &[u8]) -> Vec<Vec<u8>
     out
 }
 
-fn bytes_rsplit(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn bytes_rsplit(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let b = a_bytes(&args, 0, "rsplit")?;
     let sep_opt = a_opt_bytes(&args, 1, "rsplit")?;
     let maxsplit = a_opt_int(&args, 2).unwrap_or(-1);
@@ -2314,7 +2314,7 @@ fn partition_with(b: &[u8], sep: &[u8], rev: bool) -> (Vec<u8>, Vec<u8>, Vec<u8>
         }
     }
 }
-fn bytes_partition(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn bytes_partition(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let b = a_bytes(&args, 0, "partition")?;
     let sep = a_bytes(&args, 1, "partition")?;
     if sep.is_empty() {
@@ -2327,7 +2327,7 @@ fn bytes_partition(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, R
         Value::Bytes(Rc::new(z)),
     ])))
 }
-fn bytes_rpartition(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn bytes_rpartition(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let b = a_bytes(&args, 0, "rpartition")?;
     let sep = a_bytes(&args, 1, "rpartition")?;
     if sep.is_empty() {
@@ -2341,7 +2341,7 @@ fn bytes_rpartition(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, 
     ])))
 }
 
-fn bytes_splitlines(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn bytes_splitlines(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let b = a_bytes(&args, 0, "splitlines")?;
     let keepends = matches!(args.get(1), Some(Value::Bool(true)));
     let mut out: Vec<Value> = Vec::new();
@@ -2372,13 +2372,13 @@ fn bytes_splitlines(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, 
     Ok(Value::List(Rc::new(std::cell::RefCell::new(out))))
 }
 
-fn bytes_removeprefix(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn bytes_removeprefix(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let b = a_bytes(&args, 0, "removeprefix")?;
     let p = a_bytes(&args, 1, "removeprefix")?;
     let rest = if !p.is_empty() && b.starts_with(&p) { b[p.len()..].to_vec() } else { b.as_ref().clone() };
     Ok(Value::Bytes(Rc::new(rest)))
 }
-fn bytes_removesuffix(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn bytes_removesuffix(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let b = a_bytes(&args, 0, "removesuffix")?;
     let p = a_bytes(&args, 1, "removesuffix")?;
     let rest = if !p.is_empty() && b.ends_with(&p) { b[..b.len() - p.len()].to_vec() } else { b.as_ref().clone() };
@@ -2401,7 +2401,7 @@ fn pad_fill(args: &[Value], en: &str) -> Result<(usize, u8), RuntimeError> {
     };
     Ok((width.max(0) as usize, fill))
 }
-fn bytes_center(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn bytes_center(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let b = a_bytes(&args, 0, "center")?;
     let (w, fill) = pad_fill(&args, "center")?;
     let n = b.len();
@@ -2415,7 +2415,7 @@ fn bytes_center(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, Runt
     out.extend(std::iter::repeat(fill).take(right));
     Ok(Value::Bytes(Rc::new(out)))
 }
-fn bytes_ljust(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn bytes_ljust(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let b = a_bytes(&args, 0, "ljust")?;
     let (w, fill) = pad_fill(&args, "ljust")?;
     if w <= b.len() {
@@ -2425,7 +2425,7 @@ fn bytes_ljust(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, Runti
     out.extend(std::iter::repeat(fill).take(w - b.len()));
     Ok(Value::Bytes(Rc::new(out)))
 }
-fn bytes_rjust(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn bytes_rjust(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let b = a_bytes(&args, 0, "rjust")?;
     let (w, fill) = pad_fill(&args, "rjust")?;
     if w <= b.len() {
@@ -2435,7 +2435,7 @@ fn bytes_rjust(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, Runti
     out.extend_from_slice(&b);
     Ok(Value::Bytes(Rc::new(out)))
 }
-fn bytes_zfill(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn bytes_zfill(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let b = a_bytes(&args, 0, "zfill")?;
     let w = a_int(&args, 1, "zfill")?.max(0) as usize;
     if w <= b.len() {
@@ -2451,7 +2451,7 @@ fn bytes_zfill(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, Runti
     out.extend_from_slice(&body);
     Ok(Value::Bytes(Rc::new(out)))
 }
-fn bytes_expandtabs(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn bytes_expandtabs(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let b = a_bytes(&args, 0, "expandtabs")?;
     let tab = a_opt_int(&args, 1).unwrap_or(8).max(1) as usize;
     let mut out: Vec<u8> = Vec::new();
@@ -2509,14 +2509,14 @@ fn a_ba_byte(args: &[Value], i: usize, en: &str) -> Result<u8, RuntimeError> {
     }
 }
 
-fn ba_append(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn ba_append(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let b = a_ba(&args, "append")?;
     let x = a_ba_byte(&args, 1, "append")?;
     b.borrow_mut().push(x);
     Ok(Value::None)
 }
 
-fn ba_extend(vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn ba_extend(vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let b = a_ba(&args, "extend")?;
     let items = vm.iterate_to_vec(arg(&args, 1, "extend")?)?;
     let mut out: Vec<u8> = Vec::with_capacity(items.len());
@@ -2527,7 +2527,7 @@ fn ba_extend(vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeE
     Ok(Value::None)
 }
 
-fn ba_insert(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn ba_insert(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let b = a_ba(&args, "insert")?;
     let idx = a_int(&args, 1, "insert")?;
     let x = a_ba_byte(&args, 2, "insert")?;
@@ -2538,7 +2538,7 @@ fn ba_insert(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, Runtime
     Ok(Value::None)
 }
 
-fn ba_pop(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn ba_pop(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let b = a_ba(&args, "pop")?;
     let mut v = b.borrow_mut();
     let n = v.len() as i64;
@@ -2563,7 +2563,7 @@ fn ba_pop(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeErr
     Ok(Value::Int(x as i64))
 }
 
-fn ba_remove(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn ba_remove(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let b = a_ba(&args, "remove")?;
     let x = a_ba_byte(&args, 1, "remove")?;
     let mut v = b.borrow_mut();
@@ -2576,17 +2576,17 @@ fn ba_remove(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, Runtime
     }
 }
 
-fn ba_clear(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn ba_clear(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     a_ba(&args, "clear")?.borrow_mut().clear();
     Ok(Value::None)
 }
 
-fn ba_reverse(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn ba_reverse(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     a_ba(&args, "reverse")?.borrow_mut().reverse();
     Ok(Value::None)
 }
 
-fn ba_sort(vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn ba_sort(vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let b = a_ba(&args, "sort")?;
     let kw = std::mem::take(&mut vm.pending_kwargs);
     let mut reverse = false;
@@ -2604,20 +2604,20 @@ fn ba_sort(vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeErr
     Ok(Value::None)
 }
 
-fn ba_copy(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn ba_copy(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let b = a_ba(&args, "copy")?;
     let out = b.borrow().clone();
     Ok(Value::ByteArray(Rc::new(std::cell::RefCell::new(out))))
 }
 
-fn ba_count(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn ba_count(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let b = a_ba(&args, "count")?;
     let x = a_ba_byte(&args, 1, "count")?;
     let n = b.borrow().iter().filter(|&&c| c == x).count() as i64;
     Ok(Value::Int(n))
 }
 
-fn ba_index(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn ba_index(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let b = a_ba(&args, "index")?;
     let x = a_ba_byte(&args, 1, "index")?;
     let v = b.borrow();
@@ -2640,7 +2640,7 @@ fn ba_index(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeE
     Err(RuntimeError::new("ValueError", "index：字节数组里没有这个值"))
 }
 
-fn ba_decode(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn ba_decode(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let b = a_ba(&args, "decode")?;
     let r = match std::str::from_utf8(&b.borrow()) {
         Ok(s) => Ok(text(s.to_string())),
@@ -2652,7 +2652,7 @@ fn ba_decode(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, Runtime
     r
 }
 
-fn ba_hex(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn ba_hex(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let b = a_ba(&args, "hex")?;
     let mut s = String::with_capacity(b.borrow().len() * 2);
     for x in b.borrow().iter() {
@@ -2665,7 +2665,7 @@ fn ba_wrap(v: Vec<u8>) -> Value {
     Value::ByteArray(Rc::new(std::cell::RefCell::new(v)))
 }
 
-fn ba_split(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn ba_split(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let bv = a_ba(&args, "split")?.borrow().clone();
     let sep = a_opt_bytes(&args, 1, "split")?;
     let maxsplit = a_opt_int(&args, 2).unwrap_or(-1);
@@ -2674,7 +2674,7 @@ fn ba_split(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeE
     Ok(Value::List(Rc::new(std::cell::RefCell::new(list))))
 }
 
-fn ba_rsplit(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn ba_rsplit(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let bv = a_ba(&args, "rsplit")?.borrow().clone();
     let sep_opt = a_opt_bytes(&args, 1, "rsplit")?;
     let maxsplit = a_opt_int(&args, 2).unwrap_or(-1);
@@ -2688,7 +2688,7 @@ fn ba_rsplit(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, Runtime
     Ok(Value::List(Rc::new(std::cell::RefCell::new(list))))
 }
 
-fn ba_partition(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn ba_partition(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let bv = a_ba(&args, "partition")?.borrow().clone();
     let sep = a_bytes(&args, 1, "partition")?;
     if sep.is_empty() {
@@ -2698,7 +2698,7 @@ fn ba_partition(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, Runt
     Ok(Value::Tuple(Rc::new(vec![ba_wrap(x), ba_wrap(y), ba_wrap(z)])))
 }
 
-fn ba_rpartition(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn ba_rpartition(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let bv = a_ba(&args, "rpartition")?.borrow().clone();
     let sep = a_bytes(&args, 1, "rpartition")?;
     if sep.is_empty() {
@@ -2708,7 +2708,7 @@ fn ba_rpartition(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, Run
     Ok(Value::Tuple(Rc::new(vec![ba_wrap(x), ba_wrap(y), ba_wrap(z)])))
 }
 
-fn ba_splitlines(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn ba_splitlines(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let bv = a_ba(&args, "splitlines")?.borrow().clone();
     let keepends = matches!(args.get(1), Some(Value::Bool(true)));
     let mut out: Vec<Value> = Vec::new();
@@ -2739,14 +2739,14 @@ fn ba_splitlines(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, Run
     Ok(Value::List(Rc::new(std::cell::RefCell::new(out))))
 }
 
-fn ba_strip(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn ba_strip(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let bv = a_ba(&args, "strip")?.borrow().clone();
     let set = a_opt_bytes(&args, 1, "strip")?;
     let (s, e) = strip_bounds(&bv, &set, true, true);
     Ok(ba_wrap(bv[s..e].to_vec()))
 }
 
-fn ba_replace(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn ba_replace(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let bv = a_ba(&args, "replace")?.borrow().clone();
     let from = a_bytes(&args, 1, "replace")?;
     let to = a_bytes(&args, 2, "replace")?;
@@ -2770,35 +2770,35 @@ fn ba_replace(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, Runtim
     Ok(ba_wrap(out))
 }
 
-fn ba_find(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn ba_find(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let bv = a_ba(&args, "find")?.borrow().clone();
     let p = a_bytes(&args, 1, "find")?;
     let (s, e) = clamp_range(bv.len(), a_opt_int(&args, 2), a_opt_int(&args, 3));
     Ok(Value::Int(find_in(&bv, &p, s, e, false).map(|i| i as i64).unwrap_or(-1)))
 }
 
-fn ba_rfind(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn ba_rfind(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let bv = a_ba(&args, "rfind")?.borrow().clone();
     let p = a_bytes(&args, 1, "rfind")?;
     let (s, e) = clamp_range(bv.len(), a_opt_int(&args, 2), a_opt_int(&args, 3));
     Ok(Value::Int(find_in(&bv, &p, s, e, true).map(|i| i as i64).unwrap_or(-1)))
 }
 
-fn ba_startswith(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn ba_startswith(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let bv = a_ba(&args, "startswith")?.borrow().clone();
     let p = a_bytes(&args, 1, "startswith")?;
     let (s, e) = clamp_range(bv.len(), a_opt_int(&args, 2), a_opt_int(&args, 3));
     Ok(Value::Bool(e - s >= p.len() && &bv[s..s + p.len()] == p.as_slice()))
 }
 
-fn ba_endswith(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn ba_endswith(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let bv = a_ba(&args, "endswith")?.borrow().clone();
     let p = a_bytes(&args, 1, "endswith")?;
     let (s, e) = clamp_range(bv.len(), a_opt_int(&args, 2), a_opt_int(&args, 3));
     Ok(Value::Bool(e - s >= p.len() && &bv[e - p.len()..e] == p.as_slice()))
 }
 
-fn ba_join(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn ba_join(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let sep = a_ba(&args, "join")?.borrow().clone();
     let items = match arg(&args, 1, "join")? {
         Value::List(l) => l.borrow().clone(),
@@ -2834,12 +2834,12 @@ fn a_fs(args: &[Value], en: &str) -> Result<Rc<Vec<Value>>, RuntimeError> {
     }
 }
 
-fn fs_copy(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn fs_copy(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let s = a_fs(&args, "copy")?;
     Ok(Value::FrozenSet(Rc::new(s.as_ref().clone())))
 }
 
-fn fs_union(vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn fs_union(vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let s = a_fs(&args, "union")?;
     let other = vm.iterate_to_vec(arg(&args, 1, "union")?)?;
     let mut out: Vec<Value> = s.as_ref().clone();
@@ -2851,14 +2851,14 @@ fn fs_union(vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeEr
     Ok(Value::FrozenSet(Rc::new(out)))
 }
 
-fn fs_intersection(vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn fs_intersection(vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let s = a_fs(&args, "intersection")?;
     let other = vm.iterate_to_vec(arg(&args, 1, "intersection")?)?;
     let out: Vec<Value> = s.iter().filter(|x| other.contains(x)).cloned().collect();
     Ok(Value::FrozenSet(Rc::new(out)))
 }
 
-fn fs_difference(vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn fs_difference(vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let s = a_fs(&args, "difference")?;
     let other = vm.iterate_to_vec(arg(&args, 1, "difference")?)?;
     let out: Vec<Value> = s.iter().filter(|x| !other.contains(x)).cloned().collect();
@@ -2866,7 +2866,7 @@ fn fs_difference(vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, Runt
 }
 
 fn fs_symmetric_difference(
-    vm: &mut crate::vm::Vm,
+    vm: &mut crate::虚拟机::Vm,
     args: Vec<Value>,
 ) -> Result<Value, RuntimeError> {
     let s = a_fs(&args, "symmetric_difference")?;
@@ -2880,19 +2880,19 @@ fn fs_symmetric_difference(
     Ok(Value::FrozenSet(Rc::new(out)))
 }
 
-fn fs_issubset(vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn fs_issubset(vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let s = a_fs(&args, "issubset")?;
     let other = vm.iterate_to_vec(arg(&args, 1, "issubset")?)?;
     Ok(Value::Bool(s.iter().all(|x| other.contains(x))))
 }
 
-fn fs_issuperset(vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn fs_issuperset(vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let s = a_fs(&args, "issuperset")?;
     let other = vm.iterate_to_vec(arg(&args, 1, "issuperset")?)?;
     Ok(Value::Bool(other.iter().all(|x| s.contains(x))))
 }
 
-fn fs_isdisjoint(vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn fs_isdisjoint(vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let s = a_fs(&args, "isdisjoint")?;
     let other = vm.iterate_to_vec(arg(&args, 1, "isdisjoint")?)?;
     Ok(Value::Bool(!other.iter().any(|x| s.contains(x))))
@@ -2909,29 +2909,29 @@ fn an_int(args: &[Value], en: &str) -> Result<i64, RuntimeError> {
         other => Err(typo(en, format!("应当是整数，而得到「{}」", other.type_name()))),
     }
 }
-fn int_is_even(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn int_is_even(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(Value::Bool(an_int(&args, "is_even")? % 2 == 0))
 }
-fn int_is_odd(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn int_is_odd(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(Value::Bool(an_int(&args, "is_odd")? % 2 != 0))
 }
-fn int_to_string(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn int_to_string(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(text(an_int(&args, "to_string")?.to_string()))
 }
-fn int_abs(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn int_abs(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(Value::Int(an_int(&args, "abs")?.abs()))
 }
-fn int_bit_length(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn int_bit_length(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let n = an_int(&args, "bit_length")?;
     let v = (n as i128).abs();
     Ok(Value::Int(if v == 0 { 0 } else { v.ilog2() as i64 + 1 }))
 }
-fn int_is_integer(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn int_is_integer(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let _ = an_int(&args, "is_integer")?;
     Ok(Value::Bool(true))
 }
 
-fn int_bit_count(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn int_bit_count(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let n = an_int(&args, "bit_count")?;
     Ok(Value::Int((n as i128).abs().count_ones() as i64))
 }
@@ -2951,7 +2951,7 @@ fn 字节序参数(args: &[Value], i: usize) -> Result<bool, RuntimeError> {
     }
 }
 
-fn int_to_bytes(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn int_to_bytes(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let n = an_int(&args, "to_bytes")?;
     let little = 字节序参数(&args, 2)?;
     let signed = matches!(args.get(3), Some(Value::Bool(true)));
@@ -2983,7 +2983,7 @@ fn int_to_bytes(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, Runt
     Ok(Value::Bytes(std::rc::Rc::new(out)))
 }
 
-fn int_from_bytes(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn int_from_bytes(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     // `整数.从字节(...)` 是类方法：第一个实参是类型，真正的数据在 args[1]。
     let off = if matches!(args.get(0), Some(Value::Bytes(_)) | Some(Value::ByteArray(_))) {
         0
@@ -3018,18 +3018,18 @@ fn a_float(args: &[Value], en: &str) -> Result<f64, RuntimeError> {
         other => Err(typo(en, format!("应当是浮点数，而得到「{}」", other.type_name()))),
     }
 }
-fn float_is_finite(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn float_is_finite(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(Value::Bool(a_float(&args, "is_finite")?.is_finite()))
 }
-fn float_is_integer(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn float_is_integer(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(Value::Bool(a_float(&args, "is_integer")?.fract() == 0.0))
 }
-fn float_is_nan(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn float_is_nan(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let f = a_float(&args, "is_nan")?;
     Ok(Value::Bool(f.is_nan()))
 }
 
-fn float_hex(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn float_hex(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let f = a_float(&args, "hex")?;
     if !f.is_finite() {
         return Ok(Value::Str(
@@ -3063,7 +3063,7 @@ fn float_hex(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, Runtime
     Ok(Value::Str(format!("{}0x{}.{}p{}{}", sign, lead, frac, if e < 0 { "-" } else { "+" }, e.abs()).into()))
 }
 
-fn float_integer_ratio(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn float_integer_ratio(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let f = a_float(&args, "as_integer_ratio")?;
     if !f.is_finite() {
         return Err(RuntimeError::new("OverflowError", "不能把无穷大或非数值转换为整数比"));
@@ -3090,7 +3090,7 @@ fn float_integer_ratio(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Valu
     ])))
 }
 
-fn float_to_string(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn float_to_string(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let f = a_float(&args, "to_string")?;
     Ok(text(fmt_float(f)))
 }
@@ -3104,14 +3104,14 @@ fn _iterator_hint(_: &PyIterator) {}
 // ———————————————————————————————————————————————————————————
 
 /// 取第一个实参里的生成器。
-fn a_generator(args: &[Value], en: &str) -> Result<Rc<std::cell::RefCell<crate::vm::Generator>>, RuntimeError> {
+fn a_generator(args: &[Value], en: &str) -> Result<Rc<std::cell::RefCell<crate::虚拟机::Generator>>, RuntimeError> {
     match args.first() {
         Some(Value::Generator(g)) => Ok(g.clone()),
         _ => Err(typo(en, "只能对生成器调用")),
     }
 }
 
-fn gen_send(vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn gen_send(vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let g = a_generator(&args, "send")?;
     let sent = args.get(1).cloned().unwrap_or(Value::None);
     if !g.borrow().started && !matches!(sent, Value::None) {
@@ -3123,7 +3123,7 @@ fn gen_send(vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeEr
     }
 }
 
-fn gen_throw(vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn gen_throw(vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let g = a_generator(&args, "throw")?;
     let exc = match args.get(1).cloned().unwrap_or(Value::None) {
         Value::Type(t) if t.is_exception => vm.call_value(&Value::Type(t), vec![], vec![])?,
@@ -3135,7 +3135,7 @@ fn gen_throw(vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeE
     }
 }
 
-fn gen_close(vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn gen_close(vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let g = a_generator(&args, "close")?;
     if g.borrow().done {
         return Ok(Value::None);
@@ -3154,7 +3154,7 @@ fn gen_close(vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeE
 // 复数方法
 // ———————————————————————————————————————————————————————————
 
-fn complex_conjugate(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn complex_conjugate(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     match arg(&args, 0, "conjugate")? {
         Value::Complex(re, im) => Ok(Value::Complex(*re, -*im)),
         other => Err(typo(
@@ -3164,7 +3164,7 @@ fn complex_conjugate(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value,
     }
 }
 
-fn fraction_floor(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn fraction_floor(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let (num, den) = match args.first() {
         Some(Value::Fraction(n, d)) => (*n as i128, *d as i128),
         _ => {
@@ -3181,7 +3181,7 @@ fn fraction_floor(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, Ru
     }
 }
 
-fn fraction_ceil(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn fraction_ceil(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let (num, den) = match args.first() {
         Some(Value::Fraction(n, d)) => (*n as i128, *d as i128),
         _ => {
@@ -3239,7 +3239,7 @@ fn decimal_round_to(value: i128, scale: u32, target: u32) -> Option<i128> {
     Some(rounded)
 }
 
-fn decimal_quantize(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn decimal_quantize(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let (v, s) = decimal_parts(&args[0])?;
     let (_, target) = match args.get(1) {
         Some(Value::Decimal(_, t)) => (v, *t),
@@ -3257,7 +3257,7 @@ fn decimal_quantize(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, 
     }
 }
 
-fn decimal_floor(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn decimal_floor(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let (v, s) = decimal_parts(&args[0])?;
     let p = match dec_pow10(s) {
         Some(p) => p,
@@ -3270,7 +3270,7 @@ fn decimal_floor(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, Run
     Ok(Value::Int(q as i64))
 }
 
-fn decimal_ceil(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn decimal_ceil(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let (v, s) = decimal_parts(&args[0])?;
     let p = match dec_pow10(s) {
         Some(p) => p,
@@ -3284,7 +3284,7 @@ fn decimal_ceil(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, Runt
     Ok(Value::Int(q as i64))
 }
 
-fn mv_obj(v: &Value) -> Result<Rc<crate::value::MemoryViewObj>, RuntimeError> {
+fn mv_obj(v: &Value) -> Result<Rc<crate::值::MemoryViewObj>, RuntimeError> {
     match v {
         Value::MemoryView(m) => Ok(m.clone()),
         _ => Err(RuntimeError::new("TypeError", "需要内存视图实参")),
@@ -3326,7 +3326,7 @@ fn parse_mv_format(fmt: &str) -> Result<(Rc<str>, usize), RuntimeError> {
     Ok((Rc::from(normalized.as_str()), size))
 }
 
-fn memoryview_tobytes(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn memoryview_tobytes(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let m = mv_obj(&args[0])?;
     let bytes = m.tobytes();
     Ok(Value::Bytes(Rc::new(bytes)))
@@ -3345,13 +3345,13 @@ fn mv_nest(items: &[Value], dims: &[usize], pos: &mut usize) -> Value {
     Value::List(Rc::new(std::cell::RefCell::new(out)))
 }
 
-fn memoryview_tolist(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn memoryview_tolist(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let m = mv_obj(&args[0])?;
     Ok(m.tolist())
 }
 
 /// `内存视图.转换(格式, 形状?)`：返回**新的内存视图**（带 format/itemsize/shape）。
-fn memoryview_cast(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn memoryview_cast(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let m = mv_obj(&args[0])?;
     let fmt = match args.get(1) {
         Some(Value::Str(s)) => s.to_string(),
@@ -3412,7 +3412,7 @@ fn memoryview_cast(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, R
             "“转换”的形状与字节长度不匹配",
         ));
     }
-    Ok(Value::MemoryView(Rc::new(crate::value::MemoryViewObj::contiguous(
+    Ok(Value::MemoryView(Rc::new(crate::值::MemoryViewObj::contiguous(
         m.buf.clone(),
         m.off,
         format,
@@ -3421,17 +3421,17 @@ fn memoryview_cast(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, R
     ))))
 }
 
-fn memoryview_format(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn memoryview_format(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let m = mv_obj(&args[0])?;
     Ok(Value::Str(m.format.clone()))
 }
 
-fn memoryview_itemsize(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn memoryview_itemsize(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let m = mv_obj(&args[0])?;
     Ok(Value::Int(m.itemsize as i64))
 }
 
-fn memoryview_shape(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn memoryview_shape(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let m = mv_obj(&args[0])?;
     let shape: Vec<Value> = if m.shape.is_empty() {
         vec![Value::Int(m.len() as i64)]
@@ -3441,12 +3441,12 @@ fn memoryview_shape(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, 
     Ok(Value::List(Rc::new(std::cell::RefCell::new(shape))))
 }
 
-fn memoryview_nbytes(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn memoryview_nbytes(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let m = mv_obj(&args[0])?;
     Ok(Value::Int(m.nbytes as i64))
 }
 
-fn memoryview_hex(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn memoryview_hex(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let m = mv_obj(&args[0])?;
     let mut out = String::with_capacity(m.nbytes * 2);
     for x in m.buf.borrow()[m.off..m.off + m.nbytes].iter() {

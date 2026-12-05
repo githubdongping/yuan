@@ -19,7 +19,7 @@ use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::rc::{Rc, Weak};
 
-use crate::value::{Instance, PyDict, Value};
+use crate::值::{Instance, PyDict, Value};
 
 /// 默认阈值：容器分配数超过它以后，在下一个安全点做一次收集。
 pub const DEFAULT_THRESHOLD: usize = 50_000;
@@ -31,9 +31,9 @@ const PRUNE_INTERVAL: usize = 4096;
 struct Registry {
     lists: Vec<Weak<RefCell<Vec<Value>>>>,
     dicts: Vec<Weak<RefCell<PyDict>>>,
-    sets: Vec<Weak<RefCell<crate::value::PySet>>>,
+    sets: Vec<Weak<RefCell<crate::值::PySet>>>,
     instances: Vec<Weak<RefCell<Instance>>>,
-    generators: Vec<Weak<RefCell<crate::vm::Generator>>>,
+    generators: Vec<Weak<RefCell<crate::虚拟机::Generator>>>,
     /// 自上次收集以来的容器分配数。
     allocs: usize,
     threshold: usize,
@@ -77,7 +77,7 @@ pub fn register_dict(rc: &Rc<RefCell<PyDict>>) {
 }
 
 /// 登记一个集合。
-pub fn register_set(rc: &Rc<RefCell<crate::value::PySet>>) {
+pub fn register_set(rc: &Rc<RefCell<crate::值::PySet>>) {
     REG.with(|reg| {
         let mut r = reg.borrow_mut();
         r.sets.push(Rc::downgrade(rc));
@@ -89,7 +89,7 @@ pub fn register_set(rc: &Rc<RefCell<crate::value::PySet>>) {
 }
 
 /// 登记一个生成器。
-pub fn register_generator(rc: &Rc<RefCell<crate::vm::Generator>>) {
+pub fn register_generator(rc: &Rc<RefCell<crate::虚拟机::Generator>>) {
     REG.with(|reg| {
         let mut r = reg.borrow_mut();
         r.generators.push(Rc::downgrade(rc));
@@ -243,14 +243,14 @@ fn children_of(v: &Value, out: &mut Vec<Value>) {
         Value::Iterator(it) => {
             if let Ok(i) = it.try_borrow() {
                 match &i.source {
-                    crate::value::IteratorSource::Seq { items, .. } => {
+                    crate::值::IteratorSource::Seq { items, .. } => {
                         out.extend(items.iter().cloned());
                     }
-                    crate::value::IteratorSource::Dict { items, .. } => {
+                    crate::值::IteratorSource::Dict { items, .. } => {
                         out.extend(items.iter().cloned());
                     }
-                    crate::value::IteratorSource::Custom { obj } => out.push(obj.clone()),
-                    crate::value::IteratorSource::Gen { value } => out.push(value.clone()),
+                    crate::值::IteratorSource::Custom { obj } => out.push(obj.clone()),
+                    crate::值::IteratorSource::Gen { value } => out.push(value.clone()),
                     _ => {}
                 }
             }
@@ -273,11 +273,11 @@ pub fn collect(roots: &[Value]) -> usize {
         let lists: Vec<Rc<RefCell<Vec<Value>>>> =
             r.lists.iter().filter_map(|w| w.upgrade()).collect();
         let dicts: Vec<Rc<RefCell<PyDict>>> = r.dicts.iter().filter_map(|w| w.upgrade()).collect();
-        let sets: Vec<Rc<RefCell<crate::value::PySet>>> =
+        let sets: Vec<Rc<RefCell<crate::值::PySet>>> =
             r.sets.iter().filter_map(|w| w.upgrade()).collect();
         let insts: Vec<Rc<RefCell<Instance>>> =
             r.instances.iter().filter_map(|w| w.upgrade()).collect();
-        let gens: Vec<Rc<RefCell<crate::vm::Generator>>> =
+        let gens: Vec<Rc<RefCell<crate::虚拟机::Generator>>> =
             r.generators.iter().filter_map(|w| w.upgrade()).collect();
         // 顺手清掉已释放的弱引用，免得登记表无限长。
         prune(&mut r);
@@ -415,14 +415,14 @@ pub fn collect(roots: &[Value]) -> usize {
 #[cfg(test)]
 mod 测试 {
     use super::*;
-    use crate::value::Value;
+    use crate::值::Value;
 
     fn 空实例() -> Value {
-        let t = crate::types::type_new(
+        let t = crate::类型对象::type_new(
             "测试类型",
             &[],
             std::collections::HashMap::new(),
-            crate::types::TypeKind::Object,
+            crate::类型对象::TypeKind::Object,
             true,
         )
         .unwrap();

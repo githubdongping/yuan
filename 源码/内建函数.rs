@@ -9,12 +9,12 @@ use std::collections::HashMap;
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use crate::ast::CmpOp;
-use crate::builtin_types::BuiltinTypes;
-use crate::error::RuntimeError;
-use crate::types::TypeKind;
-use crate::value::{BuiltinFunc, Instance, NativeFn, PyDict, Value};
-use crate::vm::Vm;
+use crate::语法树::CmpOp;
+use crate::内建类型::BuiltinTypes;
+use crate::错误::RuntimeError;
+use crate::类型对象::TypeKind;
+use crate::值::{BuiltinFunc, Instance, NativeFn, PyDict, Value};
+use crate::虚拟机::Vm;
 
 // ———————————————————————————————————————————————————————————
 // 小工具
@@ -45,14 +45,14 @@ fn reg_func(
     en: &str,
     f: NativeFn,
 ) {
-    crate::spec::register_chinese_alias(en, cn);
+    crate::语法规范::register_chinese_alias(en, cn);
     let v = Value::Builtin(BuiltinFunc::new(cn, en, f, ""));
     map.entry(cn.to_string()).or_insert(v);
 }
 
 /// 注册一个类型对象（中文名 + 英文名）。
-fn reg_type(map: &mut HashMap<String, Value>, cn: &str, en: &str, t: &Rc<crate::types::TypeObject>) {
-    crate::spec::register_chinese_alias(en, cn);
+fn reg_type(map: &mut HashMap<String, Value>, cn: &str, en: &str, t: &Rc<crate::类型对象::TypeObject>) {
+    crate::语法规范::register_chinese_alias(en, cn);
     let v = Value::Type(t.clone());
     map.entry(cn.to_string()).or_insert(v);
 }
@@ -63,7 +63,7 @@ fn reg_type(map: &mut HashMap<String, Value>, cn: &str, en: &str, t: &Rc<crate::
 
 /// 把内建函数与内建类型装入 `vm.builtins`。
 pub fn install(vm: &mut Vm) -> Result<(), RuntimeError> {
-    crate::spec::seed_chinese_aliases();
+    crate::语法规范::seed_chinese_aliases();
     let bt: Rc<BuiltinTypes> = vm.btypes.clone();
     let mut b: HashMap<String, Value> = HashMap::new();
 
@@ -181,7 +181,7 @@ pub fn install(vm: &mut Vm) -> Result<(), RuntimeError> {
     // —— 异常类型（中文名与英文名指向同一类型对象）——
     for en in vm.exceptions.names() {
         if let Some(t) = vm.exceptions.get(&en) {
-            let cn = crate::spec::exception_chinese(&en)
+            let cn = crate::语法规范::exception_chinese(&en)
                 .map(|s| s.to_string())
                 .unwrap_or_else(|| en.clone());
             b.entry(cn).or_insert_with(|| Value::Type(t.clone()));
@@ -195,59 +195,59 @@ pub fn install(vm: &mut Vm) -> Result<(), RuntimeError> {
     let obj_type = bt.object_type.clone();
     let mut 属性字典: HashMap<String, Value> = HashMap::new();
     for (cn, en, f) in [
-        ("__获取描述器__", "__get__", prop_get as crate::value::NativeFn),
-        ("__设置描述器__", "__set__", prop_set as crate::value::NativeFn),
-        ("__删除描述器__", "__delete__", prop_del as crate::value::NativeFn),
-        ("获取器", "getter", prop_getter as crate::value::NativeFn),
-        ("设置器", "setter", prop_setter as crate::value::NativeFn),
-        ("删除器", "deleter", prop_deleter as crate::value::NativeFn),
+        ("__获取描述器__", "__get__", prop_get as crate::值::NativeFn),
+        ("__设置描述器__", "__set__", prop_set as crate::值::NativeFn),
+        ("__删除描述器__", "__delete__", prop_del as crate::值::NativeFn),
+        ("获取器", "getter", prop_getter as crate::值::NativeFn),
+        ("设置器", "setter", prop_setter as crate::值::NativeFn),
+        ("删除器", "deleter", prop_deleter as crate::值::NativeFn),
     ] {
         属性字典.insert(cn.to_string(), bf(cn, en, f));
     }
-    let 属性类型 = crate::types::type_new(
+    let 属性类型 = crate::类型对象::type_new(
         "属性",
         std::slice::from_ref(&obj_type),
         属性字典,
-        crate::types::TypeKind::Object,
+        crate::类型对象::TypeKind::Object,
         false,
     )?;
     reg_type(&mut b, "属性", "property", &属性类型);
 
     let mut 类方法字典: HashMap<String, Value> = HashMap::new();
     for (cn, en, f) in [
-        ("__获取描述器__", "__get__", cm_get as crate::value::NativeFn),
+        ("__获取描述器__", "__get__", cm_get as crate::值::NativeFn),
     ] {
         类方法字典.insert(cn.to_string(), bf(cn, en, f));
     }
-    let 类方法类型 = crate::types::type_new(
+    let 类方法类型 = crate::类型对象::type_new(
         "类方法",
         std::slice::from_ref(&obj_type),
         类方法字典,
-        crate::types::TypeKind::Object,
+        crate::类型对象::TypeKind::Object,
         false,
     )?;
     reg_type(&mut b, "类方法", "classmethod", &类方法类型);
 
     let mut 静态方法字典: HashMap<String, Value> = HashMap::new();
     for (cn, en, f) in [
-        ("__获取描述器__", "__get__", sm_get as crate::value::NativeFn),
+        ("__获取描述器__", "__get__", sm_get as crate::值::NativeFn),
     ] {
         静态方法字典.insert(cn.to_string(), bf(cn, en, f));
     }
-    let 静态方法类型 = crate::types::type_new(
+    let 静态方法类型 = crate::类型对象::type_new(
         "静态方法",
         std::slice::from_ref(&obj_type),
         静态方法字典,
-        crate::types::TypeKind::Object,
+        crate::类型对象::TypeKind::Object,
         false,
     )?;
     reg_type(&mut b, "静态方法", "staticmethod", &静态方法类型);
 
-    let 超级类型 = crate::types::type_new(
+    let 超级类型 = crate::类型对象::type_new(
         "超级",
         std::slice::from_ref(&obj_type),
         HashMap::new(),
-        crate::types::TypeKind::Object,
+        crate::类型对象::TypeKind::Object,
         false,
     )?;
     // 注意：`超级` 这个名字绑给**函数**而不是类型 —— 类型注册在先会把它占住，
@@ -291,7 +291,7 @@ fn bi_sleep(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
         return Err(vm.runtime_error("ValueError", "睡眠 的秒数不能是负数或 NaN"));
     }
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs_f64(secs);
-    let f = crate::eventloop::Future::pending(crate::eventloop::PendingOp::Sleep(deadline));
+    let f = crate::事件循环::Future::pending(crate::事件循环::PendingOp::Sleep(deadline));
     // 任务运行期间 `vm.evloop` 正被借出去跑，先暂存，循环下一步会收走。
     vm.pending_timers.push((deadline, f.clone()));
     Ok(Value::Future(f))
@@ -331,7 +331,7 @@ fn bi_create_task(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> 
         }
         None => return Err(vm.runtime_error("TypeError", "创建任务 需要一个协程")),
     };
-    let handle = crate::eventloop::Future::pending(crate::eventloop::PendingOp::Manual);
+    let handle = crate::事件循环::Future::pending(crate::事件循环::PendingOp::Manual);
     vm.pending_submits.push((coro, handle.clone()));
     Ok(Value::Future(handle))
 }
@@ -339,8 +339,8 @@ fn bi_create_task(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> 
 /// `新建未来()` —— 一个手工完成的未来（配合 `完成()` 用）。
 fn bi_new_future(vm: &mut Vm, _args: Vec<Value>) -> Result<Value, RuntimeError> {
     let _ = vm;
-    Ok(Value::Future(crate::eventloop::Future::pending(
-        crate::eventloop::PendingOp::Manual,
+    Ok(Value::Future(crate::事件循环::Future::pending(
+        crate::事件循环::PendingOp::Manual,
     )))
 }
 
@@ -365,7 +365,7 @@ fn bi_complete(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
 fn bi_collect(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     if let Some(Value::Int(t)) = args.first() {
         let t = *t;
-        crate::gc::configure(t > 0, if t > 0 { t as usize } else { 0 });
+        crate::回收器::configure(t > 0, if t > 0 { t as usize } else { 0 });
     }
     let n = vm.collect_garbage();
     Ok(Value::Int(n as i64))
@@ -417,7 +417,7 @@ fn bi_len(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
         Value::Iterator(it) => {
             let borrowed = it.borrow();
             match borrowed.source {
-                crate::value::IteratorSource::Range { current, end, step } => {
+                crate::值::IteratorSource::Range { current, end, step } => {
                     range_len(current, end, step)
                 }
                 _ => return Err(typo("长度()：迭代器没有长度")),
@@ -484,8 +484,8 @@ fn bi_range(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     }
     // 惰性：只记下边界，不预先造出元素。
     // `范围(10 ** 9)` 因此是常数级内存，和 CPython 的 `range` 一致。
-    Ok(Value::Iterator(Rc::new(RefCell::new(crate::value::PyIterator {
-        source: crate::value::IteratorSource::Range {
+    Ok(Value::Iterator(Rc::new(RefCell::new(crate::值::PyIterator {
+        source: crate::值::IteratorSource::Range {
             current: start,
             end: stop,
             step,
@@ -595,14 +595,14 @@ fn bi_object_new(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> 
         Some(Value::Type(t)) => t.clone(),
         _ => return Err(typo("对象.__新建__() 的第一个参数必须是类型")),
     };
-    Ok(Value::new_instance(crate::value::Instance {
+    Ok(Value::new_instance(crate::值::Instance {
         class: cls,
         dict: RefCell::new(HashMap::new()),
         payload: RefCell::new(None),
     }))
 }
 
-fn as_type(v: &Value) -> Option<Rc<crate::types::TypeObject>> {
+fn as_type(v: &Value) -> Option<Rc<crate::类型对象::TypeObject>> {
     match v {
         Value::Type(t) => Some(t.clone()),
         _ => None,
@@ -612,7 +612,7 @@ fn as_type(v: &Value) -> Option<Rc<crate::types::TypeObject>> {
 fn bi_isinstance(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let obj = arg(&args, 0, "isinstance")?;
     let cls = arg(&args, 1, "isinstance")?;
-    let targets: Vec<Rc<crate::types::TypeObject>> = match cls {
+    let targets: Vec<Rc<crate::类型对象::TypeObject>> = match cls {
         Value::Tuple(t) => t.iter().filter_map(as_type).collect(),
         other => match as_type(other) {
             Some(t) => vec![t],
@@ -786,7 +786,7 @@ fn bi_sum(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     }
     let mut acc = start;
     for it in &items {
-        acc = vm.binary_op(crate::ast::BinOp::Add, &acc, it)?;
+        acc = vm.binary_op(crate::语法树::BinOp::Add, &acc, it)?;
     }
     Ok(acc)
 }
@@ -1012,7 +1012,7 @@ fn bi_format(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
             )))
         }
     };
-    let out = crate::builtin_types::apply_format_spec(vm, &v, &spec)?;
+    let out = crate::内建类型::apply_format_spec(vm, &v, &spec)?;
     Ok(Value::Str(Rc::from(out)))
 }
 
@@ -1020,8 +1020,8 @@ fn bi_divmod(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     if args.len() != 2 {
         return Err(typo("商余() 需要两个参数"));
     }
-    let a = vm.binary_op(crate::ast::BinOp::FloorDiv, &args[0], &args[1])?;
-    let b = vm.binary_op(crate::ast::BinOp::Mod, &args[0], &args[1])?;
+    let a = vm.binary_op(crate::语法树::BinOp::FloorDiv, &args[0], &args[1])?;
+    let b = vm.binary_op(crate::语法树::BinOp::Mod, &args[0], &args[1])?;
     Ok(Value::Tuple(Rc::new(vec![a, b])))
 }
 
@@ -1043,7 +1043,7 @@ fn bi_pow(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
         return Err(typo("幂() 需要 2 或 3 个参数"));
     }
     if args.len() == 2 {
-        return vm.binary_op(crate::ast::BinOp::Pow, &args[0], &args[1]);
+        return vm.binary_op(crate::语法树::BinOp::Pow, &args[0], &args[1]);
     }
     let to_i = |v: &Value| -> Result<i128, RuntimeError> {
         match v {
@@ -1190,7 +1190,7 @@ fn bi_locals(vm: &mut Vm, _args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(Value::Dict(Rc::new(RefCell::new(d))))
 }
 
-fn 收集类名(cls: &Rc<crate::types::TypeObject>, out: &mut Vec<String>) {
+fn 收集类名(cls: &Rc<crate::类型对象::TypeObject>, out: &mut Vec<String>) {
     for t in cls.mro.borrow().iter() {
         out.extend(t.dict.borrow().keys().cloned());
     }
@@ -1427,8 +1427,8 @@ fn _kind_hint(_: TypeKind) {}
 // ———————————————————————————————————————————————————————————
 
 /// 造一个内建函数值。
-fn bf(cn: &str, en: &str, f: crate::value::NativeFn) -> Value {
-    Value::Builtin(crate::value::BuiltinFunc::new(cn, en, f, ""))
+fn bf(cn: &str, en: &str, f: crate::值::NativeFn) -> Value {
+    Value::Builtin(crate::值::BuiltinFunc::new(cn, en, f, ""))
 }
 
 /// 读描述符实例上的一个字段。
@@ -1517,7 +1517,7 @@ fn cm_get(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let this = args.first().cloned().unwrap_or(Value::None);
     let owner = args.get(2).cloned().unwrap_or(Value::None);
     let f = prop_field(&this, "函数");
-    Ok(Value::BoundMethod(Rc::new(crate::value::BoundMethod {
+    Ok(Value::BoundMethod(Rc::new(crate::值::BoundMethod {
         func: f,
         self_obj: owner,
     })))

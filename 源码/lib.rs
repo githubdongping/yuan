@@ -4,46 +4,69 @@
 //!
 //! | CPython | 源语言 |
 //! |---|---|
-//! | `Parser/tokenizer.c` | [`lexer`] |
-//! | `Parser/parser.c` | [`parser`] |
-//! | `Python/ast.c` | [`ast`] |
-//! | `Python/symtable.c` | [`symtable`] |
-//! | `Python/compile.c` | [`compiler`] |
-//! | `Python/ceval.c` | [`vm`] |
-//! | `Objects/typeobject.c` | [`types`] |
-//! | `Python/exceptions.c` | [`exceptions`] |
+//! | `Parser/tokenizer.c` | [`词法器`] |
+//! | `Parser/parser.c` | [`解析器`] |
+//! | `Python/ast.c` | [`语法树`] |
+//! | `Python/symtable.c` | [`符号表`] |
+//! | `Python/compile.c` | [`编译器`] |
+//! | `Python/ceval.c` | [`虚拟机`] |
+//! | `Objects/typeobject.c` | [`类型对象`] |
+//! | `Python/exceptions.c` | [`异常`] |
 //!
 //! 与 CPython 最大的不同：**不靠改写标识符实现汉化**。
 //! 中文关键字由词法器原生识别，中文魔术方法由槽表按中文名查找，
 //! 中文内建方法直接注册进类型字典——因此不存在 `矩形.长度` 被静默
 //! 替换成 `矩形.__len__` 这类属性冲突。
+//!
+//! 注意：模块名是中文，Rust 无法按文件名自动发现，所以每个 `mod`
+//! 都显式标了 `#[path = "…"]`。
 
-pub mod ast;
-pub mod bigint;
-#[path = "后端/mod.rs"]
-pub mod backend;
-pub mod builtin_types;
-pub mod builtins;
-pub mod code;
+#[path = "语法树.rs"]
+pub mod 语法树;
+#[path = "大整数.rs"]
+pub mod 大整数;
+#[path = "后端/模块.rs"]
+pub mod 后端;
+#[path = "内建类型.rs"]
+pub mod 内建类型;
+#[path = "内建函数.rs"]
+pub mod 内建函数;
+#[path = "字节码.rs"]
+pub mod 字节码;
 #[path = "对照表.rs"]
 pub mod 对照表;
-pub mod cache;
-pub mod compiler;
-pub mod error;
-pub mod eventloop;
-pub mod exceptions;
-pub mod lexer;
-pub mod parser;
-pub mod pe;
-#[path = "语法/mod.rs"]
-pub mod spec;
-pub mod stdlib;
-pub mod symtable;
-pub mod typeck;
-pub mod types;
-pub mod value;
-pub mod vm;
+#[path = "字节码缓存.rs"]
+pub mod 字节码缓存;
+#[path = "编译器.rs"]
+pub mod 编译器;
+#[path = "错误.rs"]
+pub mod 错误;
+#[path = "事件循环.rs"]
+pub mod 事件循环;
+#[path = "异常.rs"]
+pub mod 异常;
+#[path = "词法器.rs"]
+pub mod 词法器;
+#[path = "解析器.rs"]
+pub mod 解析器;
+#[path = "可执行文件.rs"]
+pub mod 可执行文件;
+#[path = "语法/模块.rs"]
+pub mod 语法规范;
+#[path = "标准库.rs"]
+pub mod 标准库;
+#[path = "符号表.rs"]
+pub mod 符号表;
+#[path = "类型检查.rs"]
+pub mod 类型检查;
+#[path = "类型对象.rs"]
+pub mod 类型对象;
+#[path = "值.rs"]
+pub mod 值;
+#[path = "虚拟机.rs"]
+pub mod 虚拟机;
+#[path = "回收器.rs"]
+pub mod 回收器;
 
-pub use error::{CompileError, RuntimeError, TraceEntry};
-pub use value::Value;
-pub mod gc;
+pub use 错误::{CompileError, RuntimeError, TraceEntry};
+pub use 值::Value;

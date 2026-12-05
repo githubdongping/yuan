@@ -9,8 +9,8 @@
 
 use std::rc::Rc;
 
-use crate::ast::{BinOp, CmpOp, UnOp};
-use crate::value::Value;
+use crate::语法树::{BinOp, CmpOp, UnOp};
+use crate::值::Value;
 
 /// 代码对象标志位 —— 对应 CPython 的 `CO_VARARGS` 等。
 pub mod flags {
@@ -358,7 +358,7 @@ pub struct CodeObject {
     /// 起始行号。
     pub firstlineno: u32,
     /// 定义它的类（只有直接写在 `类` 体里的函数才有，供零参 `超级()` 使用）。
-    pub defining_class: std::cell::RefCell<Option<Rc<crate::types::TypeObject>>>,
+    pub defining_class: std::cell::RefCell<Option<Rc<crate::类型对象::TypeObject>>>,
     /// 常量池。
     pub consts: Vec<Value>,
     /// 嵌套代码对象池（函数体、类体）。

@@ -5,9 +5,10 @@
 //!
 //! 本模块提供**编译期**的枚举与查找表，避免运行期字符串比较。
 
-pub mod tables;
+#[path = "表.rs"]
+pub mod 表;
 
-pub use tables::{DUNDER, EXCEPTIONS, KEYWORDS};
+pub use 表::{DUNDER, EXCEPTIONS, KEYWORDS};
 
 /// 关键字枚举。中文与英文各占一个 `Kw`，二者语义完全等价。
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]

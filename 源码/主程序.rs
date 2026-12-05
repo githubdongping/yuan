@@ -14,8 +14,8 @@ use std::rc::Rc;
 use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 use std::sync::{Mutex, OnceLock};
 
-use yuanyu::typeck::Mode;
-use yuanyu::value::Value;
+use yuanyu::类型检查::Mode;
+use yuanyu::值::Value;
 
 /// 打包进可执行文件尾部的魔数。
 const PACK_MAGIC: &[u8; 8] = b"YYUEXE01";
@@ -99,8 +99,8 @@ pub static yuanyu_symbols: [SymEntry; 2] = [
 ];
 
 /// 读宿主自己的 `.yysym`，得到「符号名 → 虚拟地址」。
-fn read_symbols(buf: &[u8], pel: &yuanyu::pe::PeLayout) -> Result<std::collections::HashMap<String, u64>, String> {
-    let (_, data) = yuanyu::pe::find_section(buf, pel, ".yysym")
+fn read_symbols(buf: &[u8], pel: &yuanyu::可执行文件::PeLayout) -> Result<std::collections::HashMap<String, u64>, String> {
+    let (_, data) = yuanyu::可执行文件::find_section(buf, pel, ".yysym")
         .ok_or_else(|| "宿主 exe 里没有 .yysym 节（符号表没链进去）".to_string())?;
     let mut out = std::collections::HashMap::new();
     let mut i = 0;
@@ -213,11 +213,11 @@ fn run_source_args(
     };
     let src_bytes = src.as_bytes();
     let code = match &cache_path {
-        Some(path) => match yuanyu::cache::读缓存(path, src_bytes) {
+        Some(path) => match yuanyu::字节码缓存::读缓存(path, src_bytes) {
             Some(c) => c,
             None => match compile(src, filename) {
                 Ok(c) => {
-                    yuanyu::cache::写缓存(path, src_bytes, &c);
+                    yuanyu::字节码缓存::写缓存(path, src_bytes, &c);
                     c
                 }
                 Err(e) => {
@@ -241,7 +241,7 @@ fn run_source_args(
     if native_mode() {
         return run_native(src, filename);
     }
-    let mut vm = match yuanyu::vm::Vm::new() {
+    let mut vm = match yuanyu::虚拟机::Vm::new() {
         Ok(v) => v,
         Err(e) => {
             eprintln!("{}", e);
@@ -326,7 +326,7 @@ fn dump_symbols() -> Result<(), i32> {
         eprintln!("读不到自身：{}", e);
         1
     })?;
-    let pel = yuanyu::pe::parse(&buf).map_err(|e| {
+    let pel = yuanyu::可执行文件::parse(&buf).map_err(|e| {
         eprintln!("{}", e);
         1
     })?;
@@ -340,7 +340,7 @@ fn dump_symbols() -> Result<(), i32> {
     names.sort();
     for n in names {
         let va = syms[&n];
-        let rva = yuanyu::pe::va_to_rva(&pel, va).unwrap_or(0);
+        let rva = yuanyu::可执行文件::va_to_rva(&pel, va).unwrap_or(0);
         println!("  {}  VA={:#x}  RVA={:#x}", n, va, rva);
     }
     Ok(())
@@ -370,8 +370,8 @@ fn dump_name_table(filter: Option<&str>) {
 /// `ImageBase`：把宿主 exe 的节区原样复制、追加一节自己的机器码、
 /// 把入口点指过去、关掉 ASLR 让它老老实实按 `ImageBase` 加载。
 fn run_pack_native(src_path: &str, out_path: &str) -> Result<(), i32> {
-    use yuanyu::backend::codegen::{compile_module, layout};
-    use yuanyu::backend::x64::{Asm, Reg};
+    use yuanyu::后端::代码生成::{compile_module, layout};
+    use yuanyu::后端::汇编::{Asm, Reg};
 
     let src = match std::fs::read_to_string(src_path) {
         Ok(s) => s,
@@ -380,7 +380,7 @@ fn run_pack_native(src_path: &str, out_path: &str) -> Result<(), i32> {
             return Err(1);
         }
     };
-    let module = match yuanyu::parser::parse_source(&src, src_path) {
+    let module = match yuanyu::解析器::parse_source(&src, src_path) {
         Ok(m) => m,
         Err(e) => {
             eprintln!("{}", e);
@@ -419,7 +419,7 @@ fn run_pack_native(src_path: &str, out_path: &str) -> Result<(), i32> {
         eprintln!("读不到自身：{}", e);
         1
     })?;
-    let mut pel = yuanyu::pe::parse(&host).map_err(|e| {
+    let mut pel = yuanyu::可执行文件::parse(&host).map_err(|e| {
         eprintln!("{}", e);
         1
     })?;
@@ -454,7 +454,7 @@ fn run_pack_native(src_path: &str, out_path: &str) -> Result<(), i32> {
     let mut code = stub;
     code.extend_from_slice(&l.blob);
 
-    let (mut out, rva) = match yuanyu::pe::append_section(&host, &mut pel, ".yycod", &code, yuanyu::pe::CODE_FLAGS) {
+    let (mut out, rva) = match yuanyu::可执行文件::append_section(&host, &mut pel, ".yycod", &code, yuanyu::可执行文件::CODE_FLAGS) {
         Ok(v) => v,
         Err(e) => {
             eprintln!("追加节区失败：{}", e);
@@ -487,7 +487,7 @@ fn run_pack_native(src_path: &str, out_path: &str) -> Result<(), i32> {
     }
     // 把生成代码的入口写进宿主的 `.yyslot`，不改 PE 入口点：
     // CRT 照常初始化，`main` 一进去就跳到生成代码。
-    let (slot, _) = match yuanyu::pe::find_section(&out, &pel, ".yyslot") {
+    let (slot, _) = match yuanyu::可执行文件::find_section(&out, &pel, ".yyslot") {
         Some(v) => v,
         None => {
             eprintln!("宿主 exe 里没有 .yyslot 节（跳板槽没链进去）");
@@ -500,7 +500,7 @@ fn run_pack_native(src_path: &str, out_path: &str) -> Result<(), i32> {
         return Err(1);
     }
     out[slot_off..slot_off + 8].copy_from_slice(&base.to_le_bytes());
-    if let Err(e) = yuanyu::pe::force_fixed_base(&mut out) {
+    if let Err(e) = yuanyu::可执行文件::force_fixed_base(&mut out) {
         eprintln!("{}", e);
         return Err(1);
     }
@@ -527,9 +527,9 @@ fn run_pack_native(src_path: &str, out_path: &str) -> Result<(), i32> {
 /// 这不是演示用的玩具 —— 它对拍的是同一个源文件：一边走字节码解释器，
 /// 一边走我们自己生成的 x86-64 机器码，两边结果不一致就直接报错。
 fn run_native(src: &str, filename: &str) -> Result<(), i32> {
-    use yuanyu::backend::codegen::{compile_module, JitModule};
+    use yuanyu::后端::代码生成::{compile_module, JitModule};
 
-    let module = match yuanyu::parser::parse_source(src, filename) {
+    let module = match yuanyu::解析器::parse_source(src, filename) {
         Ok(m) => m,
         Err(e) => {
             eprintln!("{}", e);
@@ -596,7 +596,7 @@ fn run_interpreted(src: &str, filename: &str, entry: &str) -> Result<i64, i32> {
             return Err(1);
         }
     };
-    let mut vm = match yuanyu::vm::Vm::new() {
+    let mut vm = match yuanyu::虚拟机::Vm::new() {
         Ok(v) => v,
         Err(e) => {
             eprintln!("{}", e);
@@ -670,13 +670,13 @@ fn render_failure(e: &yuanyu::RuntimeError) {
 fn compile(
     src: &str,
     filename: &str,
-) -> Result<std::rc::Rc<yuanyu::code::CodeObject>, yuanyu::CompileError> {
-    let module = yuanyu::parser::parse_source(src, filename)?;
+) -> Result<std::rc::Rc<yuanyu::字节码::CodeObject>, yuanyu::CompileError> {
+    let module = yuanyu::解析器::parse_source(src, filename)?;
 
     // 类型检查在符号表之后、编译之前 —— 它需要的名字归属信息正是符号表算出来的。
     let mode = type_mode();
     if mode != Mode::Off {
-        let diags = yuanyu::typeck::check(&module, filename);
+        let diags = yuanyu::类型检查::check(&module, filename);
         for d in &diags {
             match mode {
                 Mode::Warn => eprintln!("{}", d),
@@ -686,8 +686,8 @@ fn compile(
         }
     }
 
-    let table = yuanyu::symtable::build(&module);
-    yuanyu::compiler::Compiler::new(table, filename).compile(&module)
+    let table = yuanyu::符号表::build(&module);
+    yuanyu::编译器::Compiler::new(table, filename).compile(&module)
 }
 
 /// 查询父进程名（用于判断「是不是从资源管理器双击打开的」）。
@@ -1207,7 +1207,7 @@ fn repl() -> ExitCode {
         println!("输入「退出()」结束。");
     }
     let mut buffer = String::new();
-    let mut vm = match yuanyu::vm::Vm::new() {
+    let mut vm = match yuanyu::虚拟机::Vm::new() {
         Ok(v) => v,
         Err(e) => {
             eprintln!("{}", e);
@@ -1259,7 +1259,7 @@ fn repl() -> ExitCode {
 }
 
 /// 交互式解释器里执行一段源码，并把结果打印出来。
-fn run_repl_chunk(vm: &mut yuanyu::vm::Vm, src: &str) {
+fn run_repl_chunk(vm: &mut yuanyu::虚拟机::Vm, src: &str) {
     match compile(src, "<交互>") {
         Ok(code) => match vm.run_repl_code(code) {
             Ok(v) => {

@@ -15,8 +15,8 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
 
-use crate::error::RuntimeError;
-use crate::value::Value;
+use crate::错误::RuntimeError;
+use crate::值::Value;
 
 /// 类型种类 —— 对应 CPython 的 `PyTypeObject` 中的固定槽位组合。
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -309,7 +309,7 @@ pub fn type_new(
     }
     seqs.push(bases.to_vec());
     let mro = c3_merge(seqs).ok_or_else(|| {
-        crate::error::RuntimeError::new(
+        crate::错误::RuntimeError::new(
             "TypeError",
             format!("无法为类 “{}” 计算方法解析顺序：基类顺序不一致", name),
         )

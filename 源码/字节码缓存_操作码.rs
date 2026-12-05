@@ -1,6 +1,6 @@
 // 本文件由 工具/生成缓存.py 生成，请勿手改。
-use crate::ast::{BinOp, CmpOp, UnOp};
-use crate::code::{HandlerKind, Op};
+use crate::语法树::{BinOp, CmpOp, UnOp};
+use crate::字节码::{HandlerKind, Op};
 
 fn binop_id(x: &BinOp) -> u8 {
     match x {

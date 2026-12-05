@@ -24,11 +24,11 @@
 use std::collections::HashMap;
 use std::rc::Rc;
 
-use crate::ast::*;
-use crate::code::{flags, CodeObject, HandlerKind, Instr, Op};
-use crate::error::CompileError;
-use crate::symtable::{ScopeKind, SymTable, SymbolKind};
-use crate::value::Value;
+use crate::语法树::*;
+use crate::字节码::{flags, CodeObject, HandlerKind, Instr, Op};
+use crate::错误::CompileError;
+use crate::符号表::{ScopeKind, SymTable, SymbolKind};
+use crate::值::Value;
 
 /// 名字在当前作用域里的位置。
 #[derive(Clone, Copy, Debug)]
@@ -264,7 +264,7 @@ impl Compiler {
             kwdefault_names: u.kwdefault_names,
             varargname: u.varargname,
             kwargname: u.kwargname,
-            flags: if u.has_yield { u.flags | crate::code::flags::GENERATOR } else { u.flags },
+            flags: if u.has_yield { u.flags | crate::字节码::flags::GENERATOR } else { u.flags },
         });
         Ok(code)
     }
@@ -1094,7 +1094,7 @@ impl Compiler {
     /// 还有没人认领的子异常就重新抛出。
     fn compile_star_dispatch(
         &mut self,
-        handlers: &[crate::ast::ExceptHandler],
+        handlers: &[crate::语法树::ExceptHandler],
         base_hd: usize,
         base_depth: i32,
         has_finally: bool,
@@ -1257,7 +1257,7 @@ impl Compiler {
         let kwonlyargcount = kwonlynames.len();
         let mut fl = if f.is_async {
             // 协程在实现上就是生成器：既能被 等待 驱动，也能被 循环 迭代。
-            crate::code::flags::COROUTINE | crate::code::flags::GENERATOR
+            crate::字节码::flags::COROUTINE | crate::字节码::flags::GENERATOR
         } else {
             0u32
         };
@@ -1993,7 +1993,7 @@ impl Compiler {
     ) -> Result<(), CompileError> {
         let has_star = args
             .iter()
-            .any(|a| matches!(a.value, crate::ast::Expr::Starred(_)));
+            .any(|a| matches!(a.value, crate::语法树::Expr::Starred(_)));
         let has_dstar = keywords.iter().any(|k| k.name == "**");
 
         self.compile_expr(func, pos)?;
@@ -2032,7 +2032,7 @@ impl Compiler {
         self.emit(Op::StoreFast(list_slot), pos);
         for a in args {
             match &a.value {
-                crate::ast::Expr::Starred(inner) => {
+                crate::语法树::Expr::Starred(inner) => {
                     // `*x`
                     self.compile_expr(inner, pos)?;
                     self.emit(Op::ListExtend(list_slot), pos);

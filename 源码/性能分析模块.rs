@@ -3,7 +3,7 @@
 // 与 CPython 的差异：只统计本语言函数调用（不含内建）；累计耗时包含子调用；
 // 结果按累计耗时降序排列。
 
-use crate::vm::{ProfileData, ProfileReport};
+use crate::虚拟机::{ProfileData, ProfileReport};
 
 /// 生成只读快照。
 fn snap(vm: &Vm) -> Option<ProfileReport> {
@@ -34,7 +34,7 @@ fn prof_stop(vm: &mut Vm, _args: Vec<Value>) -> Result<Value, RuntimeError> {
     };
     let mut out = Vec::new();
     for (name, calls, ns) in report.entries {
-        let mut d = crate::value::PyDict::new();
+        let mut d = crate::值::PyDict::new();
         d.insert(text_value("函数"), text_value(name));
         d.insert(text_value("调用次数"), Value::Int(calls as i64));
         d.insert(text_value("累计毫秒"), Value::Float(ns as f64 / 1_000_000.0));

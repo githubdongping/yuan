@@ -62,7 +62,7 @@ fn build_enum() -> Value {
 
 // —— 数据类 ——
 
-fn dc_field_names_of(t: &Rc<crate::types::TypeObject>) -> Vec<String> {
+fn dc_field_names_of(t: &Rc<crate::类型对象::TypeObject>) -> Vec<String> {
     let d = t.dict.borrow();
     match d.get("__字段__") {
         Some(Value::List(l)) => l
@@ -74,7 +74,7 @@ fn dc_field_names_of(t: &Rc<crate::types::TypeObject>) -> Vec<String> {
     }
 }
 
-fn dc_inst(args: &[Value]) -> Result<Rc<RefCell<crate::value::Instance>>, RuntimeError> {
+fn dc_inst(args: &[Value]) -> Result<Rc<RefCell<crate::值::Instance>>, RuntimeError> {
     match want(args, 0)? {
         Value::Instance(i) => Ok(i),
         other => Err(text(format!("需要数据类实例，得到「{}」", other.type_name()))),
@@ -166,11 +166,11 @@ fn dc_dataclass(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
         "替换".to_string(),
         Value::Builtin(BuiltinFunc::new("替换", "replace", dc_replace, "")),
     );
-    let t = crate::types::type_new(
+    let t = crate::类型对象::type_new(
         &name,
         &[vm.btypes.object_type.clone()],
         d,
-        crate::types::TypeKind::Object,
+        crate::类型对象::TypeKind::Object,
         false,
     )?;
     Ok(Value::Type(t))

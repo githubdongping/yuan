@@ -6,7 +6,7 @@
 use std::fmt;
 use std::rc::Rc;
 
-use crate::value::Value;
+use crate::值::Value;
 
 /// 一条回溯帧。
 #[derive(Clone, Debug)]
@@ -72,7 +72,7 @@ impl RuntimeError {
 
     /// 中文类名（若规格表里有登记）。
     pub fn display_name(&self) -> &str {
-        crate::spec::exception_chinese(&self.exc_type).unwrap_or(&self.exc_type)
+        crate::语法规范::exception_chinese(&self.exc_type).unwrap_or(&self.exc_type)
     }
 }
 

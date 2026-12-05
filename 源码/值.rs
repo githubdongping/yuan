@@ -12,15 +12,15 @@ use std::collections::HashMap;
 use std::hash::{Hash, Hasher};
 use std::rc::Rc;
 
-use crate::code::CodeObject;
-use crate::error::RuntimeError;
-use crate::types::TypeObject;
+use crate::字节码::CodeObject;
+use crate::错误::RuntimeError;
+use crate::类型对象::TypeObject;
 
 /// 内建函数与内建方法的统一调用约定：**第一个实参是 `self`**。
 ///
 /// 这与 Python 层 `__初始化__(self, ...)` 的约定一致，因此槽表里的
 /// 每一项——无论是 C 层实现还是 Python 层重写——都能用同一条路径调用。
-pub type NativeFn = fn(&mut crate::vm::Vm, Vec<Value>) -> Result<Value, RuntimeError>;
+pub type NativeFn = fn(&mut crate::虚拟机::Vm, Vec<Value>) -> Result<Value, RuntimeError>;
 
 /// 内存视图对象：共享字节缓冲 + 可见区间 + 格式 + 形状。
 ///
@@ -416,7 +416,7 @@ pub enum Value {
     ///
     /// 不变式：能被 `i64` 表示的数**永远**以 `Int` 形式存在，
     /// 所以 `大整数` 与 `Int` 之间只有「不相等」一种关系。
-    Big(Rc<crate::bigint::大整数>),
+    Big(Rc<crate::大整数::大整数>),
     /// 浮点数。
     Float(f64),
     /// 复数（实部、虚部）。
@@ -462,9 +462,9 @@ pub enum Value {
     /// 迭代器。
     Iterator(Rc<RefCell<PyIterator>>),
     /// 生成器对象（`让出` 产生的惰性序列）。
-    Generator(Rc<RefCell<crate::vm::Generator>>),
+    Generator(Rc<RefCell<crate::虚拟机::Generator>>),
     /// 未来对象（`睡眠` 之类「还没完成的事情」，事件循环等它）。
-    Future(Rc<RefCell<crate::eventloop::Future>>),
+    Future(Rc<RefCell<crate::事件循环::Future>>),
     /// 切片（`a[1:2]` 的下标部分）。
     Slice {
         /// 下界。
@@ -668,21 +668,21 @@ impl Value {
     /// 新建列表（会登记进垃圾回收器）。
     pub fn new_list(items: Vec<Value>) -> Value {
         let rc = Rc::new(RefCell::new(items));
-        crate::gc::register_list(&rc);
+        crate::回收器::register_list(&rc);
         Value::List(rc)
     }
 
     /// 新建集合（会登记进垃圾回收器）。
     pub fn new_set(items: Vec<Value>) -> Value {
         let rc = Rc::new(RefCell::new(PySet::from_vec(items)));
-        crate::gc::register_set(&rc);
+        crate::回收器::register_set(&rc);
         Value::Set(rc)
     }
 
     /// 新建字典（会登记进垃圾回收器）。
     pub fn new_dict(d: PyDict) -> Value {
         let rc = Rc::new(RefCell::new(d));
-        crate::gc::register_dict(&rc);
+        crate::回收器::register_dict(&rc);
         Value::Dict(rc)
     }
 
@@ -701,7 +701,7 @@ impl Value {
     /// 新建实例（会登记进垃圾回收器）。
     pub fn new_instance(i: Instance) -> Value {
         let rc = Rc::new(RefCell::new(i));
-        crate::gc::register_instance(&rc);
+        crate::回收器::register_instance(&rc);
         Value::Instance(rc)
     }
     /// 真值判定，对应 CPython 的 `PyObject_IsTrue`。
@@ -727,7 +727,7 @@ impl Value {
             Value::Set(s) => !s.borrow().is_empty(),
             Value::FrozenSet(s) => !s.is_empty(),
             // 自定义对象的真值由 `__布尔__` 槽决定；这里拿不到虚拟机，
-            // 交由 `vm::Vm::is_truthy` 处理，此处只做保守判断。
+            // 交由 `虚拟机::Vm::is_truthy` 处理，此处只做保守判断。
             Value::Instance(_) => true,
             _ => true,
         }
@@ -786,7 +786,7 @@ impl Value {
     }
 
     /// 用任意精度整数造一个数值：能塞进 `i64` 就退回 `Int`。
-    pub fn 整数(v: crate::bigint::大整数) -> Value {
+    pub fn 整数(v: crate::大整数::大整数) -> Value {
         match v.到_i64() {
             Some(i) => Value::Int(i),
             None => Value::Big(Rc::new(v)),
@@ -794,10 +794,10 @@ impl Value {
     }
 
     /// 取这个值的任意精度整数形式（布尔按 0/1）；不是整数则返回 `None`。
-    pub fn 大整数值(&self) -> Option<crate::bigint::大整数> {
+    pub fn 大整数值(&self) -> Option<crate::大整数::大整数> {
         match self {
-            Value::Bool(b) => Some(crate::bigint::大整数::从_i64(*b as i64)),
-            Value::Int(i) => Some(crate::bigint::大整数::从_i64(*i)),
+            Value::Bool(b) => Some(crate::大整数::大整数::从_i64(*b as i64)),
+            Value::Int(i) => Some(crate::大整数::大整数::从_i64(*i)),
             Value::Big(b) => Some((**b).clone()),
             _ => None,
         }
@@ -932,7 +932,7 @@ impl PartialEq for Value {
                 *b == 1 && *a == (*v as i64)
             }
             (Value::Decimal(a, sa), Value::Decimal(b, sb)) => {
-                crate::value::decimal_cmp_parts(*a, *sa, *b, *sb) == Some(std::cmp::Ordering::Equal)
+                crate::值::decimal_cmp_parts(*a, *sa, *b, *sb) == Some(std::cmp::Ordering::Equal)
             }
             (Value::MemoryView(a), Value::MemoryView(b)) => {
                 Rc::ptr_eq(&a.buf, &b.buf)

@@ -27,10 +27,10 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
 
-use crate::error::RuntimeError;
-use crate::spec;
-use crate::types::{type_new, TypeKind, TypeObject};
-use crate::value::{Instance, Value};
+use crate::错误::RuntimeError;
+use crate::语法规范;
+use crate::类型对象::{type_new, TypeKind, TypeObject};
+use crate::值::{Instance, Value};
 
 /// 异常层级（英文名 -> 直接基类英文名）。
 ///
@@ -40,7 +40,7 @@ use crate::value::{Instance, Value};
 /// 根节点 `BaseException` 的父写作它自己，表示「没有基类」——
 /// CPython 里它的父是 `object`，而 `object` 不是异常，不在本表内。
 ///
-/// 表里出现的名字全部来自 `spec::EXCEPTIONS`（共 65 条），
+/// 表里出现的名字全部来自 `语法规范::EXCEPTIONS`（共 65 条），
 /// 中文名以该表为准；CPython 3.11+ 的 `ExceptionGroup` /
 /// `BaseExceptionGroup` 用 `异常组` / `基础异常组` 表示（`捕获*` 按它们拆分）。
 ///
@@ -233,8 +233,8 @@ pub struct ExceptionRegistry {
 /// 中英文名字都指向类型自身：`捕获 值错误:` 与 `捕获 ValueError:`
 /// 找到的是同一个类型对象。
 fn install_names(t: &Rc<TypeObject>, en: &str) {
-    let zh = spec::exception_chinese(en).unwrap_or(en);
-    spec::register_chinese_alias(en, zh);
+    let zh = 语法规范::exception_chinese(en).unwrap_or(en);
+    语法规范::register_chinese_alias(en, zh);
     let doc = doc_of(en);
     let mut d = t.dict.borrow_mut();
     d.insert(zh.to_string(), Value::Type(t.clone()));
@@ -272,7 +272,7 @@ impl ExceptionRegistry {
             };
 
             // 类型名用中文（用户可见）；英文名只留在注册表里做内部查找。
-            let zh = spec::exception_chinese(en).unwrap_or(en);
+            let zh = 语法规范::exception_chinese(en).unwrap_or(en);
             let t = match type_new(zh, &bases, HashMap::new(), TypeKind::Exception, false) {
                 Ok(t) => t,
                 Err(e) => panic!("创建异常类型 {} 失败：{}", en, e),
@@ -384,7 +384,7 @@ pub fn error(exc_type: &str, message: impl Into<String>) -> RuntimeError {
 
 /// 中文异常名（未知则回退英文名）。
 pub fn chinese_name(exc_type: &str) -> String {
-    spec::exception_chinese(exc_type)
+    语法规范::exception_chinese(exc_type)
         .unwrap_or(exc_type)
         .to_string()
 }
@@ -406,18 +406,18 @@ mod tests {
     fn 全部异常都能建出来() {
         let reg = ExceptionRegistry::new();
         // 规格表里的异常必须一条不多一条不少地建出来。
-        assert_eq!(reg.names().len(), spec::EXCEPTIONS.len());
+        assert_eq!(reg.names().len(), 语法规范::EXCEPTIONS.len());
         assert_eq!(reg.names().len(), 67);
-        for &(en, _) in spec::EXCEPTIONS {
+        for &(en, _) in 语法规范::EXCEPTIONS {
             assert!(reg.get(en).is_some(), "缺少异常类型 {}", en);
-            assert!(reg.get_chinese(spec::exception_chinese(en).unwrap()).is_some());
+            assert!(reg.get_chinese(语法规范::exception_chinese(en).unwrap()).is_some());
         }
     }
 
     #[test]
     fn 中文名与英文名等价() {
         let reg = ExceptionRegistry::new();
-        for &(en, zh) in spec::EXCEPTIONS {
+        for &(en, zh) in 语法规范::EXCEPTIONS {
             let by_en = reg.get(en).unwrap();
             let by_zh = reg.get_chinese(zh).unwrap();
             assert!(Rc::ptr_eq(by_en, by_zh), "{} 与 {} 不是同一个类型", en, zh);
@@ -436,7 +436,7 @@ mod tests {
     fn 层级与项目约定一致() {
         let reg = ExceptionRegistry::new();
         let zh = |en: &str| -> String {
-            crate::spec::exception_chinese(en)
+            crate::语法规范::exception_chinese(en)
                 .map(|s| s.to_string())
                 .unwrap_or_else(|| en.to_string())
         };

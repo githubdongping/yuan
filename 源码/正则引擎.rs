@@ -1023,7 +1023,7 @@ fn rx_groupdict(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let text = rx_str(&want(&args, 1)?, "分组字典")?;
     let c = rx_compile(&pat)?;
     let t: Vec<char> = text.chars().collect();
-    let mut d = crate::value::PyDict::new();
+    let mut d = crate::值::PyDict::new();
     if let Some(h) = rx_find(&c, &t, 0) {
         for (name, idx) in &c.names {
             d.insert(
@@ -1043,7 +1043,7 @@ fn rx_search_object(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeErro
     let Some(h) = rx_find(&c, &t, 0) else {
         return Ok(Value::None);
     };
-    let mut d = crate::value::PyDict::new();
+    let mut d = crate::值::PyDict::new();
     d.insert(text_value("文本"), text_value(rx_text(&t, &h)));
     d.insert(text_value("起始"), Value::Int(h.start as i64));
     d.insert(text_value("结束"), Value::Int(h.end as i64));

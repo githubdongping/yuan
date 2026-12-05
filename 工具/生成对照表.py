@@ -17,8 +17,8 @@ def read(p):
     with io.open(p, encoding='utf-8') as f:
         return f.read().replace('\r\n', '\n')
 
-# 关键字与异常：源码/语法/tables.rs
-tab = read(os.path.join(SRC, '语法', 'tables.rs'))
+# 关键字与异常：源码/语法/表.rs
+tab = read(os.path.join(SRC, '语法', '表.rs'))
 kw = re.findall(r'^\s*\("([^"]+)", "([^"]+)"\),', tab, re.M)
 # 前段是 KEYWORDS（中文, 英文），后段是 EXCEPTIONS（英文, 中文）；用是否含 ASCII 判断
 for a, b in kw:
@@ -36,21 +36,21 @@ for name in sorted(os.listdir(SRC)):
         continue
     p = os.path.join(SRC, name)
     txt = read(p)
-    if name == 'stdlib.rs':
+    if name == '标准库.rs':
         # 记录模块上下文：最近的 build_xxx / "xxx" 模块名
         for m in re.finditer(r'\.func\("([^"]+)", "([^"]+)"', txt):
-            add('标准库函数', m.group(1), m.group(2), '源码/stdlib.rs')
+            add('标准库函数', m.group(1), m.group(2), '源码/标准库.rs')
     else:
         for m in re.finditer(r'\.func\("([^"]+)", "([^"]+)"', txt):
             add('标准库函数', m.group(1), m.group(2), '源码/' + name)
 
 # 内建函数：reg_func(&mut b, "中文", "英文", …)
-b = read(os.path.join(SRC, 'builtins.rs')) + read(os.path.join(SRC, 'builtin_types.rs'))
+b = read(os.path.join(SRC, '内建函数.rs')) + read(os.path.join(SRC, '内建类型.rs'))
 for m in re.finditer(r'reg_func\(&mut b, "([^"]+)", "([^"]+)"', b):
     add('内建函数', m.group(1), m.group(2), '内建作用域')
 
 # 方法：builtin_types.rs 里 ("中文", "英文", fn)，用最近的「—— 类型 ——」注释归类
-bt = read(os.path.join(SRC, 'builtin_types.rs'))
+bt = read(os.path.join(SRC, '内建类型.rs'))
 cur_type = '内建方法'
 for line in bt.split('\n'):
     cm = re.search(r'——\s*([^\s—]+)\s*——', line)

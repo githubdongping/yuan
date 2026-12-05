@@ -13,9 +13,9 @@ use std::cell::Cell;
 use std::collections::HashMap;
 use std::rc::Rc;
 
-use crate::error::RuntimeError;
-use crate::value::{BuiltinFunc, Module, NativeFn, Value};
-use crate::vm::Vm;
+use crate::错误::RuntimeError;
+use crate::值::{BuiltinFunc, Module, NativeFn, Value};
+use crate::虚拟机::Vm;
 
 // -- 小工具 -------------------------------------------------------------
 
@@ -403,7 +403,7 @@ fn t_gmtime(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let (y, mo, d, h, mi, se, days) = fields_of(secs);
     let yday = days - days_from_civil(y, 1, 1) + 1;
     let wday = (days + 3).rem_euclid(7);
-    let mut dict: crate::value::PyDict = Default::default();
+    let mut dict: crate::值::PyDict = Default::default();
     dict.insert(text_value("年"), Value::Int(y));
     dict.insert(text_value("月"), Value::Int(mo as i64));
     dict.insert(text_value("日"), Value::Int(d as i64));
@@ -595,7 +595,7 @@ fn t_strptime(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let days = days_from_civil(年, 月 as u32, 日 as u32);
     let yday = days - days_from_civil(年, 1, 1) + 1;
     let wday = (days + 3).rem_euclid(7);
-    let mut dict: crate::value::PyDict = Default::default();
+    let mut dict: crate::值::PyDict = Default::default();
     dict.insert(text_value("年"), Value::Int(年));
     dict.insert(text_value("月"), Value::Int(月));
     dict.insert(text_value("日"), Value::Int(日));
@@ -2653,7 +2653,7 @@ fn cp_deep(v: &Value) -> Result<Value, RuntimeError> {
             Ok(Value::Tuple(std::rc::Rc::new(out)))
         }
         Value::Dict(d) => {
-            let mut out = crate::value::PyDict::new();
+            let mut out = crate::值::PyDict::new();
             for (k, val) in d.borrow().items() {
                 out.insert(cp_deep(&k)?, cp_deep(&val)?);
             }
@@ -2672,7 +2672,7 @@ fn cp_deep(v: &Value) -> Result<Value, RuntimeError> {
 fn cp_shallow(v: &Value) -> Result<Value, RuntimeError> {
     match v {
         Value::List(items) => Ok(Value::List(std::rc::Rc::new(std::cell::RefCell::new(items.borrow().clone())))),
-        Value::Dict(d) => { let mut nd = crate::value::PyDict::new(); for (k, v) in d.borrow().items() { nd.insert(k, v); } Ok(Value::Dict(std::rc::Rc::new(std::cell::RefCell::new(nd)))) }
+        Value::Dict(d) => { let mut nd = crate::值::PyDict::new(); for (k, v) in d.borrow().items() { nd.insert(k, v); } Ok(Value::Dict(std::rc::Rc::new(std::cell::RefCell::new(nd)))) }
         Value::Set(items) => Ok(Value::new_set(items.borrow().to_vec())),
         Value::ByteArray(b) => Ok(Value::ByteArray(std::rc::Rc::new(std::cell::RefCell::new(b.borrow().clone())))),
         other => Ok(other.clone()),
@@ -2791,7 +2791,7 @@ impl PyLitParser {
         }
         if c == '{' {
             self.pos += 1;
-            let mut d = crate::value::PyDict::new();
+            let mut d = crate::值::PyDict::new();
             loop {
                 if self.eat('}') { break; }
                 let k = self.parse()?;
@@ -2884,7 +2884,7 @@ fn ser_text(v: &Value) -> String {
         Value::Bool(true) => "真".to_string(),
         Value::Bool(false) => "假".to_string(),
         Value::Int(i) => i.to_string(),
-        Value::Float(f) => crate::builtin_types::fmt_float(*f),
+        Value::Float(f) => crate::内建类型::fmt_float(*f),
         Value::Str(t) => format!("{:?}", t).replace('\'', "\""),
         Value::List(items) => {
             let parts: Vec<String> = items.borrow().iter().map(ser_text).collect();
@@ -2949,18 +2949,18 @@ fn log_get_logger(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> 
 }
 
 /// 造（并缓存）记录器的类型。
-fn log_logger_type(vm: &mut Vm) -> Result<Rc<crate::types::TypeObject>, RuntimeError> {
+fn log_logger_type(vm: &mut Vm) -> Result<Rc<crate::类型对象::TypeObject>, RuntimeError> {
     let mut d: HashMap<String, Value> = HashMap::new();
     d.insert(
         "记录".to_string(),
         Value::Builtin(BuiltinFunc::new("记录", "log", log_log, "")),
     );
     let base = vm.btypes.object_type.clone();
-    crate::types::type_new(
+    crate::类型对象::type_new(
         "记录器",
         &[base],
         d,
-        crate::types::TypeKind::Object,
+        crate::类型对象::TypeKind::Object,
         false,
     )
 }
@@ -3074,7 +3074,7 @@ fn ap_parser(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
             }
         }
     }
-    let mut d = crate::value::PyDict::new();
+    let mut d = crate::值::PyDict::new();
     d.insert(text_value("程序名"), text_value(prog));
     d.insert(text_value("位置参数"), Value::new_list(positionals));
     d.insert(text_value("选项"), Value::new_list(options));
@@ -3093,7 +3093,7 @@ fn ap_parse_known_args(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeEr
     } else {
         std::env::args().skip(1).map(text_value).collect()
     };
-    let mut d = crate::value::PyDict::new();
+    let mut d = crate::值::PyDict::new();
     let mut positionals: Vec<Value> = Vec::new();
     let mut options: Vec<Value> = Vec::new();
     if let Value::Dict(specd) = &spec {
@@ -3203,7 +3203,7 @@ fn ap_parse_known_args(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeEr
         let val = rest.get(idx).cloned().unwrap_or(Value::None);
         pos_map.push((name, val));
     }
-    let mut out = crate::value::PyDict::new();
+    let mut out = crate::值::PyDict::new();
     for (k, v) in pos_map {
         out.insert(text_value(k), v);
     }
@@ -3237,7 +3237,7 @@ fn build_argparse() -> Value {
 fn ut_assert_equal(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let a = want(&args, 0)?;
     let b = want(&args, 1)?;
-    let same = vm.compare(crate::ast::CmpOp::Eq, &a, &b)?.is_truthy();
+    let same = vm.compare(crate::语法树::CmpOp::Eq, &a, &b)?.is_truthy();
     if !same {
         let ra = vm.repr_of(&a)?;
         let rb = vm.repr_of(&b)?;
@@ -3250,7 +3250,7 @@ fn ut_assert_equal(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError>
 fn ut_assert_not_equal(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let a = want(&args, 0)?;
     let b = want(&args, 1)?;
-    let same = vm.compare(crate::ast::CmpOp::Eq, &a, &b)?.is_truthy();
+    let same = vm.compare(crate::语法树::CmpOp::Eq, &a, &b)?.is_truthy();
     if same {
         let ra = vm.repr_of(&a)?;
         return Err(RuntimeError::new("AssertionError", format!("断言失败：{} == {}", ra, ra)));
@@ -3298,7 +3298,7 @@ fn ut_assert_raises(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError
 
 /// 英文异常名转中文名。
 fn 异常名中文(en: &str) -> String {
-    crate::spec::chinese_alias(en).unwrap_or_else(|| en.to_string())
+    crate::语法规范::chinese_alias(en).unwrap_or_else(|| en.to_string())
 }
 
 /// 记录一次通过的断言。
@@ -3585,7 +3585,7 @@ fn json_encode(v: &Value, depth: usize, pretty: bool) -> Result<String, RuntimeE
                     "JSON 无法表示 非数值 / 无穷",
                 ));
             }
-            crate::builtin_types::fmt_float(*f)
+            crate::内建类型::fmt_float(*f)
         }
         Value::Str(s) => json_escape(s),
         Value::List(items) => {
@@ -3865,7 +3865,7 @@ impl JsonParser {
 
     fn object(&mut self) -> Result<Value, RuntimeError> {
         self.pos += 1; // {
-        let mut d = crate::value::PyDict::new();
+        let mut d = crate::值::PyDict::new();
         self.skip_ws();
         if self.peek() == Some('}') {
             self.pos += 1;
@@ -4047,8 +4047,8 @@ fn d_weekday_name(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError>
 
 use std::cell::RefCell;
 
-use crate::ast::BinOp;
-use crate::value::{IteratorSource, PyIterator};
+use crate::语法树::BinOp;
+use crate::值::{IteratorSource, PyIterator};
 
 fn seq_iter(items: Vec<Value>) -> Value {
     Value::Iterator(Rc::new(RefCell::new(PyIterator {
@@ -4257,7 +4257,7 @@ fn coll_defaultdict_type_value(vm: &mut Vm, args: Vec<Value>) -> Result<Value, R
 ///
 /// 类型造一次就复用，这样 `类型(d) == 默认字典` 才为真；
 /// 不同工厂靠实例里的「工厂」字段区分。
-fn coll_defaultdict_type(vm: &mut Vm) -> Result<Rc<crate::types::TypeObject>, RuntimeError> {
+fn coll_defaultdict_type(vm: &mut Vm) -> Result<Rc<crate::类型对象::TypeObject>, RuntimeError> {
     let cached = coll_defaultdict_type_cache.with(|c| c.borrow().clone());
     if let Some(t) = cached {
         return Ok(t);
@@ -4295,11 +4295,11 @@ fn coll_defaultdict_type(vm: &mut Vm) -> Result<Rc<crate::types::TypeObject>, Ru
         "__表示__".to_string(),
         Value::Builtin(BuiltinFunc::new("表示", "repr", coll_default_repr, "")),
     );
-    let t = crate::types::type_new(
+    let t = crate::类型对象::type_new(
         "默认字典",
         &[vm.btypes.object_type.clone()],
         d,
-        crate::types::TypeKind::Object,
+        crate::类型对象::TypeKind::Object,
         false,
     )?;
     coll_defaultdict_type_cache.with(|c| {
@@ -4308,7 +4308,7 @@ fn coll_defaultdict_type(vm: &mut Vm) -> Result<Rc<crate::types::TypeObject>, Ru
     Ok(t)
 }
 
-fn cd_inst(args: &[Value]) -> Result<Rc<RefCell<crate::value::Instance>>, RuntimeError> {
+fn cd_inst(args: &[Value]) -> Result<Rc<RefCell<crate::值::Instance>>, RuntimeError> {
     match want(args, 0)? {
         Value::Instance(i) => Ok(i),
         other => Err(text(format!("需要默认字典实例，得到「{}」", other.type_name()))),
@@ -4322,7 +4322,7 @@ fn cd_key(args: &[Value]) -> Result<String, RuntimeError> {
     }
 }
 
-fn cd_factory(vm: &mut Vm, inst: &Rc<RefCell<crate::value::Instance>>, key: &str) -> Result<Value, RuntimeError> {
+fn cd_factory(vm: &mut Vm, inst: &Rc<RefCell<crate::值::Instance>>, key: &str) -> Result<Value, RuntimeError> {
     let factory = inst.borrow().dict.borrow().get("工厂").cloned();
     let factory = match factory {
         Some(f) => f,
@@ -4337,7 +4337,7 @@ fn cd_factory(vm: &mut Vm, inst: &Rc<RefCell<crate::value::Instance>>, key: &str
     Ok(made)
 }
 
-fn cd_order(inst: &Rc<RefCell<crate::value::Instance>>) -> Vec<String> {
+fn cd_order(inst: &Rc<RefCell<crate::值::Instance>>) -> Vec<String> {
     let d = inst.borrow();
     let dict = d.dict.borrow();
     match dict.get("键序") {
@@ -4350,7 +4350,7 @@ fn cd_order(inst: &Rc<RefCell<crate::value::Instance>>) -> Vec<String> {
     }
 }
 
-fn cd_mark(inst: &Rc<RefCell<crate::value::Instance>>, key: &str) {
+fn cd_mark(inst: &Rc<RefCell<crate::值::Instance>>, key: &str) {
     let mut order = cd_order(inst);
     if !order.iter().any(|k| k == key) {
         order.push(key.to_string());
@@ -4611,7 +4611,7 @@ fn build_itertools() -> Value {
 
 // —— 集合工具（collections 的核心部分） ——
 
-use crate::value::PyDict;
+use crate::值::PyDict;
 
 fn want_list(a: &Value, en: &str) -> Result<Rc<RefCell<Vec<Value>>>, RuntimeError> {
     match a {
@@ -4730,7 +4730,7 @@ fn coll_rotate(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
 
 // 「默认字典」类型的缓存（造一次就复用）。
 thread_local! {
-    static coll_defaultdict_type_cache: RefCell<Option<Rc<crate::types::TypeObject>>> =
+    static coll_defaultdict_type_cache: RefCell<Option<Rc<crate::类型对象::TypeObject>>> =
         RefCell::new(None);
 }
 
@@ -4827,7 +4827,7 @@ fn coll_namedtuple(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError>
     }
     // 字段名不能是关键字，否则 `点.字段` 会解析不出来。
     for f in &fields {
-        if crate::spec::kw_of(f).is_some() {
+        if crate::语法规范::kw_of(f).is_some() {
             return Err(text(format!("命名元组 的字段名 “{}” 是关键字", f)));
         }
     }
@@ -4872,11 +4872,11 @@ fn coll_namedtuple(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError>
     );
     // 元组基类：命名元组仍然是元组。
     let tuple_type = vm.btypes.tuple_type.clone();
-    let t = crate::types::type_new(
+    let t = crate::类型对象::type_new(
         &name,
         &[tuple_type],
         d,
-        crate::types::TypeKind::Tuple,
+        crate::类型对象::TypeKind::Tuple,
         false,
     )?;
     Ok(Value::Type(t))
@@ -4915,7 +4915,7 @@ fn coll_nt_new(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
 }
 
 /// 取命名元组的字段名列表。
-fn coll_nt_field_names(t: &Rc<crate::types::TypeObject>) -> Vec<String> {
+fn coll_nt_field_names(t: &Rc<crate::类型对象::TypeObject>) -> Vec<String> {
     match t.lookup_in_mro("字段名") {
         Some(Value::List(l)) => l
             .borrow()
@@ -5995,18 +5995,18 @@ fn ft_reduce(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
 fn ft_partial(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let f = want(&args, 0)?;
     let bound: Vec<Value> = args.iter().skip(1).cloned().collect();
-    Ok(Value::Partial(Rc::new(crate::value::Partial {
+    Ok(Value::Partial(Rc::new(crate::值::Partial {
         func: f,
         args: bound,
     })))
 }
 
 thread_local! {
-    static FT_MEMO_TYPE: std::cell::RefCell<Option<Rc<crate::types::TypeObject>>> =
+    static FT_MEMO_TYPE: std::cell::RefCell<Option<Rc<crate::类型对象::TypeObject>>> =
         std::cell::RefCell::new(None);
 }
 
-fn ft_memo_type(vm: &mut Vm) -> Result<Rc<crate::types::TypeObject>, RuntimeError> {
+fn ft_memo_type(vm: &mut Vm) -> Result<Rc<crate::类型对象::TypeObject>, RuntimeError> {
     if let Some(t) = FT_MEMO_TYPE.with(|c| c.borrow().clone()) {
         return Ok(t);
     }
@@ -6015,11 +6015,11 @@ fn ft_memo_type(vm: &mut Vm) -> Result<Rc<crate::types::TypeObject>, RuntimeErro
         "__调用__".to_string(),
         Value::Builtin(BuiltinFunc::new("__调用__", "__call__", ft_memo_call, "")),
     );
-    let t = crate::types::type_new(
+    let t = crate::类型对象::type_new(
         "缓存函数",
         &[vm.btypes.object_type.clone()],
         d,
-        crate::types::TypeKind::Object,
+        crate::类型对象::TypeKind::Object,
         false,
     )?;
     FT_MEMO_TYPE.with(|c| {
@@ -6032,7 +6032,7 @@ fn ft_memo(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let f = want(&args, 0)?;
     let mut fields: HashMap<String, Value> = HashMap::new();
     fields.insert("被包装".to_string(), f);
-    fields.insert("缓存".to_string(), Value::new_dict(crate::value::PyDict::new()));
+    fields.insert("缓存".to_string(), Value::new_dict(crate::值::PyDict::new()));
     fields.insert("顺序".to_string(), Value::new_list(Vec::new()));
     fields.insert("上限".to_string(), Value::None);
     let t = ft_memo_type(vm)?;
@@ -6253,7 +6253,7 @@ fn build_config() -> Value {
 }
 
 fn cfg_new(_vm: &mut Vm, _args: Vec<Value>) -> Result<Value, RuntimeError> {
-    Ok(Value::new_dict(crate::value::PyDict::new()))
+    Ok(Value::new_dict(crate::值::PyDict::new()))
 }
 
 fn cfg_read(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
@@ -6267,8 +6267,8 @@ fn cfg_read(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
 }
 
 fn cfg_parse(text: &str) -> Value {
-    let cfg = Value::new_dict(crate::value::PyDict::new());
-    let mut cur: Option<Rc<RefCell<crate::value::PyDict>>> = None;
+    let cfg = Value::new_dict(crate::值::PyDict::new());
+    let mut cur: Option<Rc<RefCell<crate::值::PyDict>>> = None;
     for raw in text.lines() {
         let line = raw.trim();
         if line.is_empty() || line.starts_with('#') || line.starts_with(';') {
@@ -6276,7 +6276,7 @@ fn cfg_parse(text: &str) -> Value {
         }
         if line.starts_with('[') && line.ends_with(']') {
             let name = line[1..line.len() - 1].trim().to_string();
-            let sec = Rc::new(RefCell::new(crate::value::PyDict::new()));
+            let sec = Rc::new(RefCell::new(crate::值::PyDict::new()));
             if let Value::Dict(d) = &cfg {
                 d.borrow_mut().insert(text_value(name), Value::Dict(sec.clone()));
             }
@@ -6326,7 +6326,7 @@ fn cfg_text(v: &Value) -> String {
     }
 }
 
-fn cfg_section(cfg: &Value, name: &str) -> Option<Rc<RefCell<crate::value::PyDict>>> {
+fn cfg_section(cfg: &Value, name: &str) -> Option<Rc<RefCell<crate::值::PyDict>>> {
     let Value::Dict(d) = cfg else { return None };
     let b = d.borrow();
     match b.get(&Value::Str(Rc::from(name))) {
@@ -6371,7 +6371,7 @@ fn cfg_set(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let sec_dict = match cfg_section(&cfg, &sec) {
         Some(s) => s,
         None => {
-            let s = Rc::new(RefCell::new(crate::value::PyDict::new()));
+            let s = Rc::new(RefCell::new(crate::值::PyDict::new()));
             d.borrow_mut()
                 .insert(Value::Str(Rc::from(sec.as_str())), Value::Dict(s.clone()));
             s
@@ -6395,7 +6395,7 @@ fn cfg_items(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let sec = string(&args, 1)?;
     match cfg_section(&cfg, &sec) {
         Some(s) => {
-            let mut out = crate::value::PyDict::new();
+            let mut out = crate::值::PyDict::new();
             for (k, v) in s.borrow().items() {
                 out.insert(k, v);
             }
@@ -6693,7 +6693,7 @@ fn pp_fmt(
 
 fn pp_dict_one(
     vm: &mut Vm,
-    d: &Rc<RefCell<crate::value::PyDict>>,
+    d: &Rc<RefCell<crate::值::PyDict>>,
 ) -> Result<String, RuntimeError> {
     let mut keyed: Vec<(String, (Value, Value))> = Vec::new();
     for (k, v) in d.borrow().items() {
@@ -6783,7 +6783,7 @@ fn build_queue() -> Value {
 }
 
 fn q_new(_vm: &mut Vm, _args: Vec<Value>) -> Result<Value, RuntimeError> {
-    let mut d = crate::value::PyDict::new();
+    let mut d = crate::值::PyDict::new();
     d.insert(text_value("类型"), text_value("先进先出"));
     d.insert(text_value("数据"), Value::new_list(Vec::new()));
     Ok(Value::new_dict(d))

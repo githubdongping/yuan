@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""生成 源码/cache_op.rs：操作码的二进制编码/解码与若干枚举的编号映射。
+"""生成 源码/字节码缓存_操作码.rs：操作码的二进制编码/解码与若干枚举的编号映射。
 
 用法：python 工具/生成缓存.py
-只依赖标准库；读取 源码/code.rs 与 源码/ast.rs，输出 源码/cache_op.rs。
+只依赖标准库；读取 源码/字节码.rs 与 源码/语法树.rs，输出 源码/字节码缓存_操作码.rs。
 """
 
 import io
@@ -191,8 +191,8 @@ def 解码分支(名, 变体):
 
 
 def main():
-    code = 读("源码/code.rs")
-    ast = 读("源码/ast.rs")
+    code = 读("源码/字节码.rs")
+    ast = 读("源码/语法树.rs")
     op = 找枚举(code, "Op")
     binop = 找枚举(ast, "BinOp")
     unop = 找枚举(ast, "UnOp")
@@ -201,8 +201,8 @@ def main():
 
     out = []
     out.append("// 本文件由 工具/生成缓存.py 生成，请勿手改。")
-    out.append("use crate::ast::{BinOp, CmpOp, UnOp};")
-    out.append("use crate::code::{HandlerKind, Op};")
+    out.append("use crate::语法树::{BinOp, CmpOp, UnOp};")
+    out.append("use crate::字节码::{HandlerKind, Op};")
     out.append("")
     out.append(枚举函数("BinOp", binop))
     out.append(枚举函数("UnOp", unop))
@@ -225,7 +225,7 @@ def main():
     out.append("}")
     out.append("")
     text = "\n".join(out)
-    path = os.path.join(ROOT, "源码", "cache_op.rs")
+    path = os.path.join(ROOT, "源码", "字节码缓存_操作码.rs")
     with io.open(path, "w", encoding="utf-8", newline="\n") as f:
         f.write(text)
     print("wrote", path, len(op), "个操作码")

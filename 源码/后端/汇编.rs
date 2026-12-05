@@ -425,7 +425,7 @@ impl Asm {
     /// `idiv r`：有符号除法，商进 `rax`、余数进 `rdx`。
     ///
     /// 注意它**向零取整**，而 Python 的 `//` 是向下取整 —— 负数上两者不同，
-    /// 所以 [`crate::backend::codegen`] 里还要补一条修正。
+    /// 所以 [`crate::后端::codegen`] 里还要补一条修正。
     pub fn idiv(&mut self, r: Reg) {
         let d = r.num();
         self.rex(true, 0, 0, d);
@@ -500,7 +500,7 @@ pub fn epilogue(a: &mut Asm) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::backend::jit::ExecutableBuffer;
+    use crate::后端::即时编译::ExecutableBuffer;
 
     /// 把一段代码变成可调用函数并执行（Win64 调用约定）。
     ///

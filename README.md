@@ -92,7 +92,7 @@ D:\8\参数.exe 甲 乙 "丙 丁"
 打印((1, 2).计数(1))                        # 1
 ```
 
-文本 40+ 个、字节串 20+ 个、列表 11 个、字典 11 个、集合 16 个、元组 2 个方法，详见 `源码/语法/tables.rs` 与 `源码/builtin_types.rs`。
+文本 40+ 个、字节串 20+ 个、列表 11 个、字典 11 个、集合 16 个、元组 2 个方法，详见 `源码/语法/tables.rs` 与 `源码/内建类型.rs`。
 
 **运行时 API 只保留中文名**（第 72 轮起）：类型字典里只登记中文名，`"abc".大写()` 可用，`"abc".upper()` 报「属性错误」；内建函数、模块函数/属性、异常类型名、魔术方法名同理。能翻译的一律用中文，**库名也尽量起中文名**（`数据交换`、`表格`、`哈希`、`编码`、`数学`、`正则`……）；只有实在起不出中文名的专名才保留英文原名。算法专名（`Base64`、`SHA256`）只作为中文名的一部分出现（`Base64编码`、`摘要`）。错误诊断会把认不出的英文名换成中文名提示：`"abc".upper()` 报「文本 没有属性 “upper”（中文名是 “大写”）」，`捕获 ValueError` 报「名字 “ValueError” 没有定义（中文名是 “值错误”）」，`导入 json` 报「没有找到模块 “json”（中文名是 “数据交换”）」。
 
@@ -163,18 +163,18 @@ D:\8\参数.exe 甲 乙 "丙 丁"
 
 | CPython | 源语言 | 说明 |
 |---|---|---|
-| `Include/object.h` `PyObject` | `源码/value.rs` | 引用语义值 + 内部可变性（`Rc<RefCell<…>>`） |
-| `Objects/typeobject.c` `PyTypeObject` | `源码/types.rs` | 槽表 + C3 MRO，魔术方法走槽分派 |
-| `Parser/tokenizer`, `Parser/pegen` | `源码/lexer.rs` `源码/parser.rs` | 手写词法 + 递归下降 |
-| `Python/ast.c` | `源码/ast.rs` | 带位置信息的 AST |
-| `Python/symtable.c` | `源码/symtable.rs` | 作用域分析与闭包判定 |
-| `Python/compile.c` | `源码/compiler.rs` | AST → 字节码 |
-| `Include/code.h` | `源码/code.rs` | 代码对象与指令集 |
-| `Python/ceval.c` | `源码/vm.rs` | 显式帧栈求值循环 |
-| `Python/exceptions.c` | `源码/exceptions.rs` | 异常类层次 |
-| `Objects/unicodeobject.c` 等 | `源码/builtin_types.rs` | 内建类型与方法表 |
-| `Python/bltinmodule.c` | `源码/builtins.rs` | 内建函数 |
-| `Modules/gcmodule.c` | `源码/gc.rs` | 标记-清除循环回收（`Rc` 管引用计数，环交给它） |
+| `Include/object.h` `PyObject` | `源码/值.rs` | 引用语义值 + 内部可变性（`Rc<RefCell<…>>`） |
+| `Objects/typeobject.c` `PyTypeObject` | `源码/类型对象.rs` | 槽表 + C3 MRO，魔术方法走槽分派 |
+| `Parser/tokenizer`, `Parser/pegen` | `源码/词法器.rs` `源码/解析器.rs` | 手写词法 + 递归下降 |
+| `Python/ast.c` | `源码/语法树.rs` | 带位置信息的 AST |
+| `Python/symtable.c` | `源码/符号表.rs` | 作用域分析与闭包判定 |
+| `Python/compile.c` | `源码/编译器.rs` | AST → 字节码 |
+| `Include/code.h` | `源码/字节码.rs` | 代码对象与指令集 |
+| `Python/ceval.c` | `源码/虚拟机.rs` | 显式帧栈求值循环 |
+| `Python/exceptions.c` | `源码/异常.rs` | 异常类层次 |
+| `Objects/unicodeobject.c` 等 | `源码/内建类型.rs` | 内建类型与方法表 |
+| `Python/bltinmodule.c` | `源码/内建函数.rs` | 内建函数 |
+| `Modules/gcmodule.c` | `源码/回收器.rs` | 标记-清除循环回收（`Rc` 管引用计数，环交给它） |
 
 源码规模约 1.47 万行 Rust。
 
@@ -320,7 +320,7 @@ D:\8\参数.exe 甲 乙 "丙 丁"
 ## 循环垃圾回收
 
 `Rc` 管引用计数，管不了环：`甲.下一个 = 乙; 乙.下一个 = 甲` 之后把 `甲`、`乙`
-都丢掉，两块内存的计数永远减不到零。`源码/gc.rs` 用**标记-清除**收拾这种情况：
+都丢掉，两块内存的计数永远减不到零。`源码/回收器.rs` 用**标记-清除**收拾这种情况：
 
 1. 所有容器（列表、字典、集合、实例、生成器）在创建时登记一个 `Weak` 指针；
 2. 到安全点（每条指令边界）从**根**出发标记可达对象 —— 根包括全局命名空间、
@@ -425,9 +425,9 @@ CPython 在分配时就地试删除，这里是攒到阈值（默认 5 万个容
   解析/编译开销。
 - **真多线程**：不做——值全是 `Rc<RefCell<…>>`（非 `Send`/`Sync`），跨线程共享即 UB。
   替代方案是**协作式 `线程` 模块**（任务排队、在当前线程依次执行）+ `异步` 事件循环。
-- **JIT / 内存池 / 分代 GC**：不做——优化项，且 JIT 与显式帧栈解释器冲突。已有 `源码/gc.rs`
+- **JIT / 内存池 / 分代 GC**：不做——优化项，且 JIT 与显式帧栈解释器冲突。已有 `源码/回收器.rs`
   的标记-清除循环回收；性能方向优先做字节码缓存与指令快路径。
-- **非 Windows 平台**：不做——`源码/pe.rs` 解析 PE、`.yysym`/`.yycod` 节区、`VirtualAlloc`、
+- **非 Windows 平台**：不做——`源码/可执行文件.rs` 解析 PE、`.yysym`/`.yycod` 节区、`VirtualAlloc`、
   `cmd /C`、`\r\n` 全是 Windows 绑定。跨平台要重写 ELF/mmap/`/bin/sh`，属于另一条产品线。
 - **完整 pdb**：不做——交互式调试器是独立工具。替代方案是**精简调试器**（见下节）：
   `--调试` + 断点 / 单步 / 下一步 / 步出 / 看栈 / 查看局部变量 / 查看源码行。
@@ -456,10 +456,10 @@ CPython 在分配时就地试删除，这里是攒到阈值（默认 5 万个容
 
 | 不做的东西 | 替代路径 | 用法 |
 |---|---|---|
-| C 扩展 / ctypes | `子进程` 调外部程序；`源码/stdlib.rs` 里的 Rust 内建模块；`--原生` 原生后端子集 | `导入 子进程; 结果 = 子进程.运行("dir")` |
+| C 扩展 / ctypes | `子进程` 调外部程序；`源码/标准库.rs` 里的 Rust 内建模块；`--原生` 原生后端子集 | `导入 子进程; 结果 = 子进程.运行("dir")` |
 | `.pyc` | 自研 `.yc` 字节码缓存（原型 400 字节，二次运行约快 2.4 倍） | 自动生成在 `__源缓存__\` 下；`源语言缓存=0` 关闭 |
 | 真多线程 | 协作式 `线程` 模块 + `异步` 事件循环 | `线程.起线程(函数)` 后 `线程.等待全部()` |
-| JIT / 分代 GC | 循环垃圾回收（`源码/gc.rs`）+ 字节码缓存 + 指令快路径 | 无需额外操作 |
+| JIT / 分代 GC | 循环垃圾回收（`源码/回收器.rs`）+ 字节码缓存 + 指令快路径 | 无需额外操作 |
 | 非 Windows | 只能继续用 Windows 版（PE / `cmd /C` / `\r\n` 深度绑定） | — |
 | 完整 pdb | 精简调试器：断点 / 单步 / 下一步 / 步出 / 栈 / 局部 / 源码 / 看 / 退出 | `源语言 --调试 --断点 12 程序.y` |
 | typing 运行时求值 | `类型注解` 存根模块（注解不求值） | `x: 类型注解.可选[int] = 空值` |
@@ -518,20 +518,20 @@ Get-ChildItem 测试\*.y | ForEach-Object { .\target\release\源语言.exe $_.Fu
 
 ```
 源码/
-  ast.rs           AST 定义（带位置信息）
-  lexer.rs         词法器（中文关键字、全角归一化、f-string 递归词法）
-  parser.rs        递归下降解析器（16 MiB 栈线程 + 深度上限）
-  symtable.rs      符号表与作用域分析
-  compiler.rs      AST → 字节码
-  code.rs          代码对象与指令集（含中文反汇编）
-  vm.rs            虚拟机（显式帧栈、异常传播）
-  value.rs         值表示
-  types.rs         类型对象、槽表、C3 MRO
-  builtin_types.rs 内建类型与 100+ 中文方法
-  builtins.rs      内建函数
-  exceptions.rs    异常类层次
-  error.rs         编译错误 / 运行时错误 / 回溯帧
-  main.rs          CLI、REPL、打包
+  语法树.rs           AST 定义（带位置信息）
+  词法器.rs         词法器（中文关键字、全角归一化、f-string 递归词法）
+  解析器.rs        递归下降解析器（16 MiB 栈线程 + 深度上限）
+  符号表.rs      符号表与作用域分析
+  编译器.rs      AST → 字节码
+  字节码.rs          代码对象与指令集（含中文反汇编）
+  虚拟机.rs            虚拟机（显式帧栈、异常传播）
+  值.rs         值表示
+  类型对象.rs         类型对象、槽表、C3 MRO
+  内建类型.rs 内建类型与 100+ 中文方法
+  内建函数.rs      内建函数
+  异常.rs    异常类层次
+  错误.rs         编译错误 / 运行时错误 / 回溯帧
+  主程序.rs          CLI、REPL、打包
   语法/            关键字、魔术方法、异常名的对照表（由脚本从 CPython 汉化分支抽取得来）
   后端/            自写 x86-64 机器码后端（编码 / JIT / 代码生成）
 测试/             测试程序
@@ -587,7 +587,7 @@ Get-ChildItem 测试\*.y | ForEach-Object { .\target\release\源语言.exe $_.Fu
 类型错误: 期望 整数，得到 文本
 ```
 
-实现对应 CPython **没有**的那一层：CPython 只有运行期类型，`源码/typeck.rs`
+实现对应 CPython **没有**的那一层：CPython 只有运行期类型，`源码/类型检查.rs`
 是纯前端，跑在 `symtable` 之后、`compiler` 之前。
 
 
@@ -649,7 +649,7 @@ $ 原生.exe
 `ImageBase + RVA` 就行。代价是必须关掉 ASLR（清 `DYNAMICBASE`），
 否则加载器一搬家，这些地址全废。
 
-「宿主里有哪些函数可以调」靠一张自带的符号表：`main.rs` 里的
+「宿主里有哪些函数可以调」靠一张自带的符号表：`主程序.rs` 里的
 `#[link_section = ".yysym"]` 静态量 `yuanyu_symbols` 记着名字与函数地址，
 打包器读自己的文件就能查到（`源语言 --符号表` 可以看）。比导出表省事得多 ——
 不需要 `.def`，也不需要链接器配合。

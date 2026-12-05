@@ -125,7 +125,7 @@ impl Drop for ExecutableBuffer {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::backend::x64::{Asm, Reg};
+    use crate::后端::汇编::{Asm, Reg};
 
     #[test]
     fn 装载并调用() {

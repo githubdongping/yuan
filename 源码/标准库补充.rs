@@ -321,7 +321,7 @@ fn zip_list(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let out: Vec<Value> = entries
         .into_iter()
         .map(|(name, body)| {
-            let mut d = crate::value::PyDict::new();
+            let mut d = crate::值::PyDict::new();
             d.insert(text_value("名字"), text_value(name));
             d.insert(text_value("大小"), Value::Int(body.len() as i64));
             Value::new_dict(d)
@@ -593,7 +593,7 @@ fn db_connect(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     if !has {
         DB_STATES.with(|c| c.borrow_mut().push((name.clone(), DbState::default())));
     }
-    let mut d = crate::value::PyDict::new();
+    let mut d = crate::值::PyDict::new();
     d.insert(text_value("名字"), text_value(name));
     Ok(Value::new_dict(d))
 }
@@ -749,7 +749,7 @@ fn th_sleep(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
 }
 
 fn th_lock(_vm: &mut Vm, _args: Vec<Value>) -> Result<Value, RuntimeError> {
-    let mut d = crate::value::PyDict::new();
+    let mut d = crate::值::PyDict::new();
     d.insert(text_value("种类"), text_value("锁"));
     Ok(Value::new_dict(d))
 }
@@ -829,7 +829,7 @@ fn sk_new(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
             peer: None,
         })))
     });
-    let mut d = crate::value::PyDict::new();
+    let mut d = crate::值::PyDict::new();
     d.insert(text_value("名字"), text_value(name));
     d.insert(text_value("种类"), text_value(kind));
     Ok(Value::new_dict(d))
@@ -898,7 +898,7 @@ fn sk_getaddr(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
         let st = s.borrow();
         (st.addr.clone(), st.port)
     };
-    let mut d = crate::value::PyDict::new();
+    let mut d = crate::值::PyDict::new();
     d.insert(text_value("地址"), text_value(format!("{}:{}", host, port)));
     d.insert(text_value("端口"), Value::Int(port));
     Ok(Value::new_dict(d))
@@ -926,7 +926,7 @@ fn sp_run(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
         .args(["/C", &cmd])
         .output()
         .map_err(|e| RuntimeError::new("OSError", format!("无法运行命令：{}", e)))?;
-    let mut d = crate::value::PyDict::new();
+    let mut d = crate::值::PyDict::new();
     d.insert(text_value("返回码"), Value::Int(out.status.code().unwrap_or(-1) as i64));
     d.insert(
         text_value("输出"),

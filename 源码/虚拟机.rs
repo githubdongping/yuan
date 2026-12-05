@@ -25,12 +25,12 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
 
-use crate::ast::{BinOp, CmpOp, UnOp};
-use crate::builtin_types::BuiltinTypes;
-use crate::code::{CodeObject, Handler, HandlerKind, Instr, Op};
-use crate::error::{RuntimeError, TraceEntry};
-use crate::exceptions::ExceptionRegistry;
-use crate::value::{
+use crate::语法树::{BinOp, CmpOp, UnOp};
+use crate::内建类型::BuiltinTypes;
+use crate::字节码::{CodeObject, Handler, HandlerKind, Instr, Op};
+use crate::错误::{RuntimeError, TraceEntry};
+use crate::异常::ExceptionRegistry;
+use crate::值::{
     decimal_align, decimal_cmp_parts, decimal_parse, decimal_to_string, BoundMethod, Function,
     Instance, IteratorSource, Module, PyDict, PyIterator, Value,
 };
@@ -237,15 +237,15 @@ pub struct Vm {
     /// 任务模式：`等待` 未完成的未来时挂起，而不是当成普通值。
     pub task_mode: bool,
     /// 挂起原因：正在等的那个未来。
-    pub pending_future: Option<Rc<RefCell<crate::eventloop::Future>>>,
+    pub pending_future: Option<Rc<RefCell<crate::事件循环::Future>>>,
     /// 事件循环状态（任务表、定时器、就绪队列）。
-    pub evloop: crate::eventloop::EventLoop,
+    pub evloop: crate::事件循环::EventLoop,
     /// 任务运行期间登记的定时器（此时 `evloop` 正被借出去跑，先暂存在这里）。
-    pub pending_timers: Vec<(std::time::Instant, Rc<RefCell<crate::eventloop::Future>>)>,
+    pub pending_timers: Vec<(std::time::Instant, Rc<RefCell<crate::事件循环::Future>>)>,
     /// 任务运行期间提交的子任务（同上）。
     pub pending_submits: Vec<(
         Rc<RefCell<Generator>>,
-        Rc<RefCell<crate::eventloop::Future>>,
+        Rc<RefCell<crate::事件循环::Future>>,
     )>,
     /// 任务运行期间被 `完成()` 唤醒的任务编号（同上）。
     pub pending_wake: Vec<u64>,
@@ -283,7 +283,7 @@ impl Vm {
             gen_finished: false,
             task_mode: false,
             pending_future: None,
-            evloop: crate::eventloop::EventLoop::new(),
+            evloop: crate::事件循环::EventLoop::new(),
             pending_timers: Vec::new(),
             pending_submits: Vec::new(),
             pending_wake: Vec::new(),
@@ -308,8 +308,8 @@ impl Vm {
             },
             调试: None,
         };
-        crate::builtins::install(&mut vm)?;
-        crate::stdlib::install(&mut vm)?;
+        crate::内建函数::install(&mut vm)?;
+        crate::标准库::install(&mut vm)?;
         Ok(vm)
     }
 
@@ -367,7 +367,7 @@ impl Vm {
     }
 
     /// 取值的类型对象。
-    pub fn type_of(&self, v: &Value) -> Rc<crate::types::TypeObject> {
+    pub fn type_of(&self, v: &Value) -> Rc<crate::类型对象::TypeObject> {
         let b = &self.btypes;
         match v {
             Value::None => b.none_type.clone(),
@@ -406,7 +406,7 @@ impl Vm {
             Value::Module(_) => b.module_type.clone(),
             Value::Iterator(it) => {
                 // 惰性范围用专门的范围类型，`类型(范围(5))` 才是「范围」。
-                if matches!(it.borrow().source, crate::value::IteratorSource::Range { .. }) {
+                if matches!(it.borrow().source, crate::值::IteratorSource::Range { .. }) {
                     b.range_type.clone()
                 } else {
                     b.iterator_type.clone()
@@ -457,7 +457,7 @@ impl Vm {
                 return Ok(result);
             }
             // 安全点：这里处在指令边界上，做循环垃圾回收是安全的。
-            if crate::gc::due() {
+            if crate::回收器::due() {
                 self.collect_garbage();
             }
             let instr = {
@@ -479,28 +479,28 @@ impl Vm {
             let fast_done = {
                 let f = self.frames.last_mut().unwrap();
                 match &instr.op {
-                    crate::code::Op::LoadFast(i) => {
+                    crate::字节码::Op::LoadFast(i) => {
                         let v = f.locals.get(*i).cloned().unwrap_or(Value::None);
                         f.stack.push(v);
                         true
                     }
-                    crate::code::Op::StoreFast(i) => {
+                    crate::字节码::Op::StoreFast(i) => {
                         let v = f.stack.pop().unwrap_or(Value::None);
                         if *i < f.locals.len() {
                             f.locals[*i] = v;
                         }
                         true
                     }
-                    crate::code::Op::LoadConst(i) => {
+                    crate::字节码::Op::LoadConst(i) => {
                         let v = f.code.consts.get(*i).cloned().unwrap_or(Value::None);
                         f.stack.push(v);
                         true
                     }
-                    crate::code::Op::Jump(t) => {
+                    crate::字节码::Op::Jump(t) => {
                         f.pc = *t;
                         true
                     }
-                    crate::code::Op::PopJumpIfFalse(t) => {
+                    crate::字节码::Op::PopJumpIfFalse(t) => {
                         let v = f.stack.pop().unwrap_or(Value::None);
                         match v {
                             Value::Bool(false) => {
@@ -514,15 +514,15 @@ impl Vm {
                             }
                         }
                     }
-                    crate::code::Op::BinaryOp(op) => {
+                    crate::字节码::Op::BinaryOp(op) => {
                         let b = f.stack.pop().unwrap_or(Value::None);
                         let a = f.stack.pop().unwrap_or(Value::None);
                         let mut handled = false;
                         if let (Value::Int(x), Value::Int(y)) = (&a, &b) {
                             let r = match op {
-                                crate::ast::BinOp::Add => x.checked_add(*y),
-                                crate::ast::BinOp::Sub => x.checked_sub(*y),
-                                crate::ast::BinOp::Mul => x.checked_mul(*y),
+                                crate::语法树::BinOp::Add => x.checked_add(*y),
+                                crate::语法树::BinOp::Sub => x.checked_sub(*y),
+                                crate::语法树::BinOp::Mul => x.checked_mul(*y),
                                 _ => None,
                             };
                             if let Some(z) = r {
@@ -1023,7 +1023,7 @@ impl Vm {
     }
 
     /// 执行一条指令。
-    fn exec(&mut self, instr: crate::code::Instr) -> Result<Flow, RuntimeError> {        let op = instr.op;
+    fn exec(&mut self, instr: crate::字节码::Instr) -> Result<Flow, RuntimeError> {        let op = instr.op;
         let line = instr.line;
         let _ = line;
         macro_rules! frame {
@@ -1332,7 +1332,7 @@ impl Vm {
                     };
                     val = Value::Str(Rc::from(text.as_str()));
                 }
-                let rendered = crate::builtin_types::apply_format_spec(self, &val, &spec_text)?;
+                let rendered = crate::内建类型::apply_format_spec(self, &val, &spec_text)?;
                 frame!().stack.push(Value::Str(Rc::from(rendered.as_str())));
             }
             Op::BuildString(n) => {
@@ -2254,7 +2254,7 @@ impl Vm {
                 roots.push(v.clone());
             }
         }
-        crate::gc::collect(&roots)
+        crate::回收器::collect(&roots)
     }
 
     // —— 名字查找 ——
@@ -2280,7 +2280,7 @@ impl Vm {
             format!(
                 "名字 “{}” 没有定义{}",
                 name,
-                crate::spec::hint_suffix(name)
+                crate::语法规范::hint_suffix(name)
             ),
         ))
     }
@@ -2405,7 +2405,7 @@ impl Vm {
                 }
                 // 1. 数据描述符优先。
                 if let Some(desc) = t.lookup_in_mro(name) {
-                    if crate::types::is_data_descriptor(&desc) {
+                    if crate::类型对象::is_data_descriptor(&desc) {
                         return self.bind_descriptor(&desc, obj);
                     }
                 }
@@ -2431,7 +2431,7 @@ impl Vm {
                 "{} 没有属性 “{}”{}",
                 obj.type_name(),
                 name,
-                crate::spec::hint_suffix(name)
+                crate::语法规范::hint_suffix(name)
             ),
                 ))
             }
@@ -2483,7 +2483,7 @@ impl Vm {
                 // 元类的数据描述符优先于类自己的字典（CPython 的查找顺序）。
                 let meta = self.type_of(obj);
                 if let Some(desc) = meta.lookup_in_mro(name) {
-                    if crate::types::is_data_descriptor(&desc) {
+                    if crate::类型对象::is_data_descriptor(&desc) {
                         return self.bind_descriptor(&desc, obj);
                     }
                 }
@@ -2512,7 +2512,7 @@ impl Vm {
                 "类型 “{}” 没有属性 “{}”{}",
                 t.name.borrow(),
                 name,
-                crate::spec::hint_suffix(name)
+                crate::语法规范::hint_suffix(name)
             ),
                 ))
             }
@@ -2526,7 +2526,7 @@ impl Vm {
                 "模块 “{}” 没有属性 “{}”{}",
                 m.borrow().name,
                 name,
-                crate::spec::hint_suffix(name)
+                crate::语法规范::hint_suffix(name)
             ),
                 ))
             }
@@ -2544,7 +2544,7 @@ impl Vm {
                         format!(
                 "复数 没有属性 “{}”{}",
                 name,
-                crate::spec::hint_suffix(name)
+                crate::语法规范::hint_suffix(name)
             ),
                     ))
                 }
@@ -2562,7 +2562,7 @@ impl Vm {
                         format!(
                 "分数 没有属性 “{}”{}",
                 name,
-                crate::spec::hint_suffix(name)
+                crate::语法规范::hint_suffix(name)
             ),
                     ))
                 }
@@ -2584,7 +2584,7 @@ impl Vm {
                     format!(
                 "字典 没有属性 “{}”{}",
                 name,
-                crate::spec::hint_suffix(name)
+                crate::语法规范::hint_suffix(name)
             ),
                 ))
             }
@@ -2603,7 +2603,7 @@ impl Vm {
                 "{} 没有属性 “{}”{}",
                 obj.type_name(),
                 name,
-                crate::spec::hint_suffix(name)
+                crate::语法规范::hint_suffix(name)
             ),
                 ))
             }
@@ -2613,7 +2613,7 @@ impl Vm {
                 "{} 没有属性 “{}”{}",
                 other.type_name(),
                 name,
-                crate::spec::hint_suffix(name)
+                crate::语法规范::hint_suffix(name)
             ),
             )),
         }
@@ -2626,7 +2626,7 @@ impl Vm {
                 let t = inst.borrow().class.clone();
                 // 数据描述符优先。
                 if let Some(desc) = t.lookup_in_mro(name) {
-                    if crate::types::is_data_descriptor(&desc) {
+                    if crate::类型对象::is_data_descriptor(&desc) {
                         // 注意：`__设置描述器__` 在**描述符自己的类型**上，不在实例的类型上。
                         let dt = self.type_of(&desc);
                         if let Some(s) = dt.lookup_special("__设置描述器__", "__set__") {
@@ -2724,7 +2724,7 @@ impl Vm {
     /// `超级` 对象的属性访问：从指定类的**下一个**类型开始沿 MRO 找。
     fn super_attr(
         &mut self,
-        inst: &Rc<RefCell<crate::value::Instance>>,
+        inst: &Rc<RefCell<crate::值::Instance>>,
         name: &str,
     ) -> Result<Value, RuntimeError> {
         let (cls, obj) = {
@@ -2774,7 +2774,7 @@ impl Vm {
                 "超级({}) 没有属性 “{}”{}",
                 cls.name.borrow(),
                 name,
-                crate::spec::hint_suffix(name)
+                crate::语法规范::hint_suffix(name)
             ),
         ))
     }
@@ -2833,7 +2833,7 @@ impl Vm {
             // 惰性范围按下标取值：先算长度、再算偏移，不materialize。
             Value::Iterator(it) => {
                 let borrowed = it.borrow();
-                if let crate::value::IteratorSource::Range { current, end, step } = borrowed.source
+                if let crate::值::IteratorSource::Range { current, end, step } = borrowed.source
                 {
                     let n = if step > 0 {
                         if end <= current { 0 } else { (end - current + step - 1) / step }
@@ -3450,7 +3450,7 @@ impl Vm {
             }))),
             Value::DictView(d, kind) => Value::Iterator(Rc::new(RefCell::new(PyIterator {
                 source: IteratorSource::Seq {
-                    items: crate::value::dict_view_items(d, *kind),
+                    items: crate::值::dict_view_items(d, *kind),
                     index: 0,
                 },
             }))),
@@ -3749,7 +3749,7 @@ impl Vm {
     /// 这样「任务挂起」就等于「帧还留在任务里」，恢复时原样接着跑。
     pub fn resume_task(
         &mut self,
-        task: &Rc<RefCell<crate::eventloop::Task>>,
+        task: &Rc<RefCell<crate::事件循环::Task>>,
     ) -> Result<(), RuntimeError> {
         let (outer, waiting) = {
             let mut t = task.borrow_mut();
@@ -3835,11 +3835,11 @@ impl Vm {
             done: false,
             name: f.qualname.clone(),
             return_value: None,
-            is_coroutine: code.flags & crate::code::flags::COROUTINE != 0,
+            is_coroutine: code.flags & crate::字节码::flags::COROUTINE != 0,
             started: false,
             delegate: None,
         }));
-        crate::gc::register_generator(&g);
+        crate::回收器::register_generator(&g);
         Ok(Value::Generator(g))
     }
 
@@ -3917,7 +3917,7 @@ impl Vm {
                 if !(0..=1_000_000).contains(&n) {
                     return Err(self.runtime_error("OverflowError", "移位数超出范围"));
                 }
-                let (q, _) = self.big_divmod(&x, &crate::bigint::大整数::一().左移(n as u32))?;
+                let (q, _) = self.big_divmod(&x, &crate::大整数::大整数::一().左移(n as u32))?;
                 Ok(Value::整数(q))
             }
             BitOr | BitXor | BitAnd => Err(self.runtime_error(
@@ -3931,9 +3931,9 @@ impl Vm {
     /// 大整数整除与取余，按 Python 语义：商向下取整，余数与被除数同号。
     fn big_divmod(
         &mut self,
-        x: &crate::bigint::大整数,
-        y: &crate::bigint::大整数,
-    ) -> Result<(crate::bigint::大整数, crate::bigint::大整数), RuntimeError> {
+        x: &crate::大整数::大整数,
+        y: &crate::大整数::大整数,
+    ) -> Result<(crate::大整数::大整数, crate::大整数::大整数), RuntimeError> {
         if y.是否为零() {
             return Err(self.runtime_error("ZeroDivisionError", "整数除零"));
         }
@@ -3941,7 +3941,7 @@ impl Vm {
             .除余(y)
             .ok_or_else(|| self.runtime_error("ZeroDivisionError", "整数除零"))?;
         if !r.是否为零() && (r.负 != y.负) {
-            Ok((q.减(&crate::bigint::大整数::一()), r.加(y)))
+            Ok((q.减(&crate::大整数::大整数::一()), r.加(y)))
         } else {
             Ok((q, r))
         }
@@ -3982,7 +3982,7 @@ impl Vm {
                 return self.percent_format(f, other);
             }
             (BitOr, Value::Dict(x), Value::Dict(y)) => {
-                let mut d = crate::value::PyDict::new();
+                let mut d = crate::值::PyDict::new();
                 for (k, v) in x.borrow().items() {
                     d.insert(k, v);
                 }
@@ -4138,8 +4138,8 @@ impl Vm {
                     if matches!(op, Add | Sub | Mul | Div | FloorDiv | Mod | Pow) {
                         return self.number_op(
                             op,
-                            crate::value::Number::Float(x),
-                            crate::value::Number::Float(y),
+                            crate::值::Number::Float(x),
+                            crate::值::Number::Float(y),
                         );
                     }
                 }
@@ -4401,8 +4401,8 @@ impl Vm {
         }
     }
 
-    fn number_op(&mut self, op: BinOp, x: crate::value::Number, y: crate::value::Number) -> Result<Value, RuntimeError> {
-        use crate::value::Number;
+    fn number_op(&mut self, op: BinOp, x: crate::值::Number, y: crate::值::Number) -> Result<Value, RuntimeError> {
+        use crate::值::Number;
         use BinOp::*;
         let both_int = x.is_int() && y.is_int();
         match op {
@@ -4842,8 +4842,8 @@ impl Vm {
                 }
                 if let Some(n) = a.as_number() {
                     return Ok(match n {
-                        crate::value::Number::Int(i) => Value::Int(i),
-                        crate::value::Number::Float(f) => Value::Float(f),
+                        crate::值::Number::Int(i) => Value::Int(i),
+                        crate::值::Number::Float(f) => Value::Float(f),
                     });
                 }
                 self.slot_unary(a, "__正数__", "__pos__")
@@ -4863,8 +4863,8 @@ impl Vm {
                 }
                 if let Some(n) = a.as_number() {
                     return Ok(match n {
-                        crate::value::Number::Int(i) => Value::Int(-i),
-                        crate::value::Number::Float(f) => Value::Float(-f),
+                        crate::值::Number::Int(i) => Value::Int(-i),
+                        crate::值::Number::Float(f) => Value::Float(-f),
                     });
                 }
                 self.slot_unary(a, "__负数__", "__neg__")
@@ -4875,7 +4875,7 @@ impl Vm {
                     let r = b.取负().减(&to_big(&Value::Int(1)));
                     return Ok(Value::整数(r));
                 }
-                if let Some(crate::value::Number::Int(i)) = a.as_number() {
+                if let Some(crate::值::Number::Int(i)) = a.as_number() {
                     return Ok(Value::Int(!i));
                 }
                 self.slot_unary(a, "__取反__", "__invert__")
@@ -5023,7 +5023,7 @@ impl Vm {
             // 惰性范围的成员判断用算术，不materialize。
             Value::Iterator(it) => {
                 let borrowed = it.borrow();
-                if let crate::value::IteratorSource::Range { current, end, step } = borrowed.source
+                if let crate::值::IteratorSource::Range { current, end, step } = borrowed.source
                 {
                     let Some(x) = item.大整数值().and_then(|b| b.到_i64()) else {
                         return Ok(false);
@@ -5044,7 +5044,7 @@ impl Vm {
             },
             Value::Dict(d) => Ok(d.borrow().contains_key(item)),
             Value::DictView(d, kind) => {
-                let items = crate::value::dict_view_items(d, *kind);
+                let items = crate::值::dict_view_items(d, *kind);
                 Ok(items.iter().any(|x| x == item))
             }
             Value::MemoryView(m) => match item.as_int() {
@@ -5082,7 +5082,7 @@ impl Vm {
         }
         match callable {
             Value::Function(f) => {
-                if f.code.flags & crate::code::flags::GENERATOR != 0 {
+                if f.code.flags & crate::字节码::flags::GENERATOR != 0 {
                     self.make_generator(f, args, kwargs)
                 } else {
                     self.call_function(f, args, kwargs)
@@ -5189,7 +5189,7 @@ impl Vm {
                         .get(caller.pc.saturating_sub(1))
                         .map(|i| i.line)
                         .unwrap_or(caller.code.firstlineno);
-                    let entry = crate::error::TraceEntry {
+                    let entry = crate::错误::TraceEntry {
                         file: Rc::from(caller.code.filename.as_str()),
                         line,
                         func: Rc::from(caller.name.as_str()),
@@ -5350,7 +5350,7 @@ impl Vm {
     /// 实例化一个类。
     fn instantiate(
         &mut self,
-        t: &Rc<crate::types::TypeObject>,
+        t: &Rc<crate::类型对象::TypeObject>,
         args: Vec<Value>,
         kwargs: Vec<(String, Value)>,
     ) -> Result<Value, RuntimeError> {
@@ -5451,8 +5451,8 @@ impl Vm {
                     return Ok(Value::Big(b.clone()));
                 }
                 return Ok(match v.as_number() {
-                    Some(crate::value::Number::Int(i)) => Value::Int(i),
-                    Some(crate::value::Number::Float(f)) => Value::Int(f as i64),
+                    Some(crate::值::Number::Int(i)) => Value::Int(i),
+                    Some(crate::值::Number::Float(f)) => Value::Int(f as i64),
                     None => Value::Int(0),
                 });
             }
@@ -5511,7 +5511,7 @@ impl Vm {
                 return match &v {
                     Value::MemoryView(m) => Ok(Value::MemoryView(m.clone())),
                     Value::Bytes(b) => Ok(Value::MemoryView(Rc::new(
-                        crate::value::MemoryViewObj::new(
+                        crate::值::MemoryViewObj::new(
                             Rc::new(RefCell::new(b.as_ref().clone())),
                             0,
                             b.len(),
@@ -5520,7 +5520,7 @@ impl Vm {
                     Value::ByteArray(b) => {
                         let len = b.borrow().len();
                         Ok(Value::MemoryView(Rc::new(
-                            crate::value::MemoryViewObj::new(b.clone(), 0, len),
+                            crate::值::MemoryViewObj::new(b.clone(), 0, len),
                         )))
                     }
                     other => Err(self.runtime_error(
@@ -5841,7 +5841,7 @@ impl Vm {
     }
 
     /// `t` 是不是元类（`类型` 或它的子类）。
-    fn is_metaclass(&self, t: &Rc<crate::types::TypeObject>) -> bool {
+    fn is_metaclass(&self, t: &Rc<crate::类型对象::TypeObject>) -> bool {
         if Rc::ptr_eq(t, &self.btypes.type_type) {
             return true;
         }
@@ -5859,7 +5859,7 @@ impl Vm {
     }
 
     /// `v` 是不是类型 `t` 的实例——包含「类对象是元类实例」这一层。
-    fn value_is_instance_of(&self, v: &Value, t: &Rc<crate::types::TypeObject>) -> bool {
+    fn value_is_instance_of(&self, v: &Value, t: &Rc<crate::类型对象::TypeObject>) -> bool {
         match v {
             Value::Type(tt) => {
                 let meta = tt
@@ -5884,7 +5884,7 @@ impl Vm {
     /// `__初始化子类__` 的额外参数）从参数里传进来，`元类` 本身由调用方剔除。
     pub fn create_class_value(
         &mut self,
-        meta: &Rc<crate::types::TypeObject>,
+        meta: &Rc<crate::类型对象::TypeObject>,
         args: &[Value],
         kwargs: &[(String, Value)],
     ) -> Result<Value, RuntimeError> {
@@ -5963,11 +5963,11 @@ impl Vm {
         dict.insert("__名称__".to_string(), Value::Str(Rc::from(cname.as_str())));
         dict.insert("__限定名__".to_string(), Value::Str(Rc::from(cname.as_str())));
         dict.entry("__模块__".to_string()).or_insert(module);
-        let t = crate::types::type_new(
+        let t = crate::类型对象::type_new(
             &cname,
             &base_types,
             dict,
-            crate::types::TypeKind::Object,
+            crate::类型对象::TypeKind::Object,
             true,
         )?;
         *t.metaclass.borrow_mut() = Some(meta.clone());
@@ -6277,7 +6277,7 @@ impl Vm {
             Value::Decimal(v, s) => Ok(decimal_to_string(*v, *s)),
             Value::Bytes(b) => Ok(bytes_repr(b)),
             Value::DictView(d, kind) => {
-                let items = crate::value::dict_view_items(d, *kind);
+                let items = crate::值::dict_view_items(d, *kind);
                 let mut parts = Vec::new();
                 for it in items {
                     parts.push(self.repr_of(&it)?);
@@ -6323,10 +6323,10 @@ impl Vm {
     }
 
     /// 类型的中文显示名（异常类型按其中文名显示）。
-    pub fn display_type_name(&self, t: &Rc<crate::types::TypeObject>) -> String {
+    pub fn display_type_name(&self, t: &Rc<crate::类型对象::TypeObject>) -> String {
         let en = t.name.borrow().clone();
         if t.is_exception {
-            if let Some(cn) = crate::spec::exception_chinese(&en) {
+            if let Some(cn) = crate::语法规范::exception_chinese(&en) {
                 return cn.to_string();
             }
         }
@@ -6389,7 +6389,7 @@ impl Vm {
             }
             Value::Iterator(it) => {
                 let borrowed = it.borrow();
-                if let crate::value::IteratorSource::Range { current, end, step } = borrowed.source
+                if let crate::值::IteratorSource::Range { current, end, step } = borrowed.source
                 {
                     return Ok(format!("范围({}, {}, {})", current, end, step));
                 }
@@ -6435,7 +6435,7 @@ impl Vm {
                     return self.to_str(&r);
                 }
                 if t.is_exception {
-                    let cn = crate::spec::exception_chinese(&t.name.borrow())
+                    let cn = crate::语法规范::exception_chinese(&t.name.borrow())
                         .map(|s| s.to_string())
                         .unwrap_or_else(|| t.name.borrow().clone());
                     let msg = self.exception_message(v)?;
@@ -6450,7 +6450,7 @@ impl Vm {
             }
             Value::Type(t) => Ok(format!("<类型 {}>", self.display_type_name(&t))),
             Value::DictView(d, kind) => {
-                let items = crate::value::dict_view_items(d, *kind);
+                let items = crate::值::dict_view_items(d, *kind);
                 let mut parts = Vec::new();
                 for it in items {
                     parts.push(self.repr_of(&it)?);
@@ -6515,7 +6515,7 @@ impl Vm {
                     format!(
                         "没有找到模块 “{}”{}（找过：{}）",
                         name,
-                        match crate::spec::module_chinese_hint(&name) {
+                        match crate::语法规范::module_chinese_hint(&name) {
                             Some(cn) => format!("（中文名是 “{}”）", cn),
                             None => String::new(),
                         },
@@ -6536,11 +6536,11 @@ impl Vm {
         })?;
         let src = src.strip_prefix('\u{feff}').unwrap_or(&src).to_string();
         let shown = path.display().to_string();
-        let module_ast = crate::parser::parse_source(&src, &shown).map_err(|e| {
+        let module_ast = crate::解析器::parse_source(&src, &shown).map_err(|e| {
             self.runtime_error("SyntaxError", format!("模块 “{}” 有语法错误：{}", name, e))
         })?;
-        let table = crate::symtable::build(&module_ast);
-        let code = crate::compiler::Compiler::new(table, &shown)
+        let table = crate::符号表::build(&module_ast);
+        let code = crate::编译器::Compiler::new(table, &shown)
             .compile(&module_ast)
             .map_err(|e| {
                 self.runtime_error("SyntaxError", format!("模块 “{}” 编译失败：{}", name, e))
@@ -6598,11 +6598,11 @@ impl Vm {
     /// 不落磁盘；模块在独立的全局命名空间里执行，执行完把名字收进模块字典。
     pub fn install_source_module(&mut self, name: &str, src: &str) -> Result<(), RuntimeError> {
         let shown = format!("<内置模块 {}>", name);
-        let ast = crate::parser::parse_source(src, &shown).map_err(|e| {
+        let ast = crate::解析器::parse_source(src, &shown).map_err(|e| {
             self.runtime_error("SyntaxError", format!("内置模块 “{}” 有语法错误：{}", name, e))
         })?;
-        let table = crate::symtable::build(&ast);
-        let code = crate::compiler::Compiler::new(table, &shown)
+        let table = crate::符号表::build(&ast);
+        let code = crate::编译器::Compiler::new(table, &shown)
             .compile(&ast)
             .map_err(|e| {
                 self.runtime_error(
@@ -6727,7 +6727,7 @@ impl Vm {
                 "模块 “{}” 既没有属性 “{}”，也不是它的子模块{}",
                 module,
                 attr,
-                crate::spec::hint_suffix(attr)
+                crate::语法规范::hint_suffix(attr)
             ),
             )),
         }
@@ -6866,8 +6866,8 @@ fn binop_reflected(op: BinOp) -> Option<(&'static str, &'static str)> {
 /// 不能直接用 `div_euclid`/`rem_euclid` —— 那是欧几里得除法，
 /// 余数恒非负，除数为负时与 Python 不一致（`7 // -2` 在 Python 里是 `-4`）。
 /// 取任意精度整数形式；不是整数时返回零（内部使用，调用方已保证类型）。
-fn to_big(v: &Value) -> crate::bigint::大整数 {
-    v.大整数值().unwrap_or_else(crate::bigint::大整数::零)
+fn to_big(v: &Value) -> crate::大整数::大整数 {
+    v.大整数值().unwrap_or_else(crate::大整数::大整数::零)
 }
 
 fn py_divmod(a: i64, b: i64) -> (i64, i64) {
@@ -6947,7 +6947,7 @@ pub fn call_callable(
 }
 
 /// 把一帧里所有可能持有堆对象的地方收集成根。
-impl crate::vm::Generator {
+impl crate::虚拟机::Generator {
     /// 把这个（挂起的）生成器帧里持有的值都倒出来，供垃圾回收器追踪可达性。
     ///
     /// 挂起的生成器帧不在 `Vm.frames` 里 —— 它被搬进了生成器对象，
@@ -6985,7 +6985,7 @@ fn push_frame_roots(f: &Frame, out: &mut Vec<Value>) {
 }
 
 /// 收集一个类型（沿 MRO）声明的 `__槽__`；没有任何类型声明过就返回 `None`。
-fn slots_of(t: &Rc<crate::types::TypeObject>) -> Option<Vec<String>> {
+fn slots_of(t: &Rc<crate::类型对象::TypeObject>) -> Option<Vec<String>> {
     let mut out: Vec<String> = Vec::new();
     let mut found = false;
     for ty in t.mro.borrow().iter() {
@@ -7295,7 +7295,7 @@ fn set_like_items(v: &Value) -> Option<Vec<Value>> {
     match v {
         Value::Set(s) => Some(s.borrow().to_vec()),
         Value::FrozenSet(s) => Some(s.as_ref().clone()),
-        Value::DictView(d, k) => Some(crate::value::dict_view_items(d, *k)),
+        Value::DictView(d, k) => Some(crate::值::dict_view_items(d, *k)),
         _ => None,
     }
 }
@@ -7349,7 +7349,7 @@ fn parse_int_text(text: &str, base: u32) -> Option<Value> {
     if let Ok(n) = i64::from_str_radix(&digits, b) {
         return Some(Value::Int(if neg { -n } else { n }));
     }
-    let big = crate::bigint::大整数::从文本基数(&digits, b)?;
+    let big = crate::大整数::大整数::从文本基数(&digits, b)?;
     Some(Value::整数(if neg { big.取负() } else { big }))
 }
 

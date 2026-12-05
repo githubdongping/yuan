@@ -66,7 +66,7 @@ fn 处理连接(stream: &mut TcpStream, 目录: &str) {
 }
 
 /// `静态服务器(目录, 端口?)` → `{地址, 端口, 目录}`。
-fn hs_start(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn hs_start(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let dir = string(&args, 0)?;
     let port = match args.get(1) {
         Some(Value::Int(n)) => *n as u16,
@@ -118,7 +118,7 @@ fn hs_start(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeE
 }
 
 /// `停止服务器(服务器对象或地址)`。
-fn hs_stop(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn hs_stop(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let addr = match args.first() {
         Some(Value::Dict(d)) => match d.borrow().get(&Value::Str(Rc::from("地址"))) {
             Some(Value::Str(s)) => s.to_string(),

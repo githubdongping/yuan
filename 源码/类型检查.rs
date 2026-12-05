@@ -14,8 +14,8 @@
 use std::collections::HashMap;
 use std::fmt;
 
-use crate::ast::{self, BinOp, CompKind, Expr, Mod, Stmt, StmtNode, UnOp};
-use crate::error::CompileError;
+use crate::语法树::{self, BinOp, CompKind, Expr, Mod, Stmt, StmtNode, UnOp};
+use crate::错误::CompileError;
 
 /// 类型检查的三种模式。
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
@@ -152,7 +152,7 @@ impl fmt::Display for Ty {
 #[derive(Clone, Debug)]
 pub struct Diagnostic {
     pub filename: String,
-    pub pos: ast::Pos,
+    pub pos: 语法树::Pos,
     pub message: String,
 }
 
@@ -214,7 +214,7 @@ pub fn check(module: &Mod, filename: &str) -> Vec<Diagnostic> {
         scopes: vec![HashMap::new()],
         returns: Vec::new(),
         loops: 0,
-        cur_pos: ast::Pos { line: 1, col: 1 },
+        cur_pos: 语法树::Pos { line: 1, col: 1 },
     };
     c.collect(module);
     for stmt in &module.body {
@@ -237,13 +237,13 @@ struct Checker {
     ///
     /// AST 只给**语句**带了 `Pos`，表达式没有；所以表达式级的诊断统一落到
     /// 所在语句的行列上 —— 粒度粗一点，但至少指对了地方。
-    cur_pos: ast::Pos,
+    cur_pos: 语法树::Pos,
 }
 
 impl Checker {
     // ---- 诊断 ----------------------------------------------------------
 
-    fn err(&mut self, pos: ast::Pos, msg: impl Into<String>) {
+    fn err(&mut self, pos: 语法树::Pos, msg: impl Into<String>) {
         self.diags.push(Diagnostic {
             filename: self.filename.clone(),
             pos,
@@ -251,11 +251,11 @@ impl Checker {
         });
     }
 
-    fn err_at(&mut self, pos: ast::Pos, expected: &Ty, actual: &Ty) {
+    fn err_at(&mut self, pos: 语法树::Pos, expected: &Ty, actual: &Ty) {
         self.err(pos, format!("期望 {}，得到 {}", expected, actual));
     }
 
-    fn pos(&self) -> ast::Pos {
+    fn pos(&self) -> 语法树::Pos {
         self.cur_pos
     }
 
@@ -630,16 +630,16 @@ impl Checker {
             Expr::FStr(parts) => {
                 for p in parts {
                     match p {
-                        ast::FStrPart::Expr(x) => {
+                        语法树::FStrPart::Expr(x) => {
                             self.expr(x);
                         }
-                        ast::FStrPart::ExprConv(x, _) => {
+                        语法树::FStrPart::ExprConv(x, _) => {
                             self.expr(x);
                         }
-                        ast::FStrPart::ExprFormat(x, _) => {
+                        语法树::FStrPart::ExprFormat(x, _) => {
                             self.expr(x);
                         }
-                        ast::FStrPart::Lit(_) => {}
+                        语法树::FStrPart::Lit(_) => {}
                     }
                 }
                 Ty::Str
@@ -891,7 +891,7 @@ impl Checker {
     }
 
     /// 调用表达式的类型。
-    fn call(&mut self, func: &Expr, args: &[ast::Arg], keywords: &[ast::Keyword]) -> Ty {
+    fn call(&mut self, func: &Expr, args: &[语法树::Arg], keywords: &[语法树::Keyword]) -> Ty {
         // 构造一个本模块的类：`点(3, 4)` 实际调 `__初始化__`，而 `self` 不占实参，
         // 按普通函数签名去数参数必然错位（`属性(取, 设)` 这类内建类型同理）。
         // 构造调用只检查实参表达式本身的错误，不做元数/类型比对。
@@ -940,7 +940,7 @@ impl Checker {
         };
 
         // 参数表达式的类型无论如何都要检查（嵌套调用可能有自己的错误）。
-        let mut arg_tys: Vec<(Option<String>, Ty, ast::Pos)> = Vec::new();
+        let mut arg_tys: Vec<(Option<String>, Ty, 语法树::Pos)> = Vec::new();
         for a in args {
             let t = self.expr(&a.value);
             arg_tys.push((a.name.clone(), t, self.pos()));
@@ -958,7 +958,7 @@ impl Checker {
         let positional = arg_tys.iter().filter(|(n, _, _)| n.is_none() || is_star(n)).count();
         let named: Vec<&String> = keywords.iter().map(|k| &k.name).collect();
         if !sig.vararg && positional > sig.params.len() {
-            let p = arg_tys.first().map(|(_, _, p)| *p).unwrap_or(ast::Pos { line: 1, col: 1 });
+            let p = arg_tys.first().map(|(_, _, p)| *p).unwrap_or(语法树::Pos { line: 1, col: 1 });
             self.err(
                 p,
                 format!(
@@ -970,7 +970,7 @@ impl Checker {
         } else {
             let required = sig.params.len().saturating_sub(sig.defaults);
             if positional + named.len() < required && !sig.vararg && !sig.kwarg {
-                let p = arg_tys.first().map(|(_, _, p)| *p).unwrap_or(ast::Pos { line: 1, col: 1 });
+                let p = arg_tys.first().map(|(_, _, p)| *p).unwrap_or(语法树::Pos { line: 1, col: 1 });
                 self.err(
                     p,
                     format!("函数至少需要 {} 个参数，却只给了 {}", required, positional + named.len()),
@@ -1010,8 +1010,8 @@ fn is_star(name: &Option<String>) -> bool {
     matches!(name, Some(n) if n == "**")
 }
 
-fn needs_order(op: &ast::CmpOp) -> bool {
-    matches!(op, ast::CmpOp::Lt | ast::CmpOp::LtE | ast::CmpOp::Gt | ast::CmpOp::GtE)
+fn needs_order(op: &语法树::CmpOp) -> bool {
+    matches!(op, 语法树::CmpOp::Lt | 语法树::CmpOp::LtE | 语法树::CmpOp::Gt | 语法树::CmpOp::GtE)
 }
 
 fn comparable(a: &Ty, b: &Ty) -> bool {
@@ -1279,7 +1279,7 @@ pub fn parse_ty(e: &Expr) -> Ty {
 
 
 /// 从形参表构造签名。
-fn signature(args: &ast::Arguments, returns: Option<&Expr>, is_async: bool) -> FuncSig {
+fn signature(args: &语法树::Arguments, returns: Option<&Expr>, is_async: bool) -> FuncSig {
     let mut params: Vec<(String, Ty)> = Vec::new();
     for n in &args.posonly {
         params.push((n.clone(), ann_of(args, n)));
@@ -1315,7 +1315,7 @@ fn value_return_ty(ret: &Ty) -> Ty {
     }
 }
 
-fn ann_of(args: &ast::Arguments, name: &str) -> Ty {
+fn ann_of(args: &语法树::Arguments, name: &str) -> Ty {
     args.annotations
         .iter()
         .find(|(n, _)| n == name)

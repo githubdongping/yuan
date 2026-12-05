@@ -13,7 +13,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use crate::ast::{
+use crate::语法树::{
     ClassDef, Comprehension, Expr, FStrPart, FunctionDef, Mod, Pattern, Stmt, StmtNode,
 };
 
@@ -415,7 +415,7 @@ impl Builder {
         self.pop_scope();
     }
 
-    fn bind_params(&mut self, args: &crate::ast::Arguments) {
+    fn bind_params(&mut self, args: &crate::语法树::Arguments) {
         for a in &args.posonly {
             self.bind(a);
         }

@@ -4,10 +4,10 @@
 // ———————————————————————————————————————————————————————————
 
 fn dis_text_of_source(src: &str) -> Result<Value, RuntimeError> {
-    let module = crate::parser::parse_source(src, "<反汇编>")
+    let module = crate::解析器::parse_source(src, "<反汇编>")
         .map_err(|e| RuntimeError::new("SyntaxError", e.to_string()))?;
-    let table = crate::symtable::build(&module);
-    let code = crate::compiler::Compiler::new(table, "<反汇编>")
+    let table = crate::符号表::build(&module);
+    let code = crate::编译器::Compiler::new(table, "<反汇编>")
         .compile(&module)
         .map_err(|e| RuntimeError::new("SyntaxError", e.to_string()))?;
     Ok(text_value(code.dis()))

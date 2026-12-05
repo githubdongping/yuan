@@ -12,8 +12,8 @@
 
 use std::rc::Rc;
 
-use crate::error::CompileError;
-use crate::spec::{self, Kw};
+use crate::错误::CompileError;
+use crate::语法规范::{self, Kw};
 
 // ---------------------------------------------------------------------------
 // 公共类型
@@ -462,7 +462,7 @@ impl Lexer {
             }
         }
         let text: String = self.chars[start..self.pos].iter().collect();
-        match spec::kw_of(&text) {
+        match 语法规范::kw_of(&text) {
             Some(kw) => self.push(TokKind::Keyword(kw)),
             None => self.push(TokKind::Name(text)),
         }

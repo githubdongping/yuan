@@ -13,6 +13,9 @@
 //!
 //! 没有第三方 crate，也没有汇编器：所有机器码都是这里按 Intel 手册逐字节拼出来的。
 
-pub mod codegen;
-pub mod jit;
-pub mod x64;
+#[path = "代码生成.rs"]
+pub mod 代码生成;
+#[path = "即时编译.rs"]
+pub mod 即时编译;
+#[path = "汇编.rs"]
+pub mod 汇编;

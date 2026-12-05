@@ -22,13 +22,13 @@
 //!
 //! 本模块把所有函数编进**一块连续缓冲区**，跨函数调用编成
 //! `mov r10, <绝对地址>; call r10`，地址处留下**待回填点**。
-//! [`crate::backend::jit::JitModule`] 拿到缓冲区基址后一次性回填。
+//! [`crate::后端::即时编译::JitModule`] 拿到缓冲区基址后一次性回填。
 //! 这套回填机制正是 M6c 写 PE 时要复用的东西。
 
 use std::collections::HashMap;
 
-use crate::ast::{BinOp, BoolOp, CmpOp, Expr, FunctionDef, Mod, StmtNode, UnOp};
-use crate::backend::x64::{Asm, Cond, Reg};
+use crate::语法树::{BinOp, BoolOp, CmpOp, Expr, FunctionDef, Mod, StmtNode, UnOp};
+use crate::后端::汇编::{Asm, Cond, Reg};
 
 /// 一处待回填的跨函数调用。
 #[derive(Debug, Clone)]
@@ -315,7 +315,7 @@ impl<'a> FnCompiler<'a> {
     }
 
     /// 循环体/分支体：体内可以再嵌套分支，所以直接复用 `stmt`。
-    fn loop_body(&mut self, body: &[crate::ast::Stmt]) -> Result<(), String> {
+    fn loop_body(&mut self, body: &[crate::语法树::Stmt]) -> Result<(), String> {
         for s in body {
             self.stmt(&s.node)?;
         }
@@ -588,7 +588,7 @@ fn expr_name(e: &Expr) -> &'static str {
 /// 跨函数调用在编译期留的是「`mov r10, imm64` 里那个 0」，
 /// 这里拿到缓冲区实际地址后一次性回填成 `基址 + 目标函数偏移`。
 pub struct JitModule {
-    buf: crate::backend::jit::ExecutableBuffer,
+    buf: crate::后端::即时编译::ExecutableBuffer,
     addrs: HashMap<String, usize>,
 }
 
@@ -645,7 +645,7 @@ pub fn layout(m: &NativeModule) -> Result<Layout, String> {
 impl JitModule {
     pub fn load(m: &NativeModule) -> Result<JitModule, String> {
         let l = layout(m)?;
-        let buf = crate::backend::jit::ExecutableBuffer::new(&l.blob)?;
+        let buf = crate::后端::即时编译::ExecutableBuffer::new(&l.blob)?;
         let base = buf.entry() as usize;
         for &(pos, ti) in &l.fixups {
             let addr = (base + l.offsets[ti]) as u64;
@@ -700,12 +700,12 @@ mod tests {
 
     /// 用解释器算一遍同一个函数，作为对拍基准。
     fn 解释(src: &str, name: &str, args: &[i64]) -> i64 {
-        let module = crate::parser::parse_source(src, "测试").expect("解析失败");
-        let table = crate::symtable::build(&module);
-        let code = crate::compiler::Compiler::new(table, "测试")
+        let module = crate::解析器::parse_source(src, "测试").expect("解析失败");
+        let table = crate::符号表::build(&module);
+        let code = crate::编译器::Compiler::new(table, "测试")
             .compile(&module)
             .expect("编译失败");
-        let mut vm = crate::vm::Vm::new().expect("初始化失败");
+        let mut vm = crate::虚拟机::Vm::new().expect("初始化失败");
         vm.run_code(code).expect("解释失败");
         let f = vm
             .globals
@@ -713,18 +713,18 @@ mod tests {
             .get(name)
             .cloned()
             .unwrap_or_else(|| panic!("全局里没有 `{}`", name));
-        let vals: Vec<crate::value::Value> =
-            args.iter().map(|x| crate::value::Value::Int(*x)).collect();
+        let vals: Vec<crate::值::Value> =
+            args.iter().map(|x| crate::值::Value::Int(*x)).collect();
         match vm.call_value(&f, vals, Vec::new()).expect("调用失败") {
-            crate::value::Value::Int(i) => i,
+            crate::值::Value::Int(i) => i,
             // 比较运算在解释器里产出的是 `布尔值`，原生侧是 0/1 —— 统一成整数再比。
-            crate::value::Value::Bool(b) => b as i64,
+            crate::值::Value::Bool(b) => b as i64,
             other => panic!("期望整数，得到 {:?}", other),
         }
     }
 
     fn 原生(src: &str, name: &str, args: &[i64]) -> i64 {
-        let module = crate::parser::parse_source(src, "测试").expect("解析失败");
+        let module = crate::解析器::parse_source(src, "测试").expect("解析失败");
         let (m, skipped) = compile_module(&module);
         assert!(skipped.is_empty(), "有函数没能原生编译：{:?}", skipped);
         let jit = JitModule::load(&m).expect("装载失败");
@@ -853,7 +853,7 @@ mod tests {
 定义 整数函数(数: 整数) -> 整数:
     返回 数 * 3
 ";
-        let module = crate::parser::parse_source(src, "测试").expect("解析失败");
+        let module = crate::解析器::parse_source(src, "测试").expect("解析失败");
         let (m, skipped) = compile_module(&module);
         assert_eq!(m.funcs.len(), 1, "应当只编出一个函数");
         assert_eq!(m.funcs[0].name, "整数函数");
