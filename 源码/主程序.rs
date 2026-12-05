@@ -99,7 +99,7 @@ pub static yuanyu_symbols: [符号项; 2] = [
 ];
 
 /// 读宿主自己的 `.yysym`，得到「符号名 → 虚拟地址」。
-fn read_symbols(buf: &[u8], pel: &yuanyu::可执行文件::可执行文件布局) -> Result<std::collections::HashMap<String, u64>, String> {
+fn 读取符号(buf: &[u8], pel: &yuanyu::可执行文件::可执行文件布局) -> Result<std::collections::HashMap<String, u64>, String> {
     let (_, data) = yuanyu::可执行文件::find_section(buf, pel, ".yysym")
         .ok_or_else(|| "宿主 exe 里没有 .yysym 节（符号表没链进去）".to_string())?;
     let mut out = std::collections::HashMap::new();
@@ -123,21 +123,21 @@ static NATIVE_MODE: AtomicBool = AtomicBool::new(false);
 /// `--调试` 开关：打开后 VM 在主循环里挂上调试器钩子。
 static DEBUG_MODE: AtomicBool = AtomicBool::new(false);
 
-fn debug_mode() -> bool {
+fn 调试模式() -> bool {
     DEBUG_MODE.load(Ordering::Relaxed)
         || std::env::var("源语言调试")
             .map(|v| !v.is_empty() && v != "0")
             .unwrap_or(false)
 }
 
-fn set_debug_mode(v: bool) {
+fn 设置调试模式(v: bool) {
     DEBUG_MODE.store(v, Ordering::Relaxed);
 }
 
 /// 命令行给的初始断点（`--断点 12` 或 `--断点 文件:12`）。
 static BREAKPOINTS: OnceLock<Mutex<Vec<String>>> = OnceLock::new();
 
-fn debug_breakpoints() -> &'static Mutex<Vec<String>> {
+fn 调试断点表() -> &'static Mutex<Vec<String>> {
     BREAKPOINTS.get_or_init(|| Mutex::new(Vec::new()))
 }
 
@@ -149,17 +149,17 @@ fn 解析断点(spec: &str, main_file: &str) -> Option<(String, u32)> {
     }
 }
 
-fn native_mode() -> bool {
+fn 原生模式() -> bool {
     NATIVE_MODE.load(Ordering::Relaxed)
 }
 
-fn set_native_mode(v: bool) {
+fn 设置原生模式(v: bool) {
     NATIVE_MODE.store(v, Ordering::Relaxed);
 }
 
 static TYPE_MODE: AtomicU8 = AtomicU8::new(0);
 
-fn type_mode() -> 模式 {
+fn 类型模式() -> 模式 {
     match TYPE_MODE.load(Ordering::Relaxed) {
         1 => 模式::Warn,
         2 => 模式::Error,
@@ -167,7 +167,7 @@ fn type_mode() -> 模式 {
     }
 }
 
-fn set_type_mode(m: 模式) {
+fn 设置类型模式(m: 模式) {
     TYPE_MODE.store(
         match m {
             模式::Off => 0,
@@ -179,12 +179,12 @@ fn set_type_mode(m: 模式) {
 }
 
 /// 处理一个源文件。
-fn run_source(src: &str, filename: &str, dump: bool) -> Result<(), i32> {
-    run_source_args(src, filename, dump, &[])
+fn 运行源码(src: &str, filename: &str, dump: bool) -> Result<(), i32> {
+    运行源码参数(src, filename, dump, &[])
 }
 
 /// 是否关闭字节码缓存（环境变量 `源语言缓存=0`）。
-fn no_cache_mode() -> bool {
+fn 禁用缓存模式() -> bool {
     std::env::var("源语言缓存")
         .map(|v| v.trim() == "0" || v.trim().eq_ignore_ascii_case("false"))
         .unwrap_or(false)
@@ -198,14 +198,14 @@ fn 缓存路径(filename: &str) -> Option<std::path::PathBuf> {
 }
 
 /// 带脚本参数的版本（参数会放进全局变量 `命令行参数`）。
-fn run_source_args(
+fn 运行源码参数(
     src: &str,
     filename: &str,
     dump: bool,
     script_args: &[String],
 ) -> Result<(), i32> {
     // 字节码缓存：环境变量 `源语言缓存=0` 关闭；类型检查开着时不缓存（警告会重复）。
-    let cacheable = !no_cache_mode() && type_mode() == 模式::Off;
+    let cacheable = !禁用缓存模式() && 类型模式() == 模式::Off;
     let cache_path = if cacheable {
         缓存路径(filename)
     } else {
@@ -215,7 +215,7 @@ fn run_source_args(
     let code = match &cache_path {
         Some(path) => match yuanyu::字节码缓存::读缓存(path, src_bytes) {
             Some(c) => c,
-            None => match compile(src, filename) {
+            None => match 编译源码(src, filename) {
                 Ok(c) => {
                     yuanyu::字节码缓存::写缓存(path, src_bytes, &c);
                     c
@@ -226,7 +226,7 @@ fn run_source_args(
                 }
             },
         },
-        None => match compile(src, filename) {
+        None => match 编译源码(src, filename) {
             Ok(c) => c,
             Err(e) => {
                 eprintln!("{}", e);
@@ -238,8 +238,8 @@ fn run_source_args(
         println!("{}", code.dis());
         return Ok(());
     }
-    if native_mode() {
-        return run_native(src, filename);
+    if 原生模式() {
+        return 运行原生(src, filename);
     }
     let mut vm = match yuanyu::虚拟机::虚拟机::new() {
         Ok(v) => v,
@@ -249,8 +249,8 @@ fn run_source_args(
         }
     };
     // 脚本所在目录优先作为模块搜索目录。
-    if debug_mode() {
-        let specs: Vec<String> = debug_breakpoints()
+    if 调试模式() {
+        let specs: Vec<String> = 调试断点表()
             .lock()
             .map(|b| b.clone())
             .unwrap_or_default();
@@ -310,14 +310,14 @@ fn run_source_args(
     match vm.run_code(code) {
         Ok(_) => Ok(()),
         Err(e) => {
-            print_runtime_error(&e);
+            打印运行时错误(&e);
             Err(1)
         }
     }
 }
 
 /// `--符号表`：列出宿主 exe 里 `.yysym` 节的内容。
-fn dump_symbols() -> Result<(), i32> {
+fn 输出符号表() -> Result<(), i32> {
     let exe = std::env::current_exe().map_err(|e| {
         eprintln!("取不到自身路径：{}", e);
         1
@@ -330,7 +330,7 @@ fn dump_symbols() -> Result<(), i32> {
         eprintln!("{}", e);
         1
     })?;
-    let syms = read_symbols(&buf, &pel).map_err(|e| {
+    let syms = 读取符号(&buf, &pel).map_err(|e| {
         eprintln!("{}", e);
         1
     })?;
@@ -349,7 +349,7 @@ fn dump_symbols() -> Result<(), i32> {
 /// `--对照表 [筛选]`：列出「源码名（中文）↔ 英文名」对照表。
 ///
 /// 源码里只写中文名；英文名仅作 CPython 参考，由解释器内部按表翻译。
-fn dump_name_table(filter: Option<&str>) {
+fn 输出名称表(filter: Option<&str>) {
     let mut count = 0usize;
     println!("分类\t中文名\t英文名\t说明");
     for (cat, zh, en, note) in yuanyu::对照表::对照表.iter() {
@@ -369,7 +369,7 @@ fn dump_name_table(filter: Option<&str>) {
 /// 做的事和 JIT 一模一样，只是「基址」从 `VirtualAlloc` 换成了 PE 的
 /// `ImageBase`：把宿主 exe 的节区原样复制、追加一节自己的机器码、
 /// 把入口点指过去、关掉 ASLR 让它老老实实按 `ImageBase` 加载。
-fn run_pack_native(src_path: &str, out_path: &str) -> Result<(), i32> {
+fn 打包原生(src_path: &str, out_path: &str) -> Result<(), i32> {
     use yuanyu::后端::代码生成::{compile_module, layout};
     use yuanyu::后端::汇编::{Asm, Reg};
 
@@ -423,7 +423,7 @@ fn run_pack_native(src_path: &str, out_path: &str) -> Result<(), i32> {
         eprintln!("{}", e);
         1
     })?;
-    let syms = read_symbols(&host, &pel).map_err(|e| {
+    let syms = 读取符号(&host, &pel).map_err(|e| {
         eprintln!("{}", e);
         1
     })?;
@@ -526,7 +526,7 @@ fn run_pack_native(src_path: &str, out_path: &str) -> Result<(), i32> {
 ///
 /// 这不是演示用的玩具 —— 它对拍的是同一个源文件：一边走字节码解释器，
 /// 一边走我们自己生成的 x86-64 机器码，两边结果不一致就直接报错。
-fn run_native(src: &str, filename: &str) -> Result<(), i32> {
+fn 运行原生(src: &str, filename: &str) -> Result<(), i32> {
     use yuanyu::后端::代码生成::{compile_module, JitModule};
 
     let module = match yuanyu::解析器::解析_源码(src, filename) {
@@ -573,7 +573,7 @@ fn run_native(src: &str, filename: &str) -> Result<(), i32> {
         }
     };
     println!("原生执行 {}() = {}", entry, np);
-    let ip = match run_interpreted(src, filename, &entry) {
+    let ip = match 运行解释(src, filename, &entry) {
         Ok(v) => v,
         Err(code) => return Err(code),
     };
@@ -588,8 +588,8 @@ fn run_native(src: &str, filename: &str) -> Result<(), i32> {
 }
 
 /// 用解释器跑同一个模块并调用 `entry()`，作为对拍基准。
-fn run_interpreted(src: &str, filename: &str, entry: &str) -> Result<i64, i32> {
-    let code = match compile(src, filename) {
+fn 运行解释(src: &str, filename: &str, entry: &str) -> Result<i64, i32> {
+    let code = match 编译源码(src, filename) {
         Ok(c) => c,
         Err(e) => {
             eprintln!("{}", e);
@@ -604,7 +604,7 @@ fn run_interpreted(src: &str, filename: &str, entry: &str) -> Result<i64, i32> {
         }
     };
     if let Err(e) = vm.run_code(code) {
-        print_runtime_error(&e);
+        打印运行时错误(&e);
         return Err(1);
     }
     let f = match vm.globals.borrow().get(entry).cloned() {
@@ -622,7 +622,7 @@ fn run_interpreted(src: &str, filename: &str, entry: &str) -> Result<i64, i32> {
             Err(1)
         }
         Err(e) => {
-            print_runtime_error(&e);
+            打印运行时错误(&e);
             Err(1)
         }
     }
@@ -637,22 +637,22 @@ fn run_interpreted(src: &str, filename: &str, entry: &str) -> Result<i64, i32> {
 ///   文件 "示例.y", 第 5 行, 在 乙
 /// 除零错误: 除以零
 /// ```
-fn print_runtime_error(e: &yuanyu::运行时错误) {
+fn 打印运行时错误(e: &yuanyu::运行时错误) {
     if e.exc_type.as_ref() == "SystemExit" {
         // `退出()` 不是错误，静默结束。
         return;
     }
-    render_failure(e);
+    渲染失败(e);
 }
 
 /// 递归渲染异常链：先打印更早的异常，再打分隔说明，最后打印本异常。
-fn render_failure(e: &yuanyu::运行时错误) {
+fn 渲染失败(e: &yuanyu::运行时错误) {
     if let Some(cause) = &e.cause {
-        render_failure(cause);
+        渲染失败(cause);
         eprintln!("\n以上异常是以下异常的直接原因：\n");
     } else if let Some(ctx) = &e.context {
         if !e.suppress_context {
-            render_failure(ctx);
+            渲染失败(ctx);
             eprintln!("\n以上异常是处理以下异常时发生的：\n");
         }
     }
@@ -667,14 +667,14 @@ fn render_failure(e: &yuanyu::运行时错误) {
 }
 
 /// 把源码编译成代码对象。
-fn compile(
+fn 编译源码(
     src: &str,
     filename: &str,
 ) -> Result<std::rc::Rc<yuanyu::字节码::代码对象>, yuanyu::CompileError> {
     let module = yuanyu::解析器::解析_源码(src, filename)?;
 
     // 类型检查在符号表之后、编译之前 —— 它需要的名字归属信息正是符号表算出来的。
-    let mode = type_mode();
+    let mode = 类型模式();
     if mode != 模式::Off {
         let diags = yuanyu::类型检查::check(&module, filename);
         for d in &diags {
@@ -687,7 +687,7 @@ fn compile(
     }
 
     let table = yuanyu::符号表::build(&module);
-    yuanyu::编译器::编译器对象::new(table, filename).compile(&module)
+    yuanyu::编译器::编译器对象::new(table, filename).编译源码(&module)
 }
 
 /// 查询父进程名（用于判断「是不是从资源管理器双击打开的」）。
@@ -896,25 +896,25 @@ fn 运行() -> ExitCode {
             eprintln!("用法：源语言 --原生exe <源文件> <输出.exe>");
             return ExitCode::FAILURE;
         }
-        return match run_pack_native(&args[i + 1], &args[i + 2]) {
+        return match 打包原生(&args[i + 1], &args[i + 2]) {
             Ok(()) => ExitCode::SUCCESS,
             Err(_) => ExitCode::FAILURE,
         };
     }
     if args.iter().any(|a| a == "--符号表" || a == "--symbols") {
-        return match dump_symbols() {
+        return match 输出符号表() {
             Ok(()) => ExitCode::SUCCESS,
             Err(_) => ExitCode::FAILURE,
         };
     }
     if let Some(pos) = args.iter().position(|a| a == "--对照表" || a == "--names") {
         let filter = args.get(pos + 1).filter(|a| !a.starts_with('-'));
-        dump_name_table(filter.map(|s| s.as_str()));
+        输出名称表(filter.map(|s| s.as_str()));
         return ExitCode::SUCCESS;
     }
     // 打包产物：直接执行内嵌源码，其余参数交给脚本。
-    if let Some(src) = embedded_source() {
-        return match run_source_args(&src, "<打包程序>", false, &args) {
+    if let Some(src) = 内嵌源码() {
+        return match 运行源码参数(&src, "<打包程序>", false, &args) {
             Ok(()) => ExitCode::SUCCESS,
             Err(_) => ExitCode::FAILURE,
         };
@@ -928,11 +928,11 @@ fn 运行() -> ExitCode {
                 idx += 1;
             }
             "--原生" | "--native" => {
-                set_native_mode(true);
+                设置原生模式(true);
                 idx += 1;
             }
             "--调试" | "--debug" | "-d" => {
-                set_debug_mode(true);
+                设置调试模式(true);
                 idx += 1;
             }
             "--断点" | "--break" | "-b" => {
@@ -940,10 +940,10 @@ fn 运行() -> ExitCode {
                     eprintln!("错误：--断点 后面要跟行号（或 文件:行）");
                     return ExitCode::FAILURE;
                 }
-                if let Ok(mut b) = debug_breakpoints().lock() {
+                if let Ok(mut b) = 调试断点表().lock() {
                     b.push(args[idx + 1].clone());
                 }
-                set_debug_mode(true);
+                设置调试模式(true);
                 idx += 2;
             }
             "--版本" | "--version" | "-V" => {
@@ -957,7 +957,7 @@ fn 运行() -> ExitCode {
                 }
                 match 模式::parse(&args[idx + 1]) {
                     Some(m) => {
-                        set_type_mode(m);
+                        设置类型模式(m);
                         idx += 2;
                     }
                     None => {
@@ -967,16 +967,16 @@ fn 运行() -> ExitCode {
                 }
             }
             "--帮助" | "--help" | "-h" => {
-                print_usage();
+                打印用法();
                 return ExitCode::SUCCESS;
             }
-            "--打包" | "--pack" => {
+            "--打包" | "--打包可执行" => {
                 if idx + 2 >= args.len() {
                     eprintln!("错误：--打包 需要「源文件」和「输出文件」两个参数");
                     return ExitCode::FAILURE;
                 }
                 let (src_path, out_path) = (args[idx + 1].clone(), args[idx + 2].clone());
-                return match pack(&src_path, &out_path) {
+                return match 打包可执行(&src_path, &out_path) {
                     Ok(()) => {
                         println!("已打包：{} → {}", src_path, out_path);
                         ExitCode::SUCCESS
@@ -991,7 +991,7 @@ fn 运行() -> ExitCode {
                 let v = s.splitn(2, '=').nth(1).unwrap_or("");
                 match 模式::parse(v) {
                     Some(m) => {
-                        set_type_mode(m);
+                        设置类型模式(m);
                         idx += 1;
                     }
                     None => {
@@ -1007,7 +1007,7 @@ fn 运行() -> ExitCode {
 
     if rest.is_empty() {
         // 交互式解释器。
-        return repl();
+        return 交互解释器();
     }
 
     if rest[0] == "-c" {
@@ -1015,7 +1015,7 @@ fn 运行() -> ExitCode {
             eprintln!("错误：-c 后面缺少代码");
             return ExitCode::FAILURE;
         }
-        return match run_source(&rest[1], "<命令行>", dump) {
+        return match 运行源码(&rest[1], "<命令行>", dump) {
             Ok(()) => ExitCode::SUCCESS,
             Err(_) => ExitCode::FAILURE,
         };
@@ -1048,7 +1048,7 @@ fn 运行() -> ExitCode {
             }
         };
         let shown = path.display().to_string();
-        return match run_source_args(&src, &shown, dump, &rest[2..]) {
+        return match 运行源码参数(&src, &shown, dump, &rest[2..]) {
             Ok(()) => ExitCode::SUCCESS,
             Err(_) => ExitCode::FAILURE,
         };
@@ -1062,7 +1062,7 @@ fn 运行() -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
-    match run_source_args(&src, path, dump, &rest[1..]) {
+    match 运行源码参数(&src, path, dump, &rest[1..]) {
         Ok(()) => ExitCode::SUCCESS,
         Err(_) => ExitCode::FAILURE,
     }
@@ -1098,7 +1098,7 @@ fn 定位模块(name: &str) -> Option<std::path::PathBuf> {
 }
 
 /// 取出可执行文件尾部内嵌的源码（若本程序不是打包产物则返回 `None`）。
-fn embedded_source() -> Option<String> {    let exe = std::env::current_exe().ok()?;
+fn 内嵌源码() -> Option<String> {    let exe = std::env::current_exe().ok()?;
     let mut f = std::fs::File::open(&exe).ok()?;
     let len = f.metadata().ok()?.len();
     if len < PACK_TAIL {
@@ -1119,7 +1119,7 @@ fn embedded_source() -> Option<String> {    let exe = std::env::current_exe().ok
 }
 
 /// 去掉可能已经存在的内嵌负载（避免打包一个「打包过的」解释器时叠加两层）。
-fn strip_payload(data: &mut Vec<u8>) {
+fn 剥离载荷(data: &mut Vec<u8>) {
     let len = data.len() as u64;
     if len < PACK_TAIL {
         return;
@@ -1138,10 +1138,10 @@ fn strip_payload(data: &mut Vec<u8>) {
 ///
 /// 做法：复制当前解释器 → 追加源码字节 → 追加尾部（魔数 + 长度 + 魔数）。
 /// 运行打包产物时，解释器启动先找自己的尾部，找到就直接执行内嵌源码。
-fn pack(src_path: &str, out_path: &str) -> Result<(), String> {
+fn 打包可执行(src_path: &str, out_path: &str) -> Result<(), String> {
     let exe = std::env::current_exe().map_err(|e| format!("找不到当前解释器：{}", e))?;
     let mut data = std::fs::read(&exe).map_err(|e| format!("读取解释器失败：{}", e))?;
-    strip_payload(&mut data);
+    剥离载荷(&mut data);
     let mut src = std::fs::read(src_path).map_err(|e| format!("读取源码失败：{}", e))?;
     // 去掉 UTF-8 BOM，词法器不接受它。
     if src.starts_with(&[0xEF, 0xBB, 0xBF]) {
@@ -1156,7 +1156,7 @@ fn pack(src_path: &str, out_path: &str) -> Result<(), String> {
     Ok(())
 }
 
-fn print_usage() {
+fn 打印用法() {
     println!("源语言 —— 一门完全支持中文的、仿 CPython 架构的动态语言");
     println!();
     println!("用法：");
@@ -1200,7 +1200,7 @@ fn 设置控制台为UTF8() {
 #[cfg(not(windows))]
 fn 设置控制台为UTF8() {}
 
-fn repl() -> ExitCode {
+fn 交互解释器() -> ExitCode {
     let interactive = io::stdin().is_terminal();
     if interactive {
         println!("源语言 {}（仿 CPython 架构）", env!("CARGO_PKG_VERSION"));
@@ -1229,7 +1229,7 @@ fn repl() -> ExitCode {
                 // 输入结束：把剩下的内容当最后一段执行。
                 if !buffer.trim().is_empty() {
                     let src = std::mem::take(&mut buffer);
-                    run_repl_chunk(&mut vm, &src);
+                    运行交互片段(&mut vm, &src);
                 }
                 break;
             }
@@ -1253,14 +1253,14 @@ fn repl() -> ExitCode {
             }
         }
         let src = std::mem::take(&mut buffer);
-        run_repl_chunk(&mut vm, &src);
+        运行交互片段(&mut vm, &src);
     }
     ExitCode::SUCCESS
 }
 
 /// 交互式解释器里执行一段源码，并把结果打印出来。
-fn run_repl_chunk(vm: &mut yuanyu::虚拟机::虚拟机, src: &str) {
-    match compile(src, "<交互>") {
+fn 运行交互片段(vm: &mut yuanyu::虚拟机::虚拟机, src: &str) {
+    match 编译源码(src, "<交互>") {
         Ok(code) => match vm.run_repl_code(code) {
             Ok(v) => {
                 if !matches!(v, 值::空) {
@@ -1270,7 +1270,7 @@ fn run_repl_chunk(vm: &mut yuanyu::虚拟机::虚拟机, src: &str) {
                     }
                 }
             }
-            Err(e) => print_runtime_error(&e),
+            Err(e) => 打印运行时错误(&e),
         },
         Err(e) => eprintln!("{}", e),
     }

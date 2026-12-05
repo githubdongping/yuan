@@ -6541,7 +6541,7 @@ impl 虚拟机 {
         })?;
         let table = crate::符号表::build(&module_ast);
         let code = crate::编译器::编译器对象::new(table, &shown)
-            .compile(&module_ast)
+            .编译源码(&module_ast)
             .map_err(|e| {
                 self.runtime_error("SyntaxError", format!("模块 “{}” 编译失败：{}", name, e))
             })?;
@@ -6603,7 +6603,7 @@ impl 虚拟机 {
         })?;
         let table = crate::符号表::build(&ast);
         let code = crate::编译器::编译器对象::new(table, &shown)
-            .compile(&ast)
+            .编译源码(&ast)
             .map_err(|e| {
                 self.runtime_error(
                     "SyntaxError",

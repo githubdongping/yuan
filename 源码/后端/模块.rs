@@ -1,6 +1,6 @@
 //! 自写后端。
 //!
-//! 对应 CPython 的 `Python/compile.c` 后半段 + `Python/dynload_*.c`，
+//! 对应 CPython 的 `Python/编译源码.c` 后半段 + `Python/dynload_*.c`，
 //! 但目标不是字节码而是 **原生 x86-64 机器码**。
 //!
 //! 分成三层：

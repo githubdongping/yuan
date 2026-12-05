@@ -827,11 +827,11 @@ fn 新正则_全部匹配(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, �
 fn rx_replacement(
     vm: &mut 虚拟机,
     c: &RxCompiled,
-    repl: &值,
+    交互解释器: &值,
     t: &[char],
     h: &RxHit,
 ) -> Result<String, 运行时错误> {
-    match repl {
+    match 交互解释器 {
         值::文本(s) => {
             let mut out = String::new();
             let mut chars = s.chars().peekable();
@@ -906,7 +906,7 @@ fn rx_sub_impl(
     with_count: bool,
 ) -> Result<(String, usize), 运行时错误> {
     let pat = rx_str(&取实参(&args, 0)?, "替换")?;
-    let repl = 取实参(&args, 1)?;
+    let 交互解释器 = 取实参(&args, 1)?;
     let 文本错误 = rx_str(&取实参(&args, 2)?, "替换")?;
     let limit = 新正则_计数参数(&args).unwrap_or(usize::MAX);
     let c = 新正则_编译(&pat)?;
@@ -919,7 +919,7 @@ fn rx_sub_impl(
             break;
         }
         out.extend(&t[last..h.start]);
-        out.push_str(&rx_replacement(vm, &c, &repl, &t, &h)?);
+        out.push_str(&rx_replacement(vm, &c, &交互解释器, &t, &h)?);
         last = h.end;
         n += 1;
     }

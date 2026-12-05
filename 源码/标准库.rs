@@ -2633,7 +2633,7 @@ fn 结构化_解包(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行�
 
 fn 建结构化() -> 值 {
     let mut b = ModBuilder::new();
-    b.func("打包", "pack", 结构化_打包);
+    b.func("打包", "打包可执行", 结构化_打包);
     b.func("解包", "unpack", 结构化_解包);
     b.finish("结构化")
 }
@@ -5819,7 +5819,7 @@ fn 正则_全部匹配(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运�
 
 fn 正则_替换(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     let pattern = string(&args, 0)?;
-    let repl = string(&args, 1)?;
+    let 交互解释器 = string(&args, 1)?;
     let subject = string(&args, 2)?;
     let pat = 正则_编译(&pattern)?;
     let chars: Vec<char> = subject.chars().collect();
@@ -5830,7 +5830,7 @@ fn 正则_替换(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时�
         match 正则_查找(&pat, &chars, pos) {
             Some((s, e)) => {
                 out.extend(chars[last..s].iter());
-                out.push_str(&repl);
+                out.push_str(&交互解释器);
                 last = e;
                 pos = if e > s { e } else { s + 1 };
             }
@@ -5896,10 +5896,10 @@ fn 正则_转义(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时�
 
 fn 正则_替换计数(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     let pattern = string(&args, 0)?;
-    let repl = string(&args, 1)?;
+    let 交互解释器 = string(&args, 1)?;
     let subject = string(&args, 2)?;
     let pat = 正则_编译(&pattern)?;
-    let repl_chars: Vec<char> = repl.chars().collect();
+    let repl_chars: Vec<char> = 交互解释器.chars().collect();
     let chars: Vec<char> = subject.chars().collect();
     let limit = match args.get(3) {
         Some(v) => v.as_int().unwrap_or(0),
@@ -5917,7 +5917,7 @@ fn 正则_替换计数(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运�
             Some((s, e)) => {
                 done += 1;
                 out.extend(chars[last..s].iter());
-                out.push_str(&repl);
+                out.push_str(&交互解释器);
                 last = e;
                 pos = if e > s { e } else { s + 1 };
             }

@@ -1,4 +1,4 @@
-//! 编译器 —— 对应 CPython 的 `Python/compile.c`。
+//! 编译器 —— 对应 CPython 的 `Python/编译源码.c`。
 //!
 //! 把 AST 翻译成栈式字节码。整体流程与 CPython 一致：
 //!
@@ -180,7 +180,7 @@ impl 编译器对象 {
     }
 
     /// 编译模块，返回顶层代码对象。
-    pub fn compile(mut self, mod_ast: &Mod) -> Result<Rc<代码对象>, CompileError> {
+    pub fn 编译源码(mut self, mod_ast: &Mod) -> Result<Rc<代码对象>, CompileError> {
         let unit = self.new_unit(0, "<模块>", "<模块>", 1);
         self.units.push(unit);
         self.compile_stmts(&mod_ast.body)?;

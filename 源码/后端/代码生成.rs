@@ -1,6 +1,6 @@
 //! 类型化 AST → x86-64 机器码。
 //!
-//! 这是「自写后端」的第三层（`Java/compile.c` 对位物），但目标不是字节码，
+//! 这是「自写后端」的第三层（`Java/编译源码.c` 对位物），但目标不是字节码，
 //! 而是可以直接执行的机器码。
 //!
 //! ## 为什么先只吃整数子集
@@ -703,7 +703,7 @@ mod tests {
         let module = crate::解析器::解析_源码(src, "测试").expect("解析失败");
         let table = crate::符号表::build(&module);
         let code = crate::编译器::编译器对象::new(table, "测试")
-            .compile(&module)
+            .编译源码(&module)
             .expect("编译失败");
         let mut vm = crate::虚拟机::虚拟机::new().expect("初始化失败");
         vm.run_code(code).expect("解释失败");

@@ -8,7 +8,7 @@
 //! | `Parser/parser.c` | [`解析器`] |
 //! | `Python/ast.c` | [`语法树`] |
 //! | `Python/symtable.c` | [`符号表`] |
-//! | `Python/compile.c` | [`编译器`] |
+//! | `Python/编译源码.c` | [`编译器`] |
 //! | `Python/ceval.c` | [`虚拟机`] |
 //! | `Objects/typeobject.c` | [`类型对象`] |
 //! | `Python/exceptions.c` | [`异常`] |

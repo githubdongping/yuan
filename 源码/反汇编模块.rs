@@ -8,7 +8,7 @@ fn 反汇编源码文本(src: &str) -> Result<值, 运行时错误> {
         .map_err(|e| 运行时错误::new("SyntaxError", e.to_string()))?;
     let table = crate::符号表::build(&module);
     let code = crate::编译器::编译器对象::new(table, "<反汇编>")
-        .compile(&module)
+        .编译源码(&module)
         .map_err(|e| 运行时错误::new("SyntaxError", e.to_string()))?;
     Ok(文本值(code.dis()))
 }
