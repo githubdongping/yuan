@@ -2764,7 +2764,7 @@ impl PyLitParser {
         self.ws();
         self.chars.get(self.pos).copied()
     }
-    fn eat(&mut self, c: char) -> bool {
+    fn 吃掉(&mut self, c: char) -> bool {
         if self.peek() == Some(c) { self.pos += 1; true } else { false }
     }
     fn parse(&mut self) -> Result<Value, RuntimeError> {
@@ -2773,9 +2773,9 @@ impl PyLitParser {
             self.pos += 1;
             let mut items = Vec::new();
             loop {
-                if self.eat(']') { break; }
+                if self.吃掉(']') { break; }
                 items.push(self.parse()?);
-                if !self.eat(',') { self.eat(']'); break; }
+                if !self.吃掉(',') { self.吃掉(']'); break; }
             }
             return Ok(Value::List(std::rc::Rc::new(std::cell::RefCell::new(items))));
         }
@@ -2783,9 +2783,9 @@ impl PyLitParser {
             self.pos += 1;
             let mut items = Vec::new();
             loop {
-                if self.eat(')') { break; }
+                if self.吃掉(')') { break; }
                 items.push(self.parse()?);
-                if !self.eat(',') { self.eat(')'); break; }
+                if !self.吃掉(',') { self.吃掉(')'); break; }
             }
             return Ok(Value::Tuple(std::rc::Rc::new(items)));
         }
@@ -2793,18 +2793,18 @@ impl PyLitParser {
             self.pos += 1;
             let mut d = crate::值::PyDict::new();
             loop {
-                if self.eat('}') { break; }
+                if self.吃掉('}') { break; }
                 let k = self.parse()?;
-                if !self.eat(':') { return Err(RuntimeError::new("ValueError", "从文本: 字典缺少冒号")); }
+                if !self.吃掉(':') { return Err(RuntimeError::new("ValueError", "从文本: 字典缺少冒号")); }
                 let v = self.parse()?;
                 d.insert(k, v);
-                if !self.eat(',') { self.eat('}'); break; }
+                if !self.吃掉(',') { self.吃掉('}'); break; }
             }
             return Ok(Value::Dict(std::rc::Rc::new(std::cell::RefCell::new(d))));
         }
         if c == '\'' || c == '"' {
             self.pos += 1;
-            return self.parse_string(c);
+            return self.解析字符串(c);
         }
         if c.is_ascii_digit() || c == '-' || c == '+' {
             let start = self.pos;
@@ -2834,9 +2834,9 @@ impl PyLitParser {
                 "False" | "假" => Ok(Value::Bool(false)),
                 "None" | "空" | "空值" => Ok(Value::None),
                 "bytearray" => {
-                    if !self.eat('(') { return Err(RuntimeError::new("ValueError", "从文本: bytearray 缺少括号")); }
+                    if !self.吃掉('(') { return Err(RuntimeError::new("ValueError", "从文本: bytearray 缺少括号")); }
                     let inner = self.parse()?;
-                    self.eat(')');
+                    self.吃掉(')');
                     Ok(inner)
                 }
                 other => Err(RuntimeError::new("ValueError", format!("从文本: 不认识的词 {}", other))),
@@ -2844,7 +2844,7 @@ impl PyLitParser {
         }
         Err(RuntimeError::new("ValueError", "从文本: 无法解析的字符"))
     }
-    fn parse_string(&mut self, quote: char) -> Result<Value, RuntimeError> {
+    fn 解析字符串(&mut self, quote: char) -> Result<Value, RuntimeError> {
         let mut out = String::new();
         while self.pos < self.chars.len() {
             let c = self.chars[self.pos];
@@ -3705,15 +3705,15 @@ impl JsonParser {
         self.skip_ws();
         match self.peek() {
             Some('n') => {
-                self.expect_word("null")?;
+                self.期待词("null")?;
                 Ok(Value::None)
             }
             Some('t') => {
-                self.expect_word("true")?;
+                self.期待词("true")?;
                 Ok(Value::Bool(true))
             }
             Some('f') => {
-                self.expect_word("false")?;
+                self.期待词("false")?;
                 Ok(Value::Bool(false))
             }
             Some('"') => self.string().map(Value::Str),
@@ -3725,7 +3725,7 @@ impl JsonParser {
         }
     }
 
-    fn expect_word(&mut self, w: &str) -> Result<(), RuntimeError> {
+    fn 期待词(&mut self, w: &str) -> Result<(), RuntimeError> {
         for ch in w.chars() {
             if self.peek() != Some(ch) {
                 return Err(self.err(&format!("期望「{}」", w)));
@@ -5437,7 +5437,7 @@ impl ReParser {
         self.chars.get(self.pos).copied()
     }
 
-    fn next_char(&mut self) -> Result<char, RuntimeError> {
+    fn 下一个字符(&mut self) -> Result<char, RuntimeError> {
         match self.peek() {
             Some(c) => {
                 self.pos += 1;
@@ -5448,14 +5448,14 @@ impl ReParser {
     }
 
     fn parse(&mut self) -> Result<ReNode, RuntimeError> {
-        self.parse_alt()
+        self.解析备选()
     }
 
-    fn parse_alt(&mut self) -> Result<ReNode, RuntimeError> {
-        let mut alts = vec![self.parse_concat()?];
+    fn 解析备选(&mut self) -> Result<ReNode, RuntimeError> {
+        let mut alts = vec![self.解析连接()?];
         while self.peek() == Some('|') {
             self.pos += 1;
-            alts.push(self.parse_concat()?);
+            alts.push(self.解析连接()?);
         }
         Ok(if alts.len() == 1 {
             alts.pop().unwrap()
@@ -5464,13 +5464,13 @@ impl ReParser {
         })
     }
 
-    fn parse_concat(&mut self) -> Result<ReNode, RuntimeError> {
+    fn 解析连接(&mut self) -> Result<ReNode, RuntimeError> {
         let mut parts = Vec::new();
         while let Some(c) = self.peek() {
             if c == '|' || c == ')' {
                 break;
             }
-            parts.push(self.parse_repeat()?);
+            parts.push(self.解析重复()?);
         }
         Ok(if parts.len() == 1 {
             parts.pop().unwrap()
@@ -5479,8 +5479,8 @@ impl ReParser {
         })
     }
 
-    fn parse_repeat(&mut self) -> Result<ReNode, RuntimeError> {
-        let atom = self.parse_atom()?;
+    fn 解析重复(&mut self) -> Result<ReNode, RuntimeError> {
+        let atom = self.解析原子()?;
         let (min, max) = match self.peek() {
             Some('*') => {
                 self.pos += 1;
@@ -5496,18 +5496,18 @@ impl ReParser {
             }
             Some('{') => {
                 self.pos += 1;
-                let min = self.parse_number()?;
+                let min = self.解析数字()?;
                 let max = if self.peek() == Some(',') {
                     self.pos += 1;
                     if self.peek() == Some('}') {
                         None
                     } else {
-                        Some(self.parse_number()?)
+                        Some(self.解析数字()?)
                     }
                 } else {
                     Some(min)
                 };
-                if self.next_char()? != '}' {
+                if self.下一个字符()? != '}' {
                     return Err(文本错误("正则表达式缺少右花括号"));
                 }
                 (min, max)
@@ -5517,7 +5517,7 @@ impl ReParser {
         Ok(ReNode::Repeat(Box::new(atom), min, max))
     }
 
-    fn parse_number(&mut self) -> Result<usize, RuntimeError> {
+    fn 解析数字(&mut self) -> Result<usize, RuntimeError> {
         let mut n: usize = 0;
         let mut any = false;
         while let Some(c) = self.peek() {
@@ -5535,27 +5535,27 @@ impl ReParser {
         Ok(n)
     }
 
-    fn parse_atom(&mut self) -> Result<ReNode, RuntimeError> {
-        let c = self.next_char()?;
+    fn 解析原子(&mut self) -> Result<ReNode, RuntimeError> {
+        let c = self.下一个字符()?;
         match c {
             '(' => {
-                let inner = self.parse_alt()?;
-                if self.next_char().ok() != Some(')') {
+                let inner = self.解析备选()?;
+                if self.下一个字符().ok() != Some(')') {
                     return Err(文本错误("正则表达式缺少右括号"));
                 }
                 Ok(ReNode::Group(Box::new(inner)))
             }
-            '[' => self.parse_class(),
+            '[' => self.解析字符类(),
             '.' => Ok(ReNode::Any),
             '^' => Ok(ReNode::Start(self.multiline)),
             '$' => Ok(ReNode::End(self.multiline)),
-            '\\' => self.parse_escape(),
+            '\\' => self.解析转义(),
             c => Ok(if self.icase { ReNode::CharCi(c) } else { ReNode::Char(c) }),
         }
     }
 
-    fn parse_escape(&mut self) -> Result<ReNode, RuntimeError> {
-        let c = self.next_char()?;
+    fn 解析转义(&mut self) -> Result<ReNode, RuntimeError> {
+        let c = self.下一个字符()?;
         Ok(match c {
             'd' => ReNode::Class(vec![('0', '9')], false, self.icase),
             'D' => ReNode::Class(vec![('0', '9')], true, self.icase),
@@ -5580,7 +5580,7 @@ impl ReParser {
         })
     }
 
-    fn parse_class(&mut self) -> Result<ReNode, RuntimeError> {
+    fn 解析字符类(&mut self) -> Result<ReNode, RuntimeError> {
         let mut neg = false;
         if self.peek() == Some('^') {
             self.pos += 1;
@@ -5589,13 +5589,13 @@ impl ReParser {
         let mut ranges: Vec<(char, char)> = Vec::new();
         let mut first = true;
         loop {
-            let c = self.next_char()?;
+            let c = self.下一个字符()?;
             if c == ']' && !first {
                 break;
             }
             first = false;
             if c == '\\' {
-                let esc = self.next_char()?;
+                let esc = self.下一个字符()?;
                 match esc {
                     'd' => ranges.push(('0', '9')),
                     'w' => {
@@ -5619,7 +5619,7 @@ impl ReParser {
             }
             if self.peek() == Some('-') && self.chars.get(self.pos + 1).copied() != Some(']') {
                 self.pos += 1;
-                let hi = self.next_char()?;
+                let hi = self.下一个字符()?;
                 ranges.push((c, hi));
             } else {
                 ranges.push((c, c));

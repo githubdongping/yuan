@@ -50,7 +50,7 @@ impl RxParser {
         self.chars.get(self.pos).copied()
     }
 
-    fn next_char(&mut self) -> Result<char, RuntimeError> {
+    fn 下一个字符(&mut self) -> Result<char, RuntimeError> {
         let c = self
             .peek()
             .ok_or_else(|| RuntimeError::new("RegexError", "正则表达式意外结束"))?;
@@ -62,18 +62,18 @@ impl RxParser {
         if self.peek() == Some('^') {
             // 保留 `^` 作为锚点，不当作前缀。
         }
-        let node = self.parse_alt()?;
+        let node = self.解析备选()?;
         if self.pos < self.chars.len() {
             return Err(RuntimeError::new("RegexError", "正则表达式有多余的字符"));
         }
         Ok((node, self.groups, self.names))
     }
 
-    fn parse_alt(&mut self) -> Result<Rx, RuntimeError> {
-        let mut alts = vec![self.parse_concat()?];
+    fn 解析备选(&mut self) -> Result<Rx, RuntimeError> {
+        let mut alts = vec![self.解析连接()?];
         while self.peek() == Some('|') {
             self.pos += 1;
-            alts.push(self.parse_concat()?);
+            alts.push(self.解析连接()?);
         }
         if alts.len() == 1 {
             Ok(alts.pop().unwrap())
@@ -82,15 +82,15 @@ impl RxParser {
         }
     }
 
-    fn parse_concat(&mut self) -> Result<Rx, RuntimeError> {
+    fn 解析连接(&mut self) -> Result<Rx, RuntimeError> {
         let mut parts: Vec<Rx> = Vec::new();
         loop {
             match self.peek() {
                 None | Some('|') | Some(')') => break,
                 _ => {}
             }
-            let atom = self.parse_atom()?;
-            let atom = self.parse_repeat(atom)?;
+            let atom = self.解析原子()?;
+            let atom = self.解析重复(atom)?;
             parts.push(atom);
         }
         if parts.is_empty() {
@@ -102,7 +102,7 @@ impl RxParser {
         }
     }
 
-    fn parse_repeat(&mut self, atom: Rx) -> Result<Rx, RuntimeError> {
+    fn 解析重复(&mut self, atom: Rx) -> Result<Rx, RuntimeError> {
         let (min, max) = match self.peek() {
             Some('*') => {
                 self.pos += 1;
@@ -169,8 +169,8 @@ impl RxParser {
         Ok(node)
     }
 
-    fn parse_atom(&mut self) -> Result<Rx, RuntimeError> {
-        let c = self.next_char()?;
+    fn 解析原子(&mut self) -> Result<Rx, RuntimeError> {
+        let c = self.下一个字符()?;
         match c {
             '(' => {
                 if self.peek() == Some('?') {
@@ -178,19 +178,19 @@ impl RxParser {
                     match self.peek() {
                         Some(':') => {
                             self.pos += 1;
-                            let inner = self.parse_alt()?;
+                            let inner = self.解析备选()?;
                             self.expect(')')?;
                             return Ok(inner);
                         }
                         Some('=') => {
                             self.pos += 1;
-                            let inner = self.parse_alt()?;
+                            let inner = self.解析备选()?;
                             self.expect(')')?;
                             return Ok(Rx::Ahead(Box::new(inner), false));
                         }
                         Some('!') => {
                             self.pos += 1;
-                            let inner = self.parse_alt()?;
+                            let inner = self.解析备选()?;
                             self.expect(')')?;
                             return Ok(Rx::Ahead(Box::new(inner), true));
                         }
@@ -199,20 +199,20 @@ impl RxParser {
                             match self.peek() {
                                 Some('=') => {
                                     self.pos += 1;
-                                    let inner = self.parse_alt()?;
+                                    let inner = self.解析备选()?;
                                     self.expect(')')?;
                                     return Ok(Rx::Behind(Box::new(inner), false));
                                 }
                                 Some('!') => {
                                     self.pos += 1;
-                                    let inner = self.parse_alt()?;
+                                    let inner = self.解析备选()?;
                                     self.expect(')')?;
                                     return Ok(Rx::Behind(Box::new(inner), true));
                                 }
                                 _ => {
                                     let mut name = String::new();
                                     loop {
-                                        let ch = self.next_char()?;
+                                        let ch = self.下一个字符()?;
                                         if ch == '>' {
                                             break;
                                         }
@@ -221,7 +221,7 @@ impl RxParser {
                                     self.groups += 1;
                                     let idx = self.groups;
                                     self.names.push((name, idx));
-                                    let inner = self.parse_alt()?;
+                                    let inner = self.解析备选()?;
                                     self.expect(')')?;
                                     return Ok(Rx::Group(idx, Box::new(inner)));
                                 }
@@ -229,7 +229,7 @@ impl RxParser {
                         }
                         Some('>') => {
                             self.pos += 1;
-                            let inner = self.parse_alt()?;
+                            let inner = self.解析备选()?;
                             self.expect(')')?;
                             return Ok(Rx::Atomic(Box::new(inner)));
                         }
@@ -240,7 +240,7 @@ impl RxParser {
                                     self.pos += 1;
                                     let mut name = String::new();
                                     loop {
-                                        let ch = self.next_char()?;
+                                        let ch = self.下一个字符()?;
                                         if ch == '>' {
                                             break;
                                         }
@@ -249,7 +249,7 @@ impl RxParser {
                                     self.groups += 1;
                                     let idx = self.groups;
                                     self.names.push((name, idx));
-                                    let inner = self.parse_alt()?;
+                                    let inner = self.解析备选()?;
                                     self.expect(')')?;
                                     return Ok(Rx::Group(idx, Box::new(inner)));
                                 }
@@ -257,7 +257,7 @@ impl RxParser {
                                     self.pos += 1;
                                     let mut name = String::new();
                                     loop {
-                                        let ch = self.next_char()?;
+                                        let ch = self.下一个字符()?;
                                         if ch == ')' {
                                             break;
                                         }
@@ -286,7 +286,7 @@ impl RxParser {
                             self.pos += 1;
                             let mut token = String::new();
                             loop {
-                                let ch = self.next_char()?;
+                                let ch = self.下一个字符()?;
                                 if ch == ')' {
                                     break;
                                 }
@@ -304,10 +304,10 @@ impl RxParser {
                                         RuntimeError::new("RegexError", "未知的命名分组")
                                     })?
                             };
-                            let yes = self.parse_concat()?;
+                            let yes = self.解析连接()?;
                             let no = if self.peek() == Some('|') {
                                 self.pos += 1;
-                                Some(self.parse_concat()?)
+                                Some(self.解析连接()?)
                             } else {
                                 None
                             };
@@ -325,15 +325,15 @@ impl RxParser {
                 }
                 self.groups += 1;
                 let idx = self.groups;
-                let inner = self.parse_alt()?;
+                let inner = self.解析备选()?;
                 self.expect(')')?;
                 Ok(Rx::Group(idx, Box::new(inner)))
             }
-            '[' => self.parse_class(),
+            '[' => self.解析字符类(),
             '.' => Ok(Rx::Any),
             '^' => Ok(Rx::Start(self.multiline)),
             '$' => Ok(Rx::End(self.multiline)),
-            '\\' => self.parse_escape(false),
+            '\\' => self.解析转义(false),
             c => Ok(self.lit(c)),
         }
     }
@@ -347,15 +347,15 @@ impl RxParser {
     }
 
     fn expect(&mut self, c: char) -> Result<(), RuntimeError> {
-        if self.next_char()? == c {
+        if self.下一个字符()? == c {
             Ok(())
         } else {
             Err(RuntimeError::new("RegexError", "正则表达式括号不匹配"))
         }
     }
 
-    fn parse_escape(&mut self, in_class: bool) -> Result<Rx, RuntimeError> {
-        let c = self.next_char()?;
+    fn 解析转义(&mut self, in_class: bool) -> Result<Rx, RuntimeError> {
+        let c = self.下一个字符()?;
         Ok(match c {
             'd' => Rx::Class(vec![('0', '9')], false, self.icase),
             'D' => Rx::Class(vec![('0', '9')], true, self.icase),
@@ -396,7 +396,7 @@ impl RxParser {
     }
 
     fn skip_escape(&mut self) -> Result<char, RuntimeError> {
-        let c = self.next_char()?;
+        let c = self.下一个字符()?;
         Ok(match c {
             'n' => '\n',
             't' => '\t',
@@ -406,7 +406,7 @@ impl RxParser {
     }
 
     fn 正则_类转义(&mut self, ranges: &mut Vec<(char, char)>) -> Result<(), RuntimeError> {
-        let c = self.next_char()?;
+        let c = self.下一个字符()?;
         match c {
             'd' => ranges.push(('0', '9')),
             'w' => {
@@ -433,7 +433,7 @@ impl RxParser {
         Ok(())
     }
 
-    fn parse_class(&mut self) -> Result<Rx, RuntimeError> {
+    fn 解析字符类(&mut self) -> Result<Rx, RuntimeError> {
         let mut neg = false;
         if self.peek() == Some('^') {
             self.pos += 1;
@@ -451,7 +451,7 @@ impl RxParser {
                 _ => {}
             }
             first = false;
-            let c = self.next_char()?;
+            let c = self.下一个字符()?;
             if c == '\\' {
                 self.正则_类转义(&mut ranges)?;
                 continue;
