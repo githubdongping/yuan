@@ -83,13 +83,13 @@ fn 解析_内层(记号表: Vec<记号>, 文件名值: &str) -> Result<语法树
 }
 
 /// 在大栈线程里执行解析。
-fn 以大栈运行<F>(f: F, 文件名值: &str) -> Result<语法树::模块节点, 编译错误>
+fn 以大栈运行<F>(构造闭包: F, 文件名值: &str) -> Result<语法树::模块节点, 编译错误>
 where
     F: FnOnce() -> Result<语法树::模块节点, 解析失败> + Send + 'static,
 {
     let 文件2 = Rc::from(文件名值);
     let 构造器 = std::thread::Builder::new().stack_size(解析栈大小);
-    let 句柄 = match 构造器.spawn(f) {
+    let 句柄 = match 构造器.spawn(构造闭包) {
         Ok(句柄) => 句柄,
         Err(e) => {
             return Err(编译错误 {

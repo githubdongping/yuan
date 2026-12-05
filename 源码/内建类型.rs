@@ -134,13 +134,13 @@ fn 创建(
     名称: &str,
     基准: Option<Rc<类型对象>>,
     字典: HashMap<String, 值>,
-    kind: 类型种类,
+    种类: 类型种类,
 ) -> Result<Rc<类型对象>, 运行时错误> {
     let 基类集: Vec<Rc<类型对象>> = match 基准 {
         Some(b) => vec![b],
         None => Vec::new(),
     };
-    新建类型(名称, &基类集, 字典, kind, false)
+    新建类型(名称, &基类集, 字典, 种类, false)
 }
 
 /// 把「中文名 / 英文名 / 函数」三元组同时注册进类型字典。

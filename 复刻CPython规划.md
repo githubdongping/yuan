@@ -1345,3 +1345,13 @@ P4「内建类型清点」收尾完成：`字节数组`、`冻结集合`、`字�
   - 自有字段：仅 `std` / `chars` / `crate`（标准库 API 与 Rust 路径关键字，非自有标识符）；
   - 局部英文标识符：仅 `cfg`（`cfg!` 宏）、`exit`（`std::process::exit`）、`test`（`#[test]`）、`doc`（`#[doc]`）四类，均属 Rust 语言自身。
   - 结论：源码中**不再有英文内部标识符**，仅保留 README「实现层命名」约定的三类：Rust 语言自身（关键字、trait 方法、标准库 API）、Windows API（`IMAGE_SCN_*`/`MEM_*`/`PAGE_*`/`CreateToolhelp32Snapshot`/`VirtualAlloc`）、`extern "C"` 导出符号（`yuanyu_print_i64`/`yuanyu_exit`/`yuanyu_native_entry`/`yuanyu_symbols`，ASCII 必需）。
+
+## 第 209 轮：收尾——最后几个英文形参与最终校验
+- 形参改名：`值.rs` 的 `十进制比较部分(a, 起始值, b, 字符串缓冲)` → `(系数甲, 起始值, 系数乙, 字符串缓冲)`；`内建函数.rs` 的 `注册函数(map, 中文值2, 英文值, f)` → `函数体`，`按格式(中文值2, 英文值, f)` → `函数体`；`内建类型.rs` 的 `创建(…, kind: 类型种类)` → `种类`；`解析器.rs` 的 `以大栈运行<F>(f: F, …)` → `构造闭包`。
+- 最终校验（`工具/剩余英文.py`、`工具/剩余英文_局部.py`、grep）：
+  - 自有函数：仅 `fn _`（占位）与 `impl From`（Rust trait）；
+  - 自有字段：仅 `std` / `chars` / `crate`（标准库 API 与 Rust 路径关键字）；
+  - 局部英文标识符：仅 `cfg`（`cfg!` 宏）、`exit`（`std::process::exit`）、`test`（`#[test]`）、`doc`（`#[doc]`）；
+  - 泛型形参 `F`（Rust 语言本身）。
+  - 即：**源码中已无英文内部标识符**，只保留 README「实现层命名」约定的三类：Rust 语言自身、Windows API、`extern "C"` 导出符号。
+- 验收：`cargo build --all-targets` 通过；`cargo test` 44 + 1（114 用例）全绿。
