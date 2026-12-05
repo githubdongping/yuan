@@ -1026,19 +1026,19 @@ impl 虚拟机 {
     fn exec(&mut self, instr: crate::字节码::指令) -> Result<流程, 运行时错误> {        let op = instr.op;
         let line = instr.line;
         let _ = line;
-        macro_rules! frame {
+        macro_rules! 帧 {
             () => {
                 self.frames.last_mut().unwrap()
             };
         }
-        macro_rules! pop {
+        macro_rules! 弹出 {
             () => {
-                frame!().stack.pop().unwrap_or(值::空)
+                帧!().stack.pop().unwrap_or(值::空)
             };
         }
-        macro_rules! popn {
+        macro_rules! 弹出多个 {
             ($n:expr) => {{
-                let f = frame!();
+                let f = 帧!();
                 let n = $n;
                 let at = f.stack.len() - n;
                 f.stack.drain(at..).collect::<Vec<_>>()
@@ -1047,14 +1047,14 @@ impl 虚拟机 {
 
         match op {
             操作::LoadConst(i) => {
-                let v = frame!().code.consts.get(i).cloned().unwrap_or(值::空);
-                frame!().stack.push(v);
+                let v = 帧!().code.consts.get(i).cloned().unwrap_or(值::空);
+                帧!().stack.push(v);
             }
             // 模块作用域的名字就是模块的全局命名空间；类体帧有 `class_ns`，
             // 先查类命名空间，再落到全局命名空间与内建命名空间。
             操作::LoadName(i) => {
                 let (name, class_ns, recorded) = {
-                    let f = frame!();
+                    let f = 帧!();
                     let recorded = f
                         .class_entries
                         .iter()
@@ -1070,24 +1070,24 @@ impl 虚拟机 {
                     }
                 }
                 match value {
-                    Some(v) => frame!().stack.push(v),
+                    Some(v) => 帧!().stack.push(v),
                     None => {
-                        let g = frame!().globals.clone();
+                        let g = 帧!().globals.clone();
                         let v = self.lookup_in(&g, &name)?;
-                        frame!().stack.push(v);
+                        帧!().stack.push(v);
                     }
                 }
             }
             操作::StoreName(i) => {
                 let (name, class_ns, globals) = {
-                    let f = frame!();
+                    let f = 帧!();
                     (f.code.names[i].clone(), f.class_ns.clone(), f.globals.clone())
                 };
-                let v = pop!();
+                let v = 弹出!();
                 match class_ns {
                     Some(ns) => {
                         self.ns_set(&ns, &name, &v)?;
-                        let f = frame!();
+                        let f = 帧!();
                         记录类入口(&mut f.class_entries, &name, v);
                     }
                     None => {
@@ -1097,13 +1097,13 @@ impl 虚拟机 {
             }
             操作::DeleteName(i) => {
                 let (name, class_ns, globals) = {
-                    let f = frame!();
+                    let f = 帧!();
                     (f.code.names[i].clone(), f.class_ns.clone(), f.globals.clone())
                 };
                 match class_ns {
                     Some(ns) => {
                         self.ns_delete(&ns, &name)?;
-                        let f = frame!();
+                        let f = 帧!();
                         f.class_entries.retain(|(n, _)| n != &name);
                     }
                     None => {
@@ -1112,77 +1112,77 @@ impl 虚拟机 {
                 }
             }
             操作::LoadGlobal(i) => {
-                let name = frame!().code.names[i].clone();
-                let g = frame!().globals.clone();
+                let name = 帧!().code.names[i].clone();
+                let g = 帧!().globals.clone();
                 let v = self.lookup_in(&g, &name)?;
-                frame!().stack.push(v);
+                帧!().stack.push(v);
             }
             操作::StoreGlobal(i) => {
-                let name = frame!().code.names[i].clone();
-                let v = pop!();
-                let g = frame!().globals.clone();
+                let name = 帧!().code.names[i].clone();
+                let v = 弹出!();
+                let g = 帧!().globals.clone();
                 g.borrow_mut().insert(name, v);
             }
             操作::DeleteGlobal(i) => {
-                let name = frame!().code.names[i].clone();
-                let g = frame!().globals.clone();
+                let name = 帧!().code.names[i].clone();
+                let g = 帧!().globals.clone();
                 g.borrow_mut().remove(&name);
             }
             操作::LoadFast(i) => {
-                let v = frame!().locals.get(i).cloned().unwrap_or(值::空);
-                frame!().stack.push(v);
+                let v = 帧!().locals.get(i).cloned().unwrap_or(值::空);
+                帧!().stack.push(v);
             }
             操作::StoreFast(i) => {
-                let v = pop!();
-                let f = frame!();
+                let v = 弹出!();
+                let f = 帧!();
                 if i < f.locals.len() {
                     f.locals[i] = v;
                 }
             }
             操作::DeleteFast(i) => {
-                let f = frame!();
+                let f = 帧!();
                 if i < f.locals.len() {
                     f.locals[i] = 值::空;
                 }
             }
             操作::LoadCell(i) | 操作::LoadFree(i) => {
-                let cell = frame!().cells.get(i).cloned();
+                let cell = 帧!().cells.get(i).cloned();
                 let v = match cell {
                     Some(c) => c.borrow().clone(),
                     None => 值::空,
                 };
-                frame!().stack.push(v);
+                帧!().stack.push(v);
             }
             操作::StoreCell(i) | 操作::StoreFree(i) => {
-                let v = pop!();
-                if let Some(c) = frame!().cells.get(i) {
+                let v = 弹出!();
+                if let Some(c) = 帧!().cells.get(i) {
                     *c.borrow_mut() = v;
                 }
             }
             操作::DeleteFree(i) => {
-                if let Some(c) = frame!().cells.get(i) {
+                if let Some(c) = 帧!().cells.get(i) {
                     *c.borrow_mut() = 值::空;
                 }
             }
             操作::Pop => {
-                let v = frame!().stack.pop();
+                let v = 帧!().stack.pop();
                 if self.repl_echo && self.frames.len() <= 1 {
                     self.last_popped = v;
                 }
             }
             操作::Dup => {
-                let v = frame!().stack.last().cloned().unwrap_or(值::空);
-                frame!().stack.push(v);
+                let v = 帧!().stack.last().cloned().unwrap_or(值::空);
+                帧!().stack.push(v);
             }
             操作::Swap => {
-                let f = frame!();
+                let f = 帧!();
                 let n = f.stack.len();
                 if n >= 2 {
                     f.stack.swap(n - 1, n - 2);
                 }
             }
             操作::Rotate3 => {
-                let f = frame!();
+                let f = 帧!();
                 let n = f.stack.len();
                 if n >= 3 {
                     let v = f.stack.remove(n - 3);
@@ -1190,48 +1190,48 @@ impl 虚拟机 {
                 }
             }
             操作::LoadAttr(i) => {
-                let name = frame!().code.names[i].clone();
-                let obj = pop!();
+                let name = 帧!().code.names[i].clone();
+                let obj = 弹出!();
                 let v = self.取属性(&obj, &name)?;
-                frame!().stack.push(v);
+                帧!().stack.push(v);
             }
             操作::StoreAttr(i) => {
-                let name = frame!().code.names[i].clone();
-                let value = pop!();
-                let obj = pop!();
+                let name = 帧!().code.names[i].clone();
+                let value = 弹出!();
+                let obj = 弹出!();
                 self.设属性(&obj, &name, value)?;
             }
             操作::DeleteAttr(i) => {
-                let name = frame!().code.names[i].clone();
-                let obj = pop!();
+                let name = 帧!().code.names[i].clone();
+                let obj = 弹出!();
                 self.del_attr(&obj, &name)?;
             }
             操作::Call(n) => {
-                let args = popn!(n);
-                let callee = pop!();
+                let args = 弹出多个!(n);
+                let callee = 弹出!();
                 let v = self.调用值(&callee, args, vec![])?;
-                frame!().stack.push(v);
+                帧!().stack.push(v);
             }
             操作::CallKw { nargs, nkw, kwnames } => {
-                let kwnames_v = frame!().code.consts.get(kwnames).cloned();
+                let kwnames_v = 帧!().code.consts.get(kwnames).cloned();
                 let names: Vec<String> = match kwnames_v {
                     Some(值::元组(t)) => t.iter().filter_map(|v| v.as_str().map(|s| s.to_string())).collect(),
                     _ => Vec::new(),
                 };
-                let vals = popn!(nkw);
-                let args = popn!(nargs);
-                let callee = pop!();
+                let vals = 弹出多个!(nkw);
+                let args = 弹出多个!(nargs);
+                let callee = 弹出!();
                 let kwargs: Vec<(String, 值)> = names
                     .into_iter()
                     .zip(vals)
                     .collect();
                 let v = self.调用值(&callee, args, kwargs)?;
-                frame!().stack.push(v);
+                帧!().stack.push(v);
             }
             操作::CallArgs => {
-                let kw = pop!();
-                let tup = pop!();
-                let callee = pop!();
+                let kw = 弹出!();
+                let tup = 弹出!();
+                let callee = 弹出!();
                 let args: Vec<值> = match tup {
                     值::元组(t) => t.as_ref().clone(),
                     other => vec![other],
@@ -1246,80 +1246,80 @@ impl 虚拟机 {
                     _ => Vec::new(),
                 };
                 let v = self.调用值(&callee, args, kwargs)?;
-                frame!().stack.push(v);
+                帧!().stack.push(v);
             }
             操作::CallMethod(name_i, n) => {
-                let name = frame!().code.names[name_i].clone();
-                let args = popn!(n);
-                let obj = pop!();
+                let name = 帧!().code.names[name_i].clone();
+                let args = 弹出多个!(n);
+                let obj = 弹出!();
                 let m = self.取属性(&obj, &name)?;
                 let v = self.调用值(&m, args, vec![])?;
-                frame!().stack.push(v);
+                帧!().stack.push(v);
             }
             操作::CallMethodKw(name_i, n, kwnames_i) => {
-                let name = frame!().code.names[name_i].clone();
-                let kwnames_v = frame!().code.consts.get(kwnames_i).cloned();
+                let name = 帧!().code.names[name_i].clone();
+                let kwnames_v = 帧!().code.consts.get(kwnames_i).cloned();
                 let names: Vec<String> = match kwnames_v {
                     Some(值::元组(t)) => t.iter().filter_map(|v| v.as_str().map(|s| s.to_string())).collect(),
                     _ => Vec::new(),
                 };
                 let nkw = names.len();
-                let vals = popn!(nkw);
-                let args = popn!(n);
-                let obj = pop!();
+                let vals = 弹出多个!(nkw);
+                let args = 弹出多个!(n);
+                let obj = 弹出!();
                 let m = self.取属性(&obj, &name)?;
                 let kwargs: Vec<(String, 值)> = names.into_iter().zip(vals).collect();
                 let v = self.调用值(&m, args, kwargs)?;
-                frame!().stack.push(v);
+                帧!().stack.push(v);
             }
             操作::BinaryOp(op) => {
-                let b = pop!();
-                let a = pop!();
+                let b = 弹出!();
+                let a = 弹出!();
                 let v = self.binary_op(op, &a, &b)?;
-                frame!().stack.push(v);
+                帧!().stack.push(v);
             }
             操作::UnaryOp(op) => {
-                let a = pop!();
+                let a = 弹出!();
                 let v = self.unary_op(op, &a)?;
-                frame!().stack.push(v);
+                帧!().stack.push(v);
             }
             操作::Compare(op) => {
-                let b = pop!();
-                let a = pop!();
+                let b = 弹出!();
+                let a = 弹出!();
                 let v = self.compare(op, &a, &b)?;
-                frame!().stack.push(v);
+                帧!().stack.push(v);
             }
             操作::BuildList(n) => {
-                let items = popn!(n);
-                frame!().stack.push(值::new_list(items));
+                let items = 弹出多个!(n);
+                帧!().stack.push(值::new_list(items));
             }
             操作::BuildTuple(n) => {
-                let items = popn!(n);
-                frame!().stack.push(值::元组(Rc::new(items)));
+                let items = 弹出多个!(n);
+                帧!().stack.push(值::元组(Rc::new(items)));
             }
             操作::BuildSet(n) => {
-                let items = popn!(n);
+                let items = 弹出多个!(n);
                 let mut set: Vec<值> = Vec::new();
                 for it in items {
                     if !set.contains(&it) {
                         set.push(it);
                     }
                 }
-                frame!().stack.push(值::new_set(set));
+                帧!().stack.push(值::new_set(set));
             }
             操作::BuildDict(n) => {
-                let items = popn!(n * 2);
+                let items = 弹出多个!(n * 2);
                 let mut d = 字典::新建();
                 let mut i = 0;
                 while i + 1 < items.len() {
                     d.插入(items[i].clone(), items[i + 1].clone());
                     i += 2;
                 }
-                frame!().stack.push(值::new_dict(d));
+                帧!().stack.push(值::new_dict(d));
             }
             操作::FormatValue(code) => {
-                let spec = pop!();
-                let v = pop!();
+                let spec = 弹出!();
+                let v = 弹出!();
                 let spec_text = match &spec {
                     值::文本(s) => s.to_string(),
                     other => self.转文本(other)?,
@@ -1333,21 +1333,21 @@ impl 虚拟机 {
                     val = 值::文本(Rc::from(文本错误.as_str()));
                 }
                 let rendered = crate::内建类型::apply_format_spec(self, &val, &spec_text)?;
-                frame!().stack.push(值::文本(Rc::from(rendered.as_str())));
+                帧!().stack.push(值::文本(Rc::from(rendered.as_str())));
             }
             操作::BuildString(n) => {
-                let items = popn!(n);
+                let items = 弹出多个!(n);
                 let mut s = String::new();
                 for it in items {
                     s.push_str(&self.转文本(&it)?);
                 }
-                frame!().stack.push(值::文本(Rc::from(s.as_str())));
+                帧!().stack.push(值::文本(Rc::from(s.as_str())));
             }
             操作::BuildSlice => {
-                let step = pop!();
-                let upper = pop!();
-                let lower = pop!();
-                frame!().stack.push(值::切片 {
+                let step = 弹出!();
+                let upper = 弹出!();
+                let lower = 弹出!();
+                帧!().stack.push(值::切片 {
                     lower: if matches!(lower, 值::空) {
                         None
                     } else {
@@ -1366,16 +1366,16 @@ impl 虚拟机 {
                 });
             }
             操作::GetIter => {
-                let v = pop!();
+                let v = 弹出!();
                 let it = self.取迭代器(&v)?;
-                frame!().stack.push(it);
+                帧!().stack.push(it);
             }
             操作::GetAsyncIter => {
-                let v = pop!();
+                let v = 弹出!();
                 match self.取属性(&v, "__异步迭代__") {
                     Ok(f) => {
                         let r = self.调用值(&f, vec![], vec![])?;
-                        frame!().stack.push(r);
+                        帧!().stack.push(r);
                     }
                     Err(_) => {
                         return Err(self.构造运行时错误(
@@ -1386,49 +1386,49 @@ impl 虚拟机 {
                 }
             }
             操作::AsyncForIter(target) => {
-                let it = frame!().stack.last().cloned().unwrap_or(值::空);
+                let it = 帧!().stack.last().cloned().unwrap_or(值::空);
                 let next = self.取属性(&it, "__异步下一个__")?;
                 let step = self
                     .调用值(&next, vec![], vec![])
                     .and_then(|awaitable| self.await_value(awaitable));
                 match step {
                     Ok(v) => {
-                        frame!().stack.push(v);
+                        帧!().stack.push(v);
                     }
                     Err(e) if e.exc_type.as_ref() == "StopAsyncIteration" => {
-                        frame!().stack.pop();
-                        frame!().pc = target;
+                        帧!().stack.pop();
+                        帧!().pc = target;
                     }
                     Err(e) => return Err(e),
                 }
             }
             操作::ForIter(target) => {
-                let it = frame!().stack.last().cloned().unwrap_or(值::空);
+                let it = 帧!().stack.last().cloned().unwrap_or(值::空);
                 match self.iter_next(&it)? {
-                    Some(v) => frame!().stack.push(v),
+                    Some(v) => 帧!().stack.push(v),
                     None => {
-                        frame!().stack.pop();
-                        frame!().pc = target;
+                        帧!().stack.pop();
+                        帧!().pc = target;
                     }
                 }
             }
             操作::Jump(t) => {
-                frame!().pc = t;
+                帧!().pc = t;
             }
             操作::PopJumpIfFalse(t) => {
-                let v = pop!();
+                let v = 弹出!();
                 if !self.为真(&v)? {
-                    frame!().pc = t;
+                    帧!().pc = t;
                 }
             }
             操作::PopJumpIfTrue(t) => {
-                let v = pop!();
+                let v = 弹出!();
                 if self.为真(&v)? {
-                    frame!().pc = t;
+                    帧!().pc = t;
                 }
             }
             操作::Return => {
-                let v = pop!();
+                let v = 弹出!();
                 // 「等待 某协程」压进来的子帧：返回时把结果交回协程对象。
                 let awaited = self.frames.last().and_then(|f| f.await_target.clone());
                 if let Some(g) = awaited {
@@ -1460,14 +1460,14 @@ impl 虚拟机 {
                 return Ok(流程::Return(v));
             }
             操作::AwaitValue => {
-                let v = pop!();
+                let v = 弹出!();
                 match &v {
                     // 未来：完成了就取值，没完成就让整个任务挂起。
                     值::未来(f) => {
                         let f = f.clone();
                         let ready = f.borrow().result();
                         match ready {
-                            Some(r) => frame!().stack.push(r),
+                            Some(r) => 帧!().stack.push(r),
                             None => {
                                 if !self.task_mode {
                                     return Err(self.构造运行时错误(
@@ -1489,11 +1489,11 @@ impl 虚拟机 {
                             (b.done, b.is_coroutine, b.return_value.clone())
                         };
                         if done {
-                            frame!().stack.push(ret.unwrap_or(值::空));
+                            帧!().stack.push(ret.unwrap_or(值::空));
                         } else if !is_coro {
                             // 普通生成器：照旧驱动到结束。
                             let out = self.drive_coroutine(&g)?;
-                            frame!().stack.push(out);
+                            帧!().stack.push(out);
                         } else {
                             let fr = { g.borrow_mut().frame.take() };
                             match fr {
@@ -1502,15 +1502,15 @@ impl 虚拟机 {
                                     f.await_target = Some(g.clone());
                                     self.frames.push(f);
                                 }
-                                None => frame!().stack.push(值::空),
+                                None => 帧!().stack.push(值::空),
                             }
                         }
                     }
-                    other => frame!().stack.push(other.clone()),
+                    other => 帧!().stack.push(other.clone()),
                 }
             }
             操作::Yield => {
-                let v = pop!();
+                let v = 弹出!();
                 self.last_yield = Some(v);
                 self.gen_finished = false;
                 // 把当前帧整个存进生成器对象，退出执行循环实现「挂起」。
@@ -1528,7 +1528,7 @@ impl 虚拟机 {
                 return Ok(流程::Suspend);
             }
             操作::YieldFrom => {
-                let v = pop!();
+                let v = 弹出!();
                 let parent = match self.gen_stack.last() {
                     Some(g) => g.clone(),
                     None => {
@@ -1566,27 +1566,27 @@ impl 虚拟机 {
             }
             操作::PushHandler { target, kind, slot } => {
                 let data = match slot {
-                    Some(s) => frame!().locals.get(s).cloned(),
+                    Some(s) => 帧!().locals.get(s).cloned(),
                     None => None,
                 };
-                frame!().handlers.push(处理器 {
+                帧!().handlers.push(处理器 {
                     target,
                     kind,
                     data,
                 });
             }
             操作::PopHandler => {
-                frame!().handlers.pop();
+                帧!().handlers.pop();
             }
             操作::PopException => {
                 // 只退出「正在处理」状态；异常值早在处理器体开头就丢弃了。
-                frame!().handled_exc.pop();
+                帧!().handled_exc.pop();
             }
             操作::FinallyEnd { .. } => {
                 // `finally` 收尾：正常路径继续往下走。
             }
             操作::Raise => {
-                let v = pop!();
+                let v = 弹出!();
                 let mut err = self.exception_value_to_error(&v)?;
                 self.push_trace_frame(&mut err);
                 self.attach_implicit_context(&mut err);
@@ -1594,8 +1594,8 @@ impl 虚拟机 {
                 return Err(err);
             }
             操作::RaiseFrom => {
-                let exc = pop!();
-                let cause = pop!();
+                let exc = 弹出!();
+                let cause = 弹出!();
                 let mut err = self.exception_value_to_error(&exc)?;
                 self.push_trace_frame(&mut err);
                 self.attach_implicit_context(&mut err);
@@ -1620,36 +1620,36 @@ impl 虚拟机 {
                 };
             }
             操作::SetPendingExc => {
-                frame!().stack.pop();
+                帧!().stack.pop();
             }
             操作::Import(i) => {
-                let name = frame!().code.names[i].clone();
+                let name = 帧!().code.names[i].clone();
                 // 导入 包.子 要先把整条链都导进来，但**绑定的名字是顶层包**
                 // （与 Python 一致：import a.b 之后只有  可见）。
                 let full = self.import_module(&name)?;
                 let top = name.split('.').next().unwrap_or(name.as_str()).to_string();
                 let m = if top == name { full } else { self.import_module(&top)? };
-                frame!().stack.push(m);
+                帧!().stack.push(m);
             }
             操作::ImportFrom {
                 module,
                 name,
                 level,
             } => {
-                let mname = match frame!().code.consts.get(module) {
+                let mname = match 帧!().code.consts.get(module) {
                     Some(值::文本(s)) => s.to_string(),
                     _ => String::new(),
                 };
-                let attr = match frame!().code.consts.get(name) {
+                let attr = match 帧!().code.consts.get(name) {
                     Some(值::文本(s)) => s.to_string(),
                     _ => String::new(),
                 };
                 let full = self.resolve_import_name(mname.as_str(), level)?;
                 let v = self.import_member(&full, &attr)?;
-                frame!().stack.push(v);
+                帧!().stack.push(v);
             }
             操作::ImportStar { module, level } => {
-                let mname = match frame!().code.consts.get(module) {
+                let mname = match 帧!().code.consts.get(module) {
                     Some(值::文本(s)) => s.to_string(),
                     _ => String::new(),
                 };
@@ -1671,10 +1671,10 @@ impl 虚拟机 {
                 }
             }
             操作::Assert(msg) => {
-                let v = pop!();
+                let v = 弹出!();
                 if !self.为真(&v)? {
                     let 文本错误 = match msg {
-                        Some(i) => match frame!().code.consts.get(i) {
+                        Some(i) => match 帧!().code.consts.get(i) {
                             Some(值::文本(s)) => s.to_string(),
                             _ => String::new(),
                         },
@@ -1689,32 +1689,32 @@ impl 虚拟机 {
                 }
             }
             操作::AssertFail => {
-                let v = pop!();
+                let v = 弹出!();
                 let 文本错误 = self.转文本(&v)?;
                 return Err(self.构造运行时错误("AssertionError", 文本错误));
             }
             操作::CheckExcept { target, bind, fail } => {
-                let typ = pop!();
-                let exc = frame!().stack.last().cloned().unwrap_or(值::空);
+                let typ = 弹出!();
+                let exc = 帧!().stack.last().cloned().unwrap_or(值::空);
                 if self.exception_matches(&exc, &typ)? {
                     if let Some(slot) = bind {
-                        let f = frame!();
+                        let f = 帧!();
                         if slot < f.locals.len() {
                             f.locals[slot] = exc;
                         }
                     }
-                    frame!().pc = target;
+                    帧!().pc = target;
                 } else {
                     // 不匹配：跳到下一个 `except` 的类型判断（或最后抛出）。
-                    frame!().pc = fail;
+                    帧!().pc = fail;
                 }
             }
             操作::CheckStar { target, fail, bind, rest } => {
-                let typ = pop!();
-                let exc = frame!().stack.last().cloned().unwrap_or(值::空);
+                let typ = 弹出!();
+                let exc = 帧!().stack.last().cloned().unwrap_or(值::空);
                 // 首次进入分派块时把异常组拆成子异常列表，之后每个分支
                 // 都在这份「剩余」列表上继续拆。
-                let current = frame!().locals.get(rest).cloned().unwrap_or(值::空);
+                let current = 帧!().locals.get(rest).cloned().unwrap_or(值::空);
                 let rest_list = match current {
                     值::列表(l) => l,
                     _ => {
@@ -1723,8 +1723,8 @@ impl 虚拟机 {
                             值::列表(l) => l,
                             other => Rc::new(RefCell::new(self.迭代为列表(&other)?)),
                         };
-                        if rest < frame!().locals.len() {
-                            frame!().locals[rest] = 值::列表(l.clone());
+                        if rest < 帧!().locals.len() {
+                            帧!().locals[rest] = 值::列表(l.clone());
                         }
                         l
                     }
@@ -1748,22 +1748,22 @@ impl 虚拟机 {
                     _ => Vec::new(),
                 };
                 if matched_items.is_empty() {
-                    frame!().pc = fail;
+                    帧!().pc = fail;
                 } else {
                     let group = self.excgroup_call("成组", vec![matched.clone(), exc.clone()])?;
-                    let f = frame!();
+                    let f = 帧!();
                     if bind < f.locals.len() {
                         f.locals[bind] = group;
                     }
                     if rest < f.locals.len() {
                         f.locals[rest] = remains.clone();
                     }
-                    frame!().pc = target;
+                    帧!().pc = target;
                 }
             }
             操作::StarEnd { rest } => {
-                let exc = pop!();
-                let remains = frame!().locals.get(rest).cloned().unwrap_or(值::空);
+                let exc = 弹出!();
+                let remains = 帧!().locals.get(rest).cloned().unwrap_or(值::空);
                 let count = match &remains {
                     值::列表(l) => l.borrow().len(),
                     _ => 0,
@@ -1778,17 +1778,17 @@ impl 虚拟机 {
                 }
             }
             操作::CatchAll { target, bind } => {
-                let exc = frame!().stack.last().cloned().unwrap_or(值::空);
+                let exc = 帧!().stack.last().cloned().unwrap_or(值::空);
                 if let Some(slot) = bind {
-                    let f = frame!();
+                    let f = 帧!();
                     if slot < f.locals.len() {
                         f.locals[slot] = exc;
                     }
                 }
-                frame!().pc = target;
+                帧!().pc = target;
             }
             操作::SetupWith => {
-                let ctx = pop!();
+                let ctx = 弹出!();
                 let enter = self.special(&ctx, "__进入__", "__enter__")?;
                 let exit = self.special(&ctx, "__退出__", "__exit__")?;
                 let exit_bound = match &exit {
@@ -1801,26 +1801,26 @@ impl 虚拟机 {
                 };
                 // 栈序：先压 `__进入__` 的返回值，再压退出可调用对象（它在栈顶，
                 // 紧跟着的 `StoreFast(exit_slot)` 正好把它存起来）。
-                frame!().stack.push(result);
-                frame!().stack.push(exit_bound);
+                帧!().stack.push(result);
+                帧!().stack.push(exit_bound);
             }
             操作::SetupWithAsync => {
-                let ctx = pop!();
+                let ctx = 弹出!();
                 let enter = self.取属性(&ctx, "__异步进入__")?;
                 let exit = self.取属性(&ctx, "__异步退出__")?;
                 let entered = self.调用值(&enter, vec![], vec![])?;
                 let result = self.await_value(entered)?;
                 // 栈序：先压 `__进入异步__` 的结果，再压退出可调用对象。
-                frame!().stack.push(result);
-                frame!().stack.push(exit);
+                帧!().stack.push(result);
+                帧!().stack.push(exit);
             }
             操作::EndWithAsync { exit_slot } => {
-                let exit = frame!().locals.get(exit_slot).cloned().unwrap_or(值::空);
+                let exit = 帧!().locals.get(exit_slot).cloned().unwrap_or(值::空);
                 let r = self.调用值(&exit, vec![值::空, 值::空, 值::空], vec![])?;
                 self.await_value(r)?;
             }
             操作::EndWith { exit_slot } => {
-                let exit = frame!().locals.get(exit_slot).cloned().unwrap_or(值::空);
+                let exit = 帧!().locals.get(exit_slot).cloned().unwrap_or(值::空);
                 self.调用值(&exit, vec![值::空, 值::空, 值::空], vec![])?;
             }
             操作::MakeFunction {
@@ -1830,10 +1830,10 @@ impl 虚拟机 {
                 closure,
                 ..
             } => {
-                let kwdefaults_v = popn!(nkwdefaults);
-                let defaults_v = popn!(ndefaults);
+                let kwdefaults_v = 弹出多个!(nkwdefaults);
+                let defaults_v = 弹出多个!(ndefaults);
                 let code_obj = {
-                    let f = frame!();
+                    let f = 帧!();
                     f.code.codes.get(code).cloned()
                 };
                 let code_obj = match code_obj {
@@ -1843,7 +1843,7 @@ impl 虚拟机 {
                     }
                 };
                 let cells: Vec<Rc<RefCell<值>>> = {
-                    let f = frame!();
+                    let f = 帧!();
                     closure
                         .iter()
                         .filter_map(|i| f.cells.get(*i).cloned())
@@ -1860,19 +1860,19 @@ impl 虚拟机 {
                     name: code_obj.name.clone(),
                     qualname: code_obj.qualname.clone(),
                     code: code_obj,
-                    globals: frame!().globals.clone(),
+                    globals: 帧!().globals.clone(),
                     closure: cells,
                     defaults: defaults_v,
                     kwdefaults,
                     doc: None,
                 };
-                frame!().stack.push(值::函数(Rc::new(f)));
+                帧!().stack.push(值::函数(Rc::new(f)));
             }
             操作::MakeClass { code, nbases, name, kwnames } => {
-                let kwvals = popn!(kwnames.len());
-                let bases = popn!(nbases);
+                let kwvals = 弹出多个!(kwnames.len());
+                let bases = 弹出多个!(nbases);
                 let code_obj = {
-                    let f = frame!();
+                    let f = 帧!();
                     f.code.codes.get(code).cloned()
                 };
                 let code_obj = match code_obj {
@@ -1882,7 +1882,7 @@ impl 虚拟机 {
                     }
                 };
                 let (cname, kw_names) = {
-                    let f = frame!();
+                    let f = 帧!();
                     let cname = match f.code.consts.get(name) {
                         Some(值::文本(s)) => s.to_string(),
                         _ => code_obj.name.clone(),
@@ -2016,31 +2016,31 @@ impl 虚拟机 {
                         *child.defining_class.borrow_mut() = Some(t.clone());
                     }
                 }
-                frame!().stack.push(result);
+                帧!().stack.push(result);
             }
             操作::IterToTuple => {
-                let v = pop!();
+                let v = 弹出!();
                 let items = self.迭代为列表(&v)?;
-                frame!().stack.push(值::元组(Rc::new(items)));
+                帧!().stack.push(值::元组(Rc::new(items)));
             }
             操作::TupleToList => {
-                let v = pop!();
+                let v = 弹出!();
                 let items = match v {
                     值::元组(t) => t.as_ref().clone(),
                     other => vec![other],
                 };
-                frame!().stack.push(值::new_list(items));
+                帧!().stack.push(值::new_list(items));
             }
             操作::ListToTuple => {
-                let v = pop!();
+                let v = 弹出!();
                 let items = match v {
                     值::列表(l) => l.borrow().clone(),
                     other => vec![other],
                 };
-                frame!().stack.push(值::元组(Rc::new(items)));
+                帧!().stack.push(值::元组(Rc::new(items)));
             }
             操作::TupleToSet => {
-                let v = pop!();
+                let v = 弹出!();
                 let items = match v {
                     值::元组(t) => t.as_ref().clone(),
                     other => vec![other],
@@ -2051,21 +2051,21 @@ impl 虚拟机 {
                         set.push(it);
                     }
                 }
-                frame!().stack.push(值::new_set(set));
+                帧!().stack.push(值::new_set(set));
             }
             操作::ToDict => {
-                let v = pop!();
+                let v = 弹出!();
                 let mut d = 字典::新建();
                 if let 值::字典(src) = &v {
                     for (k, val) in src.borrow().项() {
                         d.插入(k, val);
                     }
                 }
-                frame!().stack.push(值::new_dict(d));
+                帧!().stack.push(值::new_dict(d));
             }
             操作::DictMerge => {
-                let b = pop!();
-                let a = pop!();
+                let b = 弹出!();
+                let a = 弹出!();
                 let mut d = 字典::新建();
                 if let 值::字典(x) = &a {
                     for (k, v) in x.borrow().项() {
@@ -2077,10 +2077,10 @@ impl 虚拟机 {
                         d.插入(k, v);
                     }
                 }
-                frame!().stack.push(值::new_dict(d));
+                帧!().stack.push(值::new_dict(d));
             }
             操作::ConcatTuples { count } => {
-                let items = popn!(count);
+                let items = 弹出多个!(count);
                 let mut out = Vec::new();
                 for it in items {
                     match it {
@@ -2088,10 +2088,10 @@ impl 虚拟机 {
                         other => out.push(other),
                     }
                 }
-                frame!().stack.push(值::元组(Rc::new(out)));
+                帧!().stack.push(值::元组(Rc::new(out)));
             }
             操作::Unpack { count, star } => {
-                let v = pop!();
+                let v = 弹出!();
                 let src = self.迭代为列表(&v)?;
                 let mut vals: Vec<值> = Vec::new();
                 match star {
@@ -2124,63 +2124,63 @@ impl 虚拟机 {
                 }
                 // **逆序**压栈：首个元素在栈顶。
                 for it in vals.into_iter().rev() {
-                    frame!().stack.push(it);
+                    帧!().stack.push(it);
                 }
             }
             操作::GetItem => {
-                let idx = pop!();
-                let obj = pop!();
+                let idx = 弹出!();
+                let obj = 弹出!();
                 let v = self.取项(&obj, &idx)?;
-                frame!().stack.push(v);
+                帧!().stack.push(v);
             }
             操作::Len => {
-                let obj = pop!();
+                let obj = 弹出!();
                 let n = self.迭代为列表(&obj)?.len();
-                frame!().stack.push(值::整数(n as i64));
+                帧!().stack.push(值::整数(n as i64));
             }
             操作::SetItem => {
-                let value = pop!();
-                let idx = pop!();
-                let obj = pop!();
+                let value = 弹出!();
+                let idx = 弹出!();
+                let obj = 弹出!();
                 self.设项(&obj, &idx, value)?;
             }
             操作::DelItem => {
-                let idx = pop!();
-                let obj = pop!();
+                let idx = 弹出!();
+                let obj = 弹出!();
                 self.del_item(&obj, &idx)?;
             }
             操作::ListAppend(slot) => {
-                let v = pop!();
-                let f = frame!();
+                let v = 弹出!();
+                let f = 帧!();
                 if let Some(值::列表(l)) = f.locals.get(slot) {
                     l.borrow_mut().push(v);
                 }
             }
             操作::ListExtend(slot) => {
-                let v = pop!();
+                let v = 弹出!();
                 let items = self.迭代为列表(&v)?;
-                let f = frame!();
+                let f = 帧!();
                 if let Some(值::列表(l)) = f.locals.get(slot) {
                     l.borrow_mut().extend(items);
                 }
             }
             操作::SetAdd(slot) => {
-                let v = pop!();
-                let f = frame!();
+                let v = 弹出!();
+                let f = 帧!();
                 if let Some(值::集合(s)) = f.locals.get(slot) {
                     s.borrow_mut().插入(v);
                 }
             }
             操作::DictSetItem(slot) => {
-                let value = pop!();
-                let key = pop!();
-                let f = frame!();
+                let value = 弹出!();
+                let key = 弹出!();
+                let f = 帧!();
                 if let Some(值::字典(d)) = f.locals.get(slot) {
                     d.borrow_mut().插入(key, value);
                 }
             }
             操作::DictUpdate(slot) => {
-                let v = pop!();
+                let v = 弹出!();
                 // 字典解包要按键值对合并；`iterate_to_vec` 对字典只给键。
                 let pairs: Vec<(值, 值)> = match &v {
                     值::字典(src) => src.borrow().项(),
@@ -2197,7 +2197,7 @@ impl 虚拟机 {
                             .collect()
                     }
                 };
-                let f = frame!();
+                let f = 帧!();
                 if let Some(值::字典(d)) = f.locals.get(slot) {
                     for (k, val) in pairs {
                         d.borrow_mut().插入(k, val);

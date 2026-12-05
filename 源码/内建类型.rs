@@ -144,7 +144,7 @@ fn make(
 }
 
 /// 把「中文名 / 英文名 / 函数」三元组同时注册进类型字典。
-macro_rules! methods {
+macro_rules! 方法表 {
     ($dict:ident, [ $( ($cn:literal, $en:literal, $f:path) ),* $(,)? ]) => {
         $(
             {
@@ -164,7 +164,7 @@ impl 内建类型表 {
 
         // —— 文本 ——
         let mut d: HashMap<String, 值> = HashMap::new();
-        methods!(d, [
+        方法表!(d, [
             ("大写", "upper", str_upper),
             ("小写", "lower", str_lower),
             ("首字母大写", "capitalize", str_capitalize),
@@ -219,7 +219,7 @@ impl 内建类型表 {
 
         // —— 列表 ——
         let mut d: HashMap<String, 值> = HashMap::new();
-        methods!(d, [
+        方法表!(d, [
             ("添加", "append", list_append),
             ("扩展", "extend", list_extend),
             ("插入", "insert", list_insert),
@@ -236,7 +236,7 @@ impl 内建类型表 {
 
         // —— 字典 ——
         let mut d: HashMap<String, 值> = HashMap::new();
-        methods!(d, [
+        方法表!(d, [
             ("获取", "get", dict_get),
             ("更新", "update", dict_update),
             ("弹出", "pop", dict_pop),
@@ -256,7 +256,7 @@ impl 内建类型表 {
 
         // —— 集合 ——
         let mut d: HashMap<String, 值> = HashMap::new();
-        methods!(d, [
+        方法表!(d, [
             ("添加", "add", set_add),
             ("移除", "remove", set_remove),
             ("丢弃", "discard", set_discard),
@@ -279,7 +279,7 @@ impl 内建类型表 {
 
         // —— 冻结集合 ——
         let mut d: HashMap<String, 值> = HashMap::new();
-        methods!(d, [
+        方法表!(d, [
             ("复制", "copy", fs_copy),
             ("并集", "union", fs_union),
             ("交集", "intersection", fs_intersection),
@@ -293,7 +293,7 @@ impl 内建类型表 {
 
         // —— 元组 ——
         let mut d: HashMap<String, 值> = HashMap::new();
-        methods!(d, [
+        方法表!(d, [
             ("计数", "count", tuple_count),
             ("索引", "index", tuple_index),
         ]);
@@ -301,7 +301,7 @@ impl 内建类型表 {
 
         // —— 字节串 ——
         let mut d: HashMap<String, 值> = HashMap::new();
-        methods!(d, [
+        方法表!(d, [
             ("解码", "decode", bytes_decode),
             ("十六进制", "hex", bytes_hex),
             ("分割", "split", bytes_split),
@@ -336,7 +336,7 @@ impl 内建类型表 {
 
         // —— 字节数组 ——
         let mut d: HashMap<String, 值> = HashMap::new();
-        methods!(d, [
+        方法表!(d, [
             ("添加", "append", ba_append),
             ("扩展", "extend", ba_extend),
             ("插入", "insert", ba_insert),
@@ -367,7 +367,7 @@ impl 内建类型表 {
 
         // —— 整数 ——
         let mut d: HashMap<String, 值> = HashMap::new();
-        methods!(d, [
+        方法表!(d, [
             ("是否为偶数", "is_even", int_is_even),
             ("是否为奇数", "is_odd", int_is_odd),
             ("转为文本", "to_string", int_to_string),
@@ -382,7 +382,7 @@ impl 内建类型表 {
 
         // —— 浮点数 ——
         let mut d: HashMap<String, 值> = HashMap::new();
-        methods!(d, [
+        方法表!(d, [
             ("是否为有限", "is_finite", float_is_finite),
             ("是否为整数", "is_integer", float_is_integer),
             ("是否为非数值", "is_nan", float_is_nan),
@@ -394,14 +394,14 @@ impl 内建类型表 {
 
         // —— 复数 ——
         let mut d: HashMap<String, 值> = HashMap::new();
-        methods!(d, [
+        方法表!(d, [
             ("共轭", "conjugate", complex_conjugate),
         ]);
         let complex_type = make("复数", Some(object_type.clone()), d, 类型种类::Object)?;
 
         // —— 分数 ——
         let mut d: HashMap<String, 值> = HashMap::new();
-        methods!(d, [
+        方法表!(d, [
             ("向下取整", "floor", fraction_floor),
             ("向上取整", "ceil", fraction_ceil),
         ]);
@@ -409,7 +409,7 @@ impl 内建类型表 {
 
         // —— 十进制 ——
         let mut d: HashMap<String, 值> = HashMap::new();
-        methods!(d, [
+        方法表!(d, [
             ("量化", "quantize", decimal_quantize),
             ("向下取整", "floor", decimal_floor),
             ("向上取整", "ceil", decimal_ceil),
@@ -418,7 +418,7 @@ impl 内建类型表 {
 
         // —— 内存视图 ——
         let mut d: HashMap<String, 值> = HashMap::new();
-        methods!(d, [
+        方法表!(d, [
             ("转字节串", "tobytes", memoryview_tobytes),
             ("转列表", "tolist", memoryview_tolist),
             ("十六进制", "hex", memoryview_hex),
@@ -441,7 +441,7 @@ impl 内建类型表 {
         let module_type = make("模块", Some(object_type.clone()), HashMap::new(), 类型种类::模块对象)?;
         let iterator_type = make("迭代器", Some(object_type.clone()), HashMap::new(), 类型种类::Object)?;
         let mut d: HashMap<String, 值> = HashMap::new();
-        methods!(d, [
+        方法表!(d, [
             ("发送", "send", gen_send),
             ("抛入", "throw", gen_throw),
             ("关闭", "close", gen_close),
@@ -452,16 +452,16 @@ impl 内建类型表 {
         let traceback_type = make("回溯", Some(object_type.clone()), HashMap::new(), 类型种类::Object)?;
         // 属性（property）：描述符，`__获取描述器__`/`__设置描述器__` 调用保存的获取器/设置器。
         let mut pd: HashMap<String, 值> = HashMap::new();
-        methods!(pd, [
+        方法表!(pd, [
             ("__获取描述器__", "__get__", prop_get),
             ("__设置描述器__", "__set__", prop_set),
         ]);
         let property_type = make("属性", Some(object_type.clone()), pd, 类型种类::Object)?;
         let mut cd: HashMap<String, 值> = HashMap::new();
-        methods!(cd, [("__获取描述器__", "__get__", cm_get)]);
+        方法表!(cd, [("__获取描述器__", "__get__", cm_get)]);
         let classmethod_type = make("类方法", Some(object_type.clone()), cd, 类型种类::Object)?;
         let mut sd: HashMap<String, 值> = HashMap::new();
-        methods!(sd, [("__获取描述器__", "__get__", sm_get)]);
+        方法表!(sd, [("__获取描述器__", "__get__", sm_get)]);
         let staticmethod_type = make("静态方法", Some(object_type.clone()), sd, 类型种类::Object)?;
 
         Ok(Rc::new(内建类型表 {

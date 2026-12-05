@@ -66,7 +66,7 @@ pub enum 载荷种类 {
     Set,
 }
 
-macro_rules! define_slots {
+macro_rules! 定义槽位 {
     ($($field:ident => ($cn:literal, $en:literal)),* $(,)?) => {
         /// 特殊方法槽表 —— 对应 CPython 的 `slotdefs` + `Py类型对象` 各槽位。
         ///
@@ -91,7 +91,7 @@ macro_rules! define_slots {
     };
 }
 
-define_slots! {
+定义槽位! {
     // —— 构造与调用 ——
     new           => ("__新建__", "__new__"),
     init          => ("__初始化__", "__init__"),
