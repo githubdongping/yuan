@@ -35,7 +35,7 @@ pub enum TokKind {
     /// f-string 字面量。
     FStr(Vec<FStrSeg>),
     /// 运算符与分隔符。
-    Op(String),
+    操作(String),
     /// 逻辑行结束。
     Newline,
     /// 缩进层级增加。
@@ -499,7 +499,7 @@ impl Lexer {
                     ")" | "]" | "}" => self.paren_depth = self.paren_depth.saturating_sub(1),
                     _ => {}
                 }
-                self.push(TokKind::Op((*op).to_string()));
+                self.push(TokKind::操作((*op).to_string()));
                 return Ok(());
             }
         }

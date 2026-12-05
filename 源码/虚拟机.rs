@@ -27,7 +27,7 @@ use std::rc::Rc;
 
 use crate::语法树::{BinOp, CmpOp, UnOp};
 use crate::内建类型::BuiltinTypes;
-use crate::字节码::{代码对象, Handler, HandlerKind, 指令, Op};
+use crate::字节码::{代码对象, Handler, HandlerKind, 指令, 操作};
 use crate::错误::{运行时错误, TraceEntry};
 use crate::异常::ExceptionRegistry;
 use crate::值::{
@@ -97,7 +97,7 @@ pub struct 帧 {
     pub globals: Rc<RefCell<HashMap<String, Value>>>,
     /// 帧名（用于回溯）。
     pub name: String,
-    /// 本帧是否为生成器帧（决定 `Op::Return` 是结束迭代还是返回值）。
+    /// 本帧是否为生成器帧（决定 `操作::Return` 是结束迭代还是返回值）。
     pub generator: bool,
     /// 本帧是「`等待` 某个协程」压进来的子帧时指向那个协程对象，
     /// 返回时要把结果回填（标记完成 + 存返回值）。
@@ -479,28 +479,28 @@ impl Vm {
             let fast_done = {
                 let f = self.frames.last_mut().unwrap();
                 match &instr.op {
-                    crate::字节码::Op::LoadFast(i) => {
+                    crate::字节码::操作::LoadFast(i) => {
                         let v = f.locals.get(*i).cloned().unwrap_or(Value::None);
                         f.stack.push(v);
                         true
                     }
-                    crate::字节码::Op::StoreFast(i) => {
+                    crate::字节码::操作::StoreFast(i) => {
                         let v = f.stack.pop().unwrap_or(Value::None);
                         if *i < f.locals.len() {
                             f.locals[*i] = v;
                         }
                         true
                     }
-                    crate::字节码::Op::LoadConst(i) => {
+                    crate::字节码::操作::LoadConst(i) => {
                         let v = f.code.consts.get(*i).cloned().unwrap_or(Value::None);
                         f.stack.push(v);
                         true
                     }
-                    crate::字节码::Op::Jump(t) => {
+                    crate::字节码::操作::Jump(t) => {
                         f.pc = *t;
                         true
                     }
-                    crate::字节码::Op::PopJumpIfFalse(t) => {
+                    crate::字节码::操作::PopJumpIfFalse(t) => {
                         let v = f.stack.pop().unwrap_or(Value::None);
                         match v {
                             Value::Bool(false) => {
@@ -514,7 +514,7 @@ impl Vm {
                             }
                         }
                     }
-                    crate::字节码::Op::BinaryOp(op) => {
+                    crate::字节码::操作::BinaryOp(op) => {
                         let b = f.stack.pop().unwrap_or(Value::None);
                         let a = f.stack.pop().unwrap_or(Value::None);
                         let mut handled = false;
@@ -1046,13 +1046,13 @@ impl Vm {
         }
 
         match op {
-            Op::LoadConst(i) => {
+            操作::LoadConst(i) => {
                 let v = frame!().code.consts.get(i).cloned().unwrap_or(Value::None);
                 frame!().stack.push(v);
             }
             // 模块作用域的名字就是模块的全局命名空间；类体帧有 `class_ns`，
             // 先查类命名空间，再落到全局命名空间与内建命名空间。
-            Op::LoadName(i) => {
+            操作::LoadName(i) => {
                 let (name, class_ns, recorded) = {
                     let f = frame!();
                     let recorded = f
@@ -1078,7 +1078,7 @@ impl Vm {
                     }
                 }
             }
-            Op::StoreName(i) => {
+            操作::StoreName(i) => {
                 let (name, class_ns, globals) = {
                     let f = frame!();
                     (f.code.names[i].clone(), f.class_ns.clone(), f.globals.clone())
@@ -1095,7 +1095,7 @@ impl Vm {
                     }
                 }
             }
-            Op::DeleteName(i) => {
+            操作::DeleteName(i) => {
                 let (name, class_ns, globals) = {
                     let f = frame!();
                     (f.code.names[i].clone(), f.class_ns.clone(), f.globals.clone())
@@ -1111,41 +1111,41 @@ impl Vm {
                     }
                 }
             }
-            Op::LoadGlobal(i) => {
+            操作::LoadGlobal(i) => {
                 let name = frame!().code.names[i].clone();
                 let g = frame!().globals.clone();
                 let v = self.lookup_in(&g, &name)?;
                 frame!().stack.push(v);
             }
-            Op::StoreGlobal(i) => {
+            操作::StoreGlobal(i) => {
                 let name = frame!().code.names[i].clone();
                 let v = pop!();
                 let g = frame!().globals.clone();
                 g.borrow_mut().insert(name, v);
             }
-            Op::DeleteGlobal(i) => {
+            操作::DeleteGlobal(i) => {
                 let name = frame!().code.names[i].clone();
                 let g = frame!().globals.clone();
                 g.borrow_mut().remove(&name);
             }
-            Op::LoadFast(i) => {
+            操作::LoadFast(i) => {
                 let v = frame!().locals.get(i).cloned().unwrap_or(Value::None);
                 frame!().stack.push(v);
             }
-            Op::StoreFast(i) => {
+            操作::StoreFast(i) => {
                 let v = pop!();
                 let f = frame!();
                 if i < f.locals.len() {
                     f.locals[i] = v;
                 }
             }
-            Op::DeleteFast(i) => {
+            操作::DeleteFast(i) => {
                 let f = frame!();
                 if i < f.locals.len() {
                     f.locals[i] = Value::None;
                 }
             }
-            Op::LoadCell(i) | Op::LoadFree(i) => {
+            操作::LoadCell(i) | 操作::LoadFree(i) => {
                 let cell = frame!().cells.get(i).cloned();
                 let v = match cell {
                     Some(c) => c.borrow().clone(),
@@ -1153,35 +1153,35 @@ impl Vm {
                 };
                 frame!().stack.push(v);
             }
-            Op::StoreCell(i) | Op::StoreFree(i) => {
+            操作::StoreCell(i) | 操作::StoreFree(i) => {
                 let v = pop!();
                 if let Some(c) = frame!().cells.get(i) {
                     *c.borrow_mut() = v;
                 }
             }
-            Op::DeleteFree(i) => {
+            操作::DeleteFree(i) => {
                 if let Some(c) = frame!().cells.get(i) {
                     *c.borrow_mut() = Value::None;
                 }
             }
-            Op::Pop => {
+            操作::Pop => {
                 let v = frame!().stack.pop();
                 if self.repl_echo && self.frames.len() <= 1 {
                     self.last_popped = v;
                 }
             }
-            Op::Dup => {
+            操作::Dup => {
                 let v = frame!().stack.last().cloned().unwrap_or(Value::None);
                 frame!().stack.push(v);
             }
-            Op::Swap => {
+            操作::Swap => {
                 let f = frame!();
                 let n = f.stack.len();
                 if n >= 2 {
                     f.stack.swap(n - 1, n - 2);
                 }
             }
-            Op::Rotate3 => {
+            操作::Rotate3 => {
                 let f = frame!();
                 let n = f.stack.len();
                 if n >= 3 {
@@ -1189,30 +1189,30 @@ impl Vm {
                     f.stack.push(v);
                 }
             }
-            Op::LoadAttr(i) => {
+            操作::LoadAttr(i) => {
                 let name = frame!().code.names[i].clone();
                 let obj = pop!();
                 let v = self.get_attr(&obj, &name)?;
                 frame!().stack.push(v);
             }
-            Op::StoreAttr(i) => {
+            操作::StoreAttr(i) => {
                 let name = frame!().code.names[i].clone();
                 let value = pop!();
                 let obj = pop!();
                 self.set_attr(&obj, &name, value)?;
             }
-            Op::DeleteAttr(i) => {
+            操作::DeleteAttr(i) => {
                 let name = frame!().code.names[i].clone();
                 let obj = pop!();
                 self.del_attr(&obj, &name)?;
             }
-            Op::Call(n) => {
+            操作::Call(n) => {
                 let args = popn!(n);
                 let callee = pop!();
                 let v = self.call_value(&callee, args, vec![])?;
                 frame!().stack.push(v);
             }
-            Op::CallKw { nargs, nkw, kwnames } => {
+            操作::CallKw { nargs, nkw, kwnames } => {
                 let kwnames_v = frame!().code.consts.get(kwnames).cloned();
                 let names: Vec<String> = match kwnames_v {
                     Some(Value::Tuple(t)) => t.iter().filter_map(|v| v.as_str().map(|s| s.to_string())).collect(),
@@ -1228,7 +1228,7 @@ impl Vm {
                 let v = self.call_value(&callee, args, kwargs)?;
                 frame!().stack.push(v);
             }
-            Op::CallArgs => {
+            操作::CallArgs => {
                 let kw = pop!();
                 let tup = pop!();
                 let callee = pop!();
@@ -1248,7 +1248,7 @@ impl Vm {
                 let v = self.call_value(&callee, args, kwargs)?;
                 frame!().stack.push(v);
             }
-            Op::CallMethod(name_i, n) => {
+            操作::CallMethod(name_i, n) => {
                 let name = frame!().code.names[name_i].clone();
                 let args = popn!(n);
                 let obj = pop!();
@@ -1256,7 +1256,7 @@ impl Vm {
                 let v = self.call_value(&m, args, vec![])?;
                 frame!().stack.push(v);
             }
-            Op::CallMethodKw(name_i, n, kwnames_i) => {
+            操作::CallMethodKw(name_i, n, kwnames_i) => {
                 let name = frame!().code.names[name_i].clone();
                 let kwnames_v = frame!().code.consts.get(kwnames_i).cloned();
                 let names: Vec<String> = match kwnames_v {
@@ -1272,32 +1272,32 @@ impl Vm {
                 let v = self.call_value(&m, args, kwargs)?;
                 frame!().stack.push(v);
             }
-            Op::BinaryOp(op) => {
+            操作::BinaryOp(op) => {
                 let b = pop!();
                 let a = pop!();
                 let v = self.binary_op(op, &a, &b)?;
                 frame!().stack.push(v);
             }
-            Op::UnaryOp(op) => {
+            操作::UnaryOp(op) => {
                 let a = pop!();
                 let v = self.unary_op(op, &a)?;
                 frame!().stack.push(v);
             }
-            Op::Compare(op) => {
+            操作::Compare(op) => {
                 let b = pop!();
                 let a = pop!();
                 let v = self.compare(op, &a, &b)?;
                 frame!().stack.push(v);
             }
-            Op::BuildList(n) => {
+            操作::BuildList(n) => {
                 let items = popn!(n);
                 frame!().stack.push(Value::new_list(items));
             }
-            Op::BuildTuple(n) => {
+            操作::BuildTuple(n) => {
                 let items = popn!(n);
                 frame!().stack.push(Value::Tuple(Rc::new(items)));
             }
-            Op::BuildSet(n) => {
+            操作::BuildSet(n) => {
                 let items = popn!(n);
                 let mut set: Vec<Value> = Vec::new();
                 for it in items {
@@ -1307,7 +1307,7 @@ impl Vm {
                 }
                 frame!().stack.push(Value::new_set(set));
             }
-            Op::BuildDict(n) => {
+            操作::BuildDict(n) => {
                 let items = popn!(n * 2);
                 let mut d = 字典::new();
                 let mut i = 0;
@@ -1317,7 +1317,7 @@ impl Vm {
                 }
                 frame!().stack.push(Value::new_dict(d));
             }
-            Op::FormatValue(code) => {
+            操作::FormatValue(code) => {
                 let spec = pop!();
                 let v = pop!();
                 let spec_text = match &spec {
@@ -1335,7 +1335,7 @@ impl Vm {
                 let rendered = crate::内建类型::apply_format_spec(self, &val, &spec_text)?;
                 frame!().stack.push(Value::Str(Rc::from(rendered.as_str())));
             }
-            Op::BuildString(n) => {
+            操作::BuildString(n) => {
                 let items = popn!(n);
                 let mut s = String::new();
                 for it in items {
@@ -1343,7 +1343,7 @@ impl Vm {
                 }
                 frame!().stack.push(Value::Str(Rc::from(s.as_str())));
             }
-            Op::BuildSlice => {
+            操作::BuildSlice => {
                 let step = pop!();
                 let upper = pop!();
                 let lower = pop!();
@@ -1365,12 +1365,12 @@ impl Vm {
                     },
                 });
             }
-            Op::GetIter => {
+            操作::GetIter => {
                 let v = pop!();
                 let it = self.get_iter(&v)?;
                 frame!().stack.push(it);
             }
-            Op::GetAsyncIter => {
+            操作::GetAsyncIter => {
                 let v = pop!();
                 match self.get_attr(&v, "__异步迭代__") {
                     Ok(f) => {
@@ -1385,7 +1385,7 @@ impl Vm {
                     }
                 }
             }
-            Op::AsyncForIter(target) => {
+            操作::AsyncForIter(target) => {
                 let it = frame!().stack.last().cloned().unwrap_or(Value::None);
                 let next = self.get_attr(&it, "__异步下一个__")?;
                 let step = self
@@ -1402,7 +1402,7 @@ impl Vm {
                     Err(e) => return Err(e),
                 }
             }
-            Op::ForIter(target) => {
+            操作::ForIter(target) => {
                 let it = frame!().stack.last().cloned().unwrap_or(Value::None);
                 match self.iter_next(&it)? {
                     Some(v) => frame!().stack.push(v),
@@ -1412,22 +1412,22 @@ impl Vm {
                     }
                 }
             }
-            Op::Jump(t) => {
+            操作::Jump(t) => {
                 frame!().pc = t;
             }
-            Op::PopJumpIfFalse(t) => {
+            操作::PopJumpIfFalse(t) => {
                 let v = pop!();
                 if !self.is_truthy(&v)? {
                     frame!().pc = t;
                 }
             }
-            Op::PopJumpIfTrue(t) => {
+            操作::PopJumpIfTrue(t) => {
                 let v = pop!();
                 if self.is_truthy(&v)? {
                     frame!().pc = t;
                 }
             }
-            Op::Return => {
+            操作::Return => {
                 let v = pop!();
                 // 「等待 某协程」压进来的子帧：返回时把结果交回协程对象。
                 let awaited = self.frames.last().and_then(|f| f.await_target.clone());
@@ -1459,7 +1459,7 @@ impl Vm {
                 }
                 return Ok(Flow::Return(v));
             }
-            Op::AwaitValue => {
+            操作::AwaitValue => {
                 let v = pop!();
                 match &v {
                     // 未来：完成了就取值，没完成就让整个任务挂起。
@@ -1509,7 +1509,7 @@ impl Vm {
                     other => frame!().stack.push(other.clone()),
                 }
             }
-            Op::Yield => {
+            操作::Yield => {
                 let v = pop!();
                 self.last_yield = Some(v);
                 self.gen_finished = false;
@@ -1527,7 +1527,7 @@ impl Vm {
                 }
                 return Ok(Flow::Suspend);
             }
-            Op::YieldFrom => {
+            操作::YieldFrom => {
                 let v = pop!();
                 let parent = match self.gen_stack.last() {
                     Some(g) => g.clone(),
@@ -1564,7 +1564,7 @@ impl Vm {
                     }
                 }
             }
-            Op::PushHandler { target, kind, slot } => {
+            操作::PushHandler { target, kind, slot } => {
                 let data = match slot {
                     Some(s) => frame!().locals.get(s).cloned(),
                     None => None,
@@ -1575,17 +1575,17 @@ impl Vm {
                     data,
                 });
             }
-            Op::PopHandler => {
+            操作::PopHandler => {
                 frame!().handlers.pop();
             }
-            Op::PopException => {
+            操作::PopException => {
                 // 只退出「正在处理」状态；异常值早在处理器体开头就丢弃了。
                 frame!().handled_exc.pop();
             }
-            Op::FinallyEnd { .. } => {
+            操作::FinallyEnd { .. } => {
                 // `finally` 收尾：正常路径继续往下走。
             }
-            Op::Raise => {
+            操作::Raise => {
                 let v = pop!();
                 let mut err = self.exception_value_to_error(&v)?;
                 self.push_trace_frame(&mut err);
@@ -1593,7 +1593,7 @@ impl Vm {
                 self.sync_chain_from_instance(&mut err, &v);
                 return Err(err);
             }
-            Op::RaiseFrom => {
+            操作::RaiseFrom => {
                 let exc = pop!();
                 let cause = pop!();
                 let mut err = self.exception_value_to_error(&exc)?;
@@ -1612,17 +1612,17 @@ impl Vm {
                 self.sync_chain_from_instance(&mut err, &exc);
                 return Err(err);
             }
-            Op::Reraise => {
+            操作::Reraise => {
                 let cur = self.frames.last().and_then(|f| f.handled_exc.last()).cloned();
                 return match cur {
                     Some(v) => Err(self.exception_value_to_error(&v)?),
                     None => Err(self.runtime_error("RuntimeError", "没有正在处理的异常")),
                 };
             }
-            Op::SetPendingExc => {
+            操作::SetPendingExc => {
                 frame!().stack.pop();
             }
-            Op::Import(i) => {
+            操作::Import(i) => {
                 let name = frame!().code.names[i].clone();
                 // 导入 包.子 要先把整条链都导进来，但**绑定的名字是顶层包**
                 // （与 Python 一致：import a.b 之后只有  可见）。
@@ -1631,7 +1631,7 @@ impl Vm {
                 let m = if top == name { full } else { self.import_module(&top)? };
                 frame!().stack.push(m);
             }
-            Op::ImportFrom {
+            操作::ImportFrom {
                 module,
                 name,
                 level,
@@ -1648,7 +1648,7 @@ impl Vm {
                 let v = self.import_member(&full, &attr)?;
                 frame!().stack.push(v);
             }
-            Op::ImportStar { module, level } => {
+            操作::ImportStar { module, level } => {
                 let mname = match frame!().code.consts.get(module) {
                     Some(Value::Str(s)) => s.to_string(),
                     _ => String::new(),
@@ -1670,7 +1670,7 @@ impl Vm {
                     }
                 }
             }
-            Op::Assert(msg) => {
+            操作::Assert(msg) => {
                 let v = pop!();
                 if !self.is_truthy(&v)? {
                     let 文本错误 = match msg {
@@ -1688,12 +1688,12 @@ impl Vm {
                     return Err(e);
                 }
             }
-            Op::AssertFail => {
+            操作::AssertFail => {
                 let v = pop!();
                 let 文本错误 = self.to_str(&v)?;
                 return Err(self.runtime_error("AssertionError", 文本错误));
             }
-            Op::CheckExcept { target, bind, fail } => {
+            操作::CheckExcept { target, bind, fail } => {
                 let typ = pop!();
                 let exc = frame!().stack.last().cloned().unwrap_or(Value::None);
                 if self.exception_matches(&exc, &typ)? {
@@ -1709,7 +1709,7 @@ impl Vm {
                     frame!().pc = fail;
                 }
             }
-            Op::CheckStar { target, fail, bind, rest } => {
+            操作::CheckStar { target, fail, bind, rest } => {
                 let typ = pop!();
                 let exc = frame!().stack.last().cloned().unwrap_or(Value::None);
                 // 首次进入分派块时把异常组拆成子异常列表，之后每个分支
@@ -1761,7 +1761,7 @@ impl Vm {
                     frame!().pc = target;
                 }
             }
-            Op::StarEnd { rest } => {
+            操作::StarEnd { rest } => {
                 let exc = pop!();
                 let remains = frame!().locals.get(rest).cloned().unwrap_or(Value::None);
                 let count = match &remains {
@@ -1777,7 +1777,7 @@ impl Vm {
                     return Err(err);
                 }
             }
-            Op::CatchAll { target, bind } => {
+            操作::CatchAll { target, bind } => {
                 let exc = frame!().stack.last().cloned().unwrap_or(Value::None);
                 if let Some(slot) = bind {
                     let f = frame!();
@@ -1787,7 +1787,7 @@ impl Vm {
                 }
                 frame!().pc = target;
             }
-            Op::SetupWith => {
+            操作::SetupWith => {
                 let ctx = pop!();
                 let enter = self.special(&ctx, "__进入__", "__enter__")?;
                 let exit = self.special(&ctx, "__退出__", "__exit__")?;
@@ -1804,7 +1804,7 @@ impl Vm {
                 frame!().stack.push(result);
                 frame!().stack.push(exit_bound);
             }
-            Op::SetupWithAsync => {
+            操作::SetupWithAsync => {
                 let ctx = pop!();
                 let enter = self.get_attr(&ctx, "__异步进入__")?;
                 let exit = self.get_attr(&ctx, "__异步退出__")?;
@@ -1814,16 +1814,16 @@ impl Vm {
                 frame!().stack.push(result);
                 frame!().stack.push(exit);
             }
-            Op::EndWithAsync { exit_slot } => {
+            操作::EndWithAsync { exit_slot } => {
                 let exit = frame!().locals.get(exit_slot).cloned().unwrap_or(Value::None);
                 let r = self.call_value(&exit, vec![Value::None, Value::None, Value::None], vec![])?;
                 self.await_value(r)?;
             }
-            Op::EndWith { exit_slot } => {
+            操作::EndWith { exit_slot } => {
                 let exit = frame!().locals.get(exit_slot).cloned().unwrap_or(Value::None);
                 self.call_value(&exit, vec![Value::None, Value::None, Value::None], vec![])?;
             }
-            Op::MakeFunction {
+            操作::MakeFunction {
                 code,
                 ndefaults,
                 nkwdefaults,
@@ -1868,7 +1868,7 @@ impl Vm {
                 };
                 frame!().stack.push(Value::Function(Rc::new(f)));
             }
-            Op::MakeClass { code, nbases, name, kwnames } => {
+            操作::MakeClass { code, nbases, name, kwnames } => {
                 let kwvals = popn!(kwnames.len());
                 let bases = popn!(nbases);
                 let code_obj = {
@@ -2018,12 +2018,12 @@ impl Vm {
                 }
                 frame!().stack.push(result);
             }
-            Op::IterToTuple => {
+            操作::IterToTuple => {
                 let v = pop!();
                 let items = self.iterate_to_vec(&v)?;
                 frame!().stack.push(Value::Tuple(Rc::new(items)));
             }
-            Op::TupleToList => {
+            操作::TupleToList => {
                 let v = pop!();
                 let items = match v {
                     Value::Tuple(t) => t.as_ref().clone(),
@@ -2031,7 +2031,7 @@ impl Vm {
                 };
                 frame!().stack.push(Value::new_list(items));
             }
-            Op::ListToTuple => {
+            操作::ListToTuple => {
                 let v = pop!();
                 let items = match v {
                     Value::List(l) => l.borrow().clone(),
@@ -2039,7 +2039,7 @@ impl Vm {
                 };
                 frame!().stack.push(Value::Tuple(Rc::new(items)));
             }
-            Op::TupleToSet => {
+            操作::TupleToSet => {
                 let v = pop!();
                 let items = match v {
                     Value::Tuple(t) => t.as_ref().clone(),
@@ -2053,7 +2053,7 @@ impl Vm {
                 }
                 frame!().stack.push(Value::new_set(set));
             }
-            Op::ToDict => {
+            操作::ToDict => {
                 let v = pop!();
                 let mut d = 字典::new();
                 if let Value::Dict(src) = &v {
@@ -2063,7 +2063,7 @@ impl Vm {
                 }
                 frame!().stack.push(Value::new_dict(d));
             }
-            Op::DictMerge => {
+            操作::DictMerge => {
                 let b = pop!();
                 let a = pop!();
                 let mut d = 字典::new();
@@ -2079,7 +2079,7 @@ impl Vm {
                 }
                 frame!().stack.push(Value::new_dict(d));
             }
-            Op::ConcatTuples { count } => {
+            操作::ConcatTuples { count } => {
                 let items = popn!(count);
                 let mut out = Vec::new();
                 for it in items {
@@ -2090,7 +2090,7 @@ impl Vm {
                 }
                 frame!().stack.push(Value::Tuple(Rc::new(out)));
             }
-            Op::Unpack { count, star } => {
+            操作::Unpack { count, star } => {
                 let v = pop!();
                 let src = self.iterate_to_vec(&v)?;
                 let mut vals: Vec<Value> = Vec::new();
@@ -2127,36 +2127,36 @@ impl Vm {
                     frame!().stack.push(it);
                 }
             }
-            Op::GetItem => {
+            操作::GetItem => {
                 let idx = pop!();
                 let obj = pop!();
                 let v = self.get_item(&obj, &idx)?;
                 frame!().stack.push(v);
             }
-            Op::Len => {
+            操作::Len => {
                 let obj = pop!();
                 let n = self.iterate_to_vec(&obj)?.len();
                 frame!().stack.push(Value::Int(n as i64));
             }
-            Op::SetItem => {
+            操作::SetItem => {
                 let value = pop!();
                 let idx = pop!();
                 let obj = pop!();
                 self.set_item(&obj, &idx, value)?;
             }
-            Op::DelItem => {
+            操作::DelItem => {
                 let idx = pop!();
                 let obj = pop!();
                 self.del_item(&obj, &idx)?;
             }
-            Op::ListAppend(slot) => {
+            操作::ListAppend(slot) => {
                 let v = pop!();
                 let f = frame!();
                 if let Some(Value::List(l)) = f.locals.get(slot) {
                     l.borrow_mut().push(v);
                 }
             }
-            Op::ListExtend(slot) => {
+            操作::ListExtend(slot) => {
                 let v = pop!();
                 let items = self.iterate_to_vec(&v)?;
                 let f = frame!();
@@ -2164,14 +2164,14 @@ impl Vm {
                     l.borrow_mut().extend(items);
                 }
             }
-            Op::SetAdd(slot) => {
+            操作::SetAdd(slot) => {
                 let v = pop!();
                 let f = frame!();
                 if let Some(Value::Set(s)) = f.locals.get(slot) {
                     s.borrow_mut().insert(v);
                 }
             }
-            Op::DictSetItem(slot) => {
+            操作::DictSetItem(slot) => {
                 let value = pop!();
                 let key = pop!();
                 let f = frame!();
@@ -2179,7 +2179,7 @@ impl Vm {
                     d.borrow_mut().insert(key, value);
                 }
             }
-            Op::DictUpdate(slot) => {
+            操作::DictUpdate(slot) => {
                 let v = pop!();
                 // 字典解包要按键值对合并；`iterate_to_vec` 对字典只给键。
                 let pairs: Vec<(Value, Value)> = match &v {
@@ -2204,7 +2204,7 @@ impl Vm {
                     }
                 }
             }
-            Op::ListCompPush => {
+            操作::ListCompPush => {
                 // 保留操作码，语义与 `ListAppend` 相同。
             }
         }
@@ -3584,7 +3584,7 @@ impl Vm {
         self.resume_generator_ex(g, None, None)
     }
 
-    /// 推进 `让出自` 的委托目标一次（父帧仍在执行栈上，用于 `Op::YieldFrom`）。
+    /// 推进 `让出自` 的委托目标一次（父帧仍在执行栈上，用于 `操作::YieldFrom`）。
     ///
     /// `Ok(Some(v))` 表示委托目标让出了 `v`；`Ok(None)` 表示委托已经结束，
     /// 结束值（子生成器的返回值，或普通迭代器的 `空`）已经压进父帧栈。

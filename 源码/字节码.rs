@@ -52,7 +52,7 @@ pub struct Handler {
 #[derive(Clone, Debug)]
 pub struct 指令 {
     /// 操作码。
-    pub op: Op,
+    pub op: 操作,
     /// 源码行号（用于回溯）。
     pub line: u32,
     /// 源码列号。
@@ -60,14 +60,14 @@ pub struct 指令 {
 }
 
 impl 指令 {
-    pub fn new(op: Op, line: u32, col: u32) -> Self {
+    pub fn new(op: 操作, line: u32, col: u32) -> Self {
         指令 { op, line, col }
     }
 }
 
 /// 操作码集合。
 #[derive(Clone, Debug)]
-pub enum Op {
+pub enum 操作 {
     /// 压入常量。
     LoadConst(usize),
     /// 按名字查找（VM 决定作用域）。
@@ -438,7 +438,7 @@ impl 代码对象 {
 }
 
 /// 把操作码渲染成可读文本。
-pub fn describe_op(op: &Op, consts: &[Value], names: &[String]) -> String {
+pub fn describe_op(op: &操作, consts: &[Value], names: &[String]) -> String {
     let name_of = |i: usize| names.get(i).cloned().unwrap_or_else(|| "?".into());
     let const_of = |i: usize| match consts.get(i) {
         Some(Value::Str(s)) => format!("{:?}", s),
@@ -446,94 +446,94 @@ pub fn describe_op(op: &Op, consts: &[Value], names: &[String]) -> String {
         None => "?".into(),
     };
     match op {
-        Op::LoadConst(i) => format!("加载常量 {}", const_of(*i)),
-        Op::LoadName(i) => format!("加载名字 {}", name_of(*i)),
-        Op::StoreName(i) => format!("存储名字 {}", name_of(*i)),
-        Op::DeleteName(i) => format!("删除名字 {}", name_of(*i)),
-        Op::LoadGlobal(i) => format!("加载全局 {}", name_of(*i)),
-        Op::StoreGlobal(i) => format!("存储全局 {}", name_of(*i)),
-        Op::DeleteGlobal(i) => format!("删除全局 {}", name_of(*i)),
-        Op::LoadFast(i) => format!("加载局部 {}", i),
-        Op::StoreFast(i) => format!("存储局部 {}", i),
-        Op::DeleteFast(i) => format!("删除局部 {}", i),
-        Op::LoadCell(i) => format!("加载单元 {}", i),
-        Op::StoreCell(i) => format!("存储单元 {}", i),
-        Op::LoadFree(i) => format!("加载自由变量 {}", i),
-        Op::StoreFree(i) => format!("存储自由变量 {}", i),
-        Op::DeleteFree(i) => format!("删除自由变量 {}", i),
-        Op::Pop => "丢弃栈顶".into(),
-        Op::Dup => "复制栈顶".into(),
-        Op::LoadAttr(i) => format!("加载属性 {}", name_of(*i)),
-        Op::StoreAttr(i) => format!("存储属性 {}", name_of(*i)),
-        Op::DeleteAttr(i) => format!("删除属性 {}", name_of(*i)),
-        Op::Call(n) => format!("调用 {}", n),
-        Op::CallKw { nargs, nkw, .. } => format!("调用 位置{}个 关键字{}个", nargs, nkw),
-        Op::CallMethod(n, a) => format!("调用方法 {} {}", name_of(*n), a),
-        Op::CallMethodKw(n, a, _) => format!("调用方法关键字 {} {}", name_of(*n), a),
-        Op::BinaryOp(o) => format!("二元运算 {}", o.symbol()),
-        Op::UnaryOp(o) => format!("一元运算 {:?}", o),
-        Op::Compare(o) => format!("比较 {:?}", o),
-        Op::BuildList(n) => format!("构造列表 {}", n),
-        Op::BuildTuple(n) => format!("构造元组 {}", n),
-        Op::BuildSet(n) => format!("构造集合 {}", n),
-        Op::BuildDict(n) => format!("构造字典 {}", n),
-        Op::BuildString(n) => format!("拼接字符串 {}", n),
-        Op::FormatValue(c) => match c {
+        操作::LoadConst(i) => format!("加载常量 {}", const_of(*i)),
+        操作::LoadName(i) => format!("加载名字 {}", name_of(*i)),
+        操作::StoreName(i) => format!("存储名字 {}", name_of(*i)),
+        操作::DeleteName(i) => format!("删除名字 {}", name_of(*i)),
+        操作::LoadGlobal(i) => format!("加载全局 {}", name_of(*i)),
+        操作::StoreGlobal(i) => format!("存储全局 {}", name_of(*i)),
+        操作::DeleteGlobal(i) => format!("删除全局 {}", name_of(*i)),
+        操作::LoadFast(i) => format!("加载局部 {}", i),
+        操作::StoreFast(i) => format!("存储局部 {}", i),
+        操作::DeleteFast(i) => format!("删除局部 {}", i),
+        操作::LoadCell(i) => format!("加载单元 {}", i),
+        操作::StoreCell(i) => format!("存储单元 {}", i),
+        操作::LoadFree(i) => format!("加载自由变量 {}", i),
+        操作::StoreFree(i) => format!("存储自由变量 {}", i),
+        操作::DeleteFree(i) => format!("删除自由变量 {}", i),
+        操作::Pop => "丢弃栈顶".into(),
+        操作::Dup => "复制栈顶".into(),
+        操作::LoadAttr(i) => format!("加载属性 {}", name_of(*i)),
+        操作::StoreAttr(i) => format!("存储属性 {}", name_of(*i)),
+        操作::DeleteAttr(i) => format!("删除属性 {}", name_of(*i)),
+        操作::Call(n) => format!("调用 {}", n),
+        操作::CallKw { nargs, nkw, .. } => format!("调用 位置{}个 关键字{}个", nargs, nkw),
+        操作::CallMethod(n, a) => format!("调用方法 {} {}", name_of(*n), a),
+        操作::CallMethodKw(n, a, _) => format!("调用方法关键字 {} {}", name_of(*n), a),
+        操作::BinaryOp(o) => format!("二元运算 {}", o.symbol()),
+        操作::UnaryOp(o) => format!("一元运算 {:?}", o),
+        操作::Compare(o) => format!("比较 {:?}", o),
+        操作::BuildList(n) => format!("构造列表 {}", n),
+        操作::BuildTuple(n) => format!("构造元组 {}", n),
+        操作::BuildSet(n) => format!("构造集合 {}", n),
+        操作::BuildDict(n) => format!("构造字典 {}", n),
+        操作::BuildString(n) => format!("拼接字符串 {}", n),
+        操作::FormatValue(c) => match c {
             1 => "格式化（!s）".to_string(),
             2 => "格式化（!r）".to_string(),
             3 => "格式化（!a）".to_string(),
             _ => "格式化".to_string(),
         },
-        Op::BuildSlice => "构造切片".into(),
-        Op::GetIter => "取迭代器".into(),
-        Op::ForIter(t) => format!("迭代跳转 {}", t),
-        Op::GetAsyncIter => "取异步迭代器".into(),
-        Op::AsyncForIter(t) => format!("异步迭代跳转 {}", t),
-        Op::Jump(t) => format!("跳转 {}", t),
-        Op::PopJumpIfFalse(t) => format!("假跳转 {}", t),
-        Op::PopJumpIfTrue(t) => format!("真跳转 {}", t),
-        Op::Return => "返回".into(),
-        Op::Yield => "让出".into(),
-        Op::YieldFrom => "委托让出".into(),
-        Op::AwaitValue => "等待".into(),
-        Op::PushHandler { target, kind, .. } => format!("压入处理器 {:?} -> {}", kind, target),
-        Op::PopHandler => "弹出处理器".into(),
-        Op::PopException => "弹出异常".into(),
-        Op::FinallyEnd { pending_ret, pending_jump, next_finally, .. } => {
+        操作::BuildSlice => "构造切片".into(),
+        操作::GetIter => "取迭代器".into(),
+        操作::ForIter(t) => format!("迭代跳转 {}", t),
+        操作::GetAsyncIter => "取异步迭代器".into(),
+        操作::AsyncForIter(t) => format!("异步迭代跳转 {}", t),
+        操作::Jump(t) => format!("跳转 {}", t),
+        操作::PopJumpIfFalse(t) => format!("假跳转 {}", t),
+        操作::PopJumpIfTrue(t) => format!("真跳转 {}", t),
+        操作::Return => "返回".into(),
+        操作::Yield => "让出".into(),
+        操作::YieldFrom => "委托让出".into(),
+        操作::AwaitValue => "等待".into(),
+        操作::PushHandler { target, kind, .. } => format!("压入处理器 {:?} -> {}", kind, target),
+        操作::PopHandler => "弹出处理器".into(),
+        操作::PopException => "弹出异常".into(),
+        操作::FinallyEnd { pending_ret, pending_jump, next_finally, .. } => {
             format!(
                 "结束 finally 待返回={} 待跳转={} 外层finally={:?}",
                 pending_ret, pending_jump, next_finally
             )
         }
-        Op::Raise => "抛出".into(),
-        Op::RaiseFrom => "抛出（带原因）".into(),
-        Op::Import(i) => format!("导入 {}", name_of(*i)),
-        Op::ImportFrom { module, name, level } => {
+        操作::Raise => "抛出".into(),
+        操作::RaiseFrom => "抛出（带原因）".into(),
+        操作::Import(i) => format!("导入 {}", name_of(*i)),
+        操作::ImportFrom { module, name, level } => {
             let dots = ".".repeat(*level);
             format!("从 {}{} 导入 {}", dots, const_of(*module), const_of(*name))
         }
-        Op::Assert(i) => match i {
+        操作::Assert(i) => match i {
             Some(i) => format!("断言 {}", const_of(*i)),
             None => "断言".into(),
         },
-        Op::AssertFail => "断言失败".into(),
-        Op::CheckExcept { target, fail, .. } => {
+        操作::AssertFail => "断言失败".into(),
+        操作::CheckExcept { target, fail, .. } => {
             format!("匹配异常 -> {} 否则 -> {}", target, fail)
         }
-        Op::CatchAll { target, .. } => format!("捕获所有异常 -> {}", target),
-        Op::CheckStar { target, fail, .. } => {
+        操作::CatchAll { target, .. } => format!("捕获所有异常 -> {}", target),
+        操作::CheckStar { target, fail, .. } => {
             format!("匹配异常组 -> {} 否则 -> {}", target, fail)
         }
-        Op::StarEnd { rest } => format!("异常组收尾 {}", rest),
-        Op::SetupWith => "进入上下文".into(),
-        Op::EndWith { exit_slot } => format!("离开上下文 {}", exit_slot),
-        Op::SetupWithAsync => "进入异步上下文".into(),
-        Op::EndWithAsync { exit_slot } => format!("离开异步上下文 {}", exit_slot),
-        Op::ImportStar { module, level } => format!("导入全部 {}{}", ".".repeat(*level), const_of(*module)),
-        Op::MakeFunction { code, ndefaults, flags, .. } => {
+        操作::StarEnd { rest } => format!("异常组收尾 {}", rest),
+        操作::SetupWith => "进入上下文".into(),
+        操作::EndWith { exit_slot } => format!("离开上下文 {}", exit_slot),
+        操作::SetupWithAsync => "进入异步上下文".into(),
+        操作::EndWithAsync { exit_slot } => format!("离开异步上下文 {}", exit_slot),
+        操作::ImportStar { module, level } => format!("导入全部 {}{}", ".".repeat(*level), const_of(*module)),
+        操作::MakeFunction { code, ndefaults, flags, .. } => {
             format!("创建函数 代码={} 默认值={} 标志={}", code, ndefaults, flags)
         }
-        Op::MakeClass { code, nbases, name, kwnames } => {
+        操作::MakeClass { code, nbases, name, kwnames } => {
             format!(
                 "创建类 代码={} 基类数={} 名字={} 关键字={}",
                 code,
@@ -542,19 +542,19 @@ pub fn describe_op(op: &Op, consts: &[Value], names: &[String]) -> String {
                 kwnames.len()
             )
         }
-        Op::ListAppend(_) => "追加列表".into(),
-        Op::ListCompPush => "压入推导结果".into(),
-        Op::GetItem => "下标读取".into(),
-        Op::Len => "取长度".into(),
-        Op::SetItem => "下标赋值".into(),
-        Op::DelItem => "下标删除".into(),
-        Op::SetPendingExc => "记录待传播异常".into(),
-        Op::Reraise => "重新抛出异常".into(),
-        Op::ListExtend(s) => format!("展开追加列表 {}", s),
-        Op::SetAdd(s) => format!("加入集合 {}", s),
-        Op::DictSetItem(s) => format!("写入字典 {}", s),
-        Op::DictUpdate(s) => format!("合并字典 {}", s),
-        Op::ListToTuple => "列表转元组".into(),
+        操作::ListAppend(_) => "追加列表".into(),
+        操作::ListCompPush => "压入推导结果".into(),
+        操作::GetItem => "下标读取".into(),
+        操作::Len => "取长度".into(),
+        操作::SetItem => "下标赋值".into(),
+        操作::DelItem => "下标删除".into(),
+        操作::SetPendingExc => "记录待传播异常".into(),
+        操作::Reraise => "重新抛出异常".into(),
+        操作::ListExtend(s) => format!("展开追加列表 {}", s),
+        操作::SetAdd(s) => format!("加入集合 {}", s),
+        操作::DictSetItem(s) => format!("写入字典 {}", s),
+        操作::DictUpdate(s) => format!("合并字典 {}", s),
+        操作::ListToTuple => "列表转元组".into(),
         other => format!("{:?}", other),
     }
 }

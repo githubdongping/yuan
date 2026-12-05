@@ -1,6 +1,6 @@
 // 本文件由 工具/生成缓存.py 生成，请勿手改。
 use crate::语法树::{BinOp, CmpOp, UnOp};
-use crate::字节码::{HandlerKind, Op};
+use crate::字节码::{HandlerKind, 操作};
 
 fn binop_id(x: &BinOp) -> u8 {
     match x {
@@ -108,193 +108,193 @@ fn handlerkind_from(id: u8) -> Option<HandlerKind> {
     })
 }
 
-impl Op {
+impl 操作 {
     pub fn 编码(&self, w: &mut 写器) {
         match self {
-            Op::LoadConst(v0) => {
+            操作::LoadConst(v0) => {
                 w.u16(0);
                 w.var(*v0 as u64);
             }
-            Op::LoadName(v0) => {
+            操作::LoadName(v0) => {
                 w.u16(1);
                 w.var(*v0 as u64);
             }
-            Op::StoreName(v0) => {
+            操作::StoreName(v0) => {
                 w.u16(2);
                 w.var(*v0 as u64);
             }
-            Op::DeleteName(v0) => {
+            操作::DeleteName(v0) => {
                 w.u16(3);
                 w.var(*v0 as u64);
             }
-            Op::LoadGlobal(v0) => {
+            操作::LoadGlobal(v0) => {
                 w.u16(4);
                 w.var(*v0 as u64);
             }
-            Op::StoreGlobal(v0) => {
+            操作::StoreGlobal(v0) => {
                 w.u16(5);
                 w.var(*v0 as u64);
             }
-            Op::DeleteGlobal(v0) => {
+            操作::DeleteGlobal(v0) => {
                 w.u16(6);
                 w.var(*v0 as u64);
             }
-            Op::LoadFast(v0) => {
+            操作::LoadFast(v0) => {
                 w.u16(7);
                 w.var(*v0 as u64);
             }
-            Op::StoreFast(v0) => {
+            操作::StoreFast(v0) => {
                 w.u16(8);
                 w.var(*v0 as u64);
             }
-            Op::DeleteFast(v0) => {
+            操作::DeleteFast(v0) => {
                 w.u16(9);
                 w.var(*v0 as u64);
             }
-            Op::LoadCell(v0) => {
+            操作::LoadCell(v0) => {
                 w.u16(10);
                 w.var(*v0 as u64);
             }
-            Op::StoreCell(v0) => {
+            操作::StoreCell(v0) => {
                 w.u16(11);
                 w.var(*v0 as u64);
             }
-            Op::LoadFree(v0) => {
+            操作::LoadFree(v0) => {
                 w.u16(12);
                 w.var(*v0 as u64);
             }
-            Op::StoreFree(v0) => {
+            操作::StoreFree(v0) => {
                 w.u16(13);
                 w.var(*v0 as u64);
             }
-            Op::DeleteFree(v0) => {
+            操作::DeleteFree(v0) => {
                 w.u16(14);
                 w.var(*v0 as u64);
             }
-            Op::Pop => {
+            操作::Pop => {
                 w.u16(15);
             }
-            Op::Dup => {
+            操作::Dup => {
                 w.u16(16);
             }
-            Op::LoadAttr(v0) => {
+            操作::LoadAttr(v0) => {
                 w.u16(17);
                 w.var(*v0 as u64);
             }
-            Op::StoreAttr(v0) => {
+            操作::StoreAttr(v0) => {
                 w.u16(18);
                 w.var(*v0 as u64);
             }
-            Op::DeleteAttr(v0) => {
+            操作::DeleteAttr(v0) => {
                 w.u16(19);
                 w.var(*v0 as u64);
             }
-            Op::Call(v0) => {
+            操作::Call(v0) => {
                 w.u16(20);
                 w.var(*v0 as u64);
             }
-            Op::CallMethod(v0, v1) => {
+            操作::CallMethod(v0, v1) => {
                 w.u16(21);
                 w.var(*v0 as u64);
                 w.var(*v1 as u64);
             }
-            Op::CallMethodKw(v0, v1, v2) => {
+            操作::CallMethodKw(v0, v1, v2) => {
                 w.u16(22);
                 w.var(*v0 as u64);
                 w.var(*v1 as u64);
                 w.var(*v2 as u64);
             }
-            Op::BinaryOp(v0) => {
+            操作::BinaryOp(v0) => {
                 w.u16(23);
                 w.u8(binop_id(v0));
             }
-            Op::UnaryOp(v0) => {
+            操作::UnaryOp(v0) => {
                 w.u16(24);
                 w.u8(unop_id(v0));
             }
-            Op::Compare(v0) => {
+            操作::Compare(v0) => {
                 w.u16(25);
                 w.u8(cmpop_id(v0));
             }
-            Op::BuildList(v0) => {
+            操作::BuildList(v0) => {
                 w.u16(26);
                 w.var(*v0 as u64);
             }
-            Op::BuildTuple(v0) => {
+            操作::BuildTuple(v0) => {
                 w.u16(27);
                 w.var(*v0 as u64);
             }
-            Op::BuildSet(v0) => {
+            操作::BuildSet(v0) => {
                 w.u16(28);
                 w.var(*v0 as u64);
             }
-            Op::BuildDict(v0) => {
+            操作::BuildDict(v0) => {
                 w.u16(29);
                 w.var(*v0 as u64);
             }
-            Op::BuildString(v0) => {
+            操作::BuildString(v0) => {
                 w.u16(30);
                 w.var(*v0 as u64);
             }
-            Op::FormatValue(v0) => {
+            操作::FormatValue(v0) => {
                 w.u16(31);
                 w.u8(*v0);
             }
-            Op::BuildSlice => {
+            操作::BuildSlice => {
                 w.u16(32);
             }
-            Op::GetIter => {
+            操作::GetIter => {
                 w.u16(33);
             }
-            Op::ForIter(v0) => {
+            操作::ForIter(v0) => {
                 w.u16(34);
                 w.var(*v0 as u64);
             }
-            Op::GetAsyncIter => {
+            操作::GetAsyncIter => {
                 w.u16(35);
             }
-            Op::AsyncForIter(v0) => {
+            操作::AsyncForIter(v0) => {
                 w.u16(36);
                 w.var(*v0 as u64);
             }
-            Op::Jump(v0) => {
+            操作::Jump(v0) => {
                 w.u16(37);
                 w.var(*v0 as u64);
             }
-            Op::PopJumpIfFalse(v0) => {
+            操作::PopJumpIfFalse(v0) => {
                 w.u16(38);
                 w.var(*v0 as u64);
             }
-            Op::PopJumpIfTrue(v0) => {
+            操作::PopJumpIfTrue(v0) => {
                 w.u16(39);
                 w.var(*v0 as u64);
             }
-            Op::Return => {
+            操作::Return => {
                 w.u16(40);
             }
-            Op::AwaitValue => {
+            操作::AwaitValue => {
                 w.u16(41);
             }
-            Op::Yield => {
+            操作::Yield => {
                 w.u16(42);
             }
-            Op::YieldFrom => {
+            操作::YieldFrom => {
                 w.u16(43);
             }
-            Op::PushHandler { target, kind, slot } => {
+            操作::PushHandler { target, kind, slot } => {
                 w.u16(44);
                 w.var(*target as u64);
                 w.u8(handlerkind_id(kind));
                 w.u8(if slot.is_some() { 1 } else { 0 });
                 if let Some(x) = slot { w.var(*x as u64); }
             }
-            Op::PopHandler => {
+            操作::PopHandler => {
                 w.u16(45);
             }
-            Op::PopException => {
+            操作::PopException => {
                 w.u16(46);
             }
-            Op::FinallyEnd { pending_ret, pending_has_ret, pending_jump, next_finally } => {
+            操作::FinallyEnd { pending_ret, pending_has_ret, pending_jump, next_finally } => {
                 w.u16(47);
                 w.var(*pending_ret as u64);
                 w.var(*pending_has_ret as u64);
@@ -302,74 +302,74 @@ impl Op {
                 w.u8(if next_finally.is_some() { 1 } else { 0 });
                 if let Some(x) = next_finally { w.var(*x as u64); }
             }
-            Op::Raise => {
+            操作::Raise => {
                 w.u16(48);
             }
-            Op::RaiseFrom => {
+            操作::RaiseFrom => {
                 w.u16(49);
             }
-            Op::Import(v0) => {
+            操作::Import(v0) => {
                 w.u16(50);
                 w.var(*v0 as u64);
             }
-            Op::ImportFrom { module, name, level } => {
+            操作::ImportFrom { module, name, level } => {
                 w.u16(51);
                 w.var(*module as u64);
                 w.var(*name as u64);
                 w.var(*level as u64);
             }
-            Op::Assert(v0) => {
+            操作::Assert(v0) => {
                 w.u16(52);
                 w.u8(if v0.is_some() { 1 } else { 0 });
                 if let Some(x) = v0 { w.var(*x as u64); }
             }
-            Op::AssertFail => {
+            操作::AssertFail => {
                 w.u16(53);
             }
-            Op::CheckExcept { target, bind, fail } => {
+            操作::CheckExcept { target, bind, fail } => {
                 w.u16(54);
                 w.var(*target as u64);
                 w.u8(if bind.is_some() { 1 } else { 0 });
                 if let Some(x) = bind { w.var(*x as u64); }
                 w.var(*fail as u64);
             }
-            Op::CatchAll { target, bind } => {
+            操作::CatchAll { target, bind } => {
                 w.u16(55);
                 w.var(*target as u64);
                 w.u8(if bind.is_some() { 1 } else { 0 });
                 if let Some(x) = bind { w.var(*x as u64); }
             }
-            Op::CheckStar { target, fail, bind, rest } => {
+            操作::CheckStar { target, fail, bind, rest } => {
                 w.u16(56);
                 w.var(*target as u64);
                 w.var(*fail as u64);
                 w.var(*bind as u64);
                 w.var(*rest as u64);
             }
-            Op::StarEnd { rest } => {
+            操作::StarEnd { rest } => {
                 w.u16(57);
                 w.var(*rest as u64);
             }
-            Op::SetupWith => {
+            操作::SetupWith => {
                 w.u16(58);
             }
-            Op::SetupWithAsync => {
+            操作::SetupWithAsync => {
                 w.u16(59);
             }
-            Op::EndWith { exit_slot } => {
+            操作::EndWith { exit_slot } => {
                 w.u16(60);
                 w.var(*exit_slot as u64);
             }
-            Op::EndWithAsync { exit_slot } => {
+            操作::EndWithAsync { exit_slot } => {
                 w.u16(61);
                 w.var(*exit_slot as u64);
             }
-            Op::ImportStar { module, level } => {
+            操作::ImportStar { module, level } => {
                 w.u16(62);
                 w.var(*module as u64);
                 w.var(*level as u64);
             }
-            Op::MakeFunction { code, ndefaults, nkwdefaults, flags, closure } => {
+            操作::MakeFunction { code, ndefaults, nkwdefaults, flags, closure } => {
                 w.u16(63);
                 w.var(*code as u64);
                 w.var(*ndefaults as u64);
@@ -378,47 +378,47 @@ impl Op {
                 w.var(closure.len() as u64);
                 for x in closure { w.var(*x as u64); }
             }
-            Op::CallKw { nargs, nkw, kwnames } => {
+            操作::CallKw { nargs, nkw, kwnames } => {
                 w.u16(64);
                 w.var(*nargs as u64);
                 w.var(*nkw as u64);
                 w.var(*kwnames as u64);
             }
-            Op::CallArgs => {
+            操作::CallArgs => {
                 w.u16(65);
             }
-            Op::IterToTuple => {
+            操作::IterToTuple => {
                 w.u16(66);
             }
-            Op::TupleToList => {
+            操作::TupleToList => {
                 w.u16(67);
             }
-            Op::TupleToSet => {
+            操作::TupleToSet => {
                 w.u16(68);
             }
-            Op::ToDict => {
+            操作::ToDict => {
                 w.u16(69);
             }
-            Op::DictMerge => {
+            操作::DictMerge => {
                 w.u16(70);
             }
-            Op::ConcatTuples { count } => {
+            操作::ConcatTuples { count } => {
                 w.u16(71);
                 w.var(*count as u64);
             }
-            Op::Swap => {
+            操作::Swap => {
                 w.u16(72);
             }
-            Op::Rotate3 => {
+            操作::Rotate3 => {
                 w.u16(73);
             }
-            Op::Unpack { count, star } => {
+            操作::Unpack { count, star } => {
                 w.u16(74);
                 w.var(*count as u64);
                 w.u8(if star.is_some() { 1 } else { 0 });
                 if let Some(x) = star { w.var(*x as u64); }
             }
-            Op::MakeClass { code, nbases, name, kwnames } => {
+            操作::MakeClass { code, nbases, name, kwnames } => {
                 w.u16(75);
                 w.var(*code as u64);
                 w.var(*nbases as u64);
@@ -426,146 +426,146 @@ impl Op {
                 w.var(kwnames.len() as u64);
                 for x in kwnames { w.var(*x as u64); }
             }
-            Op::ListCompPush => {
+            操作::ListCompPush => {
                 w.u16(76);
             }
-            Op::GetItem => {
+            操作::GetItem => {
                 w.u16(77);
             }
-            Op::Len => {
+            操作::Len => {
                 w.u16(78);
             }
-            Op::SetItem => {
+            操作::SetItem => {
                 w.u16(79);
             }
-            Op::DelItem => {
+            操作::DelItem => {
                 w.u16(80);
             }
-            Op::SetPendingExc => {
+            操作::SetPendingExc => {
                 w.u16(81);
             }
-            Op::Reraise => {
+            操作::Reraise => {
                 w.u16(82);
             }
-            Op::ListAppend(v0) => {
+            操作::ListAppend(v0) => {
                 w.u16(83);
                 w.var(*v0 as u64);
             }
-            Op::ListExtend(v0) => {
+            操作::ListExtend(v0) => {
                 w.u16(84);
                 w.var(*v0 as u64);
             }
-            Op::SetAdd(v0) => {
+            操作::SetAdd(v0) => {
                 w.u16(85);
                 w.var(*v0 as u64);
             }
-            Op::DictSetItem(v0) => {
+            操作::DictSetItem(v0) => {
                 w.u16(86);
                 w.var(*v0 as u64);
             }
-            Op::DictUpdate(v0) => {
+            操作::DictUpdate(v0) => {
                 w.u16(87);
                 w.var(*v0 as u64);
             }
-            Op::ListToTuple => {
+            操作::ListToTuple => {
                 w.u16(88);
             }
         }
     }
 }
 
-pub fn op_解码(r: &mut 读器<'_>) -> Result<Op, String> {
+pub fn op_解码(r: &mut 读器<'_>) -> Result<操作, String> {
     let tag = r.u16()?;
     Ok(match tag {
-        0 => Op::LoadConst(r.var()? as usize),
-        1 => Op::LoadName(r.var()? as usize),
-        2 => Op::StoreName(r.var()? as usize),
-        3 => Op::DeleteName(r.var()? as usize),
-        4 => Op::LoadGlobal(r.var()? as usize),
-        5 => Op::StoreGlobal(r.var()? as usize),
-        6 => Op::DeleteGlobal(r.var()? as usize),
-        7 => Op::LoadFast(r.var()? as usize),
-        8 => Op::StoreFast(r.var()? as usize),
-        9 => Op::DeleteFast(r.var()? as usize),
-        10 => Op::LoadCell(r.var()? as usize),
-        11 => Op::StoreCell(r.var()? as usize),
-        12 => Op::LoadFree(r.var()? as usize),
-        13 => Op::StoreFree(r.var()? as usize),
-        14 => Op::DeleteFree(r.var()? as usize),
-        15 => Op::Pop,
-        16 => Op::Dup,
-        17 => Op::LoadAttr(r.var()? as usize),
-        18 => Op::StoreAttr(r.var()? as usize),
-        19 => Op::DeleteAttr(r.var()? as usize),
-        20 => Op::Call(r.var()? as usize),
-        21 => Op::CallMethod(r.var()? as usize, r.var()? as usize),
-        22 => Op::CallMethodKw(r.var()? as usize, r.var()? as usize, r.var()? as usize),
-        23 => Op::BinaryOp(binop_from(r.u8()?).ok_or_else(|| format!("未知 BinOp 编号"))?),
-        24 => Op::UnaryOp(unop_from(r.u8()?).ok_or_else(|| format!("未知 UnOp 编号"))?),
-        25 => Op::Compare(cmpop_from(r.u8()?).ok_or_else(|| format!("未知 CmpOp 编号"))?),
-        26 => Op::BuildList(r.var()? as usize),
-        27 => Op::BuildTuple(r.var()? as usize),
-        28 => Op::BuildSet(r.var()? as usize),
-        29 => Op::BuildDict(r.var()? as usize),
-        30 => Op::BuildString(r.var()? as usize),
-        31 => Op::FormatValue(r.u8()?),
-        32 => Op::BuildSlice,
-        33 => Op::GetIter,
-        34 => Op::ForIter(r.var()? as usize),
-        35 => Op::GetAsyncIter,
-        36 => Op::AsyncForIter(r.var()? as usize),
-        37 => Op::Jump(r.var()? as usize),
-        38 => Op::PopJumpIfFalse(r.var()? as usize),
-        39 => Op::PopJumpIfTrue(r.var()? as usize),
-        40 => Op::Return,
-        41 => Op::AwaitValue,
-        42 => Op::Yield,
-        43 => Op::YieldFrom,
-        44 => Op::PushHandler { target: r.var()? as usize, kind: handlerkind_from(r.u8()?).ok_or_else(|| format!("未知 HandlerKind 编号"))?, slot: (if r.u8()? == 0 { None } else { Some(r.var()? as usize) }) },
-        45 => Op::PopHandler,
-        46 => Op::PopException,
-        47 => Op::FinallyEnd { pending_ret: r.var()? as usize, pending_has_ret: r.var()? as usize, pending_jump: r.var()? as usize, next_finally: (if r.u8()? == 0 { None } else { Some(r.var()? as usize) }) },
-        48 => Op::Raise,
-        49 => Op::RaiseFrom,
-        50 => Op::Import(r.var()? as usize),
-        51 => Op::ImportFrom { module: r.var()? as usize, name: r.var()? as usize, level: r.var()? as usize },
-        52 => Op::Assert((if r.u8()? == 0 { None } else { Some(r.var()? as usize) })),
-        53 => Op::AssertFail,
-        54 => Op::CheckExcept { target: r.var()? as usize, bind: (if r.u8()? == 0 { None } else { Some(r.var()? as usize) }), fail: r.var()? as usize },
-        55 => Op::CatchAll { target: r.var()? as usize, bind: (if r.u8()? == 0 { None } else { Some(r.var()? as usize) }) },
-        56 => Op::CheckStar { target: r.var()? as usize, fail: r.var()? as usize, bind: r.var()? as usize, rest: r.var()? as usize },
-        57 => Op::StarEnd { rest: r.var()? as usize },
-        58 => Op::SetupWith,
-        59 => Op::SetupWithAsync,
-        60 => Op::EndWith { exit_slot: r.var()? as usize },
-        61 => Op::EndWithAsync { exit_slot: r.var()? as usize },
-        62 => Op::ImportStar { module: r.var()? as usize, level: r.var()? as usize },
-        63 => Op::MakeFunction { code: r.var()? as usize, ndefaults: r.var()? as usize, nkwdefaults: r.var()? as usize, flags: r.var()? as u32, closure: { let n = r.var()?; let mut v = Vec::new(); for _ in 0..n { v.push(r.var()? as usize); } v } },
-        64 => Op::CallKw { nargs: r.var()? as usize, nkw: r.var()? as usize, kwnames: r.var()? as usize },
-        65 => Op::CallArgs,
-        66 => Op::IterToTuple,
-        67 => Op::TupleToList,
-        68 => Op::TupleToSet,
-        69 => Op::ToDict,
-        70 => Op::DictMerge,
-        71 => Op::ConcatTuples { count: r.var()? as usize },
-        72 => Op::Swap,
-        73 => Op::Rotate3,
-        74 => Op::Unpack { count: r.var()? as usize, star: (if r.u8()? == 0 { None } else { Some(r.var()? as usize) }) },
-        75 => Op::MakeClass { code: r.var()? as usize, nbases: r.var()? as usize, name: r.var()? as usize, kwnames: { let n = r.var()?; let mut v = Vec::new(); for _ in 0..n { v.push(r.var()? as usize); } v } },
-        76 => Op::ListCompPush,
-        77 => Op::GetItem,
-        78 => Op::Len,
-        79 => Op::SetItem,
-        80 => Op::DelItem,
-        81 => Op::SetPendingExc,
-        82 => Op::Reraise,
-        83 => Op::ListAppend(r.var()? as usize),
-        84 => Op::ListExtend(r.var()? as usize),
-        85 => Op::SetAdd(r.var()? as usize),
-        86 => Op::DictSetItem(r.var()? as usize),
-        87 => Op::DictUpdate(r.var()? as usize),
-        88 => Op::ListToTuple,
+        0 => 操作::LoadConst(r.var()? as usize),
+        1 => 操作::LoadName(r.var()? as usize),
+        2 => 操作::StoreName(r.var()? as usize),
+        3 => 操作::DeleteName(r.var()? as usize),
+        4 => 操作::LoadGlobal(r.var()? as usize),
+        5 => 操作::StoreGlobal(r.var()? as usize),
+        6 => 操作::DeleteGlobal(r.var()? as usize),
+        7 => 操作::LoadFast(r.var()? as usize),
+        8 => 操作::StoreFast(r.var()? as usize),
+        9 => 操作::DeleteFast(r.var()? as usize),
+        10 => 操作::LoadCell(r.var()? as usize),
+        11 => 操作::StoreCell(r.var()? as usize),
+        12 => 操作::LoadFree(r.var()? as usize),
+        13 => 操作::StoreFree(r.var()? as usize),
+        14 => 操作::DeleteFree(r.var()? as usize),
+        15 => 操作::Pop,
+        16 => 操作::Dup,
+        17 => 操作::LoadAttr(r.var()? as usize),
+        18 => 操作::StoreAttr(r.var()? as usize),
+        19 => 操作::DeleteAttr(r.var()? as usize),
+        20 => 操作::Call(r.var()? as usize),
+        21 => 操作::CallMethod(r.var()? as usize, r.var()? as usize),
+        22 => 操作::CallMethodKw(r.var()? as usize, r.var()? as usize, r.var()? as usize),
+        23 => 操作::BinaryOp(binop_from(r.u8()?).ok_or_else(|| format!("未知 BinOp 编号"))?),
+        24 => 操作::UnaryOp(unop_from(r.u8()?).ok_or_else(|| format!("未知 UnOp 编号"))?),
+        25 => 操作::Compare(cmpop_from(r.u8()?).ok_or_else(|| format!("未知 CmpOp 编号"))?),
+        26 => 操作::BuildList(r.var()? as usize),
+        27 => 操作::BuildTuple(r.var()? as usize),
+        28 => 操作::BuildSet(r.var()? as usize),
+        29 => 操作::BuildDict(r.var()? as usize),
+        30 => 操作::BuildString(r.var()? as usize),
+        31 => 操作::FormatValue(r.u8()?),
+        32 => 操作::BuildSlice,
+        33 => 操作::GetIter,
+        34 => 操作::ForIter(r.var()? as usize),
+        35 => 操作::GetAsyncIter,
+        36 => 操作::AsyncForIter(r.var()? as usize),
+        37 => 操作::Jump(r.var()? as usize),
+        38 => 操作::PopJumpIfFalse(r.var()? as usize),
+        39 => 操作::PopJumpIfTrue(r.var()? as usize),
+        40 => 操作::Return,
+        41 => 操作::AwaitValue,
+        42 => 操作::Yield,
+        43 => 操作::YieldFrom,
+        44 => 操作::PushHandler { target: r.var()? as usize, kind: handlerkind_from(r.u8()?).ok_or_else(|| format!("未知 HandlerKind 编号"))?, slot: (if r.u8()? == 0 { None } else { Some(r.var()? as usize) }) },
+        45 => 操作::PopHandler,
+        46 => 操作::PopException,
+        47 => 操作::FinallyEnd { pending_ret: r.var()? as usize, pending_has_ret: r.var()? as usize, pending_jump: r.var()? as usize, next_finally: (if r.u8()? == 0 { None } else { Some(r.var()? as usize) }) },
+        48 => 操作::Raise,
+        49 => 操作::RaiseFrom,
+        50 => 操作::Import(r.var()? as usize),
+        51 => 操作::ImportFrom { module: r.var()? as usize, name: r.var()? as usize, level: r.var()? as usize },
+        52 => 操作::Assert((if r.u8()? == 0 { None } else { Some(r.var()? as usize) })),
+        53 => 操作::AssertFail,
+        54 => 操作::CheckExcept { target: r.var()? as usize, bind: (if r.u8()? == 0 { None } else { Some(r.var()? as usize) }), fail: r.var()? as usize },
+        55 => 操作::CatchAll { target: r.var()? as usize, bind: (if r.u8()? == 0 { None } else { Some(r.var()? as usize) }) },
+        56 => 操作::CheckStar { target: r.var()? as usize, fail: r.var()? as usize, bind: r.var()? as usize, rest: r.var()? as usize },
+        57 => 操作::StarEnd { rest: r.var()? as usize },
+        58 => 操作::SetupWith,
+        59 => 操作::SetupWithAsync,
+        60 => 操作::EndWith { exit_slot: r.var()? as usize },
+        61 => 操作::EndWithAsync { exit_slot: r.var()? as usize },
+        62 => 操作::ImportStar { module: r.var()? as usize, level: r.var()? as usize },
+        63 => 操作::MakeFunction { code: r.var()? as usize, ndefaults: r.var()? as usize, nkwdefaults: r.var()? as usize, flags: r.var()? as u32, closure: { let n = r.var()?; let mut v = Vec::new(); for _ in 0..n { v.push(r.var()? as usize); } v } },
+        64 => 操作::CallKw { nargs: r.var()? as usize, nkw: r.var()? as usize, kwnames: r.var()? as usize },
+        65 => 操作::CallArgs,
+        66 => 操作::IterToTuple,
+        67 => 操作::TupleToList,
+        68 => 操作::TupleToSet,
+        69 => 操作::ToDict,
+        70 => 操作::DictMerge,
+        71 => 操作::ConcatTuples { count: r.var()? as usize },
+        72 => 操作::Swap,
+        73 => 操作::Rotate3,
+        74 => 操作::Unpack { count: r.var()? as usize, star: (if r.u8()? == 0 { None } else { Some(r.var()? as usize) }) },
+        75 => 操作::MakeClass { code: r.var()? as usize, nbases: r.var()? as usize, name: r.var()? as usize, kwnames: { let n = r.var()?; let mut v = Vec::new(); for _ in 0..n { v.push(r.var()? as usize); } v } },
+        76 => 操作::ListCompPush,
+        77 => 操作::GetItem,
+        78 => 操作::Len,
+        79 => 操作::SetItem,
+        80 => 操作::DelItem,
+        81 => 操作::SetPendingExc,
+        82 => 操作::Reraise,
+        83 => 操作::ListAppend(r.var()? as usize),
+        84 => 操作::ListExtend(r.var()? as usize),
+        85 => 操作::SetAdd(r.var()? as usize),
+        86 => 操作::DictSetItem(r.var()? as usize),
+        87 => 操作::DictUpdate(r.var()? as usize),
+        88 => 操作::ListToTuple,
         _ => return Err(format!("未知操作码：{}", tag)),
     })
 }

@@ -196,7 +196,7 @@ impl Parser {
 
     /// 当前记号是否是指定运算符。
     fn at_op(&self, op: &str) -> bool {
-        matches!(&self.peek().kind, TokKind::Op(o) if o == op)
+        matches!(&self.peek().kind, TokKind::操作(o) if o == op)
     }
 
     /// 当前记号是否是指定关键字。
@@ -310,7 +310,7 @@ impl Parser {
         match &self.peek().kind {
             TokKind::Name(n) => n.clone(),
             TokKind::Keyword(k) => k.chinese().to_string(),
-            TokKind::Op(o) => o.clone(),
+            TokKind::操作(o) => o.clone(),
             TokKind::Int(v) => v.to_string(),
             TokKind::Float(v) => v.to_string(),
             TokKind::Str(_) => "字符串".to_string(),
@@ -373,7 +373,7 @@ impl Parser {
     /// 当前记号是否开启一条复合语句。
     fn is_compound_start(&self) -> bool {
         match &self.peek().kind {
-            TokKind::Op(o) => o == "@",
+            TokKind::操作(o) => o == "@",
             TokKind::Keyword(k) => matches!(
                 k,
                 Kw::If | Kw::While | Kw::For | Kw::Def | Kw::Class | Kw::Try | Kw::With | Kw::Match | Kw::Async
@@ -591,7 +591,7 @@ impl Parser {
     /// 当前记号是否是增强赋值运算符，返回对应二元运算符。
     fn aug_op(&self) -> Option<语法树::BinOp> {
         let op = match &self.peek().kind {
-            TokKind::Op(o) => o.as_str(),
+            TokKind::操作(o) => o.as_str(),
             _ => return None,
         };
         Some(match op {
@@ -869,7 +869,7 @@ impl Parser {
                 }
                 // 形如 `元类=类型` 的关键字实参
                 if let TokKind::Name(n) = self.peek().kind.clone() {
-                    if matches!(&self.peek_at(1).kind, TokKind::Op(o) if o == "=") {
+                    if matches!(&self.peek_at(1).kind, TokKind::操作(o) if o == "=") {
                         self.bump();
                         self.bump();
                         let value = self.parse_expr()?;
@@ -1514,7 +1514,7 @@ impl Parser {
             }
             // 关键字实参 `名字=值`
             if let TokKind::Name(n) = self.peek().kind.clone() {
-                if matches!(&self.peek_at(1).kind, TokKind::Op(o) if o == "=") {
+                if matches!(&self.peek_at(1).kind, TokKind::操作(o) if o == "=") {
                     self.bump();
                     self.bump();
                     let value = self.parse_expr()?;
@@ -1654,7 +1654,7 @@ impl Parser {
                     other.chinese()
                 ))),
             },
-            TokKind::Op(o) => match o.as_str() {
+            TokKind::操作(o) => match o.as_str() {
                 "(" => self.parse_paren(),
                 "[" => self.parse_list_display(),
                 "{" => self.parse_brace_display(),
@@ -2076,7 +2076,7 @@ impl Parser {
     fn at_list_end(&self) -> bool {
         match &self.peek().kind {
             TokKind::Newline | TokKind::EndMarker | TokKind::Indent | TokKind::Dedent => true,
-            TokKind::Op(o) => matches!(o.as_str(), ")" | "]" | "}" | "=" | ":" | ";"),
+            TokKind::操作(o) => matches!(o.as_str(), ")" | "]" | "}" | "=" | ":" | ";"),
             _ => false,
         }
     }
@@ -2090,7 +2090,7 @@ impl Parser {
                 k,
                 Kw::True | Kw::False | Kw::None | Kw::Lambda | Kw::Await | Kw::Yield | Kw::Not
             ),
-            TokKind::Op(o) => matches!(o.as_str(), "(" | "[" | "{" | "-" | "+" | "~" | "*"),
+            TokKind::操作(o) => matches!(o.as_str(), "(" | "[" | "{" | "-" | "+" | "~" | "*"),
             _ => false,
         }
     }
@@ -2173,14 +2173,14 @@ impl Parser {
                 return Ok(语法树::Pattern::Wildcard);
             }
             // 类模式 `名字(...)`
-            if matches!(&self.peek_at(1).kind, TokKind::Op(o) if o == "(") {
+            if matches!(&self.peek_at(1).kind, TokKind::操作(o) if o == "(") {
                 let cls = self.parse_dotted_name()?;
                 self.expect_op("(")?;
                 let mut args = Vec::new();
                 let mut kwd_attrs = Vec::new();
                 while !self.at_op(")") {
                     if let TokKind::Name(n) = self.peek().kind.clone() {
-                        if matches!(&self.peek_at(1).kind, TokKind::Op(o) if o == "=") {
+                        if matches!(&self.peek_at(1).kind, TokKind::操作(o) if o == "=") {
                             self.bump();
                             self.bump();
                             let pat = self.parse_pattern()?;
@@ -2204,7 +2204,7 @@ impl Parser {
                 });
             }
             // 值模式 `名字.属性`
-            if matches!(&self.peek_at(1).kind, TokKind::Op(o) if o == ".") {
+            if matches!(&self.peek_at(1).kind, TokKind::操作(o) if o == ".") {
                 let expr = self.parse_dotted_name()?;
                 return Ok(语法树::Pattern::Value(expr));
             }
@@ -2289,7 +2289,7 @@ fn render_tokens(tokens: &[Token]) -> String {
                 out.push('"');
             }
             TokKind::FStr(_) => out.push_str("..."),
-            TokKind::Op(o) => out.push_str(o),
+            TokKind::操作(o) => out.push_str(o),
             TokKind::Newline => out.push(' '),
             TokKind::Indent | TokKind::Dedent | TokKind::EndMarker => {}
         }
