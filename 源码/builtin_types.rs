@@ -408,6 +408,7 @@ impl BuiltinTypes {
             ("转字节串", "tobytes", memoryview_tobytes),
             ("转列表", "tolist", memoryview_tolist),
             ("十六进制", "hex", memoryview_hex),
+            ("转换", "cast", memoryview_cast),
         ]);
         let memoryview_type = make("内存视图", Some(object_type.clone()), d, TypeKind::Object)?;
 
@@ -2917,6 +2918,115 @@ fn memoryview_tolist(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value,
         .map(|x| Value::Int(*x as i64))
         .collect();
     Ok(Value::List(Rc::new(std::cell::RefCell::new(items))))
+}
+
+/// `内存视图.转换(格式)`：按字节序把可见字节解码成数值列表。
+///
+/// 与 CPython 的差异：CPython 返回新的 memoryview（带 format/shape），
+/// 这里返回**数值列表**（`Value::List`），因为本解释器的内存视图只有字节形态。
+fn memoryview_cast(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+    let (b, off, len) = mv_bytes(&args[0])?;
+    let fmt = match args.get(1) {
+        Some(Value::Str(s)) => s.to_string(),
+        _ => return Err(RuntimeError::new("TypeError", "“转换”需要格式字符串")),
+    };
+    let data = b.borrow()[off..off + len].to_vec();
+
+    let mut chars: Vec<char> = fmt.chars().collect();
+    let mut little = cfg!(target_endian = "little");
+    if let Some(c) = chars.first() {
+        match c {
+            '<' => {
+                little = true;
+                chars.remove(0);
+            }
+            '>' | '!' => {
+                little = false;
+                chars.remove(0);
+            }
+            '=' | '@' => {
+                little = cfg!(target_endian = "little");
+                chars.remove(0);
+            }
+            _ => {}
+        }
+    }
+    if chars.len() != 1 {
+        return Err(RuntimeError::new(
+            "ValueError",
+            "“转换”暂只支持单一的格式字符（B/b/H/h/I/i/L/l/Q/q/f/d）",
+        ));
+    }
+    let c = chars[0];
+    let size = match c {
+        'b' | 'B' | 'c' => 1,
+        'h' | 'H' => 2,
+        'i' | 'I' | 'l' | 'L' | 'f' => 4,
+        'q' | 'Q' | 'd' => 8,
+        _ => {
+            return Err(RuntimeError::new(
+                "ValueError",
+                format!("内存视图不支持格式字符 “{}”", c),
+            ))
+        }
+    };
+    if data.len() % size != 0 {
+        return Err(RuntimeError::new(
+            "ValueError",
+            "“转换”的字节长度不是元素大小的整数倍",
+        ));
+    }
+
+    let mut out: Vec<Value> = Vec::new();
+    for chunk in data.chunks(size) {
+        let v = match (c, size) {
+            ('b', _) => Value::Int(chunk[0] as i8 as i64),
+            ('B' | 'c', _) => Value::Int(chunk[0] as i64),
+            ('h', 2) => Value::Int(if little {
+                i16::from_le_bytes([chunk[0], chunk[1]]) as i64
+            } else {
+                i16::from_be_bytes([chunk[0], chunk[1]]) as i64
+            }),
+            ('H', 2) => Value::Int(if little {
+                u16::from_le_bytes([chunk[0], chunk[1]]) as i64
+            } else {
+                u16::from_be_bytes([chunk[0], chunk[1]]) as i64
+            }),
+            ('i' | 'l', 4) => Value::Int(if little {
+                i32::from_le_bytes([chunk[0], chunk[1], chunk[2], chunk[3]]) as i64
+            } else {
+                i32::from_be_bytes([chunk[0], chunk[1], chunk[2], chunk[3]]) as i64
+            }),
+            ('I' | 'L', 4) => Value::Int(if little {
+                u32::from_le_bytes([chunk[0], chunk[1], chunk[2], chunk[3]]) as i64
+            } else {
+                u32::from_be_bytes([chunk[0], chunk[1], chunk[2], chunk[3]]) as i64
+            }),
+            ('q', 8) => Value::Int(if little {
+                i64::from_le_bytes(chunk.try_into().unwrap())
+            } else {
+                i64::from_be_bytes(chunk.try_into().unwrap())
+            }),
+            ('Q', 8) => Value::Float(if little {
+                u64::from_le_bytes(chunk.try_into().unwrap()) as f64
+            } else {
+                u64::from_be_bytes(chunk.try_into().unwrap()) as f64
+            }),
+            ('f', 4) => Value::Float(if little {
+                f32::from_le_bytes(chunk.try_into().unwrap()) as f64
+            } else {
+                f32::from_be_bytes(chunk.try_into().unwrap()) as f64
+            }),
+            ('d', 8) => Value::Float(if little {
+                f64::from_le_bytes(chunk.try_into().unwrap())
+            } else {
+                f64::from_be_bytes(chunk.try_into().unwrap())
+            }),
+            _ => unreachable!(),
+        };
+        out.push(v);
+    }
+    Ok(Value::List(Rc::new(std::cell::RefCell::new(out))))
 }
 
 fn memoryview_hex(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
