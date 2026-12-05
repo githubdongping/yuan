@@ -62,6 +62,8 @@ pub enum Value {
     Tuple(Rc<Vec<Value>>),
     /// 字典（可变，保持插入顺序）。
     Dict(Rc<RefCell<PyDict>>),
+    /// 字典视图（`d.键视图()` / `值视图` / `项视图`；第二项 0 键 1 值 2 项）。
+    DictView(Rc<RefCell<PyDict>>, u8),
     /// 集合（可变，保持插入顺序）。
     Set(Rc<RefCell<Vec<Value>>>),
     /// 冻结集合（不可变集合 `frozenset`）。
@@ -342,6 +344,7 @@ impl Value {
             Value::List(l) => !l.borrow().is_empty(),
             Value::Tuple(t) => !t.is_empty(),
             Value::Dict(d) => !d.borrow().is_empty(),
+            Value::DictView(d, _) => !d.borrow().is_empty(),
             Value::Set(s) => !s.borrow().is_empty(),
             Value::FrozenSet(s) => !s.is_empty(),
             // 自定义对象的真值由 `__布尔__` 槽决定；这里拿不到虚拟机，
@@ -371,6 +374,9 @@ impl Value {
             Value::List(_) => "列表",
             Value::Tuple(_) => "元组",
             Value::Dict(_) => "字典",
+            Value::DictView(_, 0) => "字典键视图",
+            Value::DictView(_, 1) => "字典值视图",
+            Value::DictView(_, _) => "字典项视图",
             Value::Set(_) => "集合",
             Value::FrozenSet(_) => "冻结集合",
             Value::Instance(_) => "对象",
@@ -441,8 +447,23 @@ impl Value {
     pub fn is_hashable(&self) -> bool {
         !matches!(
             self,
-            Value::List(_) | Value::Dict(_) | Value::Set(_) | Value::Instance(_)
+            Value::List(_) | Value::Dict(_) | Value::DictView(_, _) | Value::Set(_) | Value::Instance(_)
         )
+    }
+}
+
+
+/// 字典视图的内容：0 键、1 值、2 （键, 值）元组。
+pub fn dict_view_items(d: &Rc<RefCell<PyDict>>, kind: u8) -> Vec<Value> {
+    let d = d.borrow();
+    match kind {
+        0 => d.keys(),
+        1 => d.values(),
+        _ => d
+            .items()
+            .into_iter()
+            .map(|(k, v)| Value::Tuple(Rc::new(vec![k, v])))
+            .collect(),
     }
 }
 
@@ -561,6 +582,23 @@ impl PartialEq for Value {
                 let (a, b) = (a.borrow(), b.borrow());
                 a.len() == b.len() && a.iter().all(|x| b.contains(x))
             }
+            // 字典视图：同类视图按内容（顺序无关）比较；键视图与集合/冻结集合也按内容比。
+            (Value::DictView(a, ka), Value::DictView(b, kb)) => {
+                if ka != kb {
+                    return false;
+                }
+                let (va, vb) = (dict_view_items(a, *ka), dict_view_items(b, *kb));
+                va.len() == vb.len() && va.iter().all(|x| vb.iter().any(|y| x == y))
+            }
+            (Value::DictView(a, 0), Value::Set(s)) | (Value::Set(s), Value::DictView(a, 0)) => {
+                let va = dict_view_items(a, 0);
+                let vb = s.borrow();
+                va.len() == vb.len() && va.iter().all(|x| vb.contains(x))
+            }
+            (Value::DictView(a, 0), Value::FrozenSet(s)) | (Value::FrozenSet(s), Value::DictView(a, 0)) => {
+                let va = dict_view_items(a, 0);
+                va.len() == s.len() && va.iter().all(|x| s.contains(x))
+            }
             (Value::FrozenSet(a), Value::FrozenSet(b)) => {
                 a.len() == b.len() && a.iter().all(|x| b.contains(x))
             }
@@ -677,6 +715,11 @@ impl Hash for Value {
                 state.write_u8(7);
                 state.write_usize(d.borrow().len());
             }
+            Value::DictView(d, k) => {
+                state.write_u8(24);
+                state.write_u8(*k);
+                state.write_usize(d.borrow().len());
+            }
             Value::Set(s) => {
                 state.write_u8(8);
                 state.write_usize(s.borrow().len());
@@ -753,6 +796,9 @@ impl std::fmt::Debug for Value {
             Value::List(l) => write!(fmt, "列表({:?})", l.borrow()),
             Value::Tuple(t) => write!(fmt, "元组({:?})", t),
             Value::Dict(d) => write!(fmt, "字典({:?})", d.borrow().entries),
+            Value::DictView(d, k) => {
+                write!(fmt, "字典视图({}, {} 项)", k, d.borrow().len())
+            }
             Value::Set(s) => write!(fmt, "集合({:?})", s.borrow()),
             Value::FrozenSet(s) => write!(fmt, "冻结集合({:?})", s),
             Value::Instance(i) => {

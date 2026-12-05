@@ -365,6 +365,9 @@ impl Vm {
             Value::List(_) => b.list_type.clone(),
             Value::Tuple(_) => b.tuple_type.clone(),
             Value::Dict(_) => b.dict_type.clone(),
+            Value::DictView(_, 0) => b.dict_keys_type.clone(),
+            Value::DictView(_, 1) => b.dict_values_type.clone(),
+            Value::DictView(_, _) => b.dict_items_type.clone(),
             Value::Set(_) => b.set_type.clone(),
             Value::FrozenSet(_) => b.frozen_set_type.clone(),
             Value::Instance(i) => i.borrow().class.clone(),
@@ -3300,6 +3303,12 @@ impl Vm {
                     index: 0,
                 },
             }))),
+            Value::DictView(d, kind) => Value::Iterator(Rc::new(RefCell::new(PyIterator {
+                source: IteratorSource::Seq {
+                    items: crate::value::dict_view_items(d, *kind),
+                    index: 0,
+                },
+            }))),
             Value::Instance(inst) => {
                 let t = inst.borrow().class.clone();
                 // 优先用 `__迭代器__`。
@@ -4626,6 +4635,10 @@ impl Vm {
                 _ => Ok(false),
             },
             Value::Dict(d) => Ok(d.borrow().contains_key(item)),
+            Value::DictView(d, kind) => {
+                let items = crate::value::dict_view_items(d, *kind);
+                Ok(items.iter().any(|x| x == item))
+            }
             Value::MemoryView(b, off, len) => match item.as_int() {
                 Some(x) => Ok(b.borrow()[*off..*off + *len]
                     .iter()
@@ -5816,6 +5829,19 @@ impl Vm {
             }),
             Value::Decimal(v, s) => Ok(decimal_to_string(*v, *s)),
             Value::Bytes(b) => Ok(bytes_repr(b)),
+            Value::DictView(d, kind) => {
+                let items = crate::value::dict_view_items(d, *kind);
+                let mut parts = Vec::new();
+                for it in items {
+                    parts.push(self.repr_of(&it)?);
+                }
+                let name = match kind {
+                    0 => "字典键视图",
+                    1 => "字典值视图",
+                    _ => "字典项视图",
+                };
+                Ok(format!("{}([{}])", name, parts.join(", ")))
+            }
             Value::ByteArray(b) => Ok(bytearray_repr(&b.borrow())),
             _ => {
                 if let Value::Instance(i) = v {
@@ -5974,6 +6000,19 @@ impl Vm {
                 Ok(format!("<{} 对象>", self.display_type_name(&t)))
             }
             Value::Type(t) => Ok(format!("<类型 {}>", self.display_type_name(&t))),
+            Value::DictView(d, kind) => {
+                let items = crate::value::dict_view_items(d, *kind);
+                let mut parts = Vec::new();
+                for it in items {
+                    parts.push(self.repr_of(&it)?);
+                }
+                let name = match kind {
+                    0 => "字典键视图",
+                    1 => "字典值视图",
+                    _ => "字典项视图",
+                };
+                Ok(format!("{}([{}])", name, parts.join(", ")))
+            }
             Value::Function(f) => Ok(format!("<函数 {}>", f.name)),
             Value::Builtin(f) => Ok(format!("<内建函数 {}>", f.name)),
             Value::BoundMethod(_) => Ok("<绑定方法>".into()),

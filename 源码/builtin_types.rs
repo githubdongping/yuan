@@ -35,6 +35,9 @@ pub struct BuiltinTypes {
     pub list_type: Rc<TypeObject>,
     pub tuple_type: Rc<TypeObject>,
     pub dict_type: Rc<TypeObject>,
+    pub dict_keys_type: Rc<TypeObject>,
+    pub dict_values_type: Rc<TypeObject>,
+    pub dict_items_type: Rc<TypeObject>,
     pub set_type: Rc<TypeObject>,
     /// 冻结集合（不可变集合 `frozenset`）。
     pub frozen_set_type: Rc<TypeObject>,
@@ -242,6 +245,9 @@ impl BuiltinTypes {
             ("从键创建", "fromkeys", dict_fromkeys),
         ]);
         let dict_type = make("字典", Some(object_type.clone()), d, TypeKind::Dict)?;
+        let dict_keys_type = make("字典键视图", Some(object_type.clone()), HashMap::new(), TypeKind::Object)?;
+        let dict_values_type = make("字典值视图", Some(object_type.clone()), HashMap::new(), TypeKind::Object)?;
+        let dict_items_type = make("字典项视图", Some(object_type.clone()), HashMap::new(), TypeKind::Object)?;
 
         // —— 集合 ——
         let mut d: HashMap<String, Value> = HashMap::new();
@@ -455,6 +461,9 @@ impl BuiltinTypes {
             list_type,
             tuple_type,
             dict_type,
+            dict_keys_type,
+            dict_values_type,
+            dict_items_type,
             set_type,
             frozen_set_type,
             range_type,
@@ -1430,23 +1439,15 @@ fn dict_setdefault(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, R
 }
 fn dict_keys(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let d = a_dict(&args, 0, "keys")?;
-    let ks = d.borrow().keys();
-    Ok(Value::List(Rc::new(std::cell::RefCell::new(ks))))
+    Ok(Value::DictView(Rc::clone(&d), 0))
 }
 fn dict_values(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let d = a_dict(&args, 0, "values")?;
-    let vs = d.borrow().values();
-    Ok(Value::List(Rc::new(std::cell::RefCell::new(vs))))
+    Ok(Value::DictView(Rc::clone(&d), 1))
 }
 fn dict_items(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let d = a_dict(&args, 0, "items")?;
-    let items: Vec<Value> = d
-        .borrow()
-        .items()
-        .into_iter()
-        .map(|(k, v)| Value::Tuple(Rc::new(vec![k, v])))
-        .collect();
-    Ok(Value::List(Rc::new(std::cell::RefCell::new(items))))
+    Ok(Value::DictView(Rc::clone(&d), 2))
 }
 fn dict_copy(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let d = a_dict(&args, 0, "copy")?;
