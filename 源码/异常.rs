@@ -236,7 +236,7 @@ fn install_names(t: &Rc<类型对象>, en: &str) {
     let zh = 语法规范::exception_chinese(en).unwrap_or(en);
     语法规范::register_chinese_alias(en, zh);
     let doc = doc_of(en);
-    let mut d = t.dict.borrow_mut();
+    let mut d = t.字典字段.borrow_mut();
     d.insert(zh.to_string(), 值::类型(t.clone()));
     d.insert("__名字__".to_string(), 值::文本(Rc::from(zh)));
     d.insert("__名称__".to_string(), 值::文本(Rc::from(zh)));
@@ -365,7 +365,7 @@ impl 异常登记表 {
 
         Ok(值::new_instance(实例 {
             class: t.clone(),
-            dict: RefCell::new(dict),
+            字典字段: RefCell::new(dict),
             payload: RefCell::new(None),
         }))
     }
@@ -423,7 +423,7 @@ mod tests {
             assert!(Rc::ptr_eq(by_en, by_zh), "{} 与 {} 不是同一个类型", en, zh);
 
             // 运行时 API 只保留中文名：类型字典里只有中文名指向自身。
-            let d = by_en.dict.borrow();
+            let d = by_en.字典字段.borrow();
             match d.get(zh) {
                 Some(值::类型(x)) => assert!(Rc::ptr_eq(x, by_en)),
                 _ => panic!("{} 的字典里没有自身", zh),
@@ -502,11 +502,11 @@ mod tests {
             值::实例(i) => {
                 let inst = i.borrow();
                 let class_name = inst.class.名称.borrow().clone();
-                let message = match inst.dict.borrow().get("__消息__") {
+                let message = match inst.字典字段.borrow().get("__消息__") {
                     Some(值::文本(s)) => Some(s.to_string()),
                     _ => None,
                 };
-                let args = match inst.dict.borrow().get("实参") {
+                let args = match inst.字典字段.borrow().get("实参") {
                     Some(值::元组(items)) => {
                         let mut v = Vec::new();
                         for item in items.iter() {

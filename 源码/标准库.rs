@@ -77,13 +77,13 @@ fn 文本值(s: impl Into<String>) -> 值 {
 
 /// 建一个模块字典并注册中英双名。
 struct 模块构建器 {
-    dict: HashMap<String, 值>,
+    字典字段: HashMap<String, 值>,
 }
 
 impl 模块构建器 {
     fn 新建() -> Self {
         模块构建器 {
-            dict: HashMap::new(),
+            字典字段: HashMap::new(),
         }
     }
 
@@ -94,21 +94,21 @@ impl 模块构建器 {
             func: f,
             doc: None,
         });
-        self.dict.insert(cn.to_string(), 值::内建(b.clone()));
-        self.dict.insert(en.to_string(), 值::内建(b));
+        self.字典字段.insert(cn.to_string(), 值::内建(b.clone()));
+        self.字典字段.insert(en.to_string(), 值::内建(b));
         self
     }
 
     fn value(&mut self, cn: &str, en: &str, v: 值) -> &mut Self {
-        self.dict.insert(cn.to_string(), v.clone());
-        self.dict.insert(en.to_string(), v);
+        self.字典字段.insert(cn.to_string(), v.clone());
+        self.字典字段.insert(en.to_string(), v);
         self
     }
 
     fn finish(self, name: &str) -> 值 {
         值::模块(Rc::new(std::cell::RefCell::new(模块对象 {
             名称: name.to_string(),
-            dict: std::cell::RefCell::new(self.dict),
+            字典字段: std::cell::RefCell::new(self.字典字段),
         })))
     }
 }
@@ -4323,14 +4323,14 @@ fn 默认字典_键(args: &[值]) -> Result<String, 运行时错误> {
 }
 
 fn 默认字典_工厂(vm: &mut 虚拟机, inst: &Rc<RefCell<crate::值模块::实例>>, key: &str) -> Result<值, 运行时错误> {
-    let factory = inst.borrow().dict.borrow().get("工厂").cloned();
+    let factory = inst.borrow().字典字段.borrow().get("工厂").cloned();
     let factory = match factory {
         Some(f) => f,
         None => return Err(文本错误("默认字典 缺少「工厂」")),
     };
     let made = vm.调用值(&factory, vec![], vec![])?;
     inst.borrow_mut()
-        .dict
+        .字典字段
         .borrow_mut()
         .insert(key.to_string(), made.clone());
     默认字典_标记(inst, key);
@@ -4339,7 +4339,7 @@ fn 默认字典_工厂(vm: &mut 虚拟机, inst: &Rc<RefCell<crate::值模块::�
 
 fn 默认字典_顺序(inst: &Rc<RefCell<crate::值模块::实例>>) -> Vec<String> {
     let d = inst.borrow();
-    let dict = d.dict.borrow();
+    let dict = d.字典字段.borrow();
     match dict.get("键序") {
         Some(值::列表(items)) => items
             .borrow()
@@ -4360,7 +4360,7 @@ fn 默认字典_标记(inst: &Rc<RefCell<crate::值模块::实例>>, key: &str) 
         .map(|k| 值::文本(Rc::from(k.clone())))
         .collect();
     inst.borrow_mut()
-        .dict
+        .字典字段
         .borrow_mut()
         .insert("键序".to_string(), 值::new_list(vals));
 }
@@ -4368,7 +4368,7 @@ fn 默认字典_标记(inst: &Rc<RefCell<crate::值模块::实例>>, key: &str) 
 fn 默认字典取项(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     let inst = 默认字典_实例(&args)?;
     let key = 默认字典_键(&args)?;
-    if let Some(v) = inst.borrow().dict.borrow().get(&key).cloned() {
+    if let Some(v) = inst.borrow().字典字段.borrow().get(&key).cloned() {
         return Ok(v);
     }
     默认字典_工厂(vm, &inst, &key)
@@ -4379,7 +4379,7 @@ fn 默认字典设项(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行
     let key = 默认字典_键(&args)?;
     let value = 取实参(&args, 2)?;
     inst.borrow_mut()
-        .dict
+        .字典字段
         .borrow_mut()
         .insert(key.clone(), value);
     默认字典_标记(&inst, &key);
@@ -4389,7 +4389,7 @@ fn 默认字典设项(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行
 fn 默认字典删项(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     let inst = 默认字典_实例(&args)?;
     let key = 默认字典_键(&args)?;
-    inst.borrow_mut().dict.borrow_mut().remove(&key);
+    inst.borrow_mut().字典字段.borrow_mut().remove(&key);
     let order = 默认字典_顺序(&inst);
     let vals: Vec<值> = order
         .iter()
@@ -4397,7 +4397,7 @@ fn 默认字典删项(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行
         .map(|k| 值::文本(Rc::from(k.clone())))
         .collect();
     inst.borrow_mut()
-        .dict
+        .字典字段
         .borrow_mut()
         .insert("键序".to_string(), 值::new_list(vals));
     Ok(值::空)
@@ -4406,7 +4406,7 @@ fn 默认字典删项(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行
 fn 默认字典包含(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     let inst = 默认字典_实例(&args)?;
     let key = 默认字典_键(&args)?;
-    let has = inst.borrow().dict.borrow().contains_key(&key);
+    let has = inst.borrow().字典字段.borrow().contains_key(&key);
     Ok(值::布尔(has))
 }
 
@@ -4426,7 +4426,7 @@ fn 默认字典迭代(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行
 
 fn 默认字典表示(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     let inst = 默认字典_实例(&args)?;
-    let factory = inst.borrow().dict.borrow().get("工厂").cloned();
+    let factory = inst.borrow().字典字段.borrow().get("工厂").cloned();
     let fname = match factory {
         Some(值::内建(f)) => f.名称.clone(),
         Some(other) => vm.表示(&other)?,
@@ -4435,7 +4435,7 @@ fn 默认字典表示(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行�
     let order = 默认字典_顺序(&inst);
     let entries: Vec<(String, 值)> = {
         let d = inst.borrow();
-        let dict = d.dict.borrow();
+        let dict = d.字典字段.borrow();
         order
             .iter()
             .filter_map(|k| dict.get(k).map(|v| (k.clone(), v.clone())))
@@ -4748,7 +4748,7 @@ fn 默认字典缺失(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行�
             let _ = t;
             d.borrow().取(&文本值("工厂")).cloned()
         }
-        值::实例(inst) => inst.borrow().dict.borrow().get("工厂").cloned(),
+        值::实例(inst) => inst.borrow().字典字段.borrow().get("工厂").cloned(),
         _ => None,
     };
     let factory = match factory {
@@ -4763,7 +4763,7 @@ fn 默认字典缺失(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行�
             d.borrow_mut().插入(key, made.clone());
         }
         值::实例(inst) => {
-            inst.borrow_mut().dict.borrow_mut().insert("工厂".to_string(), factory);
+            inst.borrow_mut().字典字段.borrow_mut().insert("工厂".to_string(), factory);
         }
         _ => {}
     }
@@ -4934,7 +4934,7 @@ fn 命名元组值(obj: &值) -> Vec<值> {
                 let cls = inst.borrow().class.clone();
                 命名元组字段名(&cls)
             };
-            let fields = inst.borrow().dict.borrow().clone();
+            let fields = inst.borrow().字典字段.borrow().clone();
             names
                 .iter()
                 .map(|n| fields.get(n).cloned().unwrap_or(值::空))
@@ -5997,7 +5997,7 @@ fn 函数工具_部分(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运�
     let bound: Vec<值> = args.iter().skip(1).cloned().collect();
     Ok(值::部分(Rc::new(crate::值模块::部分函数对象 {
         func: f,
-        args: bound,
+        实参: bound,
     })))
 }
 
@@ -6047,7 +6047,7 @@ fn 函数工具_最近最少使用(vm: &mut 虚拟机, args: Vec<值>) -> Result
     };
     if let 值::实例(inst) = &v {
         inst.borrow_mut()
-            .dict
+            .字典字段
             .borrow_mut()
             .insert("上限".to_string(), 值::整数(n));
     }
@@ -6063,7 +6063,7 @@ fn 函数工具_缓存调用(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 
     let key = format!("{:?}", call_args);
     let (cache, order, limit, wrapped) = {
         let i = inst.borrow();
-        let d = i.dict.borrow();
+        let d = i.字典字段.borrow();
         let cache = match d.get("缓存") {
             Some(值::字典(v)) => Some(v.clone()),
             _ => None,
@@ -6216,7 +6216,7 @@ fn 调试_设置断点(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行
     let file = vm
         .frames
         .last()
-        .map(|f| f.code.filename.clone())
+        .map(|f| f.代码.filename.clone())
         .unwrap_or_default();
     if vm.调试.is_none() {
         vm.启用调试(Vec::new());

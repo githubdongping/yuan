@@ -36,7 +36,7 @@ pub struct 调用修补 {
     /// `mov r10, imm64` 里 imm64 的字节偏移。
     pub pos: usize,
     /// 被调用函数名。
-    pub target: String,
+    pub 目标: String,
     /// 实参个数（装载时校验，防止签名对不上时静默出错）。
     pub argc: usize,
 }
@@ -46,7 +46,7 @@ pub struct 调用修补 {
 pub struct 原生函数 {
     pub 名称: String,
     pub arity: usize,
-    pub code: Vec<u8>,
+    pub 代码: Vec<u8>,
     pub fixups: Vec<调用修补>,
 }
 
@@ -90,20 +90,20 @@ fn compile_function(f: &函数定义) -> Result<原生函数, String> {
     if !f.decorators.is_empty() {
         return Err("带装饰器的函数暂不原生编译".to_string());
     }
-    if f.args.vararg.is_some() || f.args.kwarg.is_some() {
+    if f.实参.vararg.is_some() || f.实参.kwarg.is_some() {
         return Err("`*args`/`**kwargs` 暂不原生编译".to_string());
     }
-    if !f.args.kwonly.is_empty() || !f.args.defaults.is_empty() || !f.args.kw_defaults.is_empty() {
+    if !f.实参.kwonly.is_empty() || !f.实参.defaults.is_empty() || !f.实参.kw_defaults.is_empty() {
         return Err("默认值/仅关键字参数暂不原生编译".to_string());
     }
     if !int_annotation(&f.returns) {
         return Err("返回类型没标成 `整数`".to_string());
     }
     let mut ann: HashMap<&str, bool> = HashMap::new();
-    for (n, e) in &f.args.annotations {
+    for (n, e) in &f.实参.annotations {
         ann.insert(n.as_str(), int_annotation(&Some(e.clone())));
     }
-    for p in f.args.posonly.iter().chain(f.args.args.iter()) {
+    for p in f.实参.posonly.iter().chain(f.实参.实参.iter()) {
         if ann.get(p.as_str()) != Some(&true) {
             return Err(format!("参数 `{}` 没标成 `整数`", p));
         }
@@ -137,7 +137,7 @@ impl<'a> 函数编译器<'a> {
     fn 新建(f: &'a 函数定义) -> 函数编译器<'a> {
         let mut slots = HashMap::new();
         let mut arity = 0;
-        for p in f.args.posonly.iter().chain(f.args.args.iter()) {
+        for p in f.实参.posonly.iter().chain(f.实参.实参.iter()) {
             slots.insert(p.clone(), arity);
             arity += 1;
         }
@@ -192,7 +192,7 @@ impl<'a> 函数编译器<'a> {
         原生函数 {
             名称: self.f.名称.clone(),
             arity: self.arity,
-            code: bytes,
+            代码: bytes,
             fixups: std::mem::take(&mut self.fixups),
         }
     }
@@ -495,7 +495,7 @@ impl<'a> 函数编译器<'a> {
                 }
                 // 逐个求值并压栈，再倒序弹进参数寄存器。
                 for a in args {
-                    self.expr(&a.value)?;
+                    self.expr(&a.值项)?;
                     self.a.压入(寄存器::Rax);
                 }
                 for i in (0..args.len()).rev() {
@@ -505,7 +505,7 @@ impl<'a> 函数编译器<'a> {
                 let pos = self.a.here() + 2;
                 self.a.mov_imm64(寄存器::R10, 0);
                 self.a.call_reg(寄存器::R10);
-                self.fixups.push(调用修补 { pos, target: name, argc: args.len() });
+                self.fixups.push(调用修补 { pos, 目标: name, argc: args.len() });
                 Ok(())
             }
             other => Err(format!("暂不原生编译的表达式：{}", expr_name(other))),
@@ -613,14 +613,14 @@ pub fn layout(m: &原生模块) -> Result<布局, String> {
     let mut total = 0usize;
     for f in &m.funcs {
         offsets.push(total);
-        total += f.code.len();
+        total += f.代码.len();
     }
     if total == 0 {
         return Err("没有可原生编译的函数".to_string());
     }
     let mut blob = vec![0u8; total];
     for (i, f) in m.funcs.iter().enumerate() {
-        blob[offsets[i]..offsets[i] + f.code.len()].copy_from_slice(&f.code);
+        blob[offsets[i]..offsets[i] + f.代码.len()].copy_from_slice(&f.代码);
     }
     let mut fixups = Vec::new();
     for (i, f) in m.funcs.iter().enumerate() {
@@ -628,12 +628,12 @@ pub fn layout(m: &原生模块) -> Result<布局, String> {
             let ti = m
                 .funcs
                 .iter()
-                .position(|g| g.名称 == fx.target)
-                .ok_or_else(|| format!("函数 `{}` 调用了未编译的 `{}`", f.名称, fx.target))?;
+                .position(|g| g.名称 == fx.目标)
+                .ok_or_else(|| format!("函数 `{}` 调用了未编译的 `{}`", f.名称, fx.目标))?;
             if m.funcs[ti].arity != fx.argc {
                 return Err(format!(
                     "函数 `{}` 调用 `{}` 时给了 {} 个实参，但后者需要 {} 个",
-                    f.名称, fx.target, fx.argc, m.funcs[ti].arity
+                    f.名称, fx.目标, fx.argc, m.funcs[ti].arity
                 ));
             }
             fixups.push((offsets[i] + fx.pos, ti));

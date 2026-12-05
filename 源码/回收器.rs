@@ -203,7 +203,7 @@ fn children_of(v: &值, out: &mut Vec<值>) {
         }
         值::实例(r) => {
             if let Ok(i) = r.try_borrow() {
-                for val in i.dict.borrow().values() {
+                for val in i.字典字段.borrow().values() {
                     out.push(val.clone());
                 }
                 if let Some(p) = i.payload.borrow().as_ref() {
@@ -213,7 +213,7 @@ fn children_of(v: &值, out: &mut Vec<值>) {
             }
         }
         值::类型(t) => {
-            for val in t.dict.borrow().values() {
+            for val in t.字典字段.borrow().values() {
                 out.push(val.clone());
             }
             for b in t.bases.borrow().iter() {
@@ -231,7 +231,7 @@ fn children_of(v: &值, out: &mut Vec<值>) {
         }
         值::模块(m) => {
             if let Ok(md) = m.try_borrow() {
-                for val in md.dict.borrow().values() {
+                for val in md.字典字段.borrow().values() {
                     out.push(val.clone());
                 }
             }
@@ -386,7 +386,7 @@ pub fn collect(roots: &[值]) -> usize {
     let base = base + sets.len();
     for (i, it) in insts.iter().enumerate() {
         if !marked[base + i] {
-            it.borrow_mut().dict.borrow_mut().clear();
+            it.borrow_mut().字典字段.borrow_mut().clear();
             *it.borrow_mut().payload.borrow_mut() = None;
             removed += 1;
         }
@@ -428,7 +428,7 @@ mod 测试 {
         .unwrap();
         值::new_instance(实例 {
             class: t,
-            dict: RefCell::new(std::collections::HashMap::new()),
+            字典字段: RefCell::new(std::collections::HashMap::new()),
             payload: RefCell::new(None),
         })
     }
@@ -465,8 +465,8 @@ mod 测试 {
             (值::实例(x), 值::实例(y)) => (x.clone(), y.clone()),
             _ => unreachable!(),
         };
-        ia.borrow().dict.borrow_mut().insert("下一个".to_string(), b.clone());
-        ib.borrow().dict.borrow_mut().insert("下一个".to_string(), a.clone());
+        ia.borrow().字典字段.borrow_mut().insert("下一个".to_string(), b.clone());
+        ib.borrow().字典字段.borrow_mut().insert("下一个".to_string(), a.clone());
         drop(a);
         drop(b);
         let n = collect(&[]);

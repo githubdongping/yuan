@@ -206,11 +206,11 @@ pub struct 类型对象 {
     /// 方法解析顺序（C3 线性化），第一个是自身。
     pub mro: RefCell<Vec<Rc<类型对象>>>,
     /// 类型自己的命名空间。
-    pub dict: RefCell<HashMap<String, 值>>,
+    pub 字典字段: RefCell<HashMap<String, 值>>,
     /// 特殊方法槽表。
     pub slots: RefCell<槽位表>,
     /// 类型种类。
-    pub kind: 类型种类,
+    pub 种类: 类型种类,
     /// 元类：创建本类型的那个类。`空` 表示内建 `类型`。
     pub metaclass: RefCell<Option<Rc<类型对象>>>,
     /// 是否为用户用 `类` 语句定义的类。
@@ -223,7 +223,7 @@ impl 类型对象 {
     /// 在 MRO 中按名字查找（对应 `_PyType_Lookup`）。
     pub fn 在继承链查找(&self, name: &str) -> Option<值> {
         for t in self.mro.borrow().iter() {
-            if let Some(v) = t.dict.borrow().get(name) {
+            if let Some(v) = t.字典字段.borrow().get(name) {
                 return Some(v.clone());
             }
         }
@@ -294,9 +294,9 @@ pub fn type_new(
         名称: RefCell::new(name.to_string()),
         bases: RefCell::new(bases.to_vec()),
         mro: RefCell::new(Vec::new()),
-        dict: RefCell::new(dict),
+        字典字段: RefCell::new(dict),
         slots: RefCell::new(槽位表::default()),
-        kind,
+        种类: kind,
         metaclass: RefCell::new(None),
         is_user_defined,
         is_exception: kind == 类型种类::Exception,

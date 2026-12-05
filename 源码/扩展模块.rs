@@ -63,7 +63,7 @@ fn 建枚举() -> 值 {
 // —— 数据类 ——
 
 fn 字段名列表(t: &Rc<crate::类型对象::类型对象>) -> Vec<String> {
-    let d = t.dict.borrow();
+    let d = t.字典字段.borrow();
     match d.get("__字段__") {
         Some(值::列表(l)) => l
             .borrow()
@@ -86,7 +86,7 @@ fn 数据类初始化(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行
     let fields = 字段名列表(&inst.borrow().class);
     for (i, f) in fields.iter().enumerate() {
         let v = args.get(i + 1).cloned().unwrap_or(值::空);
-        inst.borrow_mut().dict.borrow_mut().insert(f.clone(), v);
+        inst.borrow_mut().字典字段.borrow_mut().insert(f.clone(), v);
     }
     Ok(值::空)
 }
@@ -99,7 +99,7 @@ fn 数据类表示(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时�
     for f in &fields {
         let v = inst
             .borrow()
-            .dict
+            .字典字段
             .borrow()
             .get(f)
             .cloned()
@@ -123,7 +123,7 @@ fn 数据类替换(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时�
     let inst = 数据类实例(&args)?;
     let cls = inst.borrow().class.clone();
     let fields = 字段名列表(&cls);
-    let mut values: HashMap<String, 值> = inst.borrow().dict.borrow().clone();
+    let mut values: HashMap<String, 值> = inst.borrow().字典字段.borrow().clone();
     let kwargs = std::mem::take(&mut vm.pending_kwargs);
     for (k, v) in kwargs {
         if fields.contains(&k) {

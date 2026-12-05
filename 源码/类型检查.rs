@@ -162,8 +162,8 @@ impl 诊断 {
         编译错误 {
             message: self.message.clone(),
             file: std::rc::Rc::from(self.filename.as_str()),
-            line: self.pos.line,
-            col: self.pos.col,
+            行: self.pos.行,
+            列: self.pos.列,
         }
     }
 }
@@ -173,7 +173,7 @@ impl fmt::Display for 诊断 {
         write!(
             f,
             "文件 \"{}\", 第 {} 行, 第 {} 列\n{}",
-            self.filename, self.pos.line, self.pos.col, self.message
+            self.filename, self.pos.行, self.pos.列, self.message
         )
     }
 }
@@ -214,7 +214,7 @@ pub fn check(module: &模块节点, filename: &str) -> Vec<诊断> {
         scopes: vec![HashMap::new()],
         returns: Vec::new(),
         loops: 0,
-        cur_pos: 语法树::位置 { line: 1, col: 1 },
+        cur_pos: 语法树::位置 { 行: 1, 列: 1 },
     };
     c.collect(module);
     for stmt in &module.body {
@@ -300,7 +300,7 @@ impl 检查器 {
         for stmt in &module.body {
             match &stmt.node {
                 语句::函数定义(f) => {
-                    let sig = signature(&f.args, f.returns.as_ref(), f.is_async);
+                    let sig = signature(&f.实参, f.returns.as_ref(), f.is_async);
                     self.funcs.insert(f.名称.clone(), sig.clone());
                     // 函数名本身也是「函数类型」值。
                     let tys: Vec<类型项> = sig.params.iter().map(|(_, t)| t.clone()).collect();
@@ -316,7 +316,7 @@ impl 检查器 {
                                 }
                             }
                             语句::函数定义(f) => {
-                                let mut sig = signature(&f.args, f.returns.as_ref(), f.is_async);
+                                let mut sig = signature(&f.实参, f.returns.as_ref(), f.is_async);
                                 // 方法签名里去掉 `self`。
                                 if !sig.params.is_empty() {
                                     sig.params.remove(0);
@@ -467,18 +467,18 @@ impl 检查器 {
                 self.pop_scope();
             }
             语句::函数定义(f) => {
-                let sig = signature(&f.args, f.returns.as_ref(), f.is_async);
+                let sig = signature(&f.实参, f.returns.as_ref(), f.is_async);
                 let tys: Vec<类型项> = sig.params.iter().map(|(_, t)| t.clone()).collect();
                 self.declare(&f.名称, 类型项::Func(tys, Box::new(sig.ret.clone())));
                 self.push_scope();
                 for (n, t) in &sig.params {
                     self.declare(n, t.clone());
                 }
-                if f.args.vararg.is_some() {
-                    self.declare(f.args.vararg.as_ref().unwrap(), 类型项::Any);
+                if f.实参.vararg.is_some() {
+                    self.declare(f.实参.vararg.as_ref().unwrap(), 类型项::Any);
                 }
-                if f.args.kwarg.is_some() {
-                    self.declare(f.args.kwarg.as_ref().unwrap(), 类型项::Any);
+                if f.实参.kwarg.is_some() {
+                    self.declare(f.实参.kwarg.as_ref().unwrap(), 类型项::Any);
                 }
                 self.returns.push(value_return_ty(&sig.ret));
                 let saved_loops = self.loops;
@@ -764,7 +764,7 @@ impl 检查器 {
             }
             表达式::Lambda { args, body } => {
                 let ps: Vec<类型项> = args
-                    .args
+                    .实参
                     .iter()
                     .map(|n| {
                         args.annotations
@@ -775,7 +775,7 @@ impl 检查器 {
                     })
                     .collect();
                 self.push_scope();
-                for (n, t) in args.args.iter().zip(ps.iter()) {
+                for (n, t) in args.实参.iter().zip(ps.iter()) {
                     self.declare(n, t.clone());
                 }
                 let r = self.expr(body);
@@ -787,7 +787,7 @@ impl 检查器 {
                 for g in generators {
                     let it = self.expr(&g.iter);
                     let elem = element_ty(&it);
-                    self.assign_target(&g.target, &elem);
+                    self.assign_target(&g.目标, &elem);
                     for cond in &g.ifs {
                         self.condition(cond);
                     }
@@ -901,10 +901,10 @@ impl 检查器 {
             if let 表达式::Name(n) = value.as_ref() {
                 if self.classes.contains_key(n) {
                     for a in args {
-                        self.expr(&a.value);
+                        self.expr(&a.值项);
                     }
                     for k in keywords {
-                        self.expr(&k.value);
+                        self.expr(&k.值项);
                     }
                     return 类型项::Any;
                 }
@@ -914,10 +914,10 @@ impl 检查器 {
         if let 表达式::Name(n) = func {
             if self.classes.contains_key(n) {
                 for a in args {
-                    self.expr(&a.value);
+                    self.expr(&a.值项);
                 }
                 for k in keywords {
-                    self.expr(&k.value);
+                    self.expr(&k.值项);
                 }
                 return 类型项::实例(n.clone());
             }
@@ -942,11 +942,11 @@ impl 检查器 {
         // 参数表达式的类型无论如何都要检查（嵌套调用可能有自己的错误）。
         let mut arg_tys: Vec<(Option<String>, 类型项, 语法树::位置)> = Vec::new();
         for a in args {
-            let t = self.expr(&a.value);
+            let t = self.expr(&a.值项);
             arg_tys.push((a.名称.clone(), t, self.pos()));
         }
         for k in keywords {
-            let t = self.expr(&k.value);
+            let t = self.expr(&k.值项);
             arg_tys.push((Some(k.名称.clone()), t, self.pos()));
         }
 
@@ -958,7 +958,7 @@ impl 检查器 {
         let positional = arg_tys.iter().filter(|(n, _, _)| n.is_none() || is_star(n)).count();
         let named: Vec<&String> = keywords.iter().map(|k| &k.名称).collect();
         if !sig.vararg && positional > sig.params.len() {
-            let p = arg_tys.first().map(|(_, _, p)| *p).unwrap_or(语法树::位置 { line: 1, col: 1 });
+            let p = arg_tys.first().map(|(_, _, p)| *p).unwrap_or(语法树::位置 { 行: 1, 列: 1 });
             self.err(
                 p,
                 format!(
@@ -970,7 +970,7 @@ impl 检查器 {
         } else {
             let required = sig.params.len().saturating_sub(sig.defaults);
             if positional + named.len() < required && !sig.vararg && !sig.kwarg {
-                let p = arg_tys.first().map(|(_, _, p)| *p).unwrap_or(语法树::位置 { line: 1, col: 1 });
+                let p = arg_tys.first().map(|(_, _, p)| *p).unwrap_or(语法树::位置 { 行: 1, 列: 1 });
                 self.err(
                     p,
                     format!("函数至少需要 {} 个参数，却只给了 {}", required, positional + named.len()),
@@ -1284,7 +1284,7 @@ fn signature(args: &语法树::形参表, returns: Option<&表达式>, is_async:
     for n in &args.posonly {
         params.push((n.clone(), ann_of(args, n)));
     }
-    for n in &args.args {
+    for n in &args.实参 {
         params.push((n.clone(), ann_of(args, n)));
     }
     for n in &args.kwonly {

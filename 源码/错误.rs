@@ -14,14 +14,14 @@ pub struct 回溯项 {
     /// 源文件名。
     pub file: Rc<str>,
     /// 行号（1 起）。
-    pub line: u32,
+    pub 行: u32,
     /// 所在函数名。
     pub func: Rc<str>,
 }
 
 impl fmt::Display for 回溯项 {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "文件 \"{}\", 第 {} 行, 在 {}", self.file, self.line, self.func)
+        write!(f, "文件 \"{}\", 第 {} 行, 在 {}", self.file, self.行, self.func)
     }
 }
 
@@ -87,13 +87,13 @@ impl fmt::Display for 运行时错误 {
 pub struct 编译错误 {
     pub message: String,
     pub file: Rc<str>,
-    pub line: u32,
-    pub col: u32,
+    pub 行: u32,
+    pub 列: u32,
 }
 
 impl fmt::Display for 编译错误 {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "文件 \"{}\", 第 {} 行, 第 {} 列", self.file, self.line, self.col)?;
+        write!(f, "文件 \"{}\", 第 {} 行, 第 {} 列", self.file, self.行, self.列)?;
         if !self.message.is_empty() {
             write!(f, "\n{}", self.message)?;
         }

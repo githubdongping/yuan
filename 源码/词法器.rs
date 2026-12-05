@@ -50,11 +50,11 @@ pub enum 记号种类 {
 #[derive(Clone, Debug, PartialEq)]
 pub struct 记号 {
     /// 记号种类。
-    pub kind: 记号种类,
+    pub 种类: 记号种类,
     /// 行号（1 起）。
-    pub line: u32,
+    pub 行: u32,
     /// 列号（1 起）。
-    pub col: u32,
+    pub 列: u32,
 }
 
 /// f-string 片段的种类。
@@ -77,7 +77,7 @@ pub enum 格式化段种类 {
 #[derive(Clone, Debug, PartialEq)]
 pub struct 格式化段 {
     /// 片段内容。
-    pub kind: 格式化段种类,
+    pub 种类: 格式化段种类,
 }
 
 // ---------------------------------------------------------------------------
@@ -169,9 +169,9 @@ struct 词法分析器 {
     /// 当前游标。
     pos: usize,
     /// 当前行号（1 起，相对 `line_base`）。
-    line: u32,
+    行: u32,
     /// 当前列号（1 起）。
-    col: u32,
+    列: u32,
     /// 记号流。
     tokens: Vec<记号>,
     /// 缩进栈，栈底恒为 0。
@@ -208,8 +208,8 @@ impl 词法分析器 {
             filename: Rc::from(filename),
             chars,
             pos: 0,
-            line: 1,
-            col: 1,
+            行: 1,
+            列: 1,
             tokens: Vec::new(),
             indents: vec![0],
             paren_depth: 0,
@@ -237,10 +237,10 @@ impl 词法分析器 {
         let c = self.chars.get(self.pos).copied()?;
         self.pos += 1;
         if c == '\n' {
-            self.line += 1;
-            self.col = 1;
+            self.行 += 1;
+            self.列 = 1;
         } else {
-            self.col += 1;
+            self.列 += 1;
         }
         Some(c)
     }
@@ -250,8 +250,8 @@ impl 词法分析器 {
         编译错误 {
             message: message.into(),
             file: self.filename.clone(),
-            line: self.line + self.line_base - 1,
-            col: self.col,
+            行: self.行 + self.line_base - 1,
+            列: self.列,
         }
     }
 
@@ -261,9 +261,9 @@ impl 词法分析器 {
     /// 游标位置——否则 `x` 这样的单字符记号会被记到第 2 列。
     fn 压入(&mut self, kind: 记号种类) {
         let tok = 记号 {
-            kind,
-            line: self.tok_line + self.line_base - 1,
-            col: self.tok_col,
+            种类: kind,
+            行: self.tok_line + self.line_base - 1,
+            列: self.tok_col,
         };
         self.tokens.push(tok);
     }
@@ -292,15 +292,15 @@ impl 词法分析器 {
                     }
                     _ => {}
                 }
-                self.tok_line = self.line;
-                self.tok_col = self.col;
+                self.tok_line = self.行;
+                self.tok_col = self.列;
                 self.apply_indent(width)?;
                 self.at_line_start = false;
             }
 
             // 记号起点：随后所有 `push` 都用它作为行列。
-            self.tok_line = self.line;
-            self.tok_col = self.col;
+            self.tok_line = self.行;
+            self.tok_col = self.列;
 
             let c = match self.cur() {
                 None => break,
@@ -329,7 +329,7 @@ impl 词法分析器 {
                 // 字符串（可能带前缀）
                 '\'' | '"' => {
                     let tok = self.lex_string(文本前缀::default())?;
-                    self.压入(tok.kind);
+                    self.压入(tok.种类);
                 }
                 // 数字
                 '0'..='9' => self.lex_number()?,
@@ -339,7 +339,7 @@ impl 词法分析器 {
                 c if is_ident_start(c) => {
                     if let Some((prefix, len)) = self.try_str_prefix() {
                         let tok = self.lex_string_with_prefix(prefix, len)?;
-                        self.压入(tok.kind);
+                        self.压入(tok.种类);
                     } else {
                         self.lex_name_or_keyword();
                     }
@@ -354,7 +354,7 @@ impl 词法分析器 {
 
     /// 收尾：补 Newline、补齐 Dedent、压入 EndMarker。
     fn finish(&mut self) {
-        let ends_with_newline = matches!(self.tokens.last().map(|t| &t.kind), Some(记号种类::Newline));
+        let ends_with_newline = matches!(self.tokens.last().map(|t| &t.种类), Some(记号种类::Newline));
         // 只有注释或空白的文件不产生任何语句行，也就不能有换行记号，
         // 否则解析器会把它当成一条空语句。
         if !ends_with_newline && !self.tokens.is_empty() {
@@ -651,8 +651,8 @@ impl 词法分析器 {
 
     /// 扫描一个字符串（含前缀）。
     fn lex_string_with_prefix(&mut self, prefix: 文本前缀, prefix_len: usize) -> Result<记号, 编译错误> {
-        let line = self.line;
-        let col = self.col;
+        let line = self.行;
+        let col = self.列;
         for _ in 0..prefix_len {
             self.bump();
         }
@@ -680,9 +680,9 @@ impl 词法分析器 {
             记号种类::Str(文本错误)
         };
         Ok(记号 {
-            kind,
-            line: line + self.line_base - 1,
-            col,
+            种类: kind,
+            行: line + self.line_base - 1,
+            列: col,
         })
     }
 
@@ -843,12 +843,12 @@ impl 词法分析器 {
                     let (seg, self_doc) = self.lex_fstring_field(raw)?;
                     if !lit.is_empty() {
                         segs.push(格式化段 {
-                            kind: 格式化段种类::Lit(std::mem::take(&mut lit)),
+                            种类: 格式化段种类::Lit(std::mem::take(&mut lit)),
                         });
                     }
                     if let Some(prefix) = self_doc {
                         segs.push(格式化段 {
-                            kind: 格式化段种类::Lit(prefix),
+                            种类: 格式化段种类::Lit(prefix),
                         });
                     }
                     segs.push(seg);
@@ -864,7 +864,7 @@ impl 词法分析器 {
         }
         if !lit.is_empty() {
             segs.push(格式化段 {
-                kind: 格式化段种类::Lit(lit),
+                种类: 格式化段种类::Lit(lit),
             });
         }
         Ok(segs)
@@ -875,7 +875,7 @@ impl 词法分析器 {
     /// 返回 `(字段, 自文档化前缀)`：后者只在 `f"{x=}"` 这种写法下非空，
     /// 此时 `x=` 这段字面量需要插到表达式结果之前。
     fn lex_fstring_field(&mut self, raw: bool) -> Result<(格式化段, Option<String>), 编译错误> {
-        let field_line = self.line;
+        let field_line = self.行;
         self.bump(); // '{'
         let expr_start = self.pos;
         let mut expr_end: Option<usize> = None;
@@ -962,7 +962,7 @@ impl 词法分析器 {
         let expr_src: String = self.chars[expr_start..expr_end].iter().collect();
         // 递归调用同一个词法器：字段内部因此支持中文关键字与嵌套 f-string。
         let mut tokens = lex_at(&expr_src, &self.filename, field_line + self.line_base - 1)?;
-        if matches!(tokens.last().map(|t| &t.kind), Some(记号种类::EndMarker)) {
+        if matches!(tokens.last().map(|t| &t.种类), Some(记号种类::EndMarker)) {
             tokens.pop();
         }
         let self_doc_prefix = if self_doc {
@@ -973,7 +973,7 @@ impl 词法分析器 {
         };
         Ok((
             格式化段 {
-                kind: 格式化段种类::表达式 {
+                种类: 格式化段种类::表达式 {
                     tokens,
                     conv,
                     spec,
@@ -1010,12 +1010,12 @@ impl 词法分析器 {
                     let (seg, self_doc) = self.lex_fstring_field(raw)?;
                     if !lit.is_empty() {
                         segs.push(格式化段 {
-                            kind: 格式化段种类::Lit(std::mem::take(&mut lit)),
+                            种类: 格式化段种类::Lit(std::mem::take(&mut lit)),
                         });
                     }
                     if let Some(prefix) = self_doc {
                         segs.push(格式化段 {
-                            kind: 格式化段种类::Lit(prefix),
+                            种类: 格式化段种类::Lit(prefix),
                         });
                     }
                     segs.push(seg);
@@ -1025,7 +1025,7 @@ impl 词法分析器 {
                     self.bump();
                     if !lit.is_empty() {
                         segs.push(格式化段 {
-                            kind: 格式化段种类::Lit(lit),
+                            种类: 格式化段种类::Lit(lit),
                         });
                     }
                     return Ok(segs);

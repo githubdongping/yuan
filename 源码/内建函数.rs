@@ -155,7 +155,7 @@ pub fn install(vm: &mut 虚拟机) -> Result<(), 运行时错误> {
     // `对象.__新建__` 是所有普通类的默认实例构造。
     let type_t = bt.type_type.clone();
     {
-        let mut d = type_t.dict.borrow_mut();
+        let mut d = type_t.字典字段.borrow_mut();
         let new = bf("__新建__", "__new__", bi_type_new);
         d.insert("__新建__".to_string(), new.clone());
         let init = bf("__初始化__", "__init__", bi_type_init);
@@ -164,7 +164,7 @@ pub fn install(vm: &mut 虚拟机) -> Result<(), 运行时错误> {
     type_t.slots.borrow_mut().fill(&type_t);
     let object_t = bt.object_type.clone();
     {
-        let mut d = object_t.dict.borrow_mut();
+        let mut d = object_t.字典字段.borrow_mut();
         let new = bf("__新建__", "__new__", bi_object_new);
         d.insert("__新建__".to_string(), new.clone());
         let hook = bf("__初始化子类__", "__init_subclass__", bi_object_init_subclass);
@@ -597,7 +597,7 @@ fn bi_object_new(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时�
     };
     Ok(值::new_instance(crate::值模块::实例 {
         class: cls,
-        dict: RefCell::new(HashMap::new()),
+        字典字段: RefCell::new(HashMap::new()),
         payload: RefCell::new(None),
     }))
 }
@@ -1069,7 +1069,7 @@ fn bi_vars(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
             let mut out = 字典::新建();
             let pairs: Vec<(String, 值)> = inst
                 .borrow()
-                .dict
+                .字典字段
                 .borrow()
                 .iter()
                 .map(|(k, v)| (k.clone(), v.clone()))
@@ -1082,7 +1082,7 @@ fn bi_vars(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
         Some(值::类型(t)) => {
             let mut out = 字典::新建();
             let pairs: Vec<(String, 值)> = t
-                .dict
+                .字典字段
                 .borrow()
                 .iter()
                 .map(|(k, v)| (k.clone(), v.clone()))
@@ -1176,7 +1176,7 @@ fn bi_locals(vm: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行时错误
     let mut d = 字典::新建();
     let pairs: Vec<(String, 值)> = match vm.frames.last() {
         Some(f) => f
-            .code
+            .代码
             .varnames
             .iter()
             .cloned()
@@ -1192,7 +1192,7 @@ fn bi_locals(vm: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行时错误
 
 fn 收集类名(cls: &Rc<crate::类型对象::类型对象>, out: &mut Vec<String>) {
     for t in cls.mro.borrow().iter() {
-        out.extend(t.dict.borrow().keys().cloned());
+        out.extend(t.字典字段.borrow().keys().cloned());
     }
 }
 
@@ -1201,7 +1201,7 @@ fn 目录项(对象: &值) -> Vec<String> {
         值::实例(inst) => {
             let (cls, keys) = {
                 let i = inst.borrow();
-                let keys: Vec<String> = i.dict.borrow().keys().cloned().collect();
+                let keys: Vec<String> = i.字典字段.borrow().keys().cloned().collect();
                 (i.class.clone(), keys)
             };
             let mut out = keys;
@@ -1231,7 +1231,7 @@ fn bi_dir(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
         None => {
             let mut out: Vec<String> = Vec::new();
             if let Some(f) = vm.frames.last() {
-                out.extend(f.code.varnames.iter().cloned());
+                out.extend(f.代码.varnames.iter().cloned());
             }
             out.extend(vm.globals.borrow().keys().cloned());
             out
@@ -1436,7 +1436,7 @@ fn prop_field(v: &值, key: &str) -> 值 {
     match v {
         值::实例(i) => i
             .borrow()
-            .dict
+            .字典字段
             .borrow()
             .get(key)
             .cloned()
@@ -1450,7 +1450,7 @@ fn prop_with(v: &值, key: &str, val: 值) -> 值 {
     match v {
         值::实例(i) => {
             let class = i.borrow().class.clone();
-            let mut d = i.borrow().dict.borrow().clone();
+            let mut d = i.borrow().字典字段.borrow().clone();
             d.insert(key.to_string(), val);
             值::new_instance_with(&class, d)
         }
@@ -1539,13 +1539,13 @@ fn bi_super(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> 
                         return Err(vm.构造运行时错误("RuntimeError", "超级() 只能在方法里调用"))
                     }
                 };
-                let first = match f.code.argnames.first() {
+                let first = match f.代码.argnames.first() {
                     Some(n) => n.clone(),
                     None => {
                         return Err(vm.构造运行时错误("RuntimeError", "超级() 只能在方法里调用"))
                     }
                 };
-                (f.code.clone(), first)
+                (f.代码.clone(), first)
             };
             let t = match code.defining_class.borrow().clone() {
                 Some(t) => t,
@@ -1597,7 +1597,7 @@ fn bi_property(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错�
     );
     Ok(值::new_instance(实例 {
         class: pt,
-        dict: RefCell::new(dict),
+        字典字段: RefCell::new(dict),
         payload: RefCell::new(None),
     }))
 }
@@ -1610,7 +1610,7 @@ fn bi_classmethod(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时�
     dict.insert("函数".to_string(), f);
     Ok(值::new_instance(实例 {
         class: t,
-        dict: RefCell::new(dict),
+        字典字段: RefCell::new(dict),
         payload: RefCell::new(None),
     }))
 }
@@ -1626,7 +1626,7 @@ fn bi_staticmethod(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时�
     dict.insert("函数".to_string(), f);
     Ok(值::new_instance(实例 {
         class: t,
-        dict: RefCell::new(dict),
+        字典字段: RefCell::new(dict),
         payload: RefCell::new(None),
     }))
 }

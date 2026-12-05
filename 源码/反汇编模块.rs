@@ -19,7 +19,7 @@ fn 反汇编模块(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时�
     match &arg {
         值::文本(src) => 反汇编源码文本(src),
         值::函数(f) => {
-            let code = f.code.clone();
+            let code = f.代码.clone();
             Ok(文本值(code.dis()))
         }
         other => {

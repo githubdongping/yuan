@@ -646,7 +646,7 @@ fn 数据库表名(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时
 struct 任务 {
     名称: String,
     func: 值,
-    args: Vec<值>,
+    实参: Vec<值>,
 }
 
 thread_local! {
@@ -679,7 +679,7 @@ fn 线程启动(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错
         c.borrow_mut().push(任务 {
             名称: name.clone(),
             func,
-            args: call_args,
+            实参: call_args,
         })
     });
     Ok(文本值(name))
@@ -687,7 +687,7 @@ fn 线程启动(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错
 
 fn 线程运行一个(vm: &mut 虚拟机, idx: usize) -> Result<(String, 值), 运行时错误> {
     let task = THREAD_TASKS.with(|c| c.borrow_mut().remove(idx));
-    let r = vm.调用值(&task.func, task.args, vec![])?;
+    let r = vm.调用值(&task.func, task.实参, vec![])?;
     THREAD_DONE.with(|c| c.borrow_mut().push((task.名称.clone(), r.clone())));
     Ok((task.名称, r))
 }

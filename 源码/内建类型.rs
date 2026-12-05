@@ -3464,7 +3464,7 @@ pub fn prop_get(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错�
     let this = args.first().cloned().unwrap_or(值::空);
     let inst = args.get(1).cloned().unwrap_or(值::空);
     let getter = match &this {
-        值::实例(i) => i.borrow().dict.borrow().get("获取器").cloned(),
+        值::实例(i) => i.borrow().字典字段.borrow().get("获取器").cloned(),
         _ => None,
     };
     match getter {
@@ -3479,7 +3479,7 @@ pub fn prop_set(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错�
     let inst = args.get(1).cloned().unwrap_or(值::空);
     let value = args.get(2).cloned().unwrap_or(值::空);
     let setter = match &this {
-        值::实例(i) => i.borrow().dict.borrow().get("设置器").cloned(),
+        值::实例(i) => i.borrow().字典字段.borrow().get("设置器").cloned(),
         _ => None,
     };
     match setter {
@@ -3496,7 +3496,7 @@ pub fn prop_set(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错�
 /// 取出描述符实例字典里保存的「函数」。
 fn descriptor_func(v: &值) -> Option<值> {
     match v {
-        值::实例(i) => i.borrow().dict.borrow().get("函数").cloned(),
+        值::实例(i) => i.borrow().字典字段.borrow().get("函数").cloned(),
         _ => None,
     }
 }

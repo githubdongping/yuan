@@ -322,8 +322,8 @@ impl 编译器对象 {
         u.depth += pushes;
         u.instrs.push(指令 {
             op,
-            line: pos.line,
-            col: pos.col,
+            行: pos.行,
+            列: pos.列,
         });
     }
 
@@ -396,7 +396,7 @@ impl 编译器对象 {
             }
         }
         let scope = u.scope;
-        let is_class = self.sym.scope(scope).kind == 作用域种类::Class;
+        let is_class = self.sym.scope(scope).种类 == 作用域种类::Class;
         match self.sym.symbol_kind(scope, name) {
             // 类体的名字走**类命名空间**（`LOAD_NAME` / `STORE_NAME`），
             // 与函数作用域的快速局部槽不同：类体可以直接使用 `__准备__`
@@ -1190,11 +1190,11 @@ impl 编译器对象 {
         }
 
         // 3. 默认值（运行时求值，压在栈上）。
-        for d in &f.args.defaults {
+        for d in &f.实参.defaults {
             self.compile_expr(d, pos)?;
         }
         let mut nkwdefaults = 0usize;
-        for d in &f.args.kw_defaults {
+        for d in &f.实参.kw_defaults {
             if let Some(d) = d {
                 self.compile_expr(d, pos)?;
                 nkwdefaults += 1;
@@ -1203,16 +1203,16 @@ impl 编译器对象 {
 
         // 4. 创建函数。
         let mut fl = 0u32;
-        if f.args.vararg.is_some() {
+        if f.实参.vararg.is_some() {
             fl |= flags::可变参数标志;
         }
-        if f.args.kwarg.is_some() {
+        if f.实参.kwarg.is_some() {
             fl |= flags::可变关键字参数标志;
         }
         self.emit(
             操作::MakeFunction {
                 code: code_idx,
-                ndefaults: f.args.defaults.len(),
+                ndefaults: f.实参.defaults.len(),
                 nkwdefaults,
                 flags: fl,
                 closure,
@@ -1244,16 +1244,16 @@ impl 编译器对象 {
         qualname: &str,
         pos: 位置,
     ) -> Result<usize, 编译错误> {
-        let mut unit = self.new_unit(scope, &f.名称, qualname, pos.line);
+        let mut unit = self.new_unit(scope, &f.名称, qualname, pos.行);
         // 形参信息要在指令生成前写好。
         let mut argnames: Vec<String> = Vec::new();
-        argnames.extend(f.args.posonly.iter().cloned());
-        argnames.extend(f.args.args.iter().cloned());
-        let kwonlynames: Vec<String> = f.args.kwonly.clone();
-        let varargname = f.args.vararg.clone();
-        let kwargname = f.args.kwarg.clone();
+        argnames.extend(f.实参.posonly.iter().cloned());
+        argnames.extend(f.实参.实参.iter().cloned());
+        let kwonlynames: Vec<String> = f.实参.kwonly.clone();
+        let varargname = f.实参.vararg.clone();
+        let kwargname = f.实参.kwarg.clone();
         let argcount = argnames.len();
-        let posonlyargcount = f.args.posonly.len();
+        let posonlyargcount = f.实参.posonly.len();
         let kwonlyargcount = kwonlynames.len();
         let mut fl = if f.is_async {
             // 协程在实现上就是生成器：既能被 等待 驱动，也能被 循环 迭代。
@@ -1322,7 +1322,7 @@ impl 编译器对象 {
         }
         // 2b. 类关键字（`元类=...`、`__初始化子类__` 的额外参数）。
         for kw in &c.keywords {
-            self.compile_expr(&kw.value, pos)?;
+            self.compile_expr(&kw.值项, pos)?;
         }
         let kw_names: Vec<usize> = c
             .keywords
@@ -1371,7 +1371,7 @@ impl 编译器对象 {
         qualname: &str,
         pos: 位置,
     ) -> Result<usize, 编译错误> {
-        let unit = self.new_unit(scope, &c.名称, qualname, pos.line);
+        let unit = self.new_unit(scope, &c.名称, qualname, pos.行);
         self.units.push(unit);
         self.compile_stmts(&c.body)?;
         { let c = self.intern_const(值::空); self.emit(操作::LoadConst(c), pos); }
@@ -1993,7 +1993,7 @@ impl 编译器对象 {
     ) -> Result<(), 编译错误> {
         let has_star = args
             .iter()
-            .any(|a| matches!(a.value, crate::语法树::表达式::Starred(_)));
+            .any(|a| matches!(a.值项, crate::语法树::表达式::Starred(_)));
         let has_dstar = keywords.iter().any(|k| k.名称 == "**");
 
         self.compile_expr(func, pos)?;
@@ -2001,13 +2001,13 @@ impl 编译器对象 {
         if !has_star && !has_dstar {
             // —— 快路径 ——
             for a in args {
-                self.compile_expr(&a.value, pos)?;
+                self.compile_expr(&a.值项, pos)?;
             }
             if keywords.is_empty() {
                 self.emit(操作::Call(args.len()), pos);
             } else {
                 for k in keywords {
-                    self.compile_expr(&k.value, pos)?;
+                    self.compile_expr(&k.值项, pos)?;
                 }
                 let names: Vec<值> = keywords
                     .iter()
@@ -2031,7 +2031,7 @@ impl 编译器对象 {
         self.emit(操作::BuildList(0), pos);
         self.emit(操作::StoreFast(list_slot), pos);
         for a in args {
-            match &a.value {
+            match &a.值项 {
                 crate::语法树::表达式::Starred(inner) => {
                     // `*x`
                     self.compile_expr(inner, pos)?;
@@ -2051,12 +2051,12 @@ impl 编译器对象 {
         self.emit(操作::StoreFast(dict_slot), pos);
         for k in keywords {
             if k.名称 == "**" {
-                self.compile_expr(&k.value, pos)?;
+                self.compile_expr(&k.值项, pos)?;
                 self.emit(操作::DictUpdate(dict_slot), pos);
             } else {
                 let c = self.intern_const(值::文本(k.名称.as_str().into()));
                 self.emit(操作::LoadConst(c), pos);
-                self.compile_expr(&k.value, pos)?;
+                self.compile_expr(&k.值项, pos)?;
                 self.emit(操作::DictSetItem(dict_slot), pos);
             }
         }
@@ -2085,10 +2085,10 @@ impl 编译器对象 {
         }
 
         // 函数体。
-        let mut unit = self.new_unit(scope, "<匿名函数>", "<匿名函数>", pos.line);
+        let mut unit = self.new_unit(scope, "<匿名函数>", "<匿名函数>", pos.行);
         let mut argnames: Vec<String> = Vec::new();
         argnames.extend(args.posonly.iter().cloned());
-        argnames.extend(args.args.iter().cloned());
+        argnames.extend(args.实参.iter().cloned());
         let kwonlynames = args.kwonly.clone();
         let varargname = args.vararg.clone();
         let kwargname = args.kwarg.clone();
@@ -2189,7 +2189,7 @@ impl 编译器对象 {
         let closure = self.closure_for(scope);
 
         // 隐式生成器函数：一个形参接住外层求好的第一个可迭代对象。
-        let mut unit = self.new_unit(scope, "<生成器表达式>", "<生成器表达式>", pos.line);
+        let mut unit = self.new_unit(scope, "<生成器表达式>", "<生成器表达式>", pos.行);
         unit.argcount = 1;
         unit.has_yield = true;
         self.units.push(unit);
@@ -2247,8 +2247,8 @@ impl 编译器对象 {
         let cont = self.here();
         let for_iter = self.emit_jump(操作::ForIter(0), pos);
         let slot = self.new_hidden("推导变量");
-        self.bind_overlay(&g.target, slot);
-        self.compile_store_target(&g.target, pos)?;
+        self.bind_overlay(&g.目标, slot);
+        self.compile_store_target(&g.目标, pos)?;
         let mut filter_jumps = Vec::new();
         for cond in &g.ifs {
             self.compile_expr(cond, pos)?;
@@ -2310,8 +2310,8 @@ impl 编译器对象 {
 
         // 循环变量放进覆盖层。
         let slot = self.new_hidden("推导变量");
-        self.bind_overlay(&g.target, slot);
-        self.compile_store_target(&g.target, pos)?;
+        self.bind_overlay(&g.目标, slot);
+        self.compile_store_target(&g.目标, pos)?;
 
         // 过滤条件。
         let mut filter_jumps = Vec::new();
@@ -2357,8 +2357,8 @@ impl 编译器对象 {
         编译错误 {
             message,
             file: self.filename.clone().into(),
-            line: pos.line,
-            col: pos.col,
+            行: pos.行,
+            列: pos.列,
         }
     }
 }

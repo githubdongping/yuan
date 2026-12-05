@@ -323,7 +323,7 @@ impl 内存视图对象 {
 /// 集合的存储：保序的条目表 + 哈希索引（成员判断 O(1)）。
 pub struct 集合值 {
     pub entries: Vec<值>,
-    pub index: std::collections::HashSet<值>,
+    pub 索引: std::collections::HashSet<值>,
 }
 
 impl 集合值 {
@@ -338,7 +338,7 @@ impl 集合值 {
         s
     }
     pub fn 插入(&mut self, v: 值) -> bool {
-        if self.index.insert(v.clone()) {
+        if self.索引.insert(v.clone()) {
             self.entries.push(v);
             true
         } else {
@@ -346,7 +346,7 @@ impl 集合值 {
         }
     }
     pub fn 移除(&mut self, v: &值) -> Option<值> {
-        if self.index.remove(v) {
+        if self.索引.remove(v) {
             if let Some(i) = self.entries.iter().position(|x| x == v) {
                 return Some(self.entries.remove(i));
             }
@@ -357,7 +357,7 @@ impl 集合值 {
         self.移除(v).is_some()
     }
     pub fn 包含(&self, v: &值) -> bool {
-        self.index.contains(v)
+        self.索引.contains(v)
     }
     pub fn 长度(&self) -> usize {
         self.entries.len()
@@ -373,11 +373,11 @@ impl 集合值 {
     }
     pub fn 清空(&mut self) {
         self.entries.clear();
-        self.index.clear();
+        self.索引.clear();
     }
     pub fn 弹出元素(&mut self) -> Option<值> {
         let v = self.entries.pop()?;
-        self.index.remove(&v);
+        self.索引.remove(&v);
         Some(v)
     }
     pub fn replace(&mut self, items: Vec<值>) {
@@ -393,9 +393,9 @@ impl 集合值 {
                 new.push(v);
             }
         }
-        self.index.clear();
+        self.索引.clear();
         for v in &new {
-            self.index.insert(v.clone());
+            self.索引.insert(v.clone());
         }
         self.entries = new;
     }
@@ -506,7 +506,7 @@ pub struct 实例 {
     /// 所属类。
     pub class: Rc<类型对象>,
     /// 实例属性字典，对应 CPython 的 `tp_dictoffset` 指向的 `__dict__`。
-    pub dict: RefCell<HashMap<String, 值>>,
+    pub 字典字段: RefCell<HashMap<String, 值>>,
     /// 内建基类的存储（继承自 列表/文本/字典/集合 时使用）。
     ///
     /// CPython 里内建类型的子类通过 `tp_basicsize` 共享基类布局；
@@ -522,7 +522,7 @@ pub struct 函数对象 {
     /// 限定名（`类.方法`）。
     pub qualname: String,
     /// 编译产物。
-    pub code: Rc<代码对象>,
+    pub 代码: Rc<代码对象>,
     /// 定义处的全局命名空间。
     pub globals: Rc<RefCell<HashMap<String, 值>>>,
     /// 闭包捕获的自由变量单元（对应 CPython 的 cell 数组）。
@@ -578,7 +578,7 @@ pub struct 模块对象 {
     /// 模块名。
     pub 名称: String,
     /// 模块命名空间。
-    pub dict: RefCell<HashMap<String, 值>>,
+    pub 字典字段: RefCell<HashMap<String, 值>>,
 }
 
 /// 保持插入顺序的字典。
@@ -588,7 +588,7 @@ pub struct 模块对象 {
 #[derive(Default, Debug)]
 pub struct 字典 {
     entries: Vec<(值, 值)>,
-    index: HashMap<值, usize>,
+    索引: HashMap<值, usize>,
 }
 
 impl 字典 {
@@ -605,22 +605,22 @@ impl 字典 {
     }
 
     pub fn 取(&self, key: &值) -> Option<&值> {
-        self.index.get(key).map(|&i| &self.entries[i].1)
+        self.索引.get(key).map(|&i| &self.entries[i].1)
     }
 
     pub fn contains_key(&self, key: &值) -> bool {
-        self.index.contains_key(key)
+        self.索引.contains_key(key)
     }
 
     /// 插入或覆盖。返回 `true` 表示是新键。
     pub fn 插入(&mut self, key: 值, value: 值) -> bool {
-        match self.index.get(&key) {
+        match self.索引.get(&key) {
             Some(&i) => {
                 self.entries[i].1 = value;
                 false
             }
             None => {
-                self.index.insert(key.clone(), self.entries.len());
+                self.索引.insert(key.clone(), self.entries.len());
                 self.entries.push((key, value));
                 true
             }
@@ -629,19 +629,19 @@ impl 字典 {
 
     /// 删除。返回被删除的值。
     pub fn 移除(&mut self, key: &值) -> Option<值> {
-        let i = self.index.remove(key)?;
+        let i = self.索引.remove(key)?;
         let (_, v) = self.entries.remove(i);
         // 删除后所有后续下标前移，重建索引。
-        self.index.clear();
+        self.索引.clear();
         for (n, (k, _)) in self.entries.iter().enumerate() {
-            self.index.insert(k.clone(), n);
+            self.索引.insert(k.clone(), n);
         }
         Some(v)
     }
 
     pub fn 清空(&mut self) {
         self.entries.clear();
-        self.index.clear();
+        self.索引.clear();
     }
 
     pub fn 键(&self) -> Vec<值> {
@@ -693,7 +693,7 @@ impl 值 {
     ) -> 值 {
         值::new_instance(实例 {
             class: class.clone(),
-            dict: std::cell::RefCell::new(dict),
+            字典字段: std::cell::RefCell::new(dict),
             payload: std::cell::RefCell::new(None),
         })
     }
@@ -1172,7 +1172,7 @@ impl std::fmt::Debug for 值 {
             值::内存视图(m) => {
                 write!(fmt, "内存视图({}..{})", m.off, m.off + m.nbytes)
             }
-            值::部分(p) => write!(fmt, "部分函数({:?}, {:?})", p.func, p.args),
+            值::部分(p) => write!(fmt, "部分函数({:?}, {:?})", p.func, p.实参),
             值::文本(s) => write!(fmt, "{:?}", s),
             值::字节串(b) => write!(fmt, "{:?}", b),
             值::字节数组(b) => write!(fmt, "bytearray({:?})", b.borrow()),
@@ -1380,5 +1380,5 @@ pub struct 部分函数对象 {
     /// 被包装的可调用对象。
     pub func: 值,
     /// 已绑定的位置参数。
-    pub args: Vec<值>,
+    pub 实参: Vec<值>,
 }

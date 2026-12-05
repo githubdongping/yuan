@@ -539,7 +539,7 @@ fn 运行原生(src: &str, filename: &str) -> Result<(), i32> {
     let (native, skipped) = compile_module(&module);
     println!("原生编译：成功 {} 个函数", native.funcs.len());
     for f in &native.funcs {
-        println!("  {}（{} 个参数，{} 字节机器码）", f.名称, f.arity, f.code.len());
+        println!("  {}（{} 个参数，{} 字节机器码）", f.名称, f.arity, f.代码.len());
     }
     if !skipped.is_empty() {
         println!("跳过 {} 个（继续由解释器执行）：", skipped.len());

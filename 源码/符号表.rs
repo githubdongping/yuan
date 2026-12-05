@@ -59,7 +59,7 @@ pub enum 符号种类 {
 #[derive(Debug)]
 pub struct 作用域 {
     /// 作用域种类。
-    pub kind: 作用域种类,
+    pub 种类: 作用域种类,
     /// 作用域名（函数名 / 类名 / `<模块>`）。
     pub 名称: String,
     /// 父作用域下标。
@@ -87,7 +87,7 @@ pub struct 作用域 {
 impl 作用域 {
     fn 新建(kind: 作用域种类, name: String, parent: Option<usize>) -> Self {
         作用域 {
-            kind,
+            种类: kind,
             名称: name,
             parent,
             children: Vec::new(),
@@ -394,10 +394,10 @@ impl 构建器 {
         for d in &f.decorators {
             self.visit_expr(d);
         }
-        for a in &f.args.defaults {
+        for a in &f.实参.defaults {
             self.visit_expr(a);
         }
-        for v in &f.args.kw_defaults {
+        for v in &f.实参.kw_defaults {
             if let Some(v) = v {
                 self.visit_expr(v);
             }
@@ -408,7 +408,7 @@ impl 构建器 {
         self.bind(&f.名称);
         let idx = self.push_scope(作用域种类::函数对象, f.名称.clone());
         self.node_scopes.insert(key, idx);
-        self.bind_params(&f.args);
+        self.bind_params(&f.实参);
         for s in &f.body {
             self.visit_stmt(s);
         }
@@ -419,7 +419,7 @@ impl 构建器 {
         for a in &args.posonly {
             self.bind(a);
         }
-        for a in &args.args {
+        for a in &args.实参 {
             self.bind(a);
         }
         for a in &args.kwonly {
@@ -441,7 +441,7 @@ impl 构建器 {
             self.visit_expr(b);
         }
         for k in &c.keywords {
-            self.visit_expr(&k.value);
+            self.visit_expr(&k.值项);
         }
         self.bind(&c.名称);
         let idx = self.push_scope(作用域种类::Class, c.名称.clone());
@@ -484,10 +484,10 @@ impl 构建器 {
             } => {
                 self.visit_expr(func);
                 for a in args {
-                    self.visit_expr(&a.value);
+                    self.visit_expr(&a.值项);
                 }
                 for k in keywords {
-                    self.visit_expr(&k.value);
+                    self.visit_expr(&k.值项);
                 }
             }
             表达式::Tuple(elts) | 表达式::List(elts) | 表达式::Set(elts) => {
@@ -590,7 +590,7 @@ impl 构建器 {
             } else {
                 self.visit_expr(&g.iter);
             }
-            self.visit_target(&g.target);
+            self.visit_target(&g.目标);
             for cond in &g.ifs {
                 self.visit_expr(cond);
             }
@@ -687,7 +687,7 @@ fn find_home(scopes: &[作用域], from: usize, name: &str) -> Option<usize> {
     let mut cur = scopes[from].parent;
     while let Some(i) = cur {
         let s = &scopes[i];
-        if s.kind.provides_closure() && s.bound.contains(name) && !s.globals.contains(name) {
+        if s.种类.provides_closure() && s.bound.contains(name) && !s.globals.contains(name) {
             return Some(i);
         }
         cur = s.parent;
@@ -720,7 +720,7 @@ fn resolve(table: &mut 符号表对象) {
         for name in names {
             let s = &table.scopes[i];
             // 模块作用域：所有名字都走全局命名空间
-            if s.kind == 作用域种类::模块对象 {
+            if s.种类 == 作用域种类::模块对象 {
                 kinds.insert(name, 符号种类::Global);
                 continue;
             }

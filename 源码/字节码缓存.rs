@@ -284,8 +284,8 @@ fn 写代码对象(w: &mut 写器, c: &代码对象) -> Result<(), String> {
     w.var(c.instrs.len() as u64);
     for ins in &c.instrs {
         ins.op.编码(w);
-        w.var(ins.line as u64);
-        w.var(ins.col as u64);
+        w.var(ins.行 as u64);
+        w.var(ins.列 as u64);
     }
     w.var(c.argcount as u64);
     w.var(c.posonlyargcount as u64);

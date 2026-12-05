@@ -41,16 +41,16 @@ const MAX_DEPTH: u32 = 100;
 /// 内部用这个可跨线程的形态报错，回到调用方再还原成 [`编译错误`]。
 struct 解析失败 {
     message: String,
-    line: u32,
-    col: u32,
+    行: u32,
+    列: u32,
 }
 
 impl From<编译错误> for 解析失败 {
     fn from(e: 编译错误) -> Self {
         解析失败 {
             message: e.message,
-            line: e.line,
-            col: e.col,
+            行: e.行,
+            列: e.列,
         }
     }
 }
@@ -95,8 +95,8 @@ where
             return Err(编译错误 {
                 message: format!("解析失败：无法创建解析线程：{}", e),
                 file,
-                line: 1,
-                col: 1,
+                行: 1,
+                列: 1,
             })
         }
     };
@@ -105,14 +105,14 @@ where
         Ok(Err(fail)) => Err(编译错误 {
             message: fail.message,
             file,
-            line: fail.line,
-            col: fail.col,
+            行: fail.行,
+            列: fail.列,
         }),
         Err(_) => Err(编译错误 {
             message: "解析失败：解析线程异常终止（嵌套层级可能过深）".to_string(),
             file,
-            line: 1,
-            col: 1,
+            行: 1,
+            列: 1,
         }),
     }
 }
@@ -151,9 +151,9 @@ impl 解析器对象 {
     fn 新建(tokens: Vec<记号>, filename: &str) -> Self {
         let file: Rc<str> = Rc::from(filename);
         let end = 记号 {
-            kind: 记号种类::EndMarker,
-            line: 0,
-            col: 0,
+            种类: 记号种类::EndMarker,
+            行: 0,
+            列: 0,
         };
         解析器对象 {
             tokens,
@@ -180,8 +180,8 @@ impl 解析器对象 {
     fn peek_pos(&self) -> 语法树::位置 {
         let t = self.peek();
         语法树::位置 {
-            line: t.line,
-            col: t.col,
+            行: t.行,
+            列: t.列,
         }
     }
 
@@ -196,17 +196,17 @@ impl 解析器对象 {
 
     /// 当前记号是否是指定运算符。
     fn at_op(&self, op: &str) -> bool {
-        matches!(&self.peek().kind, 记号种类::操作(o) if o == op)
+        matches!(&self.peek().种类, 记号种类::操作(o) if o == op)
     }
 
     /// 当前记号是否是指定关键字。
     fn at_kw(&self, kw: 关键字种类) -> bool {
-        matches!(&self.peek().kind, 记号种类::关键字实参(k) if *k == kw)
+        matches!(&self.peek().种类, 记号种类::关键字实参(k) if *k == kw)
     }
 
     /// 当前记号是否是指定名字（用于 `不是` / `不在` 这类非关键字写法）。
     fn at_name(&self, name: &str) -> bool {
-        matches!(&self.peek().kind, 记号种类::Name(n) if n == name)
+        matches!(&self.peek().种类, 记号种类::Name(n) if n == name)
     }
 
     /// 消费指定运算符，成功返回 `true`。
@@ -253,22 +253,22 @@ impl 解析器对象 {
 
     /// 当前是否已经到文件末尾。
     fn at_end(&self) -> bool {
-        matches!(self.peek().kind, 记号种类::EndMarker)
+        matches!(self.peek().种类, 记号种类::EndMarker)
     }
 
     /// 当前是否是逻辑行结束。
     fn at_newline(&self) -> bool {
-        matches!(self.peek().kind, 记号种类::Newline)
+        matches!(self.peek().种类, 记号种类::Newline)
     }
 
     /// 当前是否是缩进。
     fn at_indent(&self) -> bool {
-        matches!(self.peek().kind, 记号种类::Indent)
+        matches!(self.peek().种类, 记号种类::Indent)
     }
 
     /// 当前是否是反缩进。
     fn at_dedent(&self) -> bool {
-        matches!(self.peek().kind, 记号种类::Dedent)
+        matches!(self.peek().种类, 记号种类::Dedent)
     }
 
     /// 消费一个逻辑行结束。
@@ -296,18 +296,18 @@ impl 解析器对象 {
     fn err(&self, message: impl Into<String>) -> 编译错误 {
         let t = self.peek();
         // 兜底记号的行列是 0，报错时统一落到 1 行 1 列。
-        let (line, col) = if t.line == 0 { (1, 1) } else { (t.line, t.col) };
+        let (line, col) = if t.行 == 0 { (1, 1) } else { (t.行, t.列) };
         编译错误 {
             message: message.into(),
             file: self.filename.clone(),
-            line,
-            col,
+            行: line,
+            列: col,
         }
     }
 
     /// 描述当前记号，用于错误信息。
     fn describe(&self) -> String {
-        match &self.peek().kind {
+        match &self.peek().种类 {
             记号种类::Name(n) => n.clone(),
             记号种类::关键字实参(k) => k.chinese().to_string(),
             记号种类::操作(o) => o.clone(),
@@ -324,7 +324,7 @@ impl 解析器对象 {
 
     /// 读一个标识符。
     fn 解析_标识符(&mut self) -> Result<String, 编译错误> {
-        match self.peek().kind.clone() {
+        match self.peek().种类.clone() {
             记号种类::Name(n) => {
                 self.bump();
                 Ok(n)
@@ -372,7 +372,7 @@ impl 解析器对象 {
 
     /// 当前记号是否开启一条复合语句。
     fn is_compound_start(&self) -> bool {
-        match &self.peek().kind {
+        match &self.peek().种类 {
             记号种类::操作(o) => o == "@",
             记号种类::关键字实参(k) => matches!(
                 k,
@@ -451,7 +451,7 @@ impl 解析器对象 {
     fn 解析_简单语句(&mut self) -> Result<语法树::Stmt, 编译错误> {
         // 语句的起始位置：第一个记号的行列。
         let pos = self.peek_pos();
-        match self.peek().kind.clone() {
+        match self.peek().种类.clone() {
             记号种类::关键字实参(kw) => match kw {
                 关键字种类::Return => {
                     self.bump();
@@ -590,7 +590,7 @@ impl 解析器对象 {
 
     /// 当前记号是否是增强赋值运算符，返回对应二元运算符。
     fn aug_op(&self) -> Option<语法树::二元运算> {
-        let op = match &self.peek().kind {
+        let op = match &self.peek().种类 {
             记号种类::操作(o) => o.as_str(),
             _ => return None,
         };
@@ -644,7 +644,7 @@ impl 解析器对象 {
                 decorators.push(self.解析_表达式()?);
                 self.expect_newline()?;
             }
-            match self.peek().kind.clone() {
+            match self.peek().种类.clone() {
                 记号种类::关键字实参(关键字种类::Def) => return self.解析_函数定义(decorators, Some(pos), false),
                 记号种类::关键字实参(关键字种类::Class) => return self.解析_类定义(decorators, Some(pos)),
                 _ => {
@@ -652,7 +652,7 @@ impl 解析器对象 {
                 }
             }
         }
-        match self.peek().kind.clone() {
+        match self.peek().种类.clone() {
             记号种类::关键字实参(关键字种类::If) => self.解析_如果语句(),
             记号种类::关键字实参(关键字种类::While) => self.解析_当语句(),
             记号种类::关键字实参(关键字种类::For) => self.解析_循环语句(false),
@@ -757,7 +757,7 @@ impl 解析器对象 {
             语法树::语句::函数定义(语法树::函数定义 {
                 is_async,
                 名称: name,
-                args,
+                实参: args,
                 body,
                 decorators,
                 returns,
@@ -835,7 +835,7 @@ impl 解析器对象 {
         self.expect_op(")")?;
 
         out.posonly = posonly;
-        out.args = normal;
+        out.实参 = normal;
         out.kwonly = kwonly;
         out.kw_defaults = kw_defaults;
         // `defaults` 只覆盖 `args` 尾部那些带默认值的参数
@@ -868,12 +868,12 @@ impl 解析器对象 {
                     break;
                 }
                 // 形如 `元类=类型` 的关键字实参
-                if let 记号种类::Name(n) = self.peek().kind.clone() {
-                    if matches!(&self.peek_at(1).kind, 记号种类::操作(o) if o == "=") {
+                if let 记号种类::Name(n) = self.peek().种类.clone() {
+                    if matches!(&self.peek_at(1).种类, 记号种类::操作(o) if o == "=") {
                         self.bump();
                         self.bump();
                         let value = self.解析_表达式()?;
-                        keywords.push(语法树::关键字实参 { 名称: n, value });
+                        keywords.push(语法树::关键字实参 { 名称: n, 值项: value });
                         if !self.eat_op(",") {
                             break;
                         }
@@ -1290,7 +1290,7 @@ impl 解析器对象 {
 
     /// 往后第 `n` 个记号是否是指定关键字。
     fn peek_is_kw(&self, n: usize, kw: 关键字种类) -> bool {
-        matches!(&self.peek_at(n).kind, 记号种类::关键字实参(k) if *k == kw)
+        matches!(&self.peek_at(n).种类, 记号种类::关键字实参(k) if *k == kw)
     }
 
     /// 按位或。
@@ -1457,7 +1457,7 @@ impl 解析器对象 {
                 // 点号后面允许直接写关键字：`文件.删除(...)`、`对象.全局`。
                 // CPython 不允许 `obj.class`，但中文关键字里恰好有 `删除`/`空`/`真` 这些
                 // 很自然的方法名；点在前面已无歧义，这里放宽。
-                let attr = match self.peek().kind.clone() {
+                let attr = match self.peek().种类.clone() {
                     记号种类::关键字实参(k) => {
                         self.bump();
                         k.chinese().to_string()
@@ -1513,12 +1513,12 @@ impl 解析器对象 {
                 break;
             }
             // 关键字实参 `名字=值`
-            if let 记号种类::Name(n) = self.peek().kind.clone() {
-                if matches!(&self.peek_at(1).kind, 记号种类::操作(o) if o == "=") {
+            if let 记号种类::Name(n) = self.peek().种类.clone() {
+                if matches!(&self.peek_at(1).种类, 记号种类::操作(o) if o == "=") {
                     self.bump();
                     self.bump();
                     let value = self.解析_表达式()?;
-                    keywords.push(语法树::关键字实参 { 名称: n, value });
+                    keywords.push(语法树::关键字实参 { 名称: n, 值项: value });
                     if !self.eat_op(",") {
                         break;
                     }
@@ -1531,7 +1531,7 @@ impl 解析器对象 {
                 keywords.push(语法树::关键字实参 {
                     // 「**」解包没有参数名，用 "**" 标记以便编译器区分
                     名称: "**".to_string(),
-                    value: 语法树::表达式::Starred(Box::new(value)),
+                    值项: 语法树::表达式::Starred(Box::new(value)),
                 });
                 if !self.eat_op(",") {
                     break;
@@ -1543,7 +1543,7 @@ impl 解析器对象 {
                 let value = self.解析_表达式()?;
                 args.push(语法树::实参节点 {
                     名称: None,
-                    value: 语法树::表达式::Starred(Box::new(value)),
+                    值项: 语法树::表达式::Starred(Box::new(value)),
                 });
                 if !self.eat_op(",") {
                     break;
@@ -1552,7 +1552,7 @@ impl 解析器对象 {
             }
             args.push(语法树::实参节点 {
                 名称: None,
-                value: self.解析_表达式()?,
+                值项: self.解析_表达式()?,
             });
             if !self.eat_op(",") {
                 break;
@@ -1610,7 +1610,7 @@ impl 解析器对象 {
 
     /// 原子表达式。
     fn 解析_原子(&mut self) -> Result<语法树::表达式, 编译错误> {
-        match self.peek().kind.clone() {
+        match self.peek().种类.clone() {
             记号种类::Int(v) => {
                 self.bump();
                 Ok(语法树::表达式::Int(v))
@@ -1675,7 +1675,7 @@ impl 解析器对象 {
         let mut lit = String::new();
         let mut has_fstring = false;
         loop {
-            match self.peek().kind.clone() {
+            match self.peek().种类.clone() {
                 记号种类::Str(s) => {
                     self.bump();
                     lit.push_str(&s);
@@ -1686,7 +1686,7 @@ impl 解析器对象 {
                     if !lit.is_empty() {
                         parts.push(语法树::格式化部分::Lit(std::mem::take(&mut lit)));
                     }
-                    let converted = self.convert_fstring(&segs, tok.line, tok.col)?;
+                    let converted = self.convert_fstring(&segs, tok.行, tok.列)?;
                     parts.extend(converted);
                 }
                 _ => break,
@@ -1713,7 +1713,7 @@ impl 解析器对象 {
     ) -> Result<Vec<语法树::格式化部分>, 编译错误> {
         let mut parts = Vec::new();
         for seg in segs {
-            match &seg.kind {
+            match &seg.种类 {
                 格式化段种类::Lit(s) => parts.push(语法树::格式化部分::Lit(s.clone())),
                 格式化段种类::表达式 {
                     tokens,
@@ -1751,18 +1751,18 @@ impl 解析器对象 {
             return Err(编译错误 {
                 message: "语法错误：f-string 的替换字段为空".to_string(),
                 file: self.filename.clone(),
-                line,
-                col,
+                行: line,
+                列: col,
             });
         }
         let mut sub = 解析器对象::新建(tokens.to_vec(), &self.filename);
         sub.解析_表达式().map_err(|e| {
-            if e.line == 0 {
+            if e.行 == 0 {
                 编译错误 {
                     message: e.message,
                     file: self.filename.clone(),
-                    line,
-                    col,
+                    行: line,
+                    列: col,
                 }
             } else {
                 e
@@ -1938,7 +1938,7 @@ impl 解析器对象 {
                 ifs.push(self.解析_或表达式()?);
             }
             generators.push(语法树::推导 {
-                target,
+                目标: target,
                 iter,
                 ifs,
                 is_async,
@@ -1973,7 +1973,7 @@ impl 解析器对象 {
                 } else {
                     None
                 };
-                args.args.push(name);
+                args.实参.push(name);
                 if let Some(d) = default {
                     args.defaults.push(d);
                 }
@@ -1994,7 +1994,7 @@ impl 解析器对象 {
     fn 解析_让出(&mut self) -> Result<语法树::表达式, 编译错误> {
         self.bump(); // 让出
         let is_from = self.at_kw(关键字种类::From)
-            || matches!(&self.peek().kind, 记号种类::Name(n) if n == "自");
+            || matches!(&self.peek().种类, 记号种类::Name(n) if n == "自");
         if is_from {
             self.bump();
             let e = self.解析_表达式()?;
@@ -2074,7 +2074,7 @@ impl 解析器对象 {
 
     /// 当前记号是否可以结束一个表达式列表。
     fn at_list_end(&self) -> bool {
-        match &self.peek().kind {
+        match &self.peek().种类 {
             记号种类::Newline | 记号种类::EndMarker | 记号种类::Indent | 记号种类::Dedent => true,
             记号种类::操作(o) => matches!(o.as_str(), ")" | "]" | "}" | "=" | ":" | ";"),
             _ => false,
@@ -2083,7 +2083,7 @@ impl 解析器对象 {
 
     /// 当前记号是否可以开始一个表达式。
     fn at_expr_start(&self) -> bool {
-        match &self.peek().kind {
+        match &self.peek().种类 {
             记号种类::Name(_) | 记号种类::Int(_) | 记号种类::Float(_) | 记号种类::Str(_) => true,
             记号种类::FStr(_) => true,
             记号种类::关键字实参(k) => matches!(
@@ -2167,20 +2167,20 @@ impl 解析器对象 {
             return Ok(语法树::模式节点::Mapping(items, rest));
         }
         // 名字：通配 / 捕获 / 值模式 / 类模式
-        if let 记号种类::Name(name) = self.peek().kind.clone() {
+        if let 记号种类::Name(name) = self.peek().种类.clone() {
             if name == "_" {
                 self.bump();
                 return Ok(语法树::模式节点::Wildcard);
             }
             // 类模式 `名字(...)`
-            if matches!(&self.peek_at(1).kind, 记号种类::操作(o) if o == "(") {
+            if matches!(&self.peek_at(1).种类, 记号种类::操作(o) if o == "(") {
                 let cls = self.解析_点分名()?;
                 self.expect_op("(")?;
                 let mut args = Vec::new();
                 let mut kwd_attrs = Vec::new();
                 while !self.at_op(")") {
-                    if let 记号种类::Name(n) = self.peek().kind.clone() {
-                        if matches!(&self.peek_at(1).kind, 记号种类::操作(o) if o == "=") {
+                    if let 记号种类::Name(n) = self.peek().种类.clone() {
+                        if matches!(&self.peek_at(1).种类, 记号种类::操作(o) if o == "=") {
                             self.bump();
                             self.bump();
                             let pat = self.解析_模式()?;
@@ -2204,7 +2204,7 @@ impl 解析器对象 {
                 });
             }
             // 值模式 `名字.属性`
-            if matches!(&self.peek_at(1).kind, 记号种类::操作(o) if o == ".") {
+            if matches!(&self.peek_at(1).种类, 记号种类::操作(o) if o == ".") {
                 let expr = self.解析_点分名()?;
                 return Ok(语法树::模式节点::值(expr));
             }
@@ -2266,7 +2266,7 @@ fn stmt(node: 语法树::语句, pos: 语法树::位置) -> 语法树::Stmt {
 fn render_spec(spec: &[格式化段]) -> String {
     let mut out = String::new();
     for seg in spec {
-        match &seg.kind {
+        match &seg.种类 {
             格式化段种类::Lit(s) => out.push_str(s),
             格式化段种类::表达式 { tokens, .. } => out.push_str(&render_tokens(tokens)),
         }
@@ -2278,7 +2278,7 @@ fn render_spec(spec: &[格式化段]) -> String {
 fn render_tokens(tokens: &[记号]) -> String {
     let mut out = String::new();
     for t in tokens {
-        match &t.kind {
+        match &t.种类 {
             记号种类::Name(n) => out.push_str(n),
             记号种类::关键字实参(k) => out.push_str(k.english()),
             记号种类::Int(v) => out.push_str(&v.to_string()),

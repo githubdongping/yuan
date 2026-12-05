@@ -9,13 +9,13 @@ use std::fmt;
 /// 源码位置（行、列均 1 起）。
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub struct 位置 {
-    pub line: u32,
-    pub col: u32,
+    pub 行: u32,
+    pub 列: u32,
 }
 
 impl fmt::Display for 位置 {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "第 {} 行第 {} 列", self.line, self.col)
+        write!(f, "第 {} 行第 {} 列", self.行, self.列)
     }
 }
 
@@ -180,14 +180,14 @@ impl 比较运算 {
 #[derive(Clone, Debug)]
 pub struct 实参节点 {
     pub 名称: Option<String>,
-    pub value: 表达式,
+    pub 值项: 表达式,
 }
 
 /// 关键字实参。
 #[derive(Clone, Debug)]
 pub struct 关键字实参 {
     pub 名称: String,
-    pub value: 表达式,
+    pub 值项: 表达式,
 }
 
 /// 形参表。对应 CPython 的 `ast_arguments`。
@@ -196,7 +196,7 @@ pub struct 形参表 {
     /// 仅位置参数（`/` 之前）。
     pub posonly: Vec<String>,
     /// 位置或关键字参数。
-    pub args: Vec<String>,
+    pub 实参: Vec<String>,
     /// `*args`。
     pub vararg: Option<String>,
     /// 仅关键字参数。
@@ -322,7 +322,7 @@ pub enum 推导种类 {
 /// 推导式的 `for` 子句。
 #[derive(Clone, Debug)]
 pub struct 推导 {
-    pub target: 表达式,
+    pub 目标: 表达式,
     pub iter: 表达式,
     pub ifs: Vec<表达式>,
     pub is_async: bool,
@@ -341,7 +341,7 @@ pub struct 函数定义 {
     /// `异步 定义`：调用后得到协程对象。
     pub is_async: bool,
     pub 名称: String,
-    pub args: 形参表,
+    pub 实参: 形参表,
     pub body: Vec<Stmt>,
     pub decorators: Vec<表达式>,
     pub returns: Option<表达式>,

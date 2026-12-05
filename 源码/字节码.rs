@@ -41,11 +41,11 @@ pub enum 处理器种类 {
 #[derive(Clone, Debug)]
 pub struct 处理器 {
     /// 跳转到哪继续执行。
-    pub target: usize,
+    pub 目标: usize,
     /// 处理器种类。
-    pub kind: 处理器种类,
+    pub 种类: 处理器种类,
     /// `with` 处理器保存 `__退出__` 可调用对象。
-    pub data: Option<值>,
+    pub 数据: Option<值>,
 }
 
 /// 一条指令。
@@ -54,14 +54,14 @@ pub struct 指令 {
     /// 操作码。
     pub op: 操作,
     /// 源码行号（用于回溯）。
-    pub line: u32,
+    pub 行: u32,
     /// 源码列号。
-    pub col: u32,
+    pub 列: u32,
 }
 
 impl 指令 {
     pub fn 新建(op: 操作, line: u32, col: u32) -> Self {
-        指令 { op, line, col }
+        指令 { op, 行: line, 列: col }
     }
 }
 
@@ -426,7 +426,7 @@ impl 代码对象 {
             out.push_str(&format!(
                 "{:>4} L{:<4} {}\n",
                 i,
-                ins.line,
+                ins.行,
                 describe_op(&ins.op, &self.consts, &self.names)
             ));
         }
