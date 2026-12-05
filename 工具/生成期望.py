@@ -1747,6 +1747,20 @@ print(len(b), list(b), b[0])
 print(memoryview(bytes([7, 8])).cast('B').tolist())
 '''
 
+CASES['93_内建补充'] = r"""
+print(divmod(7, 2))
+print(pow(2, 10))
+print(pow(2, 10, 1000))
+print(format(3.14159, ".2f"))
+print(format(42, "06d"))
+class 乙:
+    def __init__(self):
+        self.值 = 1
+print(vars(乙())["值"])
+print("值" in dir(乙()))
+print("商余" in globals())
+"""
+
 for name, code in CASES.items():
     src = os.path.join(tmp, name + '.py')
     io.open(src, 'w', encoding='utf-8', newline='').write(code)

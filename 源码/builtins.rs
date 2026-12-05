@@ -91,6 +91,13 @@ pub fn install(vm: &mut Vm) -> Result<(), RuntimeError> {
     reg_func(&mut b, "映射", "map", bi_map);
     reg_func(&mut b, "过滤", "filter", bi_filter);
     reg_func(&mut b, "反转", "reversed", bi_reversed);
+    reg_func(&mut b, "全局变量", "globals", bi_globals);
+    reg_func(&mut b, "局部变量", "locals", bi_locals);
+    reg_func(&mut b, "目录", "dir", bi_dir);
+    reg_func(&mut b, "变量", "vars", bi_vars);
+    reg_func(&mut b, "商余", "divmod", bi_divmod);
+    reg_func(&mut b, "幂", "pow", bi_pow);
+    reg_func(&mut b, "格式", "format", bi_format);
     reg_func(&mut b, "全部", "all", bi_all);
     reg_func(&mut b, "任意", "any", bi_any);
     reg_func(&mut b, "表示", "repr", bi_repr);
@@ -888,6 +895,199 @@ fn bi_filter(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
         }
     }
     Ok(Value::new_list(out))
+}
+
+fn bi_format(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+    let v = args
+        .first()
+        .cloned()
+        .ok_or_else(|| typo("格式() 需要至少一个参数"))?;
+    let spec = match args.get(1) {
+        Some(Value::Str(s)) => s.to_string(),
+        None => String::new(),
+        Some(other) => {
+            return Err(typo(format!(
+                "格式() 的格式说明符必须是文本，得到「{}」",
+                other.type_name()
+            )))
+        }
+    };
+    let out = crate::builtin_types::apply_format_spec(vm, &v, &spec)?;
+    Ok(Value::Str(Rc::from(out)))
+}
+
+fn bi_divmod(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+    if args.len() != 2 {
+        return Err(typo("商余() 需要两个参数"));
+    }
+    let a = vm.binary_op(crate::ast::BinOp::FloorDiv, &args[0], &args[1])?;
+    let b = vm.binary_op(crate::ast::BinOp::Mod, &args[0], &args[1])?;
+    Ok(Value::Tuple(Rc::new(vec![a, b])))
+}
+
+fn pow_mod(mut base: i128, mut exp: i128, m: i128) -> i128 {
+    let mut result: i128 = 1 % m;
+    base %= m;
+    while exp > 0 {
+        if exp & 1 == 1 {
+            result = (result * base) % m;
+        }
+        base = (base * base) % m;
+        exp >>= 1;
+    }
+    result
+}
+
+fn bi_pow(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+    if args.len() < 2 || args.len() > 3 {
+        return Err(typo("幂() 需要 2 或 3 个参数"));
+    }
+    if args.len() == 2 {
+        return vm.binary_op(crate::ast::BinOp::Pow, &args[0], &args[1]);
+    }
+    let to_i = |v: &Value| -> Result<i128, RuntimeError> {
+        match v {
+            Value::Int(i) => Ok(*i as i128),
+            _ => Err(typo("幂() 的三参数形式只支持整数")),
+        }
+    };
+    let base = to_i(&args[0])?;
+    let exp = to_i(&args[1])?;
+    let m = to_i(&args[2])?;
+    if m == 0 {
+        return Err(RuntimeError::new("ValueError", "幂() 的模不能为零".to_string()));
+    }
+    let r = pow_mod(base, exp, m);
+    Ok(Value::Int(r as i64))
+}
+
+fn bi_vars(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+    match args.first() {
+        None => bi_locals(vm, args),
+        Some(Value::Dict(d)) => Ok(Value::Dict(d.clone())),
+        Some(Value::Instance(inst)) => {
+            let mut out = PyDict::new();
+            let pairs: Vec<(String, Value)> = inst
+                .borrow()
+                .dict
+                .borrow()
+                .iter()
+                .map(|(k, v)| (k.clone(), v.clone()))
+                .collect();
+            for (k, v) in pairs {
+                out.insert(Value::Str(Rc::from(k)), v);
+            }
+            Ok(Value::Dict(Rc::new(RefCell::new(out))))
+        }
+        Some(Value::Type(t)) => {
+            let mut out = PyDict::new();
+            let pairs: Vec<(String, Value)> = t
+                .dict
+                .borrow()
+                .iter()
+                .map(|(k, v)| (k.clone(), v.clone()))
+                .collect();
+            for (k, v) in pairs {
+                out.insert(Value::Str(Rc::from(k)), v);
+            }
+            Ok(Value::Dict(Rc::new(RefCell::new(out))))
+        }
+        Some(other) => Err(typo(format!(
+            "变量() 不支持「{}」",
+            other.type_name()
+        ))),
+    }
+}
+
+fn bi_globals(vm: &mut Vm, _args: Vec<Value>) -> Result<Value, RuntimeError> {
+    let mut d = PyDict::new();
+    let pairs: Vec<(String, Value)> = vm
+        .globals
+        .borrow()
+        .iter()
+        .map(|(k, v)| (k.clone(), v.clone()))
+        .collect();
+    for (k, v) in pairs {
+        d.insert(Value::Str(Rc::from(k)), v);
+    }
+    Ok(Value::Dict(Rc::new(RefCell::new(d))))
+}
+
+fn bi_locals(vm: &mut Vm, _args: Vec<Value>) -> Result<Value, RuntimeError> {
+    let mut d = PyDict::new();
+    let pairs: Vec<(String, Value)> = match vm.frames.last() {
+        Some(f) => f
+            .code
+            .varnames
+            .iter()
+            .cloned()
+            .zip(f.locals.iter().cloned())
+            .collect(),
+        None => Vec::new(),
+    };
+    for (k, v) in pairs {
+        d.insert(Value::Str(Rc::from(k)), v);
+    }
+    Ok(Value::Dict(Rc::new(RefCell::new(d))))
+}
+
+fn 收集类名(cls: &Rc<crate::types::TypeObject>, out: &mut Vec<String>) {
+    for t in cls.mro.borrow().iter() {
+        out.extend(t.dict.borrow().keys().cloned());
+    }
+}
+
+fn 目录项(对象: &Value) -> Vec<String> {
+    match 对象 {
+        Value::Instance(inst) => {
+            let (cls, keys) = {
+                let i = inst.borrow();
+                let keys: Vec<String> = i.dict.borrow().keys().cloned().collect();
+                (i.class.clone(), keys)
+            };
+            let mut out = keys;
+            收集类名(&cls, &mut out);
+            out
+        }
+        Value::Type(t) => {
+            let mut out = Vec::new();
+            收集类名(t, &mut out);
+            out
+        }
+        Value::Dict(d) => d
+            .borrow()
+            .keys()
+            .into_iter()
+            .map(|k| match k {
+                Value::Str(s) => s.to_string(),
+                other => format!("{:?}", other),
+            })
+            .collect(),
+        _ => Vec::new(),
+    }
+}
+
+fn bi_dir(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+    let mut names: Vec<String> = match args.first() {
+        None => {
+            let mut out: Vec<String> = Vec::new();
+            if let Some(f) = vm.frames.last() {
+                out.extend(f.code.varnames.iter().cloned());
+            }
+            out.extend(vm.globals.borrow().keys().cloned());
+            out
+        }
+        Some(v) => {
+            let mut out = 目录项(v);
+            let t = vm.type_of(v);
+            收集类名(&t, &mut out);
+            out
+        }
+    };
+    names.sort();
+    names.dedup();
+    let items: Vec<Value> = names.into_iter().map(|n| Value::Str(Rc::from(n))).collect();
+    Ok(Value::new_list(items))
 }
 
 fn bi_reversed(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
