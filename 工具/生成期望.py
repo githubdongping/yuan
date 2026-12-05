@@ -1900,6 +1900,15 @@ print(名)
 print(对)
 '''
 
+CASES['114_环境变量与进程号'] = r'''
+import os
+os.environ["源语言_测试键"] = "值"
+print(os.environ.get("源语言_测试键"))
+del os.environ["源语言_测试键"]
+print(os.environ.get("源语言_测试键", "缺省"))
+print(os.getpid() > 0)
+'''
+
 for name, code in CASES.items():
     src = os.path.join(tmp, name + '.py')
     io.open(src, 'w', encoding='utf-8', newline='').write(code)
