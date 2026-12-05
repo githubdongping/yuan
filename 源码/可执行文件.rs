@@ -194,9 +194,9 @@ pub fn 追加节区(
 
     // 写节表项。
     let 位置 = table_end;
-    let mut nm = [0u8; 8];
-    nm[..名称.len()].copy_from_slice(名称.as_bytes());
-    输出[位置..位置 + 8].copy_from_slice(&nm);
+    let mut 名称值 = [0u8; 8];
+    名称值[..名称.len()].copy_from_slice(名称.as_bytes());
+    输出[位置..位置 + 8].copy_from_slice(&名称值);
     写32(&mut 输出, 位置 + 8, 数据.len() as u32);
     写32(&mut 输出, 位置 + 12, new_rva);
     写32(&mut 输出, 位置 + 16, new_raw_size);
@@ -229,13 +229,13 @@ pub fn 追加节区(
 }
 
 /// 改入口点（RVA）。
-pub fn 设入口(字节: &mut [u8], rva: u32) -> Result<(), String> {
+pub fn 设入口(字节: &mut [u8], 相对虚拟地址: u32) -> Result<(), String> {
     let 可执行头 = 读32(字节, 0x3C)? as usize;
     let 选项 = 可执行头 + 4 + 20;
     if 选项 + 20 > 字节.len() {
         return Err("可选头越界".to_string());
     }
-    写32(字节, 选项 + 16, rva);
+    写32(字节, 选项 + 16, 相对虚拟地址);
     Ok(())
 }
 
@@ -259,11 +259,11 @@ pub fn 虚拟地址转相对地址(可执行头: &可执行文件布局, 可变�
     if 可变参数 < 可执行头.映像基址 {
         return None;
     }
-    let rva = 可变参数 - 可执行头.映像基址;
-    if rva > u32::MAX as u64 {
+    let 相对虚拟地址 = 可变参数 - 可执行头.映像基址;
+    if 相对虚拟地址 > u32::MAX as u64 {
         return None;
     }
-    Some(rva as u32)
+    Some(相对虚拟地址 as u32)
 }
 
 #[cfg(test)]
@@ -306,16 +306,16 @@ mod tests {
     fn 追加节区后能读回() {
         let 可执行文件 = std::env::current_exe().expect("取不到自身路径");
         let 字节 = std::fs::read(可执行文件).expect("读不到自身");
-        let mut pel = 解析为(&字节).expect("解析失败");
-        let before = pel.节数;
+        let mut 可执行头值 = 解析为(&字节).expect("解析失败");
+        let 之前值 = 可执行头值.节数;
         let 数据 = vec![0x90u8; 37];
-        let (输出, rva) = 追加节区(&字节, &mut pel, ".zhcode", &数据, 代码标志).expect("追加失败");
-        assert_eq!(pel.节数, before + 1);
-        assert!(rva >= 0x1000, "RVA 看着不对：{:#x}", rva);
+        let (输出, 相对虚拟地址) = 追加节区(&字节, &mut 可执行头值, ".zhcode", &数据, 代码标志).expect("追加失败");
+        assert_eq!(可执行头值.节数, 之前值 + 1);
+        assert!(相对虚拟地址 >= 0x1000, "RVA 看着不对：{:#x}", 相对虚拟地址);
         let pel2 = 解析为(&输出).expect("追加后解析失败");
         let (s, got) = 找节区(&输出, &pel2, ".zhcode").expect("找不到新节区");
-        assert_eq!(s.虚拟地址, rva);
+        assert_eq!(s.虚拟地址, 相对虚拟地址);
         assert_eq!(&got[..37], &数据[..]);
-        assert!(pel2.映像大小 >= rva + 37);
+        assert!(pel2.映像大小 >= 相对虚拟地址 + 37);
     }
 }

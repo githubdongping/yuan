@@ -60,17 +60,17 @@ fn 标记反转义(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 
                 j += 1;
             }
             if j < chars.len() && chars[j] == ';' {
-                let ent: String = chars[i + 1..j].iter().collect();
-                let rep = match ent.as_str() {
+                let 条目值2: String = chars[i + 1..j].iter().collect();
+                let rep = match 条目值2.as_str() {
                     "amp" => Some('&'),
                     "lt" => Some('<'),
                     "gt" => Some('>'),
                     "quot" => Some('"'),
                     "apos" => Some('\''),
                     _ => {
-                        if let Some(数值实参) = ent.strip_prefix("#x").and_then(|h| u32::from_str_radix(h, 16).ok()) {
+                        if let Some(数值实参) = 条目值2.strip_prefix("#x").and_then(|h| u32::from_str_radix(h, 16).ok()) {
                             char::from_u32(数值实参)
-                        } else if let Some(数值实参) = ent.strip_prefix('#').and_then(|h| h.parse::<u32>().ok()) {
+                        } else if let Some(数值实参) = 条目值2.strip_prefix('#').and_then(|h| h.parse::<u32>().ok()) {
                             char::from_u32(数值实参)
                         } else {
                             None
@@ -469,7 +469,7 @@ fn 替换核心(_虚拟机: &mut 虚拟机, 实参: Vec<值>, safe: bool) -> Res
     let tmpl = 实参.get(0).cloned().ok_or_else(|| 运行时错误::新建("TypeError", "替换 需要两个参数（模板, 映射）"))?;
     let 文本错误 = 模板文本(&tmpl).or_else(|| match &tmpl { 值::文本(s) => Some(s.to_string()), _ => None })
         .ok_or_else(|| 运行时错误::新建("TypeError", "替换 的第一个参数必须是模板或文本"))?;
-    let mapping = 实参.get(1).cloned().ok_or_else(|| 运行时错误::新建("TypeError", "替换 需要映射"))?;
+    let 映射值2 = 实参.get(1).cloned().ok_or_else(|| 运行时错误::新建("TypeError", "替换 需要映射"))?;
     let chars: Vec<char> = 文本错误.chars().collect();
     let mut 输出 = String::new();
     let mut i = 0;
@@ -515,7 +515,7 @@ fn 替换核心(_虚拟机: &mut 虚拟机, 实参: Vec<值>, safe: bool) -> Res
             i += 1;
             continue;
         }
-        let v = if let 值::字典(d) = &mapping {
+        let v = if let 值::字典(d) = &映射值2 {
             let k = 值::文本(名称.as_str().into());
             d.borrow().取(&k).cloned()
         } else {

@@ -70,15 +70,15 @@ impl 正则式解析器 {
     }
 
     fn 解析备选(&mut self) -> Result<正则式, 运行时错误> {
-        let mut alts = vec![self.解析连接()?];
+        let mut 备选集 = vec![self.解析连接()?];
         while self.预看() == Some('|') {
             self.位置 += 1;
-            alts.push(self.解析连接()?);
+            备选集.push(self.解析连接()?);
         }
-        if alts.len() == 1 {
-            Ok(alts.pop().unwrap())
+        if 备选集.len() == 1 {
+            Ok(备选集.pop().unwrap())
         } else {
-            Ok(正则式::Alt(alts))
+            Ok(正则式::Alt(备选集))
         }
     }
 
@@ -89,9 +89,9 @@ impl 正则式解析器 {
                 None | Some('|') | Some(')') => break,
                 _ => {}
             }
-            let atom = self.解析原子()?;
-            let atom = self.解析重复(atom)?;
-            片段.push(atom);
+            let 原子值 = self.解析原子()?;
+            let 原子值 = self.解析重复(原子值)?;
+            片段.push(原子值);
         }
         if 片段.is_empty() {
             Ok(正则式::Empty)
@@ -102,7 +102,7 @@ impl 正则式解析器 {
         }
     }
 
-    fn 解析重复(&mut self, atom: 正则式) -> Result<正则式, 运行时错误> {
+    fn 解析重复(&mut self, 原子值: 正则式) -> Result<正则式, 运行时错误> {
         let (min, max) = match self.预看() {
             Some('*') => {
                 self.位置 += 1;
@@ -131,7 +131,7 @@ impl 正则式解析器 {
                 }
                 if lo.is_empty() {
                     self.位置 = save;
-                    return Ok(atom);
+                    return Ok(原子值);
                 }
                 let lo_n: usize = lo.parse().unwrap_or(0);
                 let mut hi_n: Option<usize> = Some(lo_n);
@@ -150,18 +150,18 @@ impl 正则式解析器 {
                 }
                 if self.预看() != Some('}') {
                     self.位置 = save;
-                    return Ok(atom);
+                    return Ok(原子值);
                 }
                 self.位置 += 1;
                 (lo_n, hi_n)
             }
-            _ => return Ok(atom),
+            _ => return Ok(原子值),
         };
         let lazy = self.预看() == Some('?');
         if lazy {
             self.位置 += 1;
         }
-        let 节点 = 正则式::Repeat(Box::new(atom), min, max, lazy);
+        let 节点 = 正则式::Repeat(Box::new(原子值), min, max, lazy);
         if self.预看() == Some('+') {
             self.位置 += 1;
             return Ok(正则式::Possessive(Box::new(节点)));
@@ -405,30 +405,30 @@ impl 正则式解析器 {
         })
     }
 
-    fn 正则_类转义(&mut self, ranges: &mut Vec<(char, char)>) -> Result<(), 运行时错误> {
+    fn 正则_类转义(&mut self, 范围集: &mut Vec<(char, char)>) -> Result<(), 运行时错误> {
         let c = self.下一个字符()?;
         match c {
-            'd' => ranges.push(('0', '9')),
+            'd' => 范围集.push(('0', '9')),
             'w' => {
-                ranges.push(('a', 'z'));
-                ranges.push(('A', 'Z'));
-                ranges.push(('0', '9'));
-                ranges.push(('_', '_'));
-                ranges.push(('\u{00c0}', '\u{024f}'));
-                ranges.push(('\u{3040}', '\u{30ff}'));
-                ranges.push(('\u{4e00}', '\u{9fff}'));
-                ranges.push(('\u{ac00}', '\u{d7af}'));
+                范围集.push(('a', 'z'));
+                范围集.push(('A', 'Z'));
+                范围集.push(('0', '9'));
+                范围集.push(('_', '_'));
+                范围集.push(('\u{00c0}', '\u{024f}'));
+                范围集.push(('\u{3040}', '\u{30ff}'));
+                范围集.push(('\u{4e00}', '\u{9fff}'));
+                范围集.push(('\u{ac00}', '\u{d7af}'));
             }
             's' => {
-                ranges.push((' ', ' '));
-                ranges.push(('\t', '\t'));
-                ranges.push(('\n', '\n'));
-                ranges.push(('\r', '\r'));
+                范围集.push((' ', ' '));
+                范围集.push(('\t', '\t'));
+                范围集.push(('\n', '\n'));
+                范围集.push(('\r', '\r'));
             }
-            'n' => ranges.push(('\n', '\n')),
-            't' => ranges.push(('\t', '\t')),
-            'r' => ranges.push(('\r', '\r')),
-            其他 => ranges.push((其他, 其他)),
+            'n' => 范围集.push(('\n', '\n')),
+            't' => 范围集.push(('\t', '\t')),
+            'r' => 范围集.push(('\r', '\r')),
+            其他 => 范围集.push((其他, 其他)),
         }
         Ok(())
     }
@@ -439,7 +439,7 @@ impl 正则式解析器 {
             self.位置 += 1;
             负值 = true;
         }
-        let mut ranges: Vec<(char, char)> = Vec::new();
+        let mut 范围集: Vec<(char, char)> = Vec::new();
         let mut first = true;
         loop {
             match self.预看() {
@@ -453,18 +453,18 @@ impl 正则式解析器 {
             first = false;
             let c = self.下一个字符()?;
             if c == '\\' {
-                self.正则_类转义(&mut ranges)?;
+                self.正则_类转义(&mut 范围集)?;
                 continue;
             }
             if self.预看() == Some('-') && self.chars.get(self.位置 + 1).copied() != Some(']') {
                 self.位置 += 1;
                 let 高位值 = self.跳过转义()?;
-                ranges.push((c, 高位值));
+                范围集.push((c, 高位值));
             } else {
-                ranges.push((c, c));
+                范围集.push((c, c));
             }
         }
-        Ok(正则式::类(ranges, 负值, self.忽略大小写))
+        Ok(正则式::类(范围集, 负值, self.忽略大小写))
     }
 }
 
@@ -508,18 +508,18 @@ fn 新正则_结束位置(节点: &正则式, t: &[char], 位置: usize, 捕获:
                 Vec::new()
             }
         }
-        正则式::类(ranges, 负值, ci) => {
+        正则式::类(范围集, 负值, ci) => {
             if 位置 >= t.len() {
                 return Vec::new();
             }
             let c = t[位置];
-            let mut 命中2 = ranges.iter().any(|(a, b)| *a <= c && c <= *b);
+            let mut 命中2 = 范围集.iter().any(|(a, b)| *a <= c && c <= *b);
             if !命中2 && *ci {
                 for lc in c.to_lowercase() {
-                    命中2 = 命中2 || ranges.iter().any(|(a, b)| *a <= lc && lc <= *b);
+                    命中2 = 命中2 || 范围集.iter().any(|(a, b)| *a <= lc && lc <= *b);
                 }
                 for uc in c.to_uppercase() {
-                    命中2 = 命中2 || ranges.iter().any(|(a, b)| *a <= uc && uc <= *b);
+                    命中2 = 命中2 || 范围集.iter().any(|(a, b)| *a <= uc && uc <= *b);
                 }
             }
             if 命中2 != *负值 {
@@ -544,9 +544,9 @@ fn 新正则_结束位置(节点: &正则式, t: &[char], 位置: usize, 捕获:
         }
         正则式::WordBoundary(outer) => {
             let is_word = |c: char| c.is_alphanumeric() || c == '_';
-            let before = 位置 > 0 && is_word(t[位置 - 1]);
+            let 之前值 = 位置 > 0 && is_word(t[位置 - 1]);
             let 之后值 = 位置 < t.len() && is_word(t[位置]);
-            if (before != 之后值) == *outer {
+            if (之前值 != 之后值) == *outer {
                 vec![(位置, 捕获.clone())]
             } else {
                 Vec::new()
@@ -562,9 +562,9 @@ fn 新正则_结束位置(节点: &正则式, t: &[char], 位置: usize, 捕获:
             }
             输出
         }
-        正则式::Alt(alts) => {
+        正则式::Alt(备选集) => {
             let mut 输出 = Vec::new();
-            for a in alts {
+            for a in 备选集 {
                 输出.extend(新正则_结束位置(a, t, 位置, 捕获));
             }
             输出
@@ -758,10 +758,10 @@ fn 正则文本(t: &[char], h: &正则命中) -> String {
     t[h.起点..h.终点].iter().collect()
 }
 
-fn 正则串(v: &值, en: &str) -> Result<String, 运行时错误> {
+fn 正则串(v: &值, 英文值: &str) -> Result<String, 运行时错误> {
     match v {
         值::文本(s) => Ok(s.to_string()),
-        _ => Err(运行时错误::新建("TypeError", format!("{} 需要文本", en))),
+        _ => Err(运行时错误::新建("TypeError", format!("{} 需要文本", 英文值))),
     }
 }
 

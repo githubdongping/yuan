@@ -139,21 +139,21 @@ impl 事件循环对象 {
     /// 把协程包成任务并放进就绪队列。
     pub fn 提交(
         &mut self,
-        coro: &Rc<RefCell<crate::虚拟机::生成器对象>>,
+        协程值: &Rc<RefCell<crate::虚拟机::生成器对象>>,
     ) -> Result<Rc<RefCell<未来对象>>, 运行时错误> {
         let 句柄2 = 未来对象::待定(待办操作::手动);
-        self.接管(coro, 句柄2.clone())?;
+        self.接管(协程值, 句柄2.clone())?;
         Ok(句柄2)
     }
 
     /// 同上，但用调用者给的「把手」（任务跑完时完成它）。
     pub fn 接管(
         &mut self,
-        coro: &Rc<RefCell<crate::虚拟机::生成器对象>>,
+        协程值: &Rc<RefCell<crate::虚拟机::生成器对象>>,
         句柄2: Rc<RefCell<未来对象>>,
     ) -> Result<(), 运行时错误> {
         let 帧 = {
-            let mut b = coro.borrow_mut();
+            let mut b = 协程值.borrow_mut();
             if b.已完成 {
                 // 已经跑完了：把手就是它的结果。
                 let v = b.返回值.clone().unwrap_or(值::空);
@@ -226,8 +226,8 @@ impl 事件循环对象 {
         }
         if !虚机.待定提交.is_empty() {
             let submits: Vec<_> = 虚机.待定提交.drain(..).collect();
-            for (coro, 句柄2) in submits {
-                self.接管(&coro, 句柄2)?;
+            for (协程值, 句柄2) in submits {
+                self.接管(&协程值, 句柄2)?;
             }
             return Ok(true);
         }
@@ -276,22 +276,22 @@ impl 事件循环对象 {
     }
 
     fn 恢复(&mut self, 虚机: &mut 虚拟机, 标识: u64) -> Result<(), 运行时错误> {
-        let task = match self.任务表.get(&标识) {
+        let 任务值 = match self.任务表.get(&标识) {
             Some(t) => t.clone(),
             None => return Ok(()),
         };
-        if task.borrow().已完成 {
+        if 任务值.borrow().已完成 {
             return Ok(());
         }
-        虚机.恢复任务(&task)?;
+        虚机.恢复任务(&任务值)?;
         let (done, waiting, result) = {
-            let t = task.borrow();
+            let t = 任务值.borrow();
             (t.已完成, t.等待中.clone(), t.结果值.clone())
         };
         if done {
             // 「把手」也是个未来：任务跑完后它变成就绪，
             // 于是 `等待 创建任务(...)` 能拿到任务的返回值。
-            let 句柄2 = task.borrow().句柄.clone();
+            let 句柄2 = 任务值.borrow().句柄.clone();
             let 等待集 = 句柄2.borrow_mut().完成(result.unwrap_or(值::空));
             self.唤醒(等待集);
             return Ok(());

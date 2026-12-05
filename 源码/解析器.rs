@@ -56,38 +56,38 @@ impl From<编译错误> for 解析失败 {
 }
 
 /// 从源码直接解析成模块 AST。
-pub fn 解析_源码(来源: &str, filename: &str) -> Result<语法树::模块节点, 编译错误> {
+pub fn 解析_源码(来源: &str, 文件名值: &str) -> Result<语法树::模块节点, 编译错误> {
     let 来源 = 来源.to_string();
-    let filename = filename.to_string();
-    let 名称 = filename.clone();
+    let 文件名值 = 文件名值.to_string();
+    let 名称 = 文件名值.clone();
     以大栈运行(
         move || {
-            let 记号表 = 词法器::词法分析(&来源, &filename).map_err(解析失败::from)?;
-            解析_内层(记号表, &filename)
+            let 记号表 = 词法器::词法分析(&来源, &文件名值).map_err(解析失败::from)?;
+            解析_内层(记号表, &文件名值)
         },
         &名称,
     )
 }
 
 /// 从已词法化的 token 流解析。
-pub fn 解析为(记号表: Vec<记号>, filename: &str) -> Result<语法树::模块节点, 编译错误> {
-    let filename = filename.to_string();
-    let 名称 = filename.clone();
-    以大栈运行(move || 解析_内层(记号表, &filename), &名称)
+pub fn 解析为(记号表: Vec<记号>, 文件名值: &str) -> Result<语法树::模块节点, 编译错误> {
+    let 文件名值 = 文件名值.to_string();
+    let 名称 = 文件名值.clone();
+    以大栈运行(move || 解析_内层(记号表, &文件名值), &名称)
 }
 
 /// 真正的解析过程（在大栈线程里跑）。
-fn 解析_内层(记号表: Vec<记号>, filename: &str) -> Result<语法树::模块节点, 解析失败> {
-    let mut p = 解析器对象::新建(记号表, filename);
+fn 解析_内层(记号表: Vec<记号>, 文件名值: &str) -> Result<语法树::模块节点, 解析失败> {
+    let mut p = 解析器对象::新建(记号表, 文件名值);
     p.解析_模块().map_err(解析失败::from)
 }
 
 /// 在大栈线程里执行解析。
-fn 以大栈运行<F>(f: F, filename: &str) -> Result<语法树::模块节点, 编译错误>
+fn 以大栈运行<F>(f: F, 文件名值: &str) -> Result<语法树::模块节点, 编译错误>
 where
     F: FnOnce() -> Result<语法树::模块节点, 解析失败> + Send + 'static,
 {
-    let 文件2 = Rc::from(filename);
+    let 文件2 = Rc::from(文件名值);
     let builder = std::thread::Builder::new().stack_size(解析栈大小);
     let 句柄 = match builder.spawn(f) {
         Ok(句柄) => 句柄,
@@ -148,8 +148,8 @@ struct 解析器对象 {
 
 impl 解析器对象 {
     /// 新建解析器。
-    fn 新建(记号表: Vec<记号>, filename: &str) -> Self {
-        let 文件2: Rc<str> = Rc::from(filename);
+    fn 新建(记号表: Vec<记号>, 文件名值: &str) -> Self {
+        let 文件2: Rc<str> = Rc::from(文件名值);
         let 结束 = 记号 {
             种类: 记号种类::结束标记,
             行: 0,
@@ -403,17 +403,17 @@ impl 解析器对象 {
                 return Err(self.错误("语法错误：期望缩进的语句块"));
             }
             self.前进();
-            let mut stmts = Vec::new();
+            let mut 语句集 = Vec::new();
             while !self.在取消缩进() && !self.在结尾() {
                 self.跳过换行();
                 if self.在取消缩进() || self.在结尾() {
                     break;
                 }
                 if self.是复合开头() {
-                    stmts.push(self.解析_复合语句()?);
+                    语句集.push(self.解析_复合语句()?);
                 } else {
                     let 行号 = self.解析_简单语句行()?;
-                    stmts.extend(行号);
+                    语句集.extend(行号);
                 }
             }
             if self.在取消缩进() {
@@ -421,19 +421,19 @@ impl 解析器对象 {
             } else {
                 return Err(self.错误("语法错误：语句块缺少反缩进"));
             }
-            Ok(stmts)
+            Ok(语句集)
         } else {
             // 同行写法：`如果 x: 打印(x)`
-            let stmts = self.解析_简单语句行()?;
-            Ok(stmts)
+            let 语句集 = self.解析_简单语句行()?;
+            Ok(语句集)
         }
     }
 
     /// 解析一行里的若干简单语句（以 `;` 分隔）。
     fn 解析_简单语句行(&mut self) -> Result<Vec<语法树::语句节点>, 编译错误> {
-        let mut stmts = Vec::new();
+        let mut 语句集 = Vec::new();
         loop {
-            stmts.push(self.解析_简单语句()?);
+            语句集.push(self.解析_简单语句()?);
             if self.吃运算符(";") {
                 // 行尾分号是允许的
                 if self.在换行() || self.在结尾() {
@@ -444,7 +444,7 @@ impl 解析器对象 {
             break;
         }
         self.期待换行()?;
-        Ok(stmts)
+        Ok(语句集)
     }
 
     /// 解析一条简单语句（不含换行消费）。
@@ -1672,19 +1672,19 @@ impl 解析器对象 {
     /// 字符串字面量（含隐式拼接）。
     fn 解析_文本字面量(&mut self) -> Result<语法树::表达式, 编译错误> {
         let mut 片段: Vec<语法树::格式化部分> = Vec::new();
-        let mut lit = String::new();
+        let mut 字面量值 = String::new();
         let mut has_fstring = false;
         loop {
             match self.预看().种类.clone() {
                 记号种类::文本(s) => {
                     self.前进();
-                    lit.push_str(&s);
+                    字面量值.push_str(&s);
                 }
                 记号种类::格式文本(segs) => {
                     let 记号值 = self.前进();
                     has_fstring = true;
-                    if !lit.is_empty() {
-                        片段.push(语法树::格式化部分::字面(std::mem::take(&mut lit)));
+                    if !字面量值.is_empty() {
+                        片段.push(语法树::格式化部分::字面(std::mem::take(&mut 字面量值)));
                     }
                     let converted = self.转换格式串(&segs, 记号值.行, 记号值.列)?;
                     片段.extend(converted);
@@ -1693,10 +1693,10 @@ impl 解析器对象 {
             }
         }
         if !has_fstring {
-            return Ok(语法树::表达式::文本(lit));
+            return Ok(语法树::表达式::文本(字面量值));
         }
-        if !lit.is_empty() {
-            片段.push(语法树::格式化部分::字面(lit));
+        if !字面量值.is_empty() {
+            片段.push(语法树::格式化部分::字面(字面量值));
         }
         Ok(语法树::表达式::格式文本(片段))
     }
@@ -2099,14 +2099,14 @@ impl 解析器对象 {
 
     /// 解析模式（允许 `|` 或模式）。
     fn 解析_模式(&mut self) -> Result<语法树::模式节点, 编译错误> {
-        let mut alts = vec![self.解析_闭合模式()?];
+        let mut 备选集 = vec![self.解析_闭合模式()?];
         while self.吃运算符("|") {
-            alts.push(self.解析_闭合模式()?);
+            备选集.push(self.解析_闭合模式()?);
         }
-        if alts.len() == 1 {
-            Ok(alts.pop().unwrap_or(语法树::模式节点::通配))
+        if 备选集.len() == 1 {
+            Ok(备选集.pop().unwrap_or(语法树::模式节点::通配))
         } else {
-            Ok(语法树::模式节点::或(alts))
+            Ok(语法树::模式节点::或(备选集))
         }
     }
 

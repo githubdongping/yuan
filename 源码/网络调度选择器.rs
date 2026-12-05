@@ -82,19 +82,19 @@ fn 网络打开(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运
         None => (authority, 80),
     };
     let 地址 = format!("{}:{}", host, port);
-    let mut stream = TcpStream::connect(&地址)
+    let mut 流值 = TcpStream::connect(&地址)
         .map_err(|e| 运行时错误::新建("OSError", format!("连接 {} 失败：{}", 地址, e)))?;
-    let _ = stream.set_read_timeout(Some(Duration::from_millis(timeout_ms as u64)));
-    let _ = stream.set_write_timeout(Some(Duration::from_millis(timeout_ms as u64)));
+    let _ = 流值.set_read_timeout(Some(Duration::from_millis(timeout_ms as u64)));
+    let _ = 流值.set_write_timeout(Some(Duration::from_millis(timeout_ms as u64)));
     let req = format!(
         "GET {} HTTP/1.1\r\nHost: {}\r\nConnection: close\r\n\r\n",
         path, host
     );
-    stream
+    流值
         .write_all(req.as_bytes())
         .map_err(|e| 运行时错误::新建("OSError", format!("发送请求失败：{}", e)))?;
     let mut 缓冲: Vec<u8> = Vec::new();
-    stream
+    流值
         .read_to_end(&mut 缓冲)
         .map_err(|e| 运行时错误::新建("OSError", format!("读取响应失败：{}", e)))?;
     let 文本错误 = String::from_utf8_lossy(&缓冲).to_string();
@@ -151,8 +151,8 @@ fn 调度新建(_虚拟机: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运�
 }
 
 fn 调度进入(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let sched = 取实参(&实参, 0)?;
-    let 项目 = 调度项(&sched)?;
+    let 调度值 = 取实参(&实参, 0)?;
+    let 项目 = 调度项(&调度值)?;
     let delay = match 取实参(&实参, 1)? {
         值::整数(n) => n,
         值::浮点(f) => f as i64,
@@ -172,8 +172,8 @@ fn 调度进入(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运
 }
 
 fn 调度运行(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let sched = 取实参(&实参, 0)?;
-    let 项目 = 调度项(&sched)?;
+    let 调度值 = 取实参(&实参, 0)?;
+    let 项目 = 调度项(&调度值)?;
     let mut tasks: Vec<值> = 项目.borrow().clone();
     项目.borrow_mut().clear();
     tasks.sort_by_key(|t| match t {
@@ -202,8 +202,8 @@ fn 调度运行(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行�
 }
 
 fn 调度空(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let sched = 取实参(&实参, 0)?;
-    let 项目 = 调度项(&sched)?;
+    let 调度值 = 取实参(&实参, 0)?;
+    let 项目 = 调度项(&调度值)?;
     let empty = 项目.borrow().is_empty();
     Ok(值::布尔(empty))
 }

@@ -132,15 +132,15 @@ impl<'a> 读器<'a> {
 
     pub fn 变量(&mut self) -> Result<u64, String> {
         let mut v = 0u64;
-        let mut shift = 0;
+        let mut 移位值 = 0;
         loop {
             let b = self.读u8()?;
-            v |= ((b & 0x7f) as u64) << shift;
+            v |= ((b & 0x7f) as u64) << 移位值;
             if b & 0x80 == 0 {
                 return Ok(v);
             }
-            shift += 7;
-            if shift > 63 {
+            移位值 += 7;
+            if 移位值 > 63 {
                 return Err("变长整数过长".to_string());
             }
         }
@@ -314,7 +314,7 @@ fn 写代码对象(w: &mut 写器, c: &代码对象) -> Result<(), String> {
 fn 读代码对象(r: &mut 读器<'_>) -> Result<Rc<代码对象>, String> {
     let 名称 = r.读文本()?;
     let qualname = r.读文本()?;
-    let filename = r.读文本()?;
+    let 文件名值 = r.读文本()?;
     let firstlineno = r.变量()? as u32;
     let nconsts = r.变量()? as usize;
     let mut consts = Vec::with_capacity(nconsts);
@@ -338,19 +338,19 @@ fn 读代码对象(r: &mut 读器<'_>) -> Result<Rc<代码对象>, String> {
         let 列2 = r.变量()? as u32;
         instrs.push(指令::新建(操作, 行号, 列2));
     }
-    let argcount = r.变量()? as usize;
-    let posonlyargcount = r.变量()? as usize;
-    let kwonlyargcount = r.变量()? as usize;
-    let argnames = 读列表(r)?;
-    let kwonlynames = 读列表(r)?;
+    let 实参数 = r.变量()? as usize;
+    let 仅位置实参数 = r.变量()? as usize;
+    let 仅关键字实参数 = r.变量()? as usize;
+    let 实参名称集 = 读列表(r)?;
+    let 仅关键字名称集 = 读列表(r)?;
     let kwdefault_names = 读列表(r)?;
-    let varargname = if r.读u8()? == 0 { None } else { Some(r.读文本()?) };
-    let kwargname = if r.读u8()? == 0 { None } else { Some(r.读文本()?) };
+    let 可变参数名2 = if r.读u8()? == 0 { None } else { Some(r.读文本()?) };
+    let 关键字参数名 = if r.读u8()? == 0 { None } else { Some(r.读文本()?) };
     let 标志集 = r.变量()? as u32;
     Ok(Rc::new(代码对象 {
         名称: 名称,
         限定名: qualname,
-        文件名: filename,
+        文件名: 文件名值,
         首行号: firstlineno,
         所属类: std::cell::RefCell::new(None),
         常量表: consts,
@@ -360,14 +360,14 @@ fn 读代码对象(r: &mut 读器<'_>) -> Result<Rc<代码对象>, String> {
         单元变量表: cellvars,
         自由变量表: freevars,
         指令表: instrs,
-        参数个数: argcount,
-        位置参数个数: posonlyargcount,
-        仅关键字参数个数: kwonlyargcount,
-        参数名表: argnames,
-        仅关键字参数名表: kwonlynames,
+        参数个数: 实参数,
+        位置参数个数: 仅位置实参数,
+        仅关键字参数个数: 仅关键字实参数,
+        参数名表: 实参名称集,
+        仅关键字参数名表: 仅关键字名称集,
         关键字默认名表: kwdefault_names,
-        可变参数名: varargname,
-        可变关键字参数名: kwargname,
+        可变参数名: 可变参数名2,
+        可变关键字参数名: 关键字参数名,
         标志: 标志集,
     }))
 }

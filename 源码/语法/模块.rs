@@ -76,8 +76,8 @@ pub fn 从英文关键字(s: &str) -> Option<关键字种类> {
 pub fn 从中文关键字(s: &str) -> Option<关键字种类> {
     关键字表
         .iter()
-        .find(|(zh, _)| *zh == s)
-        .and_then(|(_, en)| 从英文关键字(en))
+        .find(|(中文值, _)| *中文值 == s)
+        .and_then(|(_, 英文值)| 从英文关键字(英文值))
 }
 
 /// 源语言关键字（只有中文写法）→ `关键字种类`。
@@ -89,23 +89,23 @@ pub fn 关键字自(s: &str) -> Option<关键字种类> {
 }
 
 /// 中文魔术方法 → 英文魔术方法。
-pub fn 双下划线英文(zh: &str) -> Option<&'static str> {
-    双下划线表.iter().find(|(z, _)| *z == zh).map(|(_, e)| *e)
+pub fn 双下划线英文(中文值: &str) -> Option<&'static str> {
+    双下划线表.iter().find(|(z, _)| *z == 中文值).map(|(_, e)| *e)
 }
 
 /// 英文魔术方法 → 中文魔术方法。
-pub fn 双下划线中文(en: &str) -> Option<&'static str> {
-    双下划线表.iter().find(|(_, e)| *e == en).map(|(z, _)| *z)
+pub fn 双下划线中文(英文值: &str) -> Option<&'static str> {
+    双下划线表.iter().find(|(_, e)| *e == 英文值).map(|(z, _)| *z)
 }
 
 /// 异常类英文名 → 中文名。
-pub fn 异常中文名(en: &str) -> Option<&'static str> {
-    异常表.iter().find(|(e, _)| *e == en).map(|(_, z)| *z)
+pub fn 异常中文名(英文值: &str) -> Option<&'static str> {
+    异常表.iter().find(|(e, _)| *e == 英文值).map(|(_, z)| *z)
 }
 
 /// 异常类中文名 → 英文名。
-pub fn 异常英文名(zh: &str) -> Option<&'static str> {
-    异常表.iter().find(|(_, z)| *z == zh).map(|(e, _)| *e)
+pub fn 异常英文名(中文值: &str) -> Option<&'static str> {
+    异常表.iter().find(|(_, z)| *z == 中文值).map(|(e, _)| *e)
 }
 
 // ——— 中文别名提示：英文名 → 中文名（错误诊断用） ———
@@ -116,26 +116,26 @@ use std::sync::{Mutex, OnceLock};
 static 中文别名: OnceLock<Mutex<HashMap<String, String>>> = OnceLock::new();
 
 /// 登记「英文名 → 中文名」，供「没有属性/没有定义/模块未找到」等错误提示用。
-pub fn 登记中文别名(en: &str, cn: &str) {
-    if en.is_empty() || cn.is_empty() || en == cn {
+pub fn 登记中文别名(英文值: &str, 中文值2: &str) {
+    if 英文值.is_empty() || 中文值2.is_empty() || 英文值 == 中文值2 {
         return;
     }
     let m = 中文别名.get_or_init(|| Mutex::new(HashMap::new()));
     if let Ok(mut g) = m.lock() {
-        g.entry(en.to_string()).or_insert_with(|| cn.to_string());
+        g.entry(英文值.to_string()).or_insert_with(|| 中文值2.to_string());
     }
 }
 
 /// 查英文名对应的中文名。
-pub fn 取中文别名(en: &str) -> Option<String> {
+pub fn 取中文别名(英文值: &str) -> Option<String> {
     let m = 中文别名.get()?;
-    m.lock().ok()?.get(en).cloned()
+    m.lock().ok()?.get(英文值).cloned()
 }
 
 /// 错误信息后缀：`（中文名是 “大写”）`；没有对应中文名时为空串。
 pub fn 提示后缀(名称: &str) -> String {
     match 取中文别名(名称) {
-        Some(cn) if cn != 名称 => format!("（中文名是 “{}”）", cn),
+        Some(中文值2) if 中文值2 != 名称 => format!("（中文名是 “{}”）", 中文值2),
         _ => String::new(),
     }
 }
@@ -195,23 +195,23 @@ pub const 模块提示: &[(&str, &str)] = &[
 ];
 
 /// 模块名提示：英文模块名 → 中文模块名。
-pub fn 模块中文提示(en: &str) -> Option<&'static str> {
-    模块提示.iter().find(|(e, _)| *e == en).map(|(_, z)| *z)
+pub fn 模块中文提示(英文值: &str) -> Option<&'static str> {
+    模块提示.iter().find(|(e, _)| *e == 英文值).map(|(_, z)| *z)
 }
 
 /// 启动时把静态表里的英文名灌进别名表（关键字/异常/魔术方法/模块）。
 pub fn 植入中文别名() {
-    for (cn, en) in 关键字表 {
-        登记中文别名(en, cn);
+    for (中文值2, 英文值) in 关键字表 {
+        登记中文别名(英文值, 中文值2);
     }
-    for (en, cn) in 异常表 {
-        登记中文别名(en, cn);
+    for (英文值, 中文值2) in 异常表 {
+        登记中文别名(英文值, 中文值2);
     }
-    for (cn, en) in 双下划线表 {
-        登记中文别名(en, cn);
+    for (中文值2, 英文值) in 双下划线表 {
+        登记中文别名(英文值, 中文值2);
     }
-    for (en, cn) in 模块提示 {
-        登记中文别名(en, cn);
+    for (英文值, 中文值2) in 模块提示 {
+        登记中文别名(英文值, 中文值2);
     }
 }
 

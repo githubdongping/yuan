@@ -20,13 +20,13 @@ fn 输入输出写入(d: &std::rc::Rc<std::cell::RefCell<字典>>, 键: &str, v:
     d.borrow_mut().插入(文本值(键), v);
 }
 
-fn 输入输出缓冲(实参: &[值], en: &str) -> Result<std::rc::Rc<std::cell::RefCell<字典>>, 运行时错误> {
+fn 输入输出缓冲(实参: &[值], 英文值: &str) -> Result<std::rc::Rc<std::cell::RefCell<字典>>, 运行时错误> {
     match 实参.first() {
         Some(值::字典(d)) => Ok(d.clone()),
-        None => Err(运行时错误::新建("TypeError", format!("{}() 缺少缓冲对象", en))),
+        None => Err(运行时错误::新建("TypeError", format!("{}() 缺少缓冲对象", 英文值))),
         Some(其他) => Err(运行时错误::新建(
             "TypeError",
-            format!("{}() 的第一个参数必须是缓冲对象，收到「{}」", en, 其他.类型名()),
+            format!("{}() 的第一个参数必须是缓冲对象，收到「{}」", 英文值, 其他.类型名()),
         )),
     }
 }

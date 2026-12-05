@@ -205,9 +205,9 @@ struct 类信息 {
 }
 
 /// 检查入口：返回全部诊断（空 = 通过）。
-pub fn 检查(模块: &模块节点, filename: &str) -> Vec<诊断> {
+pub fn 检查(模块: &模块节点, 文件名值: &str) -> Vec<诊断> {
     let mut c = 检查器 {
-        文件名: filename.to_string(),
+        文件名: 文件名值.to_string(),
         诊断: Vec::new(),
         类表: HashMap::new(),
         函数: HashMap::new(),
@@ -344,10 +344,10 @@ impl 检查器 {
                     }
                     if let Some(v) = 值 {
                         let 值类型 = self.表达式(v);
-                        let et = 解析_类型(注解);
-                        if !接受(&et, &值类型) {
+                        let 否则分支值 = 解析_类型(注解);
+                        if !接受(&否则分支值, &值类型) {
                             let 位置 = self.位置();
-                            self.在位置错误(位置, &et, &值类型);
+                            self.在位置错误(位置, &否则分支值, &值类型);
                         }
                     }
                 }
@@ -607,8 +607,8 @@ impl 检查器 {
                     _ => vec![类型项::任意; 项目.len()],
                 };
                 for (i, t) in 项目.iter().enumerate() {
-                    let et = elems.get(i).cloned().unwrap_or(类型项::任意);
-                    self.赋值目标(t, &et);
+                    let 否则分支值 = elems.get(i).cloned().unwrap_or(类型项::任意);
+                    self.赋值目标(t, &否则分支值);
                 }
             }
             表达式::星号(内部) => self.赋值目标(内部, 类型值),
@@ -792,16 +792,16 @@ impl 检查器 {
                         self.条件(条件2);
                     }
                 }
-                let et = self.表达式(元素);
+                let 否则分支值 = self.表达式(元素);
                 if let Some(v) = 值 {
                     self.表达式(v);
                 }
                 self.弹出作用域();
                 match 种类 {
-                    推导种类::列表 => 类型项::列表(Box::new(et)),
-                    推导种类::集合 => 类型项::集合(Box::new(et)),
-                    推导种类::字典 => 类型项::字典(Box::new(et), Box::new(类型项::任意)),
-                    推导种类::生成器对象 => 类型项::生成器(Box::new(et)),
+                    推导种类::列表 => 类型项::列表(Box::new(否则分支值)),
+                    推导种类::集合 => 类型项::集合(Box::new(否则分支值)),
+                    推导种类::字典 => 类型项::字典(Box::new(否则分支值), Box::new(类型项::任意)),
+                    推导种类::生成器对象 => 类型项::生成器(Box::new(否则分支值)),
                 }
             }
             表达式::星号(内部) => {

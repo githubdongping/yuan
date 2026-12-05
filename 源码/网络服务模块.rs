@@ -25,22 +25,22 @@ fn 服务字典(对组: Vec<(&str, 值)>) -> 值 {
     值::新建字典(d)
 }
 
-fn 响应(stream: &mut TcpStream, 代码: u16, reason: &str, 主体: &[u8]) {
+fn 响应(流值: &mut TcpStream, 代码: u16, reason: &str, 主体: &[u8]) {
     let 头部 = format!(
         "HTTP/1.1 {} {}\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
         代码,
         reason,
         主体.len()
     );
-    let _ = stream.write_all(头部.as_bytes());
-    let _ = stream.write_all(主体);
-    let _ = stream.flush();
+    let _ = 流值.write_all(头部.as_bytes());
+    let _ = 流值.write_all(主体);
+    let _ = 流值.flush();
 }
 
-fn 处理连接(stream: &mut TcpStream, 目录: &str) {
-    let _ = stream.set_read_timeout(Some(Duration::from_millis(2000)));
+fn 处理连接(流值: &mut TcpStream, 目录: &str) {
+    let _ = 流值.set_read_timeout(Some(Duration::from_millis(2000)));
     let mut 缓冲 = [0u8; 4096];
-    let n = match stream.read(&mut 缓冲) {
+    let n = match 流值.read(&mut 缓冲) {
         Ok(n) => n,
         Err(_) => return,
     };
@@ -50,18 +50,18 @@ fn 处理连接(stream: &mut TcpStream, 目录: &str) {
     let method = 片段.next().unwrap_or("");
     let path = 片段.next().unwrap_or("/");
     if method != "GET" {
-        return 响应(stream, 405, "Method Not Allowed", b"method not allowed");
+        return 响应(流值, 405, "Method Not Allowed", b"method not allowed");
     }
     let path_only = path.split('?').next().unwrap_or("/");
     let 相对值 = path_only.trim_start_matches('/');
     let 相对值 = if 相对值.is_empty() { "index.html" } else { 相对值 };
     if 相对值.contains("..") {
-        return 响应(stream, 404, "Not Found", b"not found");
+        return 响应(流值, 404, "Not Found", b"not found");
     }
     let 完整值 = std::path::Path::new(目录).join(相对值);
     match std::fs::read(&完整值) {
-        Ok(bytes) => 响应(stream, 200, "OK", &bytes),
-        Err(_) => 响应(stream, 404, "Not Found", b"not found"),
+        Ok(bytes) => 响应(流值, 200, "OK", &bytes),
+        Err(_) => 响应(流值, 404, "Not Found", b"not found"),
     }
 }
 

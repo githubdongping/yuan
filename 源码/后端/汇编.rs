@@ -485,8 +485,8 @@ pub fn 序言(a: &mut 汇编, frame_size: usize) {
     a.压入(寄存器::帧指针);
     a.移动寄存器(寄存器::帧指针, 寄存器::栈指针);
     if frame_size > 0 {
-        let padded = (frame_size + 15) & !15;
-        a.减立即(寄存器::栈指针, padded as i32);
+        let 已填充 = (frame_size + 15) & !15;
+        a.减立即(寄存器::栈指针, 已填充 as i32);
     }
 }
 

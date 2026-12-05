@@ -65,8 +65,8 @@ impl 运行时错误 {
         self
     }
 
-    pub fn 带回溯(mut self, tb: Vec<回溯项>) -> Self {
-        self.回溯 = tb;
+    pub fn 带回溯(mut self, 回溯值: Vec<回溯项>) -> Self {
+        self.回溯 = 回溯值;
         self
     }
 

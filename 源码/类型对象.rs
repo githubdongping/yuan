@@ -67,7 +67,7 @@ pub enum 载荷种类 {
 }
 
 macro_rules! 定义槽位 {
-    ($($字段:ident => ($cn:literal, $en:literal)),* $(,)?) => {
+    ($($字段:ident => ($中文值2:literal, $英文值:literal)),* $(,)?) => {
         /// 特殊方法槽表 —— 对应 CPython 的 `slotdefs` + `Py类型对象` 各槽位。
         ///
         /// 每个槽记录该类型当前生效的特殊方法（Python 层函数或内建原生实现）。
@@ -84,7 +84,7 @@ macro_rules! 定义槽位 {
             /// 重写自然生效（子类的字典在 MRO 中排前面）。
             pub fn 填充(&mut self, t: &Rc<类型对象>) {
                 $(
-                    self.$字段 = t.查特殊方法($cn, $en);
+                    self.$字段 = t.查特殊方法($中文值2, $英文值);
                 )*
             }
         }
@@ -234,8 +234,8 @@ impl 类型对象 {
     ///
     /// 这是全语言唯一把中文放进「名字查找」的地方，因此不会与
     /// 用户自定义的属性名冲突。
-    pub fn 查特殊方法(&self, cn: &str, _en: &str) -> Option<值> {
-        self.在继承链查找(cn)
+    pub fn 查特殊方法(&self, 中文值2: &str, _en: &str) -> Option<值> {
+        self.在继承链查找(中文值2)
     }
 
     /// 自身在 MRO 中的位置（0 表示自身）。

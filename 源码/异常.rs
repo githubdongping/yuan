@@ -232,15 +232,15 @@ pub struct 异常登记表 {
 ///
 /// 中英文名字都指向类型自身：`捕获 值错误:` 与 `捕获 ValueError:`
 /// 找到的是同一个类型对象。
-fn 安装名字(t: &Rc<类型对象>, en: &str) {
-    let zh = 语法规范::异常中文名(en).unwrap_or(en);
-    语法规范::登记中文别名(en, zh);
-    let doc = 文档(en);
+fn 安装名字(t: &Rc<类型对象>, 英文值: &str) {
+    let 中文值 = 语法规范::异常中文名(英文值).unwrap_or(英文值);
+    语法规范::登记中文别名(英文值, 中文值);
+    let doc = 文档(英文值);
     let mut d = t.字典字段.borrow_mut();
-    d.insert(zh.to_string(), 值::类型(t.clone()));
-    d.insert("__名字__".to_string(), 值::文本(Rc::from(zh)));
-    d.insert("__名称__".to_string(), 值::文本(Rc::from(zh)));
-    d.insert("__限定名__".to_string(), 值::文本(Rc::from(zh)));
+    d.insert(中文值.to_string(), 值::类型(t.clone()));
+    d.insert("__名字__".to_string(), 值::文本(Rc::from(中文值)));
+    d.insert("__名称__".to_string(), 值::文本(Rc::from(中文值)));
+    d.insert("__限定名__".to_string(), 值::文本(Rc::from(中文值)));
     d.insert("__文档__".to_string(), 值::文本(Rc::from(doc)));
 }
 
@@ -260,30 +260,30 @@ impl 异常登记表 {
             英文名: HashMap::new(),
         };
 
-        for &(en, parent_en) in 异常层级 {
+        for &(英文值, parent_en) in 异常层级 {
             // 根节点（BaseException）没有基类，其余取直接基类。
-            let 基类集: Vec<Rc<类型对象>> = if parent_en == en {
+            let 基类集: Vec<Rc<类型对象>> = if parent_en == 英文值 {
                 Vec::new()
             } else {
                 match 寄存器.类型表.get(parent_en) {
                     Some(p) => vec![p.clone()],
-                    None => panic!("异常层级表顺序有误：{} 的基类 {} 尚未建立", en, parent_en),
+                    None => panic!("异常层级表顺序有误：{} 的基类 {} 尚未建立", 英文值, parent_en),
                 }
             };
 
             // 类型名用中文（用户可见）；英文名只留在注册表里做内部查找。
-            let zh = 语法规范::异常中文名(en).unwrap_or(en);
-            let t = match 新建类型(zh, &基类集, HashMap::new(), 类型种类::异常, false) {
+            let 中文值 = 语法规范::异常中文名(英文值).unwrap_or(英文值);
+            let t = match 新建类型(中文值, &基类集, HashMap::new(), 类型种类::异常, false) {
                 Ok(t) => t,
-                Err(e) => panic!("创建异常类型 {} 失败：{}", en, e),
+                Err(e) => panic!("创建异常类型 {} 失败：{}", 英文值, e),
             };
-            安装名字(&t, en);
+            安装名字(&t, 英文值);
             // 字典补齐后再算一次槽表，`__名称__`、`__文档__` 等槽才有效。
             t.槽位表.borrow_mut().填充(&t);
 
-            寄存器.类型表.insert(en.to_string(), t.clone());
-            寄存器.按中文索引.insert(zh.to_string(), t);
-            寄存器.英文名.insert(zh.to_string(), en.to_string());
+            寄存器.类型表.insert(英文值.to_string(), t.clone());
+            寄存器.按中文索引.insert(中文值.to_string(), t);
+            寄存器.英文名.insert(中文值.to_string(), 英文值.to_string());
         }
 
         // `ExceptionGroup` 在 CPython 里是 `class ExceptionGroup(BaseExceptionGroup, Exception)`
@@ -390,10 +390,10 @@ pub fn 中文名(异常类型: &str) -> String {
 }
 
 /// 查文档字符串。
-fn 文档(en: &str) -> &'static str {
+fn 文档(英文值: &str) -> &'static str {
     文档表
         .iter()
-        .find(|(e, _)| *e == en)
+        .find(|(e, _)| *e == 英文值)
         .map(|(_, d)| *d)
         .unwrap_or("异常：运行期发生的错误")
 }
@@ -408,37 +408,37 @@ mod tests {
         // 规格表里的异常必须一条不多一条不少地建出来。
         assert_eq!(寄存器.名字表().len(), 语法规范::异常表.len());
         assert_eq!(寄存器.名字表().len(), 67);
-        for &(en, _) in 语法规范::异常表 {
-            assert!(寄存器.取(en).is_some(), "缺少异常类型 {}", en);
-            assert!(寄存器.取中文(语法规范::异常中文名(en).unwrap()).is_some());
+        for &(英文值, _) in 语法规范::异常表 {
+            assert!(寄存器.取(英文值).is_some(), "缺少异常类型 {}", 英文值);
+            assert!(寄存器.取中文(语法规范::异常中文名(英文值).unwrap()).is_some());
         }
     }
 
     #[test]
     fn 中文名与英文名等价() {
         let 寄存器 = 异常登记表::新建();
-        for &(en, zh) in 语法规范::异常表 {
-            let by_en = 寄存器.取(en).unwrap();
-            let by_zh = 寄存器.取中文(zh).unwrap();
-            assert!(Rc::ptr_eq(by_en, by_zh), "{} 与 {} 不是同一个类型", en, zh);
+        for &(英文值, 中文值) in 语法规范::异常表 {
+            let by_en = 寄存器.取(英文值).unwrap();
+            let by_zh = 寄存器.取中文(中文值).unwrap();
+            assert!(Rc::ptr_eq(by_en, by_zh), "{} 与 {} 不是同一个类型", 英文值, 中文值);
 
             // 运行时 API 只保留中文名：类型字典里只有中文名指向自身。
             let d = by_en.字典字段.borrow();
-            match d.get(zh) {
+            match d.get(中文值) {
                 Some(值::类型(x)) => assert!(Rc::ptr_eq(x, by_en)),
-                _ => panic!("{} 的字典里没有自身", zh),
+                _ => panic!("{} 的字典里没有自身", 中文值),
             }
-            assert!(d.get(en).is_none(), "{} 的字典里不应再有英文名", en);
+            assert!(d.get(英文值).is_none(), "{} 的字典里不应再有英文名", 英文值);
         }
     }
 
     #[test]
     fn 层级与项目约定一致() {
         let 寄存器 = 异常登记表::新建();
-        let zh = |en: &str| -> String {
-            crate::语法规范::异常中文名(en)
+        let 中文值 = |英文值: &str| -> String {
+            crate::语法规范::异常中文名(英文值)
                 .map(|s| s.to_string())
-                .unwrap_or_else(|| en.to_string())
+                .unwrap_or_else(|| 英文值.to_string())
         };
         let base_of = |名称: &str| -> String {
             let t = 寄存器.取(名称).unwrap();
@@ -449,30 +449,30 @@ mod tests {
         };
 
         // 与 CPython 一致的那些层级。
-        assert_eq!(base_of("Exception"), zh("BaseException"));
-        assert_eq!(base_of("SystemExit"), zh("BaseException"));
-        assert_eq!(base_of("KeyboardInterrupt"), zh("BaseException"));
-        assert_eq!(base_of("GeneratorExit"), zh("BaseException"));
-        assert_eq!(base_of("ValueError"), zh("Exception"));
-        assert_eq!(base_of("ZeroDivisionError"), zh("ArithmeticError"));
-        assert_eq!(base_of("IndexError"), zh("LookupError"));
-        assert_eq!(base_of("FileNotFoundError"), zh("OSError"));
-        assert_eq!(base_of("BrokenPipeError"), zh("ConnectionError"));
+        assert_eq!(base_of("Exception"), 中文值("BaseException"));
+        assert_eq!(base_of("SystemExit"), 中文值("BaseException"));
+        assert_eq!(base_of("KeyboardInterrupt"), 中文值("BaseException"));
+        assert_eq!(base_of("GeneratorExit"), 中文值("BaseException"));
+        assert_eq!(base_of("ValueError"), 中文值("Exception"));
+        assert_eq!(base_of("ZeroDivisionError"), 中文值("ArithmeticError"));
+        assert_eq!(base_of("IndexError"), 中文值("LookupError"));
+        assert_eq!(base_of("FileNotFoundError"), 中文值("OSError"));
+        assert_eq!(base_of("BrokenPipeError"), 中文值("ConnectionError"));
 
         // 其余未单列父子关系的异常一律直接继承 Exception。
-        assert_eq!(base_of("UnicodeDecodeError"), zh("Exception"));
-        assert_eq!(base_of("ModuleNotFoundError"), zh("Exception"));
-        assert_eq!(base_of("DeprecationWarning"), zh("Exception"));
+        assert_eq!(base_of("UnicodeDecodeError"), 中文值("Exception"));
+        assert_eq!(base_of("ModuleNotFoundError"), 中文值("Exception"));
+        assert_eq!(base_of("DeprecationWarning"), 中文值("Exception"));
 
         // 根节点没有基类。
         assert!(寄存器.取("BaseException").unwrap().基类.borrow().is_empty());
 
         // 表里的每一条都指向真实存在的基类。
-        for &(en, base) in 异常层级 {
-            if en == "BaseException" {
+        for &(英文值, base) in 异常层级 {
+            if 英文值 == "BaseException" {
                 continue;
             }
-            assert!(寄存器.取(base).is_some(), "{} 的基类 {} 不存在", en, base);
+            assert!(寄存器.取(base).is_some(), "{} 的基类 {} 不存在", 英文值, base);
         }
 
         // MRO 里能看到祖先，捕获取代异常时才能被 `捕获 异常:` 接住。
@@ -481,8 +481,8 @@ mod tests {
             let 方法序 = t.方法解析顺序.borrow();
             方法序.iter().map(|t| t.名称.borrow().clone()).collect()
         };
-        assert!(mro_names.contains(&zh("Exception")));
-        assert!(mro_names.contains(&zh("BaseException")));
+        assert!(mro_names.contains(&中文值("Exception")));
+        assert!(mro_names.contains(&中文值("BaseException")));
 
         // 分层的异常也能沿 MRO 被祖先接住。
         let mro_names: Vec<String> = {
@@ -490,8 +490,8 @@ mod tests {
             let 方法序 = t.方法解析顺序.borrow();
             方法序.iter().map(|t| t.名称.borrow().clone()).collect()
         };
-        assert!(mro_names.contains(&zh("ConnectionError")));
-        assert!(mro_names.contains(&zh("OSError")));
+        assert!(mro_names.contains(&中文值("ConnectionError")));
+        assert!(mro_names.contains(&中文值("OSError")));
     }
 
     #[test]

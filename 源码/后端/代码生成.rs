@@ -235,10 +235,10 @@ impl<'基址> 函数编译器<'基址> {
                 if 否则分支.is_empty() {
                     self.基址.补丁此处(to_else);
                 } else {
-                    let to_end = self.基址.跳转占位();
+                    let 到结尾值 = self.基址.跳转占位();
                     self.基址.补丁此处(to_else);
                     self.循环体(否则分支)?;
-                    self.基址.补丁此处(to_end);
+                    self.基址.补丁此处(到结尾值);
                 }
                 Ok(())
             }
@@ -250,13 +250,13 @@ impl<'基址> 函数编译器<'基址> {
                 }
                 let 栈顶 = self.基址.当前位置();
                 self.条件跳转若假(test)?;
-                let to_end = self.基址.条件跳转占位(条件::相等);
+                let 到结尾值 = self.基址.条件跳转占位(条件::相等);
                 self.循环栈.push(循环上下文 { 继续目标: 栈顶, 跳出表: Vec::new() });
                 self.循环体(主体)?;
                 let 上下文 = self.循环栈.pop().unwrap();
                 let to_top = self.基址.跳转占位();
                 self.基址.补丁到(to_top, 上下文.继续目标);
-                self.基址.补丁此处(to_end);
+                self.基址.补丁此处(到结尾值);
                 for b in 上下文.跳出表 {
                     self.基址.补丁此处(b);
                 }
@@ -473,10 +473,10 @@ impl<'基址> 函数编译器<'基址> {
                 self.条件跳转若假(test)?;
                 let to_else = self.基址.条件跳转占位(条件::相等);
                 self.表达式(主体)?;
-                let to_end = self.基址.跳转占位();
+                let 到结尾值 = self.基址.跳转占位();
                 self.基址.补丁此处(to_else);
                 self.表达式(否则分支)?;
-                self.基址.补丁此处(to_end);
+                self.基址.补丁此处(到结尾值);
                 Ok(())
             }
             表达式::调用 { 函数, 实参, 关键字表 } => {
@@ -625,18 +625,18 @@ pub fn 布局(m: &原生模块) -> Result<布局, String> {
     let mut fixups = Vec::new();
     for (i, f) in m.函数.iter().enumerate() {
         for fx in &f.修补 {
-            let ti = m
+            let 时间索引 = m
                 .函数
                 .iter()
                 .position(|g| g.名称 == fx.目标)
                 .ok_or_else(|| format!("函数 `{}` 调用了未编译的 `{}`", f.名称, fx.目标))?;
-            if m.函数[ti].元数 != fx.参数个数 {
+            if m.函数[时间索引].元数 != fx.参数个数 {
                 return Err(format!(
                     "函数 `{}` 调用 `{}` 时给了 {} 个实参，但后者需要 {} 个",
-                    f.名称, fx.目标, fx.参数个数, m.函数[ti].元数
+                    f.名称, fx.目标, fx.参数个数, m.函数[时间索引].元数
                 ));
             }
-            fixups.push((偏移[i] + fx.位置, ti));
+            fixups.push((偏移[i] + fx.位置, 时间索引));
         }
     }
     Ok(布局 { 数据块, 偏移, 修补: fixups })
@@ -647,8 +647,8 @@ impl 即时编译模块 {
         let l = 布局(m)?;
         let 缓冲区 = crate::后端::即时编译::可执行缓冲::新建(&l.数据块)?;
         let 基准 = 缓冲区.入口() as usize;
-        for &(位置, ti) in &l.修补 {
-            let 地址 = (基准 + l.偏移[ti]) as u64;
+        for &(位置, 时间索引) in &l.修补 {
+            let 地址 = (基准 + l.偏移[时间索引]) as u64;
             let 位置值 = 缓冲区.入口().wrapping_add(位置) as *mut u64;
             unsafe {
                 std::ptr::write_unaligned(位置值, 地址);
@@ -732,10 +732,10 @@ mod tests {
     }
 
     fn 对拍(来源: &str, 名称: &str, 分支集: &[&[i64]]) {
-        for case in 分支集 {
-            let 取实参 = 解释(来源, 名称, case);
-            let got = 原生(来源, 名称, case);
-            assert_eq!(got, 取实参, "`{}` 在实参 {:?} 上不一致", 名称, case);
+        for 分支值 in 分支集 {
+            let 取实参 = 解释(来源, 名称, 分支值);
+            let got = 原生(来源, 名称, 分支值);
+            assert_eq!(got, 取实参, "`{}` 在实参 {:?} 上不一致", 名称, 分支值);
         }
     }
 

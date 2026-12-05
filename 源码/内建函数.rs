@@ -24,9 +24,9 @@ fn 类型错误(消息: impl Into<String>) -> 运行时错误 {
     运行时错误::新建("TypeError", 消息.into())
 }
 
-fn 取实参<'a>(实参: &'a [值], i: usize, en: &str) -> Result<&'a 值, 运行时错误> {
+fn 取实参<'a>(实参: &'a [值], i: usize, 英文值: &str) -> Result<&'a 值, 运行时错误> {
     实参.get(i)
-        .ok_or_else(|| 类型错误(format!("{}() 缺少第 {} 个参数", en, i + 1)))
+        .ok_or_else(|| 类型错误(format!("{}() 缺少第 {} 个参数", 英文值, i + 1)))
 }
 
 fn 文本值(s: impl Into<String>) -> 值 {
@@ -41,20 +41,20 @@ fn 逐项(虚机: &mut 虚拟机, v: &值) -> Result<Vec<值>, 运行时错误> 
 /// 注册一个内建函数（中文名 + 英文名）。
 fn 注册函数(
     map: &mut HashMap<String, 值>,
-    cn: &str,
-    en: &str,
+    中文值2: &str,
+    英文值: &str,
     f: 原生函数,
 ) {
-    crate::语法规范::登记中文别名(en, cn);
-    let v = 值::内建(内建函数对象::新建(cn, en, f, ""));
-    map.entry(cn.to_string()).or_insert(v);
+    crate::语法规范::登记中文别名(英文值, 中文值2);
+    let v = 值::内建(内建函数对象::新建(中文值2, 英文值, f, ""));
+    map.entry(中文值2.to_string()).or_insert(v);
 }
 
 /// 注册一个类型对象（中文名 + 英文名）。
-fn 注册类型(map: &mut HashMap<String, 值>, cn: &str, en: &str, t: &Rc<crate::类型对象::类型对象>) {
-    crate::语法规范::登记中文别名(en, cn);
+fn 注册类型(map: &mut HashMap<String, 值>, 中文值2: &str, 英文值: &str, t: &Rc<crate::类型对象::类型对象>) {
+    crate::语法规范::登记中文别名(英文值, 中文值2);
     let v = 值::类型(t.clone());
-    map.entry(cn.to_string()).or_insert(v);
+    map.entry(中文值2.to_string()).or_insert(v);
 }
 
 // ———————————————————————————————————————————————————————————
@@ -179,12 +179,12 @@ pub fn 安装(虚机: &mut 虚拟机) -> Result<(), 运行时错误> {
     b.insert("未实现".to_string(), 值::未实现);
 
     // —— 异常类型（中文名与英文名指向同一类型对象）——
-    for en in 虚机.异常项.名字表() {
-        if let Some(t) = 虚机.异常项.取(&en) {
-            let cn = crate::语法规范::异常中文名(&en)
+    for 英文值 in 虚机.异常项.名字表() {
+        if let Some(t) = 虚机.异常项.取(&英文值) {
+            let 中文值2 = crate::语法规范::异常中文名(&英文值)
                 .map(|s| s.to_string())
-                .unwrap_or_else(|| en.clone());
-            b.entry(cn).or_insert_with(|| 值::类型(t.clone()));
+                .unwrap_or_else(|| 英文值.clone());
+            b.entry(中文值2).or_insert_with(|| 值::类型(t.clone()));
         }
     }
 
@@ -194,7 +194,7 @@ pub fn 安装(虚机: &mut 虚拟机) -> Result<(), 运行时错误> {
     // —— 描述符与 super ——
     let obj_type = bt.对象类型.clone();
     let mut 属性字典: HashMap<String, 值> = HashMap::new();
-    for (cn, en, f) in [
+    for (中文值2, 英文值, f) in [
         ("__获取描述器__", "__get__", 属性取 as crate::值模块::原生函数),
         ("__设置描述器__", "__set__", 属性设 as crate::值模块::原生函数),
         ("__删除描述器__", "__delete__", 属性删除 as crate::值模块::原生函数),
@@ -202,7 +202,7 @@ pub fn 安装(虚机: &mut 虚拟机) -> Result<(), 运行时错误> {
         ("设置器", "setter", 属性设器 as crate::值模块::原生函数),
         ("删除器", "deleter", 属性删器 as crate::值模块::原生函数),
     ] {
-        属性字典.insert(cn.to_string(), 按格式(cn, en, f));
+        属性字典.insert(中文值2.to_string(), 按格式(中文值2, 英文值, f));
     }
     let 属性类型 = crate::类型对象::新建类型(
         "属性",
@@ -214,10 +214,10 @@ pub fn 安装(虚机: &mut 虚拟机) -> Result<(), 运行时错误> {
     注册类型(&mut b, "属性", "property", &属性类型);
 
     let mut 类方法字典: HashMap<String, 值> = HashMap::new();
-    for (cn, en, f) in [
+    for (中文值2, 英文值, f) in [
         ("__获取描述器__", "__get__", 类方法取 as crate::值模块::原生函数),
     ] {
-        类方法字典.insert(cn.to_string(), 按格式(cn, en, f));
+        类方法字典.insert(中文值2.to_string(), 按格式(中文值2, 英文值, f));
     }
     let 类方法类型 = crate::类型对象::新建类型(
         "类方法",
@@ -229,10 +229,10 @@ pub fn 安装(虚机: &mut 虚拟机) -> Result<(), 运行时错误> {
     注册类型(&mut b, "类方法", "classmethod", &类方法类型);
 
     let mut 静态方法字典: HashMap<String, 值> = HashMap::new();
-    for (cn, en, f) in [
+    for (中文值2, 英文值, f) in [
         ("__获取描述器__", "__get__", 静态方法取 as crate::值模块::原生函数),
     ] {
-        静态方法字典.insert(cn.to_string(), 按格式(cn, en, f));
+        静态方法字典.insert(中文值2.to_string(), 按格式(中文值2, 英文值, f));
     }
     let 静态方法类型 = crate::类型对象::新建类型(
         "静态方法",
@@ -299,7 +299,7 @@ fn 睡眠(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错�
 
 /// `运行(协程)` —— 提交一个任务，跑到底，返回它的返回值。
 fn 运行(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let coro = match 实参.first() {
+    let 协程值 = match 实参.first() {
         Some(值::生成器(g)) if g.borrow().是协程 => g.clone(),
         Some(其他) => {
             return Err(虚机.构造运行时错误(
@@ -309,7 +309,7 @@ fn 运行(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错�
         }
         None => return Err(虚机.构造运行时错误("TypeError", "运行 需要一个协程")),
     };
-    let 句柄 = 虚机.事件循环.提交(&coro)?;
+    let 句柄 = 虚机.事件循环.提交(&协程值)?;
     // 循环需要 `&mut 虚拟机`，而它自己也是 `虚拟机` 的字段 —— 先搬出来再还给回去。
     let mut lp = std::mem::take(&mut 虚机.事件循环);
     let r = lp.运行(虚机);
@@ -321,7 +321,7 @@ fn 运行(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错�
 
 /// `创建任务(协程)` —— 提交一个任务但**不**等它，返回一个代表它的未来。
 fn 创建任务(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let coro = match 实参.first() {
+    let 协程值 = match 实参.first() {
         Some(值::生成器(g)) if g.borrow().是协程 => g.clone(),
         Some(其他) => {
             return Err(虚机.构造运行时错误(
@@ -332,7 +332,7 @@ fn 创建任务(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行�
         None => return Err(虚机.构造运行时错误("TypeError", "创建任务 需要一个协程")),
     };
     let 句柄 = crate::事件循环::未来对象::待定(crate::事件循环::待办操作::手动);
-    虚机.待定提交.push((coro, 句柄.clone()));
+    虚机.待定提交.push((协程值, 句柄.clone()));
     Ok(值::未来(句柄))
 }
 
@@ -689,12 +689,12 @@ fn 收集候选(虚机: &mut 虚拟机, 实参: &[值]) -> Result<Vec<值>, 运�
     }
 }
 
-fn 取极值(虚机: &mut 虚拟机, 实参: Vec<值>, want_max: bool, en: &str) -> Result<值, 运行时错误> {
+fn 取极值(虚机: &mut 虚拟机, 实参: Vec<值>, want_max: bool, 英文值: &str) -> Result<值, 运行时错误> {
     let cands = 收集候选(虚机, &实参)?;
     if cands.is_empty() {
         return Err(运行时错误::新建(
             "ValueError",
-            format!("{}()：参数为空", en),
+            format!("{}()：参数为空", 英文值),
         ));
     }
     // 关键字 `键=`/`key=`：先映射再比较（与 CPython 的 key= 一致）。
@@ -703,7 +703,7 @@ fn 取极值(虚机: &mut 虚拟机, 实参: Vec<值>, want_max: bool, en: &str)
     for (k, v) in 关键字 {
         match k.as_str() {
             "键" | "key" => 键值 = Some(v),
-            _ => return Err(类型错误(format!("{}() 不支持关键字参数 “{}”", en, k))),
+            _ => return Err(类型错误(format!("{}() 不支持关键字参数 “{}”", 英文值, k))),
         }
     }
     let keyof = |虚机: &mut 虚拟机, v: &值| -> Result<值, 运行时错误> {
@@ -712,17 +712,17 @@ fn 取极值(虚机: &mut 虚拟机, 实参: Vec<值>, want_max: bool, en: &str)
             None => Ok(v.clone()),
         }
     };
-    let mut best = cands[0].clone();
-    let mut best_key = keyof(虚机, &best)?;
+    let mut 最优值 = cands[0].clone();
+    let mut best_key = keyof(虚机, &最优值)?;
     for c in cands.iter().skip(1) {
         let ck = keyof(虚机, c)?;
         let 操作 = if want_max { 比较运算::大于 } else { 比较运算::小于 };
         if 虚机.比较(操作, &ck, &best_key)?.为真() {
-            best = c.clone();
+            最优值 = c.clone();
             best_key = ck;
         }
     }
-    Ok(best)
+    Ok(最优值)
 }
 
 fn 最大值(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
@@ -793,7 +793,7 @@ fn 求和(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错�
 
 fn 排序(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let mut 项目 = 逐项(虚机, 取实参(&实参, 0, "sorted")?)?;
-    let mut reverse = if 实参.len() > 2 {
+    let mut 反转值 = if 实参.len() > 2 {
         虚机.为真(&实参[2])?
     } else {
         false
@@ -804,33 +804,33 @@ fn 排序(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错�
     for (k, v) in 关键字 {
         match k.as_str() {
             "键" | "key" => 键值 = Some(v),
-            "逆序" | "reverse" => reverse = 虚机.为真(&v)?,
+            "逆序" | "reverse" => 反转值 = 虚机.为真(&v)?,
             _ => return Err(类型错误(format!("排序() 不支持关键字参数 “{}”", k))),
         }
     }
-    let mut keyed: Vec<(值, 值)> = Vec::with_capacity(项目.len());
+    let mut 带键值: Vec<(值, 值)> = Vec::with_capacity(项目.len());
     for 迭代项 in 项目 {
         let k = match &键值 {
             Some(f) => 虚机.调用值(f, vec![迭代项.clone()], vec![])?,
             None => 迭代项.clone(),
         };
-        keyed.push((k, 迭代项));
+        带键值.push((k, 迭代项));
     }
-    let n = keyed.len();
+    let n = 带键值.len();
     for i in 1..n {
         let mut j = i;
         while j > 0 {
-            let 小于值 = 虚机.比较(比较运算::小于, &keyed[j].0, &keyed[j - 1].0)?.为真();
-            let swap = if reverse { !小于值 } else { 小于值 };
-            if swap {
-                keyed.swap(j, j - 1);
+            let 小于值 = 虚机.比较(比较运算::小于, &带键值[j].0, &带键值[j - 1].0)?.为真();
+            let 交换值 = if 反转值 { !小于值 } else { 小于值 };
+            if 交换值 {
+                带键值.swap(j, j - 1);
                 j -= 1;
             } else {
                 break;
             }
         }
     }
-    Ok(值::新建列表(keyed.into_iter().map(|(_, v)| v).collect()))
+    Ok(值::新建列表(带键值.into_iter().map(|(_, v)| v).collect()))
 }
 
 fn 全部为真(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
@@ -853,7 +853,7 @@ fn 任一为真(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行�
 
 fn 舍入(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let v = 取实参(&实参, 0, "round")?;
-    let nd = match 实参.get(1) {
+    let 数值维度 = match 实参.get(1) {
         None | Some(值::空) => None,
         Some(值::整数(n)) => Some(*n),
         Some(其他) => {
@@ -865,7 +865,7 @@ fn 舍入(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错�
     };
     let _ = 虚机;
     match v {
-        值::整数(n) => match nd {
+        值::整数(n) => match 数值维度 {
             None => Ok(值::整数(*n)),
             Some(d) if d >= 0 => Ok(值::整数(*n)),
             Some(d) => {
@@ -879,7 +879,7 @@ fn 舍入(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错�
                 }
             }
         },
-        值::浮点(f) => Ok(match nd {
+        值::浮点(f) => Ok(match 数值维度 {
             None => 值::整数(f.round_ties_even() as i64),
             Some(d) if d >= 0 => {
                 let p = d.min(17) as usize;
@@ -1337,9 +1337,9 @@ fn 整数进制文本(虚机: &mut 虚拟机, 实参: Vec<值>, 前缀: &str, ra
         值::布尔(b) => *b as i64,
         其他 => return Err(类型错误(format!("{}()：不支持「{}」", radix_base, 其他.类型名()))),
     };
-    let negative = n < 0;
-    let abs = if negative { (n as i128).unsigned_abs() as u64 } else { n as u64 };
-    let 文本2 = format!("{}{}{}", if negative { "-" } else { "" }, 前缀, 转进制(abs, radix));
+    let 负向值 = n < 0;
+    let abs = if 负向值 { (n as i128).unsigned_abs() as u64 } else { n as u64 };
+    let 文本2 = format!("{}{}{}", if 负向值 { "-" } else { "" }, 前缀, 转进制(abs, radix));
     Ok(值::文本(Rc::from(文本2)))
 }
 
@@ -1427,8 +1427,8 @@ fn _种类提示(_: 类型种类) {}
 // ———————————————————————————————————————————————————————————
 
 /// 造一个内建函数值。
-fn 按格式(cn: &str, en: &str, f: crate::值模块::原生函数) -> 值 {
-    值::内建(crate::值模块::内建函数对象::新建(cn, en, f, ""))
+fn 按格式(中文值2: &str, 英文值: &str, f: crate::值模块::原生函数) -> 值 {
+    值::内建(crate::值模块::内建函数对象::新建(中文值2, 英文值, f, ""))
 }
 
 /// 读描述符实例上的一个字段。
@@ -1449,10 +1449,10 @@ fn 属性字段(v: &值, 键值: &str) -> 值 {
 fn 属性设置(v: &值, 键值: &str, 值项: 值) -> 值 {
     match v {
         值::实例(i) => {
-            let class = i.borrow().所属类.clone();
+            let 类值 = i.borrow().所属类.clone();
             let mut d = i.borrow().字典字段.borrow().clone();
             d.insert(键值.to_string(), 值项);
-            值::新建实例带字典(&class, d)
+            值::新建实例带字典(&类值, d)
         }
         _ => v.clone(),
     }
@@ -1465,22 +1465,22 @@ fn 属性取(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时�
     if matches!(对象, 值::空) {
         return Ok(自身);
     }
-    let getter = 属性字段(&自身, "取");
-    if matches!(getter, 值::空) {
+    let 取值器 = 属性字段(&自身, "取");
+    if matches!(取值器, 值::空) {
         return Err(虚机.构造运行时错误("AttributeError", "属性不可读"));
     }
-    虚机.调用值(&getter, vec![对象], vec![])
+    虚机.调用值(&取值器, vec![对象], vec![])
 }
 
 fn 属性设(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 自身 = 实参.first().cloned().unwrap_or(值::空);
     let 对象 = 实参.get(1).cloned().unwrap_or(值::空);
     let 值项 = 实参.get(2).cloned().unwrap_or(值::空);
-    let setter = 属性字段(&自身, "设");
-    if matches!(setter, 值::空) {
+    let 设值器 = 属性字段(&自身, "设");
+    if matches!(设值器, 值::空) {
         return Err(虚机.构造运行时错误("AttributeError", "属性没有设置器，不能赋值"));
     }
-    虚机.调用值(&setter, vec![对象, 值项], vec![])?;
+    虚机.调用值(&设值器, vec![对象, 值项], vec![])?;
     Ok(值::空)
 }
 
@@ -1515,11 +1515,11 @@ fn 属性删器(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运
 
 fn 类方法取(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 自身 = 实参.first().cloned().unwrap_or(值::空);
-    let owner = 实参.get(2).cloned().unwrap_or(值::空);
+    let 拥有者 = 实参.get(2).cloned().unwrap_or(值::空);
     let f = 属性字段(&自身, "函数");
     Ok(值::绑定方法(Rc::new(crate::值模块::绑定方法对象 {
         函数值: f,
-        自身对象: owner,
+        自身对象: 拥有者,
     })))
 }
 

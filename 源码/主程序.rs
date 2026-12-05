@@ -99,8 +99,8 @@ pub static yuanyu_symbols: [符号项; 2] = [
 ];
 
 /// 读宿主自己的 `.yysym`，得到「符号名 → 虚拟地址」。
-fn 读取符号(缓冲: &[u8], pel: &yuanyu::可执行文件::可执行文件布局) -> Result<std::collections::HashMap<String, u64>, String> {
-    let (_, 数据) = yuanyu::可执行文件::找节区(缓冲, pel, ".yysym")
+fn 读取符号(缓冲: &[u8], 可执行头值: &yuanyu::可执行文件::可执行文件布局) -> Result<std::collections::HashMap<String, u64>, String> {
+    let (_, 数据) = yuanyu::可执行文件::找节区(缓冲, 可执行头值, ".yysym")
         .ok_or_else(|| "宿主 exe 里没有 .yysym 节（符号表没链进去）".to_string())?;
     let mut 输出 = std::collections::HashMap::new();
     let mut i = 0;
@@ -179,8 +179,8 @@ fn 设置类型模式(m: 模式) {
 }
 
 /// 处理一个源文件。
-fn 运行源码(来源: &str, filename: &str, dump: bool) -> Result<(), i32> {
-    运行源码参数(来源, filename, dump, &[])
+fn 运行源码(来源: &str, 文件名值: &str, dump: bool) -> Result<(), i32> {
+    运行源码参数(来源, 文件名值, dump, &[])
 }
 
 /// 是否关闭字节码缓存（环境变量 `源语言缓存=0`）。
@@ -190,8 +190,8 @@ fn 禁用缓存模式() -> bool {
         .unwrap_or(false)
 }
 
-fn 缓存路径(filename: &str) -> Option<std::path::PathBuf> {
-    let f = std::fs::canonicalize(filename).ok()?;
+fn 缓存路径(文件名值: &str) -> Option<std::path::PathBuf> {
+    let f = std::fs::canonicalize(文件名值).ok()?;
     let 目录 = f.parent()?;
     let stem = f.file_stem()?.to_str()?.to_string();
     Some(目录.join("__源缓存__").join(format!("{}.yc", stem)))
@@ -200,14 +200,14 @@ fn 缓存路径(filename: &str) -> Option<std::path::PathBuf> {
 /// 带脚本参数的版本（参数会放进全局变量 `命令行参数`）。
 fn 运行源码参数(
     来源: &str,
-    filename: &str,
+    文件名值: &str,
     dump: bool,
     script_args: &[String],
 ) -> Result<(), i32> {
     // 字节码缓存：环境变量 `源语言缓存=0` 关闭；类型检查开着时不缓存（警告会重复）。
     let cacheable = !禁用缓存模式() && 类型模式() == 模式::关闭;
     let cache_path = if cacheable {
-        缓存路径(filename)
+        缓存路径(文件名值)
     } else {
         None
     };
@@ -215,7 +215,7 @@ fn 运行源码参数(
     let 代码值 = match &cache_path {
         Some(path) => match yuanyu::字节码缓存::读缓存(path, src_bytes) {
             Some(c) => c,
-            None => match 编译源码(来源, filename) {
+            None => match 编译源码(来源, 文件名值) {
                 Ok(c) => {
                     yuanyu::字节码缓存::写缓存(path, src_bytes, &c);
                     c
@@ -226,7 +226,7 @@ fn 运行源码参数(
                 }
             },
         },
-        None => match 编译源码(来源, filename) {
+        None => match 编译源码(来源, 文件名值) {
             Ok(c) => c,
             Err(e) => {
                 eprintln!("{}", e);
@@ -239,7 +239,7 @@ fn 运行源码参数(
         return Ok(());
     }
     if 原生模式() {
-        return 运行原生(来源, filename);
+        return 运行原生(来源, 文件名值);
     }
     let mut 虚机 = match yuanyu::虚拟机::虚拟机::新建() {
         Ok(v) => v,
@@ -263,7 +263,7 @@ fn 运行源码参数(
                 .map(|(_, l)| l.parse::<u32>().is_ok())
                 .unwrap_or_else(|| s.parse::<u32>().is_ok());
             if looks_line {
-                if let Some((f, l)) = 解析断点(s, filename) {
+                if let Some((f, l)) = 解析断点(s, 文件名值) {
                     断点.push((f, l));
                 }
             } else {
@@ -276,7 +276,7 @@ fn 运行源码参数(
         }
         println!("（调试器已开启：--断点 行号 / 文件:行 / 函数名；程序里可用 调试.断点()）");
     }
-    if let Some(目录) = std::path::Path::new(filename).parent() {
+    if let Some(目录) = std::path::Path::new(文件名值).parent() {
         if !目录.as_os_str().is_empty() {
             let abs = 目录.to_path_buf();
             if !虚机.脚本目录.iter().any(|d| d == &abs) {
@@ -294,7 +294,7 @@ fn 运行源码参数(
         );
         g.insert(
             "__文件__".to_string(),
-            值::文本(Rc::from(filename)),
+            值::文本(Rc::from(文件名值)),
         );
         g.insert("__包名__".to_string(), 值::文本(Rc::from("")));
     }
@@ -326,22 +326,22 @@ fn 输出符号表() -> Result<(), i32> {
         eprintln!("读不到自身：{}", e);
         1
     })?;
-    let pel = yuanyu::可执行文件::解析为(&缓冲).map_err(|e| {
+    let 可执行头值 = yuanyu::可执行文件::解析为(&缓冲).map_err(|e| {
         eprintln!("{}", e);
         1
     })?;
-    let syms = 读取符号(&缓冲, &pel).map_err(|e| {
+    let 符号集值 = 读取符号(&缓冲, &可执行头值).map_err(|e| {
         eprintln!("{}", e);
         1
     })?;
     println!("宿主：{}", 可执行路径.display());
-    println!("ImageBase = {:#x}", pel.映像基址);
-    let mut 名称集: Vec<_> = syms.keys().cloned().collect();
+    println!("ImageBase = {:#x}", 可执行头值.映像基址);
+    let mut 名称集: Vec<_> = 符号集值.keys().cloned().collect();
     名称集.sort();
     for n in 名称集 {
-        let 可变参数 = syms[&n];
-        let rva = yuanyu::可执行文件::虚拟地址转相对地址(&pel, 可变参数).unwrap_or(0);
-        println!("  {}  VA={:#x}  RVA={:#x}", n, 可变参数, rva);
+        let 可变参数 = 符号集值[&n];
+        let 相对虚拟地址 = yuanyu::可执行文件::虚拟地址转相对地址(&可执行头值, 可变参数).unwrap_or(0);
+        println!("  {}  VA={:#x}  RVA={:#x}", n, 可变参数, 相对虚拟地址);
     }
     Ok(())
 }
@@ -419,11 +419,11 @@ fn 打包原生(src_path: &str, out_path: &str) -> Result<(), i32> {
         eprintln!("读不到自身：{}", e);
         1
     })?;
-    let mut pel = yuanyu::可执行文件::解析为(&主机).map_err(|e| {
+    let mut 可执行头值 = yuanyu::可执行文件::解析为(&主机).map_err(|e| {
         eprintln!("{}", e);
         1
     })?;
-    let syms = 读取符号(&主机, &pel).map_err(|e| {
+    let 符号集值 = 读取符号(&主机, &可执行头值).map_err(|e| {
         eprintln!("{}", e);
         1
     })?;
@@ -454,20 +454,20 @@ fn 打包原生(src_path: &str, out_path: &str) -> Result<(), i32> {
     let mut 代码值 = stub;
     代码值.extend_from_slice(&l.数据块);
 
-    let (mut 输出, rva) = match yuanyu::可执行文件::追加节区(&主机, &mut pel, ".yycod", &代码值, yuanyu::可执行文件::代码标志) {
+    let (mut 输出, 相对虚拟地址) = match yuanyu::可执行文件::追加节区(&主机, &mut 可执行头值, ".yycod", &代码值, yuanyu::可执行文件::代码标志) {
         Ok(v) => v,
         Err(e) => {
             eprintln!("追加节区失败：{}", e);
             return Err(1);
         }
     };
-    let 秒 = pel.区段.last().cloned().expect("刚加的节区不见了");
+    let 秒 = 可执行头值.区段.last().cloned().expect("刚加的节区不见了");
     let data_off = 秒.原始偏移 as usize;
-    let 基准 = pel.映像基址 + rva as u64;
+    let 基准 = 可执行头值.映像基址 + 相对虚拟地址 as u64;
 
     // 桩里两次 `call 宿主函数` 的绝对地址。
     for (位置, want) in [(imm_print, "源语言_打印整数"), (imm_exit, "源语言_退出")] {
-        let 可变参数 = match syms.get(want) {
+        let 可变参数 = match 符号集值.get(want) {
             Some(v) => *v,
             None => {
                 eprintln!("宿主的 .yysym 里找不到符号 `{}`", want);
@@ -487,7 +487,7 @@ fn 打包原生(src_path: &str, out_path: &str) -> Result<(), i32> {
     }
     // 把生成代码的入口写进宿主的 `.yyslot`，不改 PE 入口点：
     // CRT 照常初始化，`main` 一进去就跳到生成代码。
-    let (slot, _) = match yuanyu::可执行文件::找节区(&输出, &pel, ".yyslot") {
+    let (slot, _) = match yuanyu::可执行文件::找节区(&输出, &可执行头值, ".yyslot") {
         Some(v) => v,
         None => {
             eprintln!("宿主 exe 里没有 .yyslot 节（跳板槽没链进去）");
@@ -510,8 +510,8 @@ fn 打包原生(src_path: &str, out_path: &str) -> Result<(), i32> {
     }
 
     println!("已生成原生程序：{}", out_path);
-    println!("  宿主 ImageBase = {:#x}", pel.映像基址);
-    println!("  新节区 .yycod  RVA = {:#x}  大小 = {} 字节", rva, 代码值.len());
+    println!("  宿主 ImageBase = {:#x}", 可执行头值.映像基址);
+    println!("  新节区 .yycod  RVA = {:#x}  大小 = {} 字节", 相对虚拟地址, 代码值.len());
     println!("  跳板槽 .yyslot = {:#x}（CRT 初始化后从 main 转过去）", 基准);
     println!(
         "  原生函数 {} 个：{}",
@@ -526,10 +526,10 @@ fn 打包原生(src_path: &str, out_path: &str) -> Result<(), i32> {
 ///
 /// 这不是演示用的玩具 —— 它对拍的是同一个源文件：一边走字节码解释器，
 /// 一边走我们自己生成的 x86-64 机器码，两边结果不一致就直接报错。
-fn 运行原生(来源: &str, filename: &str) -> Result<(), i32> {
+fn 运行原生(来源: &str, 文件名值: &str) -> Result<(), i32> {
     use yuanyu::后端::代码生成::{编译模块, 即时编译模块};
 
-    let 模块 = match yuanyu::解析器::解析_源码(来源, filename) {
+    let 模块 = match yuanyu::解析器::解析_源码(来源, 文件名值) {
         Ok(m) => m,
         Err(e) => {
             eprintln!("{}", e);
@@ -573,7 +573,7 @@ fn 运行原生(来源: &str, filename: &str) -> Result<(), i32> {
         }
     };
     println!("原生执行 {}() = {}", 条目, np);
-    let ip = match 运行解释(来源, filename, &条目) {
+    let ip = match 运行解释(来源, 文件名值, &条目) {
         Ok(v) => v,
         Err(代码值) => return Err(代码值),
     };
@@ -588,8 +588,8 @@ fn 运行原生(来源: &str, filename: &str) -> Result<(), i32> {
 }
 
 /// 用解释器跑同一个模块并调用 `条目()`，作为对拍基准。
-fn 运行解释(来源: &str, filename: &str, 条目: &str) -> Result<i64, i32> {
-    let 代码值 = match 编译源码(来源, filename) {
+fn 运行解释(来源: &str, 文件名值: &str, 条目: &str) -> Result<i64, i32> {
+    let 代码值 = match 编译源码(来源, 文件名值) {
         Ok(c) => c,
         Err(e) => {
             eprintln!("{}", e);
@@ -669,14 +669,14 @@ fn 渲染失败(e: &yuanyu::运行时错误) {
 /// 把源码编译成代码对象。
 fn 编译源码(
     来源: &str,
-    filename: &str,
+    文件名值: &str,
 ) -> Result<std::rc::Rc<yuanyu::字节码::代码对象>, yuanyu::编译错误> {
-    let 模块 = yuanyu::解析器::解析_源码(来源, filename)?;
+    let 模块 = yuanyu::解析器::解析_源码(来源, 文件名值)?;
 
     // 类型检查在符号表之后、编译之前 —— 它需要的名字归属信息正是符号表算出来的。
     let 模式2 = 类型模式();
     if 模式2 != 模式::关闭 {
-        let diags = yuanyu::类型检查::检查(&模块, filename);
+        let diags = yuanyu::类型检查::检查(&模块, 文件名值);
         for d in &diags {
             match 模式2 {
                 模式::警告 => eprintln!("{}", d),
@@ -687,7 +687,7 @@ fn 编译源码(
     }
 
     let 表 = yuanyu::符号表::构建(&模块);
-    yuanyu::编译器::编译器对象::新建(表, filename).编译源码(&模块)
+    yuanyu::编译器::编译器对象::新建(表, 文件名值).编译源码(&模块)
 }
 
 /// 查询父进程名（用于判断「是不是从资源管理器双击打开的」）。
@@ -740,16 +740,16 @@ fn 父进程名() -> Option<String> {
         }
         let mut 名称 = None;
         if 父 != 0 {
-            let mut ent = std::mem::zeroed::<进程项>();
-            ent.dw_size = std::mem::size_of::<进程项>() as u32;
-            if Process32FirstW(快照, &mut ent) != 0 {
+            let mut 条目值2 = std::mem::zeroed::<进程项>();
+            条目值2.dw_size = std::mem::size_of::<进程项>() as u32;
+            if Process32FirstW(快照, &mut 条目值2) != 0 {
                 loop {
-                    if ent.th32_process_id == 父 {
-                        let len = ent.sz_exe_file.iter().position(|&c| c == 0).unwrap_or(260);
-                        名称 = Some(String::from_utf16_lossy(&ent.sz_exe_file[..len]));
+                    if 条目值2.th32_process_id == 父 {
+                        let len = 条目值2.sz_exe_file.iter().position(|&c| c == 0).unwrap_or(260);
+                        名称 = Some(String::from_utf16_lossy(&条目值2.sz_exe_file[..len]));
                         break;
                     }
-                    if Process32NextW(快照, &mut ent) == 0 {
+                    if Process32NextW(快照, &mut 条目值2) == 0 {
                         break;
                     }
                 }
@@ -1071,19 +1071,19 @@ fn 运行() -> ExitCode {
 /// `-m 模块名` 的模块定位：当前目录优先，其次 `源语言路径` 里的目录。
 /// 依次尝试 `名字.y`、`名字\__main__.y`、`名字\__init__.y`。
 fn 定位模块(名称: &str) -> Option<std::path::PathBuf> {
-    let mut dirs: Vec<std::path::PathBuf> = Vec::new();
+    let mut 目录集: Vec<std::path::PathBuf> = Vec::new();
     if let Ok(cwd) = std::env::current_dir() {
-        dirs.push(cwd);
+        目录集.push(cwd);
     }
     if let Ok(extra) = std::env::var("源语言路径") {
         for 部分 in extra.split(';') {
             let p = 部分.trim();
             if !p.is_empty() {
-                dirs.push(std::path::PathBuf::from(p));
+                目录集.push(std::path::PathBuf::from(p));
             }
         }
     }
-    for 目录 in dirs {
+    for 目录 in 目录集 {
         for cand in [
             目录.join(format!("{}.y", 名称)),
             目录.join(名称).join("__main__.y"),

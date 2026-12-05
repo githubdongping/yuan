@@ -376,12 +376,12 @@ impl 构建器 {
             }
             语句::匹配 { 主体文本, 分支集 } => {
                 self.访问表达式(主体文本);
-                for case in 分支集 {
-                    self.访问模式(&case.模式);
-                    if let Some(g) = &case.守卫 {
+                for 分支值 in 分支集 {
+                    self.访问模式(&分支值.模式);
+                    if let Some(g) = &分支值.守卫 {
                         self.访问表达式(g);
                     }
-                    for s in &case.函数体 {
+                    for s in &分支值.函数体 {
                         self.访问语句(s);
                     }
                 }

@@ -190,7 +190,7 @@ struct 词法分析器 {
 
 impl 词法分析器 {
     /// 新建词法分析器。
-    fn 新建(来源: &str, filename: &str) -> Self {
+    fn 新建(来源: &str, 文件名值: &str) -> Self {
         // 先把换行统一成 `\n`，否则 Windows 的 `\r\n` 会让列号错位。
         let mut chars: Vec<char> = Vec::with_capacity(来源.len());
         let mut 迭代项 = 来源.chars().peekable();
@@ -205,7 +205,7 @@ impl 词法分析器 {
             }
         }
         词法分析器 {
-            文件名: Rc::from(filename),
+            文件名: Rc::from(文件名值),
             chars,
             位置: 0,
             行: 1,
@@ -669,8 +669,8 @@ impl 词法分析器 {
         }
 
         let 种类2 = if 前缀.格式化串 {
-            let segs = self.词法f字符串主体(前缀.原文, triple, 引号)?;
-            记号种类::格式文本(segs)
+            let 段集 = self.词法f字符串主体(前缀.原文, triple, 引号)?;
+            记号种类::格式文本(段集)
         } else {
             if 前缀.字节 {
                 // TODO(bytes)：字节串字面量目前按普通字符串处理并解码成文本，
@@ -789,8 +789,8 @@ impl 词法分析器 {
 
     /// 扫描 f-字符串 正文，返回片段序列。
     fn 词法f字符串主体(&mut self, 原文: bool, triple: bool, 引号: char) -> Result<Vec<格式化段>, 编译错误> {
-        let mut segs: Vec<格式化段> = Vec::new();
-        let mut lit = String::new();
+        let mut 段集: Vec<格式化段> = Vec::new();
+        let mut 字面量值 = String::new();
         loop {
             let c = match self.当前() {
                 None => return Err(self.错误("未闭合的 f-字符串 字面量")),
@@ -806,7 +806,7 @@ impl 词法分析器 {
                         break;
                     }
                     // 三引号内部的单个引号只是内容
-                    lit.push(引号);
+                    字面量值.push(引号);
                     self.前进();
                     continue;
                 }
@@ -817,57 +817,57 @@ impl 词法分析器 {
                 // 转义
                 '\\' => {
                     if 原文 {
-                        lit.push('\\');
+                        字面量值.push('\\');
                         self.前进();
                         if let Some(c2) = self.当前() {
-                            lit.push(c2);
+                            字面量值.push(c2);
                             self.前进();
                         }
                     } else {
-                        self.推入转义(&mut lit)?;
+                        self.推入转义(&mut 字面量值)?;
                     }
                 }
                 // 转义大括号
                 '{' if self.在位置预看(1) == Some('{') => {
-                    lit.push('{');
+                    字面量值.push('{');
                     self.前进();
                     self.前进();
                 }
                 '}' if self.在位置预看(1) == Some('}') => {
-                    lit.push('}');
+                    字面量值.push('}');
                     self.前进();
                     self.前进();
                 }
                 // 替换字段
                 '{' => {
                     let (seg, self_doc) = self.词法f字符串字段(原文)?;
-                    if !lit.is_empty() {
-                        segs.push(格式化段 {
-                            种类: 格式化段种类::字面(std::mem::take(&mut lit)),
+                    if !字面量值.is_empty() {
+                        段集.push(格式化段 {
+                            种类: 格式化段种类::字面(std::mem::take(&mut 字面量值)),
                         });
                     }
                     if let Some(前缀) = self_doc {
-                        segs.push(格式化段 {
+                        段集.push(格式化段 {
                             种类: 格式化段种类::字面(前缀),
                         });
                     }
-                    segs.push(seg);
+                    段集.push(seg);
                 }
                 // 单独的右大括号是语法错误
                 '}' => return Err(self.错误("f-字符串 中出现多余的 '}'")),
                 '\n' if !triple => return Err(self.错误("未闭合的 f-字符串 字面量")),
                 _ => {
-                    lit.push(c);
+                    字面量值.push(c);
                     self.前进();
                 }
             }
         }
-        if !lit.is_empty() {
-            segs.push(格式化段 {
-                种类: 格式化段种类::字面(lit),
+        if !字面量值.is_empty() {
+            段集.push(格式化段 {
+                种类: 格式化段种类::字面(字面量值),
             });
         }
-        Ok(segs)
+        Ok(段集)
     }
 
     /// 解析一个 `{...}` 替换字段。
@@ -986,8 +986,8 @@ impl 词法分析器 {
     /// 解析格式规格 `{表达式:>10}` 中的 `:...` 部分。
     fn 词法f字符串规格(&mut self, 原文: bool) -> Result<Vec<格式化段>, 编译错误> {
         self.前进(); // ':'
-        let mut segs: Vec<格式化段> = Vec::new();
-        let mut lit = String::new();
+        let mut 段集: Vec<格式化段> = Vec::new();
+        let mut 字面量值 = String::new();
         loop {
             let c = match self.当前() {
                 None => return Err(self.错误("未闭合的 f-字符串 格式规格")),
@@ -996,54 +996,54 @@ impl 词法分析器 {
             match c {
                 // 规格里的 `{{` / `}}` 是字面大括号
                 '{' if self.在位置预看(1) == Some('{') => {
-                    lit.push('{');
+                    字面量值.push('{');
                     self.前进();
                     self.前进();
                 }
                 '}' if self.在位置预看(1) == Some('}') => {
-                    lit.push('}');
+                    字面量值.push('}');
                     self.前进();
                     self.前进();
                 }
                 // 嵌套字段，例如 `f"{x:{宽度}}"`
                 '{' => {
                     let (seg, self_doc) = self.词法f字符串字段(原文)?;
-                    if !lit.is_empty() {
-                        segs.push(格式化段 {
-                            种类: 格式化段种类::字面(std::mem::take(&mut lit)),
+                    if !字面量值.is_empty() {
+                        段集.push(格式化段 {
+                            种类: 格式化段种类::字面(std::mem::take(&mut 字面量值)),
                         });
                     }
                     if let Some(前缀) = self_doc {
-                        segs.push(格式化段 {
+                        段集.push(格式化段 {
                             种类: 格式化段种类::字面(前缀),
                         });
                     }
-                    segs.push(seg);
+                    段集.push(seg);
                 }
                 // 规格结束
                 '}' => {
                     self.前进();
-                    if !lit.is_empty() {
-                        segs.push(格式化段 {
-                            种类: 格式化段种类::字面(lit),
+                    if !字面量值.is_empty() {
+                        段集.push(格式化段 {
+                            种类: 格式化段种类::字面(字面量值),
                         });
                     }
-                    return Ok(segs);
+                    return Ok(段集);
                 }
                 '\\' => {
                     if 原文 {
-                        lit.push('\\');
+                        字面量值.push('\\');
                         self.前进();
                         if let Some(c2) = self.当前() {
-                            lit.push(c2);
+                            字面量值.push(c2);
                             self.前进();
                         }
                     } else {
-                        self.推入转义(&mut lit)?;
+                        self.推入转义(&mut 字面量值)?;
                     }
                 }
                 _ => {
-                    lit.push(c);
+                    字面量值.push(c);
                     self.前进();
                 }
             }
@@ -1082,14 +1082,14 @@ impl 词法分析器 {
 // ---------------------------------------------------------------------------
 
 /// 对整段源码做词法分析。文件名用于错误信息。
-pub fn 词法分析(来源: &str, filename: &str) -> Result<Vec<记号>, 编译错误> {
+pub fn 词法分析(来源: &str, 文件名值: &str) -> Result<Vec<记号>, 编译错误> {
     // 容忍文件开头的 UTF-8 BOM（Windows 记事本/PowerShell 常见）。
-    在位置词法分析(来源.strip_prefix('\u{feff}').unwrap_or(来源), filename, 1)
+    在位置词法分析(来源.strip_prefix('\u{feff}').unwrap_or(来源), 文件名值, 1)
 }
 
 /// 词法分析，并指定源码首行对应的原始行号（f-字符串 嵌套时用）。
-fn 在位置词法分析(来源: &str, filename: &str, 行基址: u32) -> Result<Vec<记号>, 编译错误> {
-    let mut lx = 词法分析器::新建(来源, filename);
+fn 在位置词法分析(来源: &str, 文件名值: &str, 行基址: u32) -> Result<Vec<记号>, 编译错误> {
+    let mut lx = 词法分析器::新建(来源, 文件名值);
     lx.行基址 = 行基址;
     lx.运行()?;
     Ok(lx.记号表)

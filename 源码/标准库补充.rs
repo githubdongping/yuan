@@ -686,10 +686,10 @@ fn 线程启动(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运
 }
 
 fn 线程运行一个(虚机: &mut 虚拟机, 下标: usize) -> Result<(String, 值), 运行时错误> {
-    let task = 线程任务.with(|c| c.borrow_mut().remove(下标));
-    let r = 虚机.调用值(&task.函数值, task.实参, vec![])?;
-    线程已完成.with(|c| c.borrow_mut().push((task.名称.clone(), r.clone())));
-    Ok((task.名称, r))
+    let 任务值 = 线程任务.with(|c| c.borrow_mut().remove(下标));
+    let r = 虚机.调用值(&任务值.函数值, 任务值.实参, vec![])?;
+    线程已完成.with(|c| c.borrow_mut().push((任务值.名称.clone(), r.clone())));
+    Ok((任务值.名称, r))
 }
 
 fn 线程等待(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
