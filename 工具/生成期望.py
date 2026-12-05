@@ -1834,6 +1834,14 @@ except AttributeError:
 print("%(名前)s" % {"名前": "值"})
 '''
 
+CASES['102_标识与密钥'] = r'''
+import uuid, secrets
+u = str(uuid.uuid4())
+print(len(u), u.count("-"), u[14])
+print(len(secrets.token_hex(8)), len(secrets.token_bytes(8)))
+print(secrets.choice([7]))
+'''
+
 for name, code in CASES.items():
     src = os.path.join(tmp, name + '.py')
     io.open(src, 'w', encoding='utf-8', newline='').write(code)

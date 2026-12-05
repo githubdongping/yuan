@@ -3170,7 +3170,7 @@ fn build_unittest() -> Value {
 
 /// 把全部内建模块注册进 `Vm`。由 `Vm::new` 调用。
 pub fn install(vm: &mut Vm) -> Result<(), RuntimeError> {
-    let modules: [(&str, fn() -> Value); 47] = [
+    let modules: [(&str, fn() -> Value); 49] = [
         ("数学", build_math),
         ("时间", build_time),
         ("随机", build_random),
@@ -3218,6 +3218,8 @@ pub fn install(vm: &mut Vm) -> Result<(), RuntimeError> {
         ("反汇编", build_dis),
         ("虚拟环境", build_venv),
         ("输入输出", build_io),
+        ("唯一标识", build_uuid),
+        ("密钥", build_secrets),
     ];
     for (name, build) in modules {
         let m = build();
@@ -3256,7 +3258,7 @@ pub fn is_builtin_module(name: &str) -> bool {
             | "数据库"
             | "线程"
             | "网络套接字"
-            | "子进程" | "枚举" | "数据类" | "网络请求" | "调度" | "选择器" | "反汇编" | "输入输出" | "虚拟环境"
+            | "子进程" | "枚举" | "数据类" | "网络请求" | "调度" | "选择器" | "反汇编" | "输入输出" | "唯一标识" | "密钥" | "虚拟环境"
             | "数据交换"
             | "日期"
             | "迭代工具"
@@ -6604,6 +6606,7 @@ fn q_clear(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
 
 include!("标准库补充.rs");
 include!("输入输出模块.rs");
+include!("标识密钥模块.rs");
 
 include!("正则引擎.rs");
 
