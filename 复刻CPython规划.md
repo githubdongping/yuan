@@ -1239,3 +1239,9 @@ P4「内建类型清点」收尾完成：`字节数组`、`冻结集合`、`字�
 - `类型检查`：`stmt→语句、expr→表达式、call→调用、err_at→在位置错误`；`编译器.here→此处`；`符号表.push_scope/pop_scope→压入作用域/弹出作用域`。
 - `虚拟机.rs` 的 `decimal_*` 导入与调用同步替换。
 
+
+## 第 183 轮：字节码缓存编解码器与内建辅助函数中文化
+- `字节码缓存` 的 `写器`：`u8/u16/u32/u64/i64/f64/str/bytes→写u8/写u16/写u32/写u64/写i64/写f64/写文本/写字节`；`读器`：对应 `读u8/读u16/读u32/读u64/读i64/读f64/读文本/读字节/读变量`。
+- 内建辅助：`内建函数`/`内建类型` 的 `typo→类型错误、arg→取实参、text→文本值、install→安装`；`回收器.collect→回收`；`事件循环`/`异常` 的 `Default::default` 保留英文（trait 方法）。
+- 脚本化批量替换后按编译错误逐个还原 Rust trait 方法名（`Default::default`、`Peekable::peek`、`DefaultHasher::finish`）。
+

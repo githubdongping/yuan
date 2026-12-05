@@ -308,7 +308,7 @@ impl 虚拟机 {
             },
             调试: None,
         };
-        crate::内建函数::install(&mut vm)?;
+        crate::内建函数::安装(&mut vm)?;
         crate::标准库::install(&mut vm)?;
         Ok(vm)
     }
@@ -2254,7 +2254,7 @@ impl 虚拟机 {
                 roots.push(v.clone());
             }
         }
-        crate::回收器::collect(&roots)
+        crate::回收器::回收(&roots)
     }
 
     // —— 名字查找 ——

@@ -265,7 +265,7 @@ fn children_of(v: &值, 输出: &mut Vec<值>) {
 }
 
 /// 从给定的根出发做一次收集，返回这次清掉的垃圾对象数。
-pub fn collect(roots: &[值]) -> usize {
+pub fn 回收(roots: &[值]) -> usize {
     // 1. 升级登记表，同时把这一轮的分配计数清零。
     let (lists, dicts, sets, insts, gens) = REG.with(|reg| {
         let mut r = reg.borrow_mut();
@@ -440,7 +440,7 @@ mod 测试 {
             rc.borrow_mut().push(l.clone());
         }
         drop(l);
-        let n = collect(&[]);
+        let n = 回收(&[]);
         assert!(n >= 1, "应该至少回收一个列表，实际 {}", n);
     }
 
@@ -450,7 +450,7 @@ mod 测试 {
         if let 值::列表(rc) = &l {
             rc.borrow_mut().push(l.clone());
         }
-        let n = collect(&[l.clone()]);
+        let n = 回收(&[l.clone()]);
         assert_eq!(n, 0, "可达的环不该被回收");
         if let 值::列表(rc) = &l {
             assert_eq!(rc.borrow().len(), 1, "内容不该被清空");
@@ -469,7 +469,7 @@ mod 测试 {
         ib.borrow().字典字段.borrow_mut().insert("下一个".to_string(), a.clone());
         drop(a);
         drop(b);
-        let n = collect(&[]);
+        let n = 回收(&[]);
         assert!(n >= 2, "两个实例都该被回收，实际 {}", n);
     }
 
@@ -480,7 +480,7 @@ mod 测试 {
             rc.borrow_mut().插入(值::文本(std::rc::Rc::from("我")), d.clone());
         }
         drop(d);
-        let n = collect(&[]);
+        let n = 回收(&[]);
         assert!(n >= 1, "字典的环该被回收，实际 {}", n);
     }
 }

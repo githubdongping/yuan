@@ -33,27 +33,27 @@ impl 写器 {
         写器 { 缓冲: Vec::new() }
     }
 
-    pub fn u8(&mut self, v: u8) {
+    pub fn 写u8(&mut self, v: u8) {
         self.缓冲.push(v);
     }
 
-    pub fn u16(&mut self, v: u16) {
+    pub fn 写u16(&mut self, v: u16) {
         self.缓冲.extend_from_slice(&v.to_le_bytes());
     }
 
-    pub fn u32(&mut self, v: u32) {
+    pub fn 写u32(&mut self, v: u32) {
         self.缓冲.extend_from_slice(&v.to_le_bytes());
     }
 
-    pub fn u64(&mut self, v: u64) {
+    pub fn 写u64(&mut self, v: u64) {
         self.缓冲.extend_from_slice(&v.to_le_bytes());
     }
 
-    pub fn i64(&mut self, v: i64) {
+    pub fn 写i64(&mut self, v: i64) {
         self.缓冲.extend_from_slice(&v.to_le_bytes());
     }
 
-    pub fn f64(&mut self, v: f64) {
+    pub fn 写f64(&mut self, v: f64) {
         self.缓冲.extend_from_slice(&v.to_le_bytes());
     }
 
@@ -71,12 +71,12 @@ impl 写器 {
     }
 
     /// 长度前缀 + UTF-8 字节。
-    pub fn str(&mut self, s: &str) {
+    pub fn 写文本(&mut self, s: &str) {
         self.变量(s.len() as u64);
         self.缓冲.extend_from_slice(s.as_bytes());
     }
 
-    pub fn bytes(&mut self, b: &[u8]) {
+    pub fn 写字节(&mut self, b: &[u8]) {
         self.变量(b.len() as u64);
         self.缓冲.extend_from_slice(b);
     }
@@ -97,13 +97,13 @@ impl<'a> 读器<'a> {
         读器 { 缓冲: buf, 位置: 0 }
     }
 
-    pub fn u8(&mut self) -> Result<u8, String> {
+    pub fn 读u8(&mut self) -> Result<u8, String> {
         let b = *self.缓冲.get(self.位置).ok_or("缓存意外结束")?;
         self.位置 += 1;
         Ok(b)
     }
 
-    pub fn u16(&mut self) -> Result<u16, String> {
+    pub fn 读u16(&mut self) -> Result<u16, String> {
         if self.位置 + 2 > self.缓冲.len() {
             return Err("缓存意外结束".to_string());
         }
@@ -112,7 +112,7 @@ impl<'a> 读器<'a> {
         Ok(v)
     }
 
-    pub fn u64(&mut self) -> Result<u64, String> {
+    pub fn 读u64(&mut self) -> Result<u64, String> {
         if self.位置 + 8 > self.缓冲.len() {
             return Err("缓存意外结束".to_string());
         }
@@ -122,19 +122,19 @@ impl<'a> 读器<'a> {
         Ok(u64::from_le_bytes(a))
     }
 
-    pub fn i64(&mut self) -> Result<i64, String> {
-        Ok(self.u64()? as i64)
+    pub fn 读i64(&mut self) -> Result<i64, String> {
+        Ok(self.读u64()? as i64)
     }
 
-    pub fn f64(&mut self) -> Result<f64, String> {
-        Ok(f64::from_bits(self.u64()?))
+    pub fn 读f64(&mut self) -> Result<f64, String> {
+        Ok(f64::from_bits(self.读u64()?))
     }
 
     pub fn 变量(&mut self) -> Result<u64, String> {
         let mut v = 0u64;
         let mut shift = 0;
         loop {
-            let b = self.u8()?;
+            let b = self.读u8()?;
             v |= ((b & 0x7f) as u64) << shift;
             if b & 0x80 == 0 {
                 return Ok(v);
@@ -146,7 +146,7 @@ impl<'a> 读器<'a> {
         }
     }
 
-    pub fn str(&mut self) -> Result<String, String> {
+    pub fn 读文本(&mut self) -> Result<String, String> {
         let n = self.变量()? as usize;
         if self.位置 + n > self.缓冲.len() {
             return Err("缓存意外结束".to_string());
@@ -157,7 +157,7 @@ impl<'a> 读器<'a> {
         Ok(s.to_string())
     }
 
-    pub fn bytes(&mut self) -> Result<Vec<u8>, String> {
+    pub fn 读字节(&mut self) -> Result<Vec<u8>, String> {
         let n = self.变量()? as usize;
         if self.位置 + n > self.缓冲.len() {
             return Err("缓存意外结束".to_string());
@@ -174,45 +174,45 @@ impl<'a> 读器<'a> {
 
 fn 写值(w: &mut 写器, v: &值) -> Result<(), String> {
     match v {
-        值::空 => w.u8(0),
-        值::布尔(false) => w.u8(1),
-        值::布尔(true) => w.u8(2),
+        值::空 => w.写u8(0),
+        值::布尔(false) => w.写u8(1),
+        值::布尔(true) => w.写u8(2),
         值::整数(n) => {
-            w.u8(3);
-            w.i64(*n);
+            w.写u8(3);
+            w.写i64(*n);
         }
         值::浮点(f) => {
-            w.u8(4);
-            w.f64(*f);
+            w.写u8(4);
+            w.写f64(*f);
         }
         值::文本(s) => {
-            w.u8(5);
-            w.str(s);
+            w.写u8(5);
+            w.写文本(s);
         }
         值::字节串(b) => {
-            w.u8(6);
-            w.bytes(b);
+            w.写u8(6);
+            w.写字节(b);
         }
         值::元组(项目) => {
-            w.u8(7);
+            w.写u8(7);
             w.变量(项目.len() as u64);
             for x in 项目.iter() {
                 写值(w, x)?;
             }
         }
         值::复数(re, im) => {
-            w.u8(8);
-            w.f64(*re);
-            w.f64(*im);
+            w.写u8(8);
+            w.写f64(*re);
+            w.写f64(*im);
         }
         值::分数(n, d) => {
-            w.u8(9);
-            w.i64(*n);
-            w.i64(*d);
+            w.写u8(9);
+            w.写i64(*n);
+            w.写i64(*d);
         }
         值::十进制(c, s) => {
-            w.u8(10);
-            w.i64(*c as i64);
+            w.写u8(10);
+            w.写i64(*c as i64);
             w.变量(*s as u64);
         }
         _ => return Err(format!("常量 {} 暂不支持写进缓存", v.类型名())),
@@ -221,14 +221,14 @@ fn 写值(w: &mut 写器, v: &值) -> Result<(), String> {
 }
 
 fn 读值(r: &mut 读器<'_>) -> Result<值, String> {
-    match r.u8()? {
+    match r.读u8()? {
         0 => Ok(值::空),
         1 => Ok(值::布尔(false)),
         2 => Ok(值::布尔(true)),
-        3 => Ok(值::整数(r.i64()?)),
-        4 => Ok(值::浮点(r.f64()?)),
-        5 => Ok(值::文本(Rc::from(r.str()?))),
-        6 => Ok(值::字节串(Rc::new(r.bytes()?))),
+        3 => Ok(值::整数(r.读i64()?)),
+        4 => Ok(值::浮点(r.读f64()?)),
+        5 => Ok(值::文本(Rc::from(r.读文本()?))),
+        6 => Ok(值::字节串(Rc::new(r.读字节()?))),
         7 => {
             let n = r.变量()? as usize;
             let mut 项目 = Vec::with_capacity(n);
@@ -237,9 +237,9 @@ fn 读值(r: &mut 读器<'_>) -> Result<值, String> {
             }
             Ok(值::元组(Rc::new(项目)))
         }
-        8 => Ok(值::复数(r.f64()?, r.f64()?)),
-        9 => Ok(值::分数(r.i64()?, r.i64()?)),
-        10 => Ok(值::十进制(r.i64()? as i128, r.变量()? as u32)),
+        8 => Ok(值::复数(r.读f64()?, r.读f64()?)),
+        9 => Ok(值::分数(r.读i64()?, r.读i64()?)),
+        10 => Ok(值::十进制(r.读i64()? as i128, r.变量()? as u32)),
         t => Err(format!("未知常量标记：{}", t)),
     }
 }
@@ -251,7 +251,7 @@ fn 读值(r: &mut 读器<'_>) -> Result<值, String> {
 fn 写列表(w: &mut 写器, 项目: &[String]) {
     w.变量(项目.len() as u64);
     for s in 项目 {
-        w.str(s);
+        w.写文本(s);
     }
 }
 
@@ -259,15 +259,15 @@ fn 读列表(r: &mut 读器<'_>) -> Result<Vec<String>, String> {
     let n = r.变量()? as usize;
     let mut 输出 = Vec::with_capacity(n);
     for _ in 0..n {
-        输出.push(r.str()?);
+        输出.push(r.读文本()?);
     }
     Ok(输出)
 }
 
 fn 写代码对象(w: &mut 写器, c: &代码对象) -> Result<(), String> {
-    w.str(&c.名称);
-    w.str(&c.限定名);
-    w.str(&c.文件名);
+    w.写文本(&c.名称);
+    w.写文本(&c.限定名);
+    w.写文本(&c.文件名);
     w.变量(c.首行号 as u64);
     w.变量(c.常量表.len() as u64);
     for v in &c.常量表 {
@@ -295,26 +295,26 @@ fn 写代码对象(w: &mut 写器, c: &代码对象) -> Result<(), String> {
     写列表(w, &c.关键字默认名表);
     match &c.可变参数名 {
         Some(s) => {
-            w.u8(1);
-            w.str(s);
+            w.写u8(1);
+            w.写文本(s);
         }
-        None => w.u8(0),
+        None => w.写u8(0),
     }
     match &c.可变关键字参数名 {
         Some(s) => {
-            w.u8(1);
-            w.str(s);
+            w.写u8(1);
+            w.写文本(s);
         }
-        None => w.u8(0),
+        None => w.写u8(0),
     }
     w.变量(c.标志 as u64);
     Ok(())
 }
 
 fn 读代码对象(r: &mut 读器<'_>) -> Result<Rc<代码对象>, String> {
-    let 名称 = r.str()?;
-    let qualname = r.str()?;
-    let filename = r.str()?;
+    let 名称 = r.读文本()?;
+    let qualname = r.读文本()?;
+    let filename = r.读文本()?;
     let firstlineno = r.变量()? as u32;
     let nconsts = r.变量()? as usize;
     let mut consts = Vec::with_capacity(nconsts);
@@ -344,8 +344,8 @@ fn 读代码对象(r: &mut 读器<'_>) -> Result<Rc<代码对象>, String> {
     let argnames = 读列表(r)?;
     let kwonlynames = 读列表(r)?;
     let kwdefault_names = 读列表(r)?;
-    let varargname = if r.u8()? == 0 { None } else { Some(r.str()?) };
-    let kwargname = if r.u8()? == 0 { None } else { Some(r.str()?) };
+    let varargname = if r.读u8()? == 0 { None } else { Some(r.读文本()?) };
+    let kwargname = if r.读u8()? == 0 { None } else { Some(r.读文本()?) };
     let flags = r.变量()? as u32;
     Ok(Rc::new(代码对象 {
         名称: 名称,
@@ -429,11 +429,11 @@ pub fn 写缓存(path: &Path, src: &[u8], code: &代码对象) {
     }
     let payload = body.完成();
     let mut 输出 = 写器::新建();
-    输出.bytes(魔数);
-    输出.u64(src.len() as u64);
-    输出.u64(源哈希(src));
-    输出.u32(格式版本);
-    输出.u64(payload.len() as u64);
+    输出.写字节(魔数);
+    输出.写u64(src.len() as u64);
+    输出.写u64(源哈希(src));
+    输出.写u32(格式版本);
+    输出.写u64(payload.len() as u64);
     let mut all = 输出.完成();
     all.extend_from_slice(&payload);
     let _ = std::fs::write(path, all);
