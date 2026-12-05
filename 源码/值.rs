@@ -27,7 +27,7 @@ pub type 原生函数 = fn(&mut crate::虚拟机::虚拟机, Vec<值>) -> Result
 /// 对应 CPython 的 `memoryview`：`format` 决定如何按元素解释字节（如 `H`、
 /// `>i`），`shape` 为形状（空表示一维、长度由 `nbytes / itemsize` 得到）。
 #[derive(Clone, Debug)]
-pub struct MemoryViewObj {
+pub struct 内存视图对象 {
     pub buf: Rc<RefCell<Vec<u8>>>,
     pub off: usize,
     /// 元素总数 × itemsize（形状各维乘积 × 元素大小）。
@@ -39,10 +39,10 @@ pub struct MemoryViewObj {
     pub strides: Vec<isize>,
 }
 
-impl MemoryViewObj {
+impl 内存视图对象 {
     /// 字节视图（格式 `B`、一维、连续）。
     pub fn new(buf: Rc<RefCell<Vec<u8>>>, off: usize, nbytes: usize) -> Self {
-        MemoryViewObj {
+        内存视图对象 {
             buf,
             off,
             nbytes,
@@ -70,7 +70,7 @@ impl MemoryViewObj {
             acc *= shape[i] as isize;
         }
         let shape = if shape.is_empty() { vec![total] } else { shape };
-        MemoryViewObj {
+        内存视图对象 {
             buf,
             off,
             nbytes,
@@ -224,13 +224,13 @@ impl MemoryViewObj {
     }
 
     /// 取第 `i` 个一维子视图（多维下标用）。
-    pub fn child(&self, i: usize) -> MemoryViewObj {
+    pub fn child(&self, i: usize) -> 内存视图对象 {
         let stride = self.strides.first().copied().unwrap_or(1);
         let off = (self.off as isize + i as isize * stride).max(0) as usize;
         let shape = if self.shape.len() > 1 { self.shape[1..].to_vec() } else { vec![1] };
         let strides = if self.strides.len() > 1 { self.strides[1..].to_vec() } else { vec![self.itemsize as isize] };
         let nbytes = shape.iter().product::<usize>() * self.itemsize;
-        MemoryViewObj {
+        内存视图对象 {
             buf: self.buf.clone(),
             off,
             nbytes,
@@ -242,7 +242,7 @@ impl MemoryViewObj {
     }
 
     /// 对第一维做切片（`step` 可为负），产生带 stride 的新视图。
-    pub fn slice_first(&self, start: usize, stop: isize, step: isize) -> MemoryViewObj {
+    pub fn slice_first(&self, start: usize, stop: isize, step: isize) -> 内存视图对象 {
         let stride0 = self.strides.first().copied().unwrap_or(1);
         let off = (self.off as isize + start as isize * stride0).max(0) as usize;
         let mut shape = self.shape.clone();
@@ -270,7 +270,7 @@ impl MemoryViewObj {
         }
         strides[0] *= step;
         let nbytes = shape.iter().product::<usize>() * self.itemsize;
-        MemoryViewObj {
+        内存视图对象 {
             buf: self.buf.clone(),
             off,
             nbytes,
@@ -426,9 +426,9 @@ pub enum 值 {
     /// 十进制（系数, 小数位数）。
     十进制(i128, u32),
     /// 内存视图（共享字节缓冲、起始偏移、长度）。
-    内存视图(Rc<MemoryViewObj>),
+    内存视图(Rc<内存视图对象>),
     /// 部分应用函数（`functools.partial`）。
-    部分(Rc<Partial>),
+    部分(Rc<部分函数对象>),
     /// 文本（不可变）。
     文本(Rc<str>),
     /// 字节串（不可变）。
@@ -452,17 +452,17 @@ pub enum 值 {
     /// 类对象本身。
     类型(Rc<类型对象>),
     /// 函数。
-    函数(Rc<Function>),
+    函数(Rc<函数对象>),
     /// 内建函数或内建方法。
-    内建(Rc<BuiltinFunc>),
+    内建(Rc<内建函数对象>),
     /// 绑定方法（方法 + 绑定的 `self`）。
-    绑定方法(Rc<BoundMethod>),
+    绑定方法(Rc<绑定方法对象>),
     /// 模块。
     模块(Rc<RefCell<Module>>),
     /// 迭代器。
     迭代器(Rc<RefCell<迭代器对象>>),
     /// 生成器对象（`让出` 产生的惰性序列）。
-    生成器(Rc<RefCell<crate::虚拟机::Generator>>),
+    生成器(Rc<RefCell<crate::虚拟机::生成器对象>>),
     /// 未来对象（`睡眠` 之类「还没完成的事情」，事件循环等它）。
     未来(Rc<RefCell<crate::事件循环::Future>>),
     /// 切片（`a[1:2]` 的下标部分）。
@@ -478,7 +478,7 @@ pub enum 值 {
 
 /// 迭代器的数据来源。
 #[derive(Debug)]
-pub enum IteratorSource {
+pub enum 迭代来源 {
     /// 序列：列表、元组等。
     序列 { items: Vec<值>, index: usize },
     /// 整数区间。
@@ -497,7 +497,7 @@ pub enum IteratorSource {
 #[derive(Debug)]
 pub struct 迭代器对象 {
     /// 数据来源。
-    pub source: IteratorSource,
+    pub source: 迭代来源,
 }
 
 /// 用户定义类的实例。
@@ -516,7 +516,7 @@ pub struct 实例 {
 
 /// 函数对象。
 #[derive(Debug)]
-pub struct Function {
+pub struct 函数对象 {
     /// 函数名。
     pub name: String,
     /// 限定名（`类.方法`）。
@@ -537,7 +537,7 @@ pub struct Function {
 
 /// 绑定方法。
 #[derive(Debug)]
-pub struct BoundMethod {
+pub struct 绑定方法对象 {
     /// 被绑定的函数或内建方法。
     pub func: 值,
     /// 绑定的 `self`。
@@ -550,7 +550,7 @@ pub struct BoundMethod {
 /// 这样类型字典里注册的方法与 Python 层定义的 `__初始化__(self, ...)`
 /// 走完全相同的调用路径，槽表分派不必区分两者。
 #[derive(Debug)]
-pub struct BuiltinFunc {
+pub struct 内建函数对象 {
     /// 中文名字，例如 `大写`。
     pub name: String,
     /// 英文名字（用于对照与英文名兼容），可为空串。
@@ -561,9 +561,9 @@ pub struct BuiltinFunc {
     pub doc: Option<String>,
 }
 
-impl BuiltinFunc {
-    pub fn new(name: &str, en_name: &str, func: 原生函数, doc: &str) -> Rc<BuiltinFunc> {
-        Rc::new(BuiltinFunc {
+impl 内建函数对象 {
+    pub fn new(name: &str, en_name: &str, func: 原生函数, doc: &str) -> Rc<内建函数对象> {
+        Rc::new(内建函数对象 {
             name: name.to_string(),
             en_name: en_name.to_string(),
             func,
@@ -813,11 +813,11 @@ impl 值 {
     }
 
     /// 数值塔：整数与浮点数互转。
-    pub fn as_number(&self) -> Option<Number> {
+    pub fn as_number(&self) -> Option<数值> {
         match self {
-            值::布尔(b) => Some(Number::整数(*b as i64)),
-            值::整数(i) => Some(Number::整数(*i)),
-            值::浮点(f) => Some(Number::浮点(*f)),
+            值::布尔(b) => Some(数值::整数(*b as i64)),
+            值::整数(i) => Some(数值::整数(*i)),
+            值::浮点(f) => Some(数值::浮点(*f)),
             _ => None,
         }
     }
@@ -848,28 +848,28 @@ pub fn dict_view_items(d: &Rc<RefCell<字典>>, kind: u8) -> Vec<值> {
 
 /// 数值：整数或浮点数。
 #[derive(Clone, Copy, Debug)]
-pub enum Number {
+pub enum 数值 {
     整数(i64),
     浮点(f64),
 }
 
-impl Number {
+impl 数值 {
     pub fn as_f64(&self) -> f64 {
         match self {
-            Number::整数(i) => *i as f64,
-            Number::浮点(f) => *f,
+            数值::整数(i) => *i as f64,
+            数值::浮点(f) => *f,
         }
     }
 
     pub fn is_int(&self) -> bool {
-        matches!(self, Number::整数(_))
+        matches!(self, 数值::整数(_))
     }
 
     /// 取整数值（浮点数截断）。
     pub fn as_i64(&self) -> i64 {
         match self {
-            Number::整数(i) => *i,
-            Number::浮点(f) => *f as i64,
+            数值::整数(i) => *i,
+            数值::浮点(f) => *f as i64,
         }
     }
 }
@@ -1376,7 +1376,7 @@ pub fn decimal_parse(text: &str) -> Option<(i128, u32)> {
 /// 部分应用函数（`functools.partial` 的简化版）。
 ///
 /// 只支持位置参数；调用时把已绑定的参数拼在实参前面。
-pub struct Partial {
+pub struct 部分函数对象 {
     /// 被包装的可调用对象。
     pub func: 值,
     /// 已绑定的位置参数。

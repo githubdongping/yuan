@@ -31,8 +31,8 @@ use crate::字节码::{代码对象, Handler, HandlerKind, 指令, 操作};
 use crate::错误::{运行时错误, TraceEntry};
 use crate::异常::ExceptionRegistry;
 use crate::值模块::{
-    decimal_align, decimal_cmp_parts, decimal_parse, decimal_to_string, BoundMethod, Function,
-    实例, IteratorSource, Module, 字典, 迭代器对象, 值,
+    decimal_align, decimal_cmp_parts, decimal_parse, decimal_to_string, 绑定方法对象, 函数对象,
+    实例, 迭代来源, Module, 字典, 迭代器对象, 值,
 };
 
 /// 一次执行的控制流。
@@ -51,7 +51,7 @@ enum Flow {
 #[derive(Clone)]
 pub enum Delegate {
     /// 委托给另一个生成器：`发送`/`抛入`/`关闭` 都要转发过去。
-    Gen(Rc<RefCell<Generator>>),
+    Gen(Rc<RefCell<生成器对象>>),
     /// 委托给普通迭代器：只逐个取出元素，不接收发送值。
     Iter(值),
 }
@@ -60,7 +60,7 @@ pub enum Delegate {
 ///
 /// 对应 CPython 的 `PyGenObject`：挂起时把整个 `帧` 存在这里，
 /// 恢复时再推回帧栈继续跑。
-pub struct Generator {
+pub struct 生成器对象 {
     /// 挂起的帧；`None` 表示从未开始或已结束。
     pub frame: Option<帧>,
     /// 是否已经跑完。
@@ -101,7 +101,7 @@ pub struct 帧 {
     pub generator: bool,
     /// 本帧是「`等待` 某个协程」压进来的子帧时指向那个协程对象，
     /// 返回时要把结果回填（标记完成 + 存返回值）。
-    pub await_target: Option<Rc<RefCell<Generator>>>,
+    pub await_target: Option<Rc<RefCell<生成器对象>>>,
     /// 类体帧的命名空间映射（`__准备__` 的返回值或新建的字典）。
     pub class_ns: Option<值>,
     /// 类体里按执行顺序记录下来的 `名字 → 值`（供自定义映射建类时用）。
@@ -185,14 +185,14 @@ impl 调试状态 {
 /// 虚拟机。
 /// 性能分析：按「文件:函数名」累计调用次数与累计耗时。
 #[derive(Default)]
-pub struct ProfileData {
+pub struct 性能数据 {
     pub calls: std::collections::HashMap<String, u64>,
     pub cumulative_ns: std::collections::HashMap<String, u64>,
     pub started: Option<std::time::Instant>,
 }
 
 /// 「性能分析」模块使用的只读快照。
-pub struct ProfileReport {
+pub struct 性能报告 {
     pub entries: Vec<(String, u64, u64)>,
     pub total_ns: u64,
 }
@@ -219,7 +219,7 @@ pub struct 虚拟机 {
     /// 交互模式：记录模块层最后一个被丢弃的表达式值，供 REPL 回显。
     pub repl_echo: bool,
     /// 性能分析状态；`性能分析.开始()` 时置为 Some。
-    pub profile: Option<ProfileData>,
+    pub profile: Option<性能数据>,
     /// 交互模式下最后一个被 `Pop` 掉的模块层值。
     pub last_popped: Option<值>,
     /// 模块搜索目录（按顺序查找 `<名字>.y`）。
@@ -229,7 +229,7 @@ pub struct 虚拟机 {
     /// 哪些模块是「包」（文件是 `__初始化__.y`）。
     pub module_is_package: HashMap<String, bool>,
     /// 正在恢复的生成器（让出时把当前帧回存到这里）。
-    pub gen_stack: Vec<Rc<RefCell<Generator>>>,
+    pub gen_stack: Vec<Rc<RefCell<生成器对象>>>,
     /// 最近一次让出的值。
     pub last_yield: Option<值>,
     /// 生成器是否刚好跑完（用于把「跑完」与「让出空」区分开）。
@@ -244,7 +244,7 @@ pub struct 虚拟机 {
     pub pending_timers: Vec<(std::time::Instant, Rc<RefCell<crate::事件循环::Future>>)>,
     /// 任务运行期间提交的子任务（同上）。
     pub pending_submits: Vec<(
-        Rc<RefCell<Generator>>,
+        Rc<RefCell<生成器对象>>,
         Rc<RefCell<crate::事件循环::Future>>,
     )>,
     /// 任务运行期间被 `完成()` 唤醒的任务编号（同上）。
@@ -406,7 +406,7 @@ impl 虚拟机 {
             值::模块(_) => b.module_type.clone(),
             值::迭代器(it) => {
                 // 惰性范围用专门的范围类型，`类型(范围(5))` 才是「范围」。
-                if matches!(it.borrow().source, crate::值模块::IteratorSource::范围 { .. }) {
+                if matches!(it.borrow().source, crate::值模块::迭代来源::范围 { .. }) {
                     b.range_type.clone()
                 } else {
                     b.iterator_type.clone()
@@ -1856,7 +1856,7 @@ impl 虚拟机 {
                         kwdefaults.push((name.clone(), v.clone()));
                     }
                 }
-                let f = Function {
+                let f = 函数对象 {
                     name: code_obj.name.clone(),
                     qualname: code_obj.qualname.clone(),
                     code: code_obj,
@@ -2700,7 +2700,7 @@ impl 虚拟机 {
     /// 把描述符绑定到实例。
     pub fn bind_descriptor(&mut self, desc: &值, obj: &值) -> Result<值, 运行时错误> {
         match desc {
-            值::函数(_) | 值::内建(_) => Ok(值::绑定方法(Rc::new(BoundMethod {
+            值::函数(_) | 值::内建(_) => Ok(值::绑定方法(Rc::new(绑定方法对象 {
                 func: desc.clone(),
                 self_obj: obj.clone(),
             }))),
@@ -2833,7 +2833,7 @@ impl 虚拟机 {
             // 惰性范围按下标取值：先算长度、再算偏移，不materialize。
             值::迭代器(it) => {
                 let borrowed = it.borrow();
-                if let crate::值模块::IteratorSource::范围 { current, end, step } = borrowed.source
+                if let crate::值模块::迭代来源::范围 { current, end, step } = borrowed.source
                 {
                     let n = if step > 0 {
                         if end <= current { 0 } else { (end - current + step - 1) / step }
@@ -3378,48 +3378,48 @@ impl 虚拟机 {
         let it = match v {
             值::迭代器(_) => v.clone(),
             值::生成器(g) => 值::迭代器(Rc::new(RefCell::new(迭代器对象 {
-                source: IteratorSource::生成器 {
+                source: 迭代来源::生成器 {
                     value: 值::生成器(g.clone()),
                 },
             }))),
             值::列表(l) => 值::迭代器(Rc::new(RefCell::new(迭代器对象 {
-                source: IteratorSource::序列 {
+                source: 迭代来源::序列 {
                     items: l.borrow().clone(),
                     index: 0,
                 },
             }))),
             值::元组(t) => 值::迭代器(Rc::new(RefCell::new(迭代器对象 {
-                source: IteratorSource::序列 {
+                source: 迭代来源::序列 {
                     items: t.as_ref().clone(),
                     index: 0,
                 },
             }))),
             值::集合(s) => 值::迭代器(Rc::new(RefCell::new(迭代器对象 {
-                source: IteratorSource::序列 {
+                source: 迭代来源::序列 {
                     items: s.borrow().to_vec(),
                     index: 0,
                 },
             }))),
             值::冻结集合(s) => 值::迭代器(Rc::new(RefCell::new(迭代器对象 {
-                source: IteratorSource::序列 {
+                source: 迭代来源::序列 {
                     items: s.as_ref().clone(),
                     index: 0,
                 },
             }))),
             值::文本(s) => 值::迭代器(Rc::new(RefCell::new(迭代器对象 {
-                source: IteratorSource::文本 {
+                source: 迭代来源::文本 {
                     chars: s.chars().collect(),
                     index: 0,
                 },
             }))),
             值::字节串(b) => 值::迭代器(Rc::new(RefCell::new(迭代器对象 {
-                source: IteratorSource::序列 {
+                source: 迭代来源::序列 {
                     items: b.iter().map(|x| 值::整数(*x as i64)).collect(),
                     index: 0,
                 },
             }))),
             值::字节数组(b) => 值::迭代器(Rc::new(RefCell::new(迭代器对象 {
-                source: IteratorSource::序列 {
+                source: 迭代来源::序列 {
                     items: b
                         .borrow()
                         .iter()
@@ -3429,7 +3429,7 @@ impl 虚拟机 {
                 },
             }))),
             值::内存视图(m) => 值::迭代器(Rc::new(RefCell::new(迭代器对象 {
-                source: IteratorSource::序列 {
+                source: 迭代来源::序列 {
                     items: if m.shape.len() > 1 {
                         (0..m.len())
                             .map(|i| 值::内存视图(Rc::new(m.child(i))))
@@ -3443,13 +3443,13 @@ impl 虚拟机 {
                 },
             }))),
             值::字典(d) => 值::迭代器(Rc::new(RefCell::new(迭代器对象 {
-                source: IteratorSource::字典 {
+                source: 迭代来源::字典 {
                     items: d.borrow().keys(),
                     index: 0,
                 },
             }))),
             值::字典视图(d, kind) => 值::迭代器(Rc::new(RefCell::new(迭代器对象 {
-                source: IteratorSource::序列 {
+                source: 迭代来源::序列 {
                     items: crate::值模块::dict_view_items(d, *kind),
                     index: 0,
                 },
@@ -3464,14 +3464,14 @@ impl 虚拟机 {
                 // 其次用 `__下一个__`。
                 if t.lookup_special("__下一个__", "__next__").is_some() {
                     return Ok(值::迭代器(Rc::new(RefCell::new(迭代器对象 {
-                        source: IteratorSource::自定义 { obj: v.clone() },
+                        source: 迭代来源::自定义 { obj: v.clone() },
                     }))));
                 }
                 // 否则按序列处理。
                 if let Some(值::列表(l)) = inst.borrow().payload.borrow().as_ref() {
                     let items = l.borrow().clone();
                     return Ok(值::迭代器(Rc::new(RefCell::new(迭代器对象 {
-                        source: IteratorSource::序列 { items, index: 0 },
+                        source: 迭代来源::序列 { items, index: 0 },
                     }))));
                 }
                 return Err(self.runtime_error(
@@ -3499,7 +3499,7 @@ impl 虚拟机 {
         let gen = {
             let b = iter.borrow();
             match &b.source {
-                IteratorSource::生成器 { value } => match value {
+                迭代来源::生成器 { value } => match value {
                     值::生成器(g) => Some(g.clone()),
                     _ => None,
                 },
@@ -3511,7 +3511,7 @@ impl 虚拟机 {
         }
         let mut borrowed = iter.borrow_mut();
         match &mut borrowed.source {
-            IteratorSource::序列 { items, index } => {
+            迭代来源::序列 { items, index } => {
                 if *index < items.len() {
                     let v = items[*index].clone();
                     *index += 1;
@@ -3520,7 +3520,7 @@ impl 虚拟机 {
                     Ok(None)
                 }
             }
-            IteratorSource::范围 {
+            迭代来源::范围 {
                 current,
                 end,
                 step,
@@ -3534,7 +3534,7 @@ impl 虚拟机 {
                     Ok(Some(v))
                 }
             }
-            IteratorSource::字典 { items, index } => {
+            迭代来源::字典 { items, index } => {
                 if *index < items.len() {
                     let v = items[*index].clone();
                     *index += 1;
@@ -3543,7 +3543,7 @@ impl 虚拟机 {
                     Ok(None)
                 }
             }
-            IteratorSource::文本 { chars, index } => {
+            迭代来源::文本 { chars, index } => {
                 if *index < chars.len() {
                     let v = 值::文本(Rc::from(chars[*index].to_string().as_str()));
                     *index += 1;
@@ -3552,11 +3552,11 @@ impl 虚拟机 {
                     Ok(None)
                 }
             }
-            IteratorSource::生成器 { .. } => {
+            迭代来源::生成器 { .. } => {
                 // 上面已经处理过（生成器要先放掉借用再恢复帧）。
                 Ok(None)
             }
-            IteratorSource::自定义 { obj } => {
+            迭代来源::自定义 { obj } => {
                 let obj = obj.clone();
                 drop(borrowed);
                 let t = self.type_of(&obj);
@@ -3579,7 +3579,7 @@ impl 虚拟机 {
     /// 返回 `Ok(Some(v))` 表示让出了 `v`，`Ok(None)` 表示已经结束。
     pub fn resume_generator(
         &mut self,
-        g: &Rc<RefCell<Generator>>,
+        g: &Rc<RefCell<生成器对象>>,
     ) -> Result<Option<值>, 运行时错误> {
         self.resume_generator_ex(g, None, None)
     }
@@ -3590,7 +3590,7 @@ impl 虚拟机 {
     /// 结束值（子生成器的返回值，或普通迭代器的 `空`）已经压进父帧栈。
     fn drive_delegate(
         &mut self,
-        g: &Rc<RefCell<Generator>>,
+        g: &Rc<RefCell<生成器对象>>,
     ) -> Result<Option<值>, 运行时错误> {
         let d = g.borrow().delegate.clone();
         match d {
@@ -3625,7 +3625,7 @@ impl 虚拟机 {
     /// `Ok(None)` 表示委托结束（结束值已压进父帧，父生成器接着跑）。
     fn step_delegate(
         &mut self,
-        g: &Rc<RefCell<Generator>>,
+        g: &Rc<RefCell<生成器对象>>,
         sent: Option<值>,
         thrown: Option<值>,
     ) -> Result<Option<值>, 运行时错误> {
@@ -3662,7 +3662,7 @@ impl 虚拟机 {
     /// - `thrown`：在挂起点注入的异常（生成器内部的 `尝试` 能接住）。
     pub fn resume_generator_ex(
         &mut self,
-        g: &Rc<RefCell<Generator>>,
+        g: &Rc<RefCell<生成器对象>>,
         sent: Option<值>,
         thrown: Option<值>,
     ) -> Result<Option<值>, 运行时错误> {
@@ -3805,7 +3805,7 @@ impl 虚拟机 {
     /// 这是本实现的「事件循环」：没有真正的 I/O 调度，`等待` 就是把子协程
     /// 一路推到结束（子协程里再 `等待` 会递归驱动），语义与 CPython 一致，
     /// 只是没有并发。
-    pub fn drive_coroutine(&mut self, g: &Rc<RefCell<Generator>>) -> Result<值, 运行时错误> {
+    pub fn drive_coroutine(&mut self, g: &Rc<RefCell<生成器对象>>) -> Result<值, 运行时错误> {
         loop {
             if g.borrow().done {
                 break;
@@ -3822,7 +3822,7 @@ impl 虚拟机 {
     /// 把生成器函数变成一个生成器对象（此时**还不会执行函数体**）。
     pub fn make_generator(
         &mut self,
-        f: &Rc<Function>,
+        f: &Rc<函数对象>,
         args: Vec<值>,
         kwargs: Vec<(String, 值)>,
     ) -> Result<值, 运行时错误> {
@@ -3830,7 +3830,7 @@ impl 虚拟机 {
         let mut frame = 帧::new(code.clone(), f.globals.clone(), f.closure.clone());
         self.bind_arguments(&code, &f.defaults, args, kwargs, &mut frame)?;
         frame.generator = true;
-        let g = Rc::new(RefCell::new(Generator {
+        let g = Rc::new(RefCell::new(生成器对象 {
             frame: Some(frame),
             done: false,
             name: f.qualname.clone(),
@@ -4138,8 +4138,8 @@ impl 虚拟机 {
                     if matches!(op, Add | Sub | Mul | Div | FloorDiv | Mod | Pow) {
                         return self.number_op(
                             op,
-                            crate::值模块::Number::浮点(x),
-                            crate::值模块::Number::浮点(y),
+                            crate::值模块::数值::浮点(x),
+                            crate::值模块::数值::浮点(y),
                         );
                     }
                 }
@@ -4401,8 +4401,8 @@ impl 虚拟机 {
         }
     }
 
-    fn number_op(&mut self, op: BinOp, x: crate::值模块::Number, y: crate::值模块::Number) -> Result<值, 运行时错误> {
-        use crate::值模块::Number;
+    fn number_op(&mut self, op: BinOp, x: crate::值模块::数值, y: crate::值模块::数值) -> Result<值, 运行时错误> {
+        use crate::值模块::数值;
         use BinOp::*;
         let both_int = x.is_int() && y.is_int();
         match op {
@@ -4484,7 +4484,7 @@ impl 虚拟机 {
                 Ok(值::浮点(x.as_f64().powf(y.as_f64())))
             }
             _ => {
-                let _ = Number::整数(0);
+                let _ = 数值::整数(0);
                 Err(self.runtime_error("TypeError", "不支持的数值运算"))
             }
         }
@@ -4842,8 +4842,8 @@ impl 虚拟机 {
                 }
                 if let Some(n) = a.as_number() {
                     return Ok(match n {
-                        crate::值模块::Number::整数(i) => 值::整数(i),
-                        crate::值模块::Number::浮点(f) => 值::浮点(f),
+                        crate::值模块::数值::整数(i) => 值::整数(i),
+                        crate::值模块::数值::浮点(f) => 值::浮点(f),
                     });
                 }
                 self.slot_unary(a, "__正数__", "__pos__")
@@ -4863,8 +4863,8 @@ impl 虚拟机 {
                 }
                 if let Some(n) = a.as_number() {
                     return Ok(match n {
-                        crate::值模块::Number::整数(i) => 值::整数(-i),
-                        crate::值模块::Number::浮点(f) => 值::浮点(-f),
+                        crate::值模块::数值::整数(i) => 值::整数(-i),
+                        crate::值模块::数值::浮点(f) => 值::浮点(-f),
                     });
                 }
                 self.slot_unary(a, "__负数__", "__neg__")
@@ -4875,7 +4875,7 @@ impl 虚拟机 {
                     let r = b.取负().减(&to_big(&值::整数(1)));
                     return Ok(值::自动整数(r));
                 }
-                if let Some(crate::值模块::Number::整数(i)) = a.as_number() {
+                if let Some(crate::值模块::数值::整数(i)) = a.as_number() {
                     return Ok(值::整数(!i));
                 }
                 self.slot_unary(a, "__取反__", "__invert__")
@@ -5023,7 +5023,7 @@ impl 虚拟机 {
             // 惰性范围的成员判断用算术，不materialize。
             值::迭代器(it) => {
                 let borrowed = it.borrow();
-                if let crate::值模块::IteratorSource::范围 { current, end, step } = borrowed.source
+                if let crate::值模块::迭代来源::范围 { current, end, step } = borrowed.source
                 {
                     let Some(x) = item.大整数值().and_then(|b| b.到_i64()) else {
                         return Ok(false);
@@ -5149,7 +5149,7 @@ impl 虚拟机 {
     /// 调用 Python 函数。
     pub fn call_function(
         &mut self,
-        f: &Rc<Function>,
+        f: &Rc<函数对象>,
         args: Vec<值>,
         kwargs: Vec<(String, 值)>,
     ) -> Result<值, 运行时错误> {
@@ -5451,8 +5451,8 @@ impl 虚拟机 {
                     return Ok(值::大整数(b.clone()));
                 }
                 return Ok(match v.as_number() {
-                    Some(crate::值模块::Number::整数(i)) => 值::整数(i),
-                    Some(crate::值模块::Number::浮点(f)) => 值::整数(f as i64),
+                    Some(crate::值模块::数值::整数(i)) => 值::整数(i),
+                    Some(crate::值模块::数值::浮点(f)) => 值::整数(f as i64),
                     None => 值::整数(0),
                 });
             }
@@ -5511,7 +5511,7 @@ impl 虚拟机 {
                 return match &v {
                     值::内存视图(m) => Ok(值::内存视图(m.clone())),
                     值::字节串(b) => Ok(值::内存视图(Rc::new(
-                        crate::值模块::MemoryViewObj::new(
+                        crate::值模块::内存视图对象::new(
                             Rc::new(RefCell::new(b.as_ref().clone())),
                             0,
                             b.len(),
@@ -5520,7 +5520,7 @@ impl 虚拟机 {
                     值::字节数组(b) => {
                         let len = b.borrow().len();
                         Ok(值::内存视图(Rc::new(
-                            crate::值模块::MemoryViewObj::new(b.clone(), 0, len),
+                            crate::值模块::内存视图对象::new(b.clone(), 0, len),
                         )))
                     }
                     other => Err(self.runtime_error(
@@ -6389,7 +6389,7 @@ impl 虚拟机 {
             }
             值::迭代器(it) => {
                 let borrowed = it.borrow();
-                if let crate::值模块::IteratorSource::范围 { current, end, step } = borrowed.source
+                if let crate::值模块::迭代来源::范围 { current, end, step } = borrowed.source
                 {
                     return Ok(format!("范围({}, {}, {})", current, end, step));
                 }
@@ -6947,7 +6947,7 @@ pub fn call_callable(
 }
 
 /// 把一帧里所有可能持有堆对象的地方收集成根。
-impl crate::虚拟机::Generator {
+impl crate::虚拟机::生成器对象 {
     /// 把这个（挂起的）生成器帧里持有的值都倒出来，供垃圾回收器追踪可达性。
     ///
     /// 挂起的生成器帧不在 `虚拟机.frames` 里 —— 它被搬进了生成器对象，

@@ -23,7 +23,7 @@ pub enum ScopeKind {
     /// 模块顶层。
     Module,
     /// 函数体。
-    Function,
+    函数对象,
     /// 匿名函数体。
     Lambda,
     /// 类体。
@@ -37,7 +37,7 @@ impl ScopeKind {
     pub fn provides_closure(&self) -> bool {
         matches!(
             self,
-            ScopeKind::Function | ScopeKind::Lambda | ScopeKind::Comprehension
+            ScopeKind::函数对象 | ScopeKind::Lambda | ScopeKind::Comprehension
         )
     }
 }
@@ -406,7 +406,7 @@ impl Builder {
             self.visit_expr(r);
         }
         self.bind(&f.name);
-        let idx = self.push_scope(ScopeKind::Function, f.name.clone());
+        let idx = self.push_scope(ScopeKind::函数对象, f.name.clone());
         self.node_scopes.insert(key, idx);
         self.bind_params(&f.args);
         for s in &f.body {

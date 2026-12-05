@@ -33,7 +33,7 @@ pub enum TypeKind {
     Dict,
     Set,
     Type,
-    Function,
+    函数对象,
     Builtin,
     Method,
     Module,

@@ -2138,7 +2138,7 @@ impl Compiler {
         node: *const (),
         pos: Pos,
     ) -> Result<(), CompileError> {
-        if kind == CompKind::Generator {
+        if kind == CompKind::生成器对象 {
             return self.compile_generator_expression(node, elt, generators, pos);
         }
         if generators.is_empty() {
@@ -2151,7 +2151,7 @@ impl Compiler {
             CompKind::List => self.emit(操作::BuildList(0), pos),
             CompKind::Set => self.emit(操作::BuildSet(0), pos),
             CompKind::Dict => self.emit(操作::BuildDict(0), pos),
-            CompKind::Generator => unreachable!(),
+            CompKind::生成器对象 => unreachable!(),
         }
         self.emit(操作::StoreFast(res_slot), pos);
 

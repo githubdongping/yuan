@@ -316,7 +316,7 @@ pub enum CompKind {
     List,
     Set,
     Dict,
-    Generator,
+    生成器对象,
 }
 
 /// 推导式的 `for` 子句。

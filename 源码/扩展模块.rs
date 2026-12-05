@@ -152,19 +152,19 @@ fn 数据类构造(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时�
     d.insert("__字段__".to_string(), 值::new_list(fields));
     d.insert(
         "__初始化__".to_string(),
-        值::内建(BuiltinFunc::new("初始化", "init", 数据类初始化, "")),
+        值::内建(内建函数对象::new("初始化", "init", 数据类初始化, "")),
     );
     d.insert(
         "__表示__".to_string(),
-        值::内建(BuiltinFunc::new("表示", "repr", 数据类表示, "")),
+        值::内建(内建函数对象::new("表示", "repr", 数据类表示, "")),
     );
     d.insert(
         "字段".to_string(),
-        值::内建(BuiltinFunc::new("字段", "fields", 数据类字段, "")),
+        值::内建(内建函数对象::new("字段", "fields", 数据类字段, "")),
     );
     d.insert(
         "替换".to_string(),
-        值::内建(BuiltinFunc::new("替换", "replace", 数据类替换, "")),
+        值::内建(内建函数对象::new("替换", "replace", 数据类替换, "")),
     );
     let t = crate::类型对象::type_new(
         &name,

@@ -3,10 +3,10 @@
 // 与 CPython 的差异：只统计本语言函数调用（不含内建）；累计耗时包含子调用；
 // 结果按累计耗时降序排列。
 
-use crate::虚拟机::{ProfileData, ProfileReport};
+use crate::虚拟机::{性能数据, 性能报告};
 
 /// 生成只读快照。
-fn 快照(vm: &虚拟机) -> Option<ProfileReport> {
+fn 快照(vm: &虚拟机) -> Option<性能报告> {
     let p = vm.profile.as_ref()?;
     let total = p.started.map(|s| s.elapsed().as_nanos() as u64).unwrap_or(0);
     let mut entries: Vec<(String, u64, u64)> = p
@@ -15,11 +15,11 @@ fn 快照(vm: &虚拟机) -> Option<ProfileReport> {
         .map(|(k, c)| (k.clone(), *c, *p.cumulative_ns.get(k).unwrap_or(&0)))
         .collect();
     entries.sort_by(|a, b| b.2.cmp(&a.2));
-    Some(ProfileReport { entries, total_ns: total })
+    Some(性能报告 { entries, total_ns: total })
 }
 
 fn 性能分析开始(vm: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行时错误> {
-    vm.profile = Some(ProfileData {
+    vm.profile = Some(性能数据 {
         started: Some(std::time::Instant::now()),
         ..Default::default()
     });

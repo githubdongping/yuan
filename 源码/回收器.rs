@@ -33,7 +33,7 @@ struct Registry {
     dicts: Vec<Weak<RefCell<字典>>>,
     sets: Vec<Weak<RefCell<crate::值模块::集合值>>>,
     instances: Vec<Weak<RefCell<实例>>>,
-    generators: Vec<Weak<RefCell<crate::虚拟机::Generator>>>,
+    generators: Vec<Weak<RefCell<crate::虚拟机::生成器对象>>>,
     /// 自上次收集以来的容器分配数。
     allocs: usize,
     threshold: usize,
@@ -89,7 +89,7 @@ pub fn register_set(rc: &Rc<RefCell<crate::值模块::集合值>>) {
 }
 
 /// 登记一个生成器。
-pub fn register_generator(rc: &Rc<RefCell<crate::虚拟机::Generator>>) {
+pub fn register_generator(rc: &Rc<RefCell<crate::虚拟机::生成器对象>>) {
     REG.with(|reg| {
         let mut r = reg.borrow_mut();
         r.generators.push(Rc::downgrade(rc));
@@ -243,14 +243,14 @@ fn children_of(v: &值, out: &mut Vec<值>) {
         值::迭代器(it) => {
             if let Ok(i) = it.try_borrow() {
                 match &i.source {
-                    crate::值模块::IteratorSource::序列 { items, .. } => {
+                    crate::值模块::迭代来源::序列 { items, .. } => {
                         out.extend(items.iter().cloned());
                     }
-                    crate::值模块::IteratorSource::字典 { items, .. } => {
+                    crate::值模块::迭代来源::字典 { items, .. } => {
                         out.extend(items.iter().cloned());
                     }
-                    crate::值模块::IteratorSource::自定义 { obj } => out.push(obj.clone()),
-                    crate::值模块::IteratorSource::生成器 { value } => out.push(value.clone()),
+                    crate::值模块::迭代来源::自定义 { obj } => out.push(obj.clone()),
+                    crate::值模块::迭代来源::生成器 { value } => out.push(value.clone()),
                     _ => {}
                 }
             }
@@ -277,7 +277,7 @@ pub fn collect(roots: &[值]) -> usize {
             r.sets.iter().filter_map(|w| w.upgrade()).collect();
         let insts: Vec<Rc<RefCell<实例>>> =
             r.instances.iter().filter_map(|w| w.upgrade()).collect();
-        let gens: Vec<Rc<RefCell<crate::虚拟机::Generator>>> =
+        let gens: Vec<Rc<RefCell<crate::虚拟机::生成器对象>>> =
             r.generators.iter().filter_map(|w| w.upgrade()).collect();
         // 顺手清掉已释放的弱引用，免得登记表无限长。
         prune(&mut r);

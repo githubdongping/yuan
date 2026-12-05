@@ -139,7 +139,7 @@ impl EventLoop {
     /// 把协程包成任务并放进就绪队列。
     pub fn submit(
         &mut self,
-        coro: &Rc<RefCell<crate::虚拟机::Generator>>,
+        coro: &Rc<RefCell<crate::虚拟机::生成器对象>>,
     ) -> Result<Rc<RefCell<Future>>, 运行时错误> {
         let handle = Future::pending(PendingOp::Manual);
         self.adopt(coro, handle.clone())?;
@@ -149,7 +149,7 @@ impl EventLoop {
     /// 同上，但用调用者给的「把手」（任务跑完时完成它）。
     pub fn adopt(
         &mut self,
-        coro: &Rc<RefCell<crate::虚拟机::Generator>>,
+        coro: &Rc<RefCell<crate::虚拟机::生成器对象>>,
         handle: Rc<RefCell<Future>>,
     ) -> Result<(), 运行时错误> {
         let frame = {

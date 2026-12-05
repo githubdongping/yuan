@@ -14,7 +14,7 @@ use std::rc::Rc;
 use crate::错误::运行时错误;
 use crate::类型对象::{type_new, TypeKind, 类型对象};
 use crate::虚拟机::虚拟机;
-use crate::值模块::{BoundMethod, BuiltinFunc, 原生函数, 字典, 迭代器对象, 值};
+use crate::值模块::{绑定方法对象, 内建函数对象, 原生函数, 字典, 迭代器对象, 值};
 
 /// 内建类型集合。
 pub struct BuiltinTypes {
@@ -149,7 +149,7 @@ macro_rules! methods {
         $(
             {
                 crate::语法规范::register_chinese_alias($en, $cn);
-                let f = 值::内建(BuiltinFunc::new($cn, $en, $f as 原生函数, ""));
+                let f = 值::内建(内建函数对象::new($cn, $en, $f as 原生函数, ""));
                 $dict.entry($cn.to_string()).or_insert(f);
             }
         )*
@@ -435,7 +435,7 @@ impl BuiltinTypes {
         let bool_type = make("布尔值", Some(object_type.clone()), HashMap::new(), TypeKind::Bool)?;
         let range_type = make("整数范围", Some(object_type.clone()), HashMap::new(), TypeKind::Object)?;
         let type_type = make("类型", Some(object_type.clone()), HashMap::new(), TypeKind::Type)?;
-        let function_type = make("函数", Some(object_type.clone()), HashMap::new(), TypeKind::Function)?;
+        let function_type = make("函数", Some(object_type.clone()), HashMap::new(), TypeKind::函数对象)?;
         let builtin_type = make("内建函数", Some(object_type.clone()), HashMap::new(), TypeKind::Builtin)?;
         let method_type = make("方法", Some(object_type.clone()), HashMap::new(), TypeKind::Method)?;
         let module_type = make("模块", Some(object_type.clone()), HashMap::new(), TypeKind::Module)?;
@@ -3104,7 +3104,7 @@ fn _iterator_hint(_: &迭代器对象) {}
 // ———————————————————————————————————————————————————————————
 
 /// 取第一个实参里的生成器。
-fn a_generator(args: &[值], en: &str) -> Result<Rc<std::cell::RefCell<crate::虚拟机::Generator>>, 运行时错误> {
+fn a_generator(args: &[值], en: &str) -> Result<Rc<std::cell::RefCell<crate::虚拟机::生成器对象>>, 运行时错误> {
     match args.first() {
         Some(值::生成器(g)) => Ok(g.clone()),
         _ => Err(typo(en, "只能对生成器调用")),
@@ -3284,7 +3284,7 @@ fn decimal_ceil(_vm: &mut crate::虚拟机::虚拟机, args: Vec<值>) -> Result
     Ok(值::整数(q as i64))
 }
 
-fn mv_obj(v: &值) -> Result<Rc<crate::值模块::MemoryViewObj>, 运行时错误> {
+fn mv_obj(v: &值) -> Result<Rc<crate::值模块::内存视图对象>, 运行时错误> {
     match v {
         值::内存视图(m) => Ok(m.clone()),
         _ => Err(运行时错误::new("TypeError", "需要内存视图实参")),
@@ -3412,7 +3412,7 @@ fn memoryview_cast(_vm: &mut crate::虚拟机::虚拟机, args: Vec<值>) -> Res
             "“转换”的形状与字节长度不匹配",
         ));
     }
-    Ok(值::内存视图(Rc::new(crate::值模块::MemoryViewObj::contiguous(
+    Ok(值::内存视图(Rc::new(crate::值模块::内存视图对象::contiguous(
         m.buf.clone(),
         m.off,
         format,
@@ -3506,7 +3506,7 @@ pub fn cm_get(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错�
     let this = args.first().cloned().unwrap_or(值::空);
     let owner = args.get(2).cloned().unwrap_or(值::空);
     match descriptor_func(&this) {
-        Some(f) if !matches!(f, 值::空) => Ok(值::绑定方法(Rc::new(BoundMethod {
+        Some(f) if !matches!(f, 值::空) => Ok(值::绑定方法(Rc::new(绑定方法对象 {
             func: f,
             self_obj: owner,
         }))),

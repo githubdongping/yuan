@@ -1781,7 +1781,7 @@ impl Parser {
             let generators = self.parse_comprehension_clauses()?;
             self.expect_op(")")?;
             return Ok(语法树::Expr::Comprehension {
-                kind: 语法树::CompKind::Generator,
+                kind: 语法树::CompKind::生成器对象,
                 elt: Box::new(first),
                 value: None,
                 generators,

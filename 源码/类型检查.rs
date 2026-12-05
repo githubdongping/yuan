@@ -801,7 +801,7 @@ impl Checker {
                     CompKind::List => Ty::List(Box::new(et)),
                     CompKind::Set => Ty::Set(Box::new(et)),
                     CompKind::Dict => Ty::Dict(Box::new(et), Box::new(Ty::Any)),
-                    CompKind::Generator => Ty::Gen(Box::new(et)),
+                    CompKind::生成器对象 => Ty::Gen(Box::new(et)),
                 }
             }
             Expr::Starred(inner) => {
@@ -1245,7 +1245,7 @@ pub fn parse_ty(e: &Expr) -> Ty {
                 "列表" | "list" | "List" => Ty::List(Box::new(parse_ty(index))),
                 "集合" | "set" | "Set" => Ty::Set(Box::new(parse_ty(index))),
                 "可空" | "Optional" | "optional" => Ty::Optional(Box::new(parse_ty(index))),
-                "生成器" | "Generator" => Ty::Gen(Box::new(parse_ty(index))),
+                "生成器" | "生成器对象" => Ty::Gen(Box::new(parse_ty(index))),
                 "协程" | "Coroutine" => Ty::Coro(Box::new(parse_ty(index))),
                 "字典" | "dict" | "Dict" => match &**index {
                     Expr::Tuple(ts) if ts.len() == 2 => {

@@ -13,7 +13,7 @@ use crate::语法树::CmpOp;
 use crate::内建类型::BuiltinTypes;
 use crate::错误::运行时错误;
 use crate::类型对象::TypeKind;
-use crate::值模块::{BuiltinFunc, 实例, 原生函数, 字典, 值};
+use crate::值模块::{内建函数对象, 实例, 原生函数, 字典, 值};
 use crate::虚拟机::虚拟机;
 
 // ———————————————————————————————————————————————————————————
@@ -46,7 +46,7 @@ fn reg_func(
     f: 原生函数,
 ) {
     crate::语法规范::register_chinese_alias(en, cn);
-    let v = 值::内建(BuiltinFunc::new(cn, en, f, ""));
+    let v = 值::内建(内建函数对象::new(cn, en, f, ""));
     map.entry(cn.to_string()).or_insert(v);
 }
 
@@ -417,7 +417,7 @@ fn bi_len(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
         值::迭代器(it) => {
             let borrowed = it.borrow();
             match borrowed.source {
-                crate::值模块::IteratorSource::范围 { current, end, step } => {
+                crate::值模块::迭代来源::范围 { current, end, step } => {
                     range_len(current, end, step)
                 }
                 _ => return Err(typo("长度()：迭代器没有长度")),
@@ -485,7 +485,7 @@ fn bi_range(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> 
     // 惰性：只记下边界，不预先造出元素。
     // `范围(10 ** 9)` 因此是常数级内存，和 CPython 的 `range` 一致。
     Ok(值::迭代器(Rc::new(RefCell::new(crate::值模块::迭代器对象 {
-        source: crate::值模块::IteratorSource::范围 {
+        source: crate::值模块::迭代来源::范围 {
             current: start,
             end: stop,
             step,
@@ -1428,7 +1428,7 @@ fn _kind_hint(_: TypeKind) {}
 
 /// 造一个内建函数值。
 fn bf(cn: &str, en: &str, f: crate::值模块::原生函数) -> 值 {
-    值::内建(crate::值模块::BuiltinFunc::new(cn, en, f, ""))
+    值::内建(crate::值模块::内建函数对象::new(cn, en, f, ""))
 }
 
 /// 读描述符实例上的一个字段。
@@ -1517,7 +1517,7 @@ fn cm_get(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     let this = args.first().cloned().unwrap_or(值::空);
     let owner = args.get(2).cloned().unwrap_or(值::空);
     let f = prop_field(&this, "函数");
-    Ok(值::绑定方法(Rc::new(crate::值模块::BoundMethod {
+    Ok(值::绑定方法(Rc::new(crate::值模块::绑定方法对象 {
         func: f,
         self_obj: owner,
     })))

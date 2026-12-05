@@ -14,7 +14,7 @@ use std::collections::HashMap;
 use std::rc::Rc;
 
 use crate::错误::运行时错误;
-use crate::值模块::{BuiltinFunc, Module, 原生函数, 值};
+use crate::值模块::{内建函数对象, Module, 原生函数, 值};
 use crate::虚拟机::虚拟机;
 
 // -- 小工具 -------------------------------------------------------------
@@ -88,7 +88,7 @@ impl ModBuilder {
     }
 
     fn func(&mut self, cn: &str, en: &str, f: 原生函数) -> &mut Self {
-        let b = Rc::new(BuiltinFunc {
+        let b = Rc::new(内建函数对象 {
             name: cn.to_string(),
             en_name: en.to_string(),
             func: f,
@@ -2953,7 +2953,7 @@ fn 日志_记录器类型(vm: &mut 虚拟机) -> Result<Rc<crate::类型对象::
     let mut d: HashMap<String, 值> = HashMap::new();
     d.insert(
         "记录".to_string(),
-        值::内建(BuiltinFunc::new("记录", "log", 日志_输出, "")),
+        值::内建(内建函数对象::new("记录", "log", 日志_输出, "")),
     );
     let base = vm.btypes.object_type.clone();
     crate::类型对象::type_new(
@@ -4048,11 +4048,11 @@ fn 日期_星期名(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行�
 use std::cell::RefCell;
 
 use crate::语法树::BinOp;
-use crate::值模块::{IteratorSource, 迭代器对象};
+use crate::值模块::{迭代来源, 迭代器对象};
 
 fn seq_iter(items: Vec<值>) -> 值 {
     值::迭代器(Rc::new(RefCell::new(迭代器对象 {
-        source: IteratorSource::序列 { items, index: 0 },
+        source: 迭代来源::序列 { items, index: 0 },
     })))
 }
 
@@ -4265,35 +4265,35 @@ fn 默认字典类型(vm: &mut 虚拟机) -> Result<Rc<crate::类型对象::类�
     let mut d: HashMap<String, 值> = HashMap::new();
     d.insert(
         "__缺失__".to_string(),
-        值::内建(BuiltinFunc::new("缺失", "missing", 默认字典缺失, "")),
+        值::内建(内建函数对象::new("缺失", "missing", 默认字典缺失, "")),
     );
     d.insert(
         "__获取项__".to_string(),
-        值::内建(BuiltinFunc::new("获取项", "getitem", 默认字典取项, "")),
+        值::内建(内建函数对象::new("获取项", "getitem", 默认字典取项, "")),
     );
     d.insert(
         "__设置项__".to_string(),
-        值::内建(BuiltinFunc::new("设置项", "setitem", 默认字典设项, "")),
+        值::内建(内建函数对象::new("设置项", "setitem", 默认字典设项, "")),
     );
     d.insert(
         "__删除项__".to_string(),
-        值::内建(BuiltinFunc::new("删除项", "delitem", 默认字典删项, "")),
+        值::内建(内建函数对象::new("删除项", "delitem", 默认字典删项, "")),
     );
     d.insert(
         "__包含__".to_string(),
-        值::内建(BuiltinFunc::new("包含", "contains", 默认字典包含, "")),
+        值::内建(内建函数对象::new("包含", "contains", 默认字典包含, "")),
     );
     d.insert(
         "__长度__".to_string(),
-        值::内建(BuiltinFunc::new("长度", "len", 默认字典长度, "")),
+        值::内建(内建函数对象::new("长度", "len", 默认字典长度, "")),
     );
     d.insert(
         "__迭代器__".to_string(),
-        值::内建(BuiltinFunc::new("迭代器", "iter", 默认字典迭代, "")),
+        值::内建(内建函数对象::new("迭代器", "iter", 默认字典迭代, "")),
     );
     d.insert(
         "__表示__".to_string(),
-        值::内建(BuiltinFunc::new("表示", "repr", 默认字典表示, "")),
+        值::内建(内建函数对象::new("表示", "repr", 默认字典表示, "")),
     );
     let t = crate::类型对象::type_new(
         "默认字典",
@@ -4840,35 +4840,35 @@ fn 建命名元组(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时�
     // 元组协议：取项、长度、迭代、表示都走元组语义。
     d.insert(
         "__获取项__".to_string(),
-        值::内建(BuiltinFunc::new("获取项", "getitem", 命名元组取项, "")),
+        值::内建(内建函数对象::new("获取项", "getitem", 命名元组取项, "")),
     );
     d.insert(
         "__长度__".to_string(),
-        值::内建(BuiltinFunc::new("长度", "len", 命名元组长度, "")),
+        值::内建(内建函数对象::new("长度", "len", 命名元组长度, "")),
     );
     d.insert(
         "__迭代器__".to_string(),
-        值::内建(BuiltinFunc::new("迭代器", "iter", 命名元组迭代, "")),
+        值::内建(内建函数对象::new("迭代器", "iter", 命名元组迭代, "")),
     );
     d.insert(
         "__表示__".to_string(),
-        值::内建(BuiltinFunc::new("表示", "repr", 命名元组表示, "")),
+        值::内建(内建函数对象::new("表示", "repr", 命名元组表示, "")),
     );
     d.insert(
         "__新建__".to_string(),
-        值::内建(BuiltinFunc::new("新建", "new", 命名元组新建, "")),
+        值::内建(内建函数对象::new("新建", "new", 命名元组新建, "")),
     );
     d.insert(
         "字段".to_string(),
-        值::内建(BuiltinFunc::new("字段", "fields", 命名元组字段, "")),
+        值::内建(内建函数对象::new("字段", "fields", 命名元组字段, "")),
     );
     d.insert(
         "转字典".to_string(),
-        值::内建(BuiltinFunc::new("转字典", "asdict", 命名元组转字典, "")),
+        值::内建(内建函数对象::new("转字典", "asdict", 命名元组转字典, "")),
     );
     d.insert(
         "替换".to_string(),
-        值::内建(BuiltinFunc::new("替换", "replace", 命名元组替换, "")),
+        值::内建(内建函数对象::new("替换", "replace", 命名元组替换, "")),
     );
     // 元组基类：命名元组仍然是元组。
     let tuple_type = vm.btypes.tuple_type.clone();
@@ -5995,7 +5995,7 @@ fn 函数工具_归约(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行
 fn 函数工具_部分(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     let f = 取实参(&args, 0)?;
     let bound: Vec<值> = args.iter().skip(1).cloned().collect();
-    Ok(值::部分(Rc::new(crate::值模块::Partial {
+    Ok(值::部分(Rc::new(crate::值模块::部分函数对象 {
         func: f,
         args: bound,
     })))
@@ -6013,7 +6013,7 @@ fn 函数工具_缓存类型(vm: &mut 虚拟机) -> Result<Rc<crate::类型对�
     let mut d: HashMap<String, 值> = HashMap::new();
     d.insert(
         "__调用__".to_string(),
-        值::内建(BuiltinFunc::new("__调用__", "__call__", 函数工具_缓存调用, "")),
+        值::内建(内建函数对象::new("__调用__", "__call__", 函数工具_缓存调用, "")),
     );
     let t = crate::类型对象::type_new(
         "缓存函数",
