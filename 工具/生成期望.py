@@ -1677,6 +1677,56 @@ print(re.split(r'[,;]', 'a,b;c'))'''
 
 
 
+CASES['85_描述符与元类'] = r'''class 数据描述符:
+    def __init__(self, 名字="值"):
+        self.名字 = 名字
+    def __get__(self, 实例, 属主):
+        if 实例 is None:
+            return self
+        return "读到" + self.名字
+    def __set__(self, 实例, 值):
+        print("写入", 值)
+
+class 普通描述符:
+    def __get__(self, 实例, 属主):
+        return "描述符"
+
+class 甲:
+    值 = 数据描述符("标记")
+    普通 = 普通描述符()
+
+a = 甲()
+print(a.值)
+a.值 = 42
+print(a.值)
+print(a.普通)
+a.普通 = "实例"
+print(a.普通)
+print(a.__dict__["普通"])
+
+class 计数元(type):
+    def __new__(元类, 名字, 基类, 命名空间):
+        return type.__new__(元类, 名字, 基类, 命名空间)
+
+class 乙(metaclass=计数元):
+    pass
+
+print(type(乙).__name__)
+print(type(乙) == 计数元)
+
+class 带属性:
+    def __init__(self):
+        self._隐藏 = 0
+    def 取(self):
+        return self._隐藏 * 2
+    def 设(self, 值):
+        self._隐藏 = 值 + 1
+    数 = property(取, 设)
+
+b = 带属性()
+b.数 = 5
+print(b.数)'''
+
 for name, code in CASES.items():
     src = os.path.join(tmp, name + '.py')
     io.open(src, 'w', encoding='utf-8', newline='').write(code)
