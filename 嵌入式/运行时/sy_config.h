@@ -1,0 +1,46 @@
+// 源语言运行时 · 编译期配置
+//
+// 运行时是 C99、零依赖、可裁剪的。所有尺寸都在这里用宏定死，
+// 改宏就能把同一份运行时塞进 8KB / 16KB / 32KB 的芯片。
+#ifndef SY_CONFIG_H
+#define SY_CONFIG_H
+
+// 运行时堆大小（字节）。bump 分配器从这里切，帧结束整体回收。
+//   STM32F0（8KB RAM）建议 4096
+//   STM32F4（128KB RAM）建议 16384
+//   ESP32（320KB RAM）建议 65536
+#ifndef SY_堆大小
+#define SY_堆大小 16384u
+#endif
+
+// 解释器栈深度。每层调用占一个槽；递归上限 = SY_栈深 - 2。
+#ifndef SY_栈深
+#define SY_栈深 128u
+#endif
+
+// 同名变量哈希桶数量。2 的幂；变量名越多越大。
+#ifndef SY_字典容量
+#define SY_字典容量 64u
+#endif
+
+// 单次分配上限（防止 8KB 芯片上误判成「内存泄漏」）。
+#ifndef SY_单块上限
+#define SY_单块上限 (SY_堆大小)
+#endif
+
+// 是否开启运行时自检（边界检查、未初始化检测）。发布时可关。
+#ifndef SY_自检
+#define SY_自检 1
+#endif
+
+// 回调：板级把这段文本送到串口 / 屏幕。由板级实现（BSP）。
+// 运行时只调用它，不假设任何 I/O 设备。
+void 板级_写(const char *文本, unsigned 长度);
+
+// 板级初始化（时钟、串口）。运行时启动时调用一次。
+void 板级_初始化(void);
+
+// 毫秒时钟（用于 `时间.单调毫秒` 之类）。板级实现。
+unsigned long 板级_毫秒(void);
+
+#endif // SY_CONFIG_H
