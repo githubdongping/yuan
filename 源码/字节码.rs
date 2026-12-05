@@ -69,91 +69,91 @@ impl 指令 {
 #[derive(Clone, Debug)]
 pub enum 操作 {
     /// 压入常量。
-    LoadConst(usize),
+    装载常量(usize),
     /// 按名字查找（VM 决定作用域）。
-    LoadName(usize),
+    装载名称(usize),
     /// 按名字赋值。
-    StoreName(usize),
+    存储名称(usize),
     /// 按名字删除。
-    DeleteName(usize),
+    删除名称(usize),
     /// 查全局命名空间。
-    LoadGlobal(usize),
+    装载全局(usize),
     /// 写全局命名空间。
-    StoreGlobal(usize),
+    存储全局(usize),
     /// 删全局名字。
-    DeleteGlobal(usize),
+    删除全局(usize),
     /// 读局部变量。
-    LoadFast(usize),
+    装载局部(usize),
     /// 写局部变量。
-    StoreFast(usize),
+    存储局部(usize),
     /// 删局部变量。
-    DeleteFast(usize),
+    删除局部(usize),
     /// 读闭包单元（本作用域定义）。
-    LoadCell(usize),
+    装载单元(usize),
     /// 写闭包单元。
-    StoreCell(usize),
+    存储单元(usize),
     /// 读自由变量（来自外层作用域的单元）。
-    LoadFree(usize),
+    装载自由(usize),
     /// 写自由变量。
-    StoreFree(usize),
+    存储自由(usize),
     /// 删自由变量。
-    DeleteFree(usize),
+    删除自由(usize),
     /// 丢弃栈顶。
-    Pop,
+    弹出值,
     /// 复制栈顶（用于 `a = b = 值` 这类多目标赋值）。
-    Dup,
+    复制栈顶,
     /// 取属性。
-    LoadAttr(usize),
+    装载属性(usize),
     /// 设属性。
-    StoreAttr(usize),
+    存储属性(usize),
     /// 删属性。
-    DeleteAttr(usize),
+    删除属性(usize),
     /// 调用可调用对象（参数已在栈上）。
     调用(usize),
-    /// 方法调用：`CallMethod(名字下标, 位置参数个数)`。
-    CallMethod(usize, usize),
-    /// 方法调用（带关键字）：`CallMethodKw(名字下标, 位置参数个数, 关键字名元组常量下标)`。
-    CallMethodKw(usize, usize, usize),
+    /// 方法调用：`调用方法(名字下标, 位置参数个数)`。
+    调用方法(usize, usize),
+    /// 方法调用（带关键字）：`调用方法带关键字(名字下标, 位置参数个数, 关键字名元组常量下标)`。
+    调用方法带关键字(usize, usize, usize),
     /// 二元运算。
-    BinaryOp(二元运算),
+    二元运算(二元运算),
     /// 一元运算。
     一元运算(一元运算),
     /// 比较，压入布尔值。
     比较(比较运算),
     /// 构造列表。
-    BuildList(usize),
+    构建列表(usize),
     /// 构造元组。
-    BuildTuple(usize),
+    构建元组(usize),
     /// 构造集合。
-    BuildSet(usize),
+    构建集合(usize),
     /// 构造字典。
-    BuildDict(usize),
+    构建字典(usize),
     /// 拼接字符串（栈顶 n 项）。
-    BuildString(usize),
+    构建文本(usize),
     /// 把一个值按格式规格渲染成字符串：栈 `[值, 规格]` → `[字符串]`。
     /// 参数是转换符：0 无、1 `!s`、2 `!r`、3 `!a`。
-    FormatValue(u8),
+    格式化值(u8),
     /// 构造切片。
-    BuildSlice,
+    构建切片,
     /// 取迭代器。
-    GetIter,
+    取迭代器,
     /// 迭代：栈顶为迭代器；耗尽时跳转到目标并弹出迭代器，否则压入下一个值。
-    ForIter(usize),
+    循环迭代(usize),
     /// 取异步迭代器：调用 `__异步迭代器__`（`__aiter__`）。
-    GetAsyncIter,
+    取异步迭代器,
     /// 异步迭代：调用 `__等待下一个__`（`__anext__`）并驱动等待对象；
     /// 抛 `StopAsyncIteration` 时跳转到目标并弹出迭代器，否则压入下一个值。
-    AsyncForIter(usize),
+    异步循环迭代(usize),
     /// 无条件跳转。
-    Jump(usize),
+    跳转(usize),
     /// 假则跳转（弹栈）。
-    PopJumpIfFalse(usize),
+    弹出并假跳转(usize),
     /// 真则跳转（弹栈）。
-    PopJumpIfTrue(usize),
+    弹出并真跳转(usize),
     /// 返回。
     返回,
     /// 等待一个协程跑完，把它的返回值压栈：栈 `[协程]` → `[返回值]`。
-    AwaitValue,
+    等待值,
     /// 让出（生成器）。
     让出,
     /// `让出自`：栈 `[可迭代对象]` → 委托它，逐个让出。
@@ -163,17 +163,17 @@ pub enum 操作 {
     让出自,
     /// 压入处理器。
     /// `slot` 仅对 `处理器种类::With` 有意义：保存「退出可调用对象」的隐藏局部变量下标。
-    PushHandler {
+    压入处理器 {
         目标: usize,
         种类: 处理器种类,
         槽位: Option<usize>,
     },
     /// 弹出处理器。
-    PopHandler,
+    弹出处理器,
     /// 弹出当前异常值。
-    PopException,
+    弹出异常,
     /// `finally` 块结束点：若有待返回值则返回，若有待传播异常则继续传播。
-    FinallyEnd {
+    最终块结束 {
         /// 「待返回值」隐藏局部变量的下标。
         待返回值: usize,
         /// 「有待返回值」标志隐藏局部变量的下标。
@@ -189,7 +189,7 @@ pub enum 操作 {
     ///
     /// 与 `Raise` 的区别是会写入 `__原因__` 并置 `__抑制上下文__`，
     /// 对应 CPython 的 `raise ... from ...`。
-    RaiseFrom,
+    抛出源于,
     /// `import` 模块：`Import(名字下标)`，压入模块对象。
     导入(usize),
     /// `from X import Y`：`ImportFrom { module: 常量下标, name: 常量下标, level }`。
@@ -199,11 +199,11 @@ pub enum 操作 {
     /// `assert`：`Assert(消息常量下标)`。
     断言(Option<usize>),
     /// `assert` 失败且带自定义消息：栈顶是消息字符串。
-    AssertFail,
+    断言失败,
     /// 异常匹配：栈布局 `[异常, 类型]`（类型在栈顶）。若异常是该类型的实例，
     /// 则弹出类型、可选绑定到局部并跳到 `target`；否则只弹出类型、跳到
     /// `fail`（下一个 `except` 的类型判断，全部不匹配时是 `Raise`）。
-    CheckExcept {
+    检查异常 {
         /// 匹配后的跳转目标。
         目标: usize,
         /// 绑定到的局部变量下标。
@@ -212,7 +212,7 @@ pub enum 操作 {
         失败目标: usize,
     },
     /// 裸 `except`：无条件匹配栈顶异常。
-    CatchAll {
+    捕获全部 {
         /// 匹配后的跳转目标。
         目标: usize,
         /// 绑定到的局部变量下标。
@@ -223,7 +223,7 @@ pub enum 操作 {
     /// 把本分支认领到的子异常（单个或包成组）写进 `bind` 槽，
     /// 把剩余子异常写进 `rest` 槽；一个都没认领到就跳 `fail`。
     /// 异常值本身留在栈上，后续分支还要继续拆。
-    CheckStar {
+    检查星号 {
         /// 匹配后的跳转目标（分支体）。
         目标: usize,
         /// 不匹配时的跳转目标（下一个分支的类型判断）。
@@ -234,29 +234,29 @@ pub enum 操作 {
         剩余: usize,
     },
     /// `捕获*` 收尾：弹出异常值；`rest` 里还有没人认领的子异常就重新抛出。
-    StarEnd {
+    星号结束 {
         /// 剩余子异常列表的局部变量下标。
         剩余: usize,
     },
     /// 进入 `with` 上下文：栈顶是上下文管理器，替换为 `__进入__` 的结果。
-    SetupWith,
+    建立使用,
     /// 进入 `async with` 上下文：调用 `__进入异步__` 并驱动它返回的等待对象。
-    SetupWithAsync,
+    建立异步使用,
     /// 离开 `with` 上下文（正常路径）：调用 `__退出__(None, None, None)`。
-    EndWith {
+    结束使用 {
         /// 保存「退出可调用对象」的隐藏局部变量下标。
         退出槽: usize,
     },
     /// 离开 `async with` 上下文（正常路径）：调用 `__退出异步__(None, None, None)`
     /// 并驱动它返回的等待对象。
-    EndWithAsync {
+    结束异步使用 {
         /// 保存「退出可调用对象」的隐藏局部变量下标。
         退出槽: usize,
     },
-    /// `from X import *`：`ImportStar { module: 模块名常量下标, level }`。
-    ImportStar { module: usize, level: usize },
-    /// 创建函数：`MakeFunction { code, ndefaults, nkwdefaults, flags, closure }`。
-    MakeFunction {
+    /// `from X import *`：`导入星号 { module: 模块名常量下标, level }`。
+    导入星号 { module: usize, level: usize },
+    /// 创建函数：`创建函数 { code, ndefaults, nkwdefaults, flags, closure }`。
+    创建函数 {
         /// 嵌套代码对象池下标。
         代码: usize,
         /// 位置参数默认值个数（默认值在栈上）。
@@ -271,7 +271,7 @@ pub enum 操作 {
     /// 调用：栈 `[可调用, *位置参数, *关键字值]` → `[结果]`。
     ///
     /// 关键字值的顺序由 `names` 池里的元组常量给出。
-    CallKw {
+    关键字调用 {
         /// 位置参数个数。
         参数个数: usize,
         /// 关键字参数个数。
@@ -280,71 +280,71 @@ pub enum 操作 {
         关键字名: usize,
     },
     /// 带 `*` / `**` 展开的调用：栈 `[可调用, 位置参数元组, 关键字参数字典]` → `[结果]`。
-    CallArgs,
+    解包调用,
     /// 把栈顶的可迭代对象转成元组：`[可迭代]` → `[元组]`。
-    IterToTuple,
+    迭代器转元组,
     /// 把栈顶的元组转成列表：`[元组]` → `[列表]`。
-    TupleToList,
+    元组转列表,
     /// 把栈顶的元组转成集合：`[元组]` → `[集合]`。
-    TupleToSet,
+    元组转集合,
     /// 把栈顶的可迭代对象转成字典：`[可迭代]` → `[字典]`。
-    ToDict,
+    转字典,
     /// 合并字典：栈 `[字典A, 字典B]` → `[合并结果]`。
-    DictMerge,
+    字典合并,
     /// 把栈顶 `count` 个元组拼接成一个元组。
-    ConcatTuples {
+    连接元组 {
         /// 元组个数。
         个数: usize,
     },
     /// 交换栈顶两个值。
-    Swap,
+    交换,
     /// 把栈顶三个值轮转：`[a, b, c]` → `[b, c, a]`。
-    Rotate3,
+    旋转三,
     /// 拆包：把栈顶的可迭代对象拆成 `count` 个值，**逆序**压栈（首个元素在栈顶）。
     ///
     /// `star` 给出星号目标的位置（`None` 表示没有星号）。有星号时，
     /// 星号位置得到一个列表，其余位置按位置对应。
-    Unpack {
+    解包 {
         /// 期望的元素个数。
         个数: usize,
         /// 星号目标的位置。
         星号位置: Option<usize>,
     },
-    /// 创建类：`MakeClass(代码常量下标, 基类数量, 名字常量下标)`。
+    /// 创建类：`创建类(代码常量下标, 基类数量, 名字常量下标)`。
     ///
     /// 栈布局：`[基类..., 关键字值...]`；`kwnames` 是关键字名在名字池里的下标。
-    MakeClass {
+    创建类 {
         代码: usize,
         基类个数: usize,
         名称: usize,
         关键字名: Vec<usize>,
     },
     /// 推导式专用：压入推导结果。
-    ListCompPush,
+    列表推导压入,
     /// 下标读取：栈 `[对象, 下标]` → `[值]`。
-    GetItem,
+    取项,
     /// 取长度（序列/映射模式匹配用）。
-    Len,
+    取长度,
     /// 下标赋值：栈 `[对象, 下标, 值]` → `[空]`。
-    SetItem,
+    设项,
     /// 下标删除：栈 `[对象, 下标]` → `[空]`。
-    DelItem,
+    删除项,
     /// 把栈顶的异常值收进「待传播异常」槽（栈 → `[空]`）。
-    SetPendingExc,
+    设置待处理异常,
     /// 重新抛出当前正在处理的异常。
-    Reraise,
+    重新抛出,
     /// 把栈顶的值追加到隐藏局部变量里的列表：`[值]` → `[空]`。
-    ListAppend(usize),
+    列表添加(usize),
     /// 把栈顶的可迭代对象展开后追加到隐藏局部变量里的列表：`[可迭代]` → `[空]`。
-    ListExtend(usize),
+    列表扩展(usize),
     /// 把栈顶的值加入隐藏局部变量里的集合：`[值]` → `[空]`。
-    SetAdd(usize),
+    集合添加(usize),
     /// 写入隐藏局部变量里的字典：`[键, 值]` → `[空]`。
-    DictSetItem(usize),
+    字典设项(usize),
     /// 把栈顶的字典合并进隐藏局部变量里的字典：`[字典]` → `[空]`。
-    DictUpdate(usize),
+    字典更新(usize),
     /// 把栈顶的列表转成元组：`[列表]` → `[元组]`。
-    ListToTuple,
+    列表转元组,
 }
 
 /// 代码对象 —— 对应 CPython 的 `PyCodeObject`。
@@ -383,7 +383,7 @@ pub struct 代码对象 {
     pub 参数名表: Vec<String>,
     /// 仅关键字参数名（按顺序）。
     pub 仅关键字参数名表: Vec<String>,
-    /// 带默认值的仅关键字参数名（按 `MakeFunction` 默认值压栈顺序）。
+    /// 带默认值的仅关键字参数名（按 `创建函数` 默认值压栈顺序）。
     pub 关键字默认名表: Vec<String>,
     /// `*args` 的名字。
     pub 可变参数名: Option<String>,
@@ -446,67 +446,67 @@ pub fn describe_op(op: &操作, consts: &[值], names: &[String]) -> String {
         None => "?".into(),
     };
     match op {
-        操作::LoadConst(i) => format!("加载常量 {}", const_of(*i)),
-        操作::LoadName(i) => format!("加载名字 {}", name_of(*i)),
-        操作::StoreName(i) => format!("存储名字 {}", name_of(*i)),
-        操作::DeleteName(i) => format!("删除名字 {}", name_of(*i)),
-        操作::LoadGlobal(i) => format!("加载全局 {}", name_of(*i)),
-        操作::StoreGlobal(i) => format!("存储全局 {}", name_of(*i)),
-        操作::DeleteGlobal(i) => format!("删除全局 {}", name_of(*i)),
-        操作::LoadFast(i) => format!("加载局部 {}", i),
-        操作::StoreFast(i) => format!("存储局部 {}", i),
-        操作::DeleteFast(i) => format!("删除局部 {}", i),
-        操作::LoadCell(i) => format!("加载单元 {}", i),
-        操作::StoreCell(i) => format!("存储单元 {}", i),
-        操作::LoadFree(i) => format!("加载自由变量 {}", i),
-        操作::StoreFree(i) => format!("存储自由变量 {}", i),
-        操作::DeleteFree(i) => format!("删除自由变量 {}", i),
-        操作::Pop => "丢弃栈顶".into(),
-        操作::Dup => "复制栈顶".into(),
-        操作::LoadAttr(i) => format!("加载属性 {}", name_of(*i)),
-        操作::StoreAttr(i) => format!("存储属性 {}", name_of(*i)),
-        操作::DeleteAttr(i) => format!("删除属性 {}", name_of(*i)),
+        操作::装载常量(i) => format!("加载常量 {}", const_of(*i)),
+        操作::装载名称(i) => format!("加载名字 {}", name_of(*i)),
+        操作::存储名称(i) => format!("存储名字 {}", name_of(*i)),
+        操作::删除名称(i) => format!("删除名字 {}", name_of(*i)),
+        操作::装载全局(i) => format!("加载全局 {}", name_of(*i)),
+        操作::存储全局(i) => format!("存储全局 {}", name_of(*i)),
+        操作::删除全局(i) => format!("删除全局 {}", name_of(*i)),
+        操作::装载局部(i) => format!("加载局部 {}", i),
+        操作::存储局部(i) => format!("存储局部 {}", i),
+        操作::删除局部(i) => format!("删除局部 {}", i),
+        操作::装载单元(i) => format!("加载单元 {}", i),
+        操作::存储单元(i) => format!("存储单元 {}", i),
+        操作::装载自由(i) => format!("加载自由变量 {}", i),
+        操作::存储自由(i) => format!("存储自由变量 {}", i),
+        操作::删除自由(i) => format!("删除自由变量 {}", i),
+        操作::弹出值 => "丢弃栈顶".into(),
+        操作::复制栈顶 => "复制栈顶".into(),
+        操作::装载属性(i) => format!("加载属性 {}", name_of(*i)),
+        操作::存储属性(i) => format!("存储属性 {}", name_of(*i)),
+        操作::删除属性(i) => format!("删除属性 {}", name_of(*i)),
         操作::调用(n) => format!("调用 {}", n),
-        操作::CallKw { 参数个数, 关键字个数, .. } => format!("调用 位置{}个 关键字{}个", 参数个数, 关键字个数),
-        操作::CallMethod(n, a) => format!("调用方法 {} {}", name_of(*n), a),
-        操作::CallMethodKw(n, a, _) => format!("调用方法关键字 {} {}", name_of(*n), a),
-        操作::BinaryOp(o) => format!("二元运算 {}", o.symbol()),
+        操作::关键字调用 { 参数个数, 关键字个数, .. } => format!("调用 位置{}个 关键字{}个", 参数个数, 关键字个数),
+        操作::调用方法(n, a) => format!("调用方法 {} {}", name_of(*n), a),
+        操作::调用方法带关键字(n, a, _) => format!("调用方法关键字 {} {}", name_of(*n), a),
+        操作::二元运算(o) => format!("二元运算 {}", o.symbol()),
         操作::一元运算(o) => format!("一元运算 {:?}", o),
         操作::比较(o) => format!("比较 {:?}", o),
-        操作::BuildList(n) => format!("构造列表 {}", n),
-        操作::BuildTuple(n) => format!("构造元组 {}", n),
-        操作::BuildSet(n) => format!("构造集合 {}", n),
-        操作::BuildDict(n) => format!("构造字典 {}", n),
-        操作::BuildString(n) => format!("拼接字符串 {}", n),
-        操作::FormatValue(c) => match c {
+        操作::构建列表(n) => format!("构造列表 {}", n),
+        操作::构建元组(n) => format!("构造元组 {}", n),
+        操作::构建集合(n) => format!("构造集合 {}", n),
+        操作::构建字典(n) => format!("构造字典 {}", n),
+        操作::构建文本(n) => format!("拼接字符串 {}", n),
+        操作::格式化值(c) => match c {
             1 => "格式化（!s）".to_string(),
             2 => "格式化（!r）".to_string(),
             3 => "格式化（!a）".to_string(),
             _ => "格式化".to_string(),
         },
-        操作::BuildSlice => "构造切片".into(),
-        操作::GetIter => "取迭代器".into(),
-        操作::ForIter(t) => format!("迭代跳转 {}", t),
-        操作::GetAsyncIter => "取异步迭代器".into(),
-        操作::AsyncForIter(t) => format!("异步迭代跳转 {}", t),
-        操作::Jump(t) => format!("跳转 {}", t),
-        操作::PopJumpIfFalse(t) => format!("假跳转 {}", t),
-        操作::PopJumpIfTrue(t) => format!("真跳转 {}", t),
+        操作::构建切片 => "构造切片".into(),
+        操作::取迭代器 => "取迭代器".into(),
+        操作::循环迭代(t) => format!("迭代跳转 {}", t),
+        操作::取异步迭代器 => "取异步迭代器".into(),
+        操作::异步循环迭代(t) => format!("异步迭代跳转 {}", t),
+        操作::跳转(t) => format!("跳转 {}", t),
+        操作::弹出并假跳转(t) => format!("假跳转 {}", t),
+        操作::弹出并真跳转(t) => format!("真跳转 {}", t),
         操作::返回 => "返回".into(),
         操作::让出 => "让出".into(),
         操作::让出自 => "委托让出".into(),
-        操作::AwaitValue => "等待".into(),
-        操作::PushHandler { 目标, 种类, .. } => format!("压入处理器 {:?} -> {}", 种类, 目标),
-        操作::PopHandler => "弹出处理器".into(),
-        操作::PopException => "弹出异常".into(),
-        操作::FinallyEnd { 待返回值, 待跳转目标, 下一个最终块, .. } => {
+        操作::等待值 => "等待".into(),
+        操作::压入处理器 { 目标, 种类, .. } => format!("压入处理器 {:?} -> {}", 种类, 目标),
+        操作::弹出处理器 => "弹出处理器".into(),
+        操作::弹出异常 => "弹出异常".into(),
+        操作::最终块结束 { 待返回值, 待跳转目标, 下一个最终块, .. } => {
             format!(
                 "结束 finally 待返回={} 待跳转={} 外层finally={:?}",
                 待返回值, 待跳转目标, 下一个最终块
             )
         }
         操作::抛出 => "抛出".into(),
-        操作::RaiseFrom => "抛出（带原因）".into(),
+        操作::抛出源于 => "抛出（带原因）".into(),
         操作::导入(i) => format!("导入 {}", name_of(*i)),
         操作::从导入 { module, name, level } => {
             let dots = ".".repeat(*level);
@@ -516,24 +516,24 @@ pub fn describe_op(op: &操作, consts: &[值], names: &[String]) -> String {
             Some(i) => format!("断言 {}", const_of(*i)),
             None => "断言".into(),
         },
-        操作::AssertFail => "断言失败".into(),
-        操作::CheckExcept { 目标, 失败目标, .. } => {
+        操作::断言失败 => "断言失败".into(),
+        操作::检查异常 { 目标, 失败目标, .. } => {
             format!("匹配异常 -> {} 否则 -> {}", 目标, 失败目标)
         }
-        操作::CatchAll { 目标, .. } => format!("捕获所有异常 -> {}", 目标),
-        操作::CheckStar { 目标, 失败目标, .. } => {
+        操作::捕获全部 { 目标, .. } => format!("捕获所有异常 -> {}", 目标),
+        操作::检查星号 { 目标, 失败目标, .. } => {
             format!("匹配异常组 -> {} 否则 -> {}", 目标, 失败目标)
         }
-        操作::StarEnd { 剩余 } => format!("异常组收尾 {}", 剩余),
-        操作::SetupWith => "进入上下文".into(),
-        操作::EndWith { 退出槽 } => format!("离开上下文 {}", 退出槽),
-        操作::SetupWithAsync => "进入异步上下文".into(),
-        操作::EndWithAsync { 退出槽 } => format!("离开异步上下文 {}", 退出槽),
-        操作::ImportStar { module, level } => format!("导入全部 {}{}", ".".repeat(*level), const_of(*module)),
-        操作::MakeFunction { 代码, 默认值个数, 标志, .. } => {
+        操作::星号结束 { 剩余 } => format!("异常组收尾 {}", 剩余),
+        操作::建立使用 => "进入上下文".into(),
+        操作::结束使用 { 退出槽 } => format!("离开上下文 {}", 退出槽),
+        操作::建立异步使用 => "进入异步上下文".into(),
+        操作::结束异步使用 { 退出槽 } => format!("离开异步上下文 {}", 退出槽),
+        操作::导入星号 { module, level } => format!("导入全部 {}{}", ".".repeat(*level), const_of(*module)),
+        操作::创建函数 { 代码, 默认值个数, 标志, .. } => {
             format!("创建函数 代码={} 默认值={} 标志={}", 代码, 默认值个数, 标志)
         }
-        操作::MakeClass { 代码, 基类个数, 名称, 关键字名 } => {
+        操作::创建类 { 代码, 基类个数, 名称, 关键字名 } => {
             format!(
                 "创建类 代码={} 基类数={} 名字={} 关键字={}",
                 代码,
@@ -542,19 +542,19 @@ pub fn describe_op(op: &操作, consts: &[值], names: &[String]) -> String {
                 关键字名.len()
             )
         }
-        操作::ListAppend(_) => "追加列表".into(),
-        操作::ListCompPush => "压入推导结果".into(),
-        操作::GetItem => "下标读取".into(),
-        操作::Len => "取长度".into(),
-        操作::SetItem => "下标赋值".into(),
-        操作::DelItem => "下标删除".into(),
-        操作::SetPendingExc => "记录待传播异常".into(),
-        操作::Reraise => "重新抛出异常".into(),
-        操作::ListExtend(s) => format!("展开追加列表 {}", s),
-        操作::SetAdd(s) => format!("加入集合 {}", s),
-        操作::DictSetItem(s) => format!("写入字典 {}", s),
-        操作::DictUpdate(s) => format!("合并字典 {}", s),
-        操作::ListToTuple => "列表转元组".into(),
+        操作::列表添加(_) => "追加列表".into(),
+        操作::列表推导压入 => "压入推导结果".into(),
+        操作::取项 => "下标读取".into(),
+        操作::取长度 => "取长度".into(),
+        操作::设项 => "下标赋值".into(),
+        操作::删除项 => "下标删除".into(),
+        操作::设置待处理异常 => "记录待传播异常".into(),
+        操作::重新抛出 => "重新抛出异常".into(),
+        操作::列表扩展(s) => format!("展开追加列表 {}", s),
+        操作::集合添加(s) => format!("加入集合 {}", s),
+        操作::字典设项(s) => format!("写入字典 {}", s),
+        操作::字典更新(s) => format!("合并字典 {}", s),
+        操作::列表转元组 => "列表转元组".into(),
         other => format!("{:?}", other),
     }
 }

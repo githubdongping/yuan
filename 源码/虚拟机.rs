@@ -15,7 +15,7 @@
 //! ## 异常
 //!
 //! 沿用 CPython 3.10 的**块栈**模型：帧上维护一个处理器栈，
-//! `PushHandler` / `PopHandler` 维护它。异常发生时从栈顶往下找处理器：
+//! `压入处理器` / `弹出处理器` 维护它。异常发生时从栈顶往下找处理器：
 //!
 //! - `Except`：把异常值压栈，跳到分派块（分派块负责匹配类型）；
 //! - `Finally`：弹掉自己，把异常压栈，跳到 `finally` 的异常副本；
@@ -220,7 +220,7 @@ pub struct 虚拟机 {
     pub repl_echo: bool,
     /// 性能分析状态；`性能分析.开始()` 时置为 Some。
     pub profile: Option<性能数据>,
-    /// 交互模式下最后一个被 `Pop` 掉的模块层值。
+    /// 交互模式下最后一个被 `弹出值` 掉的模块层值。
     pub last_popped: Option<值>,
     /// 模块搜索目录（按顺序查找 `<名字>.y`）。
     pub script_dirs: Vec<std::path::PathBuf>,
@@ -479,28 +479,28 @@ impl 虚拟机 {
             let fast_done = {
                 let f = self.帧列表.last_mut().unwrap();
                 match &instr.操作码 {
-                    crate::字节码::操作::LoadFast(i) => {
+                    crate::字节码::操作::装载局部(i) => {
                         let v = f.locals.get(*i).cloned().unwrap_or(值::空);
                         f.stack.push(v);
                         true
                     }
-                    crate::字节码::操作::StoreFast(i) => {
+                    crate::字节码::操作::存储局部(i) => {
                         let v = f.stack.pop().unwrap_or(值::空);
                         if *i < f.locals.len() {
                             f.locals[*i] = v;
                         }
                         true
                     }
-                    crate::字节码::操作::LoadConst(i) => {
+                    crate::字节码::操作::装载常量(i) => {
                         let v = f.代码.常量表.get(*i).cloned().unwrap_or(值::空);
                         f.stack.push(v);
                         true
                     }
-                    crate::字节码::操作::Jump(t) => {
+                    crate::字节码::操作::跳转(t) => {
                         f.pc = *t;
                         true
                     }
-                    crate::字节码::操作::PopJumpIfFalse(t) => {
+                    crate::字节码::操作::弹出并假跳转(t) => {
                         let v = f.stack.pop().unwrap_or(值::空);
                         match v {
                             值::布尔(false) => {
@@ -514,7 +514,7 @@ impl 虚拟机 {
                             }
                         }
                     }
-                    crate::字节码::操作::BinaryOp(op) => {
+                    crate::字节码::操作::二元运算(op) => {
                         let b = f.stack.pop().unwrap_or(值::空);
                         let a = f.stack.pop().unwrap_or(值::空);
                         let mut handled = false;
@@ -1046,13 +1046,13 @@ impl 虚拟机 {
         }
 
         match op {
-            操作::LoadConst(i) => {
+            操作::装载常量(i) => {
                 let v = 帧!().代码.常量表.get(i).cloned().unwrap_or(值::空);
                 帧!().stack.push(v);
             }
             // 模块作用域的名字就是模块的全局命名空间；类体帧有 `class_ns`，
             // 先查类命名空间，再落到全局命名空间与内建命名空间。
-            操作::LoadName(i) => {
+            操作::装载名称(i) => {
                 let (name, class_ns, recorded) = {
                     let f = 帧!();
                     let recorded = f
@@ -1078,7 +1078,7 @@ impl 虚拟机 {
                     }
                 }
             }
-            操作::StoreName(i) => {
+            操作::存储名称(i) => {
                 let (name, class_ns, globals) = {
                     let f = 帧!();
                     (f.代码.名称表[i].clone(), f.class_ns.clone(), f.全局变量表.clone())
@@ -1095,7 +1095,7 @@ impl 虚拟机 {
                     }
                 }
             }
-            操作::DeleteName(i) => {
+            操作::删除名称(i) => {
                 let (name, class_ns, globals) = {
                     let f = 帧!();
                     (f.代码.名称表[i].clone(), f.class_ns.clone(), f.全局变量表.clone())
@@ -1111,41 +1111,41 @@ impl 虚拟机 {
                     }
                 }
             }
-            操作::LoadGlobal(i) => {
+            操作::装载全局(i) => {
                 let name = 帧!().代码.名称表[i].clone();
                 let g = 帧!().全局变量表.clone();
                 let v = self.lookup_in(&g, &name)?;
                 帧!().stack.push(v);
             }
-            操作::StoreGlobal(i) => {
+            操作::存储全局(i) => {
                 let name = 帧!().代码.名称表[i].clone();
                 let v = 弹出!();
                 let g = 帧!().全局变量表.clone();
                 g.borrow_mut().insert(name, v);
             }
-            操作::DeleteGlobal(i) => {
+            操作::删除全局(i) => {
                 let name = 帧!().代码.名称表[i].clone();
                 let g = 帧!().全局变量表.clone();
                 g.borrow_mut().remove(&name);
             }
-            操作::LoadFast(i) => {
+            操作::装载局部(i) => {
                 let v = 帧!().locals.get(i).cloned().unwrap_or(值::空);
                 帧!().stack.push(v);
             }
-            操作::StoreFast(i) => {
+            操作::存储局部(i) => {
                 let v = 弹出!();
                 let f = 帧!();
                 if i < f.locals.len() {
                     f.locals[i] = v;
                 }
             }
-            操作::DeleteFast(i) => {
+            操作::删除局部(i) => {
                 let f = 帧!();
                 if i < f.locals.len() {
                     f.locals[i] = 值::空;
                 }
             }
-            操作::LoadCell(i) | 操作::LoadFree(i) => {
+            操作::装载单元(i) | 操作::装载自由(i) => {
                 let cell = 帧!().cells.get(i).cloned();
                 let v = match cell {
                     Some(c) => c.borrow().clone(),
@@ -1153,35 +1153,35 @@ impl 虚拟机 {
                 };
                 帧!().stack.push(v);
             }
-            操作::StoreCell(i) | 操作::StoreFree(i) => {
+            操作::存储单元(i) | 操作::存储自由(i) => {
                 let v = 弹出!();
                 if let Some(c) = 帧!().cells.get(i) {
                     *c.borrow_mut() = v;
                 }
             }
-            操作::DeleteFree(i) => {
+            操作::删除自由(i) => {
                 if let Some(c) = 帧!().cells.get(i) {
                     *c.borrow_mut() = 值::空;
                 }
             }
-            操作::Pop => {
+            操作::弹出值 => {
                 let v = 帧!().stack.pop();
                 if self.repl_echo && self.帧列表.len() <= 1 {
                     self.last_popped = v;
                 }
             }
-            操作::Dup => {
+            操作::复制栈顶 => {
                 let v = 帧!().stack.last().cloned().unwrap_or(值::空);
                 帧!().stack.push(v);
             }
-            操作::Swap => {
+            操作::交换 => {
                 let f = 帧!();
                 let n = f.stack.len();
                 if n >= 2 {
                     f.stack.swap(n - 1, n - 2);
                 }
             }
-            操作::Rotate3 => {
+            操作::旋转三 => {
                 let f = 帧!();
                 let n = f.stack.len();
                 if n >= 3 {
@@ -1189,19 +1189,19 @@ impl 虚拟机 {
                     f.stack.push(v);
                 }
             }
-            操作::LoadAttr(i) => {
+            操作::装载属性(i) => {
                 let name = 帧!().代码.名称表[i].clone();
                 let obj = 弹出!();
                 let v = self.取属性(&obj, &name)?;
                 帧!().stack.push(v);
             }
-            操作::StoreAttr(i) => {
+            操作::存储属性(i) => {
                 let name = 帧!().代码.名称表[i].clone();
                 let value = 弹出!();
                 let obj = 弹出!();
                 self.设属性(&obj, &name, value)?;
             }
-            操作::DeleteAttr(i) => {
+            操作::删除属性(i) => {
                 let name = 帧!().代码.名称表[i].clone();
                 let obj = 弹出!();
                 self.del_attr(&obj, &name)?;
@@ -1212,7 +1212,7 @@ impl 虚拟机 {
                 let v = self.调用值(&callee, 实参, vec![])?;
                 帧!().stack.push(v);
             }
-            操作::CallKw { 参数个数, 关键字个数, 关键字名 } => {
+            操作::关键字调用 { 参数个数, 关键字个数, 关键字名 } => {
                 let kwnames_v = 帧!().代码.常量表.get(关键字名).cloned();
                 let names: Vec<String> = match kwnames_v {
                     Some(值::元组(t)) => t.iter().filter_map(|v| v.as_str().map(|s| s.to_string())).collect(),
@@ -1228,7 +1228,7 @@ impl 虚拟机 {
                 let v = self.调用值(&callee, 实参, kwargs)?;
                 帧!().stack.push(v);
             }
-            操作::CallArgs => {
+            操作::解包调用 => {
                 let kw = 弹出!();
                 let tup = 弹出!();
                 let callee = 弹出!();
@@ -1248,7 +1248,7 @@ impl 虚拟机 {
                 let v = self.调用值(&callee, 实参, kwargs)?;
                 帧!().stack.push(v);
             }
-            操作::CallMethod(name_i, n) => {
+            操作::调用方法(name_i, n) => {
                 let name = 帧!().代码.名称表[name_i].clone();
                 let 实参 = 弹出多个!(n);
                 let obj = 弹出!();
@@ -1256,7 +1256,7 @@ impl 虚拟机 {
                 let v = self.调用值(&m, 实参, vec![])?;
                 帧!().stack.push(v);
             }
-            操作::CallMethodKw(name_i, n, kwnames_i) => {
+            操作::调用方法带关键字(name_i, n, kwnames_i) => {
                 let name = 帧!().代码.名称表[name_i].clone();
                 let kwnames_v = 帧!().代码.常量表.get(kwnames_i).cloned();
                 let names: Vec<String> = match kwnames_v {
@@ -1272,7 +1272,7 @@ impl 虚拟机 {
                 let v = self.调用值(&m, 实参, kwargs)?;
                 帧!().stack.push(v);
             }
-            操作::BinaryOp(op) => {
+            操作::二元运算(op) => {
                 let b = 弹出!();
                 let a = 弹出!();
                 let v = self.binary_op(op, &a, &b)?;
@@ -1289,15 +1289,15 @@ impl 虚拟机 {
                 let v = self.compare(op, &a, &b)?;
                 帧!().stack.push(v);
             }
-            操作::BuildList(n) => {
+            操作::构建列表(n) => {
                 let items = 弹出多个!(n);
                 帧!().stack.push(值::new_list(items));
             }
-            操作::BuildTuple(n) => {
+            操作::构建元组(n) => {
                 let items = 弹出多个!(n);
                 帧!().stack.push(值::元组(Rc::new(items)));
             }
-            操作::BuildSet(n) => {
+            操作::构建集合(n) => {
                 let items = 弹出多个!(n);
                 let mut set: Vec<值> = Vec::new();
                 for it in items {
@@ -1307,7 +1307,7 @@ impl 虚拟机 {
                 }
                 帧!().stack.push(值::new_set(set));
             }
-            操作::BuildDict(n) => {
+            操作::构建字典(n) => {
                 let items = 弹出多个!(n * 2);
                 let mut d = 字典::新建();
                 let mut i = 0;
@@ -1317,7 +1317,7 @@ impl 虚拟机 {
                 }
                 帧!().stack.push(值::new_dict(d));
             }
-            操作::FormatValue(code) => {
+            操作::格式化值(code) => {
                 let spec = 弹出!();
                 let v = 弹出!();
                 let spec_text = match &spec {
@@ -1335,7 +1335,7 @@ impl 虚拟机 {
                 let rendered = crate::内建类型::apply_format_spec(self, &val, &spec_text)?;
                 帧!().stack.push(值::文本(Rc::from(rendered.as_str())));
             }
-            操作::BuildString(n) => {
+            操作::构建文本(n) => {
                 let items = 弹出多个!(n);
                 let mut s = String::new();
                 for it in items {
@@ -1343,7 +1343,7 @@ impl 虚拟机 {
                 }
                 帧!().stack.push(值::文本(Rc::from(s.as_str())));
             }
-            操作::BuildSlice => {
+            操作::构建切片 => {
                 let step = 弹出!();
                 let upper = 弹出!();
                 let lower = 弹出!();
@@ -1365,12 +1365,12 @@ impl 虚拟机 {
                     },
                 });
             }
-            操作::GetIter => {
+            操作::取迭代器 => {
                 let v = 弹出!();
                 let it = self.取迭代器(&v)?;
                 帧!().stack.push(it);
             }
-            操作::GetAsyncIter => {
+            操作::取异步迭代器 => {
                 let v = 弹出!();
                 match self.取属性(&v, "__异步迭代__") {
                     Ok(f) => {
@@ -1385,7 +1385,7 @@ impl 虚拟机 {
                     }
                 }
             }
-            操作::AsyncForIter(target) => {
+            操作::异步循环迭代(target) => {
                 let it = 帧!().stack.last().cloned().unwrap_or(值::空);
                 let next = self.取属性(&it, "__异步下一个__")?;
                 let step = self
@@ -1402,7 +1402,7 @@ impl 虚拟机 {
                     Err(e) => return Err(e),
                 }
             }
-            操作::ForIter(target) => {
+            操作::循环迭代(target) => {
                 let it = 帧!().stack.last().cloned().unwrap_or(值::空);
                 match self.iter_next(&it)? {
                     Some(v) => 帧!().stack.push(v),
@@ -1412,16 +1412,16 @@ impl 虚拟机 {
                     }
                 }
             }
-            操作::Jump(t) => {
+            操作::跳转(t) => {
                 帧!().pc = t;
             }
-            操作::PopJumpIfFalse(t) => {
+            操作::弹出并假跳转(t) => {
                 let v = 弹出!();
                 if !self.为真(&v)? {
                     帧!().pc = t;
                 }
             }
-            操作::PopJumpIfTrue(t) => {
+            操作::弹出并真跳转(t) => {
                 let v = 弹出!();
                 if self.为真(&v)? {
                     帧!().pc = t;
@@ -1459,7 +1459,7 @@ impl 虚拟机 {
                 }
                 return Ok(流程::返回(v));
             }
-            操作::AwaitValue => {
+            操作::等待值 => {
                 let v = 弹出!();
                 match &v {
                     // 未来：完成了就取值，没完成就让整个任务挂起。
@@ -1564,7 +1564,7 @@ impl 虚拟机 {
                     }
                 }
             }
-            操作::PushHandler { 目标, 种类, 槽位 } => {
+            操作::压入处理器 { 目标, 种类, 槽位 } => {
                 let data = match 槽位 {
                     Some(s) => 帧!().locals.get(s).cloned(),
                     None => None,
@@ -1575,14 +1575,14 @@ impl 虚拟机 {
                     数据: data,
                 });
             }
-            操作::PopHandler => {
+            操作::弹出处理器 => {
                 帧!().handlers.pop();
             }
-            操作::PopException => {
+            操作::弹出异常 => {
                 // 只退出「正在处理」状态；异常值早在处理器体开头就丢弃了。
                 帧!().handled_exc.pop();
             }
-            操作::FinallyEnd { .. } => {
+            操作::最终块结束 { .. } => {
                 // `finally` 收尾：正常路径继续往下走。
             }
             操作::抛出 => {
@@ -1593,7 +1593,7 @@ impl 虚拟机 {
                 self.sync_chain_from_instance(&mut err, &v);
                 return Err(err);
             }
-            操作::RaiseFrom => {
+            操作::抛出源于 => {
                 let exc = 弹出!();
                 let cause = 弹出!();
                 let mut err = self.exception_value_to_error(&exc)?;
@@ -1612,14 +1612,14 @@ impl 虚拟机 {
                 self.sync_chain_from_instance(&mut err, &exc);
                 return Err(err);
             }
-            操作::Reraise => {
+            操作::重新抛出 => {
                 let cur = self.帧列表.last().and_then(|f| f.handled_exc.last()).cloned();
                 return match cur {
                     Some(v) => Err(self.exception_value_to_error(&v)?),
                     None => Err(self.构造运行时错误("RuntimeError", "没有正在处理的异常")),
                 };
             }
-            操作::SetPendingExc => {
+            操作::设置待处理异常 => {
                 帧!().stack.pop();
             }
             操作::导入(i) => {
@@ -1648,7 +1648,7 @@ impl 虚拟机 {
                 let v = self.import_member(&full, &attr)?;
                 帧!().stack.push(v);
             }
-            操作::ImportStar { module, level } => {
+            操作::导入星号 { module, level } => {
                 let mname = match 帧!().代码.常量表.get(module) {
                     Some(值::文本(s)) => s.to_string(),
                     _ => String::new(),
@@ -1688,12 +1688,12 @@ impl 虚拟机 {
                     return Err(e);
                 }
             }
-            操作::AssertFail => {
+            操作::断言失败 => {
                 let v = 弹出!();
                 let 文本错误 = self.转文本(&v)?;
                 return Err(self.构造运行时错误("AssertionError", 文本错误));
             }
-            操作::CheckExcept { 目标, 绑定, 失败目标 } => {
+            操作::检查异常 { 目标, 绑定, 失败目标 } => {
                 let typ = 弹出!();
                 let exc = 帧!().stack.last().cloned().unwrap_or(值::空);
                 if self.exception_matches(&exc, &typ)? {
@@ -1709,7 +1709,7 @@ impl 虚拟机 {
                     帧!().pc = 失败目标;
                 }
             }
-            操作::CheckStar { 目标, 失败目标, 绑定, 剩余 } => {
+            操作::检查星号 { 目标, 失败目标, 绑定, 剩余 } => {
                 let typ = 弹出!();
                 let exc = 帧!().stack.last().cloned().unwrap_or(值::空);
                 // 首次进入分派块时把异常组拆成子异常列表，之后每个分支
@@ -1761,7 +1761,7 @@ impl 虚拟机 {
                     帧!().pc = 目标;
                 }
             }
-            操作::StarEnd { 剩余 } => {
+            操作::星号结束 { 剩余 } => {
                 let exc = 弹出!();
                 let remains = 帧!().locals.get(剩余).cloned().unwrap_or(值::空);
                 let count = match &remains {
@@ -1777,7 +1777,7 @@ impl 虚拟机 {
                     return Err(err);
                 }
             }
-            操作::CatchAll { 目标, 绑定 } => {
+            操作::捕获全部 { 目标, 绑定 } => {
                 let exc = 帧!().stack.last().cloned().unwrap_or(值::空);
                 if let Some(slot) = 绑定 {
                     let f = 帧!();
@@ -1787,7 +1787,7 @@ impl 虚拟机 {
                 }
                 帧!().pc = 目标;
             }
-            操作::SetupWith => {
+            操作::建立使用 => {
                 let ctx = 弹出!();
                 let enter = self.special(&ctx, "__进入__", "__enter__")?;
                 let exit = self.special(&ctx, "__退出__", "__exit__")?;
@@ -1800,11 +1800,11 @@ impl 虚拟机 {
                     None => ctx.clone(),
                 };
                 // 栈序：先压 `__进入__` 的返回值，再压退出可调用对象（它在栈顶，
-                // 紧跟着的 `StoreFast(exit_slot)` 正好把它存起来）。
+                // 紧跟着的 `存储局部(exit_slot)` 正好把它存起来）。
                 帧!().stack.push(result);
                 帧!().stack.push(exit_bound);
             }
-            操作::SetupWithAsync => {
+            操作::建立异步使用 => {
                 let ctx = 弹出!();
                 let enter = self.取属性(&ctx, "__异步进入__")?;
                 let exit = self.取属性(&ctx, "__异步退出__")?;
@@ -1814,16 +1814,16 @@ impl 虚拟机 {
                 帧!().stack.push(result);
                 帧!().stack.push(exit);
             }
-            操作::EndWithAsync { 退出槽 } => {
+            操作::结束异步使用 { 退出槽 } => {
                 let exit = 帧!().locals.get(退出槽).cloned().unwrap_or(值::空);
                 let r = self.调用值(&exit, vec![值::空, 值::空, 值::空], vec![])?;
                 self.await_value(r)?;
             }
-            操作::EndWith { 退出槽 } => {
+            操作::结束使用 { 退出槽 } => {
                 let exit = 帧!().locals.get(退出槽).cloned().unwrap_or(值::空);
                 self.调用值(&exit, vec![值::空, 值::空, 值::空], vec![])?;
             }
-            操作::MakeFunction {
+            操作::创建函数 {
                 代码,
                 默认值个数,
                 仅关键字默认值个数,
@@ -1868,7 +1868,7 @@ impl 虚拟机 {
                 };
                 帧!().stack.push(值::函数(Rc::new(f)));
             }
-            操作::MakeClass { 代码, 基类个数, 名称, 关键字名 } => {
+            操作::创建类 { 代码, 基类个数, 名称, 关键字名 } => {
                 let kwvals = 弹出多个!(关键字名.len());
                 let bases = 弹出多个!(基类个数);
                 let code_obj = {
@@ -2018,12 +2018,12 @@ impl 虚拟机 {
                 }
                 帧!().stack.push(result);
             }
-            操作::IterToTuple => {
+            操作::迭代器转元组 => {
                 let v = 弹出!();
                 let items = self.迭代为列表(&v)?;
                 帧!().stack.push(值::元组(Rc::new(items)));
             }
-            操作::TupleToList => {
+            操作::元组转列表 => {
                 let v = 弹出!();
                 let items = match v {
                     值::元组(t) => t.as_ref().clone(),
@@ -2031,7 +2031,7 @@ impl 虚拟机 {
                 };
                 帧!().stack.push(值::new_list(items));
             }
-            操作::ListToTuple => {
+            操作::列表转元组 => {
                 let v = 弹出!();
                 let items = match v {
                     值::列表(l) => l.borrow().clone(),
@@ -2039,7 +2039,7 @@ impl 虚拟机 {
                 };
                 帧!().stack.push(值::元组(Rc::new(items)));
             }
-            操作::TupleToSet => {
+            操作::元组转集合 => {
                 let v = 弹出!();
                 let items = match v {
                     值::元组(t) => t.as_ref().clone(),
@@ -2053,7 +2053,7 @@ impl 虚拟机 {
                 }
                 帧!().stack.push(值::new_set(set));
             }
-            操作::ToDict => {
+            操作::转字典 => {
                 let v = 弹出!();
                 let mut d = 字典::新建();
                 if let 值::字典(src) = &v {
@@ -2063,7 +2063,7 @@ impl 虚拟机 {
                 }
                 帧!().stack.push(值::new_dict(d));
             }
-            操作::DictMerge => {
+            操作::字典合并 => {
                 let b = 弹出!();
                 let a = 弹出!();
                 let mut d = 字典::新建();
@@ -2079,7 +2079,7 @@ impl 虚拟机 {
                 }
                 帧!().stack.push(值::new_dict(d));
             }
-            操作::ConcatTuples { 个数 } => {
+            操作::连接元组 { 个数 } => {
                 let items = 弹出多个!(个数);
                 let mut 输出 = Vec::new();
                 for it in items {
@@ -2090,7 +2090,7 @@ impl 虚拟机 {
                 }
                 帧!().stack.push(值::元组(Rc::new(输出)));
             }
-            操作::Unpack { 个数, 星号位置 } => {
+            操作::解包 { 个数, 星号位置 } => {
                 let v = 弹出!();
                 let src = self.迭代为列表(&v)?;
                 let mut vals: Vec<值> = Vec::new();
@@ -2127,36 +2127,36 @@ impl 虚拟机 {
                     帧!().stack.push(it);
                 }
             }
-            操作::GetItem => {
+            操作::取项 => {
                 let idx = 弹出!();
                 let obj = 弹出!();
                 let v = self.取项(&obj, &idx)?;
                 帧!().stack.push(v);
             }
-            操作::Len => {
+            操作::取长度 => {
                 let obj = 弹出!();
                 let n = self.迭代为列表(&obj)?.len();
                 帧!().stack.push(值::整数(n as i64));
             }
-            操作::SetItem => {
+            操作::设项 => {
                 let value = 弹出!();
                 let idx = 弹出!();
                 let obj = 弹出!();
                 self.设项(&obj, &idx, value)?;
             }
-            操作::DelItem => {
+            操作::删除项 => {
                 let idx = 弹出!();
                 let obj = 弹出!();
                 self.del_item(&obj, &idx)?;
             }
-            操作::ListAppend(slot) => {
+            操作::列表添加(slot) => {
                 let v = 弹出!();
                 let f = 帧!();
                 if let Some(值::列表(l)) = f.locals.get(slot) {
                     l.borrow_mut().push(v);
                 }
             }
-            操作::ListExtend(slot) => {
+            操作::列表扩展(slot) => {
                 let v = 弹出!();
                 let items = self.迭代为列表(&v)?;
                 let f = 帧!();
@@ -2164,14 +2164,14 @@ impl 虚拟机 {
                     l.borrow_mut().extend(items);
                 }
             }
-            操作::SetAdd(slot) => {
+            操作::集合添加(slot) => {
                 let v = 弹出!();
                 let f = 帧!();
                 if let Some(值::集合(s)) = f.locals.get(slot) {
                     s.borrow_mut().插入(v);
                 }
             }
-            操作::DictSetItem(slot) => {
+            操作::字典设项(slot) => {
                 let value = 弹出!();
                 let key = 弹出!();
                 let f = 帧!();
@@ -2179,7 +2179,7 @@ impl 虚拟机 {
                     d.borrow_mut().插入(key, value);
                 }
             }
-            操作::DictUpdate(slot) => {
+            操作::字典更新(slot) => {
                 let v = 弹出!();
                 // 字典解包要按键值对合并；`iterate_to_vec` 对字典只给键。
                 let pairs: Vec<(值, 值)> = match &v {
@@ -2204,8 +2204,8 @@ impl 虚拟机 {
                     }
                 }
             }
-            操作::ListCompPush => {
-                // 保留操作码，语义与 `ListAppend` 相同。
+            操作::列表推导压入 => {
+                // 保留操作码，语义与 `列表添加` 相同。
             }
         }
         Ok(流程::继续)
@@ -6210,7 +6210,7 @@ impl 虚拟机 {
     }
 
     /// 给异常实例挂上隐式上下文（`__上下文__`）：正在处理别的异常时又抛出新的，
-    /// CPython 会记住前一个。显式的 `从` 原因由 `RaiseFrom` 另写入 `__原因__`。
+    /// CPython 会记住前一个。显式的 `从` 原因由 `抛出源于` 另写入 `__原因__`。
     fn attach_implicit_context(&mut self, err: &mut 运行时错误) {
         let victim = match err.载荷.as_ref() {
             Some(v @ 值::实例(_)) => v.clone(),
