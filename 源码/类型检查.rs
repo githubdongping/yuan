@@ -300,7 +300,7 @@ impl 检查器 {
         for stmt in &module.函数体 {
             match &stmt.节点 {
                 语句::函数定义(f) => {
-                    let sig = signature(&f.实参, f.返回表.as_ref(), f.是异步);
+                    let sig = 签名(&f.实参, f.返回表.as_ref(), f.是异步);
                     self.函数.insert(f.名称.clone(), sig.clone());
                     // 函数名本身也是「函数类型」值。
                     let tys: Vec<类型项> = sig.params.iter().map(|(_, t)| t.clone()).collect();
@@ -316,7 +316,7 @@ impl 检查器 {
                                 }
                             }
                             语句::函数定义(f) => {
-                                let mut sig = signature(&f.实参, f.返回表.as_ref(), f.是异步);
+                                let mut sig = 签名(&f.实参, f.返回表.as_ref(), f.是异步);
                                 // 方法签名里去掉 `self`。
                                 if !sig.params.is_empty() {
                                     sig.params.remove(0);
@@ -345,7 +345,7 @@ impl 检查器 {
                     if let Some(v) = 值 {
                         let vt = self.表达式(v);
                         let et = 解析_类型(annotation);
-                        if !accepts(&et, &vt) {
+                        if !接受(&et, &vt) {
                             let 位置 = self.位置();
                             self.在位置错误(位置, &et, &vt);
                         }
@@ -394,7 +394,7 @@ impl 检查器 {
                 let declared = 解析_类型(annotation);
                 if let Some(v) = 值 {
                     let vt = self.表达式(v);
-                    if !accepts(&declared, &vt) {
+                    if !接受(&declared, &vt) {
                         let p = self.位置();
                         self.在位置错误(p, &declared, &vt);
                     }
@@ -410,13 +410,13 @@ impl 检查器 {
                 match 值 {
                     Some(v) => {
                         let vt = self.表达式(v);
-                        if !accepts(&expect, &vt) {
+                        if !接受(&expect, &vt) {
                             let p = self.位置();
                             self.在位置错误(p, &expect, &vt);
                         }
                     }
                     None => {
-                        if !accepts(&expect, &类型项::空值) && !expect.是任意() {
+                        if !接受(&expect, &类型项::空值) && !expect.是任意() {
                             self.错误(位置, format!("函数声明返回 {}，却直接返回空", expect));
                         }
                     }
@@ -467,7 +467,7 @@ impl 检查器 {
                 self.弹出作用域();
             }
             语句::函数定义(f) => {
-                let sig = signature(&f.实参, f.返回表.as_ref(), f.是异步);
+                let sig = 签名(&f.实参, f.返回表.as_ref(), f.是异步);
                 let tys: Vec<类型项> = sig.params.iter().map(|(_, t)| t.clone()).collect();
                 self.声明(&f.名称, 类型项::函数(tys, Box::new(sig.ret.clone())));
                 self.压入作用域();
@@ -480,7 +480,7 @@ impl 检查器 {
                 if f.实参.关键字参数.is_some() {
                     self.声明(f.实参.关键字参数.as_ref().unwrap(), 类型项::任意);
                 }
-                self.返回表.push(value_return_ty(&sig.ret));
+                self.返回表.push(值返回类型(&sig.ret));
                 let saved_loops = self.loops;
                 self.loops = 0;
                 self.body(&f.函数体);
@@ -581,19 +581,19 @@ impl 检查器 {
                 let it = self.表达式(index);
                 match &vt {
                     类型项::列表(elem) => {
-                        if !accepts(&类型项::整数, &it) && !it.是任意() {
+                        if !接受(&类型项::整数, &it) && !it.是任意() {
                             self.错误(self.位置(), format!("列表下标必须是 整数，得到 {}", it));
                         }
-                        if !accepts(elem, ty) && !elem.是任意() {
+                        if !接受(elem, ty) && !elem.是任意() {
                             self.错误(self.位置(), format!("列表元素应是 {}，得到 {}", elem, ty));
                         }
                     }
                     类型项::字典(k, v) => {
-                        if !accepts(k, &it) && !k.是任意() && !it.是任意() {
+                        if !接受(k, &it) && !k.是任意() && !it.是任意() {
                             let p = self.位置();
                             self.在位置错误(p, k, &it);
                         }
-                        if !accepts(v, ty) && !v.是任意() {
+                        if !接受(v, ty) && !v.是任意() {
                             self.错误(self.位置(), format!("字典值应是 {}，得到 {}", v, ty));
                         }
                     }
@@ -655,7 +655,7 @@ impl 检查器 {
                 let it = self.表达式(index);
                 match &vt {
                     类型项::列表(t) | 类型项::集合(t) => {
-                        if !accepts(&类型项::整数, &it) && !it.是任意() {
+                        if !接受(&类型项::整数, &it) && !it.是任意() {
                             let p = self.位置();
                             self.在位置错误(p, &类型项::整数, &it);
                             类型项::任意
@@ -671,7 +671,7 @@ impl 检查器 {
                         }
                     }
                     类型项::字典(k, v) => {
-                        if !accepts(k, &it) && !k.是任意() && !it.是任意() {
+                        if !接受(k, &it) && !k.是任意() && !it.是任意() {
                             let p = self.位置();
                             let kk = (**k).clone();
                             self.在位置错误(p, &kk, &it);
@@ -679,7 +679,7 @@ impl 检查器 {
                         (**v).clone()
                     }
                     类型项::文本 | 类型项::字节 => {
-                        if !accepts(&类型项::整数, &it) && !it.是任意() {
+                        if !接受(&类型项::整数, &it) && !it.是任意() {
                             let p = self.位置();
                             self.在位置错误(p, &类型项::整数, &it);
                         }
@@ -691,7 +691,7 @@ impl 检查器 {
             表达式::切片 { lower, upper, step } => {
                 for x in [lower, upper, step].into_iter().flatten() {
                     let t = self.表达式(x);
-                    if !accepts(&类型项::整数, &t) && !t.是任意() {
+                    if !接受(&类型项::整数, &t) && !t.是任意() {
                         let p = self.位置();
                         self.在位置错误(p, &类型项::整数, &t);
                     }
@@ -737,7 +737,7 @@ impl 检查器 {
                 let mut acc = 类型项::任意;
                 for v in values {
                     let t = self.表达式(v);
-                    acc = unify(&acc, &t);
+                    acc = 统一(&acc, &t);
                 }
                 acc
             }
@@ -760,7 +760,7 @@ impl 检查器 {
                 self.条件(test);
                 let a = self.表达式(body);
                 let b = self.表达式(orelse);
-                unify(&a, &b)
+                统一(&a, &b)
             }
             表达式::匿名函数 { 实参, body } => {
                 let ps: Vec<类型项> = 实参
@@ -839,7 +839,7 @@ impl 检查器 {
                 let mut elem = 类型项::任意;
                 for x in 项目 {
                     let t = self.表达式(x);
-                    elem = unify(&elem, &t);
+                    elem = 统一(&elem, &t);
                 }
                 类型项::列表(Box::new(elem))
             }
@@ -847,7 +847,7 @@ impl 检查器 {
                 let mut elem = 类型项::任意;
                 for x in 项目 {
                     let t = self.表达式(x);
-                    elem = unify(&elem, &t);
+                    elem = 统一(&elem, &t);
                 }
                 类型项::集合(Box::new(elem))
             }
@@ -857,10 +857,10 @@ impl 检查器 {
                 for (k, v) in pairs {
                     if let Some(k) = k {
                         let t = self.表达式(k);
-                        kt = unify(&kt, &t);
+                        kt = 统一(&kt, &t);
                     }
                     let t = self.表达式(v);
-                    vt = unify(&vt, &t);
+                    vt = 统一(&vt, &t);
                 }
                 类型项::字典(Box::new(kt), Box::new(vt))
             }
@@ -987,7 +987,7 @@ impl 检查器 {
                     continue;
                 }
                 if let Some((_, expect)) = sig.params.iter().find(|(p, _)| p == n) {
-                    if !accepts(expect, t) {
+                    if !接受(expect, t) {
                         self.在位置错误(*位置, expect, t);
                     }
                 }
@@ -995,7 +995,7 @@ impl 检查器 {
             }
             if pi < sig.params.len() {
                 let expect = &sig.params[pi].1;
-                if !accepts(expect, t) {
+                if !接受(expect, t) {
                     self.在位置错误(*位置, expect, t);
                 }
             }
@@ -1050,7 +1050,7 @@ fn 二元运算类型(op: &二元运算, l: &类型项, r: &类型项) -> Result
                 return Ok(类型项::文本);
             }
             if let (类型项::列表(x), 类型项::列表(y)) = (&a, &b) {
-                return Ok(类型项::列表(Box::new(unify(x, y))));
+                return Ok(类型项::列表(Box::new(统一(x, y))));
             }
             if let (类型项::元组(x), 类型项::元组(y)) = (&a, &b) {
                 let mut ts = x.clone();
@@ -1128,7 +1128,7 @@ fn 元素类型(t: &类型项) -> 类型项 {
             } else {
                 let mut acc = 类型项::任意;
                 for t in ts {
-                    acc = unify(&acc, t);
+                    acc = 统一(&acc, t);
                 }
                 acc
             }
@@ -1140,7 +1140,7 @@ fn 元素类型(t: &类型项) -> 类型项 {
 }
 
 /// 两个类型的公共上界。
-pub fn unify(a: &类型项, b: &类型项) -> 类型项 {
+pub fn 统一(a: &类型项, b: &类型项) -> 类型项 {
     if a.是任意() {
         return b.clone();
     }
@@ -1191,7 +1191,7 @@ pub fn unify(a: &类型项, b: &类型项) -> 类型项 {
 }
 
 /// `actual` 能否当作 `expected` 用。
-pub fn accepts(expected: &类型项, actual: &类型项) -> bool {
+pub fn 接受(expected: &类型项, actual: &类型项) -> bool {
     if expected.是任意() || actual.是任意() {
         return true;
     }
@@ -1206,12 +1206,12 @@ pub fn accepts(expected: &类型项, actual: &类型项) -> bool {
         return true;
     }
     match expected {
-        类型项::可选(inner) => *actual == 类型项::空值 || accepts(inner, actual),
-        类型项::联合(ts) => ts.iter().any(|t| accepts(t, actual)),
+        类型项::可选(inner) => *actual == 类型项::空值 || 接受(inner, actual),
+        类型项::联合(ts) => ts.iter().any(|t| 接受(t, actual)),
         类型项::浮点 => matches!(actual, 类型项::整数 | 类型项::布尔),
-        类型项::列表(e) => matches!(actual, 类型项::列表(a) if accepts(e, a)),
-        类型项::集合(e) => matches!(actual, 类型项::集合(a) if accepts(e, a)),
-        类型项::字典(k, v) => matches!(actual, 类型项::字典(ak, av) if accepts(k, ak) && accepts(v, av)),
+        类型项::列表(e) => matches!(actual, 类型项::列表(a) if 接受(e, a)),
+        类型项::集合(e) => matches!(actual, 类型项::集合(a) if 接受(e, a)),
+        类型项::字典(k, v) => matches!(actual, 类型项::字典(ak, av) if 接受(k, ak) && 接受(v, av)),
         _ => false,
     }
 }
@@ -1279,16 +1279,16 @@ pub fn 解析_类型(e: &表达式) -> 类型项 {
 
 
 /// 从形参表构造签名。
-fn signature(实参: &语法树::形参表, 返回表: Option<&表达式>, is_async: bool) -> 函数签名 {
+fn 签名(实参: &语法树::形参表, 返回表: Option<&表达式>, is_async: bool) -> 函数签名 {
     let mut params: Vec<(String, 类型项)> = Vec::new();
     for n in &实参.仅位置 {
-        params.push((n.clone(), ann_of(实参, n)));
+        params.push((n.clone(), 注解类型(实参, n)));
     }
     for n in &实参.实参 {
-        params.push((n.clone(), ann_of(实参, n)));
+        params.push((n.clone(), 注解类型(实参, n)));
     }
     for n in &实参.关键字限定 {
-        params.push((n.clone(), ann_of(实参, n)));
+        params.push((n.clone(), 注解类型(实参, n)));
     }
     let ret = match 返回表 {
         Some(e) => 解析_类型(e),
@@ -1308,14 +1308,14 @@ fn signature(实参: &语法树::形参表, 返回表: Option<&表达式>, is_as
 ///
 /// 异步函数的签名对外是 `协程[T]`，但函数体里的 `返回` 交出去的只是 `T`
 /// —— 不剥掉这一层，每个异步函数的 `返回` 都会被误报成类型不符。
-fn value_return_ty(ret: &类型项) -> 类型项 {
+fn 值返回类型(ret: &类型项) -> 类型项 {
     match ret {
         类型项::协程(inner) => (**inner).clone(),
         其他 => 其他.clone(),
     }
 }
 
-fn ann_of(实参: &语法树::形参表, 名称: &str) -> 类型项 {
+fn 注解类型(实参: &语法树::形参表, 名称: &str) -> 类型项 {
     实参.注解
         .iter()
         .find(|(n, _)| n == 名称)

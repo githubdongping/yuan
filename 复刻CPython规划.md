@@ -1034,6 +1034,13 @@ P7：六批（默认字典/命名元组/双端队列 → shutil/tempfile/glob �
 - `工具/生成缓存.py` 仍与现状脱节（`找枚举(code,"操作")` 之后仍报 `AttributeError`），本轮先手改生成产物并在规划里记为待修；生成器需按「语法/操作.rs」的结构重写。
 - `cargo test` 44 + 1 全绿；审计 1,180 → 1,172。
 
+### 第 198 轮：解析器/类型检查/后端辅助函数中文化
+
+- `解析器.rs`：`eat_op/eat_kw/expect_op/expect_kw/eat_newline/expect_newline→吃运算符/吃关键字/期待运算符/期待关键字/吃换行/期待换行`、`skip_newlines→跳过换行`、`describe→描述`、`is_compound_start→是复合开头`、`aug_op→增强运算符`、`check_assignable→检查可赋值`、`convert_fstring→转换格式串`、`split_doc→拆分文档`、`render_spec/render_tokens→渲染说明符/渲染记号`、`run_with_big_stack→以大栈运行`。
+- `类型检查.rs`：`unify→统一`、`accepts→接受`、`signature→签名`、`value_return_ty→值返回类型`、`ann_of→注解类型`（`body` 因与语法树字段同名保留）。
+- `编译器.rs` 的 `bind_overlay→绑定覆盖`；`类型对象.rs` 的 `c3→c3线性化`；`标准库.rs` 的 `sha256→sha256摘要`；`内建函数.rs` 的 `bf→按格式`；`后端/代码生成.rs` 的 `compile_module→编译模块`、`compile_function→编译函数`、`emit_frame→发射帧`、`slot_read/slot_write→槽读/槽写`、`stmt→语句`、`loop_body→循环体`、`store_target→存储目标`、`cond_jump_if_false→条件跳转若假`、`int_annotation→整数注解`、`build_→构建_`（跨文件调用 `编译模块` 同步）。
+- `cargo test` 44 + 1 全绿；剩余英文函数名约 60 个（多为 `yuanyu_*` 导出符号、`as_str`、`body` 等）。
+
 ### P4 小结
 
 P4「内建类型清点」收尾完成：`字节数组`、`冻结集合`、`字节串`/`字节数组` 方法补全、`复数`、`分数`、`十进制`、`内存视图` 全部落地并有 12 个一致性用例覆盖（`10_回溯`–`19_内存视图`）。

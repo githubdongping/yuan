@@ -156,18 +156,18 @@ pub fn 安装(vm: &mut 虚拟机) -> Result<(), 运行时错误> {
     let type_t = bt.类型类型.clone();
     {
         let mut d = type_t.字典字段.borrow_mut();
-        let new = bf("__新建__", "__new__", 类型新建);
+        let new = 按格式("__新建__", "__new__", 类型新建);
         d.insert("__新建__".to_string(), new.clone());
-        let init = bf("__初始化__", "__init__", 类型初始化);
+        let init = 按格式("__初始化__", "__init__", 类型初始化);
         d.insert("__初始化__".to_string(), init.clone());
     }
     type_t.槽位表.borrow_mut().填充(&type_t);
     let object_t = bt.对象类型.clone();
     {
         let mut d = object_t.字典字段.borrow_mut();
-        let new = bf("__新建__", "__new__", 对象新建);
+        let new = 按格式("__新建__", "__new__", 对象新建);
         d.insert("__新建__".to_string(), new.clone());
-        let hook = bf("__初始化子类__", "__init_subclass__", 对象初始化子类);
+        let hook = 按格式("__初始化子类__", "__init_subclass__", 对象初始化子类);
         d.insert("__初始化子类__".to_string(), hook.clone());
     }
     object_t.槽位表.borrow_mut().填充(&object_t);
@@ -202,7 +202,7 @@ pub fn 安装(vm: &mut 虚拟机) -> Result<(), 运行时错误> {
         ("设置器", "setter", 属性设器 as crate::值模块::原生函数),
         ("删除器", "deleter", 属性删器 as crate::值模块::原生函数),
     ] {
-        属性字典.insert(cn.to_string(), bf(cn, en, f));
+        属性字典.insert(cn.to_string(), 按格式(cn, en, f));
     }
     let 属性类型 = crate::类型对象::新建类型(
         "属性",
@@ -217,7 +217,7 @@ pub fn 安装(vm: &mut 虚拟机) -> Result<(), 运行时错误> {
     for (cn, en, f) in [
         ("__获取描述器__", "__get__", 类方法取 as crate::值模块::原生函数),
     ] {
-        类方法字典.insert(cn.to_string(), bf(cn, en, f));
+        类方法字典.insert(cn.to_string(), 按格式(cn, en, f));
     }
     let 类方法类型 = crate::类型对象::新建类型(
         "类方法",
@@ -232,7 +232,7 @@ pub fn 安装(vm: &mut 虚拟机) -> Result<(), 运行时错误> {
     for (cn, en, f) in [
         ("__获取描述器__", "__get__", 静态方法取 as crate::值模块::原生函数),
     ] {
-        静态方法字典.insert(cn.to_string(), bf(cn, en, f));
+        静态方法字典.insert(cn.to_string(), 按格式(cn, en, f));
     }
     let 静态方法类型 = crate::类型对象::新建类型(
         "静态方法",
@@ -1427,7 +1427,7 @@ fn _kind_hint(_: 类型种类) {}
 // ———————————————————————————————————————————————————————————
 
 /// 造一个内建函数值。
-fn bf(cn: &str, en: &str, f: crate::值模块::原生函数) -> 值 {
+fn 按格式(cn: &str, en: &str, f: crate::值模块::原生函数) -> 值 {
     值::内建(crate::值模块::内建函数对象::新建(cn, en, f, ""))
 }
 

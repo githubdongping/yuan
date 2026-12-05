@@ -2247,7 +2247,7 @@ impl 编译器对象 {
         let cont = self.此处();
         let for_iter = self.发射跳转(操作::循环迭代(0), 位置);
         let slot = self.新建隐藏("推导变量");
-        self.bind_overlay(&g.目标, slot);
+        self.绑定覆盖(&g.目标, slot);
         self.编译存储目标(&g.目标, 位置)?;
         let mut filter_jumps = Vec::new();
         for cond in &g.如果表 {
@@ -2310,7 +2310,7 @@ impl 编译器对象 {
 
         // 循环变量放进覆盖层。
         let slot = self.新建隐藏("推导变量");
-        self.bind_overlay(&g.目标, slot);
+        self.绑定覆盖(&g.目标, slot);
         self.编译存储目标(&g.目标, 位置)?;
 
         // 过滤条件。
@@ -2336,7 +2336,7 @@ impl 编译器对象 {
     }
 
     /// 把一个赋值目标登记到当前的名字覆盖层。
-    fn bind_overlay(&mut self, target: &表达式, slot: usize) {
+    fn 绑定覆盖(&mut self, target: &表达式, slot: usize) {
         match target {
             表达式::名字(n) => {
                 if let Some(layer) = self.单元可变().overlays.last_mut() {
@@ -2346,7 +2346,7 @@ impl 编译器对象 {
             表达式::元组(elts) | 表达式::列表(elts) => {
                 for e in elts {
                     let s = self.新建隐藏("推导变量");
-                    self.bind_overlay(e, s);
+                    self.绑定覆盖(e, s);
                 }
             }
             _ => {}

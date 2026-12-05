@@ -370,7 +370,7 @@ fn 输出名称表(filter: Option<&str>) {
 /// `ImageBase`：把宿主 exe 的节区原样复制、追加一节自己的机器码、
 /// 把入口点指过去、关掉 ASLR 让它老老实实按 `ImageBase` 加载。
 fn 打包原生(src_path: &str, out_path: &str) -> Result<(), i32> {
-    use yuanyu::后端::代码生成::{compile_module, layout};
+    use yuanyu::后端::代码生成::{编译模块, layout};
     use yuanyu::后端::汇编::{汇编, 寄存器};
 
     let src = match std::fs::read_to_string(src_path) {
@@ -387,7 +387,7 @@ fn 打包原生(src_path: &str, out_path: &str) -> Result<(), i32> {
             return Err(1);
         }
     };
-    let (native, skipped) = compile_module(&module);
+    let (native, skipped) = 编译模块(&module);
     for (名称, why) in &skipped {
         eprintln!("跳过 {}：{}", 名称, why);
     }
@@ -527,7 +527,7 @@ fn 打包原生(src_path: &str, out_path: &str) -> Result<(), i32> {
 /// 这不是演示用的玩具 —— 它对拍的是同一个源文件：一边走字节码解释器，
 /// 一边走我们自己生成的 x86-64 机器码，两边结果不一致就直接报错。
 fn 运行原生(src: &str, filename: &str) -> Result<(), i32> {
-    use yuanyu::后端::代码生成::{compile_module, 即时编译模块};
+    use yuanyu::后端::代码生成::{编译模块, 即时编译模块};
 
     let module = match yuanyu::解析器::解析_源码(src, filename) {
         Ok(m) => m,
@@ -536,7 +536,7 @@ fn 运行原生(src: &str, filename: &str) -> Result<(), i32> {
             return Err(1);
         }
     };
-    let (native, skipped) = compile_module(&module);
+    let (native, skipped) = 编译模块(&module);
     println!("原生编译：成功 {} 个函数", native.函数.len());
     for f in &native.函数 {
         println!("  {}（{} 个参数，{} 字节机器码）", f.名称, f.元数, f.代码.len());

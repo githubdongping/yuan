@@ -65,12 +65,12 @@ impl 原生模块 {
 /// 编译整个模块里所有「整数函数」。
 ///
 /// 返回 `(成功的, 跳过的及原因)`。跳过不是错误 —— 那些函数照旧由解释器跑。
-pub fn compile_module(module: &模块节点) -> (原生模块, Vec<(String, String)>) {
+pub fn 编译模块(module: &模块节点) -> (原生模块, Vec<(String, String)>) {
     let mut 输出 = 原生模块::default();
     let mut skipped = Vec::new();
-    for stmt in &module.函数体 {
-        if let 语句::函数定义(f) = &stmt.节点 {
-            match compile_function(f) {
+    for 语句 in &module.函数体 {
+        if let 语句::函数定义(f) = &语句.节点 {
+            match 编译函数(f) {
                 Ok(nf) => 输出.函数.push(nf),
                 Err(why) => skipped.push((f.名称.clone(), why)),
             }
@@ -79,11 +79,11 @@ pub fn compile_module(module: &模块节点) -> (原生模块, Vec<(String, Stri
     (输出, skipped)
 }
 
-fn int_annotation(e: &Option<表达式>) -> bool {
+fn 整数注解(e: &Option<表达式>) -> bool {
     matches!(e, Some(表达式::名字(n)) if n == "整数")
 }
 
-fn compile_function(f: &函数定义) -> Result<原生函数, String> {
+fn 编译函数(f: &函数定义) -> Result<原生函数, String> {
     if f.是异步 {
         return Err("异步函数暂不原生编译".to_string());
     }
@@ -96,12 +96,12 @@ fn compile_function(f: &函数定义) -> Result<原生函数, String> {
     if !f.实参.关键字限定.is_empty() || !f.实参.默认值.is_empty() || !f.实参.关键字默认值.is_empty() {
         return Err("默认值/仅关键字参数暂不原生编译".to_string());
     }
-    if !int_annotation(&f.返回表) {
+    if !整数注解(&f.返回表) {
         return Err("返回类型没标成 `整数`".to_string());
     }
     let mut ann: HashMap<&str, bool> = HashMap::new();
     for (n, e) in &f.实参.注解 {
-        ann.insert(n.as_str(), int_annotation(&Some(e.clone())));
+        ann.insert(n.as_str(), 整数注解(&Some(e.clone())));
     }
     for p in f.实参.仅位置.iter().chain(f.实参.实参.iter()) {
         if ann.get(p.as_str()) != Some(&true) {
@@ -110,7 +110,7 @@ fn compile_function(f: &函数定义) -> Result<原生函数, String> {
     }
 
     let mut c = 函数编译器::新建(f);
-    c.emit_frame()?;
+    c.发射帧()?;
     Ok(c.完成())
 }
 
@@ -155,7 +155,7 @@ impl<'a> 函数编译器<'a> {
     }
 
     /// 序言 + 把实参落进栈槽。
-    fn emit_frame(&mut self) -> Result<(), String> {
+    fn 发射帧(&mut self) -> Result<(), String> {
         if self.元数 > 4 {
             return Err("超过 4 个参数暂不原生编译".to_string());
         }
@@ -170,7 +170,7 @@ impl<'a> 函数编译器<'a> {
         }
         let body: Vec<_> = self.f.函数体.clone();
         for s in &body {
-            self.stmt(&s.节点)?;
+            self.语句(&s.节点)?;
         }
         // 函数体自然结束：整数函数必须有返回值，这里兜个 0。
         self.a.zero(寄存器::累加寄存器);
@@ -197,14 +197,14 @@ impl<'a> 函数编译器<'a> {
         }
     }
 
-    fn slot_read(&self, 名称: &str) -> Result<usize, String> {
+    fn 槽读(&self, 名称: &str) -> Result<usize, String> {
         self.槽位表
             .get(名称)
             .copied()
             .ok_or_else(|| format!("变量 `{}` 在赋值前被读取", 名称))
     }
 
-    fn slot_write(&mut self, 名称: &str) -> usize {
+    fn 槽写(&mut self, 名称: &str) -> usize {
         if let Some(i) = self.槽位表.get(名称) {
             return *i;
         }
@@ -214,7 +214,7 @@ impl<'a> 函数编译器<'a> {
         i
     }
 
-    fn stmt(&mut self, s: &语句) -> Result<(), String> {
+    fn 语句(&mut self, s: &语句) -> Result<(), String> {
         match s {
             语句::返回(v) => {
                 let v = v.as_ref().ok_or_else(|| "整数函数必须 `返回` 一个值".to_string())?;
@@ -229,15 +229,15 @@ impl<'a> 函数编译器<'a> {
                 Ok(())
             }
             语句::如果 { test, body, orelse } => {
-                self.cond_jump_if_false(test)?;
+                self.条件跳转若假(test)?;
                 let to_else = self.a.jcc_placeholder(条件::相等);
-                self.loop_body(body)?;
+                self.循环体(body)?;
                 if orelse.is_empty() {
                     self.a.patch_here(to_else);
                 } else {
                     let to_end = self.a.jmp_placeholder();
                     self.a.patch_here(to_else);
-                    self.loop_body(orelse)?;
+                    self.循环体(orelse)?;
                     self.a.patch_here(to_end);
                 }
                 Ok(())
@@ -249,10 +249,10 @@ impl<'a> 函数编译器<'a> {
                     return Err("`当 … 否则` 暂不原生编译".to_string());
                 }
                 let top = self.a.here();
-                self.cond_jump_if_false(test)?;
+                self.条件跳转若假(test)?;
                 let to_end = self.a.jcc_placeholder(条件::相等);
                 self.loops.push(循环上下文 { continue_to: top, breaks: Vec::new() });
-                self.loop_body(body)?;
+                self.循环体(body)?;
                 let ctx = self.loops.pop().unwrap();
                 let to_top = self.a.jmp_placeholder();
                 self.a.patch_to(to_top, ctx.continue_to);
@@ -286,13 +286,13 @@ impl<'a> 函数编译器<'a> {
                     return Err("多目标赋值暂不原生编译".to_string());
                 }
                 self.expr(值)?;
-                self.store_target(&targets[0])?;
+                self.存储目标(&targets[0])?;
                 Ok(())
             }
             语句::注解赋值 { 目标, 值, .. } => {
                 let v = 值.as_ref().ok_or_else(|| "只有注解没有值的赋值".to_string())?;
                 self.expr(v)?;
-                self.store_target(目标)?;
+                self.存储目标(目标)?;
                 Ok(())
             }
             语句::增强赋值 { 目标, op, 值 } => {
@@ -300,7 +300,7 @@ impl<'a> 函数编译器<'a> {
                     表达式::名字(n) => n.clone(),
                     _ => return Err("增强赋值的目标必须是变量".to_string()),
                 };
-                let slot = self.slot_read(&名称)?;
+                let slot = self.槽读(&名称)?;
                 self.a.load_rbp(寄存器::累加寄存器, -(8 * (slot as i32 + 1)));
                 self.a.压入(寄存器::累加寄存器);
                 self.expr(值)?;
@@ -314,18 +314,18 @@ impl<'a> 函数编译器<'a> {
         }
     }
 
-    /// 循环体/分支体：体内可以再嵌套分支，所以直接复用 `stmt`。
-    fn loop_body(&mut self, body: &[crate::语法树::语句节点]) -> Result<(), String> {
+    /// 循环体/分支体：体内可以再嵌套分支，所以直接复用 `语句`。
+    fn 循环体(&mut self, body: &[crate::语法树::语句节点]) -> Result<(), String> {
         for s in body {
-            self.stmt(&s.节点)?;
+            self.语句(&s.节点)?;
         }
         Ok(())
     }
 
-    fn store_target(&mut self, t: &表达式) -> Result<(), String> {
+    fn 存储目标(&mut self, t: &表达式) -> Result<(), String> {
         match t {
             表达式::名字(n) => {
-                let slot = self.slot_write(n);
+                let slot = self.槽写(n);
                 self.a.store_rbp(-(8 * (slot as i32 + 1)), 寄存器::累加寄存器);
                 Ok(())
             }
@@ -334,7 +334,7 @@ impl<'a> 函数编译器<'a> {
     }
 
     /// 求值条件并把 `0` 与「非零」分开：结果留在标志位上，随后用 `jcc`。
-    fn cond_jump_if_false(&mut self, e: &表达式) -> Result<(), String> {
+    fn 条件跳转若假(&mut self, e: &表达式) -> Result<(), String> {
         self.expr(e)?;
         self.a.test(寄存器::累加寄存器, 寄存器::累加寄存器);
         Ok(())
@@ -402,7 +402,7 @@ impl<'a> 函数编译器<'a> {
                 Ok(())
             }
             表达式::名字(n) => {
-                let slot = self.slot_read(n)?;
+                let slot = self.槽读(n)?;
                 self.a.load_rbp(寄存器::累加寄存器, -(8 * (slot as i32 + 1)));
                 Ok(())
             }
@@ -470,7 +470,7 @@ impl<'a> 函数编译器<'a> {
                 Ok(())
             }
             表达式::条件表达式 { test, body, orelse } => {
-                self.cond_jump_if_false(test)?;
+                self.条件跳转若假(test)?;
                 let to_else = self.a.jcc_placeholder(条件::相等);
                 self.expr(body)?;
                 let to_end = self.a.jmp_placeholder();
@@ -676,7 +676,7 @@ impl 即时编译模块 {
     /// # 安全性
     ///
     /// 调用前必须确认该函数确实按 `整数 × 4 → 整数` 的约定编译过
-    /// （本模块的 [`compile_function`] 保证了这一点）；函数名不存在时返回错误。
+    /// （本模块的 [`编译函数`] 保证了这一点）；函数名不存在时返回错误。
     pub unsafe fn call(&self, 名称: &str, 实参: &[i64]) -> Result<i64, String> {
         if 实参.len() > 4 {
             return Err("原生调用最多 4 个实参".to_string());
@@ -725,7 +725,7 @@ mod tests {
 
     fn 原生(src: &str, 名称: &str, 实参: &[i64]) -> i64 {
         let module = crate::解析器::解析_源码(src, "测试").expect("解析失败");
-        let (m, skipped) = compile_module(&module);
+        let (m, skipped) = 编译模块(&module);
         assert!(skipped.is_empty(), "有函数没能原生编译：{:?}", skipped);
         let jit = 即时编译模块::load(&m).expect("装载失败");
         unsafe { jit.call(名称, 实参).expect("调用失败") }
@@ -854,7 +854,7 @@ mod tests {
     返回 数 * 3
 ";
         let module = crate::解析器::解析_源码(src, "测试").expect("解析失败");
-        let (m, skipped) = compile_module(&module);
+        let (m, skipped) = 编译模块(&module);
         assert_eq!(m.函数.len(), 1, "应当只编出一个函数");
         assert_eq!(m.函数[0].名称, "整数函数");
         assert_eq!(skipped.len(), 1);
