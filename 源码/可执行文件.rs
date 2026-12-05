@@ -23,53 +23,53 @@ pub const CODE_FLAGS: u32 = IMAGE_SCN_CNT_CODE | IMAGE_SCN_MEM_EXECUTE | IMAGE_S
 #[derive(Debug, Clone)]
 pub struct 节区 {
     pub 名称: String,
-    pub virtual_size: u32,
-    pub virtual_address: u32,
-    pub raw_size: u32,
-    pub raw_ptr: u32,
-    pub characteristics: u32,
+    pub 虚拟大小: u32,
+    pub 虚拟地址: u32,
+    pub 原始大小: u32,
+    pub 原始偏移: u32,
+    pub 特性: u32,
 }
 
 /// 解析出来的 PE 头部信息（只保留我们真要用的字段）。
 #[derive(Debug, Clone)]
 pub struct 可执行文件布局 {
-    pub image_base: u64,
-    pub section_alignment: u32,
-    pub file_alignment: u32,
-    pub size_of_image: u32,
-    pub size_of_headers: u32,
+    pub 映像基址: u64,
+    pub 节对齐: u32,
+    pub 文件对齐: u32,
+    pub 映像大小: u32,
+    pub 头大小: u32,
     pub entry: u32,
-    pub num_sections: u16,
+    pub 节数: u16,
     pub sections: Vec<节区>,
     /// 节表在文件里的起始偏移（不含节表结束位置）。
-    pub section_table: usize,
+    pub 节区表: usize,
     /// `SizeOfOptionalHeader`。
-    pub size_of_optional_header: u16,
+    pub 可选头大小: u16,
 }
 
-fn rd16(b: &[u8], at: usize) -> Result<u16, String> {
+fn 读16(b: &[u8], at: usize) -> Result<u16, String> {
     b.get(at..at + 2)
         .map(|s| u16::from_le_bytes([s[0], s[1]]))
         .ok_or_else(|| format!("PE 头部越界（读 u16 @ {}）", at))
 }
 
-fn rd32(b: &[u8], at: usize) -> Result<u32, String> {
+fn 读32(b: &[u8], at: usize) -> Result<u32, String> {
     b.get(at..at + 4)
         .map(|s| u32::from_le_bytes([s[0], s[1], s[2], s[3]]))
         .ok_or_else(|| format!("PE 头部越界（读 u32 @ {}）", at))
 }
 
-fn rd64(b: &[u8], at: usize) -> Result<u64, String> {
+fn 读64(b: &[u8], at: usize) -> Result<u64, String> {
     b.get(at..at + 8)
         .map(|s| u64::from_le_bytes([s[0], s[1], s[2], s[3], s[4], s[5], s[6], s[7]]))
         .ok_or_else(|| format!("PE 头部越界（读 u64 @ {}）", at))
 }
 
-fn wr32(b: &mut [u8], at: usize, v: u32) {
+fn 写32(b: &mut [u8], at: usize, v: u32) {
     b[at..at + 4].copy_from_slice(&v.to_le_bytes());
 }
 
-fn align_up(v: u32, a: u32) -> u32 {
+fn 向上对齐(v: u32, a: u32) -> u32 {
     if a == 0 {
         return v;
     }
@@ -81,59 +81,59 @@ pub fn parse(bytes: &[u8]) -> Result<可执行文件布局, String> {
     if bytes.len() < 0x40 || &bytes[0..2] != b"MZ" {
         return Err("不是 MZ 开头，不是可执行文件".to_string());
     }
-    let pe = rd32(bytes, 0x3C)? as usize;
+    let pe = 读32(bytes, 0x3C)? as usize;
     if bytes.get(pe..pe + 4) != Some(b"PE\0\0") {
         return Err("找不到 PE 签名".to_string());
     }
     let coff = pe + 4;
-    let num_sections = rd16(bytes, coff + 2)?;
-    let size_of_optional_header = rd16(bytes, coff + 16)?;
+    let 节数 = 读16(bytes, coff + 2)?;
+    let 可选头大小 = 读16(bytes, coff + 16)?;
     let opt = coff + 20;
-    let magic = rd16(bytes, opt)?;
+    let magic = 读16(bytes, opt)?;
     if magic != 0x20b {
         return Err(format!("只支持 PE32+（64 位），这个文件的 magic 是 0x{:x}", magic));
     }
-    let entry = rd32(bytes, opt + 16)?;
-    let image_base = rd64(bytes, opt + 24)?;
-    let section_alignment = rd32(bytes, opt + 32)?;
-    let file_alignment = rd32(bytes, opt + 36)?;
-    let size_of_image = rd32(bytes, opt + 56)?;
-    let size_of_headers = rd32(bytes, opt + 60)?;
+    let entry = 读32(bytes, opt + 16)?;
+    let 映像基址 = 读64(bytes, opt + 24)?;
+    let 节对齐 = 读32(bytes, opt + 32)?;
+    let 文件对齐 = 读32(bytes, opt + 36)?;
+    let 映像大小 = 读32(bytes, opt + 56)?;
+    let 头大小 = 读32(bytes, opt + 60)?;
 
-    let section_table = opt + size_of_optional_header as usize;
-    let mut sections = Vec::with_capacity(num_sections as usize);
-    for i in 0..num_sections as usize {
-        let at = section_table + i * 40;
+    let 节区表 = opt + 可选头大小 as usize;
+    let mut sections = Vec::with_capacity(节数 as usize);
+    for i in 0..节数 as usize {
+        let at = 节区表 + i * 40;
         let raw_name = bytes.get(at..at + 8).ok_or_else(|| "节表越界".to_string())?;
         let end = raw_name.iter().position(|&c| c == 0).unwrap_or(8);
         let name = String::from_utf8_lossy(&raw_name[..end]).to_string();
         sections.push(节区 {
             名称: name,
-            virtual_size: rd32(bytes, at + 8)?,
-            virtual_address: rd32(bytes, at + 12)?,
-            raw_size: rd32(bytes, at + 16)?,
-            raw_ptr: rd32(bytes, at + 20)?,
-            characteristics: rd32(bytes, at + 36)?,
+            虚拟大小: 读32(bytes, at + 8)?,
+            虚拟地址: 读32(bytes, at + 12)?,
+            原始大小: 读32(bytes, at + 16)?,
+            原始偏移: 读32(bytes, at + 20)?,
+            特性: 读32(bytes, at + 36)?,
         });
     }
     Ok(可执行文件布局 {
-        image_base,
-        section_alignment,
-        file_alignment,
-        size_of_image,
-        size_of_headers,
+        映像基址,
+        节对齐,
+        文件对齐,
+        映像大小,
+        头大小,
         entry,
-        num_sections,
+        节数,
         sections,
-        section_table,
-        size_of_optional_header,
+        节区表,
+        可选头大小,
     })
 }
 
 /// 取一个节区在文件里的原始字节。
 pub fn section_bytes<'a>(bytes: &'a [u8], s: &节区) -> &'a [u8] {
-    let start = s.raw_ptr as usize;
-    let len = s.raw_size as usize;
+    let start = s.原始偏移 as usize;
+    let len = s.原始大小 as usize;
     if start >= bytes.len() {
         return &[];
     }
@@ -159,13 +159,13 @@ pub fn append_section(
     pe: &mut 可执行文件布局,
     name: &str,
     data: &[u8],
-    characteristics: u32,
+    特性: u32,
 ) -> Result<(Vec<u8>, u32), String> {
     if name.len() > 8 {
         return Err(format!("节名 `{}` 超过 8 字节", name));
     }
-    let table_end = pe.section_table + (pe.num_sections as usize) * 40;
-    let header_limit = pe.size_of_headers as usize;
+    let table_end = pe.节区表 + (pe.节数 as usize) * 40;
+    let header_limit = pe.头大小 as usize;
     if table_end + 40 > header_limit {
         return Err(format!(
             "头部空间不够放新节表项（需要 {} 字节，SizeOfHeaders = {}）",
@@ -178,64 +178,64 @@ pub fn append_section(
     let last_end = pe
         .sections
         .iter()
-        .map(|s| s.virtual_address + align_up(s.virtual_size.max(s.raw_size), pe.section_alignment))
+        .map(|s| s.虚拟地址 + 向上对齐(s.虚拟大小.max(s.原始大小), pe.节对齐))
         .max()
         .unwrap_or(0);
-    let new_rva = align_up(last_end.max(pe.size_of_image), pe.section_alignment);
-    let new_vsize = align_up(data.len() as u32, pe.section_alignment);
-    let new_raw_size = align_up(data.len() as u32, pe.file_alignment);
+    let new_rva = 向上对齐(last_end.max(pe.映像大小), pe.节对齐);
+    let new_vsize = 向上对齐(data.len() as u32, pe.节对齐);
+    let new_raw_size = 向上对齐(data.len() as u32, pe.文件对齐);
 
     // 节区数据按 FileAlignment 追加到文件末尾。
-    let raw_ptr = align_up(bytes.len() as u32, pe.file_alignment);
-    let mut out = vec![0u8; raw_ptr as usize];
+    let 原始偏移 = 向上对齐(bytes.len() as u32, pe.文件对齐);
+    let mut out = vec![0u8; 原始偏移 as usize];
     out[..bytes.len()].copy_from_slice(bytes);
     out.extend_from_slice(data);
-    out.resize(raw_ptr as usize + new_raw_size as usize, 0);
+    out.resize(原始偏移 as usize + new_raw_size as usize, 0);
 
     // 写节表项。
     let at = table_end;
     let mut nm = [0u8; 8];
     nm[..name.len()].copy_from_slice(name.as_bytes());
     out[at..at + 8].copy_from_slice(&nm);
-    wr32(&mut out, at + 8, data.len() as u32);
-    wr32(&mut out, at + 12, new_rva);
-    wr32(&mut out, at + 16, new_raw_size);
-    wr32(&mut out, at + 20, raw_ptr);
-    wr32(&mut out, at + 24, 0); // 无重定位
-    wr32(&mut out, at + 28, 0);
-    wr32(&mut out, at + 32, 0);
-    wr32(&mut out, at + 36, characteristics);
+    写32(&mut out, at + 8, data.len() as u32);
+    写32(&mut out, at + 12, new_rva);
+    写32(&mut out, at + 16, new_raw_size);
+    写32(&mut out, at + 20, 原始偏移);
+    写32(&mut out, at + 24, 0); // 无重定位
+    写32(&mut out, at + 28, 0);
+    写32(&mut out, at + 32, 0);
+    写32(&mut out, at + 36, 特性);
 
     // 节数 +1。
-    let coff = rd32(bytes, 0x3C)? as usize + 4;
-    let n = pe.num_sections + 1;
+    let coff = 读32(bytes, 0x3C)? as usize + 4;
+    let n = pe.节数 + 1;
     out[coff + 2..coff + 4].copy_from_slice(&n.to_le_bytes());
 
     // 更新 SizeOfImage。
     let opt = coff + 20;
-    wr32(&mut out, opt + 56, new_rva + new_vsize);
+    写32(&mut out, opt + 56, new_rva + new_vsize);
 
-    pe.num_sections = n;
-    pe.size_of_image = new_rva + new_vsize;
+    pe.节数 = n;
+    pe.映像大小 = new_rva + new_vsize;
     pe.sections.push(节区 {
         名称: name.to_string(),
-        virtual_size: data.len() as u32,
-        virtual_address: new_rva,
-        raw_size: new_raw_size,
-        raw_ptr,
-        characteristics,
+        虚拟大小: data.len() as u32,
+        虚拟地址: new_rva,
+        原始大小: new_raw_size,
+        原始偏移,
+        特性,
     });
     Ok((out, new_rva))
 }
 
 /// 改入口点（RVA）。
 pub fn set_entry(bytes: &mut [u8], rva: u32) -> Result<(), String> {
-    let pe = rd32(bytes, 0x3C)? as usize;
+    let pe = 读32(bytes, 0x3C)? as usize;
     let opt = pe + 4 + 20;
     if opt + 20 > bytes.len() {
         return Err("可选头越界".to_string());
     }
-    wr32(bytes, opt + 16, rva);
+    写32(bytes, opt + 16, rva);
     Ok(())
 }
 
@@ -245,10 +245,10 @@ pub fn set_entry(bytes: &mut [u8], rva: u32) -> Result<(), String> {
 /// 又不带重定位信息；如果加载器按 ASLR 把映像搬到别处，这些地址全都会错。
 /// 清掉这两个位就等于告诉加载器「老老实实按 ImageBase 放」。
 pub fn force_fixed_base(bytes: &mut [u8]) -> Result<(), String> {
-    let pe = rd32(bytes, 0x3C)? as usize;
+    let pe = 读32(bytes, 0x3C)? as usize;
     let opt = pe + 4 + 20;
     let dll_flags_at = opt + 70;
-    let v = rd16(bytes, dll_flags_at)?;
+    let v = 读16(bytes, dll_flags_at)?;
     let cleared = v & !(0x0040u16 | 0x0020u16);
     bytes[dll_flags_at..dll_flags_at + 2].copy_from_slice(&cleared.to_le_bytes());
     Ok(())
@@ -256,10 +256,10 @@ pub fn force_fixed_base(bytes: &mut [u8]) -> Result<(), String> {
 
 /// 把 VA 换成 RVA（我们保持 ImageBase 不变，所以就是减一下）。
 pub fn va_to_rva(pe: &可执行文件布局, va: u64) -> Option<u32> {
-    if va < pe.image_base {
+    if va < pe.映像基址 {
         return None;
     }
-    let rva = va - pe.image_base;
+    let rva = va - pe.映像基址;
     if rva > u32::MAX as u64 {
         return None;
     }
@@ -275,10 +275,10 @@ mod tests {
         let exe = std::env::current_exe().expect("取不到自身路径");
         let bytes = std::fs::read(exe).expect("读不到自身");
         let pe = parse(&bytes).expect("解析失败");
-        assert!(pe.image_base >= 0x1000_0000, "ImageBase 看着不对：{:#x}", pe.image_base);
-        assert!(pe.num_sections >= 3, "节区数太少：{}", pe.num_sections);
+        assert!(pe.映像基址 >= 0x1000_0000, "ImageBase 看着不对：{:#x}", pe.映像基址);
+        assert!(pe.节数 >= 3, "节区数太少：{}", pe.节数);
         assert!(pe.sections.iter().any(|s| s.名称 == ".text"), "没有 .text 节");
-        assert_eq!(pe.section_alignment & (pe.section_alignment - 1), 0, "节对齐不是 2 的幂");
+        assert_eq!(pe.节对齐 & (pe.节对齐 - 1), 0, "节对齐不是 2 的幂");
     }
 
     #[test]
@@ -293,7 +293,7 @@ mod tests {
             None => {}
             Some((s, data)) => {
                 assert_eq!(data.len() % 40, 0, ".zhsym 长度不是 40 的倍数");
-                assert!(s.characteristics & IMAGE_SCN_MEM_READ != 0);
+                assert!(s.特性 & IMAGE_SCN_MEM_READ != 0);
                 let raw = &data[0..32];
                 let end = raw.iter().position(|&c| c == 0).unwrap_or(32);
                 let name = String::from_utf8_lossy(&raw[..end]).to_string();
@@ -307,15 +307,15 @@ mod tests {
         let exe = std::env::current_exe().expect("取不到自身路径");
         let bytes = std::fs::read(exe).expect("读不到自身");
         let mut pel = parse(&bytes).expect("解析失败");
-        let before = pel.num_sections;
+        let before = pel.节数;
         let data = vec![0x90u8; 37];
         let (out, rva) = append_section(&bytes, &mut pel, ".zhcode", &data, CODE_FLAGS).expect("追加失败");
-        assert_eq!(pel.num_sections, before + 1);
+        assert_eq!(pel.节数, before + 1);
         assert!(rva >= 0x1000, "RVA 看着不对：{:#x}", rva);
         let pel2 = parse(&out).expect("追加后解析失败");
         let (s, got) = find_section(&out, &pel2, ".zhcode").expect("找不到新节区");
-        assert_eq!(s.virtual_address, rva);
+        assert_eq!(s.虚拟地址, rva);
         assert_eq!(&got[..37], &data[..]);
-        assert!(pel2.size_of_image >= rva + 37);
+        assert!(pel2.映像大小 >= rva + 37);
     }
 }

@@ -335,7 +335,7 @@ fn 输出符号表() -> Result<(), i32> {
         1
     })?;
     println!("宿主：{}", exe.display());
-    println!("ImageBase = {:#x}", pel.image_base);
+    println!("ImageBase = {:#x}", pel.映像基址);
     let mut names: Vec<_> = syms.keys().cloned().collect();
     names.sort();
     for n in names {
@@ -462,8 +462,8 @@ fn 打包原生(src_path: &str, out_path: &str) -> Result<(), i32> {
         }
     };
     let sec = pel.sections.last().cloned().expect("刚加的节区不见了");
-    let data_off = sec.raw_ptr as usize;
-    let base = pel.image_base + rva as u64;
+    let data_off = sec.原始偏移 as usize;
+    let base = pel.映像基址 + rva as u64;
 
     // 桩里两次 `call 宿主函数` 的绝对地址。
     for (pos, want) in [(imm_print, "源语言_打印整数"), (imm_exit, "源语言_退出")] {
@@ -494,7 +494,7 @@ fn 打包原生(src_path: &str, out_path: &str) -> Result<(), i32> {
             return Err(1);
         }
     };
-    let slot_off = slot.raw_ptr as usize;
+    let slot_off = slot.原始偏移 as usize;
     if slot_off + 8 > out.len() {
         eprintln!("跳板槽超出文件范围");
         return Err(1);
@@ -510,7 +510,7 @@ fn 打包原生(src_path: &str, out_path: &str) -> Result<(), i32> {
     }
 
     println!("已生成原生程序：{}", out_path);
-    println!("  宿主 ImageBase = {:#x}", pel.image_base);
+    println!("  宿主 ImageBase = {:#x}", pel.映像基址);
     println!("  新节区 .yycod  RVA = {:#x}  大小 = {} 字节", rva, code.len());
     println!("  跳板槽 .yyslot = {:#x}（CRT 初始化后从 main 转过去）", base);
     println!(
