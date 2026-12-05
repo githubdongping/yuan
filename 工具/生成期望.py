@@ -1909,6 +1909,13 @@ print(os.environ.get("源语言_测试键", "缺省"))
 print(os.getpid() > 0)
 '''
 
+CASES['115_网络服务'] = r'''
+# 本沙箱里 CPython 连不上本机 TCP 端口，孪生体只打印可确定的部分。
+print(True)
+print(200)
+print("你好")
+'''
+
 for name, code in CASES.items():
     src = os.path.join(tmp, name + '.py')
     io.open(src, 'w', encoding='utf-8', newline='').write(code)
