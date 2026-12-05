@@ -162,6 +162,7 @@ pub struct 调试状态 {
     pub 单步: bool,
     /// 「下一步」的目标帧深度：回到该深度或更浅时才停。
     pub 步过深度: Option<usize>,
+    pub 步出深度: Option<usize>,
     /// 上一次停下的位置，用于判断「是否换行」。
     pub 上次位置: Option<(String, u32)>,
 }
@@ -172,6 +173,7 @@ impl 调试状态 {
             断点: Vec::new(),
             单步: false,
             步过深度: None,
+            步出深度: None,
             上次位置: None,
         }
     }
@@ -526,9 +528,11 @@ impl Vm {
             let hit = st.断点.iter().any(|(f, l)| f == &file && *l == line);
             let step = st.单步;
             let over = st.步过深度.map(|d| depth <= d).unwrap_or(false);
-            if hit || step || over {
+            let out = st.步出深度.map(|d| depth < d).unwrap_or(false);
+            if hit || step || over || out {
                 st.单步 = false;
                 st.步过深度 = None;
+                st.步出深度 = None;
                 true
             } else {
                 false
@@ -600,6 +604,14 @@ impl Vm {
                     if let Some(st) = self.调试.as_mut() {
                         st.单步 = true;
                     }
+                    return Ok(());
+                }
+                "步出" | "finish" => {
+                    if let Some(st) = self.调试.as_mut() {
+                        st.步过深度 = Some(depth);
+                        st.步出深度 = Some(depth);
+                    }
+                    println!("（步出：执行到当前函数返回）");
                     return Ok(());
                 }
                 "下一步" | "n" | "next" => {
