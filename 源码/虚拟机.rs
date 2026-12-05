@@ -1332,7 +1332,7 @@ impl 虚拟机 {
                     };
                     val = 值::文本(Rc::from(文本错误.as_str()));
                 }
-                let rendered = crate::内建类型::apply_format_spec(self, &val, &spec_text)?;
+                let rendered = crate::内建类型::应用格式说明(self, &val, &spec_text)?;
                 帧!().stack.push(值::文本(Rc::from(rendered.as_str())));
             }
             操作::构建文本(n) => {
@@ -4500,7 +4500,7 @@ impl 虚拟机 {
         use 二元运算::*;
         let overflow = || self.构造运行时错误("OverflowError", "十进制运算结果超出范围");
         let zero = |me: &mut Self| me.构造运行时错误("ZeroDivisionError", "十进制除以零");
-        let make = |v: i128, s: u32| 值::十进制(v, s);
+        let 创建 = |v: i128, s: u32| 值::十进制(v, s);
         match op {
             加 | 减 => {
                 let (x1, y1, s) = match 十进制对齐(x.0, x.1, y.0, y.1) {
@@ -4513,12 +4513,12 @@ impl 虚拟机 {
                     x1.checked_sub(y1)
                 };
                 match v {
-                    Some(v) => Ok(make(v, s)),
+                    Some(v) => Ok(创建(v, s)),
                     None => Err(overflow()),
                 }
             }
             乘 => match x.0.checked_mul(y.0) {
-                Some(v) => Ok(make(v, x.1 + y.1)),
+                Some(v) => Ok(创建(v, x.1 + y.1)),
                 None => Err(overflow()),
             },
             除 => {
@@ -4555,9 +4555,9 @@ impl 虚拟机 {
                         };
                         k -= 1;
                     }
-                    Ok(make(coeff, 0))
+                    Ok(创建(coeff, 0))
                 } else {
-                    Ok(make(q, scale as u32))
+                    Ok(创建(q, scale as u32))
                 }
             }
             整除 | 取模 => {
@@ -4590,11 +4590,11 @@ impl 虚拟机 {
                         };
                         k -= 1;
                     }
-                    return Ok(make(coeff, s));
+                    return Ok(创建(coeff, s));
                 }
                 // 取模：x - floor(x/y) * y
                 let rem = x1 - q * y1;
-                Ok(make(rem, s))
+                Ok(创建(rem, s))
             }
             幂 => {
                 if y.1 != 0 {
@@ -4627,7 +4627,7 @@ impl 虚拟机 {
                 if scale > u32::MAX as i64 {
                     return Err(overflow());
                 }
-                Ok(make(acc, scale as u32))
+                Ok(创建(acc, scale as u32))
             }
             _ => Err(self.构造运行时错误("TypeError", "十进制不支持的运算")),
         }
@@ -4759,11 +4759,11 @@ impl 虚拟机 {
         y: (f64, f64),
     ) -> Result<值, 运行时错误> {
         use 二元运算::*;
-        let make = |re: f64, im: f64| 值::复数(re, im);
+        let 创建 = |re: f64, im: f64| 值::复数(re, im);
         match op {
-            加 => Ok(make(x.0 + y.0, x.1 + y.1)),
-            减 => Ok(make(x.0 - y.0, x.1 - y.1)),
-            乘 => Ok(make(
+            加 => Ok(创建(x.0 + y.0, x.1 + y.1)),
+            减 => Ok(创建(x.0 - y.0, x.1 - y.1)),
+            乘 => Ok(创建(
                 x.0 * y.0 - x.1 * y.1,
                 x.0 * y.1 + x.1 * y.0,
             )),
@@ -4772,7 +4772,7 @@ impl 虚拟机 {
                 if d == 0.0 {
                     return Err(self.构造运行时错误("ZeroDivisionError", "复数除以零"));
                 }
-                Ok(make(
+                Ok(创建(
                     (x.0 * y.0 + x.1 * y.1) / d,
                     (x.1 * y.0 - x.0 * y.1) / d,
                 ))
@@ -4806,19 +4806,19 @@ impl 虚拟机 {
                         }
                         acc = (acc.0 / d, -acc.1 / d);
                     }
-                    return Ok(make(acc.0, acc.1));
+                    return Ok(创建(acc.0, acc.1));
                 }
                 let r = (x.0 * x.0 + x.1 * x.1).sqrt();
                 if r == 0.0 {
                     if y.0 > 0.0 {
-                        return Ok(make(0.0, 0.0));
+                        return Ok(创建(0.0, 0.0));
                     }
                     return Err(self.构造运行时错误("ZeroDivisionError", "零的负数次乘方"));
                 }
                 let th = x.1.atan2(x.0);
                 let a = (y.0 * r.ln() - y.1 * th).exp();
                 let b = y.0 * th + y.1 * r.ln();
-                Ok(make(a * b.cos(), a * b.sin()))
+                Ok(创建(a * b.cos(), a * b.sin()))
             }
             _ => Err(self.构造运行时错误("TypeError", "复数不支持的运算")),
         }

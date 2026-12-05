@@ -1245,3 +1245,9 @@ P4「内建类型清点」收尾完成：`字节数组`、`冻结集合`、`字�
 - 内建辅助：`内建函数`/`内建类型` 的 `typo→类型错误、arg→取实参、text→文本值、install→安装`；`回收器.collect→回收`；`事件循环`/`异常` 的 `Default::default` 保留英文（trait 方法）。
 - 脚本化批量替换后按编译错误逐个还原 Rust trait 方法名（`Default::default`、`Peekable::peek`、`DefaultHasher::finish`）。
 
+
+## 第 184 轮：内建类型方法的实现函数中文化（220 个）
+- 前缀规则：`str_→文本_、bytes_→字节串_、ba_→字节数组_、list_→列表_、dict_→字典_、set_→集合_、fs_→冻结集合_、int_→整数_、float_→浮点数_、fraction_→分数_、decimal_→十进制_、complex_→复数_、gen_→生成器_、tuple_→元组_、memoryview_→内存视图_、a_→取…`。
+- 示例：`str_upper→文本_转大写、str_istitle→文本_是标题化、dict_setdefault→字典_设置默认、set_symmetric_difference_update→集合_对称差集更新、int_bit_length→整数_位长、mv_nest→内存视图_嵌套、apply_format_spec→应用格式说明`。
+- 修正注册表：`是否为标题` 曾误指向 `文本_标题化`，改为 `文本_是标题化`（用例 111 回归）。
+

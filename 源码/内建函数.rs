@@ -1012,7 +1012,7 @@ fn bi_format(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错�
             )))
         }
     };
-    let 输出 = crate::内建类型::apply_format_spec(vm, &v, &spec)?;
+    let 输出 = crate::内建类型::应用格式说明(vm, &v, &spec)?;
     Ok(值::文本(Rc::from(输出)))
 }
 

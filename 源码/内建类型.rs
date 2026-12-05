@@ -78,7 +78,7 @@ fn 取实参<'a>(实参: &'a [值], i: usize, en: &str) -> Result<&'a 值, 运�
         .ok_or_else(|| 类型错误(en, format!("缺少第 {} 个参数", i + 1)))
 }
 
-fn a_str(实参: &[值], i: usize, en: &str) -> Result<String, 运行时错误> {
+fn 取文本(实参: &[值], i: usize, en: &str) -> Result<String, 运行时错误> {
     match 取实参(实参, i, en)? {
         值::文本(s) => Ok(s.to_string()),
         其他 => Err(类型错误(
@@ -88,7 +88,7 @@ fn a_str(实参: &[值], i: usize, en: &str) -> Result<String, 运行时错误> 
     }
 }
 
-fn a_int(实参: &[值], i: usize, en: &str) -> Result<i64, 运行时错误> {
+fn 取整数(实参: &[值], i: usize, en: &str) -> Result<i64, 运行时错误> {
     match 取实参(实参, i, en)? {
         值::整数(n) => Ok(*n),
         值::布尔(b) => Ok(if *b { 1 } else { 0 }),
@@ -100,7 +100,7 @@ fn a_int(实参: &[值], i: usize, en: &str) -> Result<i64, 运行时错误> {
     }
 }
 
-fn a_list(实参: &[值], i: usize, en: &str) -> Result<Rc<std::cell::RefCell<Vec<值>>>, 运行时错误> {
+fn 取列表(实参: &[值], i: usize, en: &str) -> Result<Rc<std::cell::RefCell<Vec<值>>>, 运行时错误> {
     match 取实参(实参, i, en)? {
         值::列表(l) => Ok(l.clone()),
         其他 => Err(类型错误(
@@ -115,7 +115,7 @@ fn 文本值(s: impl Into<String>) -> 值 {
 }
 
 /// 浮点数转文本（与 CPython 的 `repr(float)` 对齐：整数值补 `.0`）。
-pub fn fmt_float(f: f64) -> String {
+pub fn 格式化浮点(f: f64) -> String {
     if f.is_nan() {
         return "非数值".to_string();
     }
@@ -130,7 +130,7 @@ pub fn fmt_float(f: f64) -> String {
     }
 }
 
-fn make(
+fn 创建(
     名称: &str,
     base: Option<Rc<类型对象>>,
     字典: HashMap<String, 值>,
@@ -160,309 +160,309 @@ impl 内建类型表 {
     /// 构造全部内建类型。
     pub fn 新建() -> Result<Rc<内建类型表>, 运行时错误> {
         // 先造根类型，其它类型都以它为基类。
-        let object_type = make("对象", None, HashMap::new(), 类型种类::对象)?;
+        let object_type = 创建("对象", None, HashMap::new(), 类型种类::对象)?;
 
         // —— 文本 ——
         let mut d: HashMap<String, 值> = HashMap::new();
         方法表!(d, [
-            ("大写", "upper", str_upper),
-            ("小写", "lower", str_lower),
-            ("首字母大写", "capitalize", str_capitalize),
-            ("标题化", "title", str_title),
-            ("去除空白", "strip", str_strip),
-            ("去左空白", "lstrip", str_lstrip),
-            ("去右空白", "rstrip", str_rstrip),
-            ("分割", "split", str_split),
-            ("按行分割", "splitlines", str_splitlines),
-            ("拼接", "join", str_join),
-            ("开始于", "startswith", str_startswith),
-            ("结束于", "endswith", str_endswith),
-            ("查找", "find", str_find),
-            ("右查找", "rfind", str_rfind),
-            ("右分割", "rsplit", str_rsplit),
-            ("右索引", "rindex", str_rindex),
-            ("索引", "index", str_index),
-            ("计数", "count", str_count),
-            ("替换", "replace", str_replace),
-            ("编码", "encode", str_encode),
-            ("格式化", "format", str_format),
-            ("交换大小写", "swapcase", str_swapcase),
-            ("大小写折叠", "casefold", str_lower),
-            ("居中对齐", "center", str_center),
-            ("左对齐", "ljust", str_ljust),
-            ("右对齐", "rjust", str_rjust),
-            ("补零", "zfill", str_zfill),
-            ("展开制表符", "expandtabs", str_expandtabs),
-            ("分区", "partition", str_partition),
-            ("右分区", "rpartition", str_rpartition),
-            ("移除前缀", "removeprefix", str_removeprefix),
-            ("移除后缀", "removesuffix", str_removesuffix),
-            ("是否为数值", "isnumeric", str_isdigit),
-            ("是否为数字", "isdigit", str_isdigit),
-            ("是否为十进制", "isdecimal", str_isdigit),
-            ("是否为字母", "isalpha", str_isalpha),
-            ("是否为字母数字", "isalnum", str_isalnum),
-            ("是否为小写", "islower", str_islower),
-            ("是否为大写", "isupper", str_isupper),
-            ("是否为空白字符", "isspace", str_isspace),
-            ("是否可打印", "isprintable", str_isprintable),
-            ("是否标识符", "isidentifier", str_isidentifier),
-            ("是否为标题", "istitle", str_istitle),
-            ("映射格式化", "format_map", str_format_map),
-            ("转换表", "maketrans", str_maketrans),
-            ("是否为ASCII", "isascii", str_isascii),
-            ("翻译", "translate", str_translate),
-            ("转为整数", "to_int", str_to_int),
-            ("转为浮点数", "to_float", str_to_float),
+            ("大写", "upper", 文本_转大写),
+            ("小写", "lower", 文本_转小写),
+            ("首字母大写", "capitalize", 文本_首字母大写),
+            ("标题化", "title", 文本_标题化),
+            ("去除空白", "strip", 文本_去空白),
+            ("去左空白", "lstrip", 文本_去左空白),
+            ("去右空白", "rstrip", 文本_去右空白),
+            ("分割", "split", 文本_分割),
+            ("按行分割", "splitlines", 文本_分割行),
+            ("拼接", "join", 文本_连接),
+            ("开始于", "startswith", 文本_开始于),
+            ("结束于", "endswith", 文本_结束于),
+            ("查找", "find", 文本_查找),
+            ("右查找", "rfind", 文本_右查找),
+            ("右分割", "rsplit", 文本_右分割),
+            ("右索引", "rindex", 文本_右索引),
+            ("索引", "index", 文本_索引),
+            ("计数", "count", 文本_计数),
+            ("替换", "replace", 文本_替换),
+            ("编码", "encode", 文本_编码),
+            ("格式化", "format", 文本_格式化),
+            ("交换大小写", "swapcase", 文本_交换大小写),
+            ("大小写折叠", "casefold", 文本_转小写),
+            ("居中对齐", "center", 文本_居中),
+            ("左对齐", "ljust", 文本_左对齐),
+            ("右对齐", "rjust", 文本_右对齐),
+            ("补零", "zfill", 文本_补零),
+            ("展开制表符", "expandtabs", 文本_展开制表),
+            ("分区", "partition", 文本_分区),
+            ("右分区", "rpartition", 文本_右分区),
+            ("移除前缀", "removeprefix", 文本_移除前缀),
+            ("移除后缀", "removesuffix", 文本_移除后缀),
+            ("是否为数值", "isnumeric", 文本_只含数字),
+            ("是否为数字", "isdigit", 文本_只含数字),
+            ("是否为十进制", "isdecimal", 文本_只含数字),
+            ("是否为字母", "isalpha", 文本_只含字母),
+            ("是否为字母数字", "isalnum", 文本_只含字母数字),
+            ("是否为小写", "islower", 文本_小写),
+            ("是否为大写", "isupper", 文本_大写),
+            ("是否为空白字符", "isspace", 文本_只含空白),
+            ("是否可打印", "isprintable", 文本_可打印),
+            ("是否标识符", "isidentifier", 文本_是标识符),
+            ("是否为标题", "istitle", 文本_是标题化),
+            ("映射格式化", "format_map", 文本_映射格式化),
+            ("转换表", "maketrans", 文本_转换表),
+            ("是否为ASCII", "isascii", 文本_仅ascii),
+            ("翻译", "translate", 文本_翻译),
+            ("转为整数", "to_int", 文本_转整数),
+            ("转为浮点数", "to_float", 文本_转浮点),
         ]);
-        let str_type = make("文本", Some(object_type.clone()), d, 类型种类::文本)?;
+        let str_type = 创建("文本", Some(object_type.clone()), d, 类型种类::文本)?;
 
         // —— 列表 ——
         let mut d: HashMap<String, 值> = HashMap::new();
         方法表!(d, [
-            ("添加", "append", list_append),
-            ("扩展", "extend", list_extend),
-            ("插入", "insert", list_insert),
-            ("移除", "remove", list_remove),
-            ("弹出", "pop", list_pop),
-            ("清空", "clear", list_clear),
-            ("索引", "index", list_index),
-            ("计数", "count", list_count),
-            ("排序", "sort", list_sort),
-            ("反转", "reverse", list_reverse),
-            ("复制", "copy", list_copy),
+            ("添加", "append", 列表_添加),
+            ("扩展", "extend", 列表_扩展),
+            ("插入", "insert", 列表_插入),
+            ("移除", "remove", 列表_移除),
+            ("弹出", "pop", 列表_弹出),
+            ("清空", "clear", 列表_清空),
+            ("索引", "index", 列表_索引),
+            ("计数", "count", 列表_计数),
+            ("排序", "sort", 列表_排序),
+            ("反转", "reverse", 列表_反转),
+            ("复制", "copy", 列表_复制),
         ]);
-        let list_type = make("列表", Some(object_type.clone()), d, 类型种类::列表)?;
+        let list_type = 创建("列表", Some(object_type.clone()), d, 类型种类::列表)?;
 
         // —— 字典 ——
         let mut d: HashMap<String, 值> = HashMap::new();
         方法表!(d, [
-            ("获取", "get", dict_get),
-            ("更新", "update", dict_update),
-            ("弹出", "pop", dict_pop),
-            ("弹出项", "popitem", dict_popitem),
-            ("清空", "clear", dict_clear),
-            ("设置默认", "setdefault", dict_setdefault),
-            ("键视图", "keys", dict_keys),
-            ("值视图", "values", dict_values),
-            ("项视图", "项目", dict_items),
-            ("复制", "copy", dict_copy),
-            ("从键创建", "fromkeys", dict_fromkeys),
+            ("获取", "get", 字典_获取),
+            ("更新", "update", 字典_更新),
+            ("弹出", "pop", 字典_弹出),
+            ("弹出项", "popitem", 字典_弹出项),
+            ("清空", "clear", 字典_清空),
+            ("设置默认", "setdefault", 字典_设置默认),
+            ("键视图", "keys", 字典_键),
+            ("值视图", "values", 字典_值),
+            ("项视图", "项目", 字典_项目),
+            ("复制", "copy", 字典_复制),
+            ("从键创建", "fromkeys", 字典_从键),
         ]);
-        let dict_type = make("字典", Some(object_type.clone()), d, 类型种类::字典)?;
-        let dict_keys_type = make("字典键视图", Some(object_type.clone()), HashMap::new(), 类型种类::对象)?;
-        let dict_values_type = make("字典值视图", Some(object_type.clone()), HashMap::new(), 类型种类::对象)?;
-        let dict_items_type = make("字典项视图", Some(object_type.clone()), HashMap::new(), 类型种类::对象)?;
+        let dict_type = 创建("字典", Some(object_type.clone()), d, 类型种类::字典)?;
+        let dict_keys_type = 创建("字典键视图", Some(object_type.clone()), HashMap::new(), 类型种类::对象)?;
+        let dict_values_type = 创建("字典值视图", Some(object_type.clone()), HashMap::new(), 类型种类::对象)?;
+        let dict_items_type = 创建("字典项视图", Some(object_type.clone()), HashMap::new(), 类型种类::对象)?;
 
         // —— 集合 ——
         let mut d: HashMap<String, 值> = HashMap::new();
         方法表!(d, [
-            ("添加", "add", set_add),
-            ("移除", "remove", set_remove),
-            ("丢弃", "discard", set_discard),
-            ("弹出", "pop", set_pop),
-            ("清空", "clear", set_clear),
-            ("更新", "update", set_update),
-            ("交集更新", "intersection_update", set_intersection_update),
-            ("差集更新", "difference_update", set_difference_update),
-            ("对称差集更新", "symmetric_difference_update", set_symmetric_difference_update),
-            ("是子集", "issubset", set_issubset),
-            ("是超集", "issuperset", set_issuperset),
-            ("是否无交集", "isdisjoint", set_isdisjoint),
-            ("并集", "union", set_union),
-            ("交集", "intersection", set_intersection),
-            ("差集", "difference", set_difference),
-            ("对称差集", "symmetric_difference", set_symmetric_difference),
-            ("复制", "copy", set_copy),
+            ("添加", "add", 集合_添加),
+            ("移除", "remove", 集合_移除),
+            ("丢弃", "discard", 集合_丢弃),
+            ("弹出", "pop", 集合_弹出),
+            ("清空", "clear", 集合_清空),
+            ("更新", "update", 集合_更新),
+            ("交集更新", "intersection_update", 集合_交集更新),
+            ("差集更新", "difference_update", 集合_差集更新),
+            ("对称差集更新", "symmetric_difference_update", 集合_对称差集更新),
+            ("是子集", "issubset", 集合_是子集),
+            ("是超集", "issuperset", 集合_是超集),
+            ("是否无交集", "isdisjoint", 集合_无交集),
+            ("并集", "union", 集合_并集),
+            ("交集", "intersection", 集合_交集),
+            ("差集", "difference", 集合_差集),
+            ("对称差集", "symmetric_difference", 集合_对称差集),
+            ("复制", "copy", 集合_复制),
         ]);
-        let set_type = make("集合", Some(object_type.clone()), d, 类型种类::集合)?;
+        let set_type = 创建("集合", Some(object_type.clone()), d, 类型种类::集合)?;
 
         // —— 冻结集合 ——
         let mut d: HashMap<String, 值> = HashMap::new();
         方法表!(d, [
-            ("复制", "copy", fs_copy),
-            ("并集", "union", fs_union),
-            ("交集", "intersection", fs_intersection),
-            ("差集", "difference", fs_difference),
-            ("对称差集", "symmetric_difference", fs_symmetric_difference),
-            ("是子集", "issubset", fs_issubset),
-            ("是超集", "issuperset", fs_issuperset),
-            ("是否无交集", "isdisjoint", fs_isdisjoint),
+            ("复制", "copy", 冻结集合_复制),
+            ("并集", "union", 冻结集合_并集),
+            ("交集", "intersection", 冻结集合_交集),
+            ("差集", "difference", 冻结集合_差集),
+            ("对称差集", "symmetric_difference", 冻结集合_对称差集),
+            ("是子集", "issubset", 冻结集合_是子集),
+            ("是超集", "issuperset", 冻结集合_是超集),
+            ("是否无交集", "isdisjoint", 冻结集合_无交集),
         ]);
-        let frozen_set_type = make("冻结集合", Some(object_type.clone()), d, 类型种类::对象)?;
+        let frozen_set_type = 创建("冻结集合", Some(object_type.clone()), d, 类型种类::对象)?;
 
         // —— 元组 ——
         let mut d: HashMap<String, 值> = HashMap::new();
         方法表!(d, [
-            ("计数", "count", tuple_count),
-            ("索引", "index", tuple_index),
+            ("计数", "count", 元组_计数),
+            ("索引", "index", 元组_索引),
         ]);
-        let tuple_type = make("元组", Some(object_type.clone()), d, 类型种类::元组)?;
+        let tuple_type = 创建("元组", Some(object_type.clone()), d, 类型种类::元组)?;
 
         // —— 字节串 ——
         let mut d: HashMap<String, 值> = HashMap::new();
         方法表!(d, [
-            ("解码", "decode", bytes_decode),
-            ("十六进制", "hex", bytes_hex),
-            ("分割", "split", bytes_split),
-            ("右分割", "rsplit", bytes_rsplit),
-            ("分区", "partition", bytes_partition),
-            ("右分区", "rpartition", bytes_rpartition),
-            ("分割行", "splitlines", bytes_splitlines),
-            ("移除前缀", "removeprefix", bytes_removeprefix),
-            ("移除后缀", "removesuffix", bytes_removesuffix),
-            ("居中", "center", bytes_center),
-            ("左对齐", "ljust", bytes_ljust),
-            ("右对齐", "rjust", bytes_rjust),
-            ("补零", "zfill", bytes_zfill),
-            ("展开制表符", "expandtabs", bytes_expandtabs),
-            ("替换", "replace", bytes_replace),
-            ("去除空白", "strip", bytes_strip),
-            ("左去除", "lstrip", bytes_lstrip),
-            ("右去除", "rstrip", bytes_rstrip),
-            ("开始于", "startswith", bytes_startswith),
-            ("结束于", "endswith", bytes_endswith),
-            ("查找", "find", bytes_find),
-            ("右查找", "rfind", bytes_rfind),
-            ("计数", "count", bytes_count),
-            ("大写", "upper", bytes_upper),
-            ("小写", "lower", bytes_lower),
-            ("是否为数字", "isdigit", bytes_isdigit),
-            ("是否为字母", "isalpha", bytes_isalpha),
-            ("是否为空白字符", "isspace", bytes_isspace),
-            ("连接", "join", bytes_join),
+            ("解码", "decode", 字节串_解码),
+            ("十六进制", "hex", 字节串_十六进制),
+            ("分割", "split", 字节串_分割),
+            ("右分割", "rsplit", 字节串_右分割),
+            ("分区", "partition", 字节串_分区),
+            ("右分区", "rpartition", 字节串_右分区),
+            ("分割行", "splitlines", 字节串_分割行),
+            ("移除前缀", "removeprefix", 字节串_移除前缀),
+            ("移除后缀", "removesuffix", 字节串_移除后缀),
+            ("居中", "center", 字节串_居中),
+            ("左对齐", "ljust", 字节串_左对齐),
+            ("右对齐", "rjust", 字节串_右对齐),
+            ("补零", "zfill", 字节串_补零),
+            ("展开制表符", "expandtabs", 字节串_展开制表),
+            ("替换", "replace", 字节串_替换),
+            ("去除空白", "strip", 字节串_去空白),
+            ("左去除", "lstrip", 字节串_去左空白),
+            ("右去除", "rstrip", 字节串_去右空白),
+            ("开始于", "startswith", 字节串_开始于),
+            ("结束于", "endswith", 字节串_结束于),
+            ("查找", "find", 字节串_查找),
+            ("右查找", "rfind", 字节串_右查找),
+            ("计数", "count", 字节串_计数),
+            ("大写", "upper", 字节串_转大写),
+            ("小写", "lower", 字节串_转小写),
+            ("是否为数字", "isdigit", 字节串_只含数字),
+            ("是否为字母", "isalpha", 字节串_只含字母),
+            ("是否为空白字符", "isspace", 字节串_只含空白),
+            ("连接", "join", 字节串_连接),
         ]);
-        let bytes_type = make("字节串", Some(object_type.clone()), d, 类型种类::字节)?;
+        let bytes_type = 创建("字节串", Some(object_type.clone()), d, 类型种类::字节)?;
 
         // —— 字节数组 ——
         let mut d: HashMap<String, 值> = HashMap::new();
         方法表!(d, [
-            ("添加", "append", ba_append),
-            ("扩展", "extend", ba_extend),
-            ("插入", "insert", ba_insert),
-            ("弹出", "pop", ba_pop),
-            ("移除", "remove", ba_remove),
-            ("清空", "clear", ba_clear),
-            ("反转", "reverse", ba_reverse),
-            ("排序", "sort", ba_sort),
-            ("复制", "copy", ba_copy),
-            ("计数", "count", ba_count),
-            ("索引", "index", ba_index),
-            ("解码", "decode", ba_decode),
-            ("十六进制", "hex", ba_hex),
-            ("分割", "split", ba_split),
-            ("右分割", "rsplit", ba_rsplit),
-            ("分区", "partition", ba_partition),
-            ("右分区", "rpartition", ba_rpartition),
-            ("分割行", "splitlines", ba_splitlines),
-            ("去除空白", "strip", ba_strip),
-            ("替换", "replace", ba_replace),
-            ("查找", "find", ba_find),
-            ("右查找", "rfind", ba_rfind),
-            ("开始于", "startswith", ba_startswith),
-            ("结束于", "endswith", ba_endswith),
-            ("连接", "join", ba_join),
+            ("添加", "append", 字节数组_添加),
+            ("扩展", "extend", 字节数组_扩展),
+            ("插入", "insert", 字节数组_插入),
+            ("弹出", "pop", 字节数组_弹出),
+            ("移除", "remove", 字节数组_移除),
+            ("清空", "clear", 字节数组_清空),
+            ("反转", "reverse", 字节数组_反转),
+            ("排序", "sort", 字节数组_排序),
+            ("复制", "copy", 字节数组_复制),
+            ("计数", "count", 字节数组_计数),
+            ("索引", "index", 字节数组_索引),
+            ("解码", "decode", 字节数组_解码),
+            ("十六进制", "hex", 字节数组_十六进制),
+            ("分割", "split", 字节数组_分割),
+            ("右分割", "rsplit", 字节数组_右分割),
+            ("分区", "partition", 字节数组_分区),
+            ("右分区", "rpartition", 字节数组_右分区),
+            ("分割行", "splitlines", 字节数组_分割行),
+            ("去除空白", "strip", 字节数组_去空白),
+            ("替换", "replace", 字节数组_替换),
+            ("查找", "find", 字节数组_查找),
+            ("右查找", "rfind", 字节数组_右查找),
+            ("开始于", "startswith", 字节数组_开始于),
+            ("结束于", "endswith", 字节数组_结束于),
+            ("连接", "join", 字节数组_连接),
         ]);
-        let bytearray_type = make("字节数组", Some(object_type.clone()), d, 类型种类::对象)?;
+        let bytearray_type = 创建("字节数组", Some(object_type.clone()), d, 类型种类::对象)?;
 
         // —— 整数 ——
         let mut d: HashMap<String, 值> = HashMap::new();
         方法表!(d, [
-            ("是否为偶数", "is_even", int_is_even),
-            ("是否为奇数", "is_odd", int_is_odd),
-            ("转为文本", "to_string", int_to_string),
-            ("绝对值", "abs", int_abs),
-            ("位长", "bit_length", int_bit_length),
-            ("是否整数", "is_integer", int_is_integer),
-            ("位数", "bit_count", int_bit_count),
-            ("转字节", "to_bytes", int_to_bytes),
-            ("从字节", "from_bytes", int_from_bytes),
+            ("是否为偶数", "is_even", 整数_偶数),
+            ("是否为奇数", "is_odd", 整数_奇数),
+            ("转为文本", "to_string", 整数_转文本),
+            ("绝对值", "abs", 整数_绝对值),
+            ("位长", "bit_length", 整数_位长),
+            ("是否整数", "is_integer", 整数_是整数),
+            ("位数", "bit_count", 整数_位数),
+            ("转字节", "to_bytes", 整数_转字节),
+            ("从字节", "from_bytes", 整数_从字节),
         ]);
-        let int_type = make("整数", Some(object_type.clone()), d, 类型种类::整数)?;
+        let int_type = 创建("整数", Some(object_type.clone()), d, 类型种类::整数)?;
 
         // —— 浮点数 ——
         let mut d: HashMap<String, 值> = HashMap::new();
         方法表!(d, [
-            ("是否为有限", "is_finite", float_is_finite),
-            ("是否为整数", "is_integer", float_is_integer),
-            ("是否为非数值", "is_nan", float_is_nan),
-            ("转为文本", "to_string", float_to_string),
-            ("十六进制", "hex", float_hex),
-            ("整数比", "as_integer_ratio", float_integer_ratio),
+            ("是否为有限", "is_finite", 浮点数_有限),
+            ("是否为整数", "is_integer", 浮点数_是整数),
+            ("是否为非数值", "is_nan", 浮点数_是非数值),
+            ("转为文本", "to_string", 浮点数_转文本),
+            ("十六进制", "hex", 浮点数_十六进制),
+            ("整数比", "as_integer_ratio", 浮点数_整数比),
         ]);
-        let float_type = make("浮点数", Some(object_type.clone()), d, 类型种类::浮点)?;
+        let float_type = 创建("浮点数", Some(object_type.clone()), d, 类型种类::浮点)?;
 
         // —— 复数 ——
         let mut d: HashMap<String, 值> = HashMap::new();
         方法表!(d, [
-            ("共轭", "conjugate", complex_conjugate),
+            ("共轭", "conjugate", 复数_共轭),
         ]);
-        let complex_type = make("复数", Some(object_type.clone()), d, 类型种类::对象)?;
+        let complex_type = 创建("复数", Some(object_type.clone()), d, 类型种类::对象)?;
 
         // —— 分数 ——
         let mut d: HashMap<String, 值> = HashMap::new();
         方法表!(d, [
-            ("向下取整", "floor", fraction_floor),
-            ("向上取整", "ceil", fraction_ceil),
+            ("向下取整", "floor", 分数_向下取整),
+            ("向上取整", "ceil", 分数_向上取整),
         ]);
-        let fraction_type = make("分数", Some(object_type.clone()), d, 类型种类::对象)?;
+        let fraction_type = 创建("分数", Some(object_type.clone()), d, 类型种类::对象)?;
 
         // —— 十进制 ——
         let mut d: HashMap<String, 值> = HashMap::new();
         方法表!(d, [
-            ("量化", "quantize", decimal_quantize),
-            ("向下取整", "floor", decimal_floor),
-            ("向上取整", "ceil", decimal_ceil),
+            ("量化", "quantize", 十进制_量化),
+            ("向下取整", "floor", 十进制_向下取整),
+            ("向上取整", "ceil", 十进制_向上取整),
         ]);
-        let decimal_type = make("十进制", Some(object_type.clone()), d, 类型种类::对象)?;
+        let decimal_type = 创建("十进制", Some(object_type.clone()), d, 类型种类::对象)?;
 
         // —— 内存视图 ——
         let mut d: HashMap<String, 值> = HashMap::new();
         方法表!(d, [
-            ("转字节串", "tobytes", memoryview_tobytes),
-            ("转列表", "tolist", memoryview_tolist),
-            ("十六进制", "hex", memoryview_hex),
-            ("转换", "cast", memoryview_cast),
-            ("格式", "format", memoryview_format),
-            ("项目大小", "itemsize", memoryview_itemsize),
-            ("形状", "shape", memoryview_shape),
-            ("字节数", "nbytes", memoryview_nbytes),
+            ("转字节串", "tobytes", 内存视图_转字节串),
+            ("转列表", "tolist", 内存视图_转列表),
+            ("十六进制", "hex", 内存视图_十六进制),
+            ("转换", "cast", 内存视图_转换),
+            ("格式", "format", 内存视图_格式化),
+            ("项目大小", "itemsize", 内存视图_项目大小),
+            ("形状", "shape", 内存视图_形状),
+            ("字节数", "nbytes", 内存视图_字节数),
         ]);
-        let memoryview_type = make("内存视图", Some(object_type.clone()), d, 类型种类::对象)?;
+        let memoryview_type = 创建("内存视图", Some(object_type.clone()), d, 类型种类::对象)?;
 
         // —— 其余无方法的类型 ——
-        let none_type = make("空类型", Some(object_type.clone()), HashMap::new(), 类型种类::空值)?;
-        let bool_type = make("布尔值", Some(object_type.clone()), HashMap::new(), 类型种类::布尔)?;
-        let range_type = make("整数范围", Some(object_type.clone()), HashMap::new(), 类型种类::对象)?;
-        let type_type = make("类型", Some(object_type.clone()), HashMap::new(), 类型种类::Type)?;
-        let function_type = make("函数", Some(object_type.clone()), HashMap::new(), 类型种类::函数对象)?;
-        let builtin_type = make("内建函数", Some(object_type.clone()), HashMap::new(), 类型种类::内建)?;
-        let method_type = make("方法", Some(object_type.clone()), HashMap::new(), 类型种类::方法)?;
-        let module_type = make("模块", Some(object_type.clone()), HashMap::new(), 类型种类::模块对象)?;
-        let iterator_type = make("迭代器", Some(object_type.clone()), HashMap::new(), 类型种类::对象)?;
+        let none_type = 创建("空类型", Some(object_type.clone()), HashMap::new(), 类型种类::空值)?;
+        let bool_type = 创建("布尔值", Some(object_type.clone()), HashMap::new(), 类型种类::布尔)?;
+        let range_type = 创建("整数范围", Some(object_type.clone()), HashMap::new(), 类型种类::对象)?;
+        let type_type = 创建("类型", Some(object_type.clone()), HashMap::new(), 类型种类::Type)?;
+        let function_type = 创建("函数", Some(object_type.clone()), HashMap::new(), 类型种类::函数对象)?;
+        let builtin_type = 创建("内建函数", Some(object_type.clone()), HashMap::new(), 类型种类::内建)?;
+        let method_type = 创建("方法", Some(object_type.clone()), HashMap::new(), 类型种类::方法)?;
+        let module_type = 创建("模块", Some(object_type.clone()), HashMap::new(), 类型种类::模块对象)?;
+        let iterator_type = 创建("迭代器", Some(object_type.clone()), HashMap::new(), 类型种类::对象)?;
         let mut d: HashMap<String, 值> = HashMap::new();
         方法表!(d, [
-            ("发送", "send", gen_send),
-            ("抛入", "throw", gen_throw),
-            ("关闭", "close", gen_close),
+            ("发送", "send", 生成器_发送),
+            ("抛入", "throw", 生成器_抛出),
+            ("关闭", "close", 生成器_关闭),
         ]);
-        let generator_type = make("生成器", Some(object_type.clone()), d, 类型种类::对象)?;
-        let coroutine_type = make("协程", Some(object_type.clone()), HashMap::new(), 类型种类::对象)?;
-        let future_type = make("未来", Some(object_type.clone()), HashMap::new(), 类型种类::对象)?;
-        let traceback_type = make("回溯", Some(object_type.clone()), HashMap::new(), 类型种类::对象)?;
+        let generator_type = 创建("生成器", Some(object_type.clone()), d, 类型种类::对象)?;
+        let coroutine_type = 创建("协程", Some(object_type.clone()), HashMap::new(), 类型种类::对象)?;
+        let future_type = 创建("未来", Some(object_type.clone()), HashMap::new(), 类型种类::对象)?;
+        let traceback_type = 创建("回溯", Some(object_type.clone()), HashMap::new(), 类型种类::对象)?;
         // 属性（property）：描述符，`__获取描述器__`/`__设置描述器__` 调用保存的获取器/设置器。
         let mut pd: HashMap<String, 值> = HashMap::new();
         方法表!(pd, [
             ("__获取描述器__", "__get__", 属性取),
             ("__设置描述器__", "__set__", 属性设),
         ]);
-        let property_type = make("属性", Some(object_type.clone()), pd, 类型种类::对象)?;
+        let property_type = 创建("属性", Some(object_type.clone()), pd, 类型种类::对象)?;
         let mut cd: HashMap<String, 值> = HashMap::new();
         方法表!(cd, [("__获取描述器__", "__get__", 类方法取)]);
-        let classmethod_type = make("类方法", Some(object_type.clone()), cd, 类型种类::对象)?;
+        let classmethod_type = 创建("类方法", Some(object_type.clone()), cd, 类型种类::对象)?;
         let mut sd: HashMap<String, 值> = HashMap::new();
         方法表!(sd, [("__获取描述器__", "__get__", 静态方法取)]);
-        let staticmethod_type = make("静态方法", Some(object_type.clone()), sd, 类型种类::对象)?;
+        let staticmethod_type = 创建("静态方法", Some(object_type.clone()), sd, 类型种类::对象)?;
 
         Ok(Rc::new(内建类型表 {
             对象类型: object_type,
@@ -507,14 +507,14 @@ impl 内建类型表 {
 // 文本方法
 // ———————————————————————————————————————————————————————————
 
-fn str_upper(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    Ok(文本值(a_str(&实参, 0, "upper")?.to_uppercase()))
+fn 文本_转大写(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    Ok(文本值(取文本(&实参, 0, "upper")?.to_uppercase()))
 }
-fn str_lower(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    Ok(文本值(a_str(&实参, 0, "lower")?.to_lowercase()))
+fn 文本_转小写(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    Ok(文本值(取文本(&实参, 0, "lower")?.to_lowercase()))
 }
-fn str_capitalize(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let s = a_str(&实参, 0, "capitalize")?;
+fn 文本_首字母大写(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let s = 取文本(&实参, 0, "capitalize")?;
     let mut it = s.chars();
     let 输出 = match it.next() {
         Some(c) => c.to_uppercase().collect::<String>() + &it.as_str().to_lowercase(),
@@ -522,8 +522,8 @@ fn str_capitalize(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>
     };
     Ok(文本值(输出))
 }
-fn str_title(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let s = a_str(&实参, 0, "title")?;
+fn 文本_标题化(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let s = 取文本(&实参, 0, "title")?;
     let mut 输出 = String::new();
     let mut prev_alpha = false;
     for c in s.chars() {
@@ -541,39 +541,39 @@ fn str_title(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> 
     }
     Ok(文本值(输出))
 }
-fn str_strip(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let s = a_str(&实参, 0, "strip")?;
+fn 文本_去空白(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let s = 取文本(&实参, 0, "strip")?;
     if 实参.len() > 1 {
-        let cs = a_str(&实参, 1, "strip")?;
+        let cs = 取文本(&实参, 1, "strip")?;
         Ok(文本值(s.trim_matches(|c| cs.contains(c)).to_string()))
     } else {
         Ok(文本值(s.trim().to_string()))
     }
 }
-fn str_lstrip(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let s = a_str(&实参, 0, "lstrip")?;
+fn 文本_去左空白(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let s = 取文本(&实参, 0, "lstrip")?;
     if 实参.len() > 1 {
-        let cs = a_str(&实参, 1, "lstrip")?;
+        let cs = 取文本(&实参, 1, "lstrip")?;
         Ok(文本值(s.trim_start_matches(|c| cs.contains(c)).to_string()))
     } else {
         Ok(文本值(s.trim_start().to_string()))
     }
 }
-fn str_rstrip(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let s = a_str(&实参, 0, "rstrip")?;
+fn 文本_去右空白(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let s = 取文本(&实参, 0, "rstrip")?;
     if 实参.len() > 1 {
-        let cs = a_str(&实参, 1, "rstrip")?;
+        let cs = 取文本(&实参, 1, "rstrip")?;
         Ok(文本值(s.trim_end_matches(|c| cs.contains(c)).to_string()))
     } else {
         Ok(文本值(s.trim_end().to_string()))
     }
 }
-fn str_split(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let s = a_str(&实参, 0, "split")?;
+fn 文本_分割(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let s = 取文本(&实参, 0, "split")?;
     let parts: Vec<String> = if 实参.len() > 1 && !matches!(实参[1], 值::空) {
-        let sep = a_str(&实参, 1, "split")?;
+        let sep = 取文本(&实参, 1, "split")?;
         let maxs = if 实参.len() > 2 && !matches!(实参[2], 值::空) {
-            a_int(&实参, 2, "split")?
+            取整数(&实参, 2, "split")?
         } else {
             -1
         };
@@ -594,11 +594,11 @@ fn str_split(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> 
         parts.into_iter().map(文本值).collect(),
     ))))
 }
-fn str_rsplit(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let s = a_str(&实参, 0, "rsplit")?;
-    let maxs = a_opt_int(&实参, 2).unwrap_or(-1);
+fn 文本_右分割(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let s = 取文本(&实参, 0, "rsplit")?;
+    let maxs = 取可选整数(&实参, 2).unwrap_or(-1);
     let merged: Vec<String> = if 实参.len() > 1 && !matches!(实参[1], 值::空) {
-        let sep = a_str(&实参, 1, "rsplit")?;
+        let sep = 取文本(&实参, 1, "rsplit")?;
         if sep.is_empty() {
             return Err(运行时错误::新建("ValueError", "右分割：分隔符不能为空"));
         }
@@ -638,19 +638,19 @@ fn str_rsplit(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) ->
         merged.into_iter().map(文本值).collect(),
     ))))
 }
-fn str_rindex(vm: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    match str_rfind(vm, 实参.clone())? {
+fn 文本_右索引(vm: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    match 文本_右查找(vm, 实参.clone())? {
         值::整数(n) if n >= 0 => Ok(值::整数(n)),
         _ => Err(运行时错误::新建("ValueError", "子串未找到")),
     }
 }
-fn str_splitlines(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let s = a_str(&实参, 0, "splitlines")?;
+fn 文本_分割行(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let s = 取文本(&实参, 0, "splitlines")?;
     let parts: Vec<值> = s.lines().map(文本值).collect();
     Ok(值::列表(Rc::new(std::cell::RefCell::new(parts))))
 }
-fn str_join(vm: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let sep = a_str(&实参, 0, "join")?;
+fn 文本_连接(vm: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let sep = 取文本(&实参, 0, "join")?;
     let 项目 = vm.迭代为列表(取实参(&实参, 1, "join")?)?;
     let mut 输出: Vec<String> = Vec::with_capacity(项目.len());
     for it in &项目 {
@@ -666,54 +666,54 @@ fn str_join(vm: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<�
     }
     Ok(文本值(输出.join(sep.as_str())))
 }
-fn str_startswith(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let s = a_str(&实参, 0, "startswith")?;
-    let p = a_str(&实参, 1, "startswith")?;
+fn 文本_开始于(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let s = 取文本(&实参, 0, "startswith")?;
+    let p = 取文本(&实参, 1, "startswith")?;
     Ok(值::布尔(s.starts_with(p.as_str())))
 }
-fn str_endswith(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let s = a_str(&实参, 0, "endswith")?;
-    let p = a_str(&实参, 1, "endswith")?;
+fn 文本_结束于(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let s = 取文本(&实参, 0, "endswith")?;
+    let p = 取文本(&实参, 1, "endswith")?;
     Ok(值::布尔(s.ends_with(p.as_str())))
 }
-fn str_find(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let s = a_str(&实参, 0, "find")?;
-    let p = a_str(&实参, 1, "find")?;
+fn 文本_查找(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let s = 取文本(&实参, 0, "find")?;
+    let p = 取文本(&实参, 1, "find")?;
     Ok(值::整数(match s.find(p.as_str()) {
         Some(i) => s[..i].chars().count() as i64,
         None => -1,
     }))
 }
-fn str_rfind(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let s = a_str(&实参, 0, "rfind")?;
-    let p = a_str(&实参, 1, "rfind")?;
+fn 文本_右查找(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let s = 取文本(&实参, 0, "rfind")?;
+    let p = 取文本(&实参, 1, "rfind")?;
     Ok(值::整数(match s.rfind(p.as_str()) {
         Some(i) => s[..i].chars().count() as i64,
         None => -1,
     }))
 }
-fn str_index(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let s = a_str(&实参, 0, "index")?;
-    let p = a_str(&实参, 1, "index")?;
+fn 文本_索引(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let s = 取文本(&实参, 0, "index")?;
+    let p = 取文本(&实参, 1, "index")?;
     match s.find(p.as_str()) {
         Some(i) => Ok(值::整数(s[..i].chars().count() as i64)),
         None => Err(运行时错误::新建("ValueError", "索引：子串未找到")),
     }
 }
-fn str_count(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let s = a_str(&实参, 0, "count")?;
-    let p = a_str(&实参, 1, "count")?;
+fn 文本_计数(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let s = 取文本(&实参, 0, "count")?;
+    let p = 取文本(&实参, 1, "count")?;
     if p.is_empty() {
         return Ok(值::整数(s.chars().count() as i64 + 1));
     }
     Ok(值::整数(s.matches(p.as_str()).count() as i64))
 }
-fn str_replace(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let s = a_str(&实参, 0, "replace")?;
-    let from = a_str(&实参, 1, "replace")?;
-    let to = a_str(&实参, 2, "replace")?;
+fn 文本_替换(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let s = 取文本(&实参, 0, "replace")?;
+    let from = 取文本(&实参, 1, "replace")?;
+    let to = 取文本(&实参, 2, "replace")?;
     if 实参.len() > 3 && !matches!(实参[3], 值::空) {
-        let n = a_int(&实参, 3, "replace")?;
+        let n = 取整数(&实参, 3, "replace")?;
         if n < 0 {
             return Ok(文本值(s.replace(from.as_str(), to.as_str())));
         }
@@ -722,13 +722,13 @@ fn str_replace(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -
         Ok(文本值(s.replace(from.as_str(), to.as_str())))
     }
 }
-fn str_encode(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let s = a_str(&实参, 0, "encode")?;
+fn 文本_编码(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let s = 取文本(&实参, 0, "encode")?;
     Ok(值::字节串(Rc::new(s.into_bytes())))
 }
-fn str_format(vm: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+fn 文本_格式化(vm: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     // 支持 `{}`、`{0}`、`{0.属性}`、`{!r}`、`{:.2f}`、`{0:>8}` 等常见写法。
-    let s = a_str(&实参, 0, "format")?;
+    let s = 取文本(&实参, 0, "format")?;
     let chars: Vec<char> = s.chars().collect();
     let mut 输出 = String::new();
     let mut i = 0usize;
@@ -830,7 +830,7 @@ fn str_format(vm: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<
                 };
                 v = 值::文本(Rc::from(text.as_str()));
             }
-            输出.push_str(&apply_format_spec(vm, &v, &spec)?);
+            输出.push_str(&应用格式说明(vm, &v, &spec)?);
             i = j + 1;
         } else if c == '}' {
             if i + 1 < chars.len() && chars[i + 1] == '}' {
@@ -850,7 +850,7 @@ fn str_format(vm: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<
 /// 按格式规格串渲染一个值。
 ///
 /// 语法：`[[填充]对齐][符号][#][0][宽度][,][.精度][类型]`。
-pub fn apply_format_spec(
+pub fn 应用格式说明(
     vm: &mut crate::虚拟机::虚拟机,
     v: &值,
     spec: &str,
@@ -940,7 +940,7 @@ pub fn apply_format_spec(
                 };
             }
             if comma {
-                body = group_digits(&body, ',');
+                body = 分组数字(&body, ',');
             }
         }
         'f' | 'F' | 'e' | 'E' | 'g' | 'G' | '%' => {
@@ -956,14 +956,14 @@ pub fn apply_format_spec(
                 _ => {
                     if prec.is_some() {
                         let t = format!("{:.*}", p, ax);
-                        trim_zeros(&t)
+                        去尾零(&t)
                     } else {
-                        crate::内建类型::fmt_float(ax)
+                        crate::内建类型::格式化浮点(ax)
                     }
                 }
             };
             if comma {
-                body = group_digits(&body, ',');
+                body = 分组数字(&body, ',');
             }
         }
         'c' => {
@@ -975,7 +975,7 @@ pub fn apply_format_spec(
                 // `{1234567:,}` 这类写法：按千分位分组。
                 let n = numeric.as_ref().map(|x| x.取整数()).unwrap_or(0);
                 negative = n < 0;
-                body = group_digits(&n.unsigned_abs().to_string(), ',');
+                body = 分组数字(&n.unsigned_abs().to_string(), ',');
                 if let Some(p) = prec {
                     body = format!("{:.*}", p, n.unsigned_abs() as f64);
                 }
@@ -1049,7 +1049,7 @@ pub fn apply_format_spec(
     Ok(padded)
 }
 
-fn trim_zeros(s: &str) -> String {
+fn 去尾零(s: &str) -> String {
     if !s.contains('.') {
         return s.to_string();
     }
@@ -1058,7 +1058,7 @@ fn trim_zeros(s: &str) -> String {
     t.to_string()
 }
 
-fn group_digits(s: &str, sep: char) -> String {
+fn 分组数字(s: &str, sep: char) -> String {
     let (int_part, rest) = match s.find(|c: char| c == '.' || c == 'e' || c == 'E') {
         Some(k) => (&s[..k], &s[k..]),
         None => (s, ""),
@@ -1075,8 +1075,8 @@ fn group_digits(s: &str, sep: char) -> String {
     format!("{}{}", 输出, rest)
 }
 
-fn str_swapcase(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let s = a_str(&实参, 0, "swapcase")?;
+fn 文本_交换大小写(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let s = 取文本(&实参, 0, "swapcase")?;
     let 输出: String = s
         .chars()
         .map(|c| {
@@ -1091,11 +1091,11 @@ fn str_swapcase(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) 
         .collect();
     Ok(文本值(输出))
 }
-fn str_center(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let s = a_str(&实参, 0, "center")?;
-    let w = a_int(&实参, 1, "center")?.max(0) as usize;
+fn 文本_居中(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let s = 取文本(&实参, 0, "center")?;
+    let w = 取整数(&实参, 1, "center")?.max(0) as usize;
     let fill = if 实参.len() > 2 {
-        a_str(&实参, 2, "center")?
+        取文本(&实参, 2, "center")?
     } else {
         " ".to_string()
     };
@@ -1115,27 +1115,27 @@ fn str_center(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) ->
         fc.repeat(right)
     )))
 }
-fn str_ljust(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let s = a_str(&实参, 0, "ljust")?;
-    let w = a_int(&实参, 1, "ljust")?.max(0) as usize;
+fn 文本_左对齐(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let s = 取文本(&实参, 0, "ljust")?;
+    let w = 取整数(&实参, 1, "ljust")?.max(0) as usize;
     let cur = s.chars().count();
     if cur >= w {
         return Ok(文本值(s));
     }
     Ok(文本值(format!("{}{}", s, " ".repeat(w - cur))))
 }
-fn str_rjust(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let s = a_str(&实参, 0, "rjust")?;
-    let w = a_int(&实参, 1, "rjust")?.max(0) as usize;
+fn 文本_右对齐(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let s = 取文本(&实参, 0, "rjust")?;
+    let w = 取整数(&实参, 1, "rjust")?.max(0) as usize;
     let cur = s.chars().count();
     if cur >= w {
         return Ok(文本值(s));
     }
     Ok(文本值(format!("{}{}", " ".repeat(w - cur), s)))
 }
-fn str_zfill(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let s = a_str(&实参, 0, "zfill")?;
-    let w = a_int(&实参, 1, "zfill")?.max(0) as usize;
+fn 文本_补零(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let s = 取文本(&实参, 0, "zfill")?;
+    let w = 取整数(&实参, 1, "zfill")?.max(0) as usize;
     let cur = s.chars().count();
     if cur >= w {
         return Ok(文本值(s));
@@ -1146,10 +1146,10 @@ fn str_zfill(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> 
     };
     Ok(文本值(format!("{}{}{}", sign, "0".repeat(w - cur), body)))
 }
-fn str_expandtabs(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let s = a_str(&实参, 0, "expandtabs")?;
+fn 文本_展开制表(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let s = 取文本(&实参, 0, "expandtabs")?;
     let n = if 实参.len() > 1 {
-        a_int(&实参, 1, "expandtabs")?.max(1) as usize
+        取整数(&实参, 1, "expandtabs")?.max(1) as usize
     } else {
         8
     };
@@ -1170,9 +1170,9 @@ fn str_expandtabs(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>
     }
     Ok(文本值(输出))
 }
-fn str_partition(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let s = a_str(&实参, 0, "partition")?;
-    let sep = a_str(&实参, 1, "partition")?;
+fn 文本_分区(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let s = 取文本(&实参, 0, "partition")?;
+    let sep = 取文本(&实参, 1, "partition")?;
     let parts: Vec<值> = match s.find(sep.as_str()) {
         Some(i) => vec![
             文本值(s[..i].to_string()),
@@ -1183,9 +1183,9 @@ fn str_partition(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>)
     };
     Ok(值::元组(Rc::new(parts)))
 }
-fn str_rpartition(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let s = a_str(&实参, 0, "rpartition")?;
-    let sep = a_str(&实参, 1, "rpartition")?;
+fn 文本_右分区(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let s = 取文本(&实参, 0, "rpartition")?;
+    let sep = 取文本(&实参, 1, "rpartition")?;
     let parts: Vec<值> = match s.rfind(sep.as_str()) {
         Some(i) => vec![
             文本值(s[..i].to_string()),
@@ -1196,48 +1196,48 @@ fn str_rpartition(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>
     };
     Ok(值::元组(Rc::new(parts)))
 }
-fn str_removeprefix(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let s = a_str(&实参, 0, "removeprefix")?;
-    let p = a_str(&实参, 1, "removeprefix")?;
+fn 文本_移除前缀(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let s = 取文本(&实参, 0, "removeprefix")?;
+    let p = 取文本(&实参, 1, "removeprefix")?;
     Ok(文本值(s.strip_prefix(p.as_str()).unwrap_or(&s).to_string()))
 }
-fn str_removesuffix(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let s = a_str(&实参, 0, "removesuffix")?;
-    let p = a_str(&实参, 1, "removesuffix")?;
+fn 文本_移除后缀(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let s = 取文本(&实参, 0, "removesuffix")?;
+    let p = 取文本(&实参, 1, "removesuffix")?;
     Ok(文本值(s.strip_suffix(p.as_str()).unwrap_or(&s).to_string()))
 }
-fn str_isdigit(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let s = a_str(&实参, 0, "isdigit")?;
+fn 文本_只含数字(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let s = 取文本(&实参, 0, "isdigit")?;
     Ok(值::布尔(!s.is_empty() && s.chars().all(|c| c.is_numeric())))
 }
-fn str_isalpha(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let s = a_str(&实参, 0, "isalpha")?;
+fn 文本_只含字母(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let s = 取文本(&实参, 0, "isalpha")?;
     Ok(值::布尔(!s.is_empty() && s.chars().all(|c| c.is_alphabetic())))
 }
-fn str_isalnum(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let s = a_str(&实参, 0, "isalnum")?;
+fn 文本_只含字母数字(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let s = 取文本(&实参, 0, "isalnum")?;
     Ok(值::布尔(
         !s.is_empty() && s.chars().all(|c| c.is_alphanumeric()),
     ))
 }
-fn str_islower(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let s = a_str(&实参, 0, "islower")?;
+fn 文本_小写(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let s = 取文本(&实参, 0, "islower")?;
     Ok(值::布尔(!s.is_empty() && s.chars().any(|c| c.is_lowercase()) && s == s.to_lowercase()))
 }
-fn str_isupper(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let s = a_str(&实参, 0, "isupper")?;
+fn 文本_大写(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let s = 取文本(&实参, 0, "isupper")?;
     Ok(值::布尔(!s.is_empty() && s.chars().any(|c| c.is_uppercase()) && s == s.to_uppercase()))
 }
-fn str_isspace(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let s = a_str(&实参, 0, "isspace")?;
+fn 文本_只含空白(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let s = 取文本(&实参, 0, "isspace")?;
     Ok(值::布尔(!s.is_empty() && s.chars().all(|c| c.is_whitespace())))
 }
-fn str_isprintable(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let s = a_str(&实参, 0, "isprintable")?;
+fn 文本_可打印(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let s = 取文本(&实参, 0, "isprintable")?;
     Ok(值::布尔(!s.chars().any(|c| c.is_control())))
 }
-fn str_isidentifier(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let s = a_str(&实参, 0, "isidentifier")?;
+fn 文本_是标识符(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let s = 取文本(&实参, 0, "isidentifier")?;
     let mut it = s.chars();
     let ok = match it.next() {
         Some(c) => (c.is_alphabetic() || c == '_')
@@ -1247,12 +1247,12 @@ fn str_isidentifier(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<�
     };
     Ok(值::布尔(ok))
 }
-fn str_isascii(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let s = a_str(&实参, 0, "isascii")?;
+fn 文本_仅ascii(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let s = 取文本(&实参, 0, "isascii")?;
     Ok(值::布尔(s.is_ascii()))
 }
-fn str_translate(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let s = a_str(&实参, 0, "translate")?;
+fn 文本_翻译(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let s = 取文本(&实参, 0, "translate")?;
     let table = 取实参(&实参, 1, "translate")?;
     let mut 输出 = String::new();
     for c in s.chars() {
@@ -1274,8 +1274,8 @@ fn str_translate(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>)
     }
     Ok(文本值(输出))
 }
-fn str_istitle(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let s = a_str(&实参, 0, "istitle")?;
+fn 文本_是标题化(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let s = 取文本(&实参, 0, "istitle")?;
     let mut prev_cased = false;
     let mut seen_cased = false;
     for c in s.chars() {
@@ -1295,7 +1295,7 @@ fn str_istitle(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -
     }
     Ok(值::布尔(seen_cased))
 }
-fn str_maketrans(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+fn 文本_转换表(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     // 实例调用时 args[0] 是 self，跳过它；`x` 是第一个真正的参数。
     let mut d = crate::值模块::字典::新建();
     let x = if 实参.len() > 1 {
@@ -1312,7 +1312,7 @@ fn str_maketrans(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>)
         值::文本(s1) => {
             let c1: Vec<char> = s1.chars().collect();
             if 实参.len() > 2 {
-                let s2 = a_str(&实参, 2, "maketrans")?;
+                let s2 = 取文本(&实参, 2, "maketrans")?;
                 let c2: Vec<char> = s2.chars().collect();
                 if c1.len() != c2.len() {
                     return Err(运行时错误::新建(
@@ -1329,7 +1329,7 @@ fn str_maketrans(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>)
                 }
             }
             if 实参.len() > 3 {
-                let s3 = a_str(&实参, 3, "maketrans")?;
+                let s3 = 取文本(&实参, 3, "maketrans")?;
                 for c in s3.chars() {
                     d.插入(值::整数(c as i64), 值::空);
                 }
@@ -1339,8 +1339,8 @@ fn str_maketrans(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>)
     }
     Ok(值::新建字典(d))
 }
-fn str_format_map(vm: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let s = a_str(&实参, 0, "format_map")?;
+fn 文本_映射格式化(vm: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let s = 取文本(&实参, 0, "format_map")?;
     let mapping = match 取实参(&实参, 1, "format_map")? {
         值::字典(d) => d.clone(),
         其他 => {
@@ -1407,7 +1407,7 @@ fn str_format_map(vm: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Res
             if spec.is_empty() {
                 输出.push_str(&vm.转文本(&v)?);
             } else {
-                输出.push_str(&crate::内建类型::apply_format_spec(vm, &v, &spec)?);
+                输出.push_str(&crate::内建类型::应用格式说明(vm, &v, &spec)?);
             }
             i = j + 1;
         } else if c == '}' {
@@ -1424,9 +1424,9 @@ fn str_format_map(vm: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Res
     }
     Ok(文本值(输出))
 }
-fn str_to_int(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let s = a_str(&实参, 0, "to_int")?;
-    let base = if 实参.len() > 1 { a_int(&实参, 1, "to_int")? } else { 10 };
+fn 文本_转整数(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let s = 取文本(&实参, 0, "to_int")?;
+    let base = if 实参.len() > 1 { 取整数(&实参, 1, "to_int")? } else { 10 };
     match i64::from_str_radix(s.trim(), base as u32) {
         Ok(n) => Ok(值::整数(n)),
         Err(_) => Err(运行时错误::新建(
@@ -1435,8 +1435,8 @@ fn str_to_int(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) ->
         )),
     }
 }
-fn str_to_float(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let s = a_str(&实参, 0, "to_float")?;
+fn 文本_转浮点(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let s = 取文本(&实参, 0, "to_float")?;
     match s.trim().parse::<f64>() {
         Ok(f) => Ok(值::浮点(f)),
         Err(_) => Err(运行时错误::新建(
@@ -1450,20 +1450,20 @@ fn str_to_float(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) 
 // 列表方法
 // ———————————————————————————————————————————————————————————
 
-fn list_append(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let l = a_list(&实参, 0, "append")?;
+fn 列表_添加(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let l = 取列表(&实参, 0, "append")?;
     l.borrow_mut().push(取实参(&实参, 1, "append")?.clone());
     Ok(值::空)
 }
-fn list_extend(vm: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let l = a_list(&实参, 0, "extend")?;
+fn 列表_扩展(vm: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let l = 取列表(&实参, 0, "extend")?;
     let 项目 = vm.迭代为列表(取实参(&实参, 1, "extend")?)?;
     l.borrow_mut().extend(项目);
     Ok(值::空)
 }
-fn list_insert(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let l = a_list(&实参, 0, "insert")?;
-    let mut i = a_int(&实参, 1, "insert")?;
+fn 列表_插入(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let l = 取列表(&实参, 0, "insert")?;
+    let mut i = 取整数(&实参, 1, "insert")?;
     let n = l.borrow().len() as i64;
     if i < 0 {
         i += n;
@@ -1472,8 +1472,8 @@ fn list_insert(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -
     l.borrow_mut().insert(i, 取实参(&实参, 2, "insert")?.clone());
     Ok(值::空)
 }
-fn list_remove(vm: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let l = a_list(&实参, 0, "remove")?;
+fn 列表_移除(vm: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let l = 取列表(&实参, 0, "remove")?;
     let target = 取实参(&实参, 1, "remove")?;
     let 项目 = l.borrow().clone();
     for (i, it) in 项目.iter().enumerate() {
@@ -1484,14 +1484,14 @@ fn list_remove(vm: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result
     }
     Err(运行时错误::新建("ValueError", "移除：元素不在列表中"))
 }
-fn list_pop(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let l = a_list(&实参, 0, "pop")?;
+fn 列表_弹出(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let l = 取列表(&实参, 0, "pop")?;
     let n = l.borrow().len() as i64;
     if n == 0 {
         return Err(运行时错误::新建("IndexError", "从空列表弹出"));
     }
     let mut i = if 实参.len() > 1 {
-        a_int(&实参, 1, "pop")?
+        取整数(&实参, 1, "pop")?
     } else {
         -1
     };
@@ -1504,13 +1504,13 @@ fn list_pop(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> R
     let v = l.borrow_mut().remove(i as usize);
     Ok(v)
 }
-fn list_clear(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let l = a_list(&实参, 0, "clear")?;
+fn 列表_清空(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let l = 取列表(&实参, 0, "clear")?;
     l.borrow_mut().clear();
     Ok(值::空)
 }
-fn list_index(vm: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let l = a_list(&实参, 0, "index")?;
+fn 列表_索引(vm: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let l = 取列表(&实参, 0, "index")?;
     let target = 取实参(&实参, 1, "index")?;
     let 项目 = l.borrow().clone();
     for (i, it) in 项目.iter().enumerate() {
@@ -1520,8 +1520,8 @@ fn list_index(vm: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<
     }
     Err(运行时错误::新建("ValueError", "索引：元素不在列表中"))
 }
-fn list_count(vm: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let l = a_list(&实参, 0, "count")?;
+fn 列表_计数(vm: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let l = 取列表(&实参, 0, "count")?;
     let target = 取实参(&实参, 1, "count")?;
     let 项目 = l.borrow().clone();
     let mut n = 0i64;
@@ -1532,8 +1532,8 @@ fn list_count(vm: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<
     }
     Ok(值::整数(n))
 }
-fn list_sort(vm: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let l = a_list(&实参, 0, "sort")?;
+fn 列表_排序(vm: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let l = 取列表(&实参, 0, "sort")?;
     let mut reverse = if 实参.len() > 1 {
         vm.为真(取实参(&实参, 1, "sort")?)?
     } else {
@@ -1578,13 +1578,13 @@ fn list_sort(vm: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<�
     *l.borrow_mut() = sorted;
     Ok(值::空)
 }
-fn list_reverse(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let l = a_list(&实参, 0, "reverse")?;
+fn 列表_反转(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let l = 取列表(&实参, 0, "reverse")?;
     l.borrow_mut().reverse();
     Ok(值::空)
 }
-fn list_copy(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let l = a_list(&实参, 0, "copy")?;
+fn 列表_复制(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let l = 取列表(&实参, 0, "copy")?;
     let 项目 = l.borrow().clone();
     Ok(值::列表(Rc::new(std::cell::RefCell::new(项目))))
 }
@@ -1593,7 +1593,7 @@ fn list_copy(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> 
 // 字典方法
 // ———————————————————————————————————————————————————————————
 
-fn a_dict(实参: &[值], i: usize, en: &str) -> Result<Rc<std::cell::RefCell<字典>>, 运行时错误> {
+fn 取字典(实参: &[值], i: usize, en: &str) -> Result<Rc<std::cell::RefCell<字典>>, 运行时错误> {
     match 取实参(实参, i, en)? {
         值::字典(d) => Ok(d.clone()),
         其他 => Err(类型错误(
@@ -1603,14 +1603,14 @@ fn a_dict(实参: &[值], i: usize, en: &str) -> Result<Rc<std::cell::RefCell<�
     }
 }
 
-fn dict_get(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let d = a_dict(&实参, 0, "get")?;
+fn 字典_获取(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let d = 取字典(&实参, 0, "get")?;
     let k = 取实参(&实参, 1, "get")?;
     let found = d.borrow().取(k).cloned();
     Ok(found.unwrap_or_else(|| 实参.get(2).cloned().unwrap_or(值::空)))
 }
-fn dict_update(vm: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let d = a_dict(&实参, 0, "update")?;
+fn 字典_更新(vm: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let d = 取字典(&实参, 0, "update")?;
     match 取实参(&实参, 1, "update")? {
         值::字典(其他) => {
             let 项目 = 其他.borrow().项();
@@ -1637,8 +1637,8 @@ fn dict_update(vm: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result
     }
     Ok(值::空)
 }
-fn dict_pop(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let d = a_dict(&实参, 0, "pop")?;
+fn 字典_弹出(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let d = 取字典(&实参, 0, "pop")?;
     let k = 取实参(&实参, 1, "pop")?;
     let r = d.borrow_mut().移除(k);
     match r {
@@ -1649,8 +1649,8 @@ fn dict_pop(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> R
         },
     }
 }
-fn dict_popitem(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let d = a_dict(&实参, 0, "popitem")?;
+fn 字典_弹出项(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let d = 取字典(&实参, 0, "popitem")?;
     let first = d.borrow().键().first().cloned();
     match first {
         Some(k) => {
@@ -1660,13 +1660,13 @@ fn dict_popitem(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) 
         None => Err(运行时错误::新建("KeyError", "弹出项：字典是空的")),
     }
 }
-fn dict_clear(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let d = a_dict(&实参, 0, "clear")?;
+fn 字典_清空(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let d = 取字典(&实参, 0, "clear")?;
     d.borrow_mut().清空();
     Ok(值::空)
 }
-fn dict_setdefault(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let d = a_dict(&实参, 0, "setdefault")?;
+fn 字典_设置默认(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let d = 取字典(&实参, 0, "setdefault")?;
     let k = 取实参(&实参, 1, "setdefault")?.clone();
     if let Some(v) = d.borrow().取(&k).cloned() {
         return Ok(v);
@@ -1675,27 +1675,27 @@ fn dict_setdefault(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值
     d.borrow_mut().插入(k, dflt.clone());
     Ok(dflt)
 }
-fn dict_keys(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let d = a_dict(&实参, 0, "keys")?;
+fn 字典_键(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let d = 取字典(&实参, 0, "keys")?;
     Ok(值::字典视图(Rc::clone(&d), 0))
 }
-fn dict_values(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let d = a_dict(&实参, 0, "values")?;
+fn 字典_值(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let d = 取字典(&实参, 0, "values")?;
     Ok(值::字典视图(Rc::clone(&d), 1))
 }
-fn dict_items(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let d = a_dict(&实参, 0, "项目")?;
+fn 字典_项目(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let d = 取字典(&实参, 0, "项目")?;
     Ok(值::字典视图(Rc::clone(&d), 2))
 }
-fn dict_copy(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let d = a_dict(&实参, 0, "copy")?;
+fn 字典_复制(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let d = 取字典(&实参, 0, "copy")?;
     let mut 输出 = 字典::新建();
     for (k, v) in d.borrow().项() {
         输出.插入(k, v);
     }
     Ok(值::字典(Rc::new(std::cell::RefCell::new(输出))))
 }
-fn dict_fromkeys(vm: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+fn 字典_从键(vm: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let keys = vm.迭代为列表(取实参(&实参, 1, "fromkeys")?)?;
     let dflt = 实参.get(2).cloned().unwrap_or(值::空);
     let mut 输出 = 字典::新建();
@@ -1709,7 +1709,7 @@ fn dict_fromkeys(vm: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Resu
 // 集合方法
 // ———————————————————————————————————————————————————————————
 
-fn a_set(实参: &[值], i: usize, en: &str) -> Result<Rc<std::cell::RefCell<crate::值模块::集合值>>, 运行时错误> {
+fn 取集合(实参: &[值], i: usize, en: &str) -> Result<Rc<std::cell::RefCell<crate::值模块::集合值>>, 运行时错误> {
     match 取实参(实参, i, en)? {
         值::集合(s) => Ok(s.clone()),
         其他 => Err(类型错误(
@@ -1719,18 +1719,18 @@ fn a_set(实参: &[值], i: usize, en: &str) -> Result<Rc<std::cell::RefCell<cra
     }
 }
 
-fn set_contains(list: &[值], v: &值) -> bool {
+fn 集合_包含(list: &[值], v: &值) -> bool {
     list.iter().any(|x| x == v)
 }
 
-fn set_add(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let s = a_set(&实参, 0, "add")?;
+fn 集合_添加(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let s = 取集合(&实参, 0, "add")?;
     let v = 取实参(&实参, 1, "add")?.clone();
     s.borrow_mut().插入(v);
     Ok(值::空)
 }
-fn set_remove(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let s = a_set(&实参, 0, "remove")?;
+fn 集合_移除(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let s = 取集合(&实参, 0, "remove")?;
     let v = 取实参(&实参, 1, "remove")?;
     let r = s.borrow_mut().移除(v);
     match r {
@@ -1738,14 +1738,14 @@ fn set_remove(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) ->
         None => Err(运行时错误::新建("KeyError", "移除：元素不在集合中")),
     }
 }
-fn set_discard(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let s = a_set(&实参, 0, "discard")?;
+fn 集合_丢弃(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let s = 取集合(&实参, 0, "discard")?;
     let v = 取实参(&实参, 1, "discard")?;
     s.borrow_mut().丢弃(v);
     Ok(值::空)
 }
-fn set_pop(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let s = a_set(&实参, 0, "pop")?;
+fn 集合_弹出(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let s = 取集合(&实参, 0, "pop")?;
     let first = s.borrow().条目.first().cloned();
     match first {
         Some(v) => {
@@ -1755,13 +1755,13 @@ fn set_pop(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Re
         None => Err(运行时错误::新建("KeyError", "从空集合弹出")),
     }
 }
-fn set_clear(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let s = a_set(&实参, 0, "clear")?;
+fn 集合_清空(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let s = 取集合(&实参, 0, "clear")?;
     s.borrow_mut().清空();
     Ok(值::空)
 }
-fn set_update(vm: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let s = a_set(&实参, 0, "update")?;
+fn 集合_更新(vm: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let s = 取集合(&实参, 0, "update")?;
     let 项目 = vm.迭代为列表(取实参(&实参, 1, "update")?)?;
     let mut b = s.borrow_mut();
     for v in 项目 {
@@ -1769,93 +1769,93 @@ fn set_update(vm: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<
     }
     Ok(值::空)
 }
-fn set_intersection_update(vm: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let s = a_set(&实参, 0, "intersection_update")?;
+fn 集合_交集更新(vm: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let s = 取集合(&实参, 0, "intersection_update")?;
     let 其他 = vm.迭代为列表(取实参(&实参, 1, "intersection_update")?)?;
-    s.borrow_mut().retain(|x| set_contains(&其他, x));
+    s.borrow_mut().retain(|x| 集合_包含(&其他, x));
     Ok(值::空)
 }
-fn set_difference_update(vm: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let s = a_set(&实参, 0, "difference_update")?;
+fn 集合_差集更新(vm: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let s = 取集合(&实参, 0, "difference_update")?;
     let 其他 = vm.迭代为列表(取实参(&实参, 1, "difference_update")?)?;
-    s.borrow_mut().retain(|x| !set_contains(&其他, x));
+    s.borrow_mut().retain(|x| !集合_包含(&其他, x));
     Ok(值::空)
 }
-fn set_symmetric_difference_update(
+fn 集合_对称差集更新(
     vm: &mut crate::虚拟机::虚拟机,
     实参: Vec<值>,
 ) -> Result<值, 运行时错误> {
-    let s = a_set(&实参, 0, "symmetric_difference_update")?;
+    let s = 取集合(&实参, 0, "symmetric_difference_update")?;
     let 其他 = vm.迭代为列表(取实参(&实参, 1, "symmetric_difference_update")?)?;
-    let 输出 = sym_diff(&s.borrow().转向量(), &其他);
+    let 输出 = 对称差集(&s.borrow().转向量(), &其他);
     s.borrow_mut().替换(输出);
     Ok(值::空)
 }
-fn sym_diff(a: &[值], b: &[值]) -> Vec<值> {
+fn 对称差集(a: &[值], b: &[值]) -> Vec<值> {
     let mut 输出: Vec<值> = Vec::new();
     for x in a {
-        if !set_contains(b, x) {
+        if !集合_包含(b, x) {
             输出.push(x.clone());
         }
     }
     for y in b {
-        if !set_contains(a, y) {
+        if !集合_包含(a, y) {
             输出.push(y.clone());
         }
     }
     输出
 }
-fn set_issubset(vm: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let s = a_set(&实参, 0, "issubset")?;
+fn 集合_是子集(vm: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let s = 取集合(&实参, 0, "issubset")?;
     let 其他 = vm.迭代为列表(取实参(&实参, 1, "issubset")?)?;
     let b = s.borrow();
-    Ok(值::布尔(b.迭代().all(|x| set_contains(&其他, x))))
+    Ok(值::布尔(b.迭代().all(|x| 集合_包含(&其他, x))))
 }
-fn set_issuperset(vm: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let s = a_set(&实参, 0, "issuperset")?;
+fn 集合_是超集(vm: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let s = 取集合(&实参, 0, "issuperset")?;
     let 其他 = vm.迭代为列表(取实参(&实参, 1, "issuperset")?)?;
     let b = s.borrow();
     Ok(值::布尔(其他.iter().all(|x| b.包含(x))))
 }
-fn set_isdisjoint(vm: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let s = a_set(&实参, 0, "isdisjoint")?;
+fn 集合_无交集(vm: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let s = 取集合(&实参, 0, "isdisjoint")?;
     let 其他 = vm.迭代为列表(取实参(&实参, 1, "isdisjoint")?)?;
     let b = s.borrow();
     Ok(值::布尔(其他.iter().all(|x| !b.包含(x))))
 }
-fn set_union(vm: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let s = a_set(&实参, 0, "union")?;
+fn 集合_并集(vm: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let s = 取集合(&实参, 0, "union")?;
     let 其他 = vm.迭代为列表(取实参(&实参, 1, "union")?)?;
     let mut 输出 = s.borrow().转向量();
     for v in 其他 {
-        if !set_contains(&输出, &v) {
+        if !集合_包含(&输出, &v) {
             输出.push(v);
         }
     }
     Ok(值::新建集合(输出))
 }
-fn set_intersection(vm: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let s = a_set(&实参, 0, "intersection")?;
+fn 集合_交集(vm: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let s = 取集合(&实参, 0, "intersection")?;
     let 其他 = vm.迭代为列表(取实参(&实参, 1, "intersection")?)?;
     let b = s.borrow();
-    let 输出: Vec<值> = b.迭代().filter(|x| set_contains(&其他, x)).cloned().collect();
+    let 输出: Vec<值> = b.迭代().filter(|x| 集合_包含(&其他, x)).cloned().collect();
     Ok(值::新建集合(输出))
 }
-fn set_difference(vm: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let s = a_set(&实参, 0, "difference")?;
+fn 集合_差集(vm: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let s = 取集合(&实参, 0, "difference")?;
     let 其他 = vm.迭代为列表(取实参(&实参, 1, "difference")?)?;
     let b = s.borrow();
-    let 输出: Vec<值> = b.迭代().filter(|x| !set_contains(&其他, x)).cloned().collect();
+    let 输出: Vec<值> = b.迭代().filter(|x| !集合_包含(&其他, x)).cloned().collect();
     Ok(值::新建集合(输出))
 }
-fn set_symmetric_difference(vm: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let s = a_set(&实参, 0, "symmetric_difference")?;
+fn 集合_对称差集(vm: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let s = 取集合(&实参, 0, "symmetric_difference")?;
     let 其他 = vm.迭代为列表(取实参(&实参, 1, "symmetric_difference")?)?;
-    let 输出 = sym_diff(&s.borrow().转向量(), &其他);
+    let 输出 = 对称差集(&s.borrow().转向量(), &其他);
     Ok(值::新建集合(输出))
 }
-fn set_copy(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let s = a_set(&实参, 0, "copy")?;
+fn 集合_复制(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let s = 取集合(&实参, 0, "copy")?;
     let b = s.borrow().转向量();
     Ok(值::新建集合(b))
 }
@@ -1864,7 +1864,7 @@ fn set_copy(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> R
 // 元组方法
 // ———————————————————————————————————————————————————————————
 
-fn a_tuple(实参: &[值], i: usize, en: &str) -> Result<Rc<Vec<值>>, 运行时错误> {
+fn 取元组(实参: &[值], i: usize, en: &str) -> Result<Rc<Vec<值>>, 运行时错误> {
     match 取实参(实参, i, en)? {
         值::元组(t) => Ok(t.clone()),
         其他 => Err(类型错误(
@@ -1874,8 +1874,8 @@ fn a_tuple(实参: &[值], i: usize, en: &str) -> Result<Rc<Vec<值>>, 运行时
     }
 }
 
-fn tuple_count(vm: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let t = a_tuple(&实参, 0, "count")?;
+fn 元组_计数(vm: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let t = 取元组(&实参, 0, "count")?;
     let target = 取实参(&实参, 1, "count")?;
     let mut n = 0i64;
     for it in t.iter() {
@@ -1885,8 +1885,8 @@ fn tuple_count(vm: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result
     }
     Ok(值::整数(n))
 }
-fn tuple_index(vm: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let t = a_tuple(&实参, 0, "index")?;
+fn 元组_索引(vm: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let t = 取元组(&实参, 0, "index")?;
     let target = 取实参(&实参, 1, "index")?;
     for (i, it) in t.iter().enumerate() {
         if vm.compare(crate::语法树::比较运算::相等, it, target)?.为真() {
@@ -1900,7 +1900,7 @@ fn tuple_index(vm: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result
 // 字节串方法
 // ———————————————————————————————————————————————————————————
 
-fn a_bytes(实参: &[值], i: usize, en: &str) -> Result<Rc<Vec<u8>>, 运行时错误> {
+fn 取字节串(实参: &[值], i: usize, en: &str) -> Result<Rc<Vec<u8>>, 运行时错误> {
     match 取实参(实参, i, en)? {
         值::字节串(b) => Ok(b.clone()),
         值::字节数组(b) => Ok(Rc::new(b.borrow().clone())),
@@ -1912,7 +1912,7 @@ fn a_bytes(实参: &[值], i: usize, en: &str) -> Result<Rc<Vec<u8>>, 运行时�
 }
 
 /// 可选的第二个字节串参数（缺省或 `空` 都当作「没有」）。
-fn a_opt_bytes(实参: &[值], i: usize, en: &str) -> Result<Option<Vec<u8>>, 运行时错误> {
+fn 取可选字节串(实参: &[值], i: usize, en: &str) -> Result<Option<Vec<u8>>, 运行时错误> {
     match 实参.get(i) {
         None | Some(值::空) => Ok(None),
         Some(值::字节串(b)) => Ok(Some(b.as_ref().clone())),
@@ -1924,7 +1924,7 @@ fn a_opt_bytes(实参: &[值], i: usize, en: &str) -> Result<Option<Vec<u8>>, �
 }
 
 /// 可选的整数参数（缺省或 `空` 都当作「没有」）。
-fn a_opt_int(实参: &[值], i: usize) -> Option<i64> {
+fn 取可选整数(实参: &[值], i: usize) -> Option<i64> {
     match 实参.get(i) {
         Some(值::整数(n)) => Some(*n),
         Some(值::布尔(b)) => Some(*b as i64),
@@ -1933,7 +1933,7 @@ fn a_opt_int(实参: &[值], i: usize) -> Option<i64> {
 }
 
 /// 把可能为负的起止下标规整到 `[0, len]` 区间。
-fn clamp_range(len: usize, start: Option<i64>, end: Option<i64>) -> (usize, usize) {
+fn 限制范围(len: usize, start: Option<i64>, end: Option<i64>) -> (usize, usize) {
     let n = len as i64;
     let mut s = start.unwrap_or(0);
     let mut e = end.unwrap_or(n);
@@ -1949,7 +1949,7 @@ fn clamp_range(len: usize, start: Option<i64>, end: Option<i64>) -> (usize, usiz
 }
 
 /// 在 `hay[start..end]` 里找 `needle`，返回相对 `hay` 的绝对下标。
-fn find_in(hay: &[u8], needle: &[u8], start: usize, end: usize, rev: bool) -> Option<usize> {
+fn 在范围内查找(hay: &[u8], needle: &[u8], start: usize, end: usize, rev: bool) -> Option<usize> {
     if start > end || end > hay.len() {
         return None;
     }
@@ -1965,13 +1965,13 @@ fn find_in(hay: &[u8], needle: &[u8], start: usize, end: usize, rev: bool) -> Op
             None
         }
     } else {
-        find_bytes(window, needle)
+        查找字节(window, needle)
     };
     位置.map(|p| start + p)
 }
 
-fn bytes_decode(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let b = a_bytes(&实参, 0, "decode")?;
+fn 字节串_解码(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let b = 取字节串(&实参, 0, "decode")?;
     match std::str::from_utf8(&b) {
         Ok(s) => Ok(文本值(s.to_string())),
         Err(_) => Err(运行时错误::新建(
@@ -1980,15 +1980,15 @@ fn bytes_decode(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) 
         )),
     }
 }
-fn bytes_hex(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let b = a_bytes(&实参, 0, "hex")?;
+fn 字节串_十六进制(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let b = 取字节串(&实参, 0, "hex")?;
     let mut s = String::with_capacity(b.len() * 2);
     for x in b.iter() {
         s.push_str(&format!("{:02x}", x));
     }
     Ok(文本值(s))
 }
-fn split_ws(b: &[u8], maxsplit: i64) -> Vec<Vec<u8>> {
+fn 按空白分割(b: &[u8], maxsplit: i64) -> Vec<Vec<u8>> {
     let mut 输出: Vec<Vec<u8>> = Vec::new();
     let mut i = 0usize;
     if maxsplit < 0 {
@@ -2020,7 +2020,7 @@ fn split_ws(b: &[u8], maxsplit: i64) -> Vec<Vec<u8>> {
         }
         输出.push(b[start..i].to_vec());
     }
-    let rest = strip_bounds(&b[i..], &None, true, false);
+    let rest = 去空白边界(&b[i..], &None, true, false);
     let tail = &b[i + rest.0..];
     if !tail.is_empty() {
         输出.push(tail.to_vec());
@@ -2028,9 +2028,9 @@ fn split_ws(b: &[u8], maxsplit: i64) -> Vec<Vec<u8>> {
     输出
 }
 
-fn split_pieces(b: &[u8], sep: &Option<Vec<u8>>, maxsplit: i64) -> Result<Vec<Vec<u8>>, 运行时错误> {
+fn 分割片段(b: &[u8], sep: &Option<Vec<u8>>, maxsplit: i64) -> Result<Vec<Vec<u8>>, 运行时错误> {
     let pieces = match sep {
-        None => split_ws(b, maxsplit),
+        None => 按空白分割(b, maxsplit),
         Some(sep) => {
             if sep.is_empty() {
                 return Err(运行时错误::新建("ValueError", "分割：分隔符不能为空"));
@@ -2065,19 +2065,19 @@ fn split_pieces(b: &[u8], sep: &Option<Vec<u8>>, maxsplit: i64) -> Result<Vec<Ve
     Ok(pieces)
 }
 
-fn bytes_split(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let b = a_bytes(&实参, 0, "split")?;
-    let sep = a_opt_bytes(&实参, 1, "split")?;
-    let maxsplit = a_opt_int(&实参, 2).unwrap_or(-1);
-    let pieces = split_pieces(&b, &sep, maxsplit)?;
+fn 字节串_分割(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let b = 取字节串(&实参, 0, "split")?;
+    let sep = 取可选字节串(&实参, 1, "split")?;
+    let maxsplit = 取可选整数(&实参, 2).unwrap_or(-1);
+    let pieces = 分割片段(&b, &sep, maxsplit)?;
     let list: Vec<值> = pieces.into_iter().map(|p| 值::字节串(Rc::new(p))).collect();
     Ok(值::列表(Rc::new(std::cell::RefCell::new(list))))
 }
-fn bytes_replace(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let b = a_bytes(&实参, 0, "replace")?;
-    let from = a_bytes(&实参, 1, "replace")?;
-    let to = a_bytes(&实参, 2, "replace")?;
-    let count = a_opt_int(&实参, 3).unwrap_or(-1);
+fn 字节串_替换(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let b = 取字节串(&实参, 0, "replace")?;
+    let from = 取字节串(&实参, 1, "replace")?;
+    let to = 取字节串(&实参, 2, "replace")?;
+    let count = 取可选整数(&实参, 3).unwrap_or(-1);
     if from.is_empty() {
         return Ok(值::字节串(b));
     }
@@ -2099,62 +2099,62 @@ fn bytes_replace(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>)
     }
     Ok(值::字节串(Rc::new(输出)))
 }
-fn strip_byte(c: u8, set: &Option<Vec<u8>>) -> bool {
+fn 去空白字节(c: u8, set: &Option<Vec<u8>>) -> bool {
     match set {
         Some(s) => s.contains(&c),
         None => c.is_ascii_whitespace(),
     }
 }
-fn strip_bounds(b: &[u8], set: &Option<Vec<u8>>, left: bool, right: bool) -> (usize, usize) {
+fn 去空白边界(b: &[u8], set: &Option<Vec<u8>>, left: bool, right: bool) -> (usize, usize) {
     let mut start = 0usize;
     let mut end = b.len();
     if left {
-        while start < end && strip_byte(b[start], set) {
+        while start < end && 去空白字节(b[start], set) {
             start += 1;
         }
     }
     if right {
-        while end > start && strip_byte(b[end - 1], set) {
+        while end > start && 去空白字节(b[end - 1], set) {
             end -= 1;
         }
     }
     (start, end)
 }
-fn bytes_strip(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let b = a_bytes(&实参, 0, "strip")?;
-    let set = a_opt_bytes(&实参, 1, "strip")?;
-    let (s, e) = strip_bounds(&b, &set, true, true);
+fn 字节串_去空白(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let b = 取字节串(&实参, 0, "strip")?;
+    let set = 取可选字节串(&实参, 1, "strip")?;
+    let (s, e) = 去空白边界(&b, &set, true, true);
     Ok(值::字节串(Rc::new(b[s..e].to_vec())))
 }
-fn bytes_lstrip(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let b = a_bytes(&实参, 0, "lstrip")?;
-    let set = a_opt_bytes(&实参, 1, "lstrip")?;
-    let (s, _) = strip_bounds(&b, &set, true, false);
+fn 字节串_去左空白(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let b = 取字节串(&实参, 0, "lstrip")?;
+    let set = 取可选字节串(&实参, 1, "lstrip")?;
+    let (s, _) = 去空白边界(&b, &set, true, false);
     Ok(值::字节串(Rc::new(b[s..].to_vec())))
 }
-fn bytes_rstrip(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let b = a_bytes(&实参, 0, "rstrip")?;
-    let set = a_opt_bytes(&实参, 1, "rstrip")?;
-    let (_, e) = strip_bounds(&b, &set, false, true);
+fn 字节串_去右空白(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let b = 取字节串(&实参, 0, "rstrip")?;
+    let set = 取可选字节串(&实参, 1, "rstrip")?;
+    let (_, e) = 去空白边界(&b, &set, false, true);
     Ok(值::字节串(Rc::new(b[..e].to_vec())))
 }
-fn bytes_startswith(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let b = a_bytes(&实参, 0, "startswith")?;
-    let p = a_bytes(&实参, 1, "startswith")?;
-    let (s, e) = clamp_range(b.len(), a_opt_int(&实参, 2), a_opt_int(&实参, 3));
+fn 字节串_开始于(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let b = 取字节串(&实参, 0, "startswith")?;
+    let p = 取字节串(&实参, 1, "startswith")?;
+    let (s, e) = 限制范围(b.len(), 取可选整数(&实参, 2), 取可选整数(&实参, 3));
     Ok(值::布尔(
         e - s >= p.len() && &b[s..s + p.len()] == p.as_slice(),
     ))
 }
-fn bytes_endswith(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let b = a_bytes(&实参, 0, "endswith")?;
-    let p = a_bytes(&实参, 1, "endswith")?;
-    let (s, e) = clamp_range(b.len(), a_opt_int(&实参, 2), a_opt_int(&实参, 3));
+fn 字节串_结束于(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let b = 取字节串(&实参, 0, "endswith")?;
+    let p = 取字节串(&实参, 1, "endswith")?;
+    let (s, e) = 限制范围(b.len(), 取可选整数(&实参, 2), 取可选整数(&实参, 3));
     Ok(值::布尔(
         e - s >= p.len() && &b[e - p.len()..e] == p.as_slice(),
     ))
 }
-fn find_bytes(hay: &[u8], needle: &[u8]) -> Option<usize> {
+fn 查找字节(hay: &[u8], needle: &[u8]) -> Option<usize> {
     if needle.is_empty() {
         return Some(0);
     }
@@ -2163,26 +2163,26 @@ fn find_bytes(hay: &[u8], needle: &[u8]) -> Option<usize> {
     }
     (0..=hay.len() - needle.len()).find(|&i| &hay[i..i + needle.len()] == needle)
 }
-fn bytes_find(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let b = a_bytes(&实参, 0, "find")?;
-    let p = a_bytes(&实参, 1, "find")?;
-    let (s, e) = clamp_range(b.len(), a_opt_int(&实参, 2), a_opt_int(&实参, 3));
+fn 字节串_查找(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let b = 取字节串(&实参, 0, "find")?;
+    let p = 取字节串(&实参, 1, "find")?;
+    let (s, e) = 限制范围(b.len(), 取可选整数(&实参, 2), 取可选整数(&实参, 3));
     Ok(值::整数(
-        find_in(&b, &p, s, e, false).map(|i| i as i64).unwrap_or(-1),
+        在范围内查找(&b, &p, s, e, false).map(|i| i as i64).unwrap_or(-1),
     ))
 }
-fn bytes_rfind(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let b = a_bytes(&实参, 0, "rfind")?;
-    let p = a_bytes(&实参, 1, "rfind")?;
-    let (s, e) = clamp_range(b.len(), a_opt_int(&实参, 2), a_opt_int(&实参, 3));
+fn 字节串_右查找(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let b = 取字节串(&实参, 0, "rfind")?;
+    let p = 取字节串(&实参, 1, "rfind")?;
+    let (s, e) = 限制范围(b.len(), 取可选整数(&实参, 2), 取可选整数(&实参, 3));
     Ok(值::整数(
-        find_in(&b, &p, s, e, true).map(|i| i as i64).unwrap_or(-1),
+        在范围内查找(&b, &p, s, e, true).map(|i| i as i64).unwrap_or(-1),
     ))
 }
-fn bytes_count(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let b = a_bytes(&实参, 0, "count")?;
-    let p = a_bytes(&实参, 1, "count")?;
-    let (s, e) = clamp_range(b.len(), a_opt_int(&实参, 2), a_opt_int(&实参, 3));
+fn 字节串_计数(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let b = 取字节串(&实参, 0, "count")?;
+    let p = 取字节串(&实参, 1, "count")?;
+    let (s, e) = 限制范围(b.len(), 取可选整数(&实参, 2), 取可选整数(&实参, 3));
     let window = &b[s..e];
     if p.is_empty() {
         return Ok(值::整数(window.len() as i64 + 1));
@@ -2199,28 +2199,28 @@ fn bytes_count(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -
     }
     Ok(值::整数(n))
 }
-fn bytes_upper(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let b = a_bytes(&实参, 0, "upper")?;
+fn 字节串_转大写(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let b = 取字节串(&实参, 0, "upper")?;
     Ok(值::字节串(Rc::new(b.iter().map(|x| x.to_ascii_uppercase()).collect())))
 }
-fn bytes_lower(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let b = a_bytes(&实参, 0, "lower")?;
+fn 字节串_转小写(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let b = 取字节串(&实参, 0, "lower")?;
     Ok(值::字节串(Rc::new(b.iter().map(|x| x.to_ascii_lowercase()).collect())))
 }
-fn bytes_isdigit(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let b = a_bytes(&实参, 0, "isdigit")?;
+fn 字节串_只含数字(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let b = 取字节串(&实参, 0, "isdigit")?;
     Ok(值::布尔(!b.is_empty() && b.iter().all(|x| x.is_ascii_digit())))
 }
-fn bytes_isalpha(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let b = a_bytes(&实参, 0, "isalpha")?;
+fn 字节串_只含字母(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let b = 取字节串(&实参, 0, "isalpha")?;
     Ok(值::布尔(!b.is_empty() && b.iter().all(|x| x.is_ascii_alphabetic())))
 }
-fn bytes_isspace(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let b = a_bytes(&实参, 0, "isspace")?;
+fn 字节串_只含空白(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let b = 取字节串(&实参, 0, "isspace")?;
     Ok(值::布尔(!b.is_empty() && b.iter().all(|x| x.is_ascii_whitespace())))
 }
-fn bytes_join(vm: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let sep = a_bytes(&实参, 0, "join")?;
+fn 字节串_连接(vm: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let sep = 取字节串(&实参, 0, "join")?;
     let 项目 = vm.迭代为列表(取实参(&实参, 1, "join")?)?;
     let mut 输出: Vec<u8> = Vec::new();
     for (i, it) in 项目.iter().enumerate() {
@@ -2240,7 +2240,7 @@ fn bytes_join(vm: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<
     Ok(值::字节串(Rc::new(输出)))
 }
 
-fn merge_front(mut pieces: Vec<Vec<u8>>, keep: usize, sep: &[u8]) -> Vec<Vec<u8>> {
+fn 合并前段(mut pieces: Vec<Vec<u8>>, keep: usize, sep: &[u8]) -> Vec<Vec<u8>> {
     if pieces.len() <= keep {
         return pieces;
     }
@@ -2257,12 +2257,12 @@ fn merge_front(mut pieces: Vec<Vec<u8>>, keep: usize, sep: &[u8]) -> Vec<Vec<u8>
     输出
 }
 
-fn bytes_rsplit(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let b = a_bytes(&实参, 0, "rsplit")?;
-    let sep_opt = a_opt_bytes(&实参, 1, "rsplit")?;
-    let maxsplit = a_opt_int(&实参, 2).unwrap_or(-1);
+fn 字节串_右分割(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let b = 取字节串(&实参, 0, "rsplit")?;
+    let sep_opt = 取可选字节串(&实参, 1, "rsplit")?;
+    let maxsplit = 取可选整数(&实参, 2).unwrap_or(-1);
     let pieces = match &sep_opt {
-        None => split_ws(&b, -1),
+        None => 按空白分割(&b, -1),
         Some(sep) => {
             if sep.is_empty() {
                 return Err(运行时错误::新建("ValueError", "右分割：分隔符不能为空"));
@@ -2287,17 +2287,17 @@ fn bytes_rsplit(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) 
         pieces
     } else {
         let sep: &[u8] = sep_opt.as_deref().unwrap_or(b" ");
-        merge_front(pieces, (maxsplit + 1) as usize, sep)
+        合并前段(pieces, (maxsplit + 1) as usize, sep)
     };
     let list: Vec<值> = merged.into_iter().map(|p| 值::字节串(Rc::new(p))).collect();
     Ok(值::列表(Rc::new(std::cell::RefCell::new(list))))
 }
 
-fn partition_with(b: &[u8], sep: &[u8], rev: bool) -> (Vec<u8>, Vec<u8>, Vec<u8>) {
+fn 分区(b: &[u8], sep: &[u8], rev: bool) -> (Vec<u8>, Vec<u8>, Vec<u8>) {
     let 位置 = if rev {
-        find_in(b, sep, 0, b.len(), true)
+        在范围内查找(b, sep, 0, b.len(), true)
     } else {
-        find_bytes(b, sep)
+        查找字节(b, sep)
     };
     match 位置 {
         Some(i) => (
@@ -2314,26 +2314,26 @@ fn partition_with(b: &[u8], sep: &[u8], rev: bool) -> (Vec<u8>, Vec<u8>, Vec<u8>
         }
     }
 }
-fn bytes_partition(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let b = a_bytes(&实参, 0, "partition")?;
-    let sep = a_bytes(&实参, 1, "partition")?;
+fn 字节串_分区(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let b = 取字节串(&实参, 0, "partition")?;
+    let sep = 取字节串(&实参, 1, "partition")?;
     if sep.is_empty() {
         return Err(运行时错误::新建("ValueError", "分区：分隔符不能为空"));
     }
-    let (x, y, z) = partition_with(&b, &sep, false);
+    let (x, y, z) = 分区(&b, &sep, false);
     Ok(值::元组(Rc::new(vec![
         值::字节串(Rc::new(x)),
         值::字节串(Rc::new(y)),
         值::字节串(Rc::new(z)),
     ])))
 }
-fn bytes_rpartition(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let b = a_bytes(&实参, 0, "rpartition")?;
-    let sep = a_bytes(&实参, 1, "rpartition")?;
+fn 字节串_右分区(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let b = 取字节串(&实参, 0, "rpartition")?;
+    let sep = 取字节串(&实参, 1, "rpartition")?;
     if sep.is_empty() {
         return Err(运行时错误::新建("ValueError", "右分区：分隔符不能为空"));
     }
-    let (x, y, z) = partition_with(&b, &sep, true);
+    let (x, y, z) = 分区(&b, &sep, true);
     Ok(值::元组(Rc::new(vec![
         值::字节串(Rc::new(x)),
         值::字节串(Rc::new(y)),
@@ -2341,8 +2341,8 @@ fn bytes_rpartition(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<�
     ])))
 }
 
-fn bytes_splitlines(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let b = a_bytes(&实参, 0, "splitlines")?;
+fn 字节串_分割行(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let b = 取字节串(&实参, 0, "splitlines")?;
     let keepends = matches!(实参.get(1), Some(值::布尔(true)));
     let mut 输出: Vec<值> = Vec::new();
     let mut cur: Vec<u8> = Vec::new();
@@ -2372,21 +2372,21 @@ fn bytes_splitlines(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<�
     Ok(值::列表(Rc::new(std::cell::RefCell::new(输出))))
 }
 
-fn bytes_removeprefix(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let b = a_bytes(&实参, 0, "removeprefix")?;
-    let p = a_bytes(&实参, 1, "removeprefix")?;
+fn 字节串_移除前缀(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let b = 取字节串(&实参, 0, "removeprefix")?;
+    let p = 取字节串(&实参, 1, "removeprefix")?;
     let rest = if !p.is_empty() && b.starts_with(&p) { b[p.len()..].to_vec() } else { b.as_ref().clone() };
     Ok(值::字节串(Rc::new(rest)))
 }
-fn bytes_removesuffix(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let b = a_bytes(&实参, 0, "removesuffix")?;
-    let p = a_bytes(&实参, 1, "removesuffix")?;
+fn 字节串_移除后缀(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let b = 取字节串(&实参, 0, "removesuffix")?;
+    let p = 取字节串(&实参, 1, "removesuffix")?;
     let rest = if !p.is_empty() && b.ends_with(&p) { b[..b.len() - p.len()].to_vec() } else { b.as_ref().clone() };
     Ok(值::字节串(Rc::new(rest)))
 }
 
-fn pad_fill(实参: &[值], en: &str) -> Result<(usize, u8), 运行时错误> {
-    let width = a_int(实参, 1, en)?;
+fn 填充(实参: &[值], en: &str) -> Result<(usize, u8), 运行时错误> {
+    let width = 取整数(实参, 1, en)?;
     let fill = match 实参.get(2) {
         None => b' ',
         Some(值::字节串(f)) => {
@@ -2401,9 +2401,9 @@ fn pad_fill(实参: &[值], en: &str) -> Result<(usize, u8), 运行时错误> {
     };
     Ok((width.max(0) as usize, fill))
 }
-fn bytes_center(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let b = a_bytes(&实参, 0, "center")?;
-    let (w, fill) = pad_fill(&实参, "center")?;
+fn 字节串_居中(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let b = 取字节串(&实参, 0, "center")?;
+    let (w, fill) = 填充(&实参, "center")?;
     let n = b.len();
     if w <= n {
         return Ok(值::字节串(b));
@@ -2415,9 +2415,9 @@ fn bytes_center(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) 
     输出.extend(std::iter::repeat(fill).take(right));
     Ok(值::字节串(Rc::new(输出)))
 }
-fn bytes_ljust(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let b = a_bytes(&实参, 0, "ljust")?;
-    let (w, fill) = pad_fill(&实参, "ljust")?;
+fn 字节串_左对齐(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let b = 取字节串(&实参, 0, "ljust")?;
+    let (w, fill) = 填充(&实参, "ljust")?;
     if w <= b.len() {
         return Ok(值::字节串(b));
     }
@@ -2425,9 +2425,9 @@ fn bytes_ljust(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -
     输出.extend(std::iter::repeat(fill).take(w - b.len()));
     Ok(值::字节串(Rc::new(输出)))
 }
-fn bytes_rjust(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let b = a_bytes(&实参, 0, "rjust")?;
-    let (w, fill) = pad_fill(&实参, "rjust")?;
+fn 字节串_右对齐(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let b = 取字节串(&实参, 0, "rjust")?;
+    let (w, fill) = 填充(&实参, "rjust")?;
     if w <= b.len() {
         return Ok(值::字节串(b));
     }
@@ -2435,9 +2435,9 @@ fn bytes_rjust(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -
     输出.extend_from_slice(&b);
     Ok(值::字节串(Rc::new(输出)))
 }
-fn bytes_zfill(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let b = a_bytes(&实参, 0, "zfill")?;
-    let w = a_int(&实参, 1, "zfill")?.max(0) as usize;
+fn 字节串_补零(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let b = 取字节串(&实参, 0, "zfill")?;
+    let w = 取整数(&实参, 1, "zfill")?.max(0) as usize;
     if w <= b.len() {
         return Ok(值::字节串(b));
     }
@@ -2451,9 +2451,9 @@ fn bytes_zfill(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -
     输出.extend_from_slice(&body);
     Ok(值::字节串(Rc::new(输出)))
 }
-fn bytes_expandtabs(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let b = a_bytes(&实参, 0, "expandtabs")?;
-    let tab = a_opt_int(&实参, 1).unwrap_or(8).max(1) as usize;
+fn 字节串_展开制表(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let b = 取字节串(&实参, 0, "expandtabs")?;
+    let tab = 取可选整数(&实参, 1).unwrap_or(8).max(1) as usize;
     let mut 输出: Vec<u8> = Vec::new();
     let mut col = 0usize;
     for &c in b.iter() {
@@ -2480,7 +2480,7 @@ fn bytes_expandtabs(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<�
 // 字节数组（bytearray）方法
 // ———————————————————————————————————————————————————————————
 
-fn a_ba(实参: &[值], en: &str) -> Result<Rc<std::cell::RefCell<Vec<u8>>>, 运行时错误> {
+fn 取字节数组(实参: &[值], en: &str) -> Result<Rc<std::cell::RefCell<Vec<u8>>>, 运行时错误> {
     match 取实参(实参, 0, en)? {
         值::字节数组(b) => Ok(b.clone()),
         其他 => Err(类型错误(
@@ -2490,7 +2490,7 @@ fn a_ba(实参: &[值], en: &str) -> Result<Rc<std::cell::RefCell<Vec<u8>>>, 运
     }
 }
 
-fn a_ba_byte(实参: &[值], i: usize, en: &str) -> Result<u8, 运行时错误> {
+fn 取字节数组字节(实参: &[值], i: usize, en: &str) -> Result<u8, 运行时错误> {
     match 取实参(实参, i, en)? {
         值::整数(n) => {
             if *n < 0 || *n > 255 {
@@ -2509,15 +2509,15 @@ fn a_ba_byte(实参: &[值], i: usize, en: &str) -> Result<u8, 运行时错误> 
     }
 }
 
-fn ba_append(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let b = a_ba(&实参, "append")?;
-    let x = a_ba_byte(&实参, 1, "append")?;
+fn 字节数组_添加(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let b = 取字节数组(&实参, "append")?;
+    let x = 取字节数组字节(&实参, 1, "append")?;
     b.borrow_mut().push(x);
     Ok(值::空)
 }
 
-fn ba_extend(vm: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let b = a_ba(&实参, "extend")?;
+fn 字节数组_扩展(vm: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let b = 取字节数组(&实参, "extend")?;
     let 项目 = vm.迭代为列表(取实参(&实参, 1, "extend")?)?;
     let mut 输出: Vec<u8> = Vec::with_capacity(项目.len());
     for it in 项目 {
@@ -2527,10 +2527,10 @@ fn ba_extend(vm: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<�
     Ok(值::空)
 }
 
-fn ba_insert(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let b = a_ba(&实参, "insert")?;
-    let idx = a_int(&实参, 1, "insert")?;
-    let x = a_ba_byte(&实参, 2, "insert")?;
+fn 字节数组_插入(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let b = 取字节数组(&实参, "insert")?;
+    let idx = 取整数(&实参, 1, "insert")?;
+    let x = 取字节数组字节(&实参, 2, "insert")?;
     let mut v = b.borrow_mut();
     let n = v.len() as i64;
     let at = if idx < 0 { (idx + n).max(0) } else { idx.min(n) };
@@ -2538,8 +2538,8 @@ fn ba_insert(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> 
     Ok(值::空)
 }
 
-fn ba_pop(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let b = a_ba(&实参, "pop")?;
+fn 字节数组_弹出(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let b = 取字节数组(&实参, "pop")?;
     let mut v = b.borrow_mut();
     let n = v.len() as i64;
     if n == 0 {
@@ -2563,9 +2563,9 @@ fn ba_pop(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Res
     Ok(值::整数(x as i64))
 }
 
-fn ba_remove(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let b = a_ba(&实参, "remove")?;
-    let x = a_ba_byte(&实参, 1, "remove")?;
+fn 字节数组_移除(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let b = 取字节数组(&实参, "remove")?;
+    let x = 取字节数组字节(&实参, 1, "remove")?;
     let mut v = b.borrow_mut();
     match v.iter().position(|&c| c == x) {
         Some(i) => {
@@ -2576,18 +2576,18 @@ fn ba_remove(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> 
     }
 }
 
-fn ba_clear(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    a_ba(&实参, "clear")?.borrow_mut().clear();
+fn 字节数组_清空(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    取字节数组(&实参, "clear")?.borrow_mut().clear();
     Ok(值::空)
 }
 
-fn ba_reverse(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    a_ba(&实参, "reverse")?.borrow_mut().reverse();
+fn 字节数组_反转(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    取字节数组(&实参, "reverse")?.borrow_mut().reverse();
     Ok(值::空)
 }
 
-fn ba_sort(vm: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let b = a_ba(&实参, "sort")?;
+fn 字节数组_排序(vm: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let b = 取字节数组(&实参, "sort")?;
     let kw = std::mem::take(&mut vm.pending_kwargs);
     let mut reverse = false;
     for (k, v) in kw {
@@ -2604,26 +2604,26 @@ fn ba_sort(vm: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值
     Ok(值::空)
 }
 
-fn ba_copy(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let b = a_ba(&实参, "copy")?;
+fn 字节数组_复制(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let b = 取字节数组(&实参, "copy")?;
     let 输出 = b.borrow().clone();
     Ok(值::字节数组(Rc::new(std::cell::RefCell::new(输出))))
 }
 
-fn ba_count(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let b = a_ba(&实参, "count")?;
-    let x = a_ba_byte(&实参, 1, "count")?;
+fn 字节数组_计数(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let b = 取字节数组(&实参, "count")?;
+    let x = 取字节数组字节(&实参, 1, "count")?;
     let n = b.borrow().iter().filter(|&&c| c == x).count() as i64;
     Ok(值::整数(n))
 }
 
-fn ba_index(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let b = a_ba(&实参, "index")?;
-    let x = a_ba_byte(&实参, 1, "index")?;
+fn 字节数组_索引(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let b = 取字节数组(&实参, "index")?;
+    let x = 取字节数组字节(&实参, 1, "index")?;
     let v = b.borrow();
     let n = v.len() as i64;
-    let mut start = 实参.get(2).map(|_| a_int(&实参, 2, "index")).transpose()?.unwrap_or(0);
-    let mut end = 实参.get(3).map(|_| a_int(&实参, 3, "index")).transpose()?.unwrap_or(n);
+    let mut start = 实参.get(2).map(|_| 取整数(&实参, 2, "index")).transpose()?.unwrap_or(0);
+    let mut end = 实参.get(3).map(|_| 取整数(&实参, 3, "index")).transpose()?.unwrap_or(n);
     if start < 0 {
         start += n;
     }
@@ -2640,8 +2640,8 @@ fn ba_index(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> R
     Err(运行时错误::新建("ValueError", "index：字节数组里没有这个值"))
 }
 
-fn ba_decode(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let b = a_ba(&实参, "decode")?;
+fn 字节数组_解码(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let b = 取字节数组(&实参, "decode")?;
     let r = match std::str::from_utf8(&b.borrow()) {
         Ok(s) => Ok(文本值(s.to_string())),
         Err(_) => Err(运行时错误::新建(
@@ -2652,8 +2652,8 @@ fn ba_decode(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> 
     r
 }
 
-fn ba_hex(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let b = a_ba(&实参, "hex")?;
+fn 字节数组_十六进制(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let b = 取字节数组(&实参, "hex")?;
     let mut s = String::with_capacity(b.borrow().len() * 2);
     for x in b.borrow().iter() {
         s.push_str(&format!("{:02x}", x));
@@ -2661,55 +2661,55 @@ fn ba_hex(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Res
     Ok(文本值(s))
 }
 
-fn ba_wrap(v: Vec<u8>) -> 值 {
+fn 字节数组_包装(v: Vec<u8>) -> 值 {
     值::字节数组(Rc::new(std::cell::RefCell::new(v)))
 }
 
-fn ba_split(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let bv = a_ba(&实参, "split")?.borrow().clone();
-    let sep = a_opt_bytes(&实参, 1, "split")?;
-    let maxsplit = a_opt_int(&实参, 2).unwrap_or(-1);
-    let pieces = split_pieces(&bv, &sep, maxsplit)?;
-    let list: Vec<值> = pieces.into_iter().map(ba_wrap).collect();
+fn 字节数组_分割(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let bv = 取字节数组(&实参, "split")?.borrow().clone();
+    let sep = 取可选字节串(&实参, 1, "split")?;
+    let maxsplit = 取可选整数(&实参, 2).unwrap_or(-1);
+    let pieces = 分割片段(&bv, &sep, maxsplit)?;
+    let list: Vec<值> = pieces.into_iter().map(字节数组_包装).collect();
     Ok(值::列表(Rc::new(std::cell::RefCell::new(list))))
 }
 
-fn ba_rsplit(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let bv = a_ba(&实参, "rsplit")?.borrow().clone();
-    let sep_opt = a_opt_bytes(&实参, 1, "rsplit")?;
-    let maxsplit = a_opt_int(&实参, 2).unwrap_or(-1);
-    let pieces = split_pieces(&bv, &sep_opt, -1)?;
+fn 字节数组_右分割(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let bv = 取字节数组(&实参, "rsplit")?.borrow().clone();
+    let sep_opt = 取可选字节串(&实参, 1, "rsplit")?;
+    let maxsplit = 取可选整数(&实参, 2).unwrap_or(-1);
+    let pieces = 分割片段(&bv, &sep_opt, -1)?;
     let merged = if maxsplit < 0 {
         pieces
     } else {
-        merge_front(pieces, (maxsplit + 1) as usize, sep_opt.as_deref().unwrap_or(b" "))
+        合并前段(pieces, (maxsplit + 1) as usize, sep_opt.as_deref().unwrap_or(b" "))
     };
-    let list: Vec<值> = merged.into_iter().map(ba_wrap).collect();
+    let list: Vec<值> = merged.into_iter().map(字节数组_包装).collect();
     Ok(值::列表(Rc::new(std::cell::RefCell::new(list))))
 }
 
-fn ba_partition(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let bv = a_ba(&实参, "partition")?.borrow().clone();
-    let sep = a_bytes(&实参, 1, "partition")?;
+fn 字节数组_分区(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let bv = 取字节数组(&实参, "partition")?.borrow().clone();
+    let sep = 取字节串(&实参, 1, "partition")?;
     if sep.is_empty() {
         return Err(运行时错误::新建("ValueError", "分区：分隔符不能为空"));
     }
-    let (x, y, z) = partition_with(&bv, &sep, false);
-    Ok(值::元组(Rc::new(vec![ba_wrap(x), ba_wrap(y), ba_wrap(z)])))
+    let (x, y, z) = 分区(&bv, &sep, false);
+    Ok(值::元组(Rc::new(vec![字节数组_包装(x), 字节数组_包装(y), 字节数组_包装(z)])))
 }
 
-fn ba_rpartition(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let bv = a_ba(&实参, "rpartition")?.borrow().clone();
-    let sep = a_bytes(&实参, 1, "rpartition")?;
+fn 字节数组_右分区(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let bv = 取字节数组(&实参, "rpartition")?.borrow().clone();
+    let sep = 取字节串(&实参, 1, "rpartition")?;
     if sep.is_empty() {
         return Err(运行时错误::新建("ValueError", "右分区：分隔符不能为空"));
     }
-    let (x, y, z) = partition_with(&bv, &sep, true);
-    Ok(值::元组(Rc::new(vec![ba_wrap(x), ba_wrap(y), ba_wrap(z)])))
+    let (x, y, z) = 分区(&bv, &sep, true);
+    Ok(值::元组(Rc::new(vec![字节数组_包装(x), 字节数组_包装(y), 字节数组_包装(z)])))
 }
 
-fn ba_splitlines(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let bv = a_ba(&实参, "splitlines")?.borrow().clone();
+fn 字节数组_分割行(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let bv = 取字节数组(&实参, "splitlines")?.borrow().clone();
     let keepends = matches!(实参.get(1), Some(值::布尔(true)));
     let mut 输出: Vec<值> = Vec::new();
     let mut cur: Vec<u8> = Vec::new();
@@ -2726,7 +2726,7 @@ fn ba_splitlines(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>)
                 }
                 i += 1;
             }
-            输出.push(ba_wrap(std::mem::take(&mut cur)));
+            输出.push(字节数组_包装(std::mem::take(&mut cur)));
             i += 1;
         } else {
             cur.push(c);
@@ -2734,25 +2734,25 @@ fn ba_splitlines(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>)
         }
     }
     if !cur.is_empty() {
-        输出.push(ba_wrap(cur));
+        输出.push(字节数组_包装(cur));
     }
     Ok(值::列表(Rc::new(std::cell::RefCell::new(输出))))
 }
 
-fn ba_strip(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let bv = a_ba(&实参, "strip")?.borrow().clone();
-    let set = a_opt_bytes(&实参, 1, "strip")?;
-    let (s, e) = strip_bounds(&bv, &set, true, true);
-    Ok(ba_wrap(bv[s..e].to_vec()))
+fn 字节数组_去空白(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let bv = 取字节数组(&实参, "strip")?.borrow().clone();
+    let set = 取可选字节串(&实参, 1, "strip")?;
+    let (s, e) = 去空白边界(&bv, &set, true, true);
+    Ok(字节数组_包装(bv[s..e].to_vec()))
 }
 
-fn ba_replace(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let bv = a_ba(&实参, "replace")?.borrow().clone();
-    let from = a_bytes(&实参, 1, "replace")?;
-    let to = a_bytes(&实参, 2, "replace")?;
-    let count = a_opt_int(&实参, 3).unwrap_or(-1);
+fn 字节数组_替换(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let bv = 取字节数组(&实参, "replace")?.borrow().clone();
+    let from = 取字节串(&实参, 1, "replace")?;
+    let to = 取字节串(&实参, 2, "replace")?;
+    let count = 取可选整数(&实参, 3).unwrap_or(-1);
     if from.is_empty() {
-        return Ok(ba_wrap(bv));
+        return Ok(字节数组_包装(bv));
     }
     let mut 输出: Vec<u8> = Vec::new();
     let mut i = 0usize;
@@ -2767,39 +2767,39 @@ fn ba_replace(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) ->
             i += 1;
         }
     }
-    Ok(ba_wrap(输出))
+    Ok(字节数组_包装(输出))
 }
 
-fn ba_find(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let bv = a_ba(&实参, "find")?.borrow().clone();
-    let p = a_bytes(&实参, 1, "find")?;
-    let (s, e) = clamp_range(bv.len(), a_opt_int(&实参, 2), a_opt_int(&实参, 3));
-    Ok(值::整数(find_in(&bv, &p, s, e, false).map(|i| i as i64).unwrap_or(-1)))
+fn 字节数组_查找(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let bv = 取字节数组(&实参, "find")?.borrow().clone();
+    let p = 取字节串(&实参, 1, "find")?;
+    let (s, e) = 限制范围(bv.len(), 取可选整数(&实参, 2), 取可选整数(&实参, 3));
+    Ok(值::整数(在范围内查找(&bv, &p, s, e, false).map(|i| i as i64).unwrap_or(-1)))
 }
 
-fn ba_rfind(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let bv = a_ba(&实参, "rfind")?.borrow().clone();
-    let p = a_bytes(&实参, 1, "rfind")?;
-    let (s, e) = clamp_range(bv.len(), a_opt_int(&实参, 2), a_opt_int(&实参, 3));
-    Ok(值::整数(find_in(&bv, &p, s, e, true).map(|i| i as i64).unwrap_or(-1)))
+fn 字节数组_右查找(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let bv = 取字节数组(&实参, "rfind")?.borrow().clone();
+    let p = 取字节串(&实参, 1, "rfind")?;
+    let (s, e) = 限制范围(bv.len(), 取可选整数(&实参, 2), 取可选整数(&实参, 3));
+    Ok(值::整数(在范围内查找(&bv, &p, s, e, true).map(|i| i as i64).unwrap_or(-1)))
 }
 
-fn ba_startswith(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let bv = a_ba(&实参, "startswith")?.borrow().clone();
-    let p = a_bytes(&实参, 1, "startswith")?;
-    let (s, e) = clamp_range(bv.len(), a_opt_int(&实参, 2), a_opt_int(&实参, 3));
+fn 字节数组_开始于(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let bv = 取字节数组(&实参, "startswith")?.borrow().clone();
+    let p = 取字节串(&实参, 1, "startswith")?;
+    let (s, e) = 限制范围(bv.len(), 取可选整数(&实参, 2), 取可选整数(&实参, 3));
     Ok(值::布尔(e - s >= p.len() && &bv[s..s + p.len()] == p.as_slice()))
 }
 
-fn ba_endswith(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let bv = a_ba(&实参, "endswith")?.borrow().clone();
-    let p = a_bytes(&实参, 1, "endswith")?;
-    let (s, e) = clamp_range(bv.len(), a_opt_int(&实参, 2), a_opt_int(&实参, 3));
+fn 字节数组_结束于(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let bv = 取字节数组(&实参, "endswith")?.borrow().clone();
+    let p = 取字节串(&实参, 1, "endswith")?;
+    let (s, e) = 限制范围(bv.len(), 取可选整数(&实参, 2), 取可选整数(&实参, 3));
     Ok(值::布尔(e - s >= p.len() && &bv[e - p.len()..e] == p.as_slice()))
 }
 
-fn ba_join(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let sep = a_ba(&实参, "join")?.borrow().clone();
+fn 字节数组_连接(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let sep = 取字节数组(&实参, "join")?.borrow().clone();
     let 项目 = match 取实参(&实参, 1, "join")? {
         值::列表(l) => l.borrow().clone(),
         值::元组(t) => t.as_ref().clone(),
@@ -2815,16 +2815,16 @@ fn ba_join(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Re
         if i > 0 {
             输出.extend_from_slice(&sep);
         }
-        输出.extend_from_slice(&a_bytes(std::slice::from_ref(item), 0, "join")?);
+        输出.extend_from_slice(&取字节串(std::slice::from_ref(item), 0, "join")?);
     }
-    Ok(ba_wrap(输出))
+    Ok(字节数组_包装(输出))
 }
 
 // ———————————————————————————————————————————————————————————
 // 冻结集合（frozenset）方法
 // ———————————————————————————————————————————————————————————
 
-fn a_fs(实参: &[值], en: &str) -> Result<Rc<Vec<值>>, 运行时错误> {
+fn 取冻结集合(实参: &[值], en: &str) -> Result<Rc<Vec<值>>, 运行时错误> {
     match 取实参(实参, 0, en)? {
         值::冻结集合(s) => Ok(s.clone()),
         其他 => Err(类型错误(
@@ -2834,13 +2834,13 @@ fn a_fs(实参: &[值], en: &str) -> Result<Rc<Vec<值>>, 运行时错误> {
     }
 }
 
-fn fs_copy(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let s = a_fs(&实参, "copy")?;
+fn 冻结集合_复制(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let s = 取冻结集合(&实参, "copy")?;
     Ok(值::冻结集合(Rc::new(s.as_ref().clone())))
 }
 
-fn fs_union(vm: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let s = a_fs(&实参, "union")?;
+fn 冻结集合_并集(vm: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let s = 取冻结集合(&实参, "union")?;
     let 其他 = vm.迭代为列表(取实参(&实参, 1, "union")?)?;
     let mut 输出: Vec<值> = s.as_ref().clone();
     for it in 其他 {
@@ -2851,25 +2851,25 @@ fn fs_union(vm: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<�
     Ok(值::冻结集合(Rc::new(输出)))
 }
 
-fn fs_intersection(vm: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let s = a_fs(&实参, "intersection")?;
+fn 冻结集合_交集(vm: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let s = 取冻结集合(&实参, "intersection")?;
     let 其他 = vm.迭代为列表(取实参(&实参, 1, "intersection")?)?;
     let 输出: Vec<值> = s.iter().filter(|x| 其他.contains(x)).cloned().collect();
     Ok(值::冻结集合(Rc::new(输出)))
 }
 
-fn fs_difference(vm: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let s = a_fs(&实参, "difference")?;
+fn 冻结集合_差集(vm: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let s = 取冻结集合(&实参, "difference")?;
     let 其他 = vm.迭代为列表(取实参(&实参, 1, "difference")?)?;
     let 输出: Vec<值> = s.iter().filter(|x| !其他.contains(x)).cloned().collect();
     Ok(值::冻结集合(Rc::new(输出)))
 }
 
-fn fs_symmetric_difference(
+fn 冻结集合_对称差集(
     vm: &mut crate::虚拟机::虚拟机,
     实参: Vec<值>,
 ) -> Result<值, 运行时错误> {
-    let s = a_fs(&实参, "symmetric_difference")?;
+    let s = 取冻结集合(&实参, "symmetric_difference")?;
     let 其他 = vm.迭代为列表(取实参(&实参, 1, "symmetric_difference")?)?;
     let mut 输出: Vec<值> = s.iter().filter(|x| !其他.contains(x)).cloned().collect();
     for it in 其他 {
@@ -2880,20 +2880,20 @@ fn fs_symmetric_difference(
     Ok(值::冻结集合(Rc::new(输出)))
 }
 
-fn fs_issubset(vm: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let s = a_fs(&实参, "issubset")?;
+fn 冻结集合_是子集(vm: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let s = 取冻结集合(&实参, "issubset")?;
     let 其他 = vm.迭代为列表(取实参(&实参, 1, "issubset")?)?;
     Ok(值::布尔(s.iter().all(|x| 其他.contains(x))))
 }
 
-fn fs_issuperset(vm: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let s = a_fs(&实参, "issuperset")?;
+fn 冻结集合_是超集(vm: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let s = 取冻结集合(&实参, "issuperset")?;
     let 其他 = vm.迭代为列表(取实参(&实参, 1, "issuperset")?)?;
     Ok(值::布尔(其他.iter().all(|x| s.contains(x))))
 }
 
-fn fs_isdisjoint(vm: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let s = a_fs(&实参, "isdisjoint")?;
+fn 冻结集合_无交集(vm: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let s = 取冻结集合(&实参, "isdisjoint")?;
     let 其他 = vm.迭代为列表(取实参(&实参, 1, "isdisjoint")?)?;
     Ok(值::布尔(!其他.iter().any(|x| s.contains(x))))
 }
@@ -2902,37 +2902,37 @@ fn fs_isdisjoint(vm: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Resu
 // 整数 / 浮点数方法
 // ———————————————————————————————————————————————————————————
 
-fn an_int(实参: &[值], en: &str) -> Result<i64, 运行时错误> {
+fn 取整数参数(实参: &[值], en: &str) -> Result<i64, 运行时错误> {
     match 取实参(实参, 0, en)? {
         值::整数(n) => Ok(*n),
         值::布尔(b) => Ok(if *b { 1 } else { 0 }),
         其他 => Err(类型错误(en, format!("应当是整数，而得到「{}」", 其他.类型名()))),
     }
 }
-fn int_is_even(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    Ok(值::布尔(an_int(&实参, "is_even")? % 2 == 0))
+fn 整数_偶数(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    Ok(值::布尔(取整数参数(&实参, "is_even")? % 2 == 0))
 }
-fn int_is_odd(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    Ok(值::布尔(an_int(&实参, "is_odd")? % 2 != 0))
+fn 整数_奇数(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    Ok(值::布尔(取整数参数(&实参, "is_odd")? % 2 != 0))
 }
-fn int_to_string(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    Ok(文本值(an_int(&实参, "to_string")?.to_string()))
+fn 整数_转文本(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    Ok(文本值(取整数参数(&实参, "to_string")?.to_string()))
 }
-fn int_abs(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    Ok(值::整数(an_int(&实参, "abs")?.abs()))
+fn 整数_绝对值(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    Ok(值::整数(取整数参数(&实参, "abs")?.abs()))
 }
-fn int_bit_length(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let n = an_int(&实参, "bit_length")?;
+fn 整数_位长(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let n = 取整数参数(&实参, "bit_length")?;
     let v = (n as i128).abs();
     Ok(值::整数(if v == 0 { 0 } else { v.ilog2() as i64 + 1 }))
 }
-fn int_is_integer(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let _ = an_int(&实参, "is_integer")?;
+fn 整数_是整数(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let _ = 取整数参数(&实参, "is_integer")?;
     Ok(值::布尔(true))
 }
 
-fn int_bit_count(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let n = an_int(&实参, "bit_count")?;
+fn 整数_位数(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let n = 取整数参数(&实参, "bit_count")?;
     Ok(值::整数((n as i128).abs().count_ones() as i64))
 }
 
@@ -2951,8 +2951,8 @@ fn 字节序参数(实参: &[值], i: usize) -> Result<bool, 运行时错误> {
     }
 }
 
-fn int_to_bytes(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let n = an_int(&实参, "to_bytes")?;
+fn 整数_转字节(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let n = 取整数参数(&实参, "to_bytes")?;
     let little = 字节序参数(&实参, 2)?;
     let signed = matches!(实参.get(3), Some(值::布尔(true)));
     let width = match 实参.get(1) {
@@ -2983,7 +2983,7 @@ fn int_to_bytes(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) 
     Ok(值::字节串(std::rc::Rc::new(输出)))
 }
 
-fn int_from_bytes(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+fn 整数_从字节(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     // `整数.从字节(...)` 是类方法：第一个实参是类型，真正的数据在 args[1]。
     let off = if matches!(实参.get(0), Some(值::字节串(_)) | Some(值::字节数组(_))) {
         0
@@ -3011,26 +3011,26 @@ fn int_from_bytes(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>
     }
     Ok(值::整数(raw as i64))
 }
-fn a_float(实参: &[值], en: &str) -> Result<f64, 运行时错误> {
+fn 取浮点数(实参: &[值], en: &str) -> Result<f64, 运行时错误> {
     match 取实参(实参, 0, en)? {
         值::浮点(f) => Ok(*f),
         值::整数(n) => Ok(*n as f64),
         其他 => Err(类型错误(en, format!("应当是浮点数，而得到「{}」", 其他.类型名()))),
     }
 }
-fn float_is_finite(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    Ok(值::布尔(a_float(&实参, "is_finite")?.is_finite()))
+fn 浮点数_有限(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    Ok(值::布尔(取浮点数(&实参, "is_finite")?.is_finite()))
 }
-fn float_is_integer(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    Ok(值::布尔(a_float(&实参, "is_integer")?.fract() == 0.0))
+fn 浮点数_是整数(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    Ok(值::布尔(取浮点数(&实参, "is_integer")?.fract() == 0.0))
 }
-fn float_is_nan(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let f = a_float(&实参, "is_nan")?;
+fn 浮点数_是非数值(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let f = 取浮点数(&实参, "is_nan")?;
     Ok(值::布尔(f.is_nan()))
 }
 
-fn float_hex(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let f = a_float(&实参, "hex")?;
+fn 浮点数_十六进制(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let f = 取浮点数(&实参, "hex")?;
     if !f.is_finite() {
         return Ok(值::文本(
             if f.is_nan() {
@@ -3063,8 +3063,8 @@ fn float_hex(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> 
     Ok(值::文本(format!("{}0x{}.{}p{}{}", sign, lead, frac, if e < 0 { "-" } else { "+" }, e.abs()).into()))
 }
 
-fn float_integer_ratio(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let f = a_float(&实参, "as_integer_ratio")?;
+fn 浮点数_整数比(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let f = 取浮点数(&实参, "as_integer_ratio")?;
     if !f.is_finite() {
         return Err(运行时错误::新建("OverflowError", "不能把无穷大或非数值转换为整数比"));
     }
@@ -3090,9 +3090,9 @@ fn float_integer_ratio(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec
     ])))
 }
 
-fn float_to_string(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let f = a_float(&实参, "to_string")?;
-    Ok(文本值(fmt_float(f)))
+fn 浮点数_转文本(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let f = 取浮点数(&实参, "to_string")?;
+    Ok(文本值(格式化浮点(f)))
 }
 
 // 让迭代器的类型在 `type_of` 里可用。
@@ -3104,15 +3104,15 @@ fn _iterator_hint(_: &迭代器对象) {}
 // ———————————————————————————————————————————————————————————
 
 /// 取第一个实参里的生成器。
-fn a_generator(实参: &[值], en: &str) -> Result<Rc<std::cell::RefCell<crate::虚拟机::生成器对象>>, 运行时错误> {
+fn 取生成器(实参: &[值], en: &str) -> Result<Rc<std::cell::RefCell<crate::虚拟机::生成器对象>>, 运行时错误> {
     match 实参.first() {
         Some(值::生成器(g)) => Ok(g.clone()),
         _ => Err(类型错误(en, "只能对生成器调用")),
     }
 }
 
-fn gen_send(vm: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let g = a_generator(&实参, "send")?;
+fn 生成器_发送(vm: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let g = 取生成器(&实参, "send")?;
     let sent = 实参.get(1).cloned().unwrap_or(值::空);
     if !g.borrow().开始时刻 && !matches!(sent, 值::空) {
         return Err(类型错误("send", "不能向刚创建的生成器发送非空值"));
@@ -3123,8 +3123,8 @@ fn gen_send(vm: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<�
     }
 }
 
-fn gen_throw(vm: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let g = a_generator(&实参, "throw")?;
+fn 生成器_抛出(vm: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let g = 取生成器(&实参, "throw")?;
     let exc = match 实参.get(1).cloned().unwrap_or(值::空) {
         值::类型(t) if t.是异常 => vm.调用值(&值::类型(t), vec![], vec![])?,
         其他 => 其他,
@@ -3135,8 +3135,8 @@ fn gen_throw(vm: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<�
     }
 }
 
-fn gen_close(vm: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let g = a_generator(&实参, "close")?;
+fn 生成器_关闭(vm: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let g = 取生成器(&实参, "close")?;
     if g.borrow().已完成 {
         return Ok(值::空);
     }
@@ -3154,7 +3154,7 @@ fn gen_close(vm: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<�
 // 复数方法
 // ———————————————————————————————————————————————————————————
 
-fn complex_conjugate(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+fn 复数_共轭(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     match 取实参(&实参, 0, "conjugate")? {
         值::复数(re, im) => Ok(值::复数(*re, -*im)),
         其他 => Err(类型错误(
@@ -3164,7 +3164,7 @@ fn complex_conjugate(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<�
     }
 }
 
-fn fraction_floor(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+fn 分数_向下取整(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let (num, den) = match 实参.first() {
         Some(值::分数(n, d)) => (*n as i128, *d as i128),
         _ => {
@@ -3181,7 +3181,7 @@ fn fraction_floor(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>
     }
 }
 
-fn fraction_ceil(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+fn 分数_向上取整(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let (num, den) = match 实参.first() {
         Some(值::分数(n, d)) => (*n as i128, *d as i128),
         _ => {
@@ -3199,14 +3199,14 @@ fn fraction_ceil(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>)
     }
 }
 
-fn decimal_parts(v: &值) -> Result<(i128, u32), 运行时错误> {
+fn 十进制_部分(v: &值) -> Result<(i128, u32), 运行时错误> {
     match v {
         值::十进制(n, s) => Ok((*n, *s)),
         _ => Err(运行时错误::新建("TypeError", "需要十进制实参")),
     }
 }
 
-fn dec_pow10(k: u32) -> Option<i128> {
+fn 十进制十的幂(k: u32) -> Option<i128> {
     let mut v: i128 = 1;
     let mut i = k;
     while i > 0 {
@@ -3217,14 +3217,14 @@ fn dec_pow10(k: u32) -> Option<i128> {
 }
 
 /// 四舍五入到目标小数位数（银行家舍入，与 CPython `ROUND_HALF_EVEN` 一致）。
-fn decimal_round_to(值: i128, scale: u32, target: u32) -> Option<i128> {
+fn 十进制_舍入到(值: i128, scale: u32, target: u32) -> Option<i128> {
     if target >= scale {
         let k = target - scale;
-        let p = dec_pow10(k)?;
+        let p = 十进制十的幂(k)?;
         return 值.checked_mul(p);
     }
     let k = scale - target;
-    let p = dec_pow10(k)?;
+    let p = 十进制十的幂(k)?;
     let q = 值 / p;
     let r = 值 % p;
     let twice = (r.unsigned_abs()).checked_mul(2)?;
@@ -3239,8 +3239,8 @@ fn decimal_round_to(值: i128, scale: u32, target: u32) -> Option<i128> {
     Some(rounded)
 }
 
-fn decimal_quantize(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let (v, s) = decimal_parts(&实参[0])?;
+fn 十进制_量化(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let (v, s) = 十进制_部分(&实参[0])?;
     let (_, target) = match 实参.get(1) {
         Some(值::十进制(_, t)) => (v, *t),
         Some(值::整数(t)) => (v, *t as u32),
@@ -3251,15 +3251,15 @@ fn decimal_quantize(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<�
             ))
         }
     };
-    match decimal_round_to(v, s, target) {
+    match 十进制_舍入到(v, s, target) {
         Some(n) => Ok(值::十进制(n, target)),
         None => Err(运行时错误::新建("OverflowError", "量化结果超出范围")),
     }
 }
 
-fn decimal_floor(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let (v, s) = decimal_parts(&实参[0])?;
-    let p = match dec_pow10(s) {
+fn 十进制_向下取整(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let (v, s) = 十进制_部分(&实参[0])?;
+    let p = match 十进制十的幂(s) {
         Some(p) => p,
         None => return Err(运行时错误::新建("OverflowError", "十进制小数位数过大")),
     };
@@ -3270,9 +3270,9 @@ fn decimal_floor(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>)
     Ok(值::整数(q as i64))
 }
 
-fn decimal_ceil(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let (v, s) = decimal_parts(&实参[0])?;
-    let p = match dec_pow10(s) {
+fn 十进制_向上取整(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let (v, s) = 十进制_部分(&实参[0])?;
+    let p = match 十进制十的幂(s) {
         Some(p) => p,
         None => return Err(运行时错误::新建("OverflowError", "十进制小数位数过大")),
     };
@@ -3284,7 +3284,7 @@ fn decimal_ceil(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) 
     Ok(值::整数(q as i64))
 }
 
-fn mv_obj(v: &值) -> Result<Rc<crate::值模块::内存视图对象>, 运行时错误> {
+fn 内存视图_对象(v: &值) -> Result<Rc<crate::值模块::内存视图对象>, 运行时错误> {
     match v {
         值::内存视图(m) => Ok(m.clone()),
         _ => Err(运行时错误::新建("TypeError", "需要内存视图实参")),
@@ -3326,13 +3326,13 @@ fn 解析_内存视图格式(fmt: &str) -> Result<(Rc<str>, usize), 运行时错
     Ok((Rc::from(normalized.as_str()), size))
 }
 
-fn memoryview_tobytes(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let m = mv_obj(&实参[0])?;
+fn 内存视图_转字节串(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let m = 内存视图_对象(&实参[0])?;
     let bytes = m.转字节串();
     Ok(值::字节串(Rc::new(bytes)))
 }
 
-fn mv_nest(项目: &[值], dims: &[usize], 位置: &mut usize) -> 值 {
+fn 内存视图_嵌套(项目: &[值], dims: &[usize], 位置: &mut usize) -> 值 {
     if dims.is_empty() {
         let v = 项目.get(*位置).cloned().unwrap_or(值::空);
         *位置 += 1;
@@ -3340,19 +3340,19 @@ fn mv_nest(项目: &[值], dims: &[usize], 位置: &mut usize) -> 值 {
     }
     let mut 输出 = Vec::with_capacity(dims[0]);
     for _ in 0..dims[0] {
-        输出.push(mv_nest(项目, &dims[1..], 位置));
+        输出.push(内存视图_嵌套(项目, &dims[1..], 位置));
     }
     值::列表(Rc::new(std::cell::RefCell::new(输出)))
 }
 
-fn memoryview_tolist(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let m = mv_obj(&实参[0])?;
+fn 内存视图_转列表(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let m = 内存视图_对象(&实参[0])?;
     Ok(m.转列表())
 }
 
 /// `内存视图.转换(格式, 形状?)`：返回**新的内存视图**（带 format/itemsize/shape）。
-fn memoryview_cast(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let m = mv_obj(&实参[0])?;
+fn 内存视图_转换(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let m = 内存视图_对象(&实参[0])?;
     let fmt = match 实参.get(1) {
         Some(值::文本(s)) => s.to_string(),
         _ => return Err(运行时错误::新建("TypeError", "“转换”需要格式字符串")),
@@ -3421,18 +3421,18 @@ fn memoryview_cast(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值
     ))))
 }
 
-fn memoryview_format(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let m = mv_obj(&实参[0])?;
+fn 内存视图_格式化(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let m = 内存视图_对象(&实参[0])?;
     Ok(值::文本(m.格式.clone()))
 }
 
-fn memoryview_itemsize(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let m = mv_obj(&实参[0])?;
+fn 内存视图_项目大小(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let m = 内存视图_对象(&实参[0])?;
     Ok(值::整数(m.项大小 as i64))
 }
 
-fn memoryview_shape(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let m = mv_obj(&实参[0])?;
+fn 内存视图_形状(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let m = 内存视图_对象(&实参[0])?;
     let shape: Vec<值> = if m.形状.is_empty() {
         vec![值::整数(m.长度() as i64)]
     } else {
@@ -3441,13 +3441,13 @@ fn memoryview_shape(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<�
     Ok(值::列表(Rc::new(std::cell::RefCell::new(shape))))
 }
 
-fn memoryview_nbytes(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let m = mv_obj(&实参[0])?;
+fn 内存视图_字节数(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let m = 内存视图_对象(&实参[0])?;
     Ok(值::整数(m.字节数 as i64))
 }
 
-fn memoryview_hex(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let m = mv_obj(&实参[0])?;
+fn 内存视图_十六进制(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let m = 内存视图_对象(&实参[0])?;
     let mut 输出 = String::with_capacity(m.字节数 * 2);
     for x in m.缓冲.borrow()[m.偏移..m.偏移 + m.字节数].iter() {
         输出.push_str(&format!("{:02x}", x));
@@ -3494,7 +3494,7 @@ pub fn 属性设(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时�
 }
 
 /// 取出描述符实例字典里保存的「函数」。
-fn descriptor_func(v: &值) -> Option<值> {
+fn 描述符函数(v: &值) -> Option<值> {
     match v {
         值::实例(i) => i.borrow().字典字段.borrow().get("函数").cloned(),
         _ => None,
@@ -3505,7 +3505,7 @@ fn descriptor_func(v: &值) -> Option<值> {
 pub fn 类方法取(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let this = 实参.first().cloned().unwrap_or(值::空);
     let owner = 实参.get(2).cloned().unwrap_or(值::空);
-    match descriptor_func(&this) {
+    match 描述符函数(&this) {
         Some(f) if !matches!(f, 值::空) => Ok(值::绑定方法(Rc::new(绑定方法对象 {
             函数值: f,
             自身对象: owner,
@@ -3520,7 +3520,7 @@ pub fn 类方法取(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值,
 /// `静态方法.__获取描述器__(自身, 实例, 所有类)`：原样返回函数。
 pub fn 静态方法取(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let this = 实参.first().cloned().unwrap_or(值::空);
-    match descriptor_func(&this) {
+    match 描述符函数(&this) {
         Some(f) if !matches!(f, 值::空) => Ok(f),
         _ => Err(运行时错误::新建(
             "AttributeError",

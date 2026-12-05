@@ -2884,7 +2884,7 @@ fn ser_text(v: &值) -> String {
         值::布尔(true) => "真".to_string(),
         值::布尔(false) => "假".to_string(),
         值::整数(i) => i.to_string(),
-        值::浮点(f) => crate::内建类型::fmt_float(*f),
+        值::浮点(f) => crate::内建类型::格式化浮点(*f),
         值::文本(t) => format!("{:?}", t).replace('\'', "\""),
         值::列表(项目) => {
             let parts: Vec<String> = 项目.borrow().iter().map(ser_text).collect();
@@ -3585,7 +3585,7 @@ fn 数据交换_编码(v: &值, depth: usize, pretty: bool) -> Result<String, �
                     "JSON 无法表示 非数值 / 无穷",
                 ));
             }
-            crate::内建类型::fmt_float(*f)
+            crate::内建类型::格式化浮点(*f)
         }
         值::文本(s) => 数据交换_转义(s),
         值::列表(项目) => {
@@ -3905,7 +3905,7 @@ fn 建日期() -> 值 {
     let mut b = 模块构建器::新建();
     b.函数("现在", "now", 日期_现在)
         .函数("今天", "today", 日期_今天)
-        .函数("构造", "make", 日期_构造)
+        .函数("构造", "创建", 日期_构造)
         .函数("格式化", "format", 日期_格式化)
         .函数("解析", "解析为", 日期_解析)
         .函数("年", "year", 日期_年)
