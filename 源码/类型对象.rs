@@ -109,7 +109,7 @@ macro_rules! 定义槽位 {
     setitem       => ("__设置项__", "__setitem__"),
     delitem       => ("__删除项__", "__delitem__"),
     contains      => ("__包含__", "__contains__"),
-    iter          => ("__迭代器__", "__iter__"),
+    迭代器          => ("__迭代器__", "__iter__"),
     next          => ("__下一个__", "__next__"),
     reversed      => ("__反向迭代器__", "__reversed__"),
     missing       => ("__缺失__", "__missing__"),

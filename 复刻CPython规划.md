@@ -1274,3 +1274,11 @@ P4「内建类型清点」收尾完成：`字节数组`、`冻结集合`、`字�
 - 说明：`frame/locals/pc/stack/entry/iter` 等与标准库 API（`.iter(`、`.entry(`）或常见局部变量同名的字段，需按「先全量改名再修 std 调用」的方式单独处理，本轮先只改安全字段。
 - 验收：`cargo build --all-targets` 通过；`cargo test` 44 + 1（114 用例）全绿。
 
+
+## 第 188–191 轮：危险字段逐批中文化（19 个）
+- 第 188 轮：`pc→程序计数器`、`locals→局部`、`stack→栈`。
+- 第 189 轮：`frame→帧`、`entry→条目`（含 `.entry(` → `.entry(` 标准库调用修复）。
+- 第 190 轮：`guard→守卫`、`parent→父`（`.parent()` 路径 API 冲突修复）、`node→节点`、`pattern→模式`、`calls→调用记录`、`children→子项`、`returns→返回表`、`root→根`、`symbols→符号表`、`used→已使用`（`#[used]` 属性冲突修复）、`typ→类型`、`finished→已完成`、`scopes→作用域`。
+- 第 191 轮：`iter→迭代器`（表达式::生成器/语句::循环/推导 的字段，含模式简写与 `std::iter` 调用修复）。
+- 结果：`源码/` 中已无英文 `pub` 字段；`cargo test` 44 + 1（114 用例）全绿。
+

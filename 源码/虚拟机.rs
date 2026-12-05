@@ -3491,13 +3491,13 @@ impl 虚拟机 {
 
     /// 取下一个值。返回 `None` 表示迭代结束。
     pub fn 迭代下一项(&mut self, it: &值) -> Result<Option<值>, 运行时错误> {
-        let iter = match it {
+        let 迭代器 = match it {
             值::迭代器(i) => i.clone(),
             _ => return Ok(None),
         };
         // 生成器要先取出句柄、放掉对迭代器的借用，再恢复它的帧。
         let gen = {
-            let b = iter.borrow();
+            let b = 迭代器.borrow();
             match &b.来源 {
                 迭代来源::生成器 { 值 } => match 值 {
                     值::生成器(g) => Some(g.clone()),
@@ -3509,7 +3509,7 @@ impl 虚拟机 {
         if let Some(g) = gen {
             return self.恢复生成器(&g);
         }
-        let mut borrowed = iter.borrow_mut();
+        let mut borrowed = 迭代器.borrow_mut();
         match &mut borrowed.来源 {
             迭代来源::序列 { 项目, index } => {
                 if *index < 项目.len() {

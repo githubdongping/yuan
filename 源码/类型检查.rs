@@ -453,8 +453,8 @@ impl 检查器 {
                 self.body(orelse);
                 self.pop_scope();
             }
-            语句::循环 { 目标, iter, body, orelse, .. } => {
-                let it = self.表达式(iter);
+            语句::循环 { 目标, 迭代器, body, orelse, .. } => {
+                let it = self.表达式(迭代器);
                 let elem = element_ty(&it);
                 self.assign_target(目标, &elem);
                 self.loops += 1;
@@ -785,7 +785,7 @@ impl 检查器 {
             表达式::推导 { 种类, elt, 值, generators } => {
                 self.push_scope();
                 for g in generators {
-                    let it = self.表达式(&g.iter);
+                    let it = self.表达式(&g.迭代器);
                     let elem = element_ty(&it);
                     self.assign_target(&g.目标, &elem);
                     for cond in &g.如果表 {

@@ -323,7 +323,7 @@ pub enum 推导种类 {
 #[derive(Clone, Debug)]
 pub struct 推导 {
     pub 目标: 表达式,
-    pub iter: 表达式,
+    pub 迭代器: 表达式,
     pub 如果表: Vec<表达式>,
     pub 是异步: bool,
 }
@@ -438,7 +438,7 @@ pub enum 语句 {
     },
     循环 {
         目标: 表达式,
-        iter: 表达式,
+        迭代器: 表达式,
         body: Vec<Stmt>,
         orelse: Vec<Stmt>,
         /// 异步 循环：走 __异步迭代器__ / __等待下一个__ 协议。

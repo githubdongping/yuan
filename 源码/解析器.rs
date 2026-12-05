@@ -715,7 +715,7 @@ impl 解析器对象 {
         self.前进(); // 循环
         let target = self.解析_目标列表()?;
         self.expect_kw(关键字种类::在)?;
-        let iter = self.解析_表达式列表()?;
+        let 迭代器 = self.解析_表达式列表()?;
         let body = self.解析_块()?;
         let orelse = if self.eat_kw(关键字种类::Else) {
             self.解析_块()?
@@ -725,7 +725,7 @@ impl 解析器对象 {
         Ok(stmt(
             语法树::语句::循环 {
                 目标: target,
-                iter,
+                迭代器,
                 body,
                 orelse,
                 is_async,
@@ -1931,7 +1931,7 @@ impl 解析器对象 {
             }
             let target = self.解析_目标列表()?;
             self.expect_kw(关键字种类::在)?;
-            let iter = self.解析_或表达式()?;
+            let 迭代器 = self.解析_或表达式()?;
             let mut 如果表 = Vec::new();
             while self.at_kw(关键字种类::如果) {
                 self.前进();
@@ -1939,7 +1939,7 @@ impl 解析器对象 {
             }
             generators.push(语法树::推导 {
                 目标: target,
-                iter,
+                迭代器,
                 如果表,
                 是异步: is_async,
             });

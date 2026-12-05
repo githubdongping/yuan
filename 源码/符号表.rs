@@ -273,12 +273,12 @@ impl 构建器 {
             }
             语句::循环 {
                 目标,
-                iter,
+                迭代器,
                 body,
                 orelse,
                 ..
             } => {
-                self.访问表达式(iter);
+                self.访问表达式(迭代器);
                 self.访问目标(目标);
                 for s in body {
                     self.访问语句(s);
@@ -584,11 +584,11 @@ impl 构建器 {
                 let outer = self.作用域[self.当前()].父.unwrap();
                 let saved = self.栈.pop().unwrap();
                 self.栈.push(outer);
-                self.访问表达式(&g.iter);
+                self.访问表达式(&g.迭代器);
                 self.栈.pop();
                 self.栈.push(saved);
             } else {
-                self.访问表达式(&g.iter);
+                self.访问表达式(&g.迭代器);
             }
             self.访问目标(&g.目标);
             for cond in &g.如果表 {

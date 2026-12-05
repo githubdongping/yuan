@@ -720,12 +720,12 @@ impl 编译器对象 {
             }
             语句::循环 {
                 目标,
-                iter,
+                迭代器,
                 body,
                 orelse,
                 is_async,
             } => {
-                self.编译表达式(iter, 位置)?;
+                self.编译表达式(迭代器, 位置)?;
                 if *is_async {
                     self.发射(操作::取异步迭代器, 位置);
                 } else {
@@ -2218,7 +2218,7 @@ impl 编译器对象 {
             },
             位置,
         );
-        self.编译表达式(&generators[0].iter, 位置)?;
+        self.编译表达式(&generators[0].迭代器, 位置)?;
         self.发射(操作::调用(1), 位置);
         Ok(())
     }
@@ -2241,7 +2241,7 @@ impl 编译器对象 {
         }
         let g = &generators[index];
         if index > 0 {
-            self.编译表达式(&g.iter, 位置)?;
+            self.编译表达式(&g.迭代器, 位置)?;
             self.发射(操作::取迭代器, 位置);
         }
         let cont = self.此处();
@@ -2303,7 +2303,7 @@ impl 编译器对象 {
         }
 
         let g = &generators[index];
-        self.编译表达式(&g.iter, 位置)?;
+        self.编译表达式(&g.迭代器, 位置)?;
         self.发射(操作::取迭代器, 位置);
         let cont = self.此处();
         let for_iter = self.发射跳转(操作::循环迭代(0), 位置);

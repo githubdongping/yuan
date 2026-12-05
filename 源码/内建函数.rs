@@ -103,7 +103,7 @@ pub fn 安装(vm: &mut 虚拟机) -> Result<(), 运行时错误> {
     reg_func(&mut b, "全部", "all", bi_all);
     reg_func(&mut b, "任意", "any", bi_any);
     reg_func(&mut b, "表示", "repr", bi_repr);
-    reg_func(&mut b, "迭代", "iter", bi_iter);
+    reg_func(&mut b, "迭代", "迭代器", bi_iter);
     reg_func(&mut b, "下一个", "next", bi_next);
     reg_func(&mut b, "序号", "ord", bi_ord);
     reg_func(&mut b, "字符", "chr", bi_chr);
@@ -1256,7 +1256,7 @@ fn bi_reversed(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错
 }
 
 fn bi_iter(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    vm.取迭代器(取实参(&实参, 0, "iter")?)
+    vm.取迭代器(取实参(&实参, 0, "迭代器")?)
 }
 
 fn bi_next(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
