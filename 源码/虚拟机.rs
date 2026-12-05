@@ -1465,7 +1465,7 @@ impl 虚拟机 {
                     // 未来：完成了就取值，没完成就让整个任务挂起。
                     值::未来(f) => {
                         let f = f.clone();
-                        let ready = f.borrow().result();
+                        let ready = f.borrow().结果();
                         match ready {
                             Some(r) => 帧!().stack.push(r),
                             None => {
@@ -3759,7 +3759,7 @@ impl 虚拟机 {
         // 上次挂起是因为 `等待` 一个未来：这次恢复要把它的结果压回栈上
         // （`等待` 挂起时已经把未来从栈上弹掉了）。
         if let Some(f) = waiting {
-            if let Some(r) = f.borrow().result() {
+            if let Some(r) = f.borrow().结果() {
                 if let Some(top) = self.帧列表.last_mut() {
                     top.stack.push(r);
                 }
@@ -6336,7 +6336,7 @@ impl 虚拟机 {
     /// `repr(x)` 的结果。
     pub fn 表示(&mut self, v: &值) -> Result<String, 运行时错误> {
         match v {
-            值::未来(f) => Ok(if f.borrow().is_pending() {
+            值::未来(f) => Ok(if f.borrow().是待定() {
                 "<未来（等待中）>".to_string()
             } else {
                 "<未来（已完成）>".to_string()

@@ -291,7 +291,7 @@ fn bi_sleep(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误
         return Err(vm.构造运行时错误("ValueError", "睡眠 的秒数不能是负数或 NaN"));
     }
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs_f64(secs);
-    let f = crate::事件循环::未来对象::pending(crate::事件循环::待办操作::睡眠(deadline));
+    let f = crate::事件循环::未来对象::待定(crate::事件循环::待办操作::睡眠(deadline));
     // 任务运行期间 `vm.evloop` 正被借出去跑，先暂存，循环下一步会收走。
     vm.pending_timers.push((deadline, f.clone()));
     Ok(值::未来(f))
@@ -309,13 +309,13 @@ fn bi_run(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> 
         }
         None => return Err(vm.构造运行时错误("TypeError", "运行 需要一个协程")),
     };
-    let handle = vm.evloop.submit(&coro)?;
+    let handle = vm.evloop.提交(&coro)?;
     // 循环需要 `&mut 虚拟机`，而它自己也是 `虚拟机` 的字段 —— 先搬出来再还给回去。
     let mut lp = std::mem::take(&mut vm.evloop);
-    let r = lp.run(vm);
+    let r = lp.运行(vm);
     vm.evloop = lp;
     r?;
-    let 输出 = handle.borrow().result();
+    let 输出 = handle.borrow().结果();
     Ok(输出.unwrap_or(值::空))
 }
 
@@ -331,7 +331,7 @@ fn bi_create_task(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时
         }
         None => return Err(vm.构造运行时错误("TypeError", "创建任务 需要一个协程")),
     };
-    let handle = crate::事件循环::未来对象::pending(crate::事件循环::待办操作::手动);
+    let handle = crate::事件循环::未来对象::待定(crate::事件循环::待办操作::手动);
     vm.pending_submits.push((coro, handle.clone()));
     Ok(值::未来(handle))
 }
@@ -339,7 +339,7 @@ fn bi_create_task(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时
 /// `新建未来()` —— 一个手工完成的未来（配合 `完成()` 用）。
 fn bi_new_future(vm: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行时错误> {
     let _ = vm;
-    Ok(值::未来(crate::事件循环::未来对象::pending(
+    Ok(值::未来(crate::事件循环::未来对象::待定(
         crate::事件循环::待办操作::手动,
     )))
 }
@@ -357,7 +357,7 @@ fn bi_complete(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错
         None => return Err(vm.构造运行时错误("TypeError", "完成 需要一个未来对象")),
     };
     let v = 实参.get(1).cloned().unwrap_or(值::空);
-    let waiters = f.borrow_mut().complete(v);
+    let waiters = f.borrow_mut().完成(v);
     vm.pending_wake.extend(waiters);
     Ok(值::空)
 }

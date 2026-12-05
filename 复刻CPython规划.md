@@ -1222,3 +1222,8 @@ P4「内建类型清点」收尾完成：`字节数组`、`冻结集合`、`字�
 - `new_list→新建列表、new_set→新建集合、new_dict→新建字典、new_instance→新建实例、new_instance_with→新建实例带字典`；`from_vec→从向量、to_vec→转向量、tolist→转列表、tobytes→转字节串、slice_first→首维切片`；`decode/decode_elem/decode_at→解码/解码元素/在位置解码`、`encode/encode_at→编码/在位置编码`；`contains_key→有键、discard→丢弃、replace→替换、fmt_char→格式字符`。
 - 调用点用编译器循环批量修正（约 160 处，含 `源码/主程序.rs` 的 `值::新建列表`）。
 
+
+## 第 180 轮：事件循环与未来对象方法中文化
+- `未来对象`：`pending→待定、ready→就绪、is_pending→是待定、result→结果、complete→完成`；`事件循环对象`：`add_timer→加定时器、task_count→任务数、submit→提交、adopt→接管、wake→唤醒、step→步进、resume→恢复、run→运行`。
+- 调用点（`源码/内建函数.rs` 等 21 处）批量修正；`未来对象::待定` 的关联函数调用单独修复。
+

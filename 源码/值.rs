@@ -1200,7 +1200,7 @@ impl std::fmt::Debug for 值 {
                 if g.borrow().已完成 { "（已结束）" } else { "" }
             ),
             值::未来(f) => {
-                if f.borrow().is_pending() {
+                if f.borrow().是待定() {
                     write!(fmt, "<未来（等待中）>")
                 } else {
                     write!(fmt, "<未来（已完成）>")
