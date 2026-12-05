@@ -470,37 +470,37 @@ impl 正则式解析器 {
 
 type Caps = Vec<Option<(usize, usize)>>;
 
-fn 新正则_结束位置(node: &正则式, t: &[char], pos: usize, caps: &Caps) -> Vec<(usize, Caps)> {
+fn 新正则_结束位置(node: &正则式, t: &[char], 位置: usize, caps: &Caps) -> Vec<(usize, Caps)> {
     match node {
-        正则式::Empty => vec![(pos, caps.clone())],
+        正则式::Empty => vec![(位置, caps.clone())],
         正则式::Char(c) => {
-            if t.get(pos) == Some(c) {
-                vec![(pos + 1, caps.clone())]
+            if t.get(位置) == Some(c) {
+                vec![(位置 + 1, caps.clone())]
             } else {
                 Vec::new()
             }
         }
         正则式::CharCi(c) => {
-            if let Some(ch) = t.get(pos) {
+            if let Some(ch) = t.get(位置) {
                 if ch.to_lowercase().eq(c.to_lowercase()) {
-                    return vec![(pos + 1, caps.clone())];
+                    return vec![(位置 + 1, caps.clone())];
                 }
             }
             Vec::new()
         }
         正则式::Any => {
-            if pos < t.len() && t[pos] != '\n' {
-                vec![(pos + 1, caps.clone())]
+            if 位置 < t.len() && t[位置] != '\n' {
+                vec![(位置 + 1, caps.clone())]
             } else {
                 Vec::new()
             }
         }
         正则式::Word(neg) => {
-            if pos < t.len() {
-                let c = t[pos];
+            if 位置 < t.len() {
+                let c = t[位置];
                 let hit = c.is_alphanumeric() || c == '_';
                 if hit != *neg {
-                    vec![(pos + 1, caps.clone())]
+                    vec![(位置 + 1, caps.clone())]
                 } else {
                     Vec::new()
                 }
@@ -509,10 +509,10 @@ fn 新正则_结束位置(node: &正则式, t: &[char], pos: usize, caps: &Caps)
             }
         }
         正则式::类(ranges, neg, ci) => {
-            if pos >= t.len() {
+            if 位置 >= t.len() {
                 return Vec::new();
             }
-            let c = t[pos];
+            let c = t[位置];
             let mut hit = ranges.iter().any(|(a, b)| *a <= c && c <= *b);
             if !hit && *ci {
                 for lc in c.to_lowercase() {
@@ -523,57 +523,57 @@ fn 新正则_结束位置(node: &正则式, t: &[char], pos: usize, caps: &Caps)
                 }
             }
             if hit != *neg {
-                vec![(pos + 1, caps.clone())]
+                vec![(位置 + 1, caps.clone())]
             } else {
                 Vec::new()
             }
         }
         正则式::Start(multiline) => {
-            if pos == 0 || (*multiline && pos > 0 && t[pos - 1] == '\n') {
-                vec![(pos, caps.clone())]
+            if 位置 == 0 || (*multiline && 位置 > 0 && t[位置 - 1] == '\n') {
+                vec![(位置, caps.clone())]
             } else {
                 Vec::new()
             }
         }
         正则式::End(multiline) => {
-            if pos == t.len() || (*multiline && pos < t.len() && t[pos] == '\n') {
-                vec![(pos, caps.clone())]
+            if 位置 == t.len() || (*multiline && 位置 < t.len() && t[位置] == '\n') {
+                vec![(位置, caps.clone())]
             } else {
                 Vec::new()
             }
         }
         正则式::WordBoundary(outer) => {
             let is_word = |c: char| c.is_alphanumeric() || c == '_';
-            let before = pos > 0 && is_word(t[pos - 1]);
-            let after = pos < t.len() && is_word(t[pos]);
+            let before = 位置 > 0 && is_word(t[位置 - 1]);
+            let after = 位置 < t.len() && is_word(t[位置]);
             if (before != after) == *outer {
-                vec![(pos, caps.clone())]
+                vec![(位置, caps.clone())]
             } else {
                 Vec::new()
             }
         }
         正则式::Group(idx, inner) => {
-            let mut out = Vec::new();
-            for (e, mut c) in 新正则_结束位置(inner, t, pos, caps) {
+            let mut 输出 = Vec::new();
+            for (e, mut c) in 新正则_结束位置(inner, t, 位置, caps) {
                 if *idx < c.len() {
-                    c[*idx] = Some((pos, e));
+                    c[*idx] = Some((位置, e));
                 }
-                out.push((e, c));
+                输出.push((e, c));
             }
-            out
+            输出
         }
         正则式::Alt(alts) => {
-            let mut out = Vec::new();
+            let mut 输出 = Vec::new();
             for a in alts {
-                out.extend(新正则_结束位置(a, t, pos, caps));
+                输出.extend(新正则_结束位置(a, t, 位置, caps));
             }
-            out
+            输出
         }
         正则式::BackRef(idx) => match caps.get(*idx).and_then(|c| *c) {
             Some((s, e)) => {
                 let len = e.saturating_sub(s);
-                if pos + len <= t.len() && t[pos..pos + len] == t[s..e] {
-                    vec![(pos + len, caps.clone())]
+                if 位置 + len <= t.len() && t[位置..位置 + len] == t[s..e] {
+                    vec![(位置 + len, caps.clone())]
                 } else {
                     Vec::new()
                 }
@@ -583,13 +583,13 @@ fn 新正则_结束位置(node: &正则式, t: &[char], pos: usize, caps: &Caps)
         正则式::条件(idx, yes, no) => {
             let taken = caps.get(*idx).map(|c| c.is_some()).unwrap_or(false);
             if taken {
-                新正则_结束位置(yes, t, pos, caps)
+                新正则_结束位置(yes, t, 位置, caps)
             } else {
-                新正则_结束位置(no, t, pos, caps)
+                新正则_结束位置(no, t, 位置, caps)
             }
         }
         正则式::Concat(parts) => {
-            let mut cur = vec![(pos, caps.clone())];
+            let mut cur = vec![(位置, caps.clone())];
             for part in parts {
                 let mut next: Vec<(usize, Caps)> = Vec::new();
                 for (p, c) in cur {
@@ -604,7 +604,7 @@ fn 新正则_结束位置(node: &正则式, t: &[char], pos: usize, caps: &Caps)
         }
         正则式::Repeat(inner, min, max, lazy) => {
             let limit = max.unwrap_or(t.len() + 1);
-            let mut levels: Vec<Vec<(usize, Caps)>> = vec![vec![(pos, caps.clone())]];
+            let mut levels: Vec<Vec<(usize, Caps)>> = vec![vec![(位置, caps.clone())]];
             let mut count = 1usize;
             while count <= limit {
                 let mut next: Vec<(usize, Caps)> = Vec::new();
@@ -621,39 +621,39 @@ fn 新正则_结束位置(node: &正则式, t: &[char], pos: usize, caps: &Caps)
                 levels.push(next);
                 count += 1;
             }
-            let mut out: Vec<(usize, Caps)> = Vec::new();
+            let mut 输出: Vec<(usize, Caps)> = Vec::new();
             if *lazy {
                 for (i, level) in levels.iter().enumerate() {
                     if i < *min {
                         continue;
                     }
-                    out.extend(level.iter().cloned());
+                    输出.extend(level.iter().cloned());
                 }
             } else {
                 for (i, level) in levels.iter().enumerate().rev() {
                     if i < *min {
                         continue;
                     }
-                    out.extend(level.iter().cloned());
+                    输出.extend(level.iter().cloned());
                 }
             }
-            out
+            输出
         }
         正则式::Atomic(inner) | 正则式::Possessive(inner) => {
             // 原子组/占有量词：只保留第一个（最长）结束位置，后续不再回溯进入。
-            let mut r = 新正则_结束位置(inner, t, pos, caps);
+            let mut r = 新正则_结束位置(inner, t, 位置, caps);
             r.truncate(1);
             r
         }
         正则式::Ahead(inner, neg) => {
-            let results = 新正则_结束位置(inner, t, pos, caps);
+            let results = 新正则_结束位置(inner, t, 位置, caps);
             let hit = !results.is_empty();
             if hit != *neg {
                 if *neg {
-                    vec![(pos, caps.clone())]
+                    vec![(位置, caps.clone())]
                 } else {
                     // 正向环视匹配成功：把环视内部捕获组的结果带出来（CPython 语义）。
-                    results.into_iter().map(|(_, c)| (pos, c)).collect()
+                    results.into_iter().map(|(_, c)| (位置, c)).collect()
                 }
             } else {
                 Vec::new()
@@ -661,16 +661,16 @@ fn 新正则_结束位置(node: &正则式, t: &[char], pos: usize, caps: &Caps)
         }
         正则式::Behind(inner, neg) => {
             let mut res: Vec<(usize, Caps)> = Vec::new();
-            for s in 0..=pos {
+            for s in 0..=位置 {
                 for (e, c) in 新正则_结束位置(inner, t, s, caps) {
-                    if e == pos {
-                        res.push((pos, c));
+                    if e == 位置 {
+                        res.push((位置, c));
                     }
                 }
             }
             if !res.is_empty() != *neg {
                 if *neg {
-                    vec![(pos, caps.clone())]
+                    vec![(位置, caps.clone())]
                 } else {
                     res
                 }
@@ -734,17 +734,17 @@ fn 新正则_查找(c: &正则编译体, t: &[char], from: usize) -> Option<正�
 }
 
 fn 新正则_查找全部位置(c: &正则编译体, t: &[char]) -> Vec<正则命中> {
-    let mut out: Vec<正则命中> = Vec::new();
+    let mut 输出: Vec<正则命中> = Vec::new();
     let mut from = 0usize;
     while let Some(h) = 新正则_查找(c, t, from) {
         let next = if h.end == h.start { h.end + 1 } else { h.end };
-        out.push(h);
+        输出.push(h);
         if next > t.len() {
             break;
         }
         from = next;
     }
-    out
+    输出
 }
 
 fn 捕获组文本(t: &[char], span: Option<(usize, usize)>) -> String {
@@ -765,8 +765,8 @@ fn rx_str(v: &值, en: &str) -> Result<String, 运行时错误> {
     }
 }
 
-fn 新正则_计数参数(args: &[值]) -> Option<usize> {
-    match args.get(3) {
+fn 新正则_计数参数(实参: &[值]) -> Option<usize> {
+    match 实参.get(3) {
         Some(值::整数(n)) => Some((*n).max(0) as usize),
         _ => None,
     }
@@ -790,9 +790,9 @@ fn build_re() -> 值 {
     b.finish("正则")
 }
 
-fn 新正则_搜索(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
-    let pat = rx_str(&取实参(&args, 0)?, "搜索")?;
-    let 文本错误 = rx_str(&取实参(&args, 1)?, "搜索")?;
+fn 新正则_搜索(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let pat = rx_str(&取实参(&实参, 0)?, "搜索")?;
+    let 文本错误 = rx_str(&取实参(&实参, 1)?, "搜索")?;
     let c = 新正则_编译(&pat)?;
     let t: Vec<char> = 文本错误.chars().collect();
     match 新正则_查找(&c, &t, 0) {
@@ -801,12 +801,12 @@ fn 新正则_搜索(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行�
     }
 }
 
-fn 新正则_全部匹配(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
-    let pat = rx_str(&取实参(&args, 0)?, "全部匹配")?;
-    let 文本错误 = rx_str(&取实参(&args, 1)?, "全部匹配")?;
+fn 新正则_全部匹配(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let pat = rx_str(&取实参(&实参, 0)?, "全部匹配")?;
+    let 文本错误 = rx_str(&取实参(&实参, 1)?, "全部匹配")?;
     let c = 新正则_编译(&pat)?;
     let t: Vec<char> = 文本错误.chars().collect();
-    let out: Vec<值> = 新正则_查找全部位置(&c, &t)
+    let 输出: Vec<值> = 新正则_查找全部位置(&c, &t)
         .iter()
         .map(|h| {
             if c.groups == 0 {
@@ -821,7 +821,7 @@ fn 新正则_全部匹配(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, �
             }
         })
         .collect();
-    Ok(值::new_list(out))
+    Ok(值::new_list(输出))
 }
 
 fn rx_replacement(
@@ -833,7 +833,7 @@ fn rx_replacement(
 ) -> Result<String, 运行时错误> {
     match 交互解释器 {
         值::文本(s) => {
-            let mut out = String::new();
+            let mut 输出 = String::new();
             let mut chars = s.chars().peekable();
             while let Some(ch) = chars.next() {
                 if ch == '\\' {
@@ -849,9 +849,9 @@ fn rx_replacement(
                                 }
                             }
                             if n == 0 {
-                                out.push_str(&rx_text(t, h));
+                                输出.push_str(&rx_text(t, h));
                             } else if let Some(Some(span)) = h.caps.get(n) {
-                                out.push_str(&捕获组文本(t, Some(*span)));
+                                输出.push_str(&捕获组文本(t, Some(*span)));
                             }
                         }
                         Some('g') => {
@@ -874,23 +874,23 @@ fn rx_replacement(
                                 };
                                 if let Some(idx) = idx {
                                     if idx == 0 {
-                                        out.push_str(&rx_text(t, h));
+                                        输出.push_str(&rx_text(t, h));
                                     } else if let Some(Some(span)) = h.caps.get(idx) {
-                                        out.push_str(&捕获组文本(t, Some(*span)));
+                                        输出.push_str(&捕获组文本(t, Some(*span)));
                                     }
                                 }
                             }
                         }
-                        Some('n') => out.push('\n'),
-                        Some('t') => out.push('\t'),
-                        Some(other) => out.push(other),
-                        None => out.push('\\'),
+                        Some('n') => 输出.push('\n'),
+                        Some('t') => 输出.push('\t'),
+                        Some(other) => 输出.push(other),
+                        None => 输出.push('\\'),
                     }
                 } else {
-                    out.push(ch);
+                    输出.push(ch);
                 }
             }
-            Ok(out)
+            Ok(输出)
         }
         func => {
             let m = 文本值(rx_text(t, h));
@@ -902,71 +902,71 @@ fn rx_replacement(
 
 fn rx_sub_impl(
     vm: &mut 虚拟机,
-    args: Vec<值>,
+    实参: Vec<值>,
     with_count: bool,
 ) -> Result<(String, usize), 运行时错误> {
-    let pat = rx_str(&取实参(&args, 0)?, "替换")?;
-    let 交互解释器 = 取实参(&args, 1)?;
-    let 文本错误 = rx_str(&取实参(&args, 2)?, "替换")?;
-    let limit = 新正则_计数参数(&args).unwrap_or(usize::MAX);
+    let pat = rx_str(&取实参(&实参, 0)?, "替换")?;
+    let 交互解释器 = 取实参(&实参, 1)?;
+    let 文本错误 = rx_str(&取实参(&实参, 2)?, "替换")?;
+    let limit = 新正则_计数参数(&实参).unwrap_or(usize::MAX);
     let c = 新正则_编译(&pat)?;
     let t: Vec<char> = 文本错误.chars().collect();
-    let mut out = String::new();
+    let mut 输出 = String::new();
     let mut last = 0usize;
     let mut n = 0usize;
     for h in 新正则_查找全部位置(&c, &t) {
         if n >= limit {
             break;
         }
-        out.extend(&t[last..h.start]);
-        out.push_str(&rx_replacement(vm, &c, &交互解释器, &t, &h)?);
+        输出.extend(&t[last..h.start]);
+        输出.push_str(&rx_replacement(vm, &c, &交互解释器, &t, &h)?);
         last = h.end;
         n += 1;
     }
-    out.extend(&t[last..]);
-    Ok((out, n))
+    输出.extend(&t[last..]);
+    Ok((输出, n))
 }
 
-fn rx_sub(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
-    let (s, _) = rx_sub_impl(vm, args, false)?;
+fn rx_sub(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let (s, _) = rx_sub_impl(vm, 实参, false)?;
     Ok(文本值(s))
 }
 
-fn rx_subn(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
-    let (s, n) = rx_sub_impl(vm, args, true)?;
+fn rx_subn(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let (s, n) = rx_sub_impl(vm, 实参, true)?;
     Ok(值::元组(std::rc::Rc::new(vec![文本值(s), 值::整数(n as i64)])))
 }
 
-fn rx_split(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
-    let pat = rx_str(&取实参(&args, 0)?, "分割")?;
-    let 文本错误 = rx_str(&取实参(&args, 1)?, "分割")?;
+fn rx_split(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let pat = rx_str(&取实参(&实参, 0)?, "分割")?;
+    let 文本错误 = rx_str(&取实参(&实参, 1)?, "分割")?;
     let c = 新正则_编译(&pat)?;
     let t: Vec<char> = 文本错误.chars().collect();
-    let mut out: Vec<值> = Vec::new();
+    let mut 输出: Vec<值> = Vec::new();
     let mut last = 0usize;
     for h in 新正则_查找全部位置(&c, &t) {
-        out.push(文本值(t[last..h.start].iter().collect::<String>()));
+        输出.push(文本值(t[last..h.start].iter().collect::<String>()));
         // CPython 的 re.split 会把捕获组内容插进结果里。
         for gi in 1..=c.groups {
-            out.push(文本值(捕获组文本(&t, h.caps.get(gi).and_then(|x| *x))));
+            输出.push(文本值(捕获组文本(&t, h.caps.get(gi).and_then(|x| *x))));
         }
         last = h.end;
     }
-    out.push(文本值(t[last..].iter().collect::<String>()));
-    Ok(值::new_list(out))
+    输出.push(文本值(t[last..].iter().collect::<String>()));
+    Ok(值::new_list(输出))
 }
 
-fn rx_is_match(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
-    let pat = rx_str(&取实参(&args, 0)?, "是否匹配")?;
-    let 文本错误 = rx_str(&取实参(&args, 1)?, "是否匹配")?;
+fn rx_is_match(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let pat = rx_str(&取实参(&实参, 0)?, "是否匹配")?;
+    let 文本错误 = rx_str(&取实参(&实参, 1)?, "是否匹配")?;
     let c = 新正则_编译(&pat)?;
     let t: Vec<char> = 文本错误.chars().collect();
     Ok(值::布尔(新正则_查找(&c, &t, 0).is_some()))
 }
 
-fn 新正则_全匹配(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
-    let pat = rx_str(&取实参(&args, 0)?, "全匹配")?;
-    let 文本错误 = rx_str(&取实参(&args, 1)?, "全匹配")?;
+fn 新正则_全匹配(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let pat = rx_str(&取实参(&实参, 0)?, "全匹配")?;
+    let 文本错误 = rx_str(&取实参(&实参, 1)?, "全匹配")?;
     let c = 新正则_编译(&pat)?;
     let t: Vec<char> = 文本错误.chars().collect();
     let caps: Caps = vec![None; c.groups + 1];
@@ -976,51 +976,51 @@ fn 新正则_全匹配(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运�
     Ok(值::布尔(ok))
 }
 
-fn 新正则_查找全部(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
-    let pat = rx_str(&取实参(&args, 0)?, "查找全部")?;
-    let 文本错误 = rx_str(&取实参(&args, 1)?, "查找全部")?;
+fn 新正则_查找全部(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let pat = rx_str(&取实参(&实参, 0)?, "查找全部")?;
+    let 文本错误 = rx_str(&取实参(&实参, 1)?, "查找全部")?;
     let c = 新正则_编译(&pat)?;
     let t: Vec<char> = 文本错误.chars().collect();
-    let out: Vec<值> = 新正则_查找全部位置(&c, &t)
+    let 输出: Vec<值> = 新正则_查找全部位置(&c, &t)
         .iter()
         .map(|h| 文本值(rx_text(&t, h)))
         .collect();
-    Ok(值::new_list(out))
+    Ok(值::new_list(输出))
 }
 
-fn 新正则_搜索组(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
-    let pat = rx_str(&取实参(&args, 0)?, "搜索组")?;
-    let 文本错误 = rx_str(&取实参(&args, 1)?, "搜索组")?;
+fn 新正则_搜索组(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let pat = rx_str(&取实参(&实参, 0)?, "搜索组")?;
+    let 文本错误 = rx_str(&取实参(&实参, 1)?, "搜索组")?;
     let c = 新正则_编译(&pat)?;
     let t: Vec<char> = 文本错误.chars().collect();
     let h = 新正则_查找(&c, &t, 0)
         .ok_or_else(|| 运行时错误::新建("RegexError", "没有匹配"))?;
-    let mut out: Vec<值> = vec![文本值(rx_text(&t, &h))];
+    let mut 输出: Vec<值> = vec![文本值(rx_text(&t, &h))];
     for gi in 1..=c.groups {
-        out.push(文本值(捕获组文本(&t, h.caps.get(gi).copied().flatten())));
+        输出.push(文本值(捕获组文本(&t, h.caps.get(gi).copied().flatten())));
     }
-    Ok(值::new_list(out))
+    Ok(值::new_list(输出))
 }
 
-fn 新正则_全部匹配组(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
-    let pat = rx_str(&取实参(&args, 0)?, "全部匹配组")?;
-    let 文本错误 = rx_str(&取实参(&args, 1)?, "全部匹配组")?;
+fn 新正则_全部匹配组(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let pat = rx_str(&取实参(&实参, 0)?, "全部匹配组")?;
+    let 文本错误 = rx_str(&取实参(&实参, 1)?, "全部匹配组")?;
     let c = 新正则_编译(&pat)?;
     let t: Vec<char> = 文本错误.chars().collect();
-    let mut out: Vec<值> = Vec::new();
+    let mut 输出: Vec<值> = Vec::new();
     for h in 新正则_查找全部位置(&c, &t) {
         let mut groups: Vec<值> = Vec::new();
         for gi in 1..=c.groups {
             groups.push(文本值(捕获组文本(&t, h.caps.get(gi).copied().flatten())));
         }
-        out.push(值::new_list(groups));
+        输出.push(值::new_list(groups));
     }
-    Ok(值::new_list(out))
+    Ok(值::new_list(输出))
 }
 
-fn 新正则_分组字典(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
-    let pat = rx_str(&取实参(&args, 0)?, "分组字典")?;
-    let 文本错误 = rx_str(&取实参(&args, 1)?, "分组字典")?;
+fn 新正则_分组字典(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let pat = rx_str(&取实参(&实参, 0)?, "分组字典")?;
+    let 文本错误 = rx_str(&取实参(&实参, 1)?, "分组字典")?;
     let c = 新正则_编译(&pat)?;
     let t: Vec<char> = 文本错误.chars().collect();
     let mut d = crate::值模块::字典::新建();
@@ -1035,9 +1035,9 @@ fn 新正则_分组字典(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, �
     Ok(值::new_dict(d))
 }
 
-fn 新正则_搜索对象(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
-    let pat = rx_str(&取实参(&args, 0)?, "搜索对象")?;
-    let 文本错误 = rx_str(&取实参(&args, 1)?, "搜索对象")?;
+fn 新正则_搜索对象(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let pat = rx_str(&取实参(&实参, 0)?, "搜索对象")?;
+    let 文本错误 = rx_str(&取实参(&实参, 1)?, "搜索对象")?;
     let c = 新正则_编译(&pat)?;
     let t: Vec<char> = 文本错误.chars().collect();
     let Some(h) = 新正则_查找(&c, &t, 0) else {
@@ -1055,14 +1055,14 @@ fn 新正则_搜索对象(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, �
     Ok(值::new_dict(d))
 }
 
-fn 新正则_转义(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
-    let 文本错误 = rx_str(&取实参(&args, 0)?, "转义")?;
-    let mut out = String::new();
+fn 新正则_转义(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let 文本错误 = rx_str(&取实参(&实参, 0)?, "转义")?;
+    let mut 输出 = String::new();
     for ch in 文本错误.chars() {
         if "\\^$.|?*+()[]{}".contains(ch) {
-            out.push('\\');
+            输出.push('\\');
         }
-        out.push(ch);
+        输出.push(ch);
     }
-    Ok(文本值(out))
+    Ok(文本值(输出))
 }

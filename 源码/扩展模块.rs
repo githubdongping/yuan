@@ -14,9 +14,9 @@ fn 枚举成员字典(v: &值) -> Result<Rc<RefCell<字典>>, 运行时错误> {
 ///
 /// 把成员平铺到外层字典里，这样 `颜色.红` 这种点号访问能直接命中
 /// （字典点号访问是源语言的语言扩展）。
-fn 枚举构造(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
-    let name = string(&args, 0)?;
-    let src = 取实参(&args, 1)?;
+fn 枚举构造(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let name = string(&实参, 0)?;
+    let src = 取实参(&实参, 1)?;
     let items = match &src {
         值::字典(d) => d.borrow().项(),
         _ => return Err(文本错误("枚举() 的成员必须是字典")),
@@ -30,8 +30,8 @@ fn 枚举构造(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错
     Ok(值::new_dict(d))
 }
 
-fn 枚举名字(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
-    let d = 枚举成员字典(&取实参(&args, 0)?)?;
+fn 枚举名字(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let d = 枚举成员字典(&取实参(&实参, 0)?)?;
     let inner = d.borrow().取(&值::文本(Rc::from("成员"))).cloned();
     let inner = match inner {
         Some(v) => 枚举成员字典(&v)?,
@@ -41,8 +41,8 @@ fn 枚举名字(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错
     Ok(值::new_list(names))
 }
 
-fn 枚举值(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
-    let d = 枚举成员字典(&取实参(&args, 0)?)?;
+fn 枚举值(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let d = 枚举成员字典(&取实参(&实参, 0)?)?;
     let inner = d.borrow().取(&值::文本(Rc::from("成员"))).cloned();
     let inner = match inner {
         Some(v) => 枚举成员字典(&v)?,
@@ -74,25 +74,25 @@ fn 字段名列表(t: &Rc<crate::类型对象::类型对象>) -> Vec<String> {
     }
 }
 
-fn 数据类实例(args: &[值]) -> Result<Rc<RefCell<crate::值模块::实例>>, 运行时错误> {
-    match 取实参(args, 0)? {
+fn 数据类实例(实参: &[值]) -> Result<Rc<RefCell<crate::值模块::实例>>, 运行时错误> {
+    match 取实参(实参, 0)? {
         值::实例(i) => Ok(i),
         other => Err(文本错误(format!("需要数据类实例，得到「{}」", other.类型名()))),
     }
 }
 
-fn 数据类初始化(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
-    let inst = 数据类实例(&args)?;
+fn 数据类初始化(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let inst = 数据类实例(&实参)?;
     let fields = 字段名列表(&inst.borrow().所属类);
     for (i, f) in fields.iter().enumerate() {
-        let v = args.get(i + 1).cloned().unwrap_or(值::空);
+        let v = 实参.get(i + 1).cloned().unwrap_or(值::空);
         inst.borrow_mut().字典字段.borrow_mut().insert(f.clone(), v);
     }
     Ok(值::空)
 }
 
-fn 数据类表示(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
-    let inst = 数据类实例(&args)?;
+fn 数据类表示(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let inst = 数据类实例(&实参)?;
     let name = inst.borrow().所属类.名称.borrow().clone();
     let fields = 字段名列表(&inst.borrow().所属类);
     let mut parts: Vec<String> = Vec::new();
@@ -109,18 +109,18 @@ fn 数据类表示(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时�
     Ok(文本值(format!("{}({})", name, parts.join(", "))))
 }
 
-fn 数据类字段(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
-    let inst = 数据类实例(&args)?;
+fn 数据类字段(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let inst = 数据类实例(&实参)?;
     let fields = 字段名列表(&inst.borrow().所属类);
-    let out: Vec<值> = fields
+    let 输出: Vec<值> = fields
         .iter()
         .map(|f| 值::文本(Rc::from(f.as_str())))
         .collect();
-    Ok(值::new_list(out))
+    Ok(值::new_list(输出))
 }
 
-fn 数据类替换(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
-    let inst = 数据类实例(&args)?;
+fn 数据类替换(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let inst = 数据类实例(&实参)?;
     let cls = inst.borrow().所属类.clone();
     let fields = 字段名列表(&cls);
     let mut values: HashMap<String, 值> = inst.borrow().字典字段.borrow().clone();
@@ -135,9 +135,9 @@ fn 数据类替换(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时�
     Ok(值::new_instance_with(&cls, values))
 }
 
-fn 数据类构造(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
-    let name = string(&args, 0)?;
-    let field_list = match 取实参(&args, 1)? {
+fn 数据类构造(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let name = string(&实参, 0)?;
+    let field_list = match 取实参(&实参, 1)? {
         值::列表(l) => l.borrow().clone(),
         _ => return Err(文本错误("数据类() 的字段必须是列表")),
     };

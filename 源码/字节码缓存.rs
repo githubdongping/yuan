@@ -257,11 +257,11 @@ fn 写列表(w: &mut 写器, items: &[String]) {
 
 fn 读列表(r: &mut 读器<'_>) -> Result<Vec<String>, String> {
     let n = r.var()? as usize;
-    let mut out = Vec::with_capacity(n);
+    let mut 输出 = Vec::with_capacity(n);
     for _ in 0..n {
-        out.push(r.str()?);
+        输出.push(r.str()?);
     }
-    Ok(out)
+    Ok(输出)
 }
 
 fn 写代码对象(w: &mut 写器, c: &代码对象) -> Result<(), String> {
@@ -428,13 +428,13 @@ pub fn 写缓存(path: &Path, src: &[u8], code: &代码对象) {
         return;
     }
     let payload = body.finish();
-    let mut out = 写器::新建();
-    out.bytes(魔数);
-    out.u64(src.len() as u64);
-    out.u64(源哈希(src));
-    out.u32(格式版本);
-    out.u64(payload.len() as u64);
-    let mut all = out.finish();
+    let mut 输出 = 写器::新建();
+    输出.bytes(魔数);
+    输出.u64(src.len() as u64);
+    输出.u64(源哈希(src));
+    输出.u32(格式版本);
+    输出.u64(payload.len() as u64);
+    let mut all = 输出.finish();
     all.extend_from_slice(&payload);
     let _ = std::fs::write(path, all);
 }

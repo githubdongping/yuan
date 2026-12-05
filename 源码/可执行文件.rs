@@ -187,33 +187,33 @@ pub fn append_section(
 
     // 节区数据按 FileAlignment 追加到文件末尾。
     let 原始偏移 = 向上对齐(bytes.len() as u32, pe.文件对齐);
-    let mut out = vec![0u8; 原始偏移 as usize];
-    out[..bytes.len()].copy_from_slice(bytes);
-    out.extend_from_slice(data);
-    out.resize(原始偏移 as usize + new_raw_size as usize, 0);
+    let mut 输出 = vec![0u8; 原始偏移 as usize];
+    输出[..bytes.len()].copy_from_slice(bytes);
+    输出.extend_from_slice(data);
+    输出.resize(原始偏移 as usize + new_raw_size as usize, 0);
 
     // 写节表项。
     let at = table_end;
     let mut nm = [0u8; 8];
     nm[..name.len()].copy_from_slice(name.as_bytes());
-    out[at..at + 8].copy_from_slice(&nm);
-    写32(&mut out, at + 8, data.len() as u32);
-    写32(&mut out, at + 12, new_rva);
-    写32(&mut out, at + 16, new_raw_size);
-    写32(&mut out, at + 20, 原始偏移);
-    写32(&mut out, at + 24, 0); // 无重定位
-    写32(&mut out, at + 28, 0);
-    写32(&mut out, at + 32, 0);
-    写32(&mut out, at + 36, 特性);
+    输出[at..at + 8].copy_from_slice(&nm);
+    写32(&mut 输出, at + 8, data.len() as u32);
+    写32(&mut 输出, at + 12, new_rva);
+    写32(&mut 输出, at + 16, new_raw_size);
+    写32(&mut 输出, at + 20, 原始偏移);
+    写32(&mut 输出, at + 24, 0); // 无重定位
+    写32(&mut 输出, at + 28, 0);
+    写32(&mut 输出, at + 32, 0);
+    写32(&mut 输出, at + 36, 特性);
 
     // 节数 +1。
     let coff = 读32(bytes, 0x3C)? as usize + 4;
     let n = pe.节数 + 1;
-    out[coff + 2..coff + 4].copy_from_slice(&n.to_le_bytes());
+    输出[coff + 2..coff + 4].copy_from_slice(&n.to_le_bytes());
 
     // 更新 SizeOfImage。
     let opt = coff + 20;
-    写32(&mut out, opt + 56, new_rva + new_vsize);
+    写32(&mut 输出, opt + 56, new_rva + new_vsize);
 
     pe.节数 = n;
     pe.映像大小 = new_rva + new_vsize;
@@ -225,7 +225,7 @@ pub fn append_section(
         原始偏移,
         特性,
     });
-    Ok((out, new_rva))
+    Ok((输出, new_rva))
 }
 
 /// 改入口点（RVA）。
@@ -309,11 +309,11 @@ mod tests {
         let mut pel = parse(&bytes).expect("解析失败");
         let before = pel.节数;
         let data = vec![0x90u8; 37];
-        let (out, rva) = append_section(&bytes, &mut pel, ".zhcode", &data, CODE_FLAGS).expect("追加失败");
+        let (输出, rva) = append_section(&bytes, &mut pel, ".zhcode", &data, CODE_FLAGS).expect("追加失败");
         assert_eq!(pel.节数, before + 1);
         assert!(rva >= 0x1000, "RVA 看着不对：{:#x}", rva);
-        let pel2 = parse(&out).expect("追加后解析失败");
-        let (s, got) = find_section(&out, &pel2, ".zhcode").expect("找不到新节区");
+        let pel2 = parse(&输出).expect("追加后解析失败");
+        let (s, got) = find_section(&输出, &pel2, ".zhcode").expect("找不到新节区");
         assert_eq!(s.虚拟地址, rva);
         assert_eq!(&got[..37], &data[..]);
         assert!(pel2.映像大小 >= rva + 37);

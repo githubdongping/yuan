@@ -66,17 +66,17 @@ impl 原生模块 {
 ///
 /// 返回 `(成功的, 跳过的及原因)`。跳过不是错误 —— 那些函数照旧由解释器跑。
 pub fn compile_module(module: &模块节点) -> (原生模块, Vec<(String, String)>) {
-    let mut out = 原生模块::default();
+    let mut 输出 = 原生模块::default();
     let mut skipped = Vec::new();
     for stmt in &module.函数体 {
         if let 语句::函数定义(f) = &stmt.node {
             match compile_function(f) {
-                Ok(nf) => out.funcs.push(nf),
+                Ok(nf) => 输出.funcs.push(nf),
                 Err(why) => skipped.push((f.名称.clone(), why)),
             }
         }
     }
-    (out, skipped)
+    (输出, skipped)
 }
 
 fn int_annotation(e: &Option<表达式>) -> bool {
@@ -479,7 +479,7 @@ impl<'a> 函数编译器<'a> {
                 self.a.patch_here(to_end);
                 Ok(())
             }
-            表达式::调用 { func, args, keywords } => {
+            表达式::调用 { func, 实参, keywords } => {
                 let name = match func.as_ref() {
                     表达式::名字(n) => n.clone(),
                     _ => return Err("只支持调用具名函数".to_string()),
@@ -487,25 +487,25 @@ impl<'a> 函数编译器<'a> {
                 if !keywords.is_empty() {
                     return Err("关键字实参暂不原生编译".to_string());
                 }
-                if args.iter().any(|a| a.名称.is_some()) {
+                if 实参.iter().any(|a| a.名称.is_some()) {
                     return Err("实参解包暂不原生编译".to_string());
                 }
-                if args.len() > 4 {
+                if 实参.len() > 4 {
                     return Err("超过 4 个实参暂不原生编译".to_string());
                 }
                 // 逐个求值并压栈，再倒序弹进参数寄存器。
-                for a in args {
+                for a in 实参 {
                     self.expr(&a.值项)?;
                     self.a.压入(寄存器::Rax);
                 }
-                for i in (0..args.len()).rev() {
+                for i in (0..实参.len()).rev() {
                     let r = 寄存器::arg(i).ok_or_else(|| "参数寄存器不足".to_string())?;
                     self.a.弹出元素(r);
                 }
-                let pos = self.a.here() + 2;
+                let 位置 = self.a.here() + 2;
                 self.a.mov_imm64(寄存器::R10, 0);
                 self.a.call_reg(寄存器::R10);
-                self.修补.push(调用修补 { 位置: pos, 目标: name, argc: args.len() });
+                self.修补.push(调用修补 { 位置: 位置, 目标: name, argc: 实参.len() });
                 Ok(())
             }
             other => Err(format!("暂不原生编译的表达式：{}", expr_name(other))),
@@ -647,9 +647,9 @@ impl 即时编译模块 {
         let l = layout(m)?;
         let buf = crate::后端::即时编译::可执行缓冲::新建(&l.blob)?;
         let base = buf.entry() as usize;
-        for &(pos, ti) in &l.修补 {
+        for &(位置, ti) in &l.修补 {
             let addr = (base + l.offsets[ti]) as u64;
-            let at = buf.entry().wrapping_add(pos) as *mut u64;
+            let at = buf.entry().wrapping_add(位置) as *mut u64;
             unsafe {
                 std::ptr::write_unaligned(at, addr);
             }
@@ -677,14 +677,14 @@ impl 即时编译模块 {
     ///
     /// 调用前必须确认该函数确实按 `整数 × 4 → 整数` 的约定编译过
     /// （本模块的 [`compile_function`] 保证了这一点）；函数名不存在时返回错误。
-    pub unsafe fn call(&self, name: &str, args: &[i64]) -> Result<i64, String> {
-        if args.len() > 4 {
+    pub unsafe fn call(&self, name: &str, 实参: &[i64]) -> Result<i64, String> {
+        if 实参.len() > 4 {
             return Err("原生调用最多 4 个实参".to_string());
         }
         let addr = self.addr(name).ok_or_else(|| format!("没有编译过函数 `{}`", name))?;
         type F = extern "system" fn(i64, i64, i64, i64) -> i64;
         let f: F = std::mem::transmute(addr);
-        let a = |i: usize| args.get(i).copied().unwrap_or(0);
+        let a = |i: usize| 实参.get(i).copied().unwrap_or(0);
         Ok(f(a(0), a(1), a(2), a(3)))
     }
 
@@ -699,7 +699,7 @@ mod tests {
     use super::*;
 
     /// 用解释器算一遍同一个函数，作为对拍基准。
-    fn 解释(src: &str, name: &str, args: &[i64]) -> i64 {
+    fn 解释(src: &str, name: &str, 实参: &[i64]) -> i64 {
         let module = crate::解析器::解析_源码(src, "测试").expect("解析失败");
         let table = crate::符号表::build(&module);
         let code = crate::编译器::编译器对象::新建(table, "测试")
@@ -714,7 +714,7 @@ mod tests {
             .cloned()
             .unwrap_or_else(|| panic!("全局里没有 `{}`", name));
         let vals: Vec<crate::值模块::值> =
-            args.iter().map(|x| crate::值模块::值::整数(*x)).collect();
+            实参.iter().map(|x| crate::值模块::值::整数(*x)).collect();
         match vm.调用值(&f, vals, Vec::new()).expect("调用失败") {
             crate::值模块::值::整数(i) => i,
             // 比较运算在解释器里产出的是 `布尔值`，原生侧是 0/1 —— 统一成整数再比。
@@ -723,12 +723,12 @@ mod tests {
         }
     }
 
-    fn 原生(src: &str, name: &str, args: &[i64]) -> i64 {
+    fn 原生(src: &str, name: &str, 实参: &[i64]) -> i64 {
         let module = crate::解析器::解析_源码(src, "测试").expect("解析失败");
         let (m, skipped) = compile_module(&module);
         assert!(skipped.is_empty(), "有函数没能原生编译：{:?}", skipped);
         let jit = 即时编译模块::load(&m).expect("装载失败");
-        unsafe { jit.call(name, args).expect("调用失败") }
+        unsafe { jit.call(name, 实参).expect("调用失败") }
     }
 
     fn 对拍(src: &str, name: &str, cases: &[&[i64]]) {

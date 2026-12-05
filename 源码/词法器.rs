@@ -707,7 +707,7 @@ impl 词法分析器 {
     /// 处理一个转义序列并追加到 `out`。
     ///
     /// 调用时当前字符是反斜杠；返回 `false` 表示这是一个续行转义（不产生字符）。
-    fn push_escape(&mut self, out: &mut String) -> Result<bool, 编译错误> {
+    fn push_escape(&mut self, 输出: &mut String) -> Result<bool, 编译错误> {
         self.bump(); // 反斜杠
         let e = match self.cur() {
             None => return Err(self.err("未闭合的字符串字面量")),
@@ -715,25 +715,25 @@ impl 词法分析器 {
         };
         self.bump();
         match e {
-            'n' => out.push('\n'),
-            't' => out.push('\t'),
-            'r' => out.push('\r'),
-            '\\' => out.push('\\'),
-            '\'' => out.push('\''),
-            '"' => out.push('"'),
-            '0' => out.push('\0'),
-            'a' => out.push('\x07'),
-            'b' => out.push('\x08'),
-            'f' => out.push('\x0c'),
-            'v' => out.push('\x0b'),
+            'n' => 输出.push('\n'),
+            't' => 输出.push('\t'),
+            'r' => 输出.push('\r'),
+            '\\' => 输出.push('\\'),
+            '\'' => 输出.push('\''),
+            '"' => 输出.push('"'),
+            '0' => 输出.push('\0'),
+            'a' => 输出.push('\x07'),
+            'b' => 输出.push('\x08'),
+            'f' => 输出.push('\x0c'),
+            'v' => 输出.push('\x0b'),
             '\n' => return Ok(false), // 续行
-            'x' => out.push(self.read_hex(2)?),
-            'u' => out.push(self.read_hex(4)?),
-            'U' => out.push(self.read_hex(8)?),
+            'x' => 输出.push(self.read_hex(2)?),
+            'u' => 输出.push(self.read_hex(4)?),
+            'U' => 输出.push(self.read_hex(8)?),
             other => {
                 // 未知转义：与 CPython 一致，原样保留反斜杠
-                out.push('\\');
-                out.push(other);
+                输出.push('\\');
+                输出.push(other);
             }
         }
         Ok(true)
@@ -741,7 +741,7 @@ impl 词法分析器 {
 
     /// 扫描普通字符串的正文（不含引号）。
     fn lex_str_body(&mut self, raw: bool, triple: bool, quote: char) -> Result<String, 编译错误> {
-        let mut out = String::new();
+        let mut 输出 = String::new();
         loop {
             let c = match self.cur() {
                 None => return Err(self.err("未闭合的字符串字面量")),
@@ -753,34 +753,34 @@ impl 词法分析器 {
                         self.bump();
                         self.bump();
                         self.bump();
-                        return Ok(out);
+                        return Ok(输出);
                     }
                     // 三引号内部的单个引号只是内容
-                    out.push(quote);
+                    输出.push(quote);
                     self.bump();
                     continue;
                 }
                 self.bump();
-                return Ok(out);
+                return Ok(输出);
             }
             if c == '\\' {
                 if raw {
                     // 原始字符串：反斜杠与其后的字符都原样保留
-                    out.push('\\');
+                    输出.push('\\');
                     self.bump();
                     if let Some(c2) = self.cur() {
-                        out.push(c2);
+                        输出.push(c2);
                         self.bump();
                     }
                     continue;
                 }
-                self.push_escape(&mut out)?;
+                self.push_escape(&mut 输出)?;
                 continue;
             }
             if c == '\n' && !triple {
                 return Err(self.err("未闭合的字符串字面量"));
             }
-            out.push(c);
+            输出.push(c);
             self.bump();
         }
     }

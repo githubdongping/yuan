@@ -66,9 +66,9 @@ fn 处理连接(stream: &mut TcpStream, 目录: &str) {
 }
 
 /// `静态服务器(目录, 端口?)` → `{地址, 端口, 目录}`。
-fn 服务启动(_vm: &mut crate::虚拟机::虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
-    let dir = string(&args, 0)?;
-    let port = match args.get(1) {
+fn 服务启动(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let dir = string(&实参, 0)?;
+    let port = match 实参.get(1) {
         Some(值::整数(n)) => *n as u16,
         _ => 0u16,
     };
@@ -118,8 +118,8 @@ fn 服务启动(_vm: &mut crate::虚拟机::虚拟机, args: Vec<值>) -> Result
 }
 
 /// `停止服务器(服务器对象或地址)`。
-fn 服务停止(_vm: &mut crate::虚拟机::虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
-    let addr = match args.first() {
+fn 服务停止(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let addr = match 实参.first() {
         Some(值::字典(d)) => match d.borrow().取(&值::文本(Rc::from("地址"))) {
             Some(值::文本(s)) => s.to_string(),
             _ => String::new(),

@@ -32,15 +32,15 @@ fn 性能分析停止(vm: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行
     let Some(report) = report else {
         return Ok(值::new_list(Vec::new()));
     };
-    let mut out = Vec::new();
+    let mut 输出 = Vec::new();
     for (name, calls, ns) in report.条目 {
         let mut d = crate::值模块::字典::新建();
         d.插入(文本值("函数"), 文本值(name));
         d.插入(文本值("调用次数"), 值::整数(calls as i64));
         d.插入(文本值("累计毫秒"), 值::浮点(ns as f64 / 1_000_000.0));
-        out.push(值::new_dict(d));
+        输出.push(值::new_dict(d));
     }
-    Ok(值::new_list(out))
+    Ok(值::new_list(输出))
 }
 
 fn 性能分析报告(vm: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行时错误> {
@@ -73,8 +73,8 @@ fn 性能分析重置(vm: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行
 }
 
 /// 报告里指定函数的调用次数（按键名后缀匹配，便于用例做确定性断言）。
-fn 性能分析调用次数(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
-    let name = string(&args, 0)?;
+fn 性能分析调用次数(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let name = string(&实参, 0)?;
     let Some(report) = 快照(vm) else {
         return Ok(值::整数(0));
     };

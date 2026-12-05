@@ -411,19 +411,19 @@ impl 代码对象 {
 
     /// 反汇编（用于调试与教学）。
     pub fn dis(&self) -> String {
-        let mut out = String::new();
-        out.push_str(&format!(
+        let mut 输出 = String::new();
+        输出.push_str(&format!(
             "代码对象 {} ({})\n",
             self.限定名, self.文件名
         ));
         if !self.变量名表.is_empty() || !self.单元变量表.is_empty() || !self.自由变量表.is_empty() {
-            out.push_str(&format!(
+            输出.push_str(&format!(
                 "      局部={:?} 单元={:?} 自由={:?}\n",
                 self.变量名表, self.单元变量表, self.自由变量表
             ));
         }
         for (i, ins) in self.指令表.iter().enumerate() {
-            out.push_str(&format!(
+            输出.push_str(&format!(
                 "{:>4} L{:<4} {}\n",
                 i,
                 ins.行,
@@ -431,9 +431,9 @@ impl 代码对象 {
             ));
         }
         for c in &self.codes {
-            out.push_str(&c.dis());
+            输出.push_str(&c.dis());
         }
-        out
+        输出
     }
 }
 

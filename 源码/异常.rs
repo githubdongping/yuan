@@ -498,7 +498,7 @@ mod tests {
     fn 实例带着消息与参数() {
         let reg = 异常登记表::新建();
         let v = reg.make_instance("ValueError", "值不合适").unwrap();
-        let (class_name, message, args) = match &v {
+        let (class_name, message, 实参) = match &v {
             值::实例(i) => {
                 let inst = i.borrow();
                 let class_name = inst.所属类.名称.borrow().clone();
@@ -506,7 +506,7 @@ mod tests {
                     Some(值::文本(s)) => Some(s.to_string()),
                     _ => None,
                 };
-                let args = match inst.字典字段.borrow().get("实参") {
+                let 实参 = match inst.字典字段.borrow().get("实参") {
                     Some(值::元组(items)) => {
                         let mut v = Vec::new();
                         for item in items.iter() {
@@ -519,13 +519,13 @@ mod tests {
                     }
                     _ => None,
                 };
-                (class_name, message, args)
+                (class_name, message, 实参)
             }
             _ => panic!("应当是实例"),
         };
         assert_eq!(class_name, "值错误");
         assert_eq!(message.as_deref(), Some("值不合适"));
-        assert_eq!(args, Some(vec!["值不合适".to_string()]));
+        assert_eq!(实参, Some(vec!["值不合适".to_string()]));
     }
 
     #[test]

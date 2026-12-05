@@ -415,20 +415,20 @@ impl 构建器 {
         self.pop_scope();
     }
 
-    fn bind_params(&mut self, args: &crate::语法树::形参表) {
-        for a in &args.posonly {
+    fn bind_params(&mut self, 实参: &crate::语法树::形参表) {
+        for a in &实参.posonly {
             self.bind(a);
         }
-        for a in &args.实参 {
+        for a in &实参.实参 {
             self.bind(a);
         }
-        for a in &args.kwonly {
+        for a in &实参.kwonly {
             self.bind(a);
         }
-        if let Some(a) = &args.vararg {
+        if let Some(a) = &实参.vararg {
             self.bind(a);
         }
-        if let Some(a) = &args.kwarg {
+        if let Some(a) = &实参.kwarg {
             self.bind(a);
         }
     }
@@ -479,11 +479,11 @@ impl 构建器 {
             }
             表达式::调用 {
                 func,
-                args,
+                实参,
                 keywords,
             } => {
                 self.visit_expr(func);
-                for a in args {
+                for a in 实参 {
                     self.visit_expr(&a.值项);
                 }
                 for k in keywords {
@@ -535,11 +535,11 @@ impl 构建器 {
                 self.visit_expr(body);
                 self.visit_expr(orelse);
             }
-            表达式::匿名函数 { args, body } => {
+            表达式::匿名函数 { 实参, body } => {
                 let key = e as *const 表达式 as usize;
                 let idx = self.push_scope(作用域种类::匿名函数, "<匿名函数>".into());
                 self.node_scopes.insert(key, idx);
-                self.bind_params(args);
+                self.bind_params(实参);
                 self.visit_expr(body);
                 self.pop_scope();
             }
@@ -665,9 +665,9 @@ impl 构建器 {
                     self.visit_pattern(p);
                 }
             }
-            模式节点::类 { cls, args, kwd_attrs } => {
+            模式节点::类 { cls, 实参, kwd_attrs } => {
                 self.visit_expr(cls);
-                for a in args {
+                for a in 实参 {
                     self.visit_pattern(a);
                 }
                 for (_, v) in kwd_attrs {

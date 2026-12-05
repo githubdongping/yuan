@@ -180,84 +180,84 @@ fn kind_of(v: &值) -> Option<(u8, usize)> {
 }
 
 /// 一个值**强引用**着哪些值（用于追踪可达性）。
-fn children_of(v: &值, out: &mut Vec<值>) {
+fn children_of(v: &值, 输出: &mut Vec<值>) {
     match v {
         值::列表(r) => {
             if let Ok(b) = r.try_borrow() {
-                out.extend(b.iter().cloned());
+                输出.extend(b.iter().cloned());
             }
         }
         值::集合(r) => {
             if let Ok(b) = r.try_borrow() {
-                out.extend(b.迭代().cloned());
+                输出.extend(b.迭代().cloned());
             }
         }
-        值::元组(r) => out.extend(r.iter().cloned()),
+        值::元组(r) => 输出.extend(r.iter().cloned()),
         值::字典(r) => {
             if let Ok(b) = r.try_borrow() {
                 for (k, val) in b.项() {
-                    out.push(k);
-                    out.push(val);
+                    输出.push(k);
+                    输出.push(val);
                 }
             }
         }
         值::实例(r) => {
             if let Ok(i) = r.try_borrow() {
                 for val in i.字典字段.borrow().values() {
-                    out.push(val.clone());
+                    输出.push(val.clone());
                 }
                 if let Some(p) = i.载荷.borrow().as_ref() {
-                    out.push(p.clone());
+                    输出.push(p.clone());
                 }
-                out.push(值::类型(i.所属类.clone()));
+                输出.push(值::类型(i.所属类.clone()));
             }
         }
         值::类型(t) => {
             for val in t.字典字段.borrow().values() {
-                out.push(val.clone());
+                输出.push(val.clone());
             }
             for b in t.基类.borrow().iter() {
-                out.push(值::类型(b.clone()));
+                输出.push(值::类型(b.clone()));
             }
         }
         值::函数(f) => {
             for c in f.closure.iter() {
-                out.push(c.borrow().clone());
+                输出.push(c.borrow().clone());
             }
-            out.extend(f.默认值.iter().cloned());
+            输出.extend(f.默认值.iter().cloned());
             for (_, v) in f.关键字默认值.iter() {
-                out.push(v.clone());
+                输出.push(v.clone());
             }
         }
         值::模块(m) => {
             if let Ok(md) = m.try_borrow() {
                 for val in md.字典字段.borrow().values() {
-                    out.push(val.clone());
+                    输出.push(val.clone());
                 }
             }
         }
         值::绑定方法(bm) => {
-            out.push(bm.函数值.clone());
-            out.push(bm.自身对象.clone());
+            输出.push(bm.函数值.clone());
+            输出.push(bm.自身对象.clone());
         }
         值::迭代器(it) => {
             if let Ok(i) = it.try_borrow() {
                 match &i.来源 {
                     crate::值模块::迭代来源::序列 { items, .. } => {
-                        out.extend(items.iter().cloned());
+                        输出.extend(items.iter().cloned());
                     }
                     crate::值模块::迭代来源::字典 { items, .. } => {
-                        out.extend(items.iter().cloned());
+                        输出.extend(items.iter().cloned());
                     }
-                    crate::值模块::迭代来源::自定义 { obj } => out.push(obj.clone()),
-                    crate::值模块::迭代来源::生成器 { value } => out.push(value.clone()),
+                    crate::值模块::迭代来源::自定义 { obj } => 输出.push(obj.clone()),
+                    crate::值模块::迭代来源::生成器 { value } => 输出.push(value.clone()),
                     _ => {}
                 }
             }
         }
         值::生成器(g) => {
             if let Ok(b) = g.try_borrow() {
-                b.trace_children(out);
+                b.trace_children(输出);
             }
         }
         _ => {}

@@ -27,8 +27,8 @@ pub struct 带位置<T> {
 }
 
 impl<T> 带位置<T> {
-    pub fn 新建(node: T, pos: 位置) -> Self {
-        带位置 { node, 位置: pos }
+    pub fn 新建(node: T, 位置: 位置) -> Self {
+        带位置 { node, 位置: 位置 }
     }
 }
 
@@ -244,7 +244,7 @@ pub enum 表达式 {
     },
     调用 {
         func: Box<表达式>,
-        args: Vec<实参节点>,
+        实参: Vec<实参节点>,
         keywords: Vec<关键字实参>,
     },
     /// 下标访问 `a[b]`。
@@ -288,7 +288,7 @@ pub enum 表达式 {
         orelse: Box<表达式>,
     },
     匿名函数 {
-        args: Box<形参表>,
+        实参: Box<形参表>,
         body: Box<表达式>,
     },
     推导 {
@@ -400,7 +400,7 @@ pub enum 模式节点 {
     /// 或模式。
     或(Vec<模式节点>),
     /// 类模式。
-    类 { cls: 表达式, args: Vec<模式节点>, kwd_attrs: Vec<(String, 模式节点)> },
+    类 { cls: 表达式, 实参: Vec<模式节点>, kwd_attrs: Vec<(String, 模式节点)> },
 }
 
 /// 语句节点种类。对应 CPython 的 `ast_stmt`。

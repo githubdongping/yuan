@@ -243,19 +243,19 @@ struct 检查器 {
 impl 检查器 {
     // ---- 诊断 ----------------------------------------------------------
 
-    fn err(&mut self, pos: 语法树::位置, msg: impl Into<String>) {
+    fn err(&mut self, 位置: 语法树::位置, msg: impl Into<String>) {
         self.diags.push(诊断 {
             文件名: self.文件名.clone(),
-            位置: pos,
+            位置: 位置,
             消息: format!("类型错误: {}", msg.into()),
         });
     }
 
-    fn err_at(&mut self, pos: 语法树::位置, expected: &类型项, actual: &类型项) {
-        self.err(pos, format!("期望 {}，得到 {}", expected, actual));
+    fn err_at(&mut self, 位置: 语法树::位置, expected: &类型项, actual: &类型项) {
+        self.err(位置, format!("期望 {}，得到 {}", expected, actual));
     }
 
-    fn pos(&self) -> 语法树::位置 {
+    fn 位置(&self) -> 语法树::位置 {
         self.cur_pos
     }
 
@@ -346,8 +346,8 @@ impl 检查器 {
                         let vt = self.expr(v);
                         let et = 解析_类型(annotation);
                         if !accepts(&et, &vt) {
-                            let pos = self.pos();
-                            self.err_at(pos, &et, &vt);
+                            let 位置 = self.位置();
+                            self.err_at(位置, &et, &vt);
                         }
                     }
                 }
@@ -365,8 +365,8 @@ impl 检查器 {
     }
 
     fn stmt(&mut self, stmt: &Stmt) {
-        let pos = stmt.位置;
-        self.cur_pos = pos;
+        let 位置 = stmt.位置;
+        self.cur_pos = 位置;
         match &stmt.node {
             语句::表达式(e) => {
                 self.expr(e);
@@ -381,7 +381,7 @@ impl 检查器 {
                 let lt = self.expr(目标);
                 let rt = self.expr(value);
                 if let Err(msg) = binop_ty(op, &lt, &rt) {
-                    self.err(pos, msg);
+                    self.err(位置, msg);
                 }
                 // `x += 1` 之后 `x` 的类型可能变宽（整数 → 浮点数）。
                 if let 表达式::名字(n) = 目标 {
@@ -395,7 +395,7 @@ impl 检查器 {
                 if let Some(v) = value {
                     let vt = self.expr(v);
                     if !accepts(&declared, &vt) {
-                        let p = self.pos();
+                        let p = self.位置();
                         self.err_at(p, &declared, &vt);
                     }
                 }
@@ -411,13 +411,13 @@ impl 检查器 {
                     Some(v) => {
                         let vt = self.expr(v);
                         if !accepts(&expect, &vt) {
-                            let p = self.pos();
+                            let p = self.位置();
                             self.err_at(p, &expect, &vt);
                         }
                     }
                     None => {
                         if !accepts(&expect, &类型项::NoneType) && !expect.is_any() {
-                            self.err(pos, format!("函数声明返回 {}，却直接返回空", expect));
+                            self.err(位置, format!("函数声明返回 {}，却直接返回空", expect));
                         }
                     }
                 }
@@ -430,7 +430,7 @@ impl 检查器 {
             语句::空语句 => {}
             语句::跳出 | 语句::继续 => {
                 if self.loops == 0 {
-                    self.err(pos, "「跳出」/「继续」只能出现在循环里");
+                    self.err(位置, "「跳出」/「继续」只能出现在循环里");
                 }
             }
             语句::如果 { test, body, orelse } => {
@@ -582,19 +582,19 @@ impl 检查器 {
                 match &vt {
                     类型项::列表(elem) => {
                         if !accepts(&类型项::整数, &it) && !it.is_any() {
-                            self.err(self.pos(), format!("列表下标必须是 整数，得到 {}", it));
+                            self.err(self.位置(), format!("列表下标必须是 整数，得到 {}", it));
                         }
                         if !accepts(elem, ty) && !elem.is_any() {
-                            self.err(self.pos(), format!("列表元素应是 {}，得到 {}", elem, ty));
+                            self.err(self.位置(), format!("列表元素应是 {}，得到 {}", elem, ty));
                         }
                     }
                     类型项::字典(k, v) => {
                         if !accepts(k, &it) && !k.is_any() && !it.is_any() {
-                            let p = self.pos();
+                            let p = self.位置();
                             self.err_at(p, k, &it);
                         }
                         if !accepts(v, ty) && !v.is_any() {
-                            self.err(self.pos(), format!("字典值应是 {}，得到 {}", v, ty));
+                            self.err(self.位置(), format!("字典值应是 {}，得到 {}", v, ty));
                         }
                     }
                     _ => {}
@@ -649,14 +649,14 @@ impl 检查器 {
                 let vt = self.expr(value);
                 self.member_ty(&vt, attr)
             }
-            表达式::调用 { func, args, keywords } => self.call(func, args, keywords),
+            表达式::调用 { func, 实参, keywords } => self.call(func, 实参, keywords),
             表达式::下标形式 { value, index } => {
                 let vt = self.expr(value);
                 let it = self.expr(index);
                 match &vt {
                     类型项::列表(t) | 类型项::集合(t) => {
                         if !accepts(&类型项::整数, &it) && !it.is_any() {
-                            let p = self.pos();
+                            let p = self.位置();
                             self.err_at(p, &类型项::整数, &it);
                             类型项::Any
                         } else {
@@ -672,7 +672,7 @@ impl 检查器 {
                     }
                     类型项::字典(k, v) => {
                         if !accepts(k, &it) && !k.is_any() && !it.is_any() {
-                            let p = self.pos();
+                            let p = self.位置();
                             let kk = (**k).clone();
                             self.err_at(p, &kk, &it);
                         }
@@ -680,7 +680,7 @@ impl 检查器 {
                     }
                     类型项::文本 | 类型项::Bytes => {
                         if !accepts(&类型项::整数, &it) && !it.is_any() {
-                            let p = self.pos();
+                            let p = self.位置();
                             self.err_at(p, &类型项::整数, &it);
                         }
                         vt.clone()
@@ -692,7 +692,7 @@ impl 检查器 {
                 for x in [lower, upper, step].into_iter().flatten() {
                     let t = self.expr(x);
                     if !accepts(&类型项::整数, &t) && !t.is_any() {
-                        let p = self.pos();
+                        let p = self.位置();
                         self.err_at(p, &类型项::整数, &t);
                     }
                 }
@@ -704,7 +704,7 @@ impl 检查器 {
                 match binop_ty(op, &lt, &rt) {
                     Ok(t) => t,
                     Err(msg) => {
-                        self.err(self.pos(), msg);
+                        self.err(self.位置(), msg);
                         类型项::Any
                     }
                 }
@@ -716,7 +716,7 @@ impl 检查器 {
                     一元运算::正 | 一元运算::负 => {
                         let w = t.widen_numeric();
                         if !w.is_numeric() && !w.is_any() {
-                            self.err(self.pos(), format!("不能对 {} 取正负号", w));
+                            self.err(self.位置(), format!("不能对 {} 取正负号", w));
                             类型项::Any
                         } else {
                             w
@@ -725,7 +725,7 @@ impl 检查器 {
                     一元运算::按位取反 => {
                         let w = t.widen_numeric();
                         if !w.is_numeric() && !w.is_any() {
-                            self.err(self.pos(), format!("不能对 {} 取反", w));
+                            self.err(self.位置(), format!("不能对 {} 取反", w));
                             类型项::Any
                         } else {
                             类型项::整数
@@ -748,7 +748,7 @@ impl 检查器 {
                     if needs_order(op) {
                         let a = prev.clone();
                         if !comparable(&a, &ct) {
-                            let p = self.pos();
+                            let p = self.位置();
                             self.err(p, format!("不能比较 {} 和 {}", a, ct));
                         }
                     }
@@ -762,12 +762,12 @@ impl 检查器 {
                 let b = self.expr(orelse);
                 unify(&a, &b)
             }
-            表达式::匿名函数 { args, body } => {
-                let ps: Vec<类型项> = args
+            表达式::匿名函数 { 实参, body } => {
+                let ps: Vec<类型项> = 实参
                     .实参
                     .iter()
                     .map(|n| {
-                        args.annotations
+                        实参.annotations
                             .iter()
                             .find(|(x, _)| x == n)
                             .map(|(_, a)| 解析_类型(a))
@@ -775,7 +775,7 @@ impl 检查器 {
                     })
                     .collect();
                 self.push_scope();
-                for (n, t) in args.实参.iter().zip(ps.iter()) {
+                for (n, t) in 实参.实参.iter().zip(ps.iter()) {
                     self.declare(n, t.clone());
                 }
                 let r = self.expr(body);
@@ -891,7 +891,7 @@ impl 检查器 {
     }
 
     /// 调用表达式的类型。
-    fn call(&mut self, func: &表达式, args: &[语法树::实参节点], keywords: &[语法树::关键字实参]) -> 类型项 {
+    fn call(&mut self, func: &表达式, 实参: &[语法树::实参节点], keywords: &[语法树::关键字实参]) -> 类型项 {
         // 构造一个本模块的类：`点(3, 4)` 实际调 `__初始化__`，而 `self` 不占实参，
         // 按普通函数签名去数参数必然错位（`属性(取, 设)` 这类内建类型同理）。
         // 构造调用只检查实参表达式本身的错误，不做元数/类型比对。
@@ -900,7 +900,7 @@ impl 检查器 {
         if let 表达式::属性 { value, .. } = func {
             if let 表达式::名字(n) = value.as_ref() {
                 if self.classes.contains_key(n) {
-                    for a in args {
+                    for a in 实参 {
                         self.expr(&a.值项);
                     }
                     for k in keywords {
@@ -913,7 +913,7 @@ impl 检查器 {
 
         if let 表达式::名字(n) = func {
             if self.classes.contains_key(n) {
-                for a in args {
+                for a in 实参 {
                     self.expr(&a.值项);
                 }
                 for k in keywords {
@@ -941,13 +941,13 @@ impl 检查器 {
 
         // 参数表达式的类型无论如何都要检查（嵌套调用可能有自己的错误）。
         let mut arg_tys: Vec<(Option<String>, 类型项, 语法树::位置)> = Vec::new();
-        for a in args {
+        for a in 实参 {
             let t = self.expr(&a.值项);
-            arg_tys.push((a.名称.clone(), t, self.pos()));
+            arg_tys.push((a.名称.clone(), t, self.位置()));
         }
         for k in keywords {
             let t = self.expr(&k.值项);
-            arg_tys.push((Some(k.名称.clone()), t, self.pos()));
+            arg_tys.push((Some(k.名称.clone()), t, self.位置()));
         }
 
         let Some(sig) = sig else {
@@ -980,7 +980,7 @@ impl 检查器 {
 
         // 逐个位置参数比对类型。
         let mut pi = 0usize;
-        for (name, t, pos) in &arg_tys {
+        for (name, t, 位置) in &arg_tys {
             if let Some(n) = name {
                 if n == "**" || is_star(&Some(n.clone())) {
                     pi += 1;
@@ -988,7 +988,7 @@ impl 检查器 {
                 }
                 if let Some((_, expect)) = sig.params.iter().find(|(p, _)| p == n) {
                     if !accepts(expect, t) {
-                        self.err_at(*pos, expect, t);
+                        self.err_at(*位置, expect, t);
                     }
                 }
                 continue;
@@ -996,7 +996,7 @@ impl 检查器 {
             if pi < sig.params.len() {
                 let expect = &sig.params[pi].1;
                 if !accepts(expect, t) {
-                    self.err_at(*pos, expect, t);
+                    self.err_at(*位置, expect, t);
                 }
             }
             pi += 1;
@@ -1279,16 +1279,16 @@ pub fn 解析_类型(e: &表达式) -> 类型项 {
 
 
 /// 从形参表构造签名。
-fn signature(args: &语法树::形参表, returns: Option<&表达式>, is_async: bool) -> 函数签名 {
+fn signature(实参: &语法树::形参表, returns: Option<&表达式>, is_async: bool) -> 函数签名 {
     let mut params: Vec<(String, 类型项)> = Vec::new();
-    for n in &args.posonly {
-        params.push((n.clone(), ann_of(args, n)));
+    for n in &实参.posonly {
+        params.push((n.clone(), ann_of(实参, n)));
     }
-    for n in &args.实参 {
-        params.push((n.clone(), ann_of(args, n)));
+    for n in &实参.实参 {
+        params.push((n.clone(), ann_of(实参, n)));
     }
-    for n in &args.kwonly {
-        params.push((n.clone(), ann_of(args, n)));
+    for n in &实参.kwonly {
+        params.push((n.clone(), ann_of(实参, n)));
     }
     let ret = match returns {
         Some(e) => 解析_类型(e),
@@ -1297,9 +1297,9 @@ fn signature(args: &语法树::形参表, returns: Option<&表达式>, is_async:
     let ret = if is_async { 类型项::Coro(Box::new(ret)) } else { ret };
     函数签名 {
         params,
-        默认值: args.默认值.len(),
-        vararg: args.vararg.is_some(),
-        kwarg: args.kwarg.is_some(),
+        默认值: 实参.默认值.len(),
+        vararg: 实参.vararg.is_some(),
+        kwarg: 实参.kwarg.is_some(),
         ret,
     }
 }
@@ -1315,8 +1315,8 @@ fn value_return_ty(ret: &类型项) -> 类型项 {
     }
 }
 
-fn ann_of(args: &语法树::形参表, name: &str) -> 类型项 {
-    args.annotations
+fn ann_of(实参: &语法树::形参表, name: &str) -> 类型项 {
+    实参.annotations
         .iter()
         .find(|(n, _)| n == name)
         .map(|(_, a)| 解析_类型(a))

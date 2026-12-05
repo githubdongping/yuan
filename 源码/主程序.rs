@@ -50,24 +50,24 @@ pub struct 符号项 {
 unsafe impl Sync for 符号项 {}
 
 const fn 符号名(s: &str) -> [u8; 32] {
-    let mut out = [0u8; 32];
+    let mut 输出 = [0u8; 32];
     let b = s.as_bytes();
     let n = if b.len() < 32 { b.len() } else { 31 };
     let mut i = 0;
     while i < n {
-        out[i] = b[i];
+        输出[i] = b[i];
         i += 1;
     }
-    out
+    输出
 }
 
 /// 把一个整数打到标准输出（生成的原生 exe 用它看结果）。
 #[no_mangle]
 pub extern "C" fn yuanyu_print_i64(v: i64) {
     use std::io::Write;
-    let mut out = std::io::stdout();
-    let _ = writeln!(out, "{}", v);
-    let _ = out.flush();
+    let mut 输出 = std::io::stdout();
+    let _ = writeln!(输出, "{}", v);
+    let _ = 输出.flush();
 }
 
 /// 结束进程，返回码来自 `rcx`。
@@ -102,7 +102,7 @@ pub static yuanyu_symbols: [符号项; 2] = [
 fn 读取符号(buf: &[u8], pel: &yuanyu::可执行文件::可执行文件布局) -> Result<std::collections::HashMap<String, u64>, String> {
     let (_, data) = yuanyu::可执行文件::find_section(buf, pel, ".yysym")
         .ok_or_else(|| "宿主 exe 里没有 .yysym 节（符号表没链进去）".to_string())?;
-    let mut out = std::collections::HashMap::new();
+    let mut 输出 = std::collections::HashMap::new();
     let mut i = 0;
     while i + 40 <= data.len() {
         let raw = &data[i..i + 32];
@@ -110,11 +110,11 @@ fn 读取符号(buf: &[u8], pel: &yuanyu::可执行文件::可执行文件布局
         let name = String::from_utf8_lossy(&raw[..end]).to_string();
         let addr = u64::from_le_bytes(data[i + 32..i + 40].try_into().unwrap());
         if !name.is_empty() {
-            out.insert(name, addr);
+            输出.insert(name, addr);
         }
         i += 40;
     }
-    Ok(out)
+    Ok(输出)
 }
 
 /// `--原生` 开关：打开后不跑解释器，而是把可原生编译的函数编译成机器码。
@@ -454,7 +454,7 @@ fn 打包原生(src_path: &str, out_path: &str) -> Result<(), i32> {
     let mut code = stub;
     code.extend_from_slice(&l.blob);
 
-    let (mut out, rva) = match yuanyu::可执行文件::append_section(&host, &mut pel, ".yycod", &code, yuanyu::可执行文件::CODE_FLAGS) {
+    let (mut 输出, rva) = match yuanyu::可执行文件::append_section(&host, &mut pel, ".yycod", &code, yuanyu::可执行文件::CODE_FLAGS) {
         Ok(v) => v,
         Err(e) => {
             eprintln!("追加节区失败：{}", e);
@@ -466,7 +466,7 @@ fn 打包原生(src_path: &str, out_path: &str) -> Result<(), i32> {
     let base = pel.映像基址 + rva as u64;
 
     // 桩里两次 `call 宿主函数` 的绝对地址。
-    for (pos, want) in [(imm_print, "源语言_打印整数"), (imm_exit, "源语言_退出")] {
+    for (位置, want) in [(imm_print, "源语言_打印整数"), (imm_exit, "源语言_退出")] {
         let va = match syms.get(want) {
             Some(v) => *v,
             None => {
@@ -474,20 +474,20 @@ fn 打包原生(src_path: &str, out_path: &str) -> Result<(), i32> {
                 return Err(1);
             }
         };
-        out[data_off + pos..data_off + pos + 8].copy_from_slice(&va.to_le_bytes());
+        输出[data_off + 位置..data_off + 位置 + 8].copy_from_slice(&va.to_le_bytes());
     }
     // 模块内部跨函数调用的绝对地址。
-    for &(pos, ti) in &l.修补 {
+    for &(位置, ti) in &l.修补 {
         // 注意 + stub_len：节区开头是入口桩，模块的机器码从它后面才开始。
         // 漏掉这一项的话，所有跨函数调用都会跳到节区开头（也就是桩自己），
         // 表现为「无限递归 → 栈溢出」。
         let addr = base + stub_len as u64 + l.offsets[ti] as u64;
-        let at = data_off + stub_len + pos;
-        out[at..at + 8].copy_from_slice(&addr.to_le_bytes());
+        let at = data_off + stub_len + 位置;
+        输出[at..at + 8].copy_from_slice(&addr.to_le_bytes());
     }
     // 把生成代码的入口写进宿主的 `.yyslot`，不改 PE 入口点：
     // CRT 照常初始化，`main` 一进去就跳到生成代码。
-    let (slot, _) = match yuanyu::可执行文件::find_section(&out, &pel, ".yyslot") {
+    let (slot, _) = match yuanyu::可执行文件::find_section(&输出, &pel, ".yyslot") {
         Some(v) => v,
         None => {
             eprintln!("宿主 exe 里没有 .yyslot 节（跳板槽没链进去）");
@@ -495,16 +495,16 @@ fn 打包原生(src_path: &str, out_path: &str) -> Result<(), i32> {
         }
     };
     let slot_off = slot.原始偏移 as usize;
-    if slot_off + 8 > out.len() {
+    if slot_off + 8 > 输出.len() {
         eprintln!("跳板槽超出文件范围");
         return Err(1);
     }
-    out[slot_off..slot_off + 8].copy_from_slice(&base.to_le_bytes());
-    if let Err(e) = yuanyu::可执行文件::force_fixed_base(&mut out) {
+    输出[slot_off..slot_off + 8].copy_from_slice(&base.to_le_bytes());
+    if let Err(e) = yuanyu::可执行文件::force_fixed_base(&mut 输出) {
         eprintln!("{}", e);
         return Err(1);
     }
-    if let Err(e) = std::fs::write(out_path, &out) {
+    if let Err(e) = std::fs::write(out_path, &输出) {
         eprintln!("写不出「{}」：{}", out_path, e);
         return Err(1);
     }
@@ -518,7 +518,7 @@ fn 打包原生(src_path: &str, out_path: &str) -> Result<(), i32> {
         native.funcs.len(),
         native.funcs.iter().map(|f| f.名称.as_str()).collect::<Vec<_>>().join("、")
     );
-    println!("  文件大小 = {} 字节（宿主 {} 字节）", out.len(), host.len());
+    println!("  文件大小 = {} 字节（宿主 {} 字节）", 输出.len(), host.len());
     Ok(())
 }
 
@@ -780,7 +780,7 @@ fn 从资源管理器双击() -> bool {
 
 /// 用 Windows Terminal 重新打开当前程序（原样转发参数），失败返回 false。
 #[cfg(windows)]
-fn 重新在终端里打开(args: &[String]) -> bool {
+fn 重新在终端里打开(实参: &[String]) -> bool {
     let wt = std::env::var_os("LOCALAPPDATA")
         .map(|p| {
             std::path::PathBuf::from(p)
@@ -797,7 +797,7 @@ fn 重新在终端里打开(args: &[String]) -> bool {
     let cwd = std::env::current_dir().unwrap_or_else(|_| std::path::PathBuf::from("."));
     let mut cmd = std::process::Command::new(&wt);
     cmd.arg("-d").arg(&cwd).arg(&exe);
-    for a in args {
+    for a in 实参 {
         cmd.arg(a);
     }
     cmd.spawn().is_ok()
@@ -834,7 +834,7 @@ fn 运行() -> ExitCode {
         let run: extern "C" fn() -> ! = unsafe { std::mem::transmute(native_entry as usize) };
         run();
     }
-    let args: Vec<String> = std::env::args().skip(1).collect();
+    let 实参: Vec<String> = std::env::args().skip(1).collect();
 
     // 排查用：把启动时看到的「父进程 / 是否在终端里 / 参数」写进临时目录的日志，
     // 便于定位「双击没有在 Windows Terminal 里打开」这类问题。
@@ -855,7 +855,7 @@ fn 运行() -> ExitCode {
             父,
             在终端里(),
             std::env::var("WT_SESSION").ok(),
-            args
+            实参
         );
         记启动日志(&行);
     }
@@ -864,7 +864,7 @@ fn 运行() -> ExitCode {
     // 这样和 Python 一样是终端风格的窗口，而不是旧式 conhost。
     // 已在 WT 里、或从 cmd / PowerShell 窗口启动时不动作；
     // --终端 强制重开，--无终端 关闭该行为。
-    if args.iter().any(|a| a == "--诊断终端" || a == "--diagnose-terminal") {
+    if 实参.iter().any(|a| a == "--诊断终端" || a == "--diagnose-terminal") {
         println!(
             "父进程：{}；在终端里：{}；WT_SESSION：{:?}",
             父进程名().unwrap_or_else(|| "<未知>".to_string()),
@@ -873,10 +873,10 @@ fn 运行() -> ExitCode {
         );
         return ExitCode::SUCCESS;
     }
-    let 禁用终端 = args.iter().any(|a| a == "--无终端" || a == "--no-wt");
-    let 强制终端 = args.iter().any(|a| a == "--终端" || a == "--wt");
+    let 禁用终端 = 实参.iter().any(|a| a == "--无终端" || a == "--no-wt");
+    let 强制终端 = 实参.iter().any(|a| a == "--终端" || a == "--wt");
     if !禁用终端 && (强制终端 || (!在终端里() && 从资源管理器双击())) {
-        let 转发: Vec<String> = args
+        let 转发: Vec<String> = 实参
             .iter()
             .filter(|a| {
                 **a != "--终端" && **a != "--wt" && **a != "--无终端" && **a != "--no-wt"
@@ -891,38 +891,38 @@ fn 运行() -> ExitCode {
     }
 
     // 原生 exe：把整数函数编进一个新节区，产出独立程序。
-    if let Some(i) = args.iter().position(|a| a == "--原生exe" || a == "--native-exe") {
-        if i + 2 >= args.len() {
+    if let Some(i) = 实参.iter().position(|a| a == "--原生exe" || a == "--native-exe") {
+        if i + 2 >= 实参.len() {
             eprintln!("用法：源语言 --原生exe <源文件> <输出.exe>");
             return ExitCode::FAILURE;
         }
-        return match 打包原生(&args[i + 1], &args[i + 2]) {
+        return match 打包原生(&实参[i + 1], &实参[i + 2]) {
             Ok(()) => ExitCode::SUCCESS,
             Err(_) => ExitCode::FAILURE,
         };
     }
-    if args.iter().any(|a| a == "--符号表" || a == "--symbols") {
+    if 实参.iter().any(|a| a == "--符号表" || a == "--symbols") {
         return match 输出符号表() {
             Ok(()) => ExitCode::SUCCESS,
             Err(_) => ExitCode::FAILURE,
         };
     }
-    if let Some(pos) = args.iter().position(|a| a == "--对照表" || a == "--names") {
-        let filter = args.get(pos + 1).filter(|a| !a.starts_with('-'));
+    if let Some(位置) = 实参.iter().position(|a| a == "--对照表" || a == "--names") {
+        let filter = 实参.get(位置 + 1).filter(|a| !a.starts_with('-'));
         输出名称表(filter.map(|s| s.as_str()));
         return ExitCode::SUCCESS;
     }
     // 打包产物：直接执行内嵌源码，其余参数交给脚本。
     if let Some(src) = 内嵌源码() {
-        return match 运行源码参数(&src, "<打包程序>", false, &args) {
+        return match 运行源码参数(&src, "<打包程序>", false, &实参) {
             Ok(()) => ExitCode::SUCCESS,
             Err(_) => ExitCode::FAILURE,
         };
     }
     let mut dump = false;
     let mut idx = 0;
-    while idx < args.len() {
-        match args[idx].as_str() {
+    while idx < 实参.len() {
+        match 实参[idx].as_str() {
             "--反汇编" | "--dis" => {
                 dump = true;
                 idx += 1;
@@ -936,12 +936,12 @@ fn 运行() -> ExitCode {
                 idx += 1;
             }
             "--断点" | "--break" | "-b" => {
-                if idx + 1 >= args.len() {
+                if idx + 1 >= 实参.len() {
                     eprintln!("错误：--断点 后面要跟行号（或 文件:行）");
                     return ExitCode::FAILURE;
                 }
                 if let Ok(mut b) = 调试断点表().lock() {
-                    b.push(args[idx + 1].clone());
+                    b.push(实参[idx + 1].clone());
                 }
                 设置调试模式(true);
                 idx += 2;
@@ -951,17 +951,17 @@ fn 运行() -> ExitCode {
                 return ExitCode::SUCCESS;
             }
             "--类型" | "--type" => {
-                if idx + 1 >= args.len() {
+                if idx + 1 >= 实参.len() {
                     eprintln!("错误：--类型 后面要跟 关闭|警告|错误");
                     return ExitCode::FAILURE;
                 }
-                match 模式::parse(&args[idx + 1]) {
+                match 模式::parse(&实参[idx + 1]) {
                     Some(m) => {
                         设置类型模式(m);
                         idx += 2;
                     }
                     None => {
-                        eprintln!("错误：无法识别的类型检查模式「{}」", args[idx + 1]);
+                        eprintln!("错误：无法识别的类型检查模式「{}」", 实参[idx + 1]);
                         return ExitCode::FAILURE;
                     }
                 }
@@ -971,11 +971,11 @@ fn 运行() -> ExitCode {
                 return ExitCode::SUCCESS;
             }
             "--打包" | "--打包可执行" => {
-                if idx + 2 >= args.len() {
+                if idx + 2 >= 实参.len() {
                     eprintln!("错误：--打包 需要「源文件」和「输出文件」两个参数");
                     return ExitCode::FAILURE;
                 }
-                let (src_path, out_path) = (args[idx + 1].clone(), args[idx + 2].clone());
+                let (src_path, out_path) = (实参[idx + 1].clone(), 实参[idx + 2].clone());
                 return match 打包可执行(&src_path, &out_path) {
                     Ok(()) => {
                         println!("已打包：{} → {}", src_path, out_path);
@@ -1003,7 +1003,7 @@ fn 运行() -> ExitCode {
             _ => break,
         }
     }
-    let rest = &args[idx..];
+    let rest = &实参[idx..];
 
     if rest.is_empty() {
         // 交互式解释器。

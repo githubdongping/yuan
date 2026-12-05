@@ -24,8 +24,8 @@ fn typo(msg: impl Into<String>) -> 运行时错误 {
     运行时错误::新建("TypeError", msg.into())
 }
 
-fn arg<'a>(args: &'a [值], i: usize, en: &str) -> Result<&'a 值, 运行时错误> {
-    args.get(i)
+fn arg<'a>(实参: &'a [值], i: usize, en: &str) -> Result<&'a 值, 运行时错误> {
+    实参.get(i)
         .ok_or_else(|| typo(format!("{}() 缺少第 {} 个参数", en, i + 1)))
 }
 
@@ -274,8 +274,8 @@ pub fn install(vm: &mut 虚拟机) -> Result<(), 运行时错误> {
 ///
 /// 在任务里 `等待 睡眠(0.05)` 会真正挂起，把 CPU 让给别的任务；
 /// 不在任务里等待它，循环也会按时把它完成。
-fn bi_sleep(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
-    let secs = match args.first() {
+fn bi_sleep(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let secs = match 实参.first() {
         Some(v) => match v.as_number() {
             Some(n) => n.取浮点(),
             None => {
@@ -298,8 +298,8 @@ fn bi_sleep(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> 
 }
 
 /// `运行(协程)` —— 提交一个任务，跑到底，返回它的返回值。
-fn bi_run(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
-    let coro = match args.first() {
+fn bi_run(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let coro = match 实参.first() {
         Some(值::生成器(g)) if g.borrow().is_coroutine => g.clone(),
         Some(other) => {
             return Err(vm.构造运行时错误(
@@ -315,13 +315,13 @@ fn bi_run(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     let r = lp.run(vm);
     vm.evloop = lp;
     r?;
-    let out = handle.borrow().result();
-    Ok(out.unwrap_or(值::空))
+    let 输出 = handle.borrow().result();
+    Ok(输出.unwrap_or(值::空))
 }
 
 /// `创建任务(协程)` —— 提交一个任务但**不**等它，返回一个代表它的未来。
-fn bi_create_task(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
-    let coro = match args.first() {
+fn bi_create_task(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let coro = match 实参.first() {
         Some(值::生成器(g)) if g.borrow().is_coroutine => g.clone(),
         Some(other) => {
             return Err(vm.构造运行时错误(
@@ -345,8 +345,8 @@ fn bi_new_future(vm: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行时�
 }
 
 /// `完成(未来, 值)` —— 把未来置成就绪，并唤醒等它的任务。
-fn bi_complete(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
-    let f = match args.first() {
+fn bi_complete(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let f = match 实参.first() {
         Some(值::未来(f)) => f.clone(),
         Some(other) => {
             return Err(vm.构造运行时错误(
@@ -356,14 +356,14 @@ fn bi_complete(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错�
         }
         None => return Err(vm.构造运行时错误("TypeError", "完成 需要一个未来对象")),
     };
-    let v = args.get(1).cloned().unwrap_or(值::空);
+    let v = 实参.get(1).cloned().unwrap_or(值::空);
     let waiters = f.borrow_mut().complete(v);
     vm.pending_wake.extend(waiters);
     Ok(值::空)
 }
 
-fn bi_collect(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
-    if let Some(值::整数(t)) = args.first() {
+fn bi_collect(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    if let Some(值::整数(t)) = 实参.first() {
         let t = *t;
         crate::回收器::configure(t > 0, if t > 0 { t as usize } else { 0 });
     }
@@ -371,11 +371,11 @@ fn bi_collect(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误
     Ok(值::整数(n as i64))
 }
 
-fn bi_print(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
+fn bi_print(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let sep = " ".to_string();
     let end = "\n".to_string();
-    let mut parts: Vec<String> = Vec::with_capacity(args.len());
-    for a in &args {
+    let mut parts: Vec<String> = Vec::with_capacity(实参.len());
+    for a in &实参 {
         parts.push(vm.转文本(a)?);
     }
     print!("{}{}", parts.join(&sep), end);
@@ -384,8 +384,8 @@ fn bi_print(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> 
     Ok(值::空)
 }
 
-fn bi_input(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
-    let prompt = if let Some(p) = args.first() {
+fn bi_input(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let prompt = if let Some(p) = 实参.first() {
         vm.转文本(p)?
     } else {
         String::new()
@@ -410,8 +410,8 @@ fn bi_input(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> 
 // 长度 / 范围 / 转换
 // ———————————————————————————————————————————————————————————
 
-fn bi_len(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
-    let v = arg(&args, 0, "len")?;
+fn bi_len(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let v = arg(&实参, 0, "len")?;
     let r = match v {
         // 惰性范围的长度用算术算出来，不materialize。
         值::迭代器(it) => {
@@ -460,14 +460,14 @@ fn range_len(start: i64, stop: i64, step: i64) -> i64 {
     }
 }
 
-fn bi_range(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
+fn bi_range(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let _ = vm;
-    let n = args.len();
+    let n = 实参.len();
     if n == 0 {
         return Err(typo("范围() 至少需要一个参数"));
     }
     let get = |i: usize| -> i64 {
-        match &args[i] {
+        match &实参[i] {
             值::整数(x) => *x,
             值::布尔(x) => *x as i64,
             值::浮点(f) => *f as i64,
@@ -493,25 +493,25 @@ fn bi_range(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> 
     }))))
 }
 
-fn bi_list(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
-    let items = match args.first() {
+fn bi_list(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let items = match 实参.first() {
         None => Vec::new(),
         Some(v) => each(vm, v)?,
     };
     Ok(值::new_list(items))
 }
 
-fn bi_tuple(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
-    let items = match args.first() {
+fn bi_tuple(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let items = match 实参.first() {
         None => Vec::new(),
         Some(v) => each(vm, v)?,
     };
     Ok(值::元组(Rc::new(items)))
 }
 
-fn bi_dict(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
+fn bi_dict(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let mut d = 字典::新建();
-    if let Some(v) = args.first() {
+    if let Some(v) = 实参.first() {
         match v {
             值::字典(other) => {
                 for (k, v) in other.borrow().项() {
@@ -533,16 +533,16 @@ fn bi_dict(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     Ok(值::new_dict(d))
 }
 
-fn bi_set(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
-    let mut out: Vec<值> = Vec::new();
-    if let Some(v) = args.first() {
+fn bi_set(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let mut 输出: Vec<值> = Vec::new();
+    if let Some(v) = 实参.first() {
         for it in each(vm, v)? {
-            if !out.contains(&it) {
-                out.push(it);
+            if !输出.contains(&it) {
+                输出.push(it);
             }
         }
     }
-    Ok(值::new_set(out))
+    Ok(值::new_set(输出))
 }
 
 // ———————————————————————————————————————————————————————————
@@ -553,13 +553,13 @@ fn bi_set(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
 ///
 /// 兼容两种写法：`超级().__新建__(名, 基, 命名空间)`（方法式，3 个实参），
 /// 以及 CPython 惯例 `超级().__新建__(本元类, 名, 基, 命名空间)`（4 个实参）。
-pub(crate) fn bi_type_new(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
-    if args.len() == 2 {
-        return Ok(值::类型(vm.类型(&args[1])));
+pub(crate) fn bi_type_new(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    if 实参.len() == 2 {
+        return Ok(值::类型(vm.类型(&实参[1])));
     }
-    let (cls, rest) = match args.len() {
-        4 => (args[0].clone(), &args[1..]),
-        5 => (args[1].clone(), &args[2..]),
+    let (cls, rest) = match 实参.len() {
+        4 => (实参[0].clone(), &实参[1..]),
+        5 => (实参[1].clone(), &实参[2..]),
         _ => {
             return Err(typo(
                 "类型.__新建__() 需要 3 个参数：名字、基类元组、命名空间",
@@ -575,23 +575,23 @@ pub(crate) fn bi_type_new(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运
 }
 
 /// `类型.__初始化__`：类创建完成后什么也不做（占位，供元类 `超级()` 链使用）。
-fn bi_type_init(_vm: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行时错误> {
+fn bi_type_init(_虚拟机: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行时错误> {
     Ok(值::空)
 }
 
 /// `对象.__初始化子类__`：默认实现不接受任何类关键字，与 CPython 一致。
-fn bi_object_init_subclass(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
+fn bi_object_init_subclass(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let kw = std::mem::take(&mut vm.pending_kwargs);
     if !kw.is_empty() {
         return Err(typo("对象.__初始化子类__() 不接受关键字参数"));
     }
-    let _ = args;
+    let _ = 实参;
     Ok(值::空)
 }
 
 /// `对象.__新建__`：造一个空实例。
-fn bi_object_new(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
-    let cls = match args.first() {
+fn bi_object_new(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let cls = match 实参.first() {
         Some(值::类型(t)) => t.clone(),
         _ => return Err(typo("对象.__新建__() 的第一个参数必须是类型")),
     };
@@ -609,9 +609,9 @@ fn 取类型(v: &值) -> Option<Rc<crate::类型对象::类型对象>> {
     }
 }
 
-fn bi_isinstance(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
-    let obj = arg(&args, 0, "isinstance")?;
-    let cls = arg(&args, 1, "isinstance")?;
+fn bi_isinstance(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let obj = arg(&实参, 0, "isinstance")?;
+    let cls = arg(&实参, 1, "isinstance")?;
     let targets: Vec<Rc<crate::类型对象::类型对象>> = match cls {
         值::元组(t) => t.iter().filter_map(取类型).collect(),
         other => match 取类型(other) {
@@ -634,9 +634,9 @@ fn bi_isinstance(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错
     Ok(值::布尔(false))
 }
 
-fn bi_issubclass(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
-    let a = arg(&args, 0, "issubclass")?;
-    let b = arg(&args, 1, "issubclass")?;
+fn bi_issubclass(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let a = arg(&实参, 0, "issubclass")?;
+    let b = arg(&实参, 1, "issubclass")?;
     let (ta, tb) = match (取类型(a), 取类型(b)) {
         (Some(x), Some(y)) => (x, y),
         _ => return Err(typo("issubclass()：参数必须是类型")),
@@ -647,9 +647,9 @@ fn bi_issubclass(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错
     ))
 }
 
-fn bi_callable(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
+fn bi_callable(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let _ = vm;
-    let v = arg(&args, 0, "callable")?;
+    let v = arg(&实参, 0, "callable")?;
     let ok = matches!(
         v,
         值::函数(_) | 值::内建(_) | 值::绑定方法(_) | 值::类型(_)
@@ -661,8 +661,8 @@ fn bi_callable(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错�
 // 数值
 // ———————————————————————————————————————————————————————————
 
-fn bi_abs(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
-    let v = arg(&args, 0, "abs")?;
+fn bi_abs(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let v = arg(&实参, 0, "abs")?;
     match v {
         值::整数(n) => Ok(值::整数(n.abs())),
         值::浮点(f) => Ok(值::浮点(f.abs())),
@@ -681,16 +681,16 @@ fn bi_abs(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
 }
 
 /// 收集 `最大`/`最小` 的比较对象。
-fn collect_candidates(vm: &mut 虚拟机, args: &[值]) -> Result<Vec<值>, 运行时错误> {
-    if args.len() == 1 {
-        each(vm, &args[0])
+fn collect_candidates(vm: &mut 虚拟机, 实参: &[值]) -> Result<Vec<值>, 运行时错误> {
+    if 实参.len() == 1 {
+        each(vm, &实参[0])
     } else {
-        Ok(args.to_vec())
+        Ok(实参.to_vec())
     }
 }
 
-fn extremum(vm: &mut 虚拟机, args: Vec<值>, want_max: bool, en: &str) -> Result<值, 运行时错误> {
-    let cands = collect_candidates(vm, &args)?;
+fn extremum(vm: &mut 虚拟机, 实参: Vec<值>, want_max: bool, en: &str) -> Result<值, 运行时错误> {
+    let cands = collect_candidates(vm, &实参)?;
     if cands.is_empty() {
         return Err(运行时错误::新建(
             "ValueError",
@@ -725,16 +725,16 @@ fn extremum(vm: &mut 虚拟机, args: Vec<值>, want_max: bool, en: &str) -> Res
     Ok(best)
 }
 
-fn bi_max(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
-    extremum(vm, args, true, "max")
+fn bi_max(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    extremum(vm, 实参, true, "max")
 }
-fn bi_min(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
-    extremum(vm, args, false, "min")
+fn bi_min(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    extremum(vm, 实参, false, "min")
 }
 
-fn bi_sum(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
-    let items = each(vm, arg(&args, 0, "sum")?)?;
-    let start = args.get(1).cloned().unwrap_or(值::整数(0));
+fn bi_sum(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let items = each(vm, arg(&实参, 0, "sum")?)?;
+    let start = 实参.get(1).cloned().unwrap_or(值::整数(0));
     // 整数相加保持精确整数（CPython 3.12+ 对整数仍是精确累加）。
     let all_int = matches!(start, 值::整数(_)) && items.iter().all(|v| matches!(v, 值::整数(_)));
     if all_int {
@@ -791,15 +791,15 @@ fn bi_sum(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     Ok(acc)
 }
 
-fn bi_sorted(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
-    let mut items = each(vm, arg(&args, 0, "sorted")?)?;
-    let mut reverse = if args.len() > 2 {
-        vm.为真(&args[2])?
+fn bi_sorted(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let mut items = each(vm, arg(&实参, 0, "sorted")?)?;
+    let mut reverse = if 实参.len() > 2 {
+        vm.为真(&实参[2])?
     } else {
         false
     };
     // 第二参数是「键函数」，第三参数是「是否倒序」；也接受关键字 `键=`/`key=`、`逆序=`/`reverse=`。
-    let mut key = args.get(1).cloned().filter(|v| !matches!(v, 值::空));
+    let mut key = 实参.get(1).cloned().filter(|v| !matches!(v, 值::空));
     let kw = std::mem::take(&mut vm.pending_kwargs);
     for (k, v) in kw {
         match k.as_str() {
@@ -833,8 +833,8 @@ fn bi_sorted(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误>
     Ok(值::new_list(keyed.into_iter().map(|(_, v)| v).collect()))
 }
 
-fn bi_all(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
-    for it in each(vm, arg(&args, 0, "all")?)? {
+fn bi_all(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    for it in each(vm, arg(&实参, 0, "all")?)? {
         if !vm.为真(&it)? {
             return Ok(值::布尔(false));
         }
@@ -842,8 +842,8 @@ fn bi_all(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     Ok(值::布尔(true))
 }
 
-fn bi_any(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
-    for it in each(vm, arg(&args, 0, "any")?)? {
+fn bi_any(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    for it in each(vm, arg(&实参, 0, "any")?)? {
         if vm.为真(&it)? {
             return Ok(值::布尔(true));
         }
@@ -851,9 +851,9 @@ fn bi_any(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     Ok(值::布尔(false))
 }
 
-fn bi_round(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
-    let v = arg(&args, 0, "round")?;
-    let nd = match args.get(1) {
+fn bi_round(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let v = arg(&实参, 0, "round")?;
+    let nd = match 实参.get(1) {
         None | Some(值::空) => None,
         Some(值::整数(n)) => Some(*n),
         Some(other) => {
@@ -898,9 +898,9 @@ fn bi_round(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> 
     }
 }
 
-fn bi_hash(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
+fn bi_hash(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     use std::hash::{Hash, Hasher};
-    let v = arg(&args, 0, "hash")?;
+    let v = arg(&实参, 0, "hash")?;
     // 自定义对象的哈希走 `__哈希__` 槽；其余按值本身。
     if let 值::实例(i) = v {
         let t = i.borrow().所属类.clone();
@@ -929,59 +929,59 @@ fn bi_hash(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
 // 序列 / 迭代
 // ———————————————————————————————————————————————————————————
 
-fn bi_enumerate(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
-    let items = each(vm, arg(&args, 0, "enumerate")?)?;
-    let start = if args.len() > 1 {
-        match &args[1] {
+fn bi_enumerate(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let items = each(vm, arg(&实参, 0, "enumerate")?)?;
+    let start = if 实参.len() > 1 {
+        match &实参[1] {
             值::整数(n) => *n,
             _ => 0,
         }
     } else {
         0
     };
-    let mut out: Vec<值> = Vec::with_capacity(items.len());
+    let mut 输出: Vec<值> = Vec::with_capacity(items.len());
     for (i, it) in items.into_iter().enumerate() {
-        out.push(值::元组(Rc::new(vec![值::整数(start + i as i64), it])));
+        输出.push(值::元组(Rc::new(vec![值::整数(start + i as i64), it])));
     }
-    Ok(值::new_list(out))
+    Ok(值::new_list(输出))
 }
 
-fn bi_zip(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
-    let mut seqs: Vec<Vec<值>> = Vec::with_capacity(args.len());
-    for a in &args {
+fn bi_zip(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let mut seqs: Vec<Vec<值>> = Vec::with_capacity(实参.len());
+    for a in &实参 {
         seqs.push(each(vm, a)?);
     }
     let n = seqs.iter().map(|s| s.len()).min().unwrap_or(0);
-    let mut out: Vec<值> = Vec::with_capacity(n);
+    let mut 输出: Vec<值> = Vec::with_capacity(n);
     for i in 0..n {
         let mut row: Vec<值> = Vec::with_capacity(seqs.len());
         for s in &seqs {
             row.push(s[i].clone());
         }
-        out.push(值::元组(Rc::new(row)));
+        输出.push(值::元组(Rc::new(row)));
     }
-    Ok(值::new_list(out))
+    Ok(值::new_list(输出))
 }
 
-fn bi_map(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
-    let f = arg(&args, 0, "map")?.clone();
-    let mut seqs: Vec<Vec<值>> = Vec::with_capacity(args.len() - 1);
-    for a in &args[1..] {
+fn bi_map(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let f = arg(&实参, 0, "map")?.clone();
+    let mut seqs: Vec<Vec<值>> = Vec::with_capacity(实参.len() - 1);
+    for a in &实参[1..] {
         seqs.push(each(vm, a)?);
     }
     let n = seqs.iter().map(|s| s.len()).min().unwrap_or(0);
-    let mut out: Vec<值> = Vec::with_capacity(n);
+    let mut 输出: Vec<值> = Vec::with_capacity(n);
     for i in 0..n {
         let row: Vec<值> = seqs.iter().map(|s| s[i].clone()).collect();
-        out.push(vm.调用值(&f, row, vec![])?);
+        输出.push(vm.调用值(&f, row, vec![])?);
     }
-    Ok(值::new_list(out))
+    Ok(值::new_list(输出))
 }
 
-fn bi_filter(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
-    let f = arg(&args, 0, "filter")?.clone();
-    let items = each(vm, arg(&args, 1, "filter")?)?;
-    let mut out: Vec<值> = Vec::new();
+fn bi_filter(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let f = arg(&实参, 0, "filter")?.clone();
+    let items = each(vm, arg(&实参, 1, "filter")?)?;
+    let mut 输出: Vec<值> = Vec::new();
     for it in items {
         let keep = match f {
             值::空 => vm.为真(&it)?,
@@ -991,18 +991,18 @@ fn bi_filter(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误>
             }
         };
         if keep {
-            out.push(it);
+            输出.push(it);
         }
     }
-    Ok(值::new_list(out))
+    Ok(值::new_list(输出))
 }
 
-fn bi_format(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
-    let v = args
+fn bi_format(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let v = 实参
         .first()
         .cloned()
         .ok_or_else(|| typo("格式() 需要至少一个参数"))?;
-    let spec = match args.get(1) {
+    let spec = match 实参.get(1) {
         Some(值::文本(s)) => s.to_string(),
         None => String::new(),
         Some(other) => {
@@ -1012,16 +1012,16 @@ fn bi_format(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误>
             )))
         }
     };
-    let out = crate::内建类型::apply_format_spec(vm, &v, &spec)?;
-    Ok(值::文本(Rc::from(out)))
+    let 输出 = crate::内建类型::apply_format_spec(vm, &v, &spec)?;
+    Ok(值::文本(Rc::from(输出)))
 }
 
-fn bi_divmod(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
-    if args.len() != 2 {
+fn bi_divmod(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    if 实参.len() != 2 {
         return Err(typo("商余() 需要两个参数"));
     }
-    let a = vm.binary_op(crate::语法树::二元运算::整除, &args[0], &args[1])?;
-    let b = vm.binary_op(crate::语法树::二元运算::取模, &args[0], &args[1])?;
+    let a = vm.binary_op(crate::语法树::二元运算::整除, &实参[0], &实参[1])?;
+    let b = vm.binary_op(crate::语法树::二元运算::取模, &实参[0], &实参[1])?;
     Ok(值::元组(Rc::new(vec![a, b])))
 }
 
@@ -1038,12 +1038,12 @@ fn pow_mod(mut base: i128, mut exp: i128, m: i128) -> i128 {
     result
 }
 
-fn bi_pow(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
-    if args.len() < 2 || args.len() > 3 {
+fn bi_pow(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    if 实参.len() < 2 || 实参.len() > 3 {
         return Err(typo("幂() 需要 2 或 3 个参数"));
     }
-    if args.len() == 2 {
-        return vm.binary_op(crate::语法树::二元运算::幂, &args[0], &args[1]);
+    if 实参.len() == 2 {
+        return vm.binary_op(crate::语法树::二元运算::幂, &实参[0], &实参[1]);
     }
     let to_i = |v: &值| -> Result<i128, 运行时错误> {
         match v {
@@ -1051,9 +1051,9 @@ fn bi_pow(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
             _ => Err(typo("幂() 的三参数形式只支持整数")),
         }
     };
-    let base = to_i(&args[0])?;
-    let exp = to_i(&args[1])?;
-    let m = to_i(&args[2])?;
+    let base = to_i(&实参[0])?;
+    let exp = to_i(&实参[1])?;
+    let m = to_i(&实参[2])?;
     if m == 0 {
         return Err(运行时错误::新建("ValueError", "幂() 的模不能为零".to_string()));
     }
@@ -1061,12 +1061,12 @@ fn bi_pow(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     Ok(值::整数(r as i64))
 }
 
-fn bi_vars(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
-    match args.first() {
-        None => bi_locals(vm, args),
+fn bi_vars(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    match 实参.first() {
+        None => bi_locals(vm, 实参),
         Some(值::字典(d)) => Ok(值::字典(d.clone())),
         Some(值::实例(inst)) => {
-            let mut out = 字典::新建();
+            let mut 输出 = 字典::新建();
             let pairs: Vec<(String, 值)> = inst
                 .borrow()
                 .字典字段
@@ -1075,12 +1075,12 @@ fn bi_vars(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
                 .map(|(k, v)| (k.clone(), v.clone()))
                 .collect();
             for (k, v) in pairs {
-                out.插入(值::文本(Rc::from(k)), v);
+                输出.插入(值::文本(Rc::from(k)), v);
             }
-            Ok(值::字典(Rc::new(RefCell::new(out))))
+            Ok(值::字典(Rc::new(RefCell::new(输出))))
         }
         Some(值::类型(t)) => {
-            let mut out = 字典::新建();
+            let mut 输出 = 字典::新建();
             let pairs: Vec<(String, 值)> = t
                 .字典字段
                 .borrow()
@@ -1088,9 +1088,9 @@ fn bi_vars(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
                 .map(|(k, v)| (k.clone(), v.clone()))
                 .collect();
             for (k, v) in pairs {
-                out.插入(值::文本(Rc::from(k)), v);
+                输出.插入(值::文本(Rc::from(k)), v);
             }
-            Ok(值::字典(Rc::new(RefCell::new(out))))
+            Ok(值::字典(Rc::new(RefCell::new(输出))))
         }
         Some(other) => Err(typo(format!(
             "变量() 不支持「{}」",
@@ -1134,27 +1134,27 @@ fn 标识值(v: &值) -> i64 {
     }
 }
 
-fn bi_id(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
-    let v = args
+fn bi_id(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let v = 实参
         .first()
         .ok_or_else(|| typo("标识() 需要一个参数"))?;
     Ok(值::整数(标识值(v)))
 }
 
-fn bi_slice(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
+fn bi_slice(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let opt = |v: Option<&值>| -> Option<Box<值>> {
         match v {
             None | Some(值::空) => None,
             Some(v) => Some(Box::new(v.clone())),
         }
     };
-    if args.len() > 3 {
+    if 实参.len() > 3 {
         return Err(typo("切片() 最多三个参数"));
     }
     Ok(值::切片 {
-        lower: opt(args.first()),
-        upper: opt(args.get(1)),
-        step: opt(args.get(2)),
+        lower: opt(实参.first()),
+        upper: opt(实参.get(1)),
+        step: opt(实参.get(2)),
     })
 }
 
@@ -1190,9 +1190,9 @@ fn bi_locals(vm: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行时错误
     Ok(值::字典(Rc::new(RefCell::new(d))))
 }
 
-fn 收集类名(cls: &Rc<crate::类型对象::类型对象>, out: &mut Vec<String>) {
+fn 收集类名(cls: &Rc<crate::类型对象::类型对象>, 输出: &mut Vec<String>) {
     for t in cls.方法解析顺序.borrow().iter() {
-        out.extend(t.字典字段.borrow().keys().cloned());
+        输出.extend(t.字典字段.borrow().keys().cloned());
     }
 }
 
@@ -1204,14 +1204,14 @@ fn 目录项(对象: &值) -> Vec<String> {
                 let keys: Vec<String> = i.字典字段.borrow().keys().cloned().collect();
                 (i.所属类.clone(), keys)
             };
-            let mut out = keys;
-            收集类名(&cls, &mut out);
-            out
+            let mut 输出 = keys;
+            收集类名(&cls, &mut 输出);
+            输出
         }
         值::类型(t) => {
-            let mut out = Vec::new();
-            收集类名(t, &mut out);
-            out
+            let mut 输出 = Vec::new();
+            收集类名(t, &mut 输出);
+            输出
         }
         值::字典(d) => d
             .borrow()
@@ -1226,21 +1226,21 @@ fn 目录项(对象: &值) -> Vec<String> {
     }
 }
 
-fn bi_dir(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
-    let mut names: Vec<String> = match args.first() {
+fn bi_dir(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let mut names: Vec<String> = match 实参.first() {
         None => {
-            let mut out: Vec<String> = Vec::new();
+            let mut 输出: Vec<String> = Vec::new();
             if let Some(f) = vm.帧列表.last() {
-                out.extend(f.代码.变量名表.iter().cloned());
+                输出.extend(f.代码.变量名表.iter().cloned());
             }
-            out.extend(vm.全局变量表.borrow().keys().cloned());
-            out
+            输出.extend(vm.全局变量表.borrow().keys().cloned());
+            输出
         }
         Some(v) => {
-            let mut out = 目录项(v);
+            let mut 输出 = 目录项(v);
             let t = vm.类型(v);
-            收集类名(&t, &mut out);
-            out
+            收集类名(&t, &mut 输出);
+            输出
         }
     };
     names.sort();
@@ -1249,46 +1249,46 @@ fn bi_dir(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     Ok(值::new_list(items))
 }
 
-fn bi_reversed(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
-    let mut items = each(vm, arg(&args, 0, "reversed")?)?;
+fn bi_reversed(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let mut items = each(vm, arg(&实参, 0, "reversed")?)?;
     items.reverse();
     Ok(值::new_list(items))
 }
 
-fn bi_iter(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
-    vm.取迭代器(arg(&args, 0, "iter")?)
+fn bi_iter(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    vm.取迭代器(arg(&实参, 0, "iter")?)
 }
 
-fn bi_next(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
-    let it = arg(&args, 0, "next")?;
+fn bi_next(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let it = arg(&实参, 0, "next")?;
     let step = match it {
         值::生成器(g) => vm.resume_generator(&g.clone())?,
         _ => vm.iter_next(it)?,
     };
     match step {
         Some(v) => Ok(v),
-        None => match args.get(1) {
+        None => match 实参.get(1) {
             Some(d) => Ok(d.clone()),
             None => Err(运行时错误::新建("StopIteration", "迭代结束")),
         },
     }
 }
 
-fn bi_repr(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
-    Ok(text(vm.表示(arg(&args, 0, "repr")?)?))
+fn bi_repr(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    Ok(text(vm.表示(arg(&实参, 0, "repr")?)?))
 }
 
-fn bi_getattr(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
-    let obj = arg(&args, 0, "getattr")?;
-    let name = match arg(&args, 1, "getattr")? {
+fn bi_getattr(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let obj = arg(&实参, 0, "getattr")?;
+    let name = match arg(&实参, 1, "getattr")? {
         值::文本(s) => s.to_string(),
         other => return Err(typo(format!("获取属性()：属性名必须是文本，不是「{}」", other.类型名()))),
     };
     match vm.取属性(obj, &name) {
         Ok(v) => Ok(v),
         Err(e) => {
-            if args.len() >= 3 {
-                Ok(args[2].clone())
+            if 实参.len() >= 3 {
+                Ok(实参[2].clone())
             } else {
                 Err(e)
             }
@@ -1296,20 +1296,20 @@ fn bi_getattr(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误
     }
 }
 
-fn bi_setattr(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
-    let obj = arg(&args, 0, "setattr")?;
-    let name = match arg(&args, 1, "setattr")? {
+fn bi_setattr(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let obj = arg(&实参, 0, "setattr")?;
+    let name = match arg(&实参, 1, "setattr")? {
         值::文本(s) => s.to_string(),
         other => return Err(typo(format!("设置属性()：属性名必须是文本，不是「{}」", other.类型名()))),
     };
-    let value = arg(&args, 2, "setattr")?.clone();
+    let value = arg(&实参, 2, "setattr")?.clone();
     vm.设属性(obj, &name, value)?;
     Ok(值::空)
 }
 
-fn bi_hasattr(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
-    let obj = arg(&args, 0, "hasattr")?;
-    let name = match arg(&args, 1, "hasattr")? {
+fn bi_hasattr(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let obj = arg(&实参, 0, "hasattr")?;
+    let name = match arg(&实参, 1, "hasattr")? {
         值::文本(s) => s.to_string(),
         other => return Err(typo(format!("有属性()：属性名必须是文本，不是「{}」", other.类型名()))),
     };
@@ -1330,9 +1330,9 @@ fn to_radix(mut n: u64, base: u32) -> String {
     String::from_utf8(buf).unwrap_or_default()
 }
 
-fn int_radix_text(vm: &mut 虚拟机, args: Vec<值>, prefix: &str, radix: u32, radix_base: &str) -> Result<值, 运行时错误> {
+fn int_radix_text(vm: &mut 虚拟机, 实参: Vec<值>, prefix: &str, radix: u32, radix_base: &str) -> Result<值, 运行时错误> {
     let _ = vm;
-    let n = match arg(&args, 0, radix_base)? {
+    let n = match arg(&实参, 0, radix_base)? {
         值::整数(n) => *n,
         值::布尔(b) => *b as i64,
         other => return Err(typo(format!("{}()：不支持「{}」", radix_base, other.类型名()))),
@@ -1343,21 +1343,21 @@ fn int_radix_text(vm: &mut 虚拟机, args: Vec<值>, prefix: &str, radix: u32, 
     Ok(值::文本(Rc::from(text)))
 }
 
-fn bi_hex(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
-    int_radix_text(vm, args, "0x", 16, "hex")
+fn bi_hex(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    int_radix_text(vm, 实参, "0x", 16, "hex")
 }
 
-fn bi_oct(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
-    int_radix_text(vm, args, "0o", 8, "oct")
+fn bi_oct(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    int_radix_text(vm, 实参, "0o", 8, "oct")
 }
 
-fn bi_bin(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
-    int_radix_text(vm, args, "0b", 2, "bin")
+fn bi_bin(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    int_radix_text(vm, 实参, "0b", 2, "bin")
 }
 
-fn bi_ord(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
+fn bi_ord(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let _ = vm;
-    match arg(&args, 0, "ord")? {
+    match arg(&实参, 0, "ord")? {
         值::文本(s) => {
             let mut it = s.chars();
             match (it.next(), it.next()) {
@@ -1369,9 +1369,9 @@ fn bi_ord(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     }
 }
 
-fn bi_chr(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
+fn bi_chr(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let _ = vm;
-    let n = match arg(&args, 0, "chr")? {
+    let n = match arg(&实参, 0, "chr")? {
         值::整数(n) => *n,
         other => return Err(typo(format!("字符()：不支持「{}」", other.类型名()))),
     };
@@ -1388,9 +1388,9 @@ fn bi_chr(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
 // 文件与退出
 // ———————————————————————————————————————————————————————————
 
-fn bi_open(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
+fn bi_open(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let _ = vm;
-    let path = match arg(&args, 0, "open")? {
+    let path = match arg(&实参, 0, "open")? {
         值::文本(s) => s.to_string(),
         other => return Err(typo(format!("打开()：路径应当是文本，而得到「{}」", other.类型名()))),
     };
@@ -1406,9 +1406,9 @@ fn bi_open(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     Ok(text(content))
 }
 
-fn bi_exit(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
+fn bi_exit(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let _ = vm;
-    let code = match args.first() {
+    let code = match 实参.first() {
         Some(值::整数(n)) => *n,
         _ => 0,
     };
@@ -1458,9 +1458,9 @@ fn prop_with(v: &值, key: &str, val: 值) -> 值 {
     }
 }
 
-fn prop_get(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
-    let this = args.first().cloned().unwrap_or(值::空);
-    let obj = args.get(1).cloned().unwrap_or(值::空);
+fn prop_get(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let this = 实参.first().cloned().unwrap_or(值::空);
+    let obj = 实参.get(1).cloned().unwrap_or(值::空);
     // 类上访问（`类.属性`）返回属性对象本身，与 Python 一致。
     if matches!(obj, 值::空) {
         return Ok(this);
@@ -1472,10 +1472,10 @@ fn prop_get(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> 
     vm.调用值(&getter, vec![obj], vec![])
 }
 
-fn prop_set(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
-    let this = args.first().cloned().unwrap_or(值::空);
-    let obj = args.get(1).cloned().unwrap_or(值::空);
-    let val = args.get(2).cloned().unwrap_or(值::空);
+fn prop_set(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let this = 实参.first().cloned().unwrap_or(值::空);
+    let obj = 实参.get(1).cloned().unwrap_or(值::空);
+    let val = 实参.get(2).cloned().unwrap_or(值::空);
     let setter = prop_field(&this, "设");
     if matches!(setter, 值::空) {
         return Err(vm.构造运行时错误("AttributeError", "属性没有设置器，不能赋值"));
@@ -1484,9 +1484,9 @@ fn prop_set(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> 
     Ok(值::空)
 }
 
-fn prop_del(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
-    let this = args.first().cloned().unwrap_or(值::空);
-    let obj = args.get(1).cloned().unwrap_or(值::空);
+fn prop_del(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let this = 实参.first().cloned().unwrap_or(值::空);
+    let obj = 实参.get(1).cloned().unwrap_or(值::空);
     let deleter = prop_field(&this, "删");
     if matches!(deleter, 值::空) {
         return Err(vm.构造运行时错误("AttributeError", "属性没有删除器，不能删除"));
@@ -1495,27 +1495,27 @@ fn prop_del(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> 
     Ok(值::空)
 }
 
-fn prop_getter(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
-    let this = args.first().cloned().unwrap_or(值::空);
-    let f = args.get(1).cloned().unwrap_or(值::空);
+fn prop_getter(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let this = 实参.first().cloned().unwrap_or(值::空);
+    let f = 实参.get(1).cloned().unwrap_or(值::空);
     Ok(prop_with(&this, "取", f))
 }
 
-fn prop_setter(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
-    let this = args.first().cloned().unwrap_or(值::空);
-    let f = args.get(1).cloned().unwrap_or(值::空);
+fn prop_setter(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let this = 实参.first().cloned().unwrap_or(值::空);
+    let f = 实参.get(1).cloned().unwrap_or(值::空);
     Ok(prop_with(&this, "设", f))
 }
 
-fn prop_deleter(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
-    let this = args.first().cloned().unwrap_or(值::空);
-    let f = args.get(1).cloned().unwrap_or(值::空);
+fn prop_deleter(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let this = 实参.first().cloned().unwrap_or(值::空);
+    let f = 实参.get(1).cloned().unwrap_or(值::空);
     Ok(prop_with(&this, "删", f))
 }
 
-fn cm_get(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
-    let this = args.first().cloned().unwrap_or(值::空);
-    let owner = args.get(2).cloned().unwrap_or(值::空);
+fn cm_get(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let this = 实参.first().cloned().unwrap_or(值::空);
+    let owner = 实参.get(2).cloned().unwrap_or(值::空);
     let f = prop_field(&this, "函数");
     Ok(值::绑定方法(Rc::new(crate::值模块::绑定方法对象 {
         函数值: f,
@@ -1523,14 +1523,14 @@ fn cm_get(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     })))
 }
 
-fn sm_get(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
-    let this = args.first().cloned().unwrap_or(值::空);
+fn sm_get(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let this = 实参.first().cloned().unwrap_or(值::空);
     Ok(prop_field(&this, "函数"))
 }
 
 /// `超级()`（零参，从当前帧推）与 `超级(类, 对象)`。
-fn bi_super(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
-    let (cls, obj) = match args.len() {
+fn bi_super(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let (cls, obj) = match 实参.len() {
         0 => {
             let (code, first_name) = {
                 let f = match vm.帧列表.last() {
@@ -1558,11 +1558,11 @@ fn bi_super(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> 
             let obj = vm.frame_local(&code, &first_name)?;
             (值::类型(t), obj)
         }
-        2 => (args[0].clone(), args[1].clone()),
+        2 => (实参[0].clone(), 实参[1].clone()),
         _ => {
             return Err(vm.构造运行时错误(
                 "TypeError",
-                format!("超级() 接受 0 个或 2 个参数，却给了 {} 个", args.len()),
+                format!("超级() 接受 0 个或 2 个参数，却给了 {} 个", 实参.len()),
             ))
         }
     };
@@ -1584,16 +1584,16 @@ fn bi_super(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> 
 }
 
 /// `属性(获取器, 设置器?)`：把函数包装成数据描述符（property）。
-fn bi_property(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
-    if args.is_empty() {
+fn bi_property(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    if 实参.is_empty() {
         return Err(typo("属性() 至少需要一个获取器"));
     }
     let pt = vm.btypes.属性类型.clone();
     let mut dict = HashMap::new();
-    dict.insert("获取器".to_string(), args[0].clone());
+    dict.insert("获取器".to_string(), 实参[0].clone());
     dict.insert(
         "设置器".to_string(),
-        args.get(1).cloned().unwrap_or(值::空),
+        实参.get(1).cloned().unwrap_or(值::空),
     );
     Ok(值::new_instance(实例 {
         所属类: pt,
@@ -1603,8 +1603,8 @@ fn bi_property(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错�
 }
 
 /// `类方法(函数)`：把函数包成绑定到类的描述符。
-fn bi_classmethod(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
-    let f = args.first().cloned().ok_or_else(|| typo("类方法() 需要一个函数"))?;
+fn bi_classmethod(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let f = 实参.first().cloned().ok_or_else(|| typo("类方法() 需要一个函数"))?;
     let t = vm.btypes.classmethod_type.clone();
     let mut dict = HashMap::new();
     dict.insert("函数".to_string(), f);
@@ -1616,8 +1616,8 @@ fn bi_classmethod(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时�
 }
 
 /// `静态方法(函数)`：把函数包成原样返回的描述符。
-fn bi_staticmethod(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
-    let f = args
+fn bi_staticmethod(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let f = 实参
         .first()
         .cloned()
         .ok_or_else(|| typo("静态方法() 需要一个函数"))?;

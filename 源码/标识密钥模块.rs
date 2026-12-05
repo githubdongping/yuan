@@ -2,9 +2,9 @@
 
 fn 随机字节(n: usize) -> Vec<u8> {
     use std::hash::{BuildHasher, Hasher};
-    let mut out: Vec<u8> = Vec::with_capacity(n + 8);
+    let mut 输出: Vec<u8> = Vec::with_capacity(n + 8);
     let mut counter: u64 = 0;
-    while out.len() < n {
+    while 输出.len() < n {
         let st = std::collections::hash_map::RandomState::new();
         let mut h = st.build_hasher();
         h.write_u64(counter);
@@ -13,14 +13,14 @@ fn 随机字节(n: usize) -> Vec<u8> {
             .map(|d| d.as_nanos())
             .unwrap_or(0);
         h.write_u128(nanos);
-        out.extend_from_slice(&h.finish().to_le_bytes());
+        输出.extend_from_slice(&h.finish().to_le_bytes());
         counter = counter.wrapping_add(1);
     }
-    out.truncate(n);
-    out
+    输出.truncate(n);
+    输出
 }
 
-fn 生成唯一标识四(_vm: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行时错误> {
+fn 生成唯一标识四(_虚拟机: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行时错误> {
     let mut b = 随机字节(16);
     b[6] = (b[6] & 0x0f) | 0x40;
     b[8] = (b[8] & 0x3f) | 0x80;
@@ -35,9 +35,9 @@ fn 生成唯一标识四(_vm: &mut 虚拟机, _args: Vec<值>) -> Result<值, �
     )))
 }
 
-fn 密钥令牌十六进制(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
+fn 密钥令牌十六进制(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let _ = vm;
-    let n = match args.first() {
+    let n = match 实参.first() {
         Some(值::整数(n)) => (*n).max(0) as usize,
         _ => 32,
     };
@@ -46,17 +46,17 @@ fn 密钥令牌十六进制(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, �
     Ok(文本值(&hex))
 }
 
-fn 密钥令牌字节(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
+fn 密钥令牌字节(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let _ = vm;
-    let n = match args.first() {
+    let n = match 实参.first() {
         Some(值::整数(n)) => (*n).max(0) as usize,
         _ => 32,
     };
     Ok(值::字节串(std::rc::Rc::new(随机字节(n))))
 }
 
-fn 密钥选择(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
-    let items = match args.first() {
+fn 密钥选择(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let items = match 实参.first() {
         Some(v) => vm.迭代为列表(v)?,
         None => return Err(运行时错误::新建("TypeError", "选择元素() 需要序列")),
     };

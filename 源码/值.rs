@@ -301,19 +301,19 @@ impl 内存视图对象 {
 
     /// 按元素顺序收集原始字节（非连续视图会逐元素收集）。
     pub fn tobytes(&self) -> Vec<u8> {
-        let mut out = Vec::with_capacity(self.字节数);
+        let mut 输出 = Vec::with_capacity(self.字节数);
         if self.形状.len() <= 1 {
             let buf = self.缓冲.borrow();
             for i in 0..self.长度() {
                 let s = self.byte_of(i);
-                out.extend_from_slice(&buf[s..s + self.项大小]);
+                输出.extend_from_slice(&buf[s..s + self.项大小]);
             }
         } else {
             for i in 0..self.形状[0] {
-                out.extend(self.child(i).tobytes());
+                输出.extend(self.child(i).tobytes());
             }
         }
-        out
+        输出
     }
 }
 
@@ -1273,12 +1273,12 @@ pub fn decimal_to_string(value: i128, scale: u32) -> String {
     let body = if s == 0 {
         digits
     } else if digits.len() <= s {
-        let mut out = String::from("0.");
+        let mut 输出 = String::from("0.");
         for _ in 0..(s - digits.len()) {
-            out.push('0');
+            输出.push('0');
         }
-        out.push_str(&digits);
-        out
+        输出.push_str(&digits);
+        输出
     } else {
         let split = digits.len() - s;
         format!("{}.{}", &digits[..split], &digits[split..])
