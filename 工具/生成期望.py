@@ -1968,6 +1968,18 @@ print((1.5).is_integer())
 print(float("nan") != float("nan"))
 '''
 
+# 第 120 轮：标记 findtext/itertext 与文本模板 safe_substitute。
+CASES['120_标记扩展'] = r'''
+import xml.etree.ElementTree as ET
+import string
+root = ET.fromstring("<根><组>甲</组><项 名='乙'>二</项></根>")
+print(root.findtext("项"))
+print(root.findtext("不存在", "缺"))
+print(list(root.itertext()))
+print(string.Template("$a 和 $b").safe_substitute({"a": "甲"}))
+print(string.Template("${c} 和 ${d}").safe_substitute({"c": "丙"}))
+'''
+
 for name, code in CASES.items():
     src = os.path.join(tmp, name + '.py')
     io.open(src, 'w', encoding='utf-8', newline='').write(code)

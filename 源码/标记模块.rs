@@ -304,6 +304,51 @@ fn mk_get(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Err(RuntimeError::new("KeyError", &format!("元素没有属性 “{}”", name)))
 }
 
+fn mk_findtext(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+    let tree = args
+        .get(0)
+        .cloned()
+        .ok_or_else(|| RuntimeError::new("TypeError", "找文本 需要至少两个参数（元素, 标签）"))?;
+    let name = string(&args, 1)?;
+    let default = match args.get(2) {
+        Some(v) => v.clone(),
+        None => Value::Str("".into()),
+    };
+    match 查找(&tree, &name) {
+        Some(e) => match 取字段(&e, "文本") {
+            Some(t) => Ok(t),
+            None => Ok(default),
+        },
+        None => Ok(default),
+    }
+}
+
+fn 收集文本(v: &Value, out: &mut Vec<Value>) {
+    if let Some(t) = 取字段(v, "文本") {
+        if let Value::Str(s) = &t {
+            if !s.is_empty() {
+                out.push(t.clone());
+            }
+        }
+    }
+    if let Some(Value::List(kids)) = 取字段(v, "子元素") {
+        let list = kids.borrow().clone();
+        for k in &list {
+            收集文本(k, out);
+        }
+    }
+}
+
+fn mk_itertext(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+    let tree = args
+        .get(0)
+        .cloned()
+        .ok_or_else(|| RuntimeError::new("TypeError", "遍历文本 需要一个元素"))?;
+    let mut out = Vec::new();
+    收集文本(&tree, &mut out);
+    Ok(Value::List(std::rc::Rc::new(std::cell::RefCell::new(out))))
+}
+
 pub fn build_markup() -> Value {
     let mut b = ModBuilder::new();
     b.func("转义", "escape", mk_escape)
@@ -311,7 +356,9 @@ pub fn build_markup() -> Value {
         .func("解析树", "fromstring", mk_fromstring)
         .func("查找", "find", mk_find)
         .func("查找全部", "findall", mk_findall)
-        .func("取属性", "get", mk_get);
+        .func("取属性", "get", mk_get)
+        .func("找文本", "findtext", mk_findtext)
+        .func("遍历文本", "itertext", mk_itertext);
     b.finish("标记")
 }
 
@@ -330,7 +377,7 @@ fn mk_template(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(建字典(&[("文本", Value::Str(text.into()))]))
 }
 
-fn mk_substitute(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 替换核心(_vm: &mut Vm, args: Vec<Value>, safe: bool) -> Result<Value, RuntimeError> {
     let tmpl = args.get(0).cloned().ok_or_else(|| RuntimeError::new("TypeError", "替换 需要两个参数（模板, 映射）"))?;
     let text = 模板文本(&tmpl).or_else(|| match &tmpl { Value::Str(s) => Some(s.to_string()), _ => None })
         .ok_or_else(|| RuntimeError::new("TypeError", "替换 的第一个参数必须是模板或文本"))?;
@@ -388,15 +435,34 @@ fn mk_substitute(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> 
         };
         match v {
             Some(v) => out.push_str(&_vm.to_str(&v)?),
-            None => return Err(RuntimeError::new("KeyError", &format!("映射里没有键 “{}”", name))),
+            None => {
+                if safe {
+                    out.extend(chars[i..next].iter());
+                } else {
+                    return Err(RuntimeError::new(
+                        "KeyError",
+                        &format!("映射里没有键 “{}”", name),
+                    ));
+                }
+            }
         }
         i = next;
     }
     Ok(Value::Str(out.into()))
 }
 
+fn mk_substitute(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+    替换核心(vm, args, false)
+}
+
+fn mk_safe_substitute(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+    替换核心(vm, args, true)
+}
+
 pub fn build_template() -> Value {
     let mut b = ModBuilder::new();
-    b.func("模板", "Template", mk_template).func("替换", "substitute", mk_substitute);
+    b.func("模板", "Template", mk_template)
+        .func("替换", "substitute", mk_substitute)
+        .func("安全替换", "safe_substitute", mk_safe_substitute);
     b.finish("文本模板")
 }
