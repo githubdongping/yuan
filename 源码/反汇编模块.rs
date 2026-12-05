@@ -6,7 +6,7 @@
 fn 反汇编源码文本(src: &str) -> Result<值, 运行时错误> {
     let module = crate::解析器::解析_源码(src, "<反汇编>")
         .map_err(|e| 运行时错误::新建("SyntaxError", e.to_string()))?;
-    let table = crate::符号表::build(&module);
+    let table = crate::符号表::构建(&module);
     let code = crate::编译器::编译器对象::新建(table, "<反汇编>")
         .编译源码(&module)
         .map_err(|e| 运行时错误::新建("SyntaxError", e.to_string()))?;

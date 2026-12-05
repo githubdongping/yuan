@@ -701,7 +701,7 @@ mod tests {
     /// 用解释器算一遍同一个函数，作为对拍基准。
     fn 解释(src: &str, 名称: &str, 实参: &[i64]) -> i64 {
         let module = crate::解析器::解析_源码(src, "测试").expect("解析失败");
-        let table = crate::符号表::build(&module);
+        let table = crate::符号表::构建(&module);
         let code = crate::编译器::编译器对象::新建(table, "测试")
             .编译源码(&module)
             .expect("编译失败");

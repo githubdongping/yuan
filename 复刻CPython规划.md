@@ -1251,3 +1251,10 @@ P4「内建类型清点」收尾完成：`字节数组`、`冻结集合`、`字�
 - 示例：`str_upper→文本_转大写、str_istitle→文本_是标题化、dict_setdefault→字典_设置默认、set_symmetric_difference_update→集合_对称差集更新、int_bit_length→整数_位长、mv_nest→内存视图_嵌套、apply_format_spec→应用格式说明`。
 - 修正注册表：`是否为标题` 曾误指向 `文本_标题化`，改为 `文本_是标题化`（用例 111 回归）。
 
+
+## 第 185 轮：编译器与符号表的英文函数名中文化（68 个）
+- `编译器.rs`：`compile_*→编译*`（`compile_expr→编译表达式`、`compile_call→编译调用`、`compile_with→编译使用` 等 25 个）、`emit_*→发射*`、`patch_handler→补丁处理器`、`intern_name→驻留名称`、`err_at→在位置错误`、`finish_unit→完成单元`、`n_cells→单元数`、`new_hidden→新建隐藏`、`closure_for→闭包`、`unit/unit_mut→单元/单元可变`。
+- `符号表.rs`：`bind→绑定`、`bind_params→绑定参数`、`build→构建`、`resolve→解析`、`scope→作用域`、`scope_of_node→节点作用域`、`symbol_kind→符号种类`、`varname_index→变量名下标`、`cellvar_index→单元变量下标`、`freevar_index→自由变量下标`、`find_home→找归属`、`provides_closure→提供闭包`、`use_name→使用名称`、`visit_*→访问*`（12 个）。
+- 跨文件调用点同步：`符号表::build` → `符号表::构建`（`反汇编模块.rs`/`虚拟机.rs`/`后端/代码生成.rs`）。
+- 验收：`cargo build --all-targets` 通过；`cargo test` 44 + 1（114 用例）全绿。
+

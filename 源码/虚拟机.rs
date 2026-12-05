@@ -6539,7 +6539,7 @@ impl 虚拟机 {
         let module_ast = crate::解析器::解析_源码(&src, &shown).map_err(|e| {
             self.构造运行时错误("SyntaxError", format!("模块 “{}” 有语法错误：{}", 名称, e))
         })?;
-        let table = crate::符号表::build(&module_ast);
+        let table = crate::符号表::构建(&module_ast);
         let code = crate::编译器::编译器对象::新建(table, &shown)
             .编译源码(&module_ast)
             .map_err(|e| {
@@ -6601,7 +6601,7 @@ impl 虚拟机 {
         let ast = crate::解析器::解析_源码(src, &shown).map_err(|e| {
             self.构造运行时错误("SyntaxError", format!("内置模块 “{}” 有语法错误：{}", 名称, e))
         })?;
-        let table = crate::符号表::build(&ast);
+        let table = crate::符号表::构建(&ast);
         let code = crate::编译器::编译器对象::新建(table, &shown)
             .编译源码(&ast)
             .map_err(|e| {

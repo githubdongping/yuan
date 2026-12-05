@@ -686,7 +686,7 @@ fn 编译源码(
         }
     }
 
-    let table = yuanyu::符号表::build(&module);
+    let table = yuanyu::符号表::构建(&module);
     yuanyu::编译器::编译器对象::新建(table, filename).编译源码(&module)
 }
 
