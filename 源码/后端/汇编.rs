@@ -510,7 +510,7 @@ mod tests {
         let buf = Box::leak(Box::new(
             可执行缓冲::新建(code.bytes()).expect("申请可执行内存失败"),
         ));
-        unsafe { std::mem::transmute_copy(&buf.entry()) }
+        unsafe { std::mem::transmute_copy(&buf.入口()) }
     }
 
     #[test]

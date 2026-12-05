@@ -166,7 +166,7 @@ fn 数据类构造(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行�
         "替换".to_string(),
         值::内建(内建函数对象::新建("替换", "replace", 数据类替换, "")),
     );
-    let t = crate::类型对象::type_new(
+    let t = crate::类型对象::新建类型(
         &名称,
         &[vm.btypes.对象类型.clone()],
         d,

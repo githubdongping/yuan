@@ -58,7 +58,7 @@ impl 正则式解析器 {
         Ok(c)
     }
 
-    fn parse(mut self) -> Result<(正则式, usize, Vec<(String, usize)>), 运行时错误> {
+    fn 解析为(mut self) -> Result<(正则式, usize, Vec<(String, usize)>), 运行时错误> {
         if self.peek() == Some('^') {
             // 保留 `^` 作为锚点，不当作前缀。
         }
@@ -711,7 +711,7 @@ fn 新正则_编译(pattern: &str) -> Result<正则编译体, 运行时错误> {
     let mut p = 正则式解析器::新建(&pat);
     p.icase = icase;
     p.multiline = multiline;
-    let (node, groups, names) = p.parse()?;
+    let (node, groups, names) = p.解析为()?;
     Ok(正则编译体 {
         node,
         groups,

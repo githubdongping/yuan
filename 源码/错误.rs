@@ -60,25 +60,25 @@ impl 运行时错误 {
     }
 
     /// 附带原始异常实例。
-    pub fn with_payload(mut self, payload: 值) -> Self {
+    pub fn 带载荷(mut self, payload: 值) -> Self {
         self.载荷 = Some(payload);
         self
     }
 
-    pub fn with_traceback(mut self, tb: Vec<回溯项>) -> Self {
+    pub fn 带回溯(mut self, tb: Vec<回溯项>) -> Self {
         self.traceback = tb;
         self
     }
 
     /// 中文类名（若规格表里有登记）。
-    pub fn display_name(&self) -> &str {
+    pub fn 显示名(&self) -> &str {
         crate::语法规范::exception_chinese(&self.exc_type).unwrap_or(&self.exc_type)
     }
 }
 
 impl fmt::Display for 运行时错误 {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{}: {}", self.display_name(), self.消息)
+        write!(f, "{}: {}", self.显示名(), self.消息)
     }
 }
 

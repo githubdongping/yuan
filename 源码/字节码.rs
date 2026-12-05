@@ -395,22 +395,22 @@ pub struct 代码对象 {
 
 impl 代码对象 {
     /// 是否为生成器函数。
-    pub fn is_generator(&self) -> bool {
+    pub fn 是生成器(&self) -> bool {
         self.标志 & flags::生成器标志 != 0
     }
 
     /// 是否含 `**kwargs`。
-    pub fn has_varkw(&self) -> bool {
+    pub fn 有可变关键字参数(&self) -> bool {
         self.标志 & flags::可变关键字参数标志 != 0
     }
 
     /// 是否含 `*args`。
-    pub fn has_varargs(&self) -> bool {
+    pub fn 有可变参数(&self) -> bool {
         self.标志 & flags::可变参数标志 != 0
     }
 
     /// 反汇编（用于调试与教学）。
-    pub fn dis(&self) -> String {
+    pub fn 反汇编文本(&self) -> String {
         let mut 输出 = String::new();
         输出.push_str(&format!(
             "代码对象 {} ({})\n",
@@ -427,18 +427,18 @@ impl 代码对象 {
                 "{:>4} L{:<4} {}\n",
                 i,
                 ins.行,
-                describe_op(&ins.操作码, &self.常量表, &self.名称表)
+                描述操作(&ins.操作码, &self.常量表, &self.名称表)
             ));
         }
         for c in &self.codes {
-            输出.push_str(&c.dis());
+            输出.push_str(&c.反汇编文本());
         }
         输出
     }
 }
 
 /// 把操作码渲染成可读文本。
-pub fn describe_op(op: &操作, consts: &[值], names: &[String]) -> String {
+pub fn 描述操作(op: &操作, consts: &[值], names: &[String]) -> String {
     let name_of = |i: usize| names.get(i).cloned().unwrap_or_else(|| "?".into());
     let const_of = |i: usize| match consts.get(i) {
         Some(值::文本(s)) => format!("{:?}", s),
@@ -470,7 +470,7 @@ pub fn describe_op(op: &操作, consts: &[值], names: &[String]) -> String {
         操作::关键字调用 { 参数个数, 关键字个数, .. } => format!("调用 位置{}个 关键字{}个", 参数个数, 关键字个数),
         操作::调用方法(n, a) => format!("调用方法 {} {}", name_of(*n), a),
         操作::调用方法带关键字(n, a, _) => format!("调用方法关键字 {} {}", name_of(*n), a),
-        操作::二元运算(o) => format!("二元运算 {}", o.symbol()),
+        操作::二元运算(o) => format!("二元运算 {}", o.符号()),
         操作::一元运算(o) => format!("一元运算 {:?}", o),
         操作::比较(o) => format!("比较 {:?}", o),
         操作::构建列表(n) => format!("构造列表 {}", n),

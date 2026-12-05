@@ -42,7 +42,7 @@ pub enum 类型种类 {
 
 impl 类型种类 {
     /// 该类型对应的内建数据承载方式。
-    pub fn payload_kind(self) -> Option<载荷种类> {
+    pub fn 载荷种类(self) -> Option<载荷种类> {
         match self {
             类型种类::文本 => Some(载荷种类::文本),
             类型种类::字节 => Some(载荷种类::字节),
@@ -82,7 +82,7 @@ macro_rules! 定义槽位 {
             /// 中文名优先于英文名：先在整个 MRO 里找中文名，找不到再找英文名。
             /// 这让 `class 我的列表(列表): def __长度__(self): ...` 之类的
             /// 重写自然生效（子类的字典在 MRO 中排前面）。
-            pub fn fill(&mut self, t: &Rc<类型对象>) {
+            pub fn 填充(&mut self, t: &Rc<类型对象>) {
                 $(
                     self.$field = t.查特殊方法($cn, $en);
                 )*
@@ -239,7 +239,7 @@ impl 类型对象 {
     }
 
     /// 自身在 MRO 中的位置（0 表示自身）。
-    pub fn mro_index(&self) -> Option<usize> {
+    pub fn 方法解析下标(&self) -> Option<usize> {
         let me = self as *const 类型对象;
         self.方法解析顺序
             .borrow()
@@ -248,8 +248,8 @@ impl 类型对象 {
     }
 }
 
-/// 计算 C3 线性化 —— 对应 CPython 的 `type_new` 中的 `mro_implementation` / `mro_internal`。
-pub fn c3_merge(seqs: Vec<Vec<Rc<类型对象>>>) -> Option<Vec<Rc<类型对象>>> {
+/// 计算 C3 线性化 —— 对应 CPython 的 `新建类型` 中的 `mro_implementation` / `mro_internal`。
+pub fn c3合并(seqs: Vec<Vec<Rc<类型对象>>>) -> Option<Vec<Rc<类型对象>>> {
     let mut seqs: Vec<Vec<Rc<类型对象>>> = seqs.into_iter().filter(|s| !s.is_empty()).collect();
     let mut result: Vec<Rc<类型对象>> = Vec::new();
     loop {
@@ -283,7 +283,7 @@ pub fn c3_merge(seqs: Vec<Vec<Rc<类型对象>>>) -> Option<Vec<Rc<类型对象>
 }
 
 /// 创建一个类型对象并计算 MRO。
-pub fn type_new(
+pub fn 新建类型(
     名称: &str,
     bases: &[Rc<类型对象>],
     字典: HashMap<String, 值>,
@@ -308,7 +308,7 @@ pub fn type_new(
         seqs.push(b.方法解析顺序.borrow().clone());
     }
     seqs.push(bases.to_vec());
-    let mro = c3_merge(seqs).ok_or_else(|| {
+    let mro = c3合并(seqs).ok_or_else(|| {
         crate::错误::运行时错误::新建(
             "TypeError",
             format!("无法为类 “{}” 计算方法解析顺序：基类顺序不一致", 名称),
@@ -318,14 +318,14 @@ pub fn type_new(
     full.extend(mro);
     *t.方法解析顺序.borrow_mut() = full;
 
-    t.槽位表.borrow_mut().fill(&t);
+    t.槽位表.borrow_mut().填充(&t);
     Ok(t)
 }
 
 /// 判断一个值是否为「数据描述符」（有 `__设置__` 或 `__删除__`）。
 ///
 /// 对应 CPython 的 `_PyObject_HasLen` 判定与 `tp_descr_set` 存在性检查。
-pub fn is_data_descriptor(v: &值) -> bool {
+pub fn 是数据描述符(v: &值) -> bool {
     if let 值::实例(实例) = v {
         let t = &实例.borrow().所属类;
         return t.查特殊方法("__设置描述器__", "__set__").is_some()
@@ -335,8 +335,8 @@ pub fn is_data_descriptor(v: &值) -> bool {
 }
 
 /// 判断一个值是否为「描述符」（会在实例访问时被绑定）。
-pub fn is_descriptor(v: &值) -> bool {
-    matches!(v, 值::函数(_) | 值::内建(_)) || is_data_descriptor(v)
+pub fn 是描述符(v: &值) -> bool {
+    matches!(v, 值::函数(_) | 值::内建(_)) || 是数据描述符(v)
 }
 
 impl std::fmt::Debug for 类型对象 {

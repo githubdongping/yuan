@@ -1696,7 +1696,7 @@ fn 表格_格式化(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行�
 
 fn 建表格() -> 值 {
     let mut b = 模块构建器::新建();
-    b.函数("解析", "parse", 表格_解析);
+    b.函数("解析", "解析为", 表格_解析);
     b.函数("生成", "format", 表格_格式化);
     b.finish("表格")
 }
@@ -2767,14 +2767,14 @@ impl 字面量解析器 {
     fn 吃掉(&mut self, c: char) -> bool {
         if self.peek() == Some(c) { self.位置 += 1; true } else { false }
     }
-    fn parse(&mut self) -> Result<值, 运行时错误> {
+    fn 解析为(&mut self) -> Result<值, 运行时错误> {
         let c = self.peek().ok_or_else(|| 运行时错误::新建("ValueError", "从文本: 意外的结尾"))?;
         if c == '[' {
             self.位置 += 1;
             let mut 项目 = Vec::new();
             loop {
                 if self.吃掉(']') { break; }
-                项目.push(self.parse()?);
+                项目.push(self.解析为()?);
                 if !self.吃掉(',') { self.吃掉(']'); break; }
             }
             return Ok(值::列表(std::rc::Rc::new(std::cell::RefCell::new(项目))));
@@ -2784,7 +2784,7 @@ impl 字面量解析器 {
             let mut 项目 = Vec::new();
             loop {
                 if self.吃掉(')') { break; }
-                项目.push(self.parse()?);
+                项目.push(self.解析为()?);
                 if !self.吃掉(',') { self.吃掉(')'); break; }
             }
             return Ok(值::元组(std::rc::Rc::new(项目)));
@@ -2794,9 +2794,9 @@ impl 字面量解析器 {
             let mut d = crate::值模块::字典::新建();
             loop {
                 if self.吃掉('}') { break; }
-                let k = self.parse()?;
+                let k = self.解析为()?;
                 if !self.吃掉(':') { return Err(运行时错误::新建("ValueError", "从文本: 字典缺少冒号")); }
-                let v = self.parse()?;
+                let v = self.解析为()?;
                 d.插入(k, v);
                 if !self.吃掉(',') { self.吃掉('}'); break; }
             }
@@ -2835,7 +2835,7 @@ impl 字面量解析器 {
                 "None" | "空" | "空值" => Ok(值::空),
                 "bytearray" => {
                     if !self.吃掉('(') { return Err(运行时错误::新建("ValueError", "从文本: bytearray 缺少括号")); }
-                    let inner = self.parse()?;
+                    let inner = self.解析为()?;
                     self.吃掉(')');
                     Ok(inner)
                 }
@@ -2919,7 +2919,7 @@ fn ser_dumps(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行
 fn ser_loads(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let t = string(&实参, 0)?;
     let mut p = 字面量解析器 { chars: t.chars().collect(), 位置: 0 };
-    p.parse()
+    p.解析为()
 }
 
 fn 建序列化() -> 值 {
@@ -2956,7 +2956,7 @@ fn 日志_记录器类型(vm: &mut 虚拟机) -> Result<Rc<crate::类型对象::
         值::内建(内建函数对象::新建("记录", "log", 日志_输出, "")),
     );
     let base = vm.btypes.对象类型.clone();
-    crate::类型对象::type_new(
+    crate::类型对象::新建类型(
         "记录器",
         &[base],
         d,
@@ -3907,7 +3907,7 @@ fn 建日期() -> 值 {
         .函数("今天", "today", 日期_今天)
         .函数("构造", "make", 日期_构造)
         .函数("格式化", "format", 日期_格式化)
-        .函数("解析", "parse", 日期_解析)
+        .函数("解析", "解析为", 日期_解析)
         .函数("年", "year", 日期_年)
         .函数("月", "month", 日期_月)
         .函数("日", "day", 日期_日)
@@ -4295,7 +4295,7 @@ fn 默认字典类型(vm: &mut 虚拟机) -> Result<Rc<crate::类型对象::类�
         "__表示__".to_string(),
         值::内建(内建函数对象::新建("表示", "repr", 默认字典表示, "")),
     );
-    let t = crate::类型对象::type_new(
+    let t = crate::类型对象::新建类型(
         "默认字典",
         &[vm.btypes.对象类型.clone()],
         d,
@@ -4872,7 +4872,7 @@ fn 建命名元组(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行�
     );
     // 元组基类：命名元组仍然是元组。
     let tuple_type = vm.btypes.元组类型.clone();
-    let t = crate::类型对象::type_new(
+    let t = crate::类型对象::新建类型(
         &名称,
         &[tuple_type],
         d,
@@ -5447,7 +5447,7 @@ impl 正则解析器 {
         }
     }
 
-    fn parse(&mut self) -> Result<正则节点, 运行时错误> {
+    fn 解析为(&mut self) -> Result<正则节点, 运行时错误> {
         self.解析备选()
     }
 
@@ -5772,7 +5772,7 @@ fn 正则_编译(pattern: &str) -> Result<正则节点, 运行时错误> {
         icase,
         multiline,
     };
-    p.parse()
+    p.解析为()
 }
 
 /// 从 `from` 开始找最左匹配（贪婪：取最远结束位置）。
@@ -6015,7 +6015,7 @@ fn 函数工具_缓存类型(vm: &mut 虚拟机) -> Result<Rc<crate::类型对�
         "__调用__".to_string(),
         值::内建(内建函数对象::新建("__调用__", "__call__", 函数工具_缓存调用, "")),
     );
-    let t = crate::类型对象::type_new(
+    let t = crate::类型对象::新建类型(
         "缓存函数",
         &[vm.btypes.对象类型.clone()],
         d,

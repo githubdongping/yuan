@@ -646,10 +646,10 @@ impl 即时编译模块 {
     pub fn load(m: &原生模块) -> Result<即时编译模块, String> {
         let l = layout(m)?;
         let buf = crate::后端::即时编译::可执行缓冲::新建(&l.blob)?;
-        let base = buf.entry() as usize;
+        let base = buf.入口() as usize;
         for &(位置, ti) in &l.修补 {
             let addr = (base + l.offsets[ti]) as u64;
-            let at = buf.entry().wrapping_add(位置) as *mut u64;
+            let at = buf.入口().wrapping_add(位置) as *mut u64;
             unsafe {
                 std::ptr::write_unaligned(at, addr);
             }
@@ -690,7 +690,7 @@ impl 即时编译模块 {
 
     /// 缓冲区字节数（测试与诊断用）。
     pub fn code_len(&self) -> usize {
-        self.缓冲.allocated()
+        self.缓冲.已分配()
     }
 }
 

@@ -161,7 +161,7 @@ pub fn install(vm: &mut 虚拟机) -> Result<(), 运行时错误> {
         let init = bf("__初始化__", "__init__", bi_type_init);
         d.insert("__初始化__".to_string(), init.clone());
     }
-    type_t.槽位表.borrow_mut().fill(&type_t);
+    type_t.槽位表.borrow_mut().填充(&type_t);
     let object_t = bt.对象类型.clone();
     {
         let mut d = object_t.字典字段.borrow_mut();
@@ -170,7 +170,7 @@ pub fn install(vm: &mut 虚拟机) -> Result<(), 运行时错误> {
         let hook = bf("__初始化子类__", "__init_subclass__", bi_object_init_subclass);
         d.insert("__初始化子类__".to_string(), hook.clone());
     }
-    object_t.槽位表.borrow_mut().fill(&object_t);
+    object_t.槽位表.borrow_mut().填充(&object_t);
 
     // —— 常量 ——
     b.insert("真".to_string(), 值::布尔(true));
@@ -179,7 +179,7 @@ pub fn install(vm: &mut 虚拟机) -> Result<(), 运行时错误> {
     b.insert("未实现".to_string(), 值::未实现);
 
     // —— 异常类型（中文名与英文名指向同一类型对象）——
-    for en in vm.exceptions.names() {
+    for en in vm.exceptions.名字表() {
         if let Some(t) = vm.exceptions.取(&en) {
             let cn = crate::语法规范::exception_chinese(&en)
                 .map(|s| s.to_string())
@@ -204,7 +204,7 @@ pub fn install(vm: &mut 虚拟机) -> Result<(), 运行时错误> {
     ] {
         属性字典.insert(cn.to_string(), bf(cn, en, f));
     }
-    let 属性类型 = crate::类型对象::type_new(
+    let 属性类型 = crate::类型对象::新建类型(
         "属性",
         std::slice::from_ref(&obj_type),
         属性字典,
@@ -219,7 +219,7 @@ pub fn install(vm: &mut 虚拟机) -> Result<(), 运行时错误> {
     ] {
         类方法字典.insert(cn.to_string(), bf(cn, en, f));
     }
-    let 类方法类型 = crate::类型对象::type_new(
+    let 类方法类型 = crate::类型对象::新建类型(
         "类方法",
         std::slice::from_ref(&obj_type),
         类方法字典,
@@ -234,7 +234,7 @@ pub fn install(vm: &mut 虚拟机) -> Result<(), 运行时错误> {
     ] {
         静态方法字典.insert(cn.to_string(), bf(cn, en, f));
     }
-    let 静态方法类型 = crate::类型对象::type_new(
+    let 静态方法类型 = crate::类型对象::新建类型(
         "静态方法",
         std::slice::from_ref(&obj_type),
         静态方法字典,
@@ -243,7 +243,7 @@ pub fn install(vm: &mut 虚拟机) -> Result<(), 运行时错误> {
     )?;
     reg_type(&mut b, "静态方法", "staticmethod", &静态方法类型);
 
-    let 超级类型 = crate::类型对象::type_new(
+    let 超级类型 = crate::类型对象::新建类型(
         "超级",
         std::slice::from_ref(&obj_type),
         HashMap::new(),

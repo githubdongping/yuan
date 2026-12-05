@@ -10,7 +10,7 @@ fn 反汇编源码文本(src: &str) -> Result<值, 运行时错误> {
     let code = crate::编译器::编译器对象::新建(table, "<反汇编>")
         .编译源码(&module)
         .map_err(|e| 运行时错误::新建("SyntaxError", e.to_string()))?;
-    Ok(文本值(code.dis()))
+    Ok(文本值(code.反汇编文本()))
 }
 
 /// `反汇编(源码文本或函数)`：返回字节码清单。
@@ -20,7 +20,7 @@ fn 反汇编模块(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行�
         值::文本(src) => 反汇编源码文本(src),
         值::函数(f) => {
             let code = f.代码.clone();
-            Ok(文本值(code.dis()))
+            Ok(文本值(code.反汇编文本()))
         }
         其他 => {
             let shown = vm.表示(其他)?;

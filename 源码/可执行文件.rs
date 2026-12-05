@@ -77,7 +77,7 @@ fn 向上对齐(v: u32, a: u32) -> u32 {
 }
 
 /// 解析 PE32+ 头部。遇到 32 位或损坏的文件一律报错。
-pub fn parse(bytes: &[u8]) -> Result<可执行文件布局, String> {
+pub fn 解析为(bytes: &[u8]) -> Result<可执行文件布局, String> {
     if bytes.len() < 0x40 || &bytes[0..2] != b"MZ" {
         return Err("不是 MZ 开头，不是可执行文件".to_string());
     }
@@ -131,7 +131,7 @@ pub fn parse(bytes: &[u8]) -> Result<可执行文件布局, String> {
 }
 
 /// 取一个节区在文件里的原始字节。
-pub fn section_bytes<'a>(bytes: &'a [u8], s: &节区) -> &'a [u8] {
+pub fn 节区字节<'a>(bytes: &'a [u8], s: &节区) -> &'a [u8] {
     let start = s.原始偏移 as usize;
     let len = s.原始大小 as usize;
     if start >= bytes.len() {
@@ -142,11 +142,11 @@ pub fn section_bytes<'a>(bytes: &'a [u8], s: &节区) -> &'a [u8] {
 }
 
 /// 按名字找一个节区。
-pub fn find_section<'a>(bytes: &'a [u8], pe: &可执行文件布局, 名称: &str) -> Option<(节区, &'a [u8])> {
+pub fn 找节区<'a>(bytes: &'a [u8], pe: &可执行文件布局, 名称: &str) -> Option<(节区, &'a [u8])> {
     pe.sections
         .iter()
         .find(|s| s.名称 == 名称)
-        .map(|s| (s.clone(), section_bytes(bytes, s)))
+        .map(|s| (s.clone(), 节区字节(bytes, s)))
 }
 
 /// 在末尾追加一个节区，返回 `(新文件内容, 新节区的 RVA)`。
@@ -154,7 +154,7 @@ pub fn find_section<'a>(bytes: &'a [u8], pe: &可执行文件布局, 名称: &st
 /// 前提：节表后面还有空闲的头部空间放第 `N+1` 个节表项。
 /// 链接器一般都会把 `SizeOfHeaders` 对齐到 `FileAlignment`，留出几百字节，
 /// 这里显式检查，不够就报错而不是写出一个损坏的文件。
-pub fn append_section(
+pub fn 追加节区(
     bytes: &[u8],
     pe: &mut 可执行文件布局,
     名称: &str,
@@ -229,7 +229,7 @@ pub fn append_section(
 }
 
 /// 改入口点（RVA）。
-pub fn set_entry(bytes: &mut [u8], rva: u32) -> Result<(), String> {
+pub fn 设入口(bytes: &mut [u8], rva: u32) -> Result<(), String> {
     let pe = 读32(bytes, 0x3C)? as usize;
     let opt = pe + 4 + 20;
     if opt + 20 > bytes.len() {
@@ -244,7 +244,7 @@ pub fn set_entry(bytes: &mut [u8], rva: u32) -> Result<(), String> {
 /// 这一步是**必须的**。我们新增的节区里写的是绝对地址（`mov r10, imm64`），
 /// 又不带重定位信息；如果加载器按 ASLR 把映像搬到别处，这些地址全都会错。
 /// 清掉这两个位就等于告诉加载器「老老实实按 ImageBase 放」。
-pub fn force_fixed_base(bytes: &mut [u8]) -> Result<(), String> {
+pub fn 强制固定基址(bytes: &mut [u8]) -> Result<(), String> {
     let pe = 读32(bytes, 0x3C)? as usize;
     let opt = pe + 4 + 20;
     let dll_flags_at = opt + 70;
@@ -255,7 +255,7 @@ pub fn force_fixed_base(bytes: &mut [u8]) -> Result<(), String> {
 }
 
 /// 把 VA 换成 RVA（我们保持 ImageBase 不变，所以就是减一下）。
-pub fn va_to_rva(pe: &可执行文件布局, va: u64) -> Option<u32> {
+pub fn 虚拟地址转相对地址(pe: &可执行文件布局, va: u64) -> Option<u32> {
     if va < pe.映像基址 {
         return None;
     }
@@ -274,7 +274,7 @@ mod tests {
     fn 解析自己的可执行文件() {
         let exe = std::env::current_exe().expect("取不到自身路径");
         let bytes = std::fs::read(exe).expect("读不到自身");
-        let pe = parse(&bytes).expect("解析失败");
+        let pe = 解析为(&bytes).expect("解析失败");
         assert!(pe.映像基址 >= 0x1000_0000, "ImageBase 看着不对：{:#x}", pe.映像基址);
         assert!(pe.节数 >= 3, "节区数太少：{}", pe.节数);
         assert!(pe.sections.iter().any(|s| s.名称 == ".text"), "没有 .text 节");
@@ -288,8 +288,8 @@ mod tests {
         // 所以这里「有就校验、没有就跳过」，不要断言它一定存在。
         let exe = std::env::current_exe().expect("取不到自身路径");
         let bytes = std::fs::read(exe).expect("读不到自身");
-        let pe = parse(&bytes).expect("解析失败");
-        match find_section(&bytes, &pe, ".zhsym") {
+        let pe = 解析为(&bytes).expect("解析失败");
+        match 找节区(&bytes, &pe, ".zhsym") {
             None => {}
             Some((s, data)) => {
                 assert_eq!(data.len() % 40, 0, ".zhsym 长度不是 40 的倍数");
@@ -306,14 +306,14 @@ mod tests {
     fn 追加节区后能读回() {
         let exe = std::env::current_exe().expect("取不到自身路径");
         let bytes = std::fs::read(exe).expect("读不到自身");
-        let mut pel = parse(&bytes).expect("解析失败");
+        let mut pel = 解析为(&bytes).expect("解析失败");
         let before = pel.节数;
         let data = vec![0x90u8; 37];
-        let (输出, rva) = append_section(&bytes, &mut pel, ".zhcode", &data, CODE_FLAGS).expect("追加失败");
+        let (输出, rva) = 追加节区(&bytes, &mut pel, ".zhcode", &data, CODE_FLAGS).expect("追加失败");
         assert_eq!(pel.节数, before + 1);
         assert!(rva >= 0x1000, "RVA 看着不对：{:#x}", rva);
-        let pel2 = parse(&输出).expect("追加后解析失败");
-        let (s, got) = find_section(&输出, &pel2, ".zhcode").expect("找不到新节区");
+        let pel2 = 解析为(&输出).expect("追加后解析失败");
+        let (s, got) = 找节区(&输出, &pel2, ".zhcode").expect("找不到新节区");
         assert_eq!(s.虚拟地址, rva);
         assert_eq!(&got[..37], &data[..]);
         assert!(pel2.映像大小 >= rva + 37);

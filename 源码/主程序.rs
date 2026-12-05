@@ -100,7 +100,7 @@ pub static yuanyu_symbols: [符号项; 2] = [
 
 /// 读宿主自己的 `.yysym`，得到「符号名 → 虚拟地址」。
 fn 读取符号(buf: &[u8], pel: &yuanyu::可执行文件::可执行文件布局) -> Result<std::collections::HashMap<String, u64>, String> {
-    let (_, data) = yuanyu::可执行文件::find_section(buf, pel, ".yysym")
+    let (_, data) = yuanyu::可执行文件::找节区(buf, pel, ".yysym")
         .ok_or_else(|| "宿主 exe 里没有 .yysym 节（符号表没链进去）".to_string())?;
     let mut 输出 = std::collections::HashMap::new();
     let mut i = 0;
@@ -235,7 +235,7 @@ fn 运行源码参数(
         },
     };
     if dump {
-        println!("{}", code.dis());
+        println!("{}", code.反汇编文本());
         return Ok(());
     }
     if 原生模式() {
@@ -326,7 +326,7 @@ fn 输出符号表() -> Result<(), i32> {
         eprintln!("读不到自身：{}", e);
         1
     })?;
-    let pel = yuanyu::可执行文件::parse(&buf).map_err(|e| {
+    let pel = yuanyu::可执行文件::解析为(&buf).map_err(|e| {
         eprintln!("{}", e);
         1
     })?;
@@ -340,7 +340,7 @@ fn 输出符号表() -> Result<(), i32> {
     names.sort();
     for n in names {
         let va = syms[&n];
-        let rva = yuanyu::可执行文件::va_to_rva(&pel, va).unwrap_or(0);
+        let rva = yuanyu::可执行文件::虚拟地址转相对地址(&pel, va).unwrap_or(0);
         println!("  {}  VA={:#x}  RVA={:#x}", n, va, rva);
     }
     Ok(())
@@ -419,7 +419,7 @@ fn 打包原生(src_path: &str, out_path: &str) -> Result<(), i32> {
         eprintln!("读不到自身：{}", e);
         1
     })?;
-    let mut pel = yuanyu::可执行文件::parse(&host).map_err(|e| {
+    let mut pel = yuanyu::可执行文件::解析为(&host).map_err(|e| {
         eprintln!("{}", e);
         1
     })?;
@@ -454,7 +454,7 @@ fn 打包原生(src_path: &str, out_path: &str) -> Result<(), i32> {
     let mut code = stub;
     code.extend_from_slice(&l.blob);
 
-    let (mut 输出, rva) = match yuanyu::可执行文件::append_section(&host, &mut pel, ".yycod", &code, yuanyu::可执行文件::CODE_FLAGS) {
+    let (mut 输出, rva) = match yuanyu::可执行文件::追加节区(&host, &mut pel, ".yycod", &code, yuanyu::可执行文件::CODE_FLAGS) {
         Ok(v) => v,
         Err(e) => {
             eprintln!("追加节区失败：{}", e);
@@ -487,7 +487,7 @@ fn 打包原生(src_path: &str, out_path: &str) -> Result<(), i32> {
     }
     // 把生成代码的入口写进宿主的 `.yyslot`，不改 PE 入口点：
     // CRT 照常初始化，`main` 一进去就跳到生成代码。
-    let (slot, _) = match yuanyu::可执行文件::find_section(&输出, &pel, ".yyslot") {
+    let (slot, _) = match yuanyu::可执行文件::找节区(&输出, &pel, ".yyslot") {
         Some(v) => v,
         None => {
             eprintln!("宿主 exe 里没有 .yyslot 节（跳板槽没链进去）");
@@ -500,7 +500,7 @@ fn 打包原生(src_path: &str, out_path: &str) -> Result<(), i32> {
         return Err(1);
     }
     输出[slot_off..slot_off + 8].copy_from_slice(&base.to_le_bytes());
-    if let Err(e) = yuanyu::可执行文件::force_fixed_base(&mut 输出) {
+    if let Err(e) = yuanyu::可执行文件::强制固定基址(&mut 输出) {
         eprintln!("{}", e);
         return Err(1);
     }
@@ -955,7 +955,7 @@ fn 运行() -> ExitCode {
                     eprintln!("错误：--类型 后面要跟 关闭|警告|错误");
                     return ExitCode::FAILURE;
                 }
-                match 模式::parse(&实参[idx + 1]) {
+                match 模式::解析为(&实参[idx + 1]) {
                     Some(m) => {
                         设置类型模式(m);
                         idx += 2;
@@ -989,7 +989,7 @@ fn 运行() -> ExitCode {
             }
             s if s.starts_with("--类型=") || s.starts_with("--type=") => {
                 let v = s.splitn(2, '=').nth(1).unwrap_or("");
-                match 模式::parse(v) {
+                match 模式::解析为(v) {
                     Some(m) => {
                         设置类型模式(m);
                         idx += 1;

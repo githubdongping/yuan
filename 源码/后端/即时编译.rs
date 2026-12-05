@@ -42,7 +42,7 @@ const PAGE_SIZE: usize = 4096;
 
 /// 一段装载好的可执行机器码。
 ///
-/// 析构时释放内存；`entry()` 返回的地址可以直接 `transmute` 成函数指针。
+/// 析构时释放内存；`入口()` 返回的地址可以直接 `transmute` 成函数指针。
 pub struct 可执行缓冲 {
     #[cfg(windows)]
     mem: *mut u8,
@@ -86,7 +86,7 @@ impl 可执行缓冲 {
     }
 
     /// 入口地址（机器码第一个字节）。
-    pub fn entry(&self) -> *const u8 {
+    pub fn 入口(&self) -> *const u8 {
         #[cfg(windows)]
         {
             self.mem
@@ -98,7 +98,7 @@ impl 可执行缓冲 {
     }
 
     /// 实际占用的字节数（页对齐后）。
-    pub fn allocated(&self) -> usize {
+    pub fn 已分配(&self) -> usize {
         #[cfg(windows)]
         {
             self.size
@@ -133,8 +133,8 @@ mod tests {
         a.mov_imm64(寄存器::累加寄存器, 7);
         a.ret();
         let buf = 可执行缓冲::新建(a.bytes()).expect("装载失败");
-        assert!(buf.allocated() >= 1);
-        let f: extern "system" fn() -> i64 = unsafe { std::mem::transmute(buf.entry()) };
+        assert!(buf.已分配() >= 1);
+        let f: extern "system" fn() -> i64 = unsafe { std::mem::transmute(buf.入口()) };
         assert_eq!(f(), 7);
     }
 
@@ -153,8 +153,8 @@ mod tests {
         b.ret();
         let ba = 可执行缓冲::新建(a.bytes()).unwrap();
         let bb = 可执行缓冲::新建(b.bytes()).unwrap();
-        let fa: extern "system" fn() -> i64 = unsafe { std::mem::transmute(ba.entry()) };
-        let fb: extern "system" fn() -> i64 = unsafe { std::mem::transmute(bb.entry()) };
+        let fa: extern "system" fn() -> i64 = unsafe { std::mem::transmute(ba.入口()) };
+        let fb: extern "system" fn() -> i64 = unsafe { std::mem::transmute(bb.入口()) };
         assert_eq!(fa(), 1);
         assert_eq!(fb(), 2);
         assert_eq!(fa(), 1);

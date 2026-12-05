@@ -52,7 +52,7 @@ pub enum 二元运算 {
 
 impl 二元运算 {
     /// 反向运算符的槽名后缀，如 `Add` → `radd`。
-    pub fn reflected(self) -> &'static str {
+    pub fn 反射(self) -> &'static str {
         match self {
             二元运算::加 => "radd",
             二元运算::减 => "rsub",
@@ -71,7 +71,7 @@ impl 二元运算 {
     }
 
     /// 原地运算符的槽名后缀，如 `Add` → `iadd`。
-    pub fn inplace(self) -> &'static str {
+    pub fn 原地(self) -> &'static str {
         match self {
             二元运算::加 => "iadd",
             二元运算::减 => "isub",
@@ -89,7 +89,7 @@ impl 二元运算 {
         }
     }
 
-    pub fn symbol(self) -> &'static str {
+    pub fn 符号(self) -> &'static str {
         match self {
             二元运算::加 => "+",
             二元运算::减 => "-",
@@ -118,7 +118,7 @@ pub enum 一元运算 {
 }
 
 impl 一元运算 {
-    pub fn symbol(self) -> &'static str {
+    pub fn 符号(self) -> &'static str {
         match self {
             一元运算::非 => "非",
             一元运算::正 => "+",
@@ -136,7 +136,7 @@ pub enum 布尔运算 {
 }
 
 impl 布尔运算 {
-    pub fn symbol(self) -> &'static str {
+    pub fn 符号(self) -> &'static str {
         match self {
             布尔运算::与 => "与",
             布尔运算::或 => "或",
@@ -160,7 +160,7 @@ pub enum 比较运算 {
 }
 
 impl 比较运算 {
-    pub fn symbol(self) -> &'static str {
+    pub fn 符号(self) -> &'static str {
         match self {
             比较运算::相等 => "==",
             比较运算::不等 => "!=",

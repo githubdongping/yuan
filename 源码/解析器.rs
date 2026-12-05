@@ -70,7 +70,7 @@ pub fn 解析_源码(src: &str, filename: &str) -> Result<语法树::模块节�
 }
 
 /// 从已词法化的 token 流解析。
-pub fn parse(tokens: Vec<记号>, filename: &str) -> Result<语法树::模块节点, 编译错误> {
+pub fn 解析为(tokens: Vec<记号>, filename: &str) -> Result<语法树::模块节点, 编译错误> {
     let filename = filename.to_string();
     let 名称 = filename.clone();
     run_with_big_stack(move || 解析_内层(tokens, &filename), &名称)

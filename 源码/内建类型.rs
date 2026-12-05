@@ -12,7 +12,7 @@ use std::collections::HashMap;
 use std::rc::Rc;
 
 use crate::错误::运行时错误;
-use crate::类型对象::{type_new, 类型种类, 类型对象};
+use crate::类型对象::{新建类型, 类型种类, 类型对象};
 use crate::虚拟机::虚拟机;
 use crate::值模块::{绑定方法对象, 内建函数对象, 原生函数, 字典, 迭代器对象, 值};
 
@@ -140,7 +140,7 @@ fn make(
         Some(b) => vec![b],
         None => Vec::new(),
     };
-    type_new(名称, &bases, 字典, kind, false)
+    新建类型(名称, &bases, 字典, kind, false)
 }
 
 /// 把「中文名 / 英文名 / 函数」三元组同时注册进类型字典。
@@ -3140,7 +3140,7 @@ fn gen_close(vm: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<�
     if g.borrow().已完成 {
         return Ok(值::空);
     }
-    let exc = vm.exceptions.make_instance("GeneratorExit", "")?;
+    let exc = vm.exceptions.创建实例("GeneratorExit", "")?;
     match vm.resume_generator_ex(&g, None, Some(exc)) {
         // 生成器接住 GeneratorExit 之后还继续让出：CPython 报 运行时错误。
         Ok(Some(_)) => Err(vm.构造运行时错误("RuntimeError", "生成器忽略了 GeneratorExit")),

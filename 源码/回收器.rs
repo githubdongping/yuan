@@ -418,7 +418,7 @@ mod 测试 {
     use crate::值模块::值;
 
     fn 空实例() -> 值 {
-        let t = crate::类型对象::type_new(
+        let t = crate::类型对象::新建类型(
             "测试类型",
             &[],
             std::collections::HashMap::new(),

@@ -31,7 +31,7 @@ pub enum 模式 {
 
 impl 模式 {
     /// 从命令行字符串解析：`关闭`/`警告`/`错误`（也接受英文）。
-    pub fn parse(s: &str) -> Option<模式> {
+    pub fn 解析为(s: &str) -> Option<模式> {
         match s {
             "关闭" | "off" | "none" | "0" => Some(模式::关闭),
             "警告" | "warn" | "warning" | "1" => Some(模式::警告),

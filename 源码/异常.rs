@@ -29,7 +29,7 @@ use std::rc::Rc;
 
 use crate::错误::运行时错误;
 use crate::语法规范;
-use crate::类型对象::{type_new, 类型种类, 类型对象};
+use crate::类型对象::{新建类型, 类型种类, 类型对象};
 use crate::值模块::{实例, 值};
 
 /// 异常层级（英文名 -> 直接基类英文名）。
@@ -94,7 +94,7 @@ pub const 异常层级: &[(&str, &str)] = &[
     ("SystemError", "Exception"),
     ("TypeError", "Exception"),
     ("ValueError", "Exception"),
-    // 正则表达式错误（对应 CPython 的 `re.error`，中文名见 tables.rs）。
+    // 正则表达式错误（对应 CPython 的 `re.错误`，中文名见 tables.rs）。
     ("RegexError", "Exception"),
     ("Warning", "Exception"),
     // —— ArithmeticError 的子类 ——
@@ -232,10 +232,10 @@ pub struct 异常登记表 {
 ///
 /// 中英文名字都指向类型自身：`捕获 值错误:` 与 `捕获 ValueError:`
 /// 找到的是同一个类型对象。
-fn install_names(t: &Rc<类型对象>, en: &str) {
+fn 安装名字(t: &Rc<类型对象>, en: &str) {
     let zh = 语法规范::exception_chinese(en).unwrap_or(en);
     语法规范::register_chinese_alias(en, zh);
-    let doc = doc_of(en);
+    let doc = 文档(en);
     let mut d = t.字典字段.borrow_mut();
     d.insert(zh.to_string(), 值::类型(t.clone()));
     d.insert("__名字__".to_string(), 值::文本(Rc::from(zh)));
@@ -273,13 +273,13 @@ impl 异常登记表 {
 
             // 类型名用中文（用户可见）；英文名只留在注册表里做内部查找。
             let zh = 语法规范::exception_chinese(en).unwrap_or(en);
-            let t = match type_new(zh, &bases, HashMap::new(), 类型种类::异常, false) {
+            let t = match 新建类型(zh, &bases, HashMap::new(), 类型种类::异常, false) {
                 Ok(t) => t,
                 Err(e) => panic!("创建异常类型 {} 失败：{}", en, e),
             };
-            install_names(&t, en);
+            安装名字(&t, en);
             // 字典补齐后再算一次槽表，`__名称__`、`__文档__` 等槽才有效。
-            t.槽位表.borrow_mut().fill(&t);
+            t.槽位表.borrow_mut().填充(&t);
 
             reg.types.insert(en.to_string(), t.clone());
             reg.by_chinese.insert(zh.to_string(), t);
@@ -292,7 +292,7 @@ impl 异常登记表 {
         {
             let base_group = reg.types.get("BaseExceptionGroup").unwrap().clone();
             let exception = reg.types.get("Exception").unwrap().clone();
-            let t = type_new(
+            let t = 新建类型(
                 "异常组",
                 &[base_group, exception],
                 HashMap::new(),
@@ -300,8 +300,8 @@ impl 异常登记表 {
                 false,
             )
             .unwrap_or_else(|e| panic!("重建异常类型 ExceptionGroup 失败：{}", e));
-            install_names(&t, "ExceptionGroup");
-            t.槽位表.borrow_mut().fill(&t);
+            安装名字(&t, "ExceptionGroup");
+            t.槽位表.borrow_mut().填充(&t);
             reg.types.insert("ExceptionGroup".to_string(), t.clone());
             reg.by_chinese.insert("异常组".to_string(), t);
             reg.en_of_chinese.insert("异常组".to_string(), "ExceptionGroup".to_string());
@@ -318,7 +318,7 @@ impl 异常登记表 {
     }
 
     /// 按中文名查。
-    pub fn get_chinese(&self, 名称: &str) -> Option<&Rc<类型对象>> {
+    pub fn 取中文(&self, 名称: &str) -> Option<&Rc<类型对象>> {
         self.by_chinese.get(名称)
     }
 
@@ -326,7 +326,7 @@ impl 异常登记表 {
     ///
     /// 类型对象的名字现在是中文（用户可见），但内部大量比较依赖英文名
     /// （`StopIteration`、`GeneratorExit` 等），抛异常时必须归一。
-    pub fn english_name(&self, 名称: &str) -> String {
+    pub fn 英文名(&self, 名称: &str) -> String {
         if self.types.contains_key(名称) {
             return 名称.to_string();
         }
@@ -337,7 +337,7 @@ impl 异常登记表 {
     }
 
     /// 全部异常类名（英文），按字母序。
-    pub fn names(&self) -> Vec<String> {
+    pub fn 名字表(&self) -> Vec<String> {
         let mut v: Vec<String> = self.types.keys().cloned().collect();
         v.sort();
         v
@@ -351,7 +351,7 @@ impl 异常登记表 {
     ///
     /// 异常类型不存在时返回 `NameError`，因为「用到一个不存在的名字」
     /// 在 CPython 里正是 `NameError`。
-    pub fn make_instance(&self, exc_type: &str, message: &str) -> Result<值, 运行时错误> {
+    pub fn 创建实例(&self, exc_type: &str, message: &str) -> Result<值, 运行时错误> {
         let t = self.取(exc_type).ok_or_else(|| {
             运行时错误::新建("NameError", format!("未知的异常类型：{}", exc_type))
         })?;
@@ -378,19 +378,19 @@ impl Default for 异常登记表 {
 }
 
 /// 构造一个运行时错误（不注册到任何 VM）。
-pub fn error(exc_type: &str, message: impl Into<String>) -> 运行时错误 {
+pub fn 错误(exc_type: &str, message: impl Into<String>) -> 运行时错误 {
     运行时错误::新建(exc_type, message)
 }
 
 /// 中文异常名（未知则回退英文名）。
-pub fn chinese_name(exc_type: &str) -> String {
+pub fn 中文名(exc_type: &str) -> String {
     语法规范::exception_chinese(exc_type)
         .unwrap_or(exc_type)
         .to_string()
 }
 
 /// 查文档字符串。
-fn doc_of(en: &str) -> &'static str {
+fn 文档(en: &str) -> &'static str {
     文档表
         .iter()
         .find(|(e, _)| *e == en)
@@ -406,11 +406,11 @@ mod tests {
     fn 全部异常都能建出来() {
         let reg = 异常登记表::新建();
         // 规格表里的异常必须一条不多一条不少地建出来。
-        assert_eq!(reg.names().len(), 语法规范::EXCEPTIONS.len());
-        assert_eq!(reg.names().len(), 67);
+        assert_eq!(reg.名字表().len(), 语法规范::EXCEPTIONS.len());
+        assert_eq!(reg.名字表().len(), 67);
         for &(en, _) in 语法规范::EXCEPTIONS {
             assert!(reg.取(en).is_some(), "缺少异常类型 {}", en);
-            assert!(reg.get_chinese(语法规范::exception_chinese(en).unwrap()).is_some());
+            assert!(reg.取中文(语法规范::exception_chinese(en).unwrap()).is_some());
         }
     }
 
@@ -419,7 +419,7 @@ mod tests {
         let reg = 异常登记表::新建();
         for &(en, zh) in 语法规范::EXCEPTIONS {
             let by_en = reg.取(en).unwrap();
-            let by_zh = reg.get_chinese(zh).unwrap();
+            let by_zh = reg.取中文(zh).unwrap();
             assert!(Rc::ptr_eq(by_en, by_zh), "{} 与 {} 不是同一个类型", en, zh);
 
             // 运行时 API 只保留中文名：类型字典里只有中文名指向自身。
@@ -497,7 +497,7 @@ mod tests {
     #[test]
     fn 实例带着消息与参数() {
         let reg = 异常登记表::新建();
-        let v = reg.make_instance("ValueError", "值不合适").unwrap();
+        let v = reg.创建实例("ValueError", "值不合适").unwrap();
         let (class_name, message, 实参) = match &v {
             值::实例(i) => {
                 let 实例 = i.borrow();
@@ -531,18 +531,18 @@ mod tests {
     #[test]
     fn 未知异常类型报名称错误() {
         let reg = 异常登记表::新建();
-        let e = reg.make_instance("不存在的异常", "消息").unwrap_err();
+        let e = reg.创建实例("不存在的异常", "消息").unwrap_err();
         assert_eq!(&*e.exc_type, "NameError");
         assert!(e.消息.contains("不存在的异常"));
     }
 
     #[test]
     fn 中文名回退与错误构造() {
-        assert_eq!(chinese_name("ValueError"), "值错误");
-        assert_eq!(chinese_name("查无此类"), "查无此类");
-        let e = error("KeyError", "找不到键");
+        assert_eq!(中文名("ValueError"), "值错误");
+        assert_eq!(中文名("查无此类"), "查无此类");
+        let e = 错误("KeyError", "找不到键");
         assert_eq!(&*e.exc_type, "KeyError");
-        assert_eq!(e.display_name(), "键错误");
+        assert_eq!(e.显示名(), "键错误");
         assert_eq!(e.to_string(), "键错误: 找不到键");
     }
 }

@@ -1211,3 +1211,9 @@ P4「内建类型清点」收尾完成：`字节数组`、`冻结集合`、`字�
 
 ## 第 177 轮：描述符/内存视图辅助函数中文化
 - `prop_get/prop_set/cm_get/sm_get → 属性取/属性设/类方法取/静态方法取`；`child→子视图、elem_count→元素个数、byte_of→字节位置、contiguous→连续、little_endian→小端`。
+## 第 178 轮：7 文件 35 个辅助函数中文化
+- `源码/错误.rs`：`error→错误、带载荷、带回溯、显示名`；`源码/可执行文件.rs`：`append_section→追加节区、find_section→找节区、force_fixed_base→强制固定基址、parse→解析为、section_bytes→节区字节、set_entry→设入口、va_to_rva→虚拟地址转相对地址`。
+- `源码/类型对象.rs`：`c3_merge→c3合并、fill→填充、is_data_descriptor→是数据描述符、is_descriptor→是描述符、mro_index→方法解析下标、payload_kind→载荷种类、new_type→新建类型`；`源码/字节码.rs`：`describe_op→描述操作、dis→反汇编文本`（调用点改 `反汇编文本()`）。
+- `源码/异常.rs`：`cn_name→中文名、doc→文档、en_name→英文名、exception→错误、exception_cn→取中文、install_names→安装名字、instance→创建实例、names→名字表`；`源码/后端/即时编译.rs`：`ensure_allocated→已分配`；`源码/语法树.rs`：`in_place→原地、reflect→反射、symbolic→符号`。
+- 处理了 `str::parse` 与 `字面量解析器::解析为` 的同名冲突（逐个按报错列修正）。
+

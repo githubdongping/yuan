@@ -916,7 +916,7 @@ impl 虚拟机 {
         let exc_value = match err.载荷.clone() {
             Some(v) => v,
             None => {
-                self.exceptions.make_instance(&err.exc_type, &err.消息)?
+                self.exceptions.创建实例(&err.exc_type, &err.消息)?
             }
         };
         // 异常实例上的 `__回溯__`：把错误里收集到的帧链物化成 `回溯` 对象。
@@ -2405,7 +2405,7 @@ impl 虚拟机 {
                 }
                 // 1. 数据描述符优先。
                 if let Some(desc) = t.在继承链查找(名称) {
-                    if crate::类型对象::is_data_descriptor(&desc) {
+                    if crate::类型对象::是数据描述符(&desc) {
                         return self.bind_descriptor(&desc, 对象);
                     }
                 }
@@ -2483,7 +2483,7 @@ impl 虚拟机 {
                 // 元类的数据描述符优先于类自己的字典（CPython 的查找顺序）。
                 let meta = self.类型(对象);
                 if let Some(desc) = meta.在继承链查找(名称) {
-                    if crate::类型对象::is_data_descriptor(&desc) {
+                    if crate::类型对象::是数据描述符(&desc) {
                         return self.bind_descriptor(&desc, 对象);
                     }
                 }
@@ -2626,7 +2626,7 @@ impl 虚拟机 {
                 let t = 实例.borrow().所属类.clone();
                 // 数据描述符优先。
                 if let Some(desc) = t.在继承链查找(名称) {
-                    if crate::类型对象::is_data_descriptor(&desc) {
+                    if crate::类型对象::是数据描述符(&desc) {
                         // 注意：`__设置描述器__` 在**描述符自己的类型**上，不在实例的类型上。
                         let dt = self.类型(&desc);
                         if let Some(s) = dt.查特殊方法("__设置描述器__", "__set__") {
@@ -3685,7 +3685,7 @@ impl 虚拟机 {
                     g.borrow_mut().delegate = None;
                     let exc = match e.载荷.clone() {
                         Some(p) => p,
-                        None => self.exceptions.make_instance(&e.exc_type, &e.消息)?,
+                        None => self.exceptions.创建实例(&e.exc_type, &e.消息)?,
                     };
                     thrown = Some(exc);
                 }
@@ -4190,7 +4190,7 @@ impl 虚拟机 {
             format!(
                 "不支持的运算：{} {} {}",
                 a.类型名(),
-                op.symbol(),
+                op.符号(),
                 b.类型名()
             ),
         ))
@@ -5963,7 +5963,7 @@ impl 虚拟机 {
         字典.insert("__名称__".to_string(), 值::文本(Rc::from(cname.as_str())));
         字典.insert("__限定名__".to_string(), 值::文本(Rc::from(cname.as_str())));
         字典.entry("__模块__".to_string()).or_insert(module);
-        let t = crate::类型对象::type_new(
+        let t = crate::类型对象::新建类型(
             &cname,
             &base_types,
             字典,
@@ -6045,7 +6045,7 @@ impl 虚拟机 {
         match v {
             值::实例(实例) => {
                 let t = 实例.borrow().所属类.clone();
-                let exc_type = self.exceptions.english_name(&t.名称.borrow());
+                let exc_type = self.exceptions.英文名(&t.名称.borrow());
                 let message = 实例
                     .borrow()
                     .字典字段
