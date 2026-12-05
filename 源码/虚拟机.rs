@@ -304,6 +304,17 @@ impl 虚拟机 {
                         }
                     }
                 }
+                // 契约 §1：安装根 `<exe目录>\包` 与当前项目的 `包\` 也参与查找。
+                let 安装根 = crate::包管理::包根();
+                if 安装根.is_dir() {
+                    目录集.push(安装根);
+                }
+                if let Ok(cwd) = std::env::current_dir() {
+                    let 项目包 = cwd.join("包");
+                    if 项目包.is_dir() {
+                        目录集.push(项目包);
+                    }
+                }
                 目录集
             },
             调试: None,

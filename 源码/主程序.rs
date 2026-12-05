@@ -722,6 +722,18 @@ fn 运行() -> ExitCode {
     if 实参.iter().any(|a| a == "--lsp" || a == "--语言服务" || a == "--lsp-server") {
         return yuanyu::语言服务::运行();
     }
+    // 包管理：`源语言 包 安装|列表|卸载|冻结 …`（包格式 v1 的最小实现）。
+    if let Some(首项) = 实参.first() {
+        if 首项 == "包" || 首项 == "包管理" {
+            return match yuanyu::包管理::命令(&实参[1..]) {
+                Ok(()) => ExitCode::SUCCESS,
+                Err(消息) => {
+                    eprintln!("错误：{}", 消息);
+                    ExitCode::FAILURE
+                }
+            };
+        }
+    }
 
     // 排查用：把启动时看到的「父进程 / 是否在终端里 / 参数」写进临时目录的日志，
     // 便于定位「双击没有在 Windows Terminal 里打开」这类问题。
