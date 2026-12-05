@@ -176,6 +176,7 @@ pub const MODULE_HINTS: &[(&str, &str)] = &[
     ("urllib.request", "网络请求"),
     ("sched", "调度"),
     ("selectors", "选择器"),
+    ("dis", "反汇编"),
     ("enum", "枚举"),
     ("dataclasses", "数据类"),
     ("urllib", "网络请求"),
