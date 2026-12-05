@@ -1,28 +1,28 @@
 // 输入输出（io）模块：内存里的文本/字节缓冲（StringIO / BytesIO 子集）。
 
-fn 输入输出新建(kind: &str) -> Value {
+fn 输入输出新建(kind: &str) -> 值 {
     let mut d = 字典::new();
-    d.insert(文本值(kind), Value::Bool(true));
+    d.insert(文本值(kind), 值::Bool(true));
     d.insert(文本值("数据"), 文本值(""));
-    d.insert(文本值("字节数据"), Value::Bytes(std::rc::Rc::new(Vec::new())));
-    d.insert(文本值("位置"), Value::Int(0));
-    d.insert(文本值("关闭"), Value::Bool(false));
-    Value::new_dict(d)
+    d.insert(文本值("字节数据"), 值::Bytes(std::rc::Rc::new(Vec::new())));
+    d.insert(文本值("位置"), 值::Int(0));
+    d.insert(文本值("关闭"), 值::Bool(false));
+    值::new_dict(d)
 }
 
 /// 取出字典字段。
-fn 输入输出取(d: &std::rc::Rc<std::cell::RefCell<字典>>, key: &str) -> Option<Value> {
+fn 输入输出取(d: &std::rc::Rc<std::cell::RefCell<字典>>, key: &str) -> Option<值> {
     d.borrow().get(&文本值(key)).cloned()
 }
 
 /// 写入字典字段。
-fn 输入输出写入(d: &std::rc::Rc<std::cell::RefCell<字典>>, key: &str, v: Value) {
+fn 输入输出写入(d: &std::rc::Rc<std::cell::RefCell<字典>>, key: &str, v: 值) {
     d.borrow_mut().insert(文本值(key), v);
 }
 
-fn 输入输出缓冲(args: &[Value], en: &str) -> Result<std::rc::Rc<std::cell::RefCell<字典>>, 运行时错误> {
+fn 输入输出缓冲(args: &[值], en: &str) -> Result<std::rc::Rc<std::cell::RefCell<字典>>, 运行时错误> {
     match args.first() {
-        Some(Value::Dict(d)) => Ok(d.clone()),
+        Some(值::Dict(d)) => Ok(d.clone()),
         None => Err(运行时错误::new("TypeError", format!("{}() 缺少缓冲对象", en))),
         Some(other) => Err(运行时错误::new(
             "TypeError",
@@ -33,20 +33,20 @@ fn 输入输出缓冲(args: &[Value], en: &str) -> Result<std::rc::Rc<std::cell:
 
 fn 输入输出取文本(d: &std::rc::Rc<std::cell::RefCell<字典>>) -> String {
     match 输入输出取(d, "数据") {
-        Some(Value::Str(s)) => s.to_string(),
+        Some(值::Str(s)) => s.to_string(),
         _ => String::new(),
     }
 }
 
 fn 输入输出取字节(d: &std::rc::Rc<std::cell::RefCell<字典>>) -> Vec<u8> {
     match 输入输出取(d, "字节数据") {
-        Some(Value::Bytes(b)) => b.as_ref().clone(),
+        Some(值::Bytes(b)) => b.as_ref().clone(),
         _ => Vec::new(),
     }
 }
 
 fn 输入输出是否关闭(d: &std::rc::Rc<std::cell::RefCell<字典>>) -> bool {
-    matches!(输入输出取(d, "关闭"), Some(Value::Bool(true)))
+    matches!(输入输出取(d, "关闭"), Some(值::Bool(true)))
 }
 
 fn 输入输出检查(d: &std::rc::Rc<std::cell::RefCell<字典>>) -> Result<(), 运行时错误> {
@@ -56,24 +56,24 @@ fn 输入输出检查(d: &std::rc::Rc<std::cell::RefCell<字典>>) -> Result<(),
     Ok(())
 }
 
-fn 字符串缓冲构造(_vm: &mut 虚拟机, _args: Vec<Value>) -> Result<Value, 运行时错误> {
+fn 字符串缓冲构造(_vm: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行时错误> {
     Ok(输入输出新建("文本"))
 }
 
-fn 字节缓冲构造(_vm: &mut 虚拟机, _args: Vec<Value>) -> Result<Value, 运行时错误> {
+fn 字节缓冲构造(_vm: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行时错误> {
     Ok(输入输出新建("字节"))
 }
 
-fn 输入输出写(vm: &mut 虚拟机, args: Vec<Value>) -> Result<Value, 运行时错误> {
+fn 输入输出写(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     let d = 输入输出缓冲(&args, "write")?;
     输入输出检查(&d)?;
     let v = args
         .get(1)
         .cloned()
         .ok_or_else(|| 运行时错误::new("TypeError", "write() 缺少内容"))?;
-    let n: i64 = if matches!(输入输出取(&d, "文本"), Some(Value::Bool(true))) {
+    let n: i64 = if matches!(输入输出取(&d, "文本"), Some(值::Bool(true))) {
         let s = match &v {
-            Value::Str(s) => s.to_string(),
+            值::Str(s) => s.to_string(),
             other => vm.to_str(other)?,
         };
         let cnt = s.chars().count() as i64;
@@ -83,8 +83,8 @@ fn 输入输出写(vm: &mut 虚拟机, args: Vec<Value>) -> Result<Value, 运行
         cnt
     } else {
         let b = match &v {
-            Value::Bytes(b) => b.as_ref().clone(),
-            Value::ByteArray(b) => b.borrow().clone(),
+            值::Bytes(b) => b.as_ref().clone(),
+            值::ByteArray(b) => b.borrow().clone(),
             other => {
                 return Err(运行时错误::new(
                     "TypeError",
@@ -94,66 +94,66 @@ fn 输入输出写(vm: &mut 虚拟机, args: Vec<Value>) -> Result<Value, 运行
         };
         let mut buf = 输入输出取字节(&d);
         buf.extend_from_slice(&b);
-        输入输出写入(&d, "字节数据", Value::Bytes(std::rc::Rc::new(buf)));
+        输入输出写入(&d, "字节数据", 值::Bytes(std::rc::Rc::new(buf)));
         b.len() as i64
     };
     let cur = match 输入输出取(&d, "位置") {
-        Some(Value::Int(x)) => x,
+        Some(值::Int(x)) => x,
         _ => 0,
     };
-    输入输出写入(&d, "位置", Value::Int(cur + n));
-    Ok(Value::Int(n))
+    输入输出写入(&d, "位置", 值::Int(cur + n));
+    Ok(值::Int(n))
 }
 
-fn 输入输出取值(vm: &mut 虚拟机, args: Vec<Value>) -> Result<Value, 运行时错误> {
+fn 输入输出取值(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     let d = 输入输出缓冲(&args, "getvalue")?;
     let _ = vm;
-    if matches!(输入输出取(&d, "文本"), Some(Value::Bool(true))) {
+    if matches!(输入输出取(&d, "文本"), Some(值::Bool(true))) {
         Ok(文本值(&输入输出取文本(&d)))
     } else {
-        Ok(Value::Bytes(std::rc::Rc::new(输入输出取字节(&d))))
+        Ok(值::Bytes(std::rc::Rc::new(输入输出取字节(&d))))
     }
 }
 
-fn 输入输出位置(_vm: &mut 虚拟机, args: Vec<Value>) -> Result<Value, 运行时错误> {
+fn 输入输出位置(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     let d = 输入输出缓冲(&args, "tell")?;
     match 输入输出取(&d, "位置") {
-        Some(Value::Int(n)) => Ok(Value::Int(n)),
-        _ => Ok(Value::Int(0)),
+        Some(值::Int(n)) => Ok(值::Int(n)),
+        _ => Ok(值::Int(0)),
     }
 }
 
-fn 输入输出查找(_vm: &mut 虚拟机, args: Vec<Value>) -> Result<Value, 运行时错误> {
+fn 输入输出查找(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     let d = 输入输出缓冲(&args, "seek")?;
     输入输出检查(&d)?;
     let pos = match args.get(1) {
-        Some(Value::Int(n)) => *n,
+        Some(值::Int(n)) => *n,
         _ => return Err(运行时错误::new("TypeError", "seek() 需要整数位置")),
     };
-    输入输出写入(&d, "位置", Value::Int(pos));
-    Ok(Value::Int(pos))
+    输入输出写入(&d, "位置", 值::Int(pos));
+    Ok(值::Int(pos))
 }
 
-fn 输入输出读(vm: &mut 虚拟机, args: Vec<Value>) -> Result<Value, 运行时错误> {
+fn 输入输出读(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     let d = 输入输出缓冲(&args, "read")?;
     输入输出检查(&d)?;
     let _ = vm;
     let start = match 输入输出取(&d, "位置") {
-        Some(Value::Int(n)) => n.max(0) as usize,
+        Some(值::Int(n)) => n.max(0) as usize,
         _ => 0,
     };
     let limit = match args.get(1) {
-        Some(Value::Int(n)) => Some((*n).max(0) as usize),
+        Some(值::Int(n)) => Some((*n).max(0) as usize),
         _ => None,
     };
-    if matches!(输入输出取(&d, "文本"), Some(Value::Bool(true))) {
+    if matches!(输入输出取(&d, "文本"), Some(值::Bool(true))) {
         let buf: Vec<char> = 输入输出取文本(&d).chars().collect();
         let end = match limit {
             Some(n) => (start + n).min(buf.len()),
             None => buf.len(),
         };
         let out: String = buf[start.min(buf.len())..end].iter().collect();
-        输入输出写入(&d, "位置", Value::Int(end as i64));
+        输入输出写入(&d, "位置", 值::Int(end as i64));
         Ok(文本值(&out))
     } else {
         let buf = 输入输出取字节(&d);
@@ -162,20 +162,20 @@ fn 输入输出读(vm: &mut 虚拟机, args: Vec<Value>) -> Result<Value, 运行
             None => buf.len(),
         };
         let out = buf[start.min(buf.len())..end].to_vec();
-        输入输出写入(&d, "位置", Value::Int(end as i64));
-        Ok(Value::Bytes(std::rc::Rc::new(out)))
+        输入输出写入(&d, "位置", 值::Int(end as i64));
+        Ok(值::Bytes(std::rc::Rc::new(out)))
     }
 }
 
-fn 输入输出读行(vm: &mut 虚拟机, args: Vec<Value>) -> Result<Value, 运行时错误> {
+fn 输入输出读行(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     let d = 输入输出缓冲(&args, "readline")?;
     输入输出检查(&d)?;
     let _ = vm;
     let start = match 输入输出取(&d, "位置") {
-        Some(Value::Int(n)) => n.max(0) as usize,
+        Some(值::Int(n)) => n.max(0) as usize,
         _ => 0,
     };
-    if matches!(输入输出取(&d, "文本"), Some(Value::Bool(true))) {
+    if matches!(输入输出取(&d, "文本"), Some(值::Bool(true))) {
         let buf: Vec<char> = 输入输出取文本(&d).chars().collect();
         let s = start.min(buf.len());
         let mut i = s;
@@ -186,7 +186,7 @@ fn 输入输出读行(vm: &mut 虚拟机, args: Vec<Value>) -> Result<Value, 运
             i += 1;
         }
         let out: String = buf[s..i].iter().collect();
-        输入输出写入(&d, "位置", Value::Int(i as i64));
+        输入输出写入(&d, "位置", 值::Int(i as i64));
         Ok(文本值(&out))
     } else {
         let buf = 输入输出取字节(&d);
@@ -199,24 +199,24 @@ fn 输入输出读行(vm: &mut 虚拟机, args: Vec<Value>) -> Result<Value, 运
             i += 1;
         }
         let out = buf[s..i].to_vec();
-        输入输出写入(&d, "位置", Value::Int(i as i64));
-        Ok(Value::Bytes(std::rc::Rc::new(out)))
+        输入输出写入(&d, "位置", 值::Int(i as i64));
+        Ok(值::Bytes(std::rc::Rc::new(out)))
     }
 }
 
-fn 输入输出关闭(vm: &mut 虚拟机, args: Vec<Value>) -> Result<Value, 运行时错误> {
+fn 输入输出关闭(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     let d = 输入输出缓冲(&args, "close")?;
     let _ = vm;
-    输入输出写入(&d, "关闭", Value::Bool(true));
-    Ok(Value::None)
+    输入输出写入(&d, "关闭", 值::Bool(true));
+    Ok(值::None)
 }
 
-fn 输入输出已关闭(_vm: &mut 虚拟机, args: Vec<Value>) -> Result<Value, 运行时错误> {
+fn 输入输出已关闭(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     let d = 输入输出缓冲(&args, "closed")?;
-    Ok(Value::Bool(输入输出是否关闭(&d)))
+    Ok(值::Bool(输入输出是否关闭(&d)))
 }
 
-fn 建输入输出() -> Value {
+fn 建输入输出() -> 值 {
     let mut b = ModBuilder::new();
     b.func("字符串缓冲", "StringIO", 字符串缓冲构造);
     b.func("字节缓冲", "BytesIO", 字节缓冲构造);

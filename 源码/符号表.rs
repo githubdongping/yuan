@@ -644,7 +644,7 @@ impl Builder {
     fn visit_pattern(&mut self, p: &Pattern) {
         match p {
             Pattern::Wildcard => {}
-            Pattern::Value(e) => self.visit_expr(e),
+            Pattern::值(e) => self.visit_expr(e),
             Pattern::Capture(name) => self.bind(name),
             Pattern::Sequence(ps) => {
                 for p in ps {

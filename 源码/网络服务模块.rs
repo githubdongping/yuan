@@ -17,12 +17,12 @@ use std::net::TcpListener;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
-fn 服务字典(pairs: Vec<(&str, Value)>) -> Value {
+fn 服务字典(pairs: Vec<(&str, 值)>) -> 值 {
     let mut d = 字典::new();
     for (k, v) in pairs {
-        d.insert(Value::Str(Rc::from(k)), v);
+        d.insert(值::Str(Rc::from(k)), v);
     }
-    Value::new_dict(d)
+    值::new_dict(d)
 }
 
 fn 响应(stream: &mut TcpStream, code: u16, reason: &str, body: &[u8]) {
@@ -66,10 +66,10 @@ fn 处理连接(stream: &mut TcpStream, 目录: &str) {
 }
 
 /// `静态服务器(目录, 端口?)` → `{地址, 端口, 目录}`。
-fn 服务启动(_vm: &mut crate::虚拟机::虚拟机, args: Vec<Value>) -> Result<Value, 运行时错误> {
+fn 服务启动(_vm: &mut crate::虚拟机::虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     let dir = string(&args, 0)?;
     let port = match args.get(1) {
-        Some(Value::Int(n)) => *n as u16,
+        Some(值::Int(n)) => *n as u16,
         _ => 0u16,
     };
     let listener = match TcpListener::bind(("127.0.0.1", port)) {
@@ -111,20 +111,20 @@ fn 服务启动(_vm: &mut crate::虚拟机::虚拟机, args: Vec<Value>) -> Resu
     let name = addr.clone();
     服务表.with(|t| t.borrow_mut().push((name, 句柄.clone())));
     Ok(服务字典(vec![
-        ("地址", Value::Str(Rc::from(addr.as_str()))),
-        ("端口", Value::Int(real_port as i64)),
-        ("目录", Value::Str(Rc::from(dir.as_str()))),
+        ("地址", 值::Str(Rc::from(addr.as_str()))),
+        ("端口", 值::Int(real_port as i64)),
+        ("目录", 值::Str(Rc::from(dir.as_str()))),
     ]))
 }
 
 /// `停止服务器(服务器对象或地址)`。
-fn 服务停止(_vm: &mut crate::虚拟机::虚拟机, args: Vec<Value>) -> Result<Value, 运行时错误> {
+fn 服务停止(_vm: &mut crate::虚拟机::虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     let addr = match args.first() {
-        Some(Value::Dict(d)) => match d.borrow().get(&Value::Str(Rc::from("地址"))) {
-            Some(Value::Str(s)) => s.to_string(),
+        Some(值::Dict(d)) => match d.borrow().get(&值::Str(Rc::from("地址"))) {
+            Some(值::Str(s)) => s.to_string(),
             _ => String::new(),
         },
-        Some(Value::Str(s)) => s.to_string(),
+        Some(值::Str(s)) => s.to_string(),
         _ => String::new(),
     };
     let mut stopped = false;
@@ -144,10 +144,10 @@ fn 服务停止(_vm: &mut crate::虚拟机::虚拟机, args: Vec<Value>) -> Resu
             format!("没有正在运行的服务器 “{}”", addr),
         ));
     }
-    Ok(Value::None)
+    Ok(值::None)
 }
 
-fn 建网络服务() -> Value {
+fn 建网络服务() -> 值 {
     let mut b = ModBuilder::new();
     b.func("静态服务器", "serve_static", 服务启动)
         .func("停止服务器", "stop", 服务停止);

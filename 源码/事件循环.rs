@@ -19,7 +19,7 @@ use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 use crate::错误::运行时错误;
-use crate::值::Value;
+use crate::值模块::值;
 use crate::虚拟机::{帧, 虚拟机};
 
 /// 还没完成的操作。
@@ -36,7 +36,7 @@ pub enum FutureState {
     /// 还没完成。
     Pending(PendingOp),
     /// 已经完成，带着结果值。
-    Ready(Value),
+    Ready(值),
 }
 
 /// 一个未来对象（可以被多个任务等待）。
@@ -54,7 +54,7 @@ impl Future {
         }))
     }
 
-    pub fn ready(v: Value) -> Rc<RefCell<Future>> {
+    pub fn ready(v: 值) -> Rc<RefCell<Future>> {
         Rc::new(RefCell::new(Future {
             state: FutureState::Ready(v),
             waiters: Vec::new(),
@@ -65,7 +65,7 @@ impl Future {
         matches!(self.state, FutureState::Pending(_))
     }
 
-    pub fn result(&self) -> Option<Value> {
+    pub fn result(&self) -> Option<值> {
         match &self.state {
             FutureState::Ready(v) => Some(v.clone()),
             FutureState::Pending(_) => None,
@@ -73,7 +73,7 @@ impl Future {
     }
 
     /// 完成它（已经完成就忽略），并交回等待者名单。
-    pub fn complete(&mut self, v: Value) -> Vec<u64> {
+    pub fn complete(&mut self, v: 值) -> Vec<u64> {
         if !self.is_pending() {
             return Vec::new();
         }
@@ -92,7 +92,7 @@ pub struct Task {
     pub waiting: Option<Rc<RefCell<Future>>>,
     pub done: bool,
     /// 跑完时的结果。
-    pub result: Option<Value>,
+    pub result: Option<值>,
     /// 交给 `创建任务` 调用者的「把手」：任务结束时被完成。
     pub handle: Rc<RefCell<Future>>,
 }
@@ -156,7 +156,7 @@ impl EventLoop {
             let mut b = coro.borrow_mut();
             if b.done {
                 // 已经跑完了：把手就是它的结果。
-                let v = b.return_value.clone().unwrap_or(Value::None);
+                let v = b.return_value.clone().unwrap_or(值::None);
                 drop(b);
                 let waiters = handle.borrow_mut().complete(v);
                 self.wake(waiters);
@@ -252,7 +252,7 @@ impl EventLoop {
         });
         if !fired.is_empty() {
             for f in fired {
-                let waiters = { f.borrow_mut().complete(Value::None) };
+                let waiters = { f.borrow_mut().complete(值::None) };
                 self.wake(waiters);
             }
             return Ok(true);
@@ -292,7 +292,7 @@ impl EventLoop {
             // 「把手」也是个未来：任务跑完后它变成就绪，
             // 于是 `等待 创建任务(...)` 能拿到任务的返回值。
             let handle = task.borrow().handle.clone();
-            let waiters = handle.borrow_mut().complete(result.unwrap_or(Value::None));
+            let waiters = handle.borrow_mut().complete(result.unwrap_or(值::None));
             self.wake(waiters);
             return Ok(());
         }

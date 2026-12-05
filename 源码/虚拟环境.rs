@@ -4,7 +4,7 @@
 // ———————————————————————————————————————————————————————————
 
 /// `创建(目录)` → `{目录, 解释器}`；已存在则直接复用（存在 `Scripts\源语言.exe` 时）。
-fn 虚拟环境创建(_vm: &mut 虚拟机, args: Vec<Value>) -> Result<Value, 运行时错误> {
+fn 虚拟环境创建(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     let dir = string(&args, 0)?;
     let root = std::path::PathBuf::from(&dir);
     let scripts = root.join("Scripts");
@@ -35,23 +35,23 @@ fn 虚拟环境创建(_vm: &mut 虚拟机, args: Vec<Value>) -> Result<Value, �
     let scripts_written = 写激活脚本(&root, &scripts)?;
     let mut d = 字典::new();
     d.insert(
-        Value::Str(Rc::from("目录")),
+        值::Str(Rc::from("目录")),
         文本值(root.display().to_string()),
     );
     d.insert(
-        Value::Str(Rc::from("解释器")),
+        值::Str(Rc::from("解释器")),
         文本值(target.display().to_string()),
     );
     d.insert(
-        Value::Str(Rc::from("激活脚本")),
-        Value::new_list(
+        值::Str(Rc::from("激活脚本")),
+        值::new_list(
             scripts_written
                 .iter()
                 .map(|p| 文本值(p.display().to_string()))
                 .collect(),
         ),
     );
-    Ok(Value::new_dict(d))
+    Ok(值::new_dict(d))
 }
 
 /// 写 `Scripts\激活.bat` 与 `Scripts\Activate.ps1`，返回两个路径。
@@ -76,7 +76,7 @@ fn 写激活脚本(
 }
 
 /// `激活脚本(目录)` → `[.bat, .ps1]` 路径列表；缺失则 `值错误`。
-fn 虚拟环境脚本(_vm: &mut 虚拟机, args: Vec<Value>) -> Result<Value, 运行时错误> {
+fn 虚拟环境脚本(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     let dir = string(&args, 0)?;
     let scripts = std::path::PathBuf::from(&dir).join("Scripts");
     let bat = scripts.join("激活.bat");
@@ -84,16 +84,16 @@ fn 虚拟环境脚本(_vm: &mut 虚拟机, args: Vec<Value>) -> Result<Value, �
     if !bat.is_file() || !ps1.is_file() {
         return Err(文本错误(format!("虚拟环境里没有激活脚本：{}", scripts.display())));
     }
-    Ok(Value::new_list(vec![
+    Ok(值::new_list(vec![
         文本值(bat.display().to_string()),
         文本值(ps1.display().to_string()),
     ]))
 }
 
 /// `是虚拟环境(目录?)`：目录里有 `Scripts\源语言.exe` 就算。
-fn 虚拟环境是否(_vm: &mut 虚拟机, args: Vec<Value>) -> Result<Value, 运行时错误> {
+fn 虚拟环境是否(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     let dir = match args.first() {
-        Some(Value::Str(s)) => s.to_string(),
+        Some(值::Str(s)) => s.to_string(),
         _ => std::env::current_dir()
             .map(|p| p.display().to_string())
             .unwrap_or_default(),
@@ -102,10 +102,10 @@ fn 虚拟环境是否(_vm: &mut 虚拟机, args: Vec<Value>) -> Result<Value, �
         .join("Scripts")
         .join("源语言.exe")
         .is_file();
-    Ok(Value::Bool(ok))
+    Ok(值::Bool(ok))
 }
 
-fn 建虚拟环境() -> Value {
+fn 建虚拟环境() -> 值 {
     let mut b = ModBuilder::new();
     b.func("创建", "create", 虚拟环境创建);
     b.func("是虚拟环境", "is_venv", 虚拟环境是否);

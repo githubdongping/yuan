@@ -15,7 +15,7 @@ use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 use std::sync::{Mutex, OnceLock};
 
 use yuanyu::类型检查::Mode;
-use yuanyu::值::Value;
+use yuanyu::值模块::值;
 
 /// 打包进可执行文件尾部的魔数。
 const PACK_MAGIC: &[u8; 8] = b"YYUEXE01";
@@ -290,22 +290,22 @@ fn run_source_args(
         let mut g = vm.globals.borrow_mut();
         g.insert(
             "__名称__".to_string(),
-            Value::Str(Rc::from("__主程序__")),
+            值::Str(Rc::from("__主程序__")),
         );
         g.insert(
             "__文件__".to_string(),
-            Value::Str(Rc::from(filename)),
+            值::Str(Rc::from(filename)),
         );
-        g.insert("__包名__".to_string(), Value::Str(Rc::from("")));
+        g.insert("__包名__".to_string(), 值::Str(Rc::from("")));
     }
     // 脚本参数：`命令行参数` 是一个文本列表。
-    let argv: Vec<Value> = script_args
+    let argv: Vec<值> = script_args
         .iter()
-        .map(|s| Value::Str(Rc::from(s.as_str())))
+        .map(|s| 值::Str(Rc::from(s.as_str())))
         .collect();
     vm.globals.borrow_mut().insert(
         "命令行参数".to_string(),
-        Value::new_list(argv),
+        值::new_list(argv),
     );
     match vm.run_code(code) {
         Ok(_) => Ok(()),
@@ -615,8 +615,8 @@ fn run_interpreted(src: &str, filename: &str, entry: &str) -> Result<i64, i32> {
         }
     };
     match vm.call_value(&f, Vec::new(), Vec::new()) {
-        Ok(Value::Int(i)) => Ok(i),
-        Ok(Value::Bool(b)) => Ok(b as i64),
+        Ok(值::Int(i)) => Ok(i),
+        Ok(值::Bool(b)) => Ok(b as i64),
         Ok(other) => {
             eprintln!("`{}` 返回的不是整数：{:?}", entry, other);
             Err(1)
@@ -1263,7 +1263,7 @@ fn run_repl_chunk(vm: &mut yuanyu::虚拟机::虚拟机, src: &str) {
     match compile(src, "<交互>") {
         Ok(code) => match vm.run_repl_code(code) {
             Ok(v) => {
-                if !matches!(v, Value::None) {
+                if !matches!(v, 值::None) {
                     match vm.repr_of(&v) {
                         Ok(s) => println!("{}", s),
                         Err(e) => eprintln!("{}", e),

@@ -62,11 +62,12 @@ pub mod 类型检查;
 #[path = "类型对象.rs"]
 pub mod 类型对象;
 #[path = "值.rs"]
-pub mod 值;
+#[path = "值.rs"]
+pub mod 值模块;
 #[path = "虚拟机.rs"]
 pub mod 虚拟机;
 #[path = "回收器.rs"]
 pub mod 回收器;
 
 pub use 错误::{CompileError, 运行时错误, TraceEntry};
-pub use 值::Value;
+pub use 值模块::值;

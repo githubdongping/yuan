@@ -10,7 +10,7 @@
 use std::rc::Rc;
 
 use crate::语法树::{BinOp, CmpOp, UnOp};
-use crate::值::Value;
+use crate::值模块::值;
 
 /// 代码对象标志位 —— 对应 CPython 的 `CO_VARARGS` 等。
 pub mod flags {
@@ -45,7 +45,7 @@ pub struct Handler {
     /// 处理器种类。
     pub kind: HandlerKind,
     /// `with` 处理器保存 `__退出__` 可调用对象。
-    pub data: Option<Value>,
+    pub data: Option<值>,
 }
 
 /// 一条指令。
@@ -360,7 +360,7 @@ pub struct 代码对象 {
     /// 定义它的类（只有直接写在 `类` 体里的函数才有，供零参 `超级()` 使用）。
     pub defining_class: std::cell::RefCell<Option<Rc<crate::类型对象::类型对象>>>,
     /// 常量池。
-    pub consts: Vec<Value>,
+    pub consts: Vec<值>,
     /// 嵌套代码对象池（函数体、类体）。
     pub codes: Vec<Rc<代码对象>>,
     /// 名字池。
@@ -438,10 +438,10 @@ impl 代码对象 {
 }
 
 /// 把操作码渲染成可读文本。
-pub fn describe_op(op: &操作, consts: &[Value], names: &[String]) -> String {
+pub fn describe_op(op: &操作, consts: &[值], names: &[String]) -> String {
     let name_of = |i: usize| names.get(i).cloned().unwrap_or_else(|| "?".into());
     let const_of = |i: usize| match consts.get(i) {
-        Some(Value::Str(s)) => format!("{:?}", s),
+        Some(值::Str(s)) => format!("{:?}", s),
         Some(v) => format!("{:?}", v),
         None => "?".into(),
     };

@@ -12,7 +12,7 @@ use std::path::Path;
 use std::rc::Rc;
 
 use crate::字节码::{代码对象, 指令};
-use crate::值::Value;
+use crate::值模块::值;
 
 /// 缓存文件魔数。
 const 魔数: &[u8; 8] = b"YYCACHE1";
@@ -169,48 +169,48 @@ impl<'a> 读器<'a> {
 }
 
 // ---------------------------------------------------------------------------
-// 常量（Value）编解码
+// 常量（值）编解码
 // ---------------------------------------------------------------------------
 
-fn 写值(w: &mut 写器, v: &Value) -> Result<(), String> {
+fn 写值(w: &mut 写器, v: &值) -> Result<(), String> {
     match v {
-        Value::None => w.u8(0),
-        Value::Bool(false) => w.u8(1),
-        Value::Bool(true) => w.u8(2),
-        Value::Int(n) => {
+        值::None => w.u8(0),
+        值::Bool(false) => w.u8(1),
+        值::Bool(true) => w.u8(2),
+        值::Int(n) => {
             w.u8(3);
             w.i64(*n);
         }
-        Value::Float(f) => {
+        值::Float(f) => {
             w.u8(4);
             w.f64(*f);
         }
-        Value::Str(s) => {
+        值::Str(s) => {
             w.u8(5);
             w.str(s);
         }
-        Value::Bytes(b) => {
+        值::Bytes(b) => {
             w.u8(6);
             w.bytes(b);
         }
-        Value::Tuple(items) => {
+        值::Tuple(items) => {
             w.u8(7);
             w.var(items.len() as u64);
             for x in items.iter() {
                 写值(w, x)?;
             }
         }
-        Value::Complex(re, im) => {
+        值::Complex(re, im) => {
             w.u8(8);
             w.f64(*re);
             w.f64(*im);
         }
-        Value::Fraction(n, d) => {
+        值::Fraction(n, d) => {
             w.u8(9);
             w.i64(*n);
             w.i64(*d);
         }
-        Value::Decimal(c, s) => {
+        值::Decimal(c, s) => {
             w.u8(10);
             w.i64(*c as i64);
             w.var(*s as u64);
@@ -220,26 +220,26 @@ fn 写值(w: &mut 写器, v: &Value) -> Result<(), String> {
     Ok(())
 }
 
-fn 读值(r: &mut 读器<'_>) -> Result<Value, String> {
+fn 读值(r: &mut 读器<'_>) -> Result<值, String> {
     match r.u8()? {
-        0 => Ok(Value::None),
-        1 => Ok(Value::Bool(false)),
-        2 => Ok(Value::Bool(true)),
-        3 => Ok(Value::Int(r.i64()?)),
-        4 => Ok(Value::Float(r.f64()?)),
-        5 => Ok(Value::Str(Rc::from(r.str()?))),
-        6 => Ok(Value::Bytes(Rc::new(r.bytes()?))),
+        0 => Ok(值::None),
+        1 => Ok(值::Bool(false)),
+        2 => Ok(值::Bool(true)),
+        3 => Ok(值::Int(r.i64()?)),
+        4 => Ok(值::Float(r.f64()?)),
+        5 => Ok(值::Str(Rc::from(r.str()?))),
+        6 => Ok(值::Bytes(Rc::new(r.bytes()?))),
         7 => {
             let n = r.var()? as usize;
             let mut items = Vec::with_capacity(n);
             for _ in 0..n {
                 items.push(读值(r)?);
             }
-            Ok(Value::Tuple(Rc::new(items)))
+            Ok(值::Tuple(Rc::new(items)))
         }
-        8 => Ok(Value::Complex(r.f64()?, r.f64()?)),
-        9 => Ok(Value::Fraction(r.i64()?, r.i64()?)),
-        10 => Ok(Value::Decimal(r.i64()? as i128, r.var()? as u32)),
+        8 => Ok(值::Complex(r.f64()?, r.f64()?)),
+        9 => Ok(值::Fraction(r.i64()?, r.i64()?)),
+        10 => Ok(值::Decimal(r.i64()? as i128, r.var()? as u32)),
         t => Err(format!("未知常量标记：{}", t)),
     }
 }

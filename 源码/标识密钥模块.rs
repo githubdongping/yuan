@@ -20,7 +20,7 @@ fn 随机字节(n: usize) -> Vec<u8> {
     out
 }
 
-fn 生成唯一标识四(_vm: &mut 虚拟机, _args: Vec<Value>) -> Result<Value, 运行时错误> {
+fn 生成唯一标识四(_vm: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行时错误> {
     let mut b = 随机字节(16);
     b[6] = (b[6] & 0x0f) | 0x40;
     b[8] = (b[8] & 0x3f) | 0x80;
@@ -35,10 +35,10 @@ fn 生成唯一标识四(_vm: &mut 虚拟机, _args: Vec<Value>) -> Result<Value
     )))
 }
 
-fn 密钥令牌十六进制(vm: &mut 虚拟机, args: Vec<Value>) -> Result<Value, 运行时错误> {
+fn 密钥令牌十六进制(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     let _ = vm;
     let n = match args.first() {
-        Some(Value::Int(n)) => (*n).max(0) as usize,
+        Some(值::Int(n)) => (*n).max(0) as usize,
         _ => 32,
     };
     let bytes = 随机字节(n);
@@ -46,16 +46,16 @@ fn 密钥令牌十六进制(vm: &mut 虚拟机, args: Vec<Value>) -> Result<Valu
     Ok(文本值(&hex))
 }
 
-fn 密钥令牌字节(vm: &mut 虚拟机, args: Vec<Value>) -> Result<Value, 运行时错误> {
+fn 密钥令牌字节(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     let _ = vm;
     let n = match args.first() {
-        Some(Value::Int(n)) => (*n).max(0) as usize,
+        Some(值::Int(n)) => (*n).max(0) as usize,
         _ => 32,
     };
-    Ok(Value::Bytes(std::rc::Rc::new(随机字节(n))))
+    Ok(值::Bytes(std::rc::Rc::new(随机字节(n))))
 }
 
-fn 密钥选择(vm: &mut 虚拟机, args: Vec<Value>) -> Result<Value, 运行时错误> {
+fn 密钥选择(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     let items = match args.first() {
         Some(v) => vm.iterate_to_vec(v)?,
         None => return Err(运行时错误::new("TypeError", "选择元素() 需要序列")),
@@ -71,13 +71,13 @@ fn 密钥选择(vm: &mut 虚拟机, args: Vec<Value>) -> Result<Value, 运行时
     Ok(items[(v % items.len() as u64) as usize].clone())
 }
 
-fn 建唯一标识() -> Value {
+fn 建唯一标识() -> 值 {
     let mut b = ModBuilder::new();
     b.func("四", "uuid4", 生成唯一标识四);
     b.finish("唯一标识")
 }
 
-fn 建密钥() -> Value {
+fn 建密钥() -> 值 {
     let mut b = ModBuilder::new();
     b.func("令牌十六进制", "token_hex", 密钥令牌十六进制);
     b.func("令牌字节", "token_bytes", 密钥令牌字节);

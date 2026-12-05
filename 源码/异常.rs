@@ -30,7 +30,7 @@ use std::rc::Rc;
 use crate::错误::运行时错误;
 use crate::语法规范;
 use crate::类型对象::{type_new, TypeKind, 类型对象};
-use crate::值::{实例, Value};
+use crate::值模块::{实例, 值};
 
 /// 异常层级（英文名 -> 直接基类英文名）。
 ///
@@ -237,11 +237,11 @@ fn install_names(t: &Rc<类型对象>, en: &str) {
     语法规范::register_chinese_alias(en, zh);
     let doc = doc_of(en);
     let mut d = t.dict.borrow_mut();
-    d.insert(zh.to_string(), Value::Type(t.clone()));
-    d.insert("__名字__".to_string(), Value::Str(Rc::from(zh)));
-    d.insert("__名称__".to_string(), Value::Str(Rc::from(zh)));
-    d.insert("__限定名__".to_string(), Value::Str(Rc::from(zh)));
-    d.insert("__文档__".to_string(), Value::Str(Rc::from(doc)));
+    d.insert(zh.to_string(), 值::Type(t.clone()));
+    d.insert("__名字__".to_string(), 值::Str(Rc::from(zh)));
+    d.insert("__名称__".to_string(), 值::Str(Rc::from(zh)));
+    d.insert("__限定名__".to_string(), 值::Str(Rc::from(zh)));
+    d.insert("__文档__".to_string(), 值::Str(Rc::from(doc)));
 }
 
 impl ExceptionRegistry {
@@ -351,19 +351,19 @@ impl ExceptionRegistry {
     ///
     /// 异常类型不存在时返回 `NameError`，因为「用到一个不存在的名字」
     /// 在 CPython 里正是 `NameError`。
-    pub fn make_instance(&self, exc_type: &str, message: &str) -> Result<Value, 运行时错误> {
+    pub fn make_instance(&self, exc_type: &str, message: &str) -> Result<值, 运行时错误> {
         let t = self.get(exc_type).ok_or_else(|| {
             运行时错误::new("NameError", format!("未知的异常类型：{}", exc_type))
         })?;
 
-        let mut dict: HashMap<String, Value> = HashMap::new();
-        dict.insert("__消息__".to_string(), Value::Str(Rc::from(message)));
+        let mut dict: HashMap<String, 值> = HashMap::new();
+        dict.insert("__消息__".to_string(), 值::Str(Rc::from(message)));
         dict.insert(
             "实参".to_string(),
-            Value::Tuple(Rc::new(vec![Value::Str(Rc::from(message))])),
+            值::Tuple(Rc::new(vec![值::Str(Rc::from(message))])),
         );
 
-        Ok(Value::new_instance(实例 {
+        Ok(值::new_instance(实例 {
             class: t.clone(),
             dict: RefCell::new(dict),
             payload: RefCell::new(None),
@@ -425,7 +425,7 @@ mod tests {
             // 运行时 API 只保留中文名：类型字典里只有中文名指向自身。
             let d = by_en.dict.borrow();
             match d.get(zh) {
-                Some(Value::Type(x)) => assert!(Rc::ptr_eq(x, by_en)),
+                Some(值::Type(x)) => assert!(Rc::ptr_eq(x, by_en)),
                 _ => panic!("{} 的字典里没有自身", zh),
             }
             assert!(d.get(en).is_none(), "{} 的字典里不应再有英文名", en);
@@ -499,19 +499,19 @@ mod tests {
         let reg = ExceptionRegistry::new();
         let v = reg.make_instance("ValueError", "值不合适").unwrap();
         let (class_name, message, args) = match &v {
-            Value::实例(i) => {
+            值::实例(i) => {
                 let inst = i.borrow();
                 let class_name = inst.class.name.borrow().clone();
                 let message = match inst.dict.borrow().get("__消息__") {
-                    Some(Value::Str(s)) => Some(s.to_string()),
+                    Some(值::Str(s)) => Some(s.to_string()),
                     _ => None,
                 };
                 let args = match inst.dict.borrow().get("实参") {
-                    Some(Value::Tuple(items)) => {
+                    Some(值::Tuple(items)) => {
                         let mut v = Vec::new();
                         for item in items.iter() {
                             match item {
-                                Value::Str(s) => v.push(s.to_string()),
+                                值::Str(s) => v.push(s.to_string()),
                                 _ => v.push(String::new()),
                             }
                         }

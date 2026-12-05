@@ -390,7 +390,7 @@ pub enum Pattern {
     /// 捕获全部（`_`）。
     Wildcard,
     /// 字面量匹配。
-    Value(Expr),
+    值(Expr),
     /// 捕获单个名字。
     Capture(String),
     /// 序列模式。

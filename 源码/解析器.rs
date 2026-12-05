@@ -2206,14 +2206,14 @@ impl Parser {
             // 值模式 `名字.属性`
             if matches!(&self.peek_at(1).kind, TokKind::操作(o) if o == ".") {
                 let expr = self.parse_dotted_name()?;
-                return Ok(语法树::Pattern::Value(expr));
+                return Ok(语法树::Pattern::值(expr));
             }
             self.bump();
             return Ok(语法树::Pattern::Capture(name));
         }
         // 其余都是字面量模式。注意只解析到「按位或」之下：顶层的 `|` 属于或模式。
         let expr = self.parse_bitxor()?;
-        Ok(语法树::Pattern::Value(expr))
+        Ok(语法树::Pattern::值(expr))
     }
 
     /// 解析点号连接的名称（值模式与类模式都用它）。

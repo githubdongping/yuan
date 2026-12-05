@@ -16,7 +16,7 @@ use std::collections::HashMap;
 use std::rc::Rc;
 
 use crate::错误::运行时错误;
-use crate::值::Value;
+use crate::值模块::值;
 
 /// 类型种类 —— 对应 CPython 的 `Py类型对象` 中的固定槽位组合。
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -73,7 +73,7 @@ macro_rules! define_slots {
         /// 每个槽记录该类型当前生效的特殊方法（Python 层函数或内建原生实现）。
         #[derive(Default, Clone, Debug)]
         pub struct Slots {
-            $(pub $field: Option<Value>,)*
+            $(pub $field: Option<值>,)*
         }
 
         impl Slots {
@@ -206,7 +206,7 @@ pub struct 类型对象 {
     /// 方法解析顺序（C3 线性化），第一个是自身。
     pub mro: RefCell<Vec<Rc<类型对象>>>,
     /// 类型自己的命名空间。
-    pub dict: RefCell<HashMap<String, Value>>,
+    pub dict: RefCell<HashMap<String, 值>>,
     /// 特殊方法槽表。
     pub slots: RefCell<Slots>,
     /// 类型种类。
@@ -221,7 +221,7 @@ pub struct 类型对象 {
 
 impl 类型对象 {
     /// 在 MRO 中按名字查找（对应 `_PyType_Lookup`）。
-    pub fn lookup_in_mro(&self, name: &str) -> Option<Value> {
+    pub fn lookup_in_mro(&self, name: &str) -> Option<值> {
         for t in self.mro.borrow().iter() {
             if let Some(v) = t.dict.borrow().get(name) {
                 return Some(v.clone());
@@ -234,7 +234,7 @@ impl 类型对象 {
     ///
     /// 这是全语言唯一把中文放进「名字查找」的地方，因此不会与
     /// 用户自定义的属性名冲突。
-    pub fn lookup_special(&self, cn: &str, _en: &str) -> Option<Value> {
+    pub fn lookup_special(&self, cn: &str, _en: &str) -> Option<值> {
         self.lookup_in_mro(cn)
     }
 
@@ -286,7 +286,7 @@ pub fn c3_merge(seqs: Vec<Vec<Rc<类型对象>>>) -> Option<Vec<Rc<类型对象>
 pub fn type_new(
     name: &str,
     bases: &[Rc<类型对象>],
-    dict: HashMap<String, Value>,
+    dict: HashMap<String, 值>,
     kind: TypeKind,
     is_user_defined: bool,
 ) -> Result<Rc<类型对象>, 运行时错误> {
@@ -325,8 +325,8 @@ pub fn type_new(
 /// 判断一个值是否为「数据描述符」（有 `__设置__` 或 `__删除__`）。
 ///
 /// 对应 CPython 的 `_PyObject_HasLen` 判定与 `tp_descr_set` 存在性检查。
-pub fn is_data_descriptor(v: &Value) -> bool {
-    if let Value::实例(inst) = v {
+pub fn is_data_descriptor(v: &值) -> bool {
+    if let 值::实例(inst) = v {
         let t = &inst.borrow().class;
         return t.lookup_special("__设置描述器__", "__set__").is_some()
             || t.lookup_special("__删除描述器__", "__delete__").is_some();
@@ -335,8 +335,8 @@ pub fn is_data_descriptor(v: &Value) -> bool {
 }
 
 /// 判断一个值是否为「描述符」（会在实例访问时被绑定）。
-pub fn is_descriptor(v: &Value) -> bool {
-    matches!(v, Value::Function(_) | Value::Builtin(_)) || is_data_descriptor(v)
+pub fn is_descriptor(v: &值) -> bool {
+    matches!(v, 值::Function(_) | 值::Builtin(_)) || is_data_descriptor(v)
 }
 
 impl std::fmt::Debug for 类型对象 {

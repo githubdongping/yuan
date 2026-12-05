@@ -3,7 +3,7 @@
 // 由 `源码/stdlib.rs` 末尾 include! 进来，直接用那里的辅助函数。
 // ———————————————————————————————————————————————————————————
 
-fn 反汇编源码文本(src: &str) -> Result<Value, 运行时错误> {
+fn 反汇编源码文本(src: &str) -> Result<值, 运行时错误> {
     let module = crate::解析器::parse_source(src, "<反汇编>")
         .map_err(|e| 运行时错误::new("SyntaxError", e.to_string()))?;
     let table = crate::符号表::build(&module);
@@ -14,11 +14,11 @@ fn 反汇编源码文本(src: &str) -> Result<Value, 运行时错误> {
 }
 
 /// `反汇编(源码文本或函数)`：返回字节码清单。
-fn 反汇编模块(vm: &mut 虚拟机, args: Vec<Value>) -> Result<Value, 运行时错误> {
+fn 反汇编模块(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     let arg = 取实参(&args, 0)?;
     match &arg {
-        Value::Str(src) => 反汇编源码文本(src),
-        Value::Function(f) => {
+        值::Str(src) => 反汇编源码文本(src),
+        值::Function(f) => {
             let code = f.code.clone();
             Ok(文本值(code.dis()))
         }
@@ -29,7 +29,7 @@ fn 反汇编模块(vm: &mut 虚拟机, args: Vec<Value>) -> Result<Value, 运行
     }
 }
 
-fn 建反汇编() -> Value {
+fn 建反汇编() -> 值 {
     let mut b = ModBuilder::new();
     b.func("反汇编", "disassemble", 反汇编模块);
     b.func("文本", "text", 反汇编模块);

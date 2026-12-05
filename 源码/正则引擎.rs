@@ -758,21 +758,21 @@ fn rx_text(t: &[char], h: &RxHit) -> String {
     t[h.start..h.end].iter().collect()
 }
 
-fn rx_str(v: &Value, en: &str) -> Result<String, 运行时错误> {
+fn rx_str(v: &值, en: &str) -> Result<String, 运行时错误> {
     match v {
-        Value::Str(s) => Ok(s.to_string()),
+        值::Str(s) => Ok(s.to_string()),
         _ => Err(运行时错误::new("TypeError", format!("{} 需要文本", en))),
     }
 }
 
-fn 新正则_计数参数(args: &[Value]) -> Option<usize> {
+fn 新正则_计数参数(args: &[值]) -> Option<usize> {
     match args.get(3) {
-        Some(Value::Int(n)) => Some((*n).max(0) as usize),
+        Some(值::Int(n)) => Some((*n).max(0) as usize),
         _ => None,
     }
 }
 
-fn build_re() -> Value {
+fn build_re() -> 值 {
     let mut b = ModBuilder::new();
     b.func("搜索", "search", 新正则_搜索)
         .func("全部匹配", "findall", 新正则_全部匹配)
@@ -790,23 +790,23 @@ fn build_re() -> Value {
     b.finish("正则")
 }
 
-fn 新正则_搜索(_vm: &mut 虚拟机, args: Vec<Value>) -> Result<Value, 运行时错误> {
+fn 新正则_搜索(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     let pat = rx_str(&取实参(&args, 0)?, "搜索")?;
     let 文本错误 = rx_str(&取实参(&args, 1)?, "搜索")?;
     let c = 新正则_编译(&pat)?;
     let t: Vec<char> = 文本错误.chars().collect();
     match 新正则_查找(&c, &t, 0) {
         Some(h) => Ok(文本值(rx_text(&t, &h))),
-        None => Ok(Value::None),
+        None => Ok(值::None),
     }
 }
 
-fn 新正则_全部匹配(_vm: &mut 虚拟机, args: Vec<Value>) -> Result<Value, 运行时错误> {
+fn 新正则_全部匹配(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     let pat = rx_str(&取实参(&args, 0)?, "全部匹配")?;
     let 文本错误 = rx_str(&取实参(&args, 1)?, "全部匹配")?;
     let c = 新正则_编译(&pat)?;
     let t: Vec<char> = 文本错误.chars().collect();
-    let out: Vec<Value> = 新正则_查找全部位置(&c, &t)
+    let out: Vec<值> = 新正则_查找全部位置(&c, &t)
         .iter()
         .map(|h| {
             if c.groups == 0 {
@@ -814,25 +814,25 @@ fn 新正则_全部匹配(_vm: &mut 虚拟机, args: Vec<Value>) -> Result<Value
             } else if c.groups == 1 {
                 文本值(捕获组文本(&t, h.caps.get(1).and_then(|x| *x)))
             } else {
-                let items: Vec<Value> = (1..=c.groups)
+                let items: Vec<值> = (1..=c.groups)
                     .map(|i| 文本值(捕获组文本(&t, h.caps.get(i).and_then(|x| *x))))
                     .collect();
-                Value::Tuple(std::rc::Rc::new(items))
+                值::Tuple(std::rc::Rc::new(items))
             }
         })
         .collect();
-    Ok(Value::new_list(out))
+    Ok(值::new_list(out))
 }
 
 fn rx_replacement(
     vm: &mut 虚拟机,
     c: &RxCompiled,
-    repl: &Value,
+    repl: &值,
     t: &[char],
     h: &RxHit,
 ) -> Result<String, 运行时错误> {
     match repl {
-        Value::Str(s) => {
+        值::Str(s) => {
             let mut out = String::new();
             let mut chars = s.chars().peekable();
             while let Some(ch) = chars.next() {
@@ -902,7 +902,7 @@ fn rx_replacement(
 
 fn rx_sub_impl(
     vm: &mut 虚拟机,
-    args: Vec<Value>,
+    args: Vec<值>,
     with_count: bool,
 ) -> Result<(String, usize), 运行时错误> {
     let pat = rx_str(&取实参(&args, 0)?, "替换")?;
@@ -927,22 +927,22 @@ fn rx_sub_impl(
     Ok((out, n))
 }
 
-fn rx_sub(vm: &mut 虚拟机, args: Vec<Value>) -> Result<Value, 运行时错误> {
+fn rx_sub(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     let (s, _) = rx_sub_impl(vm, args, false)?;
     Ok(文本值(s))
 }
 
-fn rx_subn(vm: &mut 虚拟机, args: Vec<Value>) -> Result<Value, 运行时错误> {
+fn rx_subn(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     let (s, n) = rx_sub_impl(vm, args, true)?;
-    Ok(Value::Tuple(std::rc::Rc::new(vec![文本值(s), Value::Int(n as i64)])))
+    Ok(值::Tuple(std::rc::Rc::new(vec![文本值(s), 值::Int(n as i64)])))
 }
 
-fn rx_split(_vm: &mut 虚拟机, args: Vec<Value>) -> Result<Value, 运行时错误> {
+fn rx_split(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     let pat = rx_str(&取实参(&args, 0)?, "分割")?;
     let 文本错误 = rx_str(&取实参(&args, 1)?, "分割")?;
     let c = 新正则_编译(&pat)?;
     let t: Vec<char> = 文本错误.chars().collect();
-    let mut out: Vec<Value> = Vec::new();
+    let mut out: Vec<值> = Vec::new();
     let mut last = 0usize;
     for h in 新正则_查找全部位置(&c, &t) {
         out.push(文本值(t[last..h.start].iter().collect::<String>()));
@@ -953,18 +953,18 @@ fn rx_split(_vm: &mut 虚拟机, args: Vec<Value>) -> Result<Value, 运行时错
         last = h.end;
     }
     out.push(文本值(t[last..].iter().collect::<String>()));
-    Ok(Value::new_list(out))
+    Ok(值::new_list(out))
 }
 
-fn rx_is_match(_vm: &mut 虚拟机, args: Vec<Value>) -> Result<Value, 运行时错误> {
+fn rx_is_match(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     let pat = rx_str(&取实参(&args, 0)?, "是否匹配")?;
     let 文本错误 = rx_str(&取实参(&args, 1)?, "是否匹配")?;
     let c = 新正则_编译(&pat)?;
     let t: Vec<char> = 文本错误.chars().collect();
-    Ok(Value::Bool(新正则_查找(&c, &t, 0).is_some()))
+    Ok(值::Bool(新正则_查找(&c, &t, 0).is_some()))
 }
 
-fn 新正则_全匹配(_vm: &mut 虚拟机, args: Vec<Value>) -> Result<Value, 运行时错误> {
+fn 新正则_全匹配(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     let pat = rx_str(&取实参(&args, 0)?, "全匹配")?;
     let 文本错误 = rx_str(&取实参(&args, 1)?, "全匹配")?;
     let c = 新正则_编译(&pat)?;
@@ -973,57 +973,57 @@ fn 新正则_全匹配(_vm: &mut 虚拟机, args: Vec<Value>) -> Result<Value, �
     let ok = 新正则_结束位置(&c.node, &t, 0, &caps)
         .iter()
         .any(|(e, _)| *e == t.len());
-    Ok(Value::Bool(ok))
+    Ok(值::Bool(ok))
 }
 
-fn 新正则_查找全部(_vm: &mut 虚拟机, args: Vec<Value>) -> Result<Value, 运行时错误> {
+fn 新正则_查找全部(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     let pat = rx_str(&取实参(&args, 0)?, "查找全部")?;
     let 文本错误 = rx_str(&取实参(&args, 1)?, "查找全部")?;
     let c = 新正则_编译(&pat)?;
     let t: Vec<char> = 文本错误.chars().collect();
-    let out: Vec<Value> = 新正则_查找全部位置(&c, &t)
+    let out: Vec<值> = 新正则_查找全部位置(&c, &t)
         .iter()
         .map(|h| 文本值(rx_text(&t, h)))
         .collect();
-    Ok(Value::new_list(out))
+    Ok(值::new_list(out))
 }
 
-fn 新正则_搜索组(_vm: &mut 虚拟机, args: Vec<Value>) -> Result<Value, 运行时错误> {
+fn 新正则_搜索组(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     let pat = rx_str(&取实参(&args, 0)?, "搜索组")?;
     let 文本错误 = rx_str(&取实参(&args, 1)?, "搜索组")?;
     let c = 新正则_编译(&pat)?;
     let t: Vec<char> = 文本错误.chars().collect();
     let h = 新正则_查找(&c, &t, 0)
         .ok_or_else(|| 运行时错误::new("RegexError", "没有匹配"))?;
-    let mut out: Vec<Value> = vec![文本值(rx_text(&t, &h))];
+    let mut out: Vec<值> = vec![文本值(rx_text(&t, &h))];
     for gi in 1..=c.groups {
         out.push(文本值(捕获组文本(&t, h.caps.get(gi).copied().flatten())));
     }
-    Ok(Value::new_list(out))
+    Ok(值::new_list(out))
 }
 
-fn 新正则_全部匹配组(_vm: &mut 虚拟机, args: Vec<Value>) -> Result<Value, 运行时错误> {
+fn 新正则_全部匹配组(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     let pat = rx_str(&取实参(&args, 0)?, "全部匹配组")?;
     let 文本错误 = rx_str(&取实参(&args, 1)?, "全部匹配组")?;
     let c = 新正则_编译(&pat)?;
     let t: Vec<char> = 文本错误.chars().collect();
-    let mut out: Vec<Value> = Vec::new();
+    let mut out: Vec<值> = Vec::new();
     for h in 新正则_查找全部位置(&c, &t) {
-        let mut groups: Vec<Value> = Vec::new();
+        let mut groups: Vec<值> = Vec::new();
         for gi in 1..=c.groups {
             groups.push(文本值(捕获组文本(&t, h.caps.get(gi).copied().flatten())));
         }
-        out.push(Value::new_list(groups));
+        out.push(值::new_list(groups));
     }
-    Ok(Value::new_list(out))
+    Ok(值::new_list(out))
 }
 
-fn 新正则_分组字典(_vm: &mut 虚拟机, args: Vec<Value>) -> Result<Value, 运行时错误> {
+fn 新正则_分组字典(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     let pat = rx_str(&取实参(&args, 0)?, "分组字典")?;
     let 文本错误 = rx_str(&取实参(&args, 1)?, "分组字典")?;
     let c = 新正则_编译(&pat)?;
     let t: Vec<char> = 文本错误.chars().collect();
-    let mut d = crate::值::字典::new();
+    let mut d = crate::值模块::字典::new();
     if let Some(h) = 新正则_查找(&c, &t, 0) {
         for (name, idx) in &c.names {
             d.insert(
@@ -1032,30 +1032,30 @@ fn 新正则_分组字典(_vm: &mut 虚拟机, args: Vec<Value>) -> Result<Value
             );
         }
     }
-    Ok(Value::new_dict(d))
+    Ok(值::new_dict(d))
 }
 
-fn 新正则_搜索对象(_vm: &mut 虚拟机, args: Vec<Value>) -> Result<Value, 运行时错误> {
+fn 新正则_搜索对象(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     let pat = rx_str(&取实参(&args, 0)?, "搜索对象")?;
     let 文本错误 = rx_str(&取实参(&args, 1)?, "搜索对象")?;
     let c = 新正则_编译(&pat)?;
     let t: Vec<char> = 文本错误.chars().collect();
     let Some(h) = 新正则_查找(&c, &t, 0) else {
-        return Ok(Value::None);
+        return Ok(值::None);
     };
-    let mut d = crate::值::字典::new();
+    let mut d = crate::值模块::字典::new();
     d.insert(文本值("文本"), 文本值(rx_text(&t, &h)));
-    d.insert(文本值("起始"), Value::Int(h.start as i64));
-    d.insert(文本值("结束"), Value::Int(h.end as i64));
-    let mut groups: Vec<Value> = Vec::new();
+    d.insert(文本值("起始"), 值::Int(h.start as i64));
+    d.insert(文本值("结束"), 值::Int(h.end as i64));
+    let mut groups: Vec<值> = Vec::new();
     for gi in 1..=c.groups {
         groups.push(文本值(捕获组文本(&t, h.caps.get(gi).copied().flatten())));
     }
-    d.insert(文本值("分组"), Value::new_list(groups));
-    Ok(Value::new_dict(d))
+    d.insert(文本值("分组"), 值::new_list(groups));
+    Ok(值::new_dict(d))
 }
 
-fn 新正则_转义(_vm: &mut 虚拟机, args: Vec<Value>) -> Result<Value, 运行时错误> {
+fn 新正则_转义(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     let 文本错误 = rx_str(&取实参(&args, 0)?, "转义")?;
     let mut out = String::new();
     for ch in 文本错误.chars() {

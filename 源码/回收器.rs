@@ -19,7 +19,7 @@ use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::rc::{Rc, Weak};
 
-use crate::值::{实例, 字典, Value};
+use crate::值模块::{实例, 字典, 值};
 
 /// 默认阈值：容器分配数超过它以后，在下一个安全点做一次收集。
 pub const DEFAULT_THRESHOLD: usize = 50_000;
@@ -29,9 +29,9 @@ const PRUNE_INTERVAL: usize = 4096;
 
 #[derive(Default)]
 struct Registry {
-    lists: Vec<Weak<RefCell<Vec<Value>>>>,
+    lists: Vec<Weak<RefCell<Vec<值>>>>,
     dicts: Vec<Weak<RefCell<字典>>>,
-    sets: Vec<Weak<RefCell<crate::值::集合值>>>,
+    sets: Vec<Weak<RefCell<crate::值模块::集合值>>>,
     instances: Vec<Weak<RefCell<实例>>>,
     generators: Vec<Weak<RefCell<crate::虚拟机::Generator>>>,
     /// 自上次收集以来的容器分配数。
@@ -53,7 +53,7 @@ thread_local! {
 }
 
 /// 登记一个列表。
-pub fn register_list(rc: &Rc<RefCell<Vec<Value>>>) {
+pub fn register_list(rc: &Rc<RefCell<Vec<值>>>) {
     REG.with(|reg| {
         let mut r = reg.borrow_mut();
         r.lists.push(Rc::downgrade(rc));
@@ -77,7 +77,7 @@ pub fn register_dict(rc: &Rc<RefCell<字典>>) {
 }
 
 /// 登记一个集合。
-pub fn register_set(rc: &Rc<RefCell<crate::值::集合值>>) {
+pub fn register_set(rc: &Rc<RefCell<crate::值模块::集合值>>) {
     REG.with(|reg| {
         let mut r = reg.borrow_mut();
         r.sets.push(Rc::downgrade(rc));
@@ -161,39 +161,39 @@ pub fn tracked() -> usize {
 // —— 可达性 ——
 
 /// 所有可能形成环的堆对象的类别号。
-fn kind_of(v: &Value) -> Option<(u8, usize)> {
+fn kind_of(v: &值) -> Option<(u8, usize)> {
     Some(match v {
-        Value::List(r) => (0, Rc::as_ptr(r) as *const () as usize),
-        Value::Dict(r) => (1, Rc::as_ptr(r) as *const () as usize),
-        Value::Set(r) => (2, Rc::as_ptr(r) as *const () as usize),
-        Value::实例(r) => (3, Rc::as_ptr(r) as *const () as usize),
-        Value::Type(r) => (4, Rc::as_ptr(r) as *const () as usize),
-        Value::Function(r) => (5, Rc::as_ptr(r) as *const () as usize),
-        Value::Module(r) => (6, Rc::as_ptr(r) as *const () as usize),
-        Value::BoundMethod(r) => (7, Rc::as_ptr(r) as *const () as usize),
-        Value::Iterator(r) => (8, Rc::as_ptr(r) as *const () as usize),
-        Value::Generator(r) => (9, Rc::as_ptr(r) as *const () as usize),
-        Value::Tuple(r) => (10, Rc::as_ptr(r) as *const () as usize),
-        Value::Builtin(_) => return None,
+        值::List(r) => (0, Rc::as_ptr(r) as *const () as usize),
+        值::Dict(r) => (1, Rc::as_ptr(r) as *const () as usize),
+        值::Set(r) => (2, Rc::as_ptr(r) as *const () as usize),
+        值::实例(r) => (3, Rc::as_ptr(r) as *const () as usize),
+        值::Type(r) => (4, Rc::as_ptr(r) as *const () as usize),
+        值::Function(r) => (5, Rc::as_ptr(r) as *const () as usize),
+        值::Module(r) => (6, Rc::as_ptr(r) as *const () as usize),
+        值::BoundMethod(r) => (7, Rc::as_ptr(r) as *const () as usize),
+        值::Iterator(r) => (8, Rc::as_ptr(r) as *const () as usize),
+        值::Generator(r) => (9, Rc::as_ptr(r) as *const () as usize),
+        值::Tuple(r) => (10, Rc::as_ptr(r) as *const () as usize),
+        值::Builtin(_) => return None,
         _ => return None,
     })
 }
 
 /// 一个值**强引用**着哪些值（用于追踪可达性）。
-fn children_of(v: &Value, out: &mut Vec<Value>) {
+fn children_of(v: &值, out: &mut Vec<值>) {
     match v {
-        Value::List(r) => {
+        值::List(r) => {
             if let Ok(b) = r.try_borrow() {
                 out.extend(b.iter().cloned());
             }
         }
-        Value::Set(r) => {
+        值::Set(r) => {
             if let Ok(b) = r.try_borrow() {
                 out.extend(b.iter().cloned());
             }
         }
-        Value::Tuple(r) => out.extend(r.iter().cloned()),
-        Value::Dict(r) => {
+        值::Tuple(r) => out.extend(r.iter().cloned()),
+        值::Dict(r) => {
             if let Ok(b) = r.try_borrow() {
                 for (k, val) in b.items() {
                     out.push(k);
@@ -201,7 +201,7 @@ fn children_of(v: &Value, out: &mut Vec<Value>) {
                 }
             }
         }
-        Value::实例(r) => {
+        值::实例(r) => {
             if let Ok(i) = r.try_borrow() {
                 for val in i.dict.borrow().values() {
                     out.push(val.clone());
@@ -209,18 +209,18 @@ fn children_of(v: &Value, out: &mut Vec<Value>) {
                 if let Some(p) = i.payload.borrow().as_ref() {
                     out.push(p.clone());
                 }
-                out.push(Value::Type(i.class.clone()));
+                out.push(值::Type(i.class.clone()));
             }
         }
-        Value::Type(t) => {
+        值::Type(t) => {
             for val in t.dict.borrow().values() {
                 out.push(val.clone());
             }
             for b in t.bases.borrow().iter() {
-                out.push(Value::Type(b.clone()));
+                out.push(值::Type(b.clone()));
             }
         }
-        Value::Function(f) => {
+        值::Function(f) => {
             for c in f.closure.iter() {
                 out.push(c.borrow().clone());
             }
@@ -229,33 +229,33 @@ fn children_of(v: &Value, out: &mut Vec<Value>) {
                 out.push(v.clone());
             }
         }
-        Value::Module(m) => {
+        值::Module(m) => {
             if let Ok(md) = m.try_borrow() {
                 for val in md.dict.borrow().values() {
                     out.push(val.clone());
                 }
             }
         }
-        Value::BoundMethod(bm) => {
+        值::BoundMethod(bm) => {
             out.push(bm.func.clone());
             out.push(bm.self_obj.clone());
         }
-        Value::Iterator(it) => {
+        值::Iterator(it) => {
             if let Ok(i) = it.try_borrow() {
                 match &i.source {
-                    crate::值::IteratorSource::Seq { items, .. } => {
+                    crate::值模块::IteratorSource::Seq { items, .. } => {
                         out.extend(items.iter().cloned());
                     }
-                    crate::值::IteratorSource::Dict { items, .. } => {
+                    crate::值模块::IteratorSource::Dict { items, .. } => {
                         out.extend(items.iter().cloned());
                     }
-                    crate::值::IteratorSource::Custom { obj } => out.push(obj.clone()),
-                    crate::值::IteratorSource::Gen { value } => out.push(value.clone()),
+                    crate::值模块::IteratorSource::Custom { obj } => out.push(obj.clone()),
+                    crate::值模块::IteratorSource::Gen { value } => out.push(value.clone()),
                     _ => {}
                 }
             }
         }
-        Value::Generator(g) => {
+        值::Generator(g) => {
             if let Ok(b) = g.try_borrow() {
                 b.trace_children(out);
             }
@@ -265,15 +265,15 @@ fn children_of(v: &Value, out: &mut Vec<Value>) {
 }
 
 /// 从给定的根出发做一次收集，返回这次清掉的垃圾对象数。
-pub fn collect(roots: &[Value]) -> usize {
+pub fn collect(roots: &[值]) -> usize {
     // 1. 升级登记表，同时把这一轮的分配计数清零。
     let (lists, dicts, sets, insts, gens) = REG.with(|reg| {
         let mut r = reg.borrow_mut();
         r.allocs = 0;
-        let lists: Vec<Rc<RefCell<Vec<Value>>>> =
+        let lists: Vec<Rc<RefCell<Vec<值>>>> =
             r.lists.iter().filter_map(|w| w.upgrade()).collect();
         let dicts: Vec<Rc<RefCell<字典>>> = r.dicts.iter().filter_map(|w| w.upgrade()).collect();
-        let sets: Vec<Rc<RefCell<crate::值::集合值>>> =
+        let sets: Vec<Rc<RefCell<crate::值模块::集合值>>> =
             r.sets.iter().filter_map(|w| w.upgrade()).collect();
         let insts: Vec<Rc<RefCell<实例>>> =
             r.instances.iter().filter_map(|w| w.upgrade()).collect();
@@ -341,8 +341,8 @@ pub fn collect(roots: &[Value]) -> usize {
     // 3. 标记：从根出发，遇到登记过的容器就记一笔。
     let mut marked = vec![false; n];
     let mut seen: HashSet<(u8, usize)> = HashSet::new();
-    let mut stack: Vec<Value> = roots.to_vec();
-    let mut buf: Vec<Value> = Vec::new();
+    let mut stack: Vec<值> = roots.to_vec();
+    let mut buf: Vec<值> = Vec::new();
     while let Some(v) = stack.pop() {
         // 先把自己标上：根本身可能就是登记过的容器（比如一个全局列表），
         // 只标「子节点」会把它误当成垃圾清掉。
@@ -415,9 +415,9 @@ pub fn collect(roots: &[Value]) -> usize {
 #[cfg(test)]
 mod 测试 {
     use super::*;
-    use crate::值::Value;
+    use crate::值模块::值;
 
-    fn 空实例() -> Value {
+    fn 空实例() -> 值 {
         let t = crate::类型对象::type_new(
             "测试类型",
             &[],
@@ -426,7 +426,7 @@ mod 测试 {
             true,
         )
         .unwrap();
-        Value::new_instance(实例 {
+        值::new_instance(实例 {
             class: t,
             dict: RefCell::new(std::collections::HashMap::new()),
             payload: RefCell::new(None),
@@ -435,8 +435,8 @@ mod 测试 {
 
     #[test]
     fn 自己引用自己的列表会被回收() {
-        let l = Value::new_list(Vec::new());
-        if let Value::List(rc) = &l {
+        let l = 值::new_list(Vec::new());
+        if let 值::List(rc) = &l {
             rc.borrow_mut().push(l.clone());
         }
         drop(l);
@@ -446,13 +446,13 @@ mod 测试 {
 
     #[test]
     fn 可达的环不会被回收() {
-        let l = Value::new_list(Vec::new());
-        if let Value::List(rc) = &l {
+        let l = 值::new_list(Vec::new());
+        if let 值::List(rc) = &l {
             rc.borrow_mut().push(l.clone());
         }
         let n = collect(&[l.clone()]);
         assert_eq!(n, 0, "可达的环不该被回收");
-        if let Value::List(rc) = &l {
+        if let 值::List(rc) = &l {
             assert_eq!(rc.borrow().len(), 1, "内容不该被清空");
         }
     }
@@ -462,7 +462,7 @@ mod 测试 {
         let a = 空实例();
         let b = 空实例();
         let (ia, ib) = match (&a, &b) {
-            (Value::实例(x), Value::实例(y)) => (x.clone(), y.clone()),
+            (值::实例(x), 值::实例(y)) => (x.clone(), y.clone()),
             _ => unreachable!(),
         };
         ia.borrow().dict.borrow_mut().insert("下一个".to_string(), b.clone());
@@ -475,9 +475,9 @@ mod 测试 {
 
     #[test]
     fn 字典里的环会被回收() {
-        let d = Value::new_dict(字典::new());
-        if let Value::Dict(rc) = &d {
-            rc.borrow_mut().insert(Value::Str(std::rc::Rc::from("我")), d.clone());
+        let d = 值::new_dict(字典::new());
+        if let 值::Dict(rc) = &d {
+            rc.borrow_mut().insert(值::Str(std::rc::Rc::from("我")), d.clone());
         }
         drop(d);
         let n = collect(&[]);

@@ -1,20 +1,20 @@
 // 标记：html 转义（html.escape/unescape）+ XML 元素树最小子集（xml.etree.ElementTree）。
 // 文本模板：string.Template 的 `$名` / `${名}` / `$$` 子集。
 // 注意：本文件由 stdlib.rs 用 include! 展开，父模块已导入
-// 运行时错误 / Value / 字典 / 虚拟机 / ModBuilder / string，不要重复 use。
+// 运行时错误 / 值 / 字典 / 虚拟机 / ModBuilder / string，不要重复 use。
 
 // ---------------------------------------------------------------- 取值工具
 
-fn 取文本(v: &Value) -> String {
+fn 取文本(v: &值) -> String {
     match v {
-        Value::Str(s) => s.to_string(),
+        值::Str(s) => s.to_string(),
         _ => String::new(),
     }
 }
 
-fn 取字段(v: &Value, name: &str) -> Option<Value> {
-    if let Value::Dict(d) = v {
-        let k = Value::Str(name.into());
+fn 取字段(v: &值, name: &str) -> Option<值> {
+    if let 值::Dict(d) = v {
+        let k = 值::Str(name.into());
         let out = d.borrow().get(&k).cloned();
         out
     } else {
@@ -22,17 +22,17 @@ fn 取字段(v: &Value, name: &str) -> Option<Value> {
     }
 }
 
-fn 建字典(项: &[(&str, Value)]) -> Value {
+fn 建字典(项: &[(&str, 值)]) -> 值 {
     let mut d = 字典::new();
     for (k, v) in 项 {
-        d.insert(Value::Str((*k).into()), v.clone());
+        d.insert(值::Str((*k).into()), v.clone());
     }
-    Value::Dict(std::rc::Rc::new(std::cell::RefCell::new(d)))
+    值::Dict(std::rc::Rc::new(std::cell::RefCell::new(d)))
 }
 
 // ---------------------------------------------------------------- html 转义
 
-fn 标记转义(_vm: &mut 虚拟机, args: Vec<Value>) -> Result<Value, 运行时错误> {
+fn 标记转义(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     let 文本错误 = string(&args, 0)?;
     let mut out = String::new();
     for c in 文本错误.chars() {
@@ -45,10 +45,10 @@ fn 标记转义(_vm: &mut 虚拟机, args: Vec<Value>) -> Result<Value, 运行�
             _ => out.push(c),
         }
     }
-    Ok(Value::Str(out.into()))
+    Ok(值::Str(out.into()))
 }
 
-fn 标记反转义(_vm: &mut 虚拟机, args: Vec<Value>) -> Result<Value, 运行时错误> {
+fn 标记反转义(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     let 文本错误 = string(&args, 0)?;
     let mut out = String::new();
     let chars: Vec<char> = 文本错误.chars().collect();
@@ -87,7 +87,7 @@ fn 标记反转义(_vm: &mut 虚拟机, args: Vec<Value>) -> Result<Value, 运�
         out.push(chars[i]);
         i += 1;
     }
-    Ok(Value::Str(out.into()))
+    Ok(值::Str(out.into()))
 }
 
 // ---------------------------------------------------------------- XML 解析
@@ -211,26 +211,26 @@ fn 解析元素(ch: &[char], pos: &mut usize) -> Result<元素, String> {
     Ok(元素 { 标签, 属性, 文本: 文本.trim().to_string(), 子 })
 }
 
-fn 元素到值(e: &元素) -> Value {
+fn 元素到值(e: &元素) -> 值 {
     let 属性 = {
         let mut d = 字典::new();
         for (k, v) in &e.属性 {
-            d.insert(Value::Str(k.as_str().into()), Value::Str(v.as_str().into()));
+            d.insert(值::Str(k.as_str().into()), 值::Str(v.as_str().into()));
         }
-        Value::Dict(std::rc::Rc::new(std::cell::RefCell::new(d)))
+        值::Dict(std::rc::Rc::new(std::cell::RefCell::new(d)))
     };
-    let 子 = Value::List(std::rc::Rc::new(std::cell::RefCell::new(
+    let 子 = 值::List(std::rc::Rc::new(std::cell::RefCell::new(
         e.子.iter().map(元素到值).collect(),
     )));
     建字典(&[
-        ("标签", Value::Str(e.标签.as_str().into())),
+        ("标签", 值::Str(e.标签.as_str().into())),
         ("属性", 属性),
-        ("文本", Value::Str(e.文本.as_str().into())),
+        ("文本", 值::Str(e.文本.as_str().into())),
         ("子元素", 子),
     ])
 }
 
-fn 标记解析(_vm: &mut 虚拟机, args: Vec<Value>) -> Result<Value, 运行时错误> {
+fn 标记解析(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     let 文本错误 = string(&args, 0)?;
     let ch: Vec<char> = 文本错误.chars().collect();
     let mut pos = 0;
@@ -244,12 +244,12 @@ fn 标记解析(_vm: &mut 虚拟机, args: Vec<Value>) -> Result<Value, 运行�
     Ok(元素到值(&root))
 }
 
-fn 查找(v: &Value, name: &str) -> Option<Value> {
+fn 查找(v: &值, name: &str) -> Option<值> {
     let 标签 = 取字段(v, "标签").map(|x| 取文本(&x)).unwrap_or_default();
     if 标签 == name {
         return Some(v.clone());
     }
-    if let Some(Value::List(kids)) = 取字段(v, "子元素") {
+    if let Some(值::List(kids)) = 取字段(v, "子元素") {
         let 列表值 = kids.borrow().clone();
         for k in &列表值 {
             if let Some(x) = 查找(k, name) {
@@ -260,12 +260,12 @@ fn 查找(v: &Value, name: &str) -> Option<Value> {
     None
 }
 
-fn 收集(v: &Value, name: &str, out: &mut Vec<Value>) {
+fn 收集(v: &值, name: &str, out: &mut Vec<值>) {
     let 标签 = 取字段(v, "标签").map(|x| 取文本(&x)).unwrap_or_default();
     if 标签 == name {
         out.push(v.clone());
     }
-    if let Some(Value::List(kids)) = 取字段(v, "子元素") {
+    if let Some(值::List(kids)) = 取字段(v, "子元素") {
         let 列表值 = kids.borrow().clone();
         for k in &列表值 {
             收集(k, name, out);
@@ -273,26 +273,26 @@ fn 收集(v: &Value, name: &str, out: &mut Vec<Value>) {
     }
 }
 
-fn 标记查找(_vm: &mut 虚拟机, args: Vec<Value>) -> Result<Value, 运行时错误> {
+fn 标记查找(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     let tree = args.get(0).cloned().ok_or_else(|| 运行时错误::new("TypeError", "查找 需要两个参数（元素, 标签）"))?;
     let name = string(&args, 1)?;
-    Ok(查找(&tree, &name).unwrap_or(Value::None))
+    Ok(查找(&tree, &name).unwrap_or(值::None))
 }
 
-fn 标记查找全部(_vm: &mut 虚拟机, args: Vec<Value>) -> Result<Value, 运行时错误> {
+fn 标记查找全部(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     let tree = args.get(0).cloned().ok_or_else(|| 运行时错误::new("TypeError", "查找全部 需要两个参数（元素, 标签）"))?;
     let name = string(&args, 1)?;
     let mut out = Vec::new();
     收集(&tree, &name, &mut out);
-    Ok(Value::List(std::rc::Rc::new(std::cell::RefCell::new(out))))
+    Ok(值::List(std::rc::Rc::new(std::cell::RefCell::new(out))))
 }
 
-fn 标记取(_vm: &mut 虚拟机, args: Vec<Value>) -> Result<Value, 运行时错误> {
+fn 标记取(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     let elem = args.get(0).cloned().ok_or_else(|| 运行时错误::new("TypeError", "取属性 需要两个参数（元素, 属性名）"))?;
     let name = string(&args, 1)?;
     if let Some(attrs) = 取字段(&elem, "属性") {
-        if let Value::Dict(d) = &attrs {
-            let k = Value::Str(name.as_str().into());
+        if let 值::Dict(d) = &attrs {
+            let k = 值::Str(name.as_str().into());
             if let Some(v) = d.borrow().get(&k).cloned() {
                 return Ok(v);
             }
@@ -304,7 +304,7 @@ fn 标记取(_vm: &mut 虚拟机, args: Vec<Value>) -> Result<Value, 运行时�
     Err(运行时错误::new("KeyError", &format!("元素没有属性 “{}”", name)))
 }
 
-fn 标记找文本(_vm: &mut 虚拟机, args: Vec<Value>) -> Result<Value, 运行时错误> {
+fn 标记找文本(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     let tree = args
         .get(0)
         .cloned()
@@ -312,7 +312,7 @@ fn 标记找文本(_vm: &mut 虚拟机, args: Vec<Value>) -> Result<Value, 运�
     let name = string(&args, 1)?;
     let default = match args.get(2) {
         Some(v) => v.clone(),
-        None => Value::Str("".into()),
+        None => 值::Str("".into()),
     };
     match 查找(&tree, &name) {
         Some(e) => match 取字段(&e, "文本") {
@@ -323,15 +323,15 @@ fn 标记找文本(_vm: &mut 虚拟机, args: Vec<Value>) -> Result<Value, 运�
     }
 }
 
-fn 收集文本(v: &Value, out: &mut Vec<Value>) {
+fn 收集文本(v: &值, out: &mut Vec<值>) {
     if let Some(t) = 取字段(v, "文本") {
-        if let Value::Str(s) = &t {
+        if let 值::Str(s) = &t {
             if !s.is_empty() {
                 out.push(t.clone());
             }
         }
     }
-    if let Some(Value::List(kids)) = 取字段(v, "子元素") {
+    if let Some(值::List(kids)) = 取字段(v, "子元素") {
         let 列表值 = kids.borrow().clone();
         for k in &列表值 {
             收集文本(k, out);
@@ -339,14 +339,14 @@ fn 收集文本(v: &Value, out: &mut Vec<Value>) {
     }
 }
 
-fn 标记遍历文本(_vm: &mut 虚拟机, args: Vec<Value>) -> Result<Value, 运行时错误> {
+fn 标记遍历文本(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     let tree = args
         .get(0)
         .cloned()
         .ok_or_else(|| 运行时错误::new("TypeError", "遍历文本 需要一个元素"))?;
     let mut out = Vec::new();
     收集文本(&tree, &mut out);
-    Ok(Value::List(std::rc::Rc::new(std::cell::RefCell::new(out))))
+    Ok(值::List(std::rc::Rc::new(std::cell::RefCell::new(out))))
 }
 
 
@@ -377,11 +377,11 @@ fn 转义属性(s: &str) -> String {
     out
 }
 
-fn 序列化(e: &Value, out: &mut String) {
+fn 序列化(e: &值, out: &mut String) {
     let 标签 = 取字段(e, "标签").map(|x| 取文本(&x)).unwrap_or_default();
     out.push('<');
     out.push_str(&标签);
-    if let Some(Value::Dict(d)) = 取字段(e, "属性") {
+    if let Some(值::Dict(d)) = 取字段(e, "属性") {
         let d = d.borrow();
         for (k, v) in d.items() {
             out.push(' ');
@@ -393,7 +393,7 @@ fn 序列化(e: &Value, out: &mut String) {
     }
     let 文本 = 取字段(e, "文本").map(|x| 取文本(&x)).unwrap_or_default();
     let 子列表 = match 取字段(e, "子元素") {
-        Some(Value::List(l)) => l.borrow().clone(),
+        Some(值::List(l)) => l.borrow().clone(),
         _ => Vec::new(),
     };
     if 文本.is_empty() && 子列表.is_empty() {
@@ -410,17 +410,17 @@ fn 序列化(e: &Value, out: &mut String) {
     out.push('>');
 }
 
-fn 标记转文本(_vm: &mut 虚拟机, args: Vec<Value>) -> Result<Value, 运行时错误> {
+fn 标记转文本(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     let tree = args
         .get(0)
         .cloned()
         .ok_or_else(|| 运行时错误::new("TypeError", "转文本 需要一个元素"))?;
     let mut out = String::new();
     序列化(&tree, &mut out);
-    Ok(Value::Str(out.into()))
+    Ok(值::Str(out.into()))
 }
 
-fn 标记添加(_vm: &mut 虚拟机, args: Vec<Value>) -> Result<Value, 运行时错误> {
+fn 标记添加(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     let parent = args
         .get(0)
         .cloned()
@@ -429,13 +429,13 @@ fn 标记添加(_vm: &mut 虚拟机, args: Vec<Value>) -> Result<Value, 运行�
         .get(1)
         .cloned()
         .ok_or_else(|| 运行时错误::new("TypeError", "添加子元素 需要两个参数（父元素, 子元素）"))?;
-    if let Some(Value::List(l)) = 取字段(&parent, "子元素") {
+    if let Some(值::List(l)) = 取字段(&parent, "子元素") {
         l.borrow_mut().push(child);
     }
     Ok(parent)
 }
 
-pub fn 建标记() -> Value {
+pub fn 建标记() -> 值 {
     let mut b = ModBuilder::new();
     b.func("转义", "escape", 标记转义)
         .func("反转义", "unescape", 标记反转义)
@@ -452,22 +452,22 @@ pub fn 建标记() -> Value {
 
 // ---------------------------------------------------------------- 文本模板
 
-fn 模板文本(v: &Value) -> Option<String> {
-    if let Value::Dict(_) = v {
+fn 模板文本(v: &值) -> Option<String> {
+    if let 值::Dict(_) = v {
         取字段(v, "文本").map(|x| 取文本(&x))
     } else {
         None
     }
 }
 
-fn 标记模板(_vm: &mut 虚拟机, args: Vec<Value>) -> Result<Value, 运行时错误> {
+fn 标记模板(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     let 文本错误 = string(&args, 0)?;
-    Ok(建字典(&[("文本", Value::Str(文本错误.into()))]))
+    Ok(建字典(&[("文本", 值::Str(文本错误.into()))]))
 }
 
-fn 替换核心(_vm: &mut 虚拟机, args: Vec<Value>, safe: bool) -> Result<Value, 运行时错误> {
+fn 替换核心(_vm: &mut 虚拟机, args: Vec<值>, safe: bool) -> Result<值, 运行时错误> {
     let tmpl = args.get(0).cloned().ok_or_else(|| 运行时错误::new("TypeError", "替换 需要两个参数（模板, 映射）"))?;
-    let 文本错误 = 模板文本(&tmpl).or_else(|| match &tmpl { Value::Str(s) => Some(s.to_string()), _ => None })
+    let 文本错误 = 模板文本(&tmpl).or_else(|| match &tmpl { 值::Str(s) => Some(s.to_string()), _ => None })
         .ok_or_else(|| 运行时错误::new("TypeError", "替换 的第一个参数必须是模板或文本"))?;
     let mapping = args.get(1).cloned().ok_or_else(|| 运行时错误::new("TypeError", "替换 需要映射"))?;
     let chars: Vec<char> = 文本错误.chars().collect();
@@ -515,8 +515,8 @@ fn 替换核心(_vm: &mut 虚拟机, args: Vec<Value>, safe: bool) -> Result<Val
             i += 1;
             continue;
         }
-        let v = if let Value::Dict(d) = &mapping {
-            let k = Value::Str(name.as_str().into());
+        let v = if let 值::Dict(d) = &mapping {
+            let k = 值::Str(name.as_str().into());
             d.borrow().get(&k).cloned()
         } else {
             None
@@ -536,18 +536,18 @@ fn 替换核心(_vm: &mut 虚拟机, args: Vec<Value>, safe: bool) -> Result<Val
         }
         i = next;
     }
-    Ok(Value::Str(out.into()))
+    Ok(值::Str(out.into()))
 }
 
-fn 标记替换(vm: &mut 虚拟机, args: Vec<Value>) -> Result<Value, 运行时错误> {
+fn 标记替换(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     替换核心(vm, args, false)
 }
 
-fn 标记安全替换(vm: &mut 虚拟机, args: Vec<Value>) -> Result<Value, 运行时错误> {
+fn 标记安全替换(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     替换核心(vm, args, true)
 }
 
-pub fn 建文本模板() -> Value {
+pub fn 建文本模板() -> 值 {
     let mut b = ModBuilder::new();
     b.func("模板", "Template", 标记模板)
         .func("替换", "substitute", 标记替换)

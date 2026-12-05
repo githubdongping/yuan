@@ -6,7 +6,7 @@
 use std::fmt;
 use std::rc::Rc;
 
-use crate::值::Value;
+use crate::值模块::值;
 
 /// 一条回溯帧。
 #[derive(Clone, Debug)]
@@ -37,7 +37,7 @@ pub struct 运行时错误 {
     /// 原始异常实例（若异常是用 `抛出` 抛出的对象）。
     ///
     /// 这样 `捕获 值错误:` 才能按**类型对象**匹配，而不是只按名字。
-    pub payload: Option<Value>,
+    pub payload: Option<值>,
     /// 显式原因（`抛出 X 从 原因`）。
     pub cause: Option<Box<运行时错误>>,
     /// 隐式上下文（处理异常时又抛出新的异常）。
@@ -60,7 +60,7 @@ impl 运行时错误 {
     }
 
     /// 附带原始异常实例。
-    pub fn with_payload(mut self, payload: Value) -> Self {
+    pub fn with_payload(mut self, payload: 值) -> Self {
         self.payload = Some(payload);
         self
     }

@@ -18,34 +18,34 @@ fn 快照(vm: &虚拟机) -> Option<ProfileReport> {
     Some(ProfileReport { entries, total_ns: total })
 }
 
-fn 性能分析开始(vm: &mut 虚拟机, _args: Vec<Value>) -> Result<Value, 运行时错误> {
+fn 性能分析开始(vm: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行时错误> {
     vm.profile = Some(ProfileData {
         started: Some(std::time::Instant::now()),
         ..Default::default()
     });
-    Ok(Value::None)
+    Ok(值::None)
 }
 
-fn 性能分析停止(vm: &mut 虚拟机, _args: Vec<Value>) -> Result<Value, 运行时错误> {
+fn 性能分析停止(vm: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行时错误> {
     let report = 快照(vm);
     vm.profile = None;
     let Some(report) = report else {
-        return Ok(Value::new_list(Vec::new()));
+        return Ok(值::new_list(Vec::new()));
     };
     let mut out = Vec::new();
     for (name, calls, ns) in report.entries {
-        let mut d = crate::值::字典::new();
+        let mut d = crate::值模块::字典::new();
         d.insert(文本值("函数"), 文本值(name));
-        d.insert(文本值("调用次数"), Value::Int(calls as i64));
-        d.insert(文本值("累计毫秒"), Value::Float(ns as f64 / 1_000_000.0));
-        out.push(Value::new_dict(d));
+        d.insert(文本值("调用次数"), 值::Int(calls as i64));
+        d.insert(文本值("累计毫秒"), 值::Float(ns as f64 / 1_000_000.0));
+        out.push(值::new_dict(d));
     }
-    Ok(Value::new_list(out))
+    Ok(值::new_list(out))
 }
 
-fn 性能分析报告(vm: &mut 虚拟机, _args: Vec<Value>) -> Result<Value, 运行时错误> {
+fn 性能分析报告(vm: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行时错误> {
     let Some(report) = 快照(vm) else {
-        return Ok(Value::None);
+        return Ok(值::None);
     };
     let mut s = String::new();
     s.push_str(&format!(
@@ -59,24 +59,24 @@ fn 性能分析报告(vm: &mut 虚拟机, _args: Vec<Value>) -> Result<Value, �
     Ok(文本值(s))
 }
 
-fn 性能分析是否启用(vm: &mut 虚拟机, _args: Vec<Value>) -> Result<Value, 运行时错误> {
-    Ok(Value::Bool(vm.profile.is_some()))
+fn 性能分析是否启用(vm: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行时错误> {
+    Ok(值::Bool(vm.profile.is_some()))
 }
 
-fn 性能分析重置(vm: &mut 虚拟机, _args: Vec<Value>) -> Result<Value, 运行时错误> {
+fn 性能分析重置(vm: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行时错误> {
     if let Some(p) = vm.profile.as_mut() {
         p.calls.clear();
         p.cumulative_ns.clear();
         p.started = Some(std::time::Instant::now());
     }
-    Ok(Value::None)
+    Ok(值::None)
 }
 
 /// 报告里指定函数的调用次数（按键名后缀匹配，便于用例做确定性断言）。
-fn 性能分析调用次数(vm: &mut 虚拟机, args: Vec<Value>) -> Result<Value, 运行时错误> {
+fn 性能分析调用次数(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     let name = string(&args, 0)?;
     let Some(report) = 快照(vm) else {
-        return Ok(Value::Int(0));
+        return Ok(值::Int(0));
     };
     let suffix = format!(":{}", name);
     let n = report
@@ -85,10 +85,10 @@ fn 性能分析调用次数(vm: &mut 虚拟机, args: Vec<Value>) -> Result<Valu
         .find(|(k, _, _)| k.ends_with(&suffix))
         .map(|(_, c, _)| *c as i64)
         .unwrap_or(0);
-    Ok(Value::Int(n))
+    Ok(值::Int(n))
 }
 
-pub fn 建性能分析() -> Value {
+pub fn 建性能分析() -> 值 {
     let mut b = ModBuilder::new();
     b.func("开始", "enable", 性能分析开始)
         .func("停止", "disable", 性能分析停止)
