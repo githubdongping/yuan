@@ -383,6 +383,11 @@ try:
 except ExceptionGroup as 原:
     print("重抛成组", isinstance(原, BaseExceptionGroup), len(原.exceptions), 子消息(原))
     print("消息", 原.message)
+try:
+    raise ValueError('单个')
+except* ValueError as e:
+    print(len(e.exceptions), e.exceptions[0].args[0])
+    print(type(e).__name__ == 'ExceptionGroup')
 '''
 
 CASES['12_字节数组'] = '''
