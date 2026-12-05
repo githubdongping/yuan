@@ -10,7 +10,7 @@ use crate::值模块::值;
 
 /// 一条回溯帧。
 #[derive(Clone, Debug)]
-pub struct TraceEntry {
+pub struct 回溯项 {
     /// 源文件名。
     pub file: Rc<str>,
     /// 行号（1 起）。
@@ -19,7 +19,7 @@ pub struct TraceEntry {
     pub func: Rc<str>,
 }
 
-impl fmt::Display for TraceEntry {
+impl fmt::Display for 回溯项 {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "文件 \"{}\", 第 {} 行, 在 {}", self.file, self.line, self.func)
     }
@@ -33,7 +33,7 @@ pub struct 运行时错误 {
     /// 异常消息（不含类名）。
     pub message: String,
     /// 回溯帧链，最内层在前。
-    pub traceback: Vec<TraceEntry>,
+    pub traceback: Vec<回溯项>,
     /// 原始异常实例（若异常是用 `抛出` 抛出的对象）。
     ///
     /// 这样 `捕获 值错误:` 才能按**类型对象**匹配，而不是只按名字。
@@ -65,7 +65,7 @@ impl 运行时错误 {
         self
     }
 
-    pub fn with_traceback(mut self, tb: Vec<TraceEntry>) -> Self {
+    pub fn with_traceback(mut self, tb: Vec<回溯项>) -> Self {
         self.traceback = tb;
         self
     }
@@ -84,14 +84,14 @@ impl fmt::Display for 运行时错误 {
 
 /// 编译期错误（语法/符号表），带行列。
 #[derive(Clone, Debug)]
-pub struct CompileError {
+pub struct 编译错误 {
     pub message: String,
     pub file: Rc<str>,
     pub line: u32,
     pub col: u32,
 }
 
-impl fmt::Display for CompileError {
+impl fmt::Display for 编译错误 {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "文件 \"{}\", 第 {} 行, 第 {} 列", self.file, self.line, self.col)?;
         if !self.message.is_empty() {

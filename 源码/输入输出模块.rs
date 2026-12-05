@@ -217,7 +217,7 @@ fn 输入输出已关闭(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运
 }
 
 fn 建输入输出() -> 值 {
-    let mut b = ModBuilder::new();
+    let mut b = 模块构建器::new();
     b.func("字符串缓冲", "StringIO", 字符串缓冲构造);
     b.func("字节缓冲", "BytesIO", 字节缓冲构造);
     b.func("写", "write", 输入输出写);

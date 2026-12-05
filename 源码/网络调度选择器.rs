@@ -126,7 +126,7 @@ fn 网络获取(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错�
 }
 
 fn 建网络请求() -> 值 {
-    let mut b = ModBuilder::new();
+    let mut b = 模块构建器::new();
     b.func("解析网址", "urlparse", 网络解析网址)
         .func("打开", "urlopen", 网络打开)
         .func("获取", "get", 网络获取);
@@ -209,7 +209,7 @@ fn 调度空(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误
 }
 
 fn 建调度() -> 值 {
-    let mut b = ModBuilder::new();
+    let mut b = 模块构建器::new();
     b.func("调度器", "scheduler", 调度新建)
         .func("进入", "enter", 调度进入)
         .func("运行", "run", 调度运行)
@@ -264,7 +264,7 @@ fn 选择器注销(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时
 }
 
 fn 建选择器() -> 值 {
-    let mut b = ModBuilder::new();
+    let mut b = 模块构建器::new();
     b.func("默认", "DefaultSelector", 选择器新建)
         .func("注册", "register", 选择器注册)
         .func("选择", "select", 选择器选择)

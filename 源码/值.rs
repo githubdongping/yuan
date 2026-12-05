@@ -458,7 +458,7 @@ pub enum 值 {
     /// 绑定方法（方法 + 绑定的 `self`）。
     绑定方法(Rc<绑定方法对象>),
     /// 模块。
-    模块(Rc<RefCell<Module>>),
+    模块(Rc<RefCell<模块对象>>),
     /// 迭代器。
     迭代器(Rc<RefCell<迭代器对象>>),
     /// 生成器对象（`让出` 产生的惰性序列）。
@@ -574,7 +574,7 @@ impl 内建函数对象 {
 
 /// 模块对象。
 #[derive(Debug)]
-pub struct Module {
+pub struct 模块对象 {
     /// 模块名。
     pub name: String,
     /// 模块命名空间。

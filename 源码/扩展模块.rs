@@ -53,7 +53,7 @@ fn 枚举值(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误
 }
 
 fn 建枚举() -> 值 {
-    let mut b = ModBuilder::new();
+    let mut b = 模块构建器::new();
     b.func("枚举", "Enum", 枚举构造)
         .func("成员", "names", 枚举名字)
         .func("值", "values", 枚举值);
@@ -177,7 +177,7 @@ fn 数据类构造(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时�
 }
 
 fn 建数据类() -> 值 {
-    let mut b = ModBuilder::new();
+    let mut b = 模块构建器::new();
     b.func("数据类", "dataclass", 数据类构造)
         .func("字段", "fields", 数据类字段)
         .func("替换", "replace", 数据类替换);

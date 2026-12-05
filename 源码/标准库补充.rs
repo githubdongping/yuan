@@ -121,7 +121,7 @@ fn 解压数据(data: &[u8]) -> Result<Vec<u8>, 运行时错误> {
 }
 
 fn 建压缩() -> 值 {
-    let mut b = ModBuilder::new();
+    let mut b = 模块构建器::new();
     b.func("压缩", "compress", 压缩函数)
         .func("解压", "decompress", 解压函数)
         .func("压缩文件", "compress_file", 压缩文件)
@@ -292,7 +292,7 @@ fn 压缩包条目(data: &[u8]) -> Result<Vec<(String, Vec<u8>)>, 运行时错�
 }
 
 fn 建压缩包() -> 值 {
-    let mut b = ModBuilder::new();
+    let mut b = 模块构建器::new();
     b.func("打包", "make_archive", 压缩包打包到)
         .func("条目", "namelist", 压缩包列表)
         .func("读条目", "read", 压缩包读)
@@ -357,18 +357,18 @@ fn 压缩包写文件(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行
 // —— 数据库（迷你 SQL）——
 
 #[derive(Clone)]
-struct DbTable {
+struct 数据库表 {
     columns: Vec<String>,
     rows: Vec<Vec<值>>,
 }
 
 #[derive(Clone, Default)]
-struct DbState {
-    tables: Vec<(String, DbTable)>,
+struct 数据库状态 {
+    tables: Vec<(String, 数据库表)>,
 }
 
 thread_local! {
-    static DB_STATES: std::cell::RefCell<Vec<(String, DbState)>> =
+    static DB_STATES: std::cell::RefCell<Vec<(String, 数据库状态)>> =
         std::cell::RefCell::new(Vec::new());
 }
 
@@ -406,7 +406,7 @@ fn 数据行相等(row: &[值], columns: &[String], cond_col: &str, cond_val: &�
     }
 }
 
-fn 数据库执行语句(state: &mut DbState, sql: &str) -> Result<值, 运行时错误> {
+fn 数据库执行语句(state: &mut 数据库状态, sql: &str) -> Result<值, 运行时错误> {
     let toks = 数据库分词(sql);
     if toks.is_empty() {
         return Ok(值::空);
@@ -421,7 +421,7 @@ fn 数据库执行语句(state: &mut DbState, sql: &str) -> Result<值, 运行�
             state.tables.retain(|(n, _)| *n != name);
             state.tables.push((
                 name,
-                DbTable {
+                数据库表 {
                     columns,
                     rows: Vec::new(),
                 },
@@ -577,7 +577,7 @@ fn 数据库执行语句(state: &mut DbState, sql: &str) -> Result<值, 运行�
 }
 
 fn 建数据库() -> 值 {
-    let mut b = ModBuilder::new();
+    let mut b = 模块构建器::new();
     b.func("连接", "connect", 数据库连接)
         .func("执行", "execute", 数据库执行)
         .func("表名", "tables", 数据库表名);
@@ -591,7 +591,7 @@ fn 数据库连接(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时
     };
     let has = DB_STATES.with(|c| c.borrow().iter().any(|(n, _)| *n == name));
     if !has {
-        DB_STATES.with(|c| c.borrow_mut().push((name.clone(), DbState::default())));
+        DB_STATES.with(|c| c.borrow_mut().push((name.clone(), 数据库状态::default())));
     }
     let mut d = crate::值模块::字典::new();
     d.insert(文本值("名字"), 文本值(name));
@@ -656,7 +656,7 @@ thread_local! {
 }
 
 fn 建线程() -> 值 {
-    let mut b = ModBuilder::new();
+    let mut b = 模块构建器::new();
     b.func("起线程", "Thread", 线程启动)
         .func("等待全部", "join_all", 线程等待全部)
         .func("等待线程", "join", 线程等待)
@@ -756,7 +756,7 @@ fn 线程加锁(_vm: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行时�
 
 // —— 网络套接字（内存模拟）——
 
-struct SockState {
+struct 套接字状态 {
     name: String,
     addr: String,
     port: i64,
@@ -765,7 +765,7 @@ struct SockState {
 }
 
 thread_local! {
-    static SOCKS: std::cell::RefCell<Vec<Rc<std::cell::RefCell<SockState>>>> =
+    static SOCKS: std::cell::RefCell<Vec<Rc<std::cell::RefCell<套接字状态>>>> =
         std::cell::RefCell::new(Vec::new());
     static SOCK_SEQ: std::cell::Cell<usize> = std::cell::Cell::new(0);
 }
@@ -788,7 +788,7 @@ fn 套接字名字(args: &[值], i: usize) -> Result<String, 运行时错误> {
     }
 }
 
-fn 套接字查找(name: &str) -> Option<Rc<std::cell::RefCell<SockState>>> {
+fn 套接字查找(name: &str) -> Option<Rc<std::cell::RefCell<套接字状态>>> {
     SOCKS.with(|c| {
         c.borrow()
             .iter()
@@ -798,7 +798,7 @@ fn 套接字查找(name: &str) -> Option<Rc<std::cell::RefCell<SockState>>> {
 }
 
 fn 建套接字() -> 值 {
-    let mut b = ModBuilder::new();
+    let mut b = 模块构建器::new();
     b.func("套接字", "socket", 套接字新建)
         .func("绑定", "bind", 套接字绑定)
         .func("连接", "connect", 套接字连接)
@@ -821,7 +821,7 @@ fn 套接字新建(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时
     });
     let name = format!("套接字{}", seq);
     SOCKS.with(|c| {
-        c.borrow_mut().push(Rc::new(std::cell::RefCell::new(SockState {
+        c.borrow_mut().push(Rc::new(std::cell::RefCell::new(套接字状态 {
             name: name.clone(),
             addr: String::new(),
             port: 0,
@@ -913,7 +913,7 @@ fn 套接字关闭(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时
 // —— 子进程 ——
 
 fn 建子进程() -> 值 {
-    let mut b = ModBuilder::new();
+    let mut b = 模块构建器::new();
     b.func("运行", "run", 子进程运行)
         .func("调用", "call", 子进程调用)
         .func("启动", "Popen", 子进程启动);

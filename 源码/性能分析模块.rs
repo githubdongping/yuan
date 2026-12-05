@@ -89,7 +89,7 @@ fn 性能分析调用次数(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, �
 }
 
 pub fn 建性能分析() -> 值 {
-    let mut b = ModBuilder::new();
+    let mut b = 模块构建器::new();
     b.func("开始", "enable", 性能分析开始)
         .func("停止", "disable", 性能分析停止)
         .func("报告", "report", 性能分析报告)

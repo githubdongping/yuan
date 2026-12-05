@@ -10,19 +10,19 @@ pub mod 表;
 
 pub use 表::{DUNDER, EXCEPTIONS, KEYWORDS};
 
-/// 关键字枚举。中文与英文各占一个 `Kw`，二者语义完全等价。
+/// 关键字枚举。中文与英文各占一个 `关键字种类`，二者语义完全等价。
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
-pub enum Kw {
+pub enum 关键字种类 {
     And, As, Assert, Async, Await, Break, Case, Class, Continue, Def, Del,
     Elif, Else, Except, False, Finally, For, From, Global, If, Import,
     In, Is, Lambda, Match, None, Nonlocal, Not, Or, Pass, Raise, Return,
     True, Try, While, With, Yield, IsNot, NotIn,
 }
 
-impl Kw {
+impl 关键字种类 {
     /// 英文写法（用于 `__name__` 之类的自省与 `dis` 输出）。
     pub fn english(self) -> &'static str {
-        use Kw::*;
+        use 关键字种类::*;
         match self {
             And => "and", As => "as", Assert => "assert", Async => "async", Await => "await",
             Break => "break", Case => "case", Class => "class", Continue => "continue",
@@ -38,7 +38,7 @@ impl Kw {
 
     /// 中文写法。
     pub fn chinese(self) -> &'static str {
-        use Kw::*;
+        use 关键字种类::*;
         match self {
             And => "与", As => "作为", Assert => "断言", Async => "异步", Await => "等待",
             Break => "跳出", Case => "为", Class => "类", Continue => "继续",
@@ -53,9 +53,9 @@ impl Kw {
     }
 }
 
-/// 英文关键字 → `Kw`。
-pub fn kw_from_english(s: &str) -> Option<Kw> {
-    use Kw::*;
+/// 英文关键字 → `关键字种类`。
+pub fn kw_from_english(s: &str) -> Option<关键字种类> {
+    use 关键字种类::*;
     Some(match s {
         "and" => And, "as" => As, "assert" => Assert, "async" => Async, "await" => Await,
         "break" => Break, "case" => Case, "class" => Class, "continue" => Continue,
@@ -66,25 +66,25 @@ pub fn kw_from_english(s: &str) -> Option<Kw> {
         "not" => Not, "or" => Or, "pass" => Pass, "raise" => Raise, "return" => Return,
         "True" => True, "try" => Try, "while" => While, "with" => With, "yield" => Yield,
         "is not" => IsNot, "not in" => NotIn,
-        // 注意：`use Kw::*` 会把 `Kw::None` 遮蔽掉 prelude 的 `Option::None`，
+        // 注意：`use 关键字种类::*` 会把 `关键字种类::None` 遮蔽掉 prelude 的 `Option::None`，
         // 这里必须写全 `Option::None`，否则类型不匹配。
         _ => return Option::None,
     })
 }
 
-/// 中文关键字 → `Kw`。
-pub fn kw_from_chinese(s: &str) -> Option<Kw> {
+/// 中文关键字 → `关键字种类`。
+pub fn kw_from_chinese(s: &str) -> Option<关键字种类> {
     KEYWORDS
         .iter()
         .find(|(zh, _)| *zh == s)
         .and_then(|(_, en)| kw_from_english(en))
 }
 
-/// 源语言关键字（只有中文写法）→ `Kw`。
+/// 源语言关键字（只有中文写法）→ `关键字种类`。
 ///
 /// 英文关键字（`if`/`for`/`def`/`True`/`None` 等）已移除：这些单词现在
-/// 只是普通标识符。`kw_from_english` 仅作内部映射（中文表 → Kw）使用。
-pub fn kw_of(s: &str) -> Option<Kw> {
+/// 只是普通标识符。`kw_from_english` 仅作内部映射（中文表 → 关键字种类）使用。
+pub fn kw_of(s: &str) -> Option<关键字种类> {
     kw_from_chinese(s)
 }
 

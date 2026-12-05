@@ -28,7 +28,7 @@ pub const DEFAULT_THRESHOLD: usize = 50_000;
 const PRUNE_INTERVAL: usize = 4096;
 
 #[derive(Default)]
-struct Registry {
+struct 登记表 {
     lists: Vec<Weak<RefCell<Vec<值>>>>,
     dicts: Vec<Weak<RefCell<字典>>>,
     sets: Vec<Weak<RefCell<crate::值模块::集合值>>>,
@@ -45,7 +45,7 @@ struct Registry {
 }
 
 thread_local! {
-    static REG: RefCell<Registry> = RefCell::new(Registry {
+    static REG: RefCell<登记表> = RefCell::new(登记表 {
         threshold: DEFAULT_THRESHOLD,
         enabled: true,
         ..Default::default()
@@ -112,7 +112,7 @@ pub fn register_instance(rc: &Rc<RefCell<实例>>) {
     });
 }
 
-fn prune(r: &mut Registry) {
+fn prune(r: &mut 登记表) {
     r.lists.retain(|w| w.strong_count() > 0);
     r.dicts.retain(|w| w.strong_count() > 0);
     r.sets.retain(|w| w.strong_count() > 0);

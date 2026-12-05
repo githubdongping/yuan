@@ -371,7 +371,7 @@ fn 输出名称表(filter: Option<&str>) {
 /// 把入口点指过去、关掉 ASLR 让它老老实实按 `ImageBase` 加载。
 fn 打包原生(src_path: &str, out_path: &str) -> Result<(), i32> {
     use yuanyu::后端::代码生成::{compile_module, layout};
-    use yuanyu::后端::汇编::{Asm, Reg};
+    use yuanyu::后端::汇编::{汇编, 寄存器};
 
     let src = match std::fs::read_to_string(src_path) {
         Ok(s) => s,
@@ -429,23 +429,23 @@ fn 打包原生(src_path: &str, out_path: &str) -> Result<(), i32> {
     })?;
 
     // 入口桩：`主()` → 打印结果 → 退出。
-    let mut a = Asm::new();
+    let mut a = 汇编::new();
     // 标准 Win64 序言。**必须要有**：进入时 rsp ≡ 8 (mod 16)，
     // 不调整就直接 call，被调函数看到的是 rsp ≡ 0，一旦它用上
     // 对齐的 SSE 指令（Rust 的 std 到处都在用）就是访问冲突。
     // 顺带留出 48 字节：32 字节影子空间 + 16 字节余量。
-    a.push(Reg::Rbp);
-    a.mov_reg(Reg::Rbp, Reg::Rsp);
-    a.sub_imm(Reg::Rsp, 48);
+    a.push(寄存器::Rbp);
+    a.mov_reg(寄存器::Rbp, 寄存器::Rsp);
+    a.sub_imm(寄存器::Rsp, 48);
     let call_entry = a.call_placeholder();
-    a.mov_reg(Reg::Rcx, Reg::Rax);
+    a.mov_reg(寄存器::Rcx, 寄存器::Rax);
     let imm_print = a.here() + 2;
-    a.mov_imm64(Reg::R10, 0);
-    a.call_reg(Reg::R10);
-    a.mov_imm32(Reg::Rcx, 0);
+    a.mov_imm64(寄存器::R10, 0);
+    a.call_reg(寄存器::R10);
+    a.mov_imm32(寄存器::Rcx, 0);
     let imm_exit = a.here() + 2;
-    a.mov_imm64(Reg::R10, 0);
-    a.call_reg(Reg::R10);
+    a.mov_imm64(寄存器::R10, 0);
+    a.call_reg(寄存器::R10);
     a.nop();
     let stub_len = a.len();
     a.patch_to(call_entry, stub_len + l.offsets[entry_idx]);
@@ -527,7 +527,7 @@ fn 打包原生(src_path: &str, out_path: &str) -> Result<(), i32> {
 /// 这不是演示用的玩具 —— 它对拍的是同一个源文件：一边走字节码解释器，
 /// 一边走我们自己生成的 x86-64 机器码，两边结果不一致就直接报错。
 fn 运行原生(src: &str, filename: &str) -> Result<(), i32> {
-    use yuanyu::后端::代码生成::{compile_module, JitModule};
+    use yuanyu::后端::代码生成::{compile_module, 即时编译模块};
 
     let module = match yuanyu::解析器::解析_源码(src, filename) {
         Ok(m) => m,
@@ -548,7 +548,7 @@ fn 运行原生(src: &str, filename: &str) -> Result<(), i32> {
         }
     }
 
-    let jit = match JitModule::load(&native) {
+    let jit = match 即时编译模块::load(&native) {
         Ok(j) => j,
         Err(e) => {
             eprintln!("原生装载失败：{}", e);
@@ -670,7 +670,7 @@ fn 渲染失败(e: &yuanyu::运行时错误) {
 fn 编译源码(
     src: &str,
     filename: &str,
-) -> Result<std::rc::Rc<yuanyu::字节码::代码对象>, yuanyu::CompileError> {
+) -> Result<std::rc::Rc<yuanyu::字节码::代码对象>, yuanyu::编译错误> {
     let module = yuanyu::解析器::解析_源码(src, filename)?;
 
     // 类型检查在符号表之后、编译之前 —— 它需要的名字归属信息正是符号表算出来的。

@@ -36,7 +36,7 @@ pub enum 类型种类 {
     函数对象,
     Builtin,
     Method,
-    Module,
+    模块对象,
     Exception,
 }
 

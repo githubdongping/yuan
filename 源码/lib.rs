@@ -4,8 +4,8 @@
 //!
 //! | CPython | 源语言 |
 //! |---|---|
-//! | `Parser/tokenizer.c` | [`词法器`] |
-//! | `Parser/parser.c` | [`解析器`] |
+//! | `解析器对象/tokenizer.c` | [`词法器`] |
+//! | `解析器对象/parser.c` | [`解析器`] |
 //! | `Python/ast.c` | [`语法树`] |
 //! | `Python/symtable.c` | [`符号表`] |
 //! | `Python/编译源码.c` | [`编译器`] |
@@ -69,5 +69,5 @@ pub mod 虚拟机;
 #[path = "回收器.rs"]
 pub mod 回收器;
 
-pub use 错误::{CompileError, 运行时错误, TraceEntry};
+pub use 错误::{编译错误, 运行时错误, 回溯项};
 pub use 值模块::值;

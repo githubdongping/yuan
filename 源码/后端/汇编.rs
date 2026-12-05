@@ -22,7 +22,7 @@ use std::fmt;
 /// x86-64 通用寄存器。
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 #[repr(u8)]
-pub enum Reg {
+pub enum 寄存器 {
     Rax = 0,
     Rcx = 1,
     Rdx = 2,
@@ -41,25 +41,25 @@ pub enum Reg {
     R15 = 15,
 }
 
-impl Reg {
+impl 寄存器 {
     /// 编码用的 0~15 编号。
     pub fn 数值实参(self) -> u8 {
         self as u8
     }
 
     /// Win64 下前 4 个整数实参的寄存器。
-    pub fn arg(i: usize) -> Option<Reg> {
+    pub fn arg(i: usize) -> Option<寄存器> {
         match i {
-            0 => Some(Reg::Rcx),
-            1 => Some(Reg::Rdx),
-            2 => Some(Reg::R8),
-            3 => Some(Reg::R9),
+            0 => Some(寄存器::Rcx),
+            1 => Some(寄存器::Rdx),
+            2 => Some(寄存器::R8),
+            3 => Some(寄存器::R9),
             _ => None,
         }
     }
 }
 
-impl fmt::Display for Reg {
+impl fmt::Display for 寄存器 {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "{:?}", self)
     }
@@ -71,7 +71,7 @@ impl fmt::Display for Reg {
 /// `SETcc` 是 `0x0F 0x90+cc`。
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 #[repr(u8)]
-pub enum Cond {
+pub enum 条件 {
     /// `O` 溢出
     Overflow = 0x0,
     /// `NO` 未溢出
@@ -106,13 +106,13 @@ pub enum Cond {
 ///
 /// 只负责「追加字节 + 记录待回填位置」，不做任何跳转优化。
 #[derive(Clone, Default)]
-pub struct Asm {
+pub struct 汇编 {
     bytes: Vec<u8>,
 }
 
-impl Asm {
-    pub fn new() -> Asm {
-        Asm { bytes: Vec::new() }
+impl 汇编 {
+    pub fn new() -> 汇编 {
+        汇编 { bytes: Vec::new() }
     }
 
     pub fn len(&self) -> usize {
@@ -169,7 +169,7 @@ impl Asm {
     // ---- 数据搬运 ------------------------------------------------------
 
     /// `mov dst, imm64`
-    pub fn mov_imm64(&mut self, dst: Reg, v: i64) {
+    pub fn mov_imm64(&mut self, dst: 寄存器, v: i64) {
         let d = dst.数值实参();
         self.rex(true, 0, 0, d);
         self.byte(0xB8 + (d & 7));
@@ -177,7 +177,7 @@ impl Asm {
     }
 
     /// `mov dst, imm32`（符号扩展；比 `mov_imm64` 短 4 字节）。
-    pub fn mov_imm32(&mut self, dst: Reg, v: i32) {
+    pub fn mov_imm32(&mut self, dst: 寄存器, v: i32) {
         let d = dst.数值实参();
         self.rex(true, 0, 0, d);
         self.byte(0xC7);
@@ -189,7 +189,7 @@ impl Asm {
     ///
     /// `8B /r` 是 `MOV r64, r/m64`：**目的**在 reg 字段，**源**在 r/m 字段。
     /// 反过来写就变成把 dst 搬进 src，寄存器级的错误极难察觉。
-    pub fn mov_reg(&mut self, dst: Reg, src: Reg) {
+    pub fn mov_reg(&mut self, dst: 寄存器, src: 寄存器) {
         let (d, s) = (dst.数值实参(), src.数值实参());
         self.rex(true, d, 0, s);
         self.byte(0x8B);
@@ -197,7 +197,7 @@ impl Asm {
     }
 
     /// `mov [rbp + disp], src`
-    pub fn store_rbp(&mut self, disp: i32, src: Reg) {
+    pub fn store_rbp(&mut self, disp: i32, src: 寄存器) {
         let s = src.数值实参();
         self.rex(true, s, 0, 5);
         self.byte(0x89);
@@ -206,7 +206,7 @@ impl Asm {
     }
 
     /// `mov dst, [rbp + disp]`
-    pub fn load_rbp(&mut self, dst: Reg, disp: i32) {
+    pub fn load_rbp(&mut self, dst: 寄存器, disp: i32) {
         let d = dst.数值实参();
         self.rex(true, d, 0, 5);
         self.byte(0x8B);
@@ -215,7 +215,7 @@ impl Asm {
     }
 
     /// `mov [base + disp], src`
-    pub fn store_base(&mut self, base: Reg, disp: i32, src: Reg) {
+    pub fn store_base(&mut self, base: 寄存器, disp: i32, src: 寄存器) {
         let (s, b) = (src.数值实参(), base.数值实参());
         self.rex(true, s, 0, b);
         self.byte(0x89);
@@ -224,7 +224,7 @@ impl Asm {
     }
 
     /// `mov dst, [base + disp]`
-    pub fn load_base(&mut self, dst: Reg, base: Reg, disp: i32) {
+    pub fn load_base(&mut self, dst: 寄存器, base: 寄存器, disp: i32) {
         let (d, b) = (dst.数值实参(), base.数值实参());
         self.rex(true, d, 0, b);
         self.byte(0x8B);
@@ -233,7 +233,7 @@ impl Asm {
     }
 
     /// `lea dst, [base + disp]`
-    pub fn lea(&mut self, dst: Reg, base: Reg, disp: i32) {
+    pub fn lea(&mut self, dst: 寄存器, base: 寄存器, disp: i32) {
         let (d, b) = (dst.数值实参(), base.数值实参());
         self.rex(true, d, 0, b);
         self.byte(0x8D);
@@ -242,14 +242,14 @@ impl Asm {
     }
 
     /// `push reg`
-    pub fn push(&mut self, r: Reg) {
+    pub fn push(&mut self, r: 寄存器) {
         let d = r.数值实参();
         self.rex(false, 0, 0, d);
         self.byte(0x50 + (d & 7));
     }
 
     /// `pop reg`
-    pub fn pop(&mut self, r: Reg) {
+    pub fn pop(&mut self, r: 寄存器) {
         let d = r.数值实参();
         self.rex(false, 0, 0, d);
         self.byte(0x58 + (d & 7));
@@ -258,7 +258,7 @@ impl Asm {
     // ---- 算术 / 逻辑（dst = dst OP src） --------------------------------
 
     /// `add dst, src`
-    pub fn add(&mut self, dst: Reg, src: Reg) {
+    pub fn add(&mut self, dst: 寄存器, src: 寄存器) {
         let (d, s) = (dst.数值实参(), src.数值实参());
         self.rex(true, d, 0, s);
         self.byte(0x03);
@@ -266,7 +266,7 @@ impl Asm {
     }
 
     /// `sub dst, src`
-    pub fn sub(&mut self, dst: Reg, src: Reg) {
+    pub fn sub(&mut self, dst: 寄存器, src: 寄存器) {
         let (d, s) = (dst.数值实参(), src.数值实参());
         self.rex(true, d, 0, s);
         self.byte(0x2B);
@@ -274,7 +274,7 @@ impl Asm {
     }
 
     /// `imul dst, src`
-    pub fn imul(&mut self, dst: Reg, src: Reg) {
+    pub fn imul(&mut self, dst: 寄存器, src: 寄存器) {
         let (d, s) = (dst.数值实参(), src.数值实参());
         self.rex(true, d, 0, s);
         self.byte(0x0F);
@@ -283,7 +283,7 @@ impl Asm {
     }
 
     /// `and dst, src`
-    pub fn and(&mut self, dst: Reg, src: Reg) {
+    pub fn and(&mut self, dst: 寄存器, src: 寄存器) {
         let (d, s) = (dst.数值实参(), src.数值实参());
         self.rex(true, d, 0, s);
         self.byte(0x23);
@@ -291,7 +291,7 @@ impl Asm {
     }
 
     /// `or dst, src`
-    pub fn or(&mut self, dst: Reg, src: Reg) {
+    pub fn or(&mut self, dst: 寄存器, src: 寄存器) {
         let (d, s) = (dst.数值实参(), src.数值实参());
         self.rex(true, d, 0, s);
         self.byte(0x0B);
@@ -299,7 +299,7 @@ impl Asm {
     }
 
     /// `xor dst, src`
-    pub fn xor(&mut self, dst: Reg, src: Reg) {
+    pub fn xor(&mut self, dst: 寄存器, src: 寄存器) {
         let (d, s) = (dst.数值实参(), src.数值实参());
         self.rex(true, d, 0, s);
         self.byte(0x33);
@@ -307,7 +307,7 @@ impl Asm {
     }
 
     /// `xor r, r`（32 位形式顺便清零高 32 位，常用来把寄存器置 0）。
-    pub fn zero(&mut self, r: Reg) {
+    pub fn zero(&mut self, r: 寄存器) {
         let d = r.数值实参();
         self.rex(false, d, 0, d);
         self.byte(0x33);
@@ -315,7 +315,7 @@ impl Asm {
     }
 
     /// `neg r`
-    pub fn neg(&mut self, r: Reg) {
+    pub fn neg(&mut self, r: 寄存器) {
         let d = r.数值实参();
         self.rex(true, 0, 0, d);
         self.byte(0xF7);
@@ -323,7 +323,7 @@ impl Asm {
     }
 
     /// `not r`
-    pub fn not(&mut self, r: Reg) {
+    pub fn not(&mut self, r: 寄存器) {
         let d = r.数值实参();
         self.rex(true, 0, 0, d);
         self.byte(0xF7);
@@ -331,7 +331,7 @@ impl Asm {
     }
 
     /// `shl r, cl`（移位量必须在 `CL` 里）。
-    pub fn shl_cl(&mut self, r: Reg) {
+    pub fn shl_cl(&mut self, r: 寄存器) {
         let d = r.数值实参();
         self.rex(true, 0, 0, d);
         self.byte(0xD3);
@@ -339,7 +339,7 @@ impl Asm {
     }
 
     /// `sar r, cl`（算术右移，保留符号）。
-    pub fn sar_cl(&mut self, r: Reg) {
+    pub fn sar_cl(&mut self, r: 寄存器) {
         let d = r.数值实参();
         self.rex(true, 0, 0, d);
         self.byte(0xD3);
@@ -347,21 +347,21 @@ impl Asm {
     }
 
     /// `add r, imm32`
-    pub fn add_imm(&mut self, r: Reg, v: i32) {
+    pub fn add_imm(&mut self, r: 寄存器, v: i32) {
         self.alu_imm(0, r, v);
     }
 
     /// `sub r, imm32`
-    pub fn sub_imm(&mut self, r: Reg, v: i32) {
+    pub fn sub_imm(&mut self, r: 寄存器, v: i32) {
         self.alu_imm(5, r, v);
     }
 
     /// `cmp r, imm32`
-    pub fn cmp_imm(&mut self, r: Reg, v: i32) {
+    pub fn cmp_imm(&mut self, r: 寄存器, v: i32) {
         self.alu_imm(7, r, v);
     }
 
-    fn alu_imm(&mut self, digit: u8, r: Reg, v: i32) {
+    fn alu_imm(&mut self, digit: u8, r: 寄存器, v: i32) {
         let d = r.数值实参();
         self.rex(true, 0, 0, d);
         self.byte(0x81);
@@ -372,7 +372,7 @@ impl Asm {
     // ---- 比较 ----------------------------------------------------------
 
     /// `cmp a, b` —— 按 `a - b` 置标志位。
-    pub fn cmp(&mut self, a: Reg, b: Reg) {
+    pub fn cmp(&mut self, a: 寄存器, b: 寄存器) {
         let (x, y) = (a.数值实参(), b.数值实参());
         self.rex(true, x, 0, y);
         self.byte(0x3B);
@@ -380,7 +380,7 @@ impl Asm {
     }
 
     /// `test a, b` —— 按 `a & b` 置标志位（判零用）。
-    pub fn test(&mut self, a: Reg, b: Reg) {
+    pub fn test(&mut self, a: 寄存器, b: 寄存器) {
         let (x, y) = (a.数值实参(), b.数值实参());
         self.rex(true, y, 0, x);
         self.byte(0x85);
@@ -388,7 +388,7 @@ impl Asm {
     }
 
     /// `setcc r8`（只写低 8 位，调用方负责先清零）。
-    pub fn setcc(&mut self, cond: Cond, r: Reg) {
+    pub fn setcc(&mut self, cond: 条件, r: 寄存器) {
         let d = r.数值实参();
         self.rex(false, 0, 0, d);
         self.byte(0x0F);
@@ -409,7 +409,7 @@ impl Asm {
     }
 
     /// `call reg`
-    pub fn call_reg(&mut self, r: Reg) {
+    pub fn call_reg(&mut self, r: 寄存器) {
         let d = r.数值实参();
         self.rex(false, 0, 0, d);
         self.byte(0xFF);
@@ -426,7 +426,7 @@ impl Asm {
     ///
     /// 注意它**向零取整**，而 Python 的 `//` 是向下取整 —— 负数上两者不同，
     /// 所以 [`crate::后端::codegen`] 里还要补一条修正。
-    pub fn idiv(&mut self, r: Reg) {
+    pub fn idiv(&mut self, r: 寄存器) {
         let d = r.数值实参();
         self.rex(true, 0, 0, d);
         self.byte(0xF7);
@@ -450,7 +450,7 @@ impl Asm {
     }
 
     /// `jcc rel32`，返回待回填的 disp 位置。
-    pub fn jcc_placeholder(&mut self, cond: Cond) -> usize {
+    pub fn jcc_placeholder(&mut self, cond: 条件) -> usize {
         self.byte(0x0F);
         self.byte(0x80 + cond as u8);
         let at = self.bytes.len();
@@ -481,42 +481,42 @@ impl Asm {
 ///
 /// `frame_size` 会向上取整到 16 的倍数，保证调用其它函数时栈对齐正确
 /// （进入时 `RSP % 16 == 8`，压了 `rbp` 之后 `RSP % 16 == 0`）。
-pub fn prologue(a: &mut Asm, frame_size: usize) {
-    a.push(Reg::Rbp);
-    a.mov_reg(Reg::Rbp, Reg::Rsp);
+pub fn prologue(a: &mut 汇编, frame_size: usize) {
+    a.push(寄存器::Rbp);
+    a.mov_reg(寄存器::Rbp, 寄存器::Rsp);
     if frame_size > 0 {
         let padded = (frame_size + 15) & !15;
-        a.sub_imm(Reg::Rsp, padded as i32);
+        a.sub_imm(寄存器::Rsp, padded as i32);
     }
 }
 
 /// 函数尾声：`mov rsp, rbp; pop rbp; ret`。
-pub fn epilogue(a: &mut Asm) {
-    a.mov_reg(Reg::Rsp, Reg::Rbp);
-    a.pop(Reg::Rbp);
+pub fn epilogue(a: &mut 汇编) {
+    a.mov_reg(寄存器::Rsp, 寄存器::Rbp);
+    a.pop(寄存器::Rbp);
     a.ret();
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::后端::即时编译::ExecutableBuffer;
+    use crate::后端::即时编译::可执行缓冲;
 
     /// 把一段代码变成可调用函数并执行（Win64 调用约定）。
     ///
-    /// 这里刻意 `mem::forget` 掉缓冲区：函数指针活的比 `ExecutableBuffer`
+    /// 这里刻意 `mem::forget` 掉缓冲区：函数指针活的比 `可执行缓冲`
     /// 的局部作用域长，一旦它被释放，后续调用就是在已释放内存上跑。
-    fn run<F: Copy>(code: &Asm) -> F {
+    fn run<F: Copy>(code: &汇编) -> F {
         let buf = Box::leak(Box::new(
-            ExecutableBuffer::new(code.bytes()).expect("申请可执行内存失败"),
+            可执行缓冲::new(code.bytes()).expect("申请可执行内存失败"),
         ));
         unsafe { std::mem::transmute_copy(&buf.entry()) }
     }
 
     #[test]
     fn 返回常量() {
-        let mut a = Asm::new();
-        a.mov_imm64(Reg::Rax, 42);
+        let mut a = 汇编::new();
+        a.mov_imm64(寄存器::Rax, 42);
         a.ret();
         let f: extern "system" fn() -> i64 = run(&a);
         assert_eq!(f(), 42);
@@ -524,9 +524,9 @@ mod tests {
 
     #[test]
     fn 立即数加() {
-        let mut a = Asm::new();
-        a.mov_imm32(Reg::Rax, 100);
-        a.add_imm(Reg::Rax, 23);
+        let mut a = 汇编::new();
+        a.mov_imm32(寄存器::Rax, 100);
+        a.add_imm(寄存器::Rax, 23);
         a.ret();
         let f: extern "system" fn() -> i64 = run(&a);
         assert_eq!(f(), 123);
@@ -535,9 +535,9 @@ mod tests {
     #[test]
     fn 两个参数相加() {
         // Win64：第一实参 RCX，第二实参 RDX，返回值 RAX。
-        let mut a = Asm::new();
-        a.mov_reg(Reg::Rax, Reg::Rcx);
-        a.add(Reg::Rax, Reg::Rdx);
+        let mut a = 汇编::new();
+        a.mov_reg(寄存器::Rax, 寄存器::Rcx);
+        a.add(寄存器::Rax, 寄存器::Rdx);
         a.ret();
         let f: extern "system" fn(i64, i64) -> i64 = run(&a);
         assert_eq!(f(3, 4), 7);
@@ -546,11 +546,11 @@ mod tests {
 
     #[test]
     fn 四个参数加减乘() {
-        let mut a = Asm::new();
-        a.mov_reg(Reg::Rax, Reg::Rcx);
-        a.add(Reg::Rax, Reg::Rdx); // + rdx
-        a.sub(Reg::Rax, Reg::R8); // - r8
-        a.imul(Reg::Rax, Reg::R9); // * r9
+        let mut a = 汇编::new();
+        a.mov_reg(寄存器::Rax, 寄存器::Rcx);
+        a.add(寄存器::Rax, 寄存器::Rdx); // + rdx
+        a.sub(寄存器::Rax, 寄存器::R8); // - r8
+        a.imul(寄存器::Rax, 寄存器::R9); // * r9
         a.ret();
         let f: extern "system" fn(i64, i64, i64, i64) -> i64 = run(&a);
         assert_eq!(f(1, 2, 3, 4), 0); // (1+2-3)*4
@@ -561,10 +561,10 @@ mod tests {
     fn 有符号比较产生布尔() {
         // 返回 a > b ? 1 : 0
         for (a_v, b_v) in [(2i64, 1i64), (1, 2), (5, 5), (-1, -2), (-2, -1)] {
-            let mut a = Asm::new();
-            a.zero(Reg::Rax);
-            a.cmp(Reg::Rcx, Reg::Rdx);
-            a.setcc(Cond::Greater, Reg::Rax);
+            let mut a = 汇编::new();
+            a.zero(寄存器::Rax);
+            a.cmp(寄存器::Rcx, 寄存器::Rdx);
+            a.setcc(条件::Greater, 寄存器::Rax);
             a.ret();
             let f: extern "system" fn(i64, i64) -> i64 = run(&a);
             let expect = if a_v > b_v { 1 } else { 0 };
@@ -575,11 +575,11 @@ mod tests {
     #[test]
     fn 条件跳转与标签回填() {
         // 返回 a < 0 ? -a : a（绝对值）
-        let mut a = Asm::new();
-        a.mov_reg(Reg::Rax, Reg::Rcx);
-        a.cmp_imm(Reg::Rcx, 0);
-        let j = a.jcc_placeholder(Cond::GreaterEqual);
-        a.neg(Reg::Rax);
+        let mut a = 汇编::new();
+        a.mov_reg(寄存器::Rax, 寄存器::Rcx);
+        a.cmp_imm(寄存器::Rcx, 0);
+        let j = a.jcc_placeholder(条件::GreaterEqual);
+        a.neg(寄存器::Rax);
         a.patch_here(j);
         a.ret();
         let f: extern "system" fn(i64) -> i64 = run(&a);
@@ -591,17 +591,17 @@ mod tests {
     #[test]
     fn 局部变量走栈帧() {
         // int s = x + y; int t = s * 2; return s + t;
-        let mut a = Asm::new();
+        let mut a = 汇编::new();
         prologue(&mut a, 16);
-        a.mov_reg(Reg::Rax, Reg::Rcx);
-        a.add(Reg::Rax, Reg::Rdx);
-        a.store_rbp(-8, Reg::Rax); // s
-        a.mov_reg(Reg::Rdx, Reg::Rax);
-        a.add(Reg::Rdx, Reg::Rdx); // t = s * 2
-        a.store_rbp(-16, Reg::Rdx);
-        a.load_rbp(Reg::Rax, -8);
-        a.load_rbp(Reg::Rdx, -16);
-        a.add(Reg::Rax, Reg::Rdx);
+        a.mov_reg(寄存器::Rax, 寄存器::Rcx);
+        a.add(寄存器::Rax, 寄存器::Rdx);
+        a.store_rbp(-8, 寄存器::Rax); // s
+        a.mov_reg(寄存器::Rdx, 寄存器::Rax);
+        a.add(寄存器::Rdx, 寄存器::Rdx); // t = s * 2
+        a.store_rbp(-16, 寄存器::Rdx);
+        a.load_rbp(寄存器::Rax, -8);
+        a.load_rbp(寄存器::Rdx, -16);
+        a.add(寄存器::Rax, 寄存器::Rdx);
         epilogue(&mut a);
         let f: extern "system" fn(i64, i64) -> i64 = run(&a);
         assert_eq!(f(3, 4), 21); // s=7, t=14, s+t=21
@@ -610,27 +610,27 @@ mod tests {
     #[test]
     fn 循环累加() {
         // 从 1 加到 n
-        let mut a = Asm::new();
+        let mut a = 汇编::new();
         prologue(&mut a, 16);
-        a.mov_imm32(Reg::Rax, 0);
-        a.store_rbp(-8, Reg::Rax); // 累加器
-        a.mov_imm32(Reg::Rax, 1);
-        a.store_rbp(-16, Reg::Rax); // 计数器
+        a.mov_imm32(寄存器::Rax, 0);
+        a.store_rbp(-8, 寄存器::Rax); // 累加器
+        a.mov_imm32(寄存器::Rax, 1);
+        a.store_rbp(-16, 寄存器::Rax); // 计数器
         let top = a.here();
-        a.load_rbp(Reg::Rax, -16);
-        a.cmp(Reg::Rax, Reg::Rcx);
-        let exit = a.jcc_placeholder(Cond::Greater);
-        a.load_rbp(Reg::Rax, -8);
-        a.load_rbp(Reg::Rdx, -16);
-        a.add(Reg::Rax, Reg::Rdx);
-        a.store_rbp(-8, Reg::Rax);
-        a.load_rbp(Reg::Rax, -16);
-        a.add_imm(Reg::Rax, 1);
-        a.store_rbp(-16, Reg::Rax);
+        a.load_rbp(寄存器::Rax, -16);
+        a.cmp(寄存器::Rax, 寄存器::Rcx);
+        let exit = a.jcc_placeholder(条件::Greater);
+        a.load_rbp(寄存器::Rax, -8);
+        a.load_rbp(寄存器::Rdx, -16);
+        a.add(寄存器::Rax, 寄存器::Rdx);
+        a.store_rbp(-8, 寄存器::Rax);
+        a.load_rbp(寄存器::Rax, -16);
+        a.add_imm(寄存器::Rax, 1);
+        a.store_rbp(-16, 寄存器::Rax);
         let back = a.jmp_placeholder();
         a.patch_to(back, top);
         a.patch_here(exit);
-        a.load_rbp(Reg::Rax, -8);
+        a.load_rbp(寄存器::Rax, -8);
         epilogue(&mut a);
         let f: extern "system" fn(i64) -> i64 = run(&a);
         assert_eq!(f(10), 55);

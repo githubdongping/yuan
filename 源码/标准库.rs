@@ -14,7 +14,7 @@ use std::collections::HashMap;
 use std::rc::Rc;
 
 use crate::错误::运行时错误;
-use crate::值模块::{内建函数对象, Module, 原生函数, 值};
+use crate::值模块::{内建函数对象, 模块对象, 原生函数, 值};
 use crate::虚拟机::虚拟机;
 
 // -- 小工具 -------------------------------------------------------------
@@ -76,13 +76,13 @@ fn 文本值(s: impl Into<String>) -> 值 {
 }
 
 /// 建一个模块字典并注册中英双名。
-struct ModBuilder {
+struct 模块构建器 {
     dict: HashMap<String, 值>,
 }
 
-impl ModBuilder {
+impl 模块构建器 {
     fn new() -> Self {
-        ModBuilder {
+        模块构建器 {
             dict: HashMap::new(),
         }
     }
@@ -106,7 +106,7 @@ impl ModBuilder {
     }
 
     fn finish(self, name: &str) -> 值 {
-        值::模块(Rc::new(std::cell::RefCell::new(Module {
+        值::模块(Rc::new(std::cell::RefCell::new(模块对象 {
             name: name.to_string(),
             dict: std::cell::RefCell::new(self.dict),
         })))
@@ -308,7 +308,7 @@ fn 数学_精确求和(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行
 }
 
 fn 建数学() -> 值 {
-    let mut b = ModBuilder::new();
+    let mut b = 模块构建器::new();
     b.value("圆周率", "pi", 浮点值(std::f64::consts::PI))
         .value("自然常数", "e", 浮点值(std::f64::consts::E))
         .value("无穷", "inf", 浮点值(f64::INFINITY))
@@ -608,7 +608,7 @@ fn 时间_解析时间(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运�
 }
 
 fn 建时间() -> 值 {
-    let mut b = ModBuilder::new();
+    let mut b = 模块构建器::new();
     b.func("时间戳", "time", 时间_当前时间)
         .func("单调时钟", "monotonic", 时间_单调)
         .func("性能计数", "perf_counter", 时间_性能计数)
@@ -786,7 +786,7 @@ fn 随机_种子(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时�
 }
 
 fn 建随机() -> 值 {
-    let mut b = ModBuilder::new();
+    let mut b = 模块构建器::new();
     b.func("随机浮点", "random", 随机_随机浮点)
         .func("随机整数", "randint", 随机_随机整数)
         .func("随机范围", "randrange", 随机_随机整数范围)
@@ -981,7 +981,7 @@ fn 文件_遍历(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时�
 }
 
 fn 建文件() -> 值 {
-    let mut b = ModBuilder::new();
+    let mut b = 模块构建器::new();
     b.func("读文件", "read", 文件_读文件)
         .func("写文件", "write", 文件_写文件)
         .func("追加文件", "append", 文件_追加)
@@ -1144,7 +1144,7 @@ fn 路径_规范化(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行�
 }
 
 fn 建路径() -> 值 {
-    let mut b = ModBuilder::new();
+    let mut b = 模块构建器::new();
     b.value("分隔符", "sep", 文本值(std::path::MAIN_SEPARATOR.to_string()))
         .func("拼接", "join", 路径_拼接)
         .func("目录名", "dirname", 路径_目录名)
@@ -1233,7 +1233,7 @@ fn 路径库_是目录(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运�
 }
 
 fn 建路径库() -> 值 {
-    let mut b = ModBuilder::new();
+    let mut b = 模块构建器::new();
     b.func("当前目录", "cwd", 路径库_当前目录)
         .func("家目录", "home", 路径库_主目录)
         .func("连接", "join", 路径库_拼接)
@@ -1396,7 +1396,7 @@ fn 文件工具_是文件(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, �
 }
 
 fn 建文件工具() -> 值 {
-    let mut b = ModBuilder::new();
+    let mut b = 模块构建器::new();
     b.func("复制", "copy", 文件工具_复制)
         .func("复制到", "copy2", 文件工具_复制到)
         .func("复制目录", "copytree", 文件工具_复制树)
@@ -1456,7 +1456,7 @@ fn 临时文件_临时目录(_vm: &mut 虚拟机, _args: Vec<值>) -> Result<值
 }
 
 fn 建临时文件() -> 值 {
-    let mut b = ModBuilder::new();
+    let mut b = 模块构建器::new();
     b.func("建临时目录", "mkdtemp", 临时文件_建临时目录)
         .func("建临时文件", "NamedTemporaryFile", 临时文件_命名临时文件)
         .func("临时目录", "gettempdir", 临时文件_临时目录);
@@ -1605,7 +1605,7 @@ fn 通配符_递归遍历(dir: &std::path::Path, pat: &str, out: &mut Vec<String
 }
 
 fn 建通配符() -> 值 {
-    let mut b = ModBuilder::new();
+    let mut b = 模块构建器::new();
     b.func("通配", "glob", 通配符_匹配)
         .func("递归通配", "rglob", 通配符_递归匹配)
         .func("匹配", "fnmatch", 通配符_文件名匹配);
@@ -1695,7 +1695,7 @@ fn 表格_格式化(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时
 }
 
 fn 建表格() -> 值 {
-    let mut b = ModBuilder::new();
+    let mut b = 模块构建器::new();
     b.func("解析", "parse", 表格_解析);
     b.func("生成", "format", 表格_格式化);
     b.finish("表格")
@@ -1799,7 +1799,7 @@ fn 系统_删除环境变量(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值,
 }
 
 fn 建系统() -> 值 {
-    let mut b = ModBuilder::new();
+    let mut b = 模块构建器::new();
     // 这三个是常量而不是函数（与 CPython 的 `sys.platform` 一致）。
     b.value("平台", "platform", 文本值(std::env::consts::OS))
         .value("架构", "machine", 文本值(std::env::consts::ARCH))
@@ -1953,7 +1953,7 @@ fn 哈希_摘要字节(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运�
 }
 
 fn 建哈希() -> 值 {
-    let mut b = ModBuilder::new();
+    let mut b = 模块构建器::new();
     b.func("摘要", "sha256", 哈希_摘要);
     b.func("摘要字节", "digest", 哈希_摘要字节);
     b.finish("哈希")
@@ -2075,7 +2075,7 @@ fn 编码_Base64解码(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运�
 }
 
 fn 建编码() -> 值 {
-    let mut b = ModBuilder::new();
+    let mut b = 模块构建器::new();
     b.func("十六进制化", "hexlify", 编码_十六进制化);
     b.func("从十六进制", "unhexlify", 编码_从十六进制);
     b.func("Base64编码", "b64encode", 编码_Base64编码);
@@ -2194,7 +2194,7 @@ fn 统计_众数(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错
 }
 
 fn 建统计() -> 值 {
-    let mut b = ModBuilder::new();
+    let mut b = 模块构建器::new();
     b.func("平均值", "mean", 统计_平均值);
     b.func("中位数", "median", 统计_中位数);
     b.func("众数", "mode", 统计_众数);
@@ -2379,7 +2379,7 @@ fn 日历_年总天数(y: i64) -> i64 {
 }
 
 fn 建日历() -> 值 {
-    let mut b = ModBuilder::new();
+    let mut b = 模块构建器::new();
     b.func("月天数", "month_days", 日历_月天数);
     b.func("一年天数", "year_days", 日历_一年天数);
     b.func("月首星期", "first_weekday", 日历_月首星期);
@@ -2392,31 +2392,31 @@ fn 建日历() -> 值 {
 // —— 结构化（struct 子集：打包 / 解包） ——
 
 #[derive(Clone, Copy, PartialEq)]
-enum StructOrder {
+enum 结构化字节序 {
     Little,
     Big,
 }
 
 #[derive(Clone)]
-enum StructItem {
+enum 结构化项 {
     Num(char, usize),
     Str(usize),
     Pad(usize),
     Bool(usize),
 }
 
-fn struct_format(fmt: &str) -> Result<(StructOrder, Vec<StructItem>), 运行时错误> {
+fn struct_format(fmt: &str) -> Result<(结构化字节序, Vec<结构化项>), 运行时错误> {
     let chars: Vec<char> = fmt.chars().filter(|c| !c.is_whitespace()).collect();
     let mut i = 0;
-    let mut order = StructOrder::Little;
+    let mut order = 结构化字节序::Little;
     if let Some(&c) = chars.first() {
         match c {
             '<' => {
-                order = StructOrder::Little;
+                order = 结构化字节序::Little;
                 i = 1;
             }
             '>' | '!' => {
-                order = StructOrder::Big;
+                order = 结构化字节序::Big;
                 i = 1;
             }
             '=' => i = 1,
@@ -2437,17 +2437,17 @@ fn struct_format(fmt: &str) -> Result<(StructOrder, Vec<StructItem>), 运行时�
         let c = chars[i];
         i += 1;
         match c {
-            'b' | 'B' | 'h' | 'H' | 'i' | 'I' | 'q' | 'Q' | 'f' | 'd' => items.push(StructItem::Num(c, n)),
-            's' => items.push(StructItem::Str(n)),
-            'x' => items.push(StructItem::Pad(n)),
-            '?' => items.push(StructItem::Bool(n)),
+            'b' | 'B' | 'h' | 'H' | 'i' | 'I' | 'q' | 'Q' | 'f' | 'd' => items.push(结构化项::Num(c, n)),
+            's' => items.push(结构化项::Str(n)),
+            'x' => items.push(结构化项::Pad(n)),
+            '?' => items.push(结构化项::Bool(n)),
             other => return Err(运行时错误::new("ValueError", format!("结构化 不支持的格式字符：{}", other))),
         }
     }
     Ok((order, items))
 }
 
-fn struct_put_num(out: &mut Vec<u8>, order: StructOrder, code: char, v: &值) -> Result<(), 运行时错误> {
+fn struct_put_num(out: &mut Vec<u8>, order: 结构化字节序, code: char, v: &值) -> Result<(), 运行时错误> {
     let as_int = |v: &值| -> Result<i64, 运行时错误> {
         match v {
             值::整数(i) => Ok(*i),
@@ -2468,27 +2468,27 @@ fn struct_put_num(out: &mut Vec<u8>, order: StructOrder, code: char, v: &值) ->
         'B' => out.push(as_int(v)? as u8),
         'h' | 'H' => {
             let n = as_int(v)? as i16 as u16;
-            let bytes = if order == StructOrder::Little { n.to_le_bytes() } else { n.to_be_bytes() };
+            let bytes = if order == 结构化字节序::Little { n.to_le_bytes() } else { n.to_be_bytes() };
             out.extend_from_slice(&bytes);
         }
         'i' | 'I' => {
             let n = as_int(v)? as i32 as u32;
-            let bytes = if order == StructOrder::Little { n.to_le_bytes() } else { n.to_be_bytes() };
+            let bytes = if order == 结构化字节序::Little { n.to_le_bytes() } else { n.to_be_bytes() };
             out.extend_from_slice(&bytes);
         }
         'q' | 'Q' => {
             let n = as_int(v)? as u64;
-            let bytes = if order == StructOrder::Little { n.to_le_bytes() } else { n.to_be_bytes() };
+            let bytes = if order == 结构化字节序::Little { n.to_le_bytes() } else { n.to_be_bytes() };
             out.extend_from_slice(&bytes);
         }
         'f' => {
             let x = as_f(v)? as f32;
-            let bytes = if order == StructOrder::Little { x.to_le_bytes() } else { x.to_be_bytes() };
+            let bytes = if order == 结构化字节序::Little { x.to_le_bytes() } else { x.to_be_bytes() };
             out.extend_from_slice(&bytes);
         }
         'd' => {
             let x = as_f(v)?;
-            let bytes = if order == StructOrder::Little { x.to_le_bytes() } else { x.to_be_bytes() };
+            let bytes = if order == 结构化字节序::Little { x.to_le_bytes() } else { x.to_be_bytes() };
             out.extend_from_slice(&bytes);
         }
         _ => unreachable!(),
@@ -2512,14 +2512,14 @@ fn 结构化_打包(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行�
     let mut ai = 1usize;
     for item in items {
         match item {
-            StructItem::Num(code, n) => {
+            结构化项::Num(code, n) => {
                 for _ in 0..n {
                     let v = 取实参(&args, ai)?;
                     ai += 1;
                     struct_put_num(&mut out, order, code, &v)?;
                 }
             }
-            StructItem::Str(n) => {
+            结构化项::Str(n) => {
                 let v = 取实参(&args, ai)?;
                 ai += 1;
                 let mut b = struct_bytes_of(&v).ok_or_else(|| 运行时错误::new("TypeError", "打包 的 s 需要字节数据"))?;
@@ -2527,10 +2527,10 @@ fn 结构化_打包(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行�
                 b.truncate(n);
                 out.extend_from_slice(&b);
             }
-            StructItem::Pad(n) => {
+            结构化项::Pad(n) => {
                 for _ in 0..n { out.push(0); }
             }
-            StructItem::Bool(n) => {
+            结构化项::Bool(n) => {
                 for _ in 0..n {
                     let v = 取实参(&args, ai)?;
                     ai += 1;
@@ -2555,15 +2555,15 @@ fn 结构化_解包(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行�
     let mut pos = 0usize;
     for item in items {
         match item {
-            StructItem::Pad(n) => pos += n,
-            StructItem::Str(n) => {
+            结构化项::Pad(n) => pos += n,
+            结构化项::Str(n) => {
                 if pos + n > data.len() {
                     return Err(运行时错误::new("ValueError", "解包 的数据长度不足"));
                 }
                 out.push(值::字节串(std::rc::Rc::new(data[pos..pos + n].to_vec())));
                 pos += n;
             }
-            StructItem::Bool(n) => {
+            结构化项::Bool(n) => {
                 for _ in 0..n {
                     if pos >= data.len() {
                         return Err(运行时错误::new("ValueError", "解包 的数据长度不足"));
@@ -2572,7 +2572,7 @@ fn 结构化_解包(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行�
                     pos += 1;
                 }
             }
-            StructItem::Num(code, n) => {
+            结构化项::Num(code, n) => {
                 for _ in 0..n {
                     let v = match code {
                         'b' => {
@@ -2586,14 +2586,14 @@ fn 结构化_解包(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行�
                         'h' | 'H' => {
                             if pos + 2 > data.len() { return Err(运行时错误::new("ValueError", "解包 的数据长度不足")); }
                             let a = [data[pos], data[pos + 1]];
-                            let x = if order == StructOrder::Little { i16::from_le_bytes(a) } else { i16::from_be_bytes(a) };
+                            let x = if order == 结构化字节序::Little { i16::from_le_bytes(a) } else { i16::from_be_bytes(a) };
                             pos += 1;
                             值::整数(x as i64)
                         }
                         'i' | 'I' => {
                             if pos + 4 > data.len() { return Err(运行时错误::new("ValueError", "解包 的数据长度不足")); }
                             let a = [data[pos], data[pos + 1], data[pos + 2], data[pos + 3]];
-                            let x = if order == StructOrder::Little { i32::from_le_bytes(a) } else { i32::from_be_bytes(a) };
+                            let x = if order == 结构化字节序::Little { i32::from_le_bytes(a) } else { i32::from_be_bytes(a) };
                             pos += 3;
                             值::整数(x as i64)
                         }
@@ -2601,14 +2601,14 @@ fn 结构化_解包(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行�
                             if pos + 8 > data.len() { return Err(运行时错误::new("ValueError", "解包 的数据长度不足")); }
                             let mut a = [0u8; 8];
                             a.copy_from_slice(&data[pos..pos + 8]);
-                            let x = if order == StructOrder::Little { i64::from_le_bytes(a) } else { i64::from_be_bytes(a) };
+                            let x = if order == 结构化字节序::Little { i64::from_le_bytes(a) } else { i64::from_be_bytes(a) };
                             pos += 7;
                             值::整数(x)
                         }
                         'f' => {
                             if pos + 4 > data.len() { return Err(运行时错误::new("ValueError", "解包 的数据长度不足")); }
                             let a = [data[pos], data[pos + 1], data[pos + 2], data[pos + 3]];
-                            let x = if order == StructOrder::Little { f32::from_le_bytes(a) } else { f32::from_be_bytes(a) };
+                            let x = if order == 结构化字节序::Little { f32::from_le_bytes(a) } else { f32::from_be_bytes(a) };
                             pos += 3;
                             值::浮点(x as f64)
                         }
@@ -2616,7 +2616,7 @@ fn 结构化_解包(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行�
                             if pos + 8 > data.len() { return Err(运行时错误::new("ValueError", "解包 的数据长度不足")); }
                             let mut a = [0u8; 8];
                             a.copy_from_slice(&data[pos..pos + 8]);
-                            let x = if order == StructOrder::Little { f64::from_le_bytes(a) } else { f64::from_be_bytes(a) };
+                            let x = if order == 结构化字节序::Little { f64::from_le_bytes(a) } else { f64::from_be_bytes(a) };
                             pos += 7;
                             值::浮点(x)
                         }
@@ -2632,7 +2632,7 @@ fn 结构化_解包(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行�
 }
 
 fn 建结构化() -> 值 {
-    let mut b = ModBuilder::new();
+    let mut b = 模块构建器::new();
     b.func("打包", "打包可执行", 结构化_打包);
     b.func("解包", "unpack", 结构化_解包);
     b.finish("结构化")
@@ -2690,7 +2690,7 @@ fn 复制_浅拷贝执行(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, �
 }
 
 fn 建复制() -> 值 {
-    let mut b = ModBuilder::new();
+    let mut b = 模块构建器::new();
     b.func("深拷贝", "deepcopy", 复制_深拷贝执行);
     b.func("浅拷贝", "copy", 复制_浅拷贝执行);
     b.finish("复制")
@@ -2751,12 +2751,12 @@ fn py_repr_text(v: &值) -> Result<String, 运行时错误> {
     }
 }
 
-struct PyLitParser {
+struct 字面量解析器 {
     chars: Vec<char>,
     pos: usize,
 }
 
-impl PyLitParser {
+impl 字面量解析器 {
     fn ws(&mut self) {
         while self.pos < self.chars.len() && self.chars[self.pos].is_whitespace() { self.pos += 1; }
     }
@@ -2918,12 +2918,12 @@ fn ser_dumps(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误
 
 fn ser_loads(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     let t = string(&args, 0)?;
-    let mut p = PyLitParser { chars: t.chars().collect(), pos: 0 };
+    let mut p = 字面量解析器 { chars: t.chars().collect(), pos: 0 };
     p.parse()
 }
 
 fn 建序列化() -> 值 {
-    let mut b = ModBuilder::new();
+    let mut b = 模块构建器::new();
     b.func("转文本", "dumps", ser_dumps);
     b.func("从文本", "loads", ser_loads);
     b.finish("序列化")
@@ -2967,7 +2967,7 @@ fn 日志_记录器类型(vm: &mut 虚拟机) -> Result<Rc<crate::类型对象::
 
 /// 日志级别常量。
 fn 建日志() -> 值 {
-    let mut b = ModBuilder::new();
+    let mut b = 模块构建器::new();
     // 级别值与 CPython 一致（10/20/30/40/50）。
     b.value("调试", "DEBUG", 值::整数(10))
         .value("信息", "INFO", 值::整数(20))
@@ -3224,7 +3224,7 @@ fn 命令行解析_已知参数(vm: &mut 虚拟机, args: Vec<值>) -> Result<�
 
 /// 参数解析模块。
 fn 建命令行参数() -> 值 {
-    let mut b = ModBuilder::new();
+    let mut b = 模块构建器::new();
     b.func("解析器", "ArgumentParser", 命令行解析_构造)
         .func("解析", "parse_known_args", 命令行解析_已知参数)
         .func("解析全部", "parse_args", 命令行解析_已知参数);
@@ -3237,7 +3237,7 @@ fn 建命令行参数() -> 值 {
 fn 单元测试_断言相等(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     let a = 取实参(&args, 0)?;
     let b = 取实参(&args, 1)?;
-    let same = vm.compare(crate::语法树::CmpOp::Eq, &a, &b)?.is_truthy();
+    let same = vm.compare(crate::语法树::比较运算::Eq, &a, &b)?.is_truthy();
     if !same {
         let ra = vm.repr_of(&a)?;
         let rb = vm.repr_of(&b)?;
@@ -3250,7 +3250,7 @@ fn 单元测试_断言相等(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 
 fn 单元测试_断言不等(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     let a = 取实参(&args, 0)?;
     let b = 取实参(&args, 1)?;
-    let same = vm.compare(crate::语法树::CmpOp::Eq, &a, &b)?.is_truthy();
+    let same = vm.compare(crate::语法树::比较运算::Eq, &a, &b)?.is_truthy();
     if same {
         let ra = vm.repr_of(&a)?;
         return Err(运行时错误::new("AssertionError", format!("断言失败：{} == {}", ra, ra)));
@@ -3354,7 +3354,7 @@ fn 单元测试_重置(_vm: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运�
 
 /// 单元测试模块。
 fn 建单元测试() -> 值 {
-    let mut b = ModBuilder::new();
+    let mut b = 模块构建器::new();
     b.func("断言相等", "assertEqual", 单元测试_断言相等)
         .func("断言不等", "assertNotEqual", 单元测试_断言不等)
         .func("断言为真", "assertTrue", 单元测试_断言真)
@@ -3485,7 +3485,7 @@ pub fn is_builtin_module(name: &str) -> bool {
 // ———————————————————————————————————————————————————————————
 
 fn 建数据交换() -> 值 {
-    let mut b = ModBuilder::new();
+    let mut b = 模块构建器::new();
     b.func("转文本", "dumps", 数据交换_转文本)
         .func("解析", "loads", 数据交换_从文本)
         .func("美化", "pretty", 数据交换_美化);
@@ -3539,7 +3539,7 @@ fn 数据交换_从文本(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, �
         Some(值::文本(s)) => s.to_string(),
         _ => return Err(运行时错误::new("TypeError", "JSON.解析 需要一个文本参数")),
     };
-    let mut p = JsonParser {
+    let mut p = 数据交换解析器 {
         chars: src.chars().collect(),
         pos: 0,
     };
@@ -3674,12 +3674,12 @@ fn 数据交换_转义(s: &str) -> String {
     out
 }
 
-struct JsonParser {
+struct 数据交换解析器 {
     chars: Vec<char>,
     pos: usize,
 }
 
-impl JsonParser {
+impl 数据交换解析器 {
     fn skip_ws(&mut self) {
         while let Some(c) = self.chars.get(self.pos) {
             if *c == ' ' || *c == '\n' || *c == '\r' || *c == '\t' {
@@ -3902,7 +3902,7 @@ impl JsonParser {
 // ———————————————————————————————————————————————————————————
 
 fn 建日期() -> 值 {
-    let mut b = ModBuilder::new();
+    let mut b = 模块构建器::new();
     b.func("现在", "now", 日期_现在)
         .func("今天", "today", 日期_今天)
         .func("构造", "make", 日期_构造)
@@ -4047,7 +4047,7 @@ fn 日期_星期名(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行�
 
 use std::cell::RefCell;
 
-use crate::语法树::BinOp;
+use crate::语法树::二元运算;
 use crate::值模块::{迭代来源, 迭代器对象};
 
 fn seq_iter(items: Vec<值>) -> 值 {
@@ -4104,7 +4104,7 @@ fn 迭代工具_累加(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行
             None => it,
             Some(prev) => match &func {
                 Some(f) => vm.call_value(f, vec![prev, it], vec![])?,
-                None => vm.binary_op(BinOp::Add, &prev, &it)?,
+                None => vm.binary_op(二元运算::Add, &prev, &it)?,
             },
         });
         out.push(acc.clone().unwrap());
@@ -4588,7 +4588,7 @@ fn 迭代工具_压缩选择(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 
 }
 
 fn 建迭代工具() -> 值 {
-    let mut b = ModBuilder::new();
+    let mut b = 模块构建器::new();
     b.func("链", "chain", 迭代工具_链);
     b.func("切片迭代", "islice", 迭代工具_切片);
     b.func("重复", "repeat", 迭代工具_重复);
@@ -5224,7 +5224,7 @@ fn 取迭代项(vm: &mut 虚拟机, v: &值) -> Result<Vec<值>, 运行时错误
 }
 
 fn 建集合工具() -> 值 {
-    let mut b = ModBuilder::new();
+    let mut b = 模块构建器::new();
     b.func("计数器", "counter", 建计数器);
     b.func("最常见", "most_common", 计数器最常见);
     b.func("双端队列", "deque", 双端队列构造);
@@ -5336,7 +5336,7 @@ fn 数学_连乘(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错
     let items = vm.iterate_to_vec(&取实参(&args, 0)?)?;
     let mut acc = 值::整数(1);
     for it in items {
-        acc = vm.binary_op(BinOp::Mul, &acc, &it)?;
+        acc = vm.binary_op(二元运算::Mul, &acc, &it)?;
     }
     Ok(acc)
 }
@@ -5411,7 +5411,7 @@ fn 数学_自然幂减一(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, �
 // 量词 `* + ?`（贪婪）。不支持 `{m,n}`、反向引用、环视和非贪婪量词。
 
 #[derive(Clone, Debug)]
-enum ReNode {
+enum 正则节点 {
     Char(char),
     CharCi(char),
     Any,
@@ -5419,20 +5419,20 @@ enum ReNode {
     Start(bool),
     End(bool),
     WordBoundary(bool),
-    Group(Box<ReNode>),
-    Concat(Vec<ReNode>),
-    Alt(Vec<ReNode>),
-    Repeat(Box<ReNode>, usize, Option<usize>),
+    Group(Box<正则节点>),
+    Concat(Vec<正则节点>),
+    Alt(Vec<正则节点>),
+    Repeat(Box<正则节点>, usize, Option<usize>),
 }
 
-struct ReParser {
+struct 正则解析器 {
     chars: Vec<char>,
     pos: usize,
     icase: bool,
     multiline: bool,
 }
 
-impl ReParser {
+impl 正则解析器 {
     fn peek(&self) -> Option<char> {
         self.chars.get(self.pos).copied()
     }
@@ -5447,11 +5447,11 @@ impl ReParser {
         }
     }
 
-    fn parse(&mut self) -> Result<ReNode, 运行时错误> {
+    fn parse(&mut self) -> Result<正则节点, 运行时错误> {
         self.解析备选()
     }
 
-    fn 解析备选(&mut self) -> Result<ReNode, 运行时错误> {
+    fn 解析备选(&mut self) -> Result<正则节点, 运行时错误> {
         let mut alts = vec![self.解析连接()?];
         while self.peek() == Some('|') {
             self.pos += 1;
@@ -5460,11 +5460,11 @@ impl ReParser {
         Ok(if alts.len() == 1 {
             alts.pop().unwrap()
         } else {
-            ReNode::Alt(alts)
+            正则节点::Alt(alts)
         })
     }
 
-    fn 解析连接(&mut self) -> Result<ReNode, 运行时错误> {
+    fn 解析连接(&mut self) -> Result<正则节点, 运行时错误> {
         let mut parts = Vec::new();
         while let Some(c) = self.peek() {
             if c == '|' || c == ')' {
@@ -5475,11 +5475,11 @@ impl ReParser {
         Ok(if parts.len() == 1 {
             parts.pop().unwrap()
         } else {
-            ReNode::Concat(parts)
+            正则节点::Concat(parts)
         })
     }
 
-    fn 解析重复(&mut self) -> Result<ReNode, 运行时错误> {
+    fn 解析重复(&mut self) -> Result<正则节点, 运行时错误> {
         let atom = self.解析原子()?;
         let (min, max) = match self.peek() {
             Some('*') => {
@@ -5514,7 +5514,7 @@ impl ReParser {
             }
             _ => return Ok(atom),
         };
-        Ok(ReNode::Repeat(Box::new(atom), min, max))
+        Ok(正则节点::Repeat(Box::new(atom), min, max))
     }
 
     fn 解析数字(&mut self) -> Result<usize, 运行时错误> {
@@ -5535,7 +5535,7 @@ impl ReParser {
         Ok(n)
     }
 
-    fn 解析原子(&mut self) -> Result<ReNode, 运行时错误> {
+    fn 解析原子(&mut self) -> Result<正则节点, 运行时错误> {
         let c = self.下一个字符()?;
         match c {
             '(' => {
@@ -5543,44 +5543,44 @@ impl ReParser {
                 if self.下一个字符().ok() != Some(')') {
                     return Err(文本错误("正则表达式缺少右括号"));
                 }
-                Ok(ReNode::Group(Box::new(inner)))
+                Ok(正则节点::Group(Box::new(inner)))
             }
             '[' => self.解析字符类(),
-            '.' => Ok(ReNode::Any),
-            '^' => Ok(ReNode::Start(self.multiline)),
-            '$' => Ok(ReNode::End(self.multiline)),
+            '.' => Ok(正则节点::Any),
+            '^' => Ok(正则节点::Start(self.multiline)),
+            '$' => Ok(正则节点::End(self.multiline)),
             '\\' => self.解析转义(),
-            c => Ok(if self.icase { ReNode::CharCi(c) } else { ReNode::Char(c) }),
+            c => Ok(if self.icase { 正则节点::CharCi(c) } else { 正则节点::Char(c) }),
         }
     }
 
-    fn 解析转义(&mut self) -> Result<ReNode, 运行时错误> {
+    fn 解析转义(&mut self) -> Result<正则节点, 运行时错误> {
         let c = self.下一个字符()?;
         Ok(match c {
-            'd' => ReNode::Class(vec![('0', '9')], false, self.icase),
-            'D' => ReNode::Class(vec![('0', '9')], true, self.icase),
-            'w' => ReNode::Class(vec![('a', 'z'), ('A', 'Z'), ('0', '9'), ('_', '_')], false, self.icase),
-            'W' => ReNode::Class(vec![('a', 'z'), ('A', 'Z'), ('0', '9'), ('_', '_')], true, self.icase),
-            's' => ReNode::Class(vec![(' ', ' '), ('\t', '\t'), ('\n', '\n'), ('\r', '\r')], false, self.icase),
-            'S' => ReNode::Class(vec![(' ', ' '), ('\t', '\t'), ('\n', '\n'), ('\r', '\r')], true, self.icase),
-            'n' => ReNode::Char('\n'),
-            't' => ReNode::Char('\t'),
-            'r' => ReNode::Char('\r'),
-            'b' => ReNode::WordBoundary(true),
-            'B' => ReNode::WordBoundary(false),
-            'A' => ReNode::Start(false),
-            'Z' => ReNode::End(false),
+            'd' => 正则节点::Class(vec![('0', '9')], false, self.icase),
+            'D' => 正则节点::Class(vec![('0', '9')], true, self.icase),
+            'w' => 正则节点::Class(vec![('a', 'z'), ('A', 'Z'), ('0', '9'), ('_', '_')], false, self.icase),
+            'W' => 正则节点::Class(vec![('a', 'z'), ('A', 'Z'), ('0', '9'), ('_', '_')], true, self.icase),
+            's' => 正则节点::Class(vec![(' ', ' '), ('\t', '\t'), ('\n', '\n'), ('\r', '\r')], false, self.icase),
+            'S' => 正则节点::Class(vec![(' ', ' '), ('\t', '\t'), ('\n', '\n'), ('\r', '\r')], true, self.icase),
+            'n' => 正则节点::Char('\n'),
+            't' => 正则节点::Char('\t'),
+            'r' => 正则节点::Char('\r'),
+            'b' => 正则节点::WordBoundary(true),
+            'B' => 正则节点::WordBoundary(false),
+            'A' => 正则节点::Start(false),
+            'Z' => 正则节点::End(false),
             other => {
                 if self.icase {
-                    ReNode::CharCi(other)
+                    正则节点::CharCi(other)
                 } else {
-                    ReNode::Char(other)
+                    正则节点::Char(other)
                 }
             }
         })
     }
 
-    fn 解析字符类(&mut self) -> Result<ReNode, 运行时错误> {
+    fn 解析字符类(&mut self) -> Result<正则节点, 运行时错误> {
         let mut neg = false;
         if self.peek() == Some('^') {
             self.pos += 1;
@@ -5625,34 +5625,34 @@ impl ReParser {
                 ranges.push((c, c));
             }
         }
-        Ok(ReNode::Class(ranges, neg, self.icase))
+        Ok(正则节点::Class(ranges, neg, self.icase))
     }
 }
 
-fn 正则_结束位置(node: &ReNode, t: &[char], pos: usize) -> Vec<usize> {
+fn 正则_结束位置(node: &正则节点, t: &[char], pos: usize) -> Vec<usize> {
     match node {
-        ReNode::CharCi(c) => {
+        正则节点::CharCi(c) => {
             if pos < t.len() && t[pos].to_lowercase().eq(c.to_lowercase()) {
                 vec![pos + 1]
             } else {
                 Vec::new()
             }
         }
-        ReNode::Char(c) => {
+        正则节点::Char(c) => {
             if t.get(pos) == Some(c) {
                 vec![pos + 1]
             } else {
                 Vec::new()
             }
         }
-        ReNode::Any => {
+        正则节点::Any => {
             if pos < t.len() {
                 vec![pos + 1]
             } else {
                 Vec::new()
             }
         }
-        ReNode::Class(ranges, neg, ci) => {
+        正则节点::Class(ranges, neg, ci) => {
             if pos < t.len() {
                 let c = t[pos];
                 let mut hit = ranges.iter().any(|(a, b)| *a <= c && c <= *b);
@@ -5670,21 +5670,21 @@ fn 正则_结束位置(node: &ReNode, t: &[char], pos: usize) -> Vec<usize> {
             }
             Vec::new()
         }
-        ReNode::Start(multiline) => {
+        正则节点::Start(multiline) => {
             if pos == 0 || (*multiline && pos > 0 && t[pos - 1] == '\n') {
                 vec![pos]
             } else {
                 Vec::new()
             }
         }
-        ReNode::End(multiline) => {
+        正则节点::End(multiline) => {
             if pos == t.len() || (*multiline && pos < t.len() && t[pos] == '\n') {
                 vec![pos]
             } else {
                 Vec::new()
             }
         }
-        ReNode::WordBoundary(outer) => {
+        正则节点::WordBoundary(outer) => {
             let is_word = |c: char| c.is_alphanumeric() || c == '_';
             let before = pos > 0 && is_word(t[pos - 1]);
             let after = pos < t.len() && is_word(t[pos]);
@@ -5694,15 +5694,15 @@ fn 正则_结束位置(node: &ReNode, t: &[char], pos: usize) -> Vec<usize> {
                 Vec::new()
             }
         }
-        ReNode::Group(inner) => 正则_结束位置(inner, t, pos),
-        ReNode::Alt(alts) => {
+        正则节点::Group(inner) => 正则_结束位置(inner, t, pos),
+        正则节点::Alt(alts) => {
             let mut out = Vec::new();
             for a in alts {
                 out.extend(正则_结束位置(a, t, pos));
             }
             out
         }
-        ReNode::Concat(parts) => {
+        正则节点::Concat(parts) => {
             let mut cur = vec![pos];
             for part in parts {
                 let mut next = Vec::new();
@@ -5718,7 +5718,7 @@ fn 正则_结束位置(node: &ReNode, t: &[char], pos: usize) -> Vec<usize> {
             }
             cur
         }
-        ReNode::Repeat(inner, min, max) => {
+        正则节点::Repeat(inner, min, max) => {
             let limit = max.unwrap_or(t.len() + 1);
             let mut result = Vec::new();
             let mut level = vec![pos];
@@ -5751,7 +5751,7 @@ fn 正则_结束位置(node: &ReNode, t: &[char], pos: usize) -> Vec<usize> {
     }
 }
 
-fn 正则_编译(pattern: &str) -> Result<ReNode, 运行时错误> {
+fn 正则_编译(pattern: &str) -> Result<正则节点, 运行时错误> {
     let mut pat = pattern.to_string();
     let mut icase = false;
     let mut multiline = false;
@@ -5766,7 +5766,7 @@ fn 正则_编译(pattern: &str) -> Result<ReNode, 运行时错误> {
             break;
         }
     }
-    let mut p = ReParser {
+    let mut p = 正则解析器 {
         chars: pat.chars().collect(),
         pos: 0,
         icase,
@@ -5776,7 +5776,7 @@ fn 正则_编译(pattern: &str) -> Result<ReNode, 运行时错误> {
 }
 
 /// 从 `from` 开始找最左匹配（贪婪：取最远结束位置）。
-fn 正则_查找(pat: &ReNode, t: &[char], from: usize) -> Option<(usize, usize)> {
+fn 正则_查找(pat: &正则节点, t: &[char], from: usize) -> Option<(usize, usize)> {
     let mut i = from;
     while i <= t.len() {
         if let Some(end) = 正则_结束位置(pat, t, i).into_iter().max() {
@@ -5952,7 +5952,7 @@ fn 正则_查找全部(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运�
 
 #[allow(dead_code)]
 fn 建正则_旧() -> 值 {
-    let mut b = ModBuilder::new();
+    let mut b = 模块构建器::new();
     b.func("搜索", "search", 正则_搜索);
     b.func("全部匹配", "findall", 正则_全部匹配);
     b.func("替换", "sub", 正则_替换);
@@ -6106,7 +6106,7 @@ fn 函数工具_缓存调用(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 
 }
 
 fn 建函数工具() -> 值 {
-    let mut b = ModBuilder::new();
+    let mut b = 模块构建器::new();
     b.func("归约", "reduce", 函数工具_归约);
     b.func("部分", "partial", 函数工具_部分);
     b.func("缓存", "cache", 函数工具_缓存);
@@ -6124,7 +6124,7 @@ fn 建函数工具() -> 值 {
 // 并不重要，但为了可读性（`打印(类型注解.任意)`）统一给成带前缀的文本。
 
 fn 建类型注解() -> 值 {
-    let mut b = ModBuilder::new();
+    let mut b = 模块构建器::new();
     let mk = |s: &str| 文本值(&format!("类型注解.{}", s));
     b.value("任意", "Any", mk("任意"))
         .value("可选", "Optional", mk("可选"))
@@ -6170,7 +6170,7 @@ fn ty_generic(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错�
 // ———————————————————————————————————————————————————————————
 
 fn 建调试() -> 值 {
-    let mut b = ModBuilder::new();
+    let mut b = 模块构建器::new();
     b.func("断点", "breakpoint", 调试_断点)
         .func("启用", "enable", 调试_启用)
         .func("加断点", "set_breakpoint", 调试_设置断点)
@@ -6238,7 +6238,7 @@ fn 调试_设置断点(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行
 // 中文字典键本来就不分大小写，英文键小写的差异在文档里注明。
 
 fn 建配置() -> 值 {
-    let mut b = ModBuilder::new();
+    let mut b = 模块构建器::new();
     b.func("配置", "ConfigParser", 配置_新建)
         .func("读", "read", 配置_读)
         .func("读文本", "read_string", 配置_读)
@@ -6426,7 +6426,7 @@ fn 配置_有段(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时�
 // ———————————————————————————————————————————————————————————
 
 fn 建文本包装() -> 值 {
-    let mut b = ModBuilder::new();
+    let mut b = 模块构建器::new();
     b.func("换行", "wrap", 文本包装_换行)
         .func("填充", "fill", 文本包装_填充)
         .func("缩进", "indent", 文本包装_缩进函数)
@@ -6590,7 +6590,7 @@ fn 文本包装_缩短(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运�
 // ———————————————————————————————————————————————————————————
 
 fn 建美化打印() -> 值 {
-    let mut b = ModBuilder::new();
+    let mut b = 模块构建器::new();
     b.func("格式", "pformat", 美化打印_格式)
         .func("美化", "pprint", 美化打印_美化);
     b.finish("美化打印")
@@ -6728,7 +6728,7 @@ fn 建字符串常量() -> 值 {
     let octdigits = "01234567";
     let whitespace = " \t\n\r\u{b}\u{c}";
     let printable = format!("{}{}{}{}", digits, letters, STRING_PUNCTUATION, whitespace);
-    let mut b = ModBuilder::new();
+    let mut b = 模块构建器::new();
     b.value("ascii小写", "ascii_lowercase", 文本值(lower))
         .value("ascii大写", "ascii_uppercase", 文本值(upper))
         .value("ascii字母", "ascii_letters", 文本值(letters))
@@ -6770,7 +6770,7 @@ fn sw_capwords(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错�
 // CPython 的 `queue.Empty` 在这里表现为 `运行时错误("队列为空")`。
 
 fn 建队列() -> 值 {
-    let mut b = ModBuilder::new();
+    let mut b = 模块构建器::new();
     b.func("队列", "Queue", 队列_新建)
         .func("后进先出", "LifoQueue", 队列_后进先出)
         .func("优先队列", "PriorityQueue", 队列_优先)

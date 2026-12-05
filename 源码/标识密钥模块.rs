@@ -72,13 +72,13 @@ fn 密钥选择(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错�
 }
 
 fn 建唯一标识() -> 值 {
-    let mut b = ModBuilder::new();
+    let mut b = 模块构建器::new();
     b.func("四", "uuid4", 生成唯一标识四);
     b.finish("唯一标识")
 }
 
 fn 建密钥() -> 值 {
-    let mut b = ModBuilder::new();
+    let mut b = 模块构建器::new();
     b.func("令牌十六进制", "token_hex", 密钥令牌十六进制);
     b.func("令牌字节", "token_bytes", 密钥令牌字节);
     b.func("选择元素", "choice", 密钥选择);

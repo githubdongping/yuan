@@ -1,90 +1,90 @@
 // 本文件由 工具/生成缓存.py 生成，请勿手改。
-use crate::语法树::{BinOp, CmpOp, UnOp};
+use crate::语法树::{二元运算, 比较运算, 一元运算};
 use crate::字节码::{处理器种类, 操作};
 
-fn binop_id(x: &BinOp) -> u8 {
+fn binop_id(x: &二元运算) -> u8 {
     match x {
-        BinOp::Add => 0,
-        BinOp::Sub => 1,
-        BinOp::Mul => 2,
-        BinOp::MatMul => 3,
-        BinOp::Div => 4,
-        BinOp::FloorDiv => 5,
-        BinOp::Mod => 6,
-        BinOp::Pow => 7,
-        BinOp::LShift => 8,
-        BinOp::RShift => 9,
-        BinOp::BitOr => 10,
-        BinOp::BitXor => 11,
-        BinOp::BitAnd => 12,
+        二元运算::Add => 0,
+        二元运算::Sub => 1,
+        二元运算::Mul => 2,
+        二元运算::MatMul => 3,
+        二元运算::Div => 4,
+        二元运算::FloorDiv => 5,
+        二元运算::模块节点 => 6,
+        二元运算::Pow => 7,
+        二元运算::LShift => 8,
+        二元运算::RShift => 9,
+        二元运算::BitOr => 10,
+        二元运算::BitXor => 11,
+        二元运算::BitAnd => 12,
     }
 }
 
-fn binop_from(id: u8) -> Option<BinOp> {
+fn binop_from(id: u8) -> Option<二元运算> {
     Some(match id {
-        0 => BinOp::Add,
-        1 => BinOp::Sub,
-        2 => BinOp::Mul,
-        3 => BinOp::MatMul,
-        4 => BinOp::Div,
-        5 => BinOp::FloorDiv,
-        6 => BinOp::Mod,
-        7 => BinOp::Pow,
-        8 => BinOp::LShift,
-        9 => BinOp::RShift,
-        10 => BinOp::BitOr,
-        11 => BinOp::BitXor,
-        12 => BinOp::BitAnd,
+        0 => 二元运算::Add,
+        1 => 二元运算::Sub,
+        2 => 二元运算::Mul,
+        3 => 二元运算::MatMul,
+        4 => 二元运算::Div,
+        5 => 二元运算::FloorDiv,
+        6 => 二元运算::模块节点,
+        7 => 二元运算::Pow,
+        8 => 二元运算::LShift,
+        9 => 二元运算::RShift,
+        10 => 二元运算::BitOr,
+        11 => 二元运算::BitXor,
+        12 => 二元运算::BitAnd,
         _ => return None,
     })
 }
 
-fn unop_id(x: &UnOp) -> u8 {
+fn unop_id(x: &一元运算) -> u8 {
     match x {
-        UnOp::Not => 0,
-        UnOp::UAdd => 1,
-        UnOp::USub => 2,
-        UnOp::Invert => 3,
+        一元运算::Not => 0,
+        一元运算::UAdd => 1,
+        一元运算::USub => 2,
+        一元运算::Invert => 3,
     }
 }
 
-fn unop_from(id: u8) -> Option<UnOp> {
+fn unop_from(id: u8) -> Option<一元运算> {
     Some(match id {
-        0 => UnOp::Not,
-        1 => UnOp::UAdd,
-        2 => UnOp::USub,
-        3 => UnOp::Invert,
+        0 => 一元运算::Not,
+        1 => 一元运算::UAdd,
+        2 => 一元运算::USub,
+        3 => 一元运算::Invert,
         _ => return None,
     })
 }
 
-fn cmpop_id(x: &CmpOp) -> u8 {
+fn cmpop_id(x: &比较运算) -> u8 {
     match x {
-        CmpOp::Eq => 0,
-        CmpOp::NotEq => 1,
-        CmpOp::Lt => 2,
-        CmpOp::LtE => 3,
-        CmpOp::Gt => 4,
-        CmpOp::GtE => 5,
-        CmpOp::Is => 6,
-        CmpOp::IsNot => 7,
-        CmpOp::In => 8,
-        CmpOp::NotIn => 9,
+        比较运算::Eq => 0,
+        比较运算::NotEq => 1,
+        比较运算::Lt => 2,
+        比较运算::LtE => 3,
+        比较运算::Gt => 4,
+        比较运算::GtE => 5,
+        比较运算::Is => 6,
+        比较运算::IsNot => 7,
+        比较运算::In => 8,
+        比较运算::NotIn => 9,
     }
 }
 
-fn cmpop_from(id: u8) -> Option<CmpOp> {
+fn cmpop_from(id: u8) -> Option<比较运算> {
     Some(match id {
-        0 => CmpOp::Eq,
-        1 => CmpOp::NotEq,
-        2 => CmpOp::Lt,
-        3 => CmpOp::LtE,
-        4 => CmpOp::Gt,
-        5 => CmpOp::GtE,
-        6 => CmpOp::Is,
-        7 => CmpOp::IsNot,
-        8 => CmpOp::In,
-        9 => CmpOp::NotIn,
+        0 => 比较运算::Eq,
+        1 => 比较运算::NotEq,
+        2 => 比较运算::Lt,
+        3 => 比较运算::LtE,
+        4 => 比较运算::Gt,
+        5 => 比较运算::GtE,
+        6 => 比较运算::Is,
+        7 => 比较运算::IsNot,
+        8 => 比较运算::In,
+        9 => 比较运算::NotIn,
         _ => return None,
     })
 }
@@ -500,9 +500,9 @@ pub fn op_解码(r: &mut 读器<'_>) -> Result<操作, String> {
         20 => 操作::Call(r.var()? as usize),
         21 => 操作::CallMethod(r.var()? as usize, r.var()? as usize),
         22 => 操作::CallMethodKw(r.var()? as usize, r.var()? as usize, r.var()? as usize),
-        23 => 操作::BinaryOp(binop_from(r.u8()?).ok_or_else(|| format!("未知 BinOp 编号"))?),
-        24 => 操作::UnaryOp(unop_from(r.u8()?).ok_or_else(|| format!("未知 UnOp 编号"))?),
-        25 => 操作::Compare(cmpop_from(r.u8()?).ok_or_else(|| format!("未知 CmpOp 编号"))?),
+        23 => 操作::BinaryOp(binop_from(r.u8()?).ok_or_else(|| format!("未知 二元运算 编号"))?),
+        24 => 操作::UnaryOp(unop_from(r.u8()?).ok_or_else(|| format!("未知 一元运算 编号"))?),
+        25 => 操作::Compare(cmpop_from(r.u8()?).ok_or_else(|| format!("未知 比较运算 编号"))?),
         26 => 操作::BuildList(r.var()? as usize),
         27 => 操作::BuildTuple(r.var()? as usize),
         28 => 操作::BuildSet(r.var()? as usize),

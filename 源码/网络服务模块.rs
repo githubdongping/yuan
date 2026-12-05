@@ -148,7 +148,7 @@ fn 服务停止(_vm: &mut crate::虚拟机::虚拟机, args: Vec<值>) -> Result
 }
 
 fn 建网络服务() -> 值 {
-    let mut b = ModBuilder::new();
+    let mut b = 模块构建器::new();
     b.func("静态服务器", "serve_static", 服务启动)
         .func("停止服务器", "stop", 服务停止);
     b.finish("网络服务")

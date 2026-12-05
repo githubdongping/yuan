@@ -43,7 +43,7 @@ const PAGE_SIZE: usize = 4096;
 /// 一段装载好的可执行机器码。
 ///
 /// 析构时释放内存；`entry()` 返回的地址可以直接 `transmute` 成函数指针。
-pub struct ExecutableBuffer {
+pub struct 可执行缓冲 {
     #[cfg(windows)]
     mem: *mut u8,
     #[cfg(windows)]
@@ -52,9 +52,9 @@ pub struct ExecutableBuffer {
     _empty: (),
 }
 
-impl ExecutableBuffer {
+impl 可执行缓冲 {
     /// 把 `code` 拷进一块可执行内存。
-    pub fn new(code: &[u8]) -> Result<ExecutableBuffer, String> {
+    pub fn new(code: &[u8]) -> Result<可执行缓冲, String> {
         if code.is_empty() {
             return Err("机器码为空".to_string());
         }
@@ -76,7 +76,7 @@ impl ExecutableBuffer {
                 std::ptr::copy_nonoverlapping(code.as_ptr(), mem, code.len());
                 FlushInstructionCache(GetCurrentProcess(), mem as *const c_void, code.len());
             }
-            Ok(ExecutableBuffer { mem, size })
+            Ok(可执行缓冲 { mem, size })
         }
         #[cfg(not(windows))]
         {
@@ -111,7 +111,7 @@ impl ExecutableBuffer {
 }
 
 #[cfg(windows)]
-impl Drop for ExecutableBuffer {
+impl Drop for 可执行缓冲 {
     fn drop(&mut self) {
         if !self.mem.is_null() {
             unsafe {
@@ -125,14 +125,14 @@ impl Drop for ExecutableBuffer {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::后端::汇编::{Asm, Reg};
+    use crate::后端::汇编::{汇编, 寄存器};
 
     #[test]
     fn 装载并调用() {
-        let mut a = Asm::new();
-        a.mov_imm64(Reg::Rax, 7);
+        let mut a = 汇编::new();
+        a.mov_imm64(寄存器::Rax, 7);
         a.ret();
-        let buf = ExecutableBuffer::new(a.bytes()).expect("装载失败");
+        let buf = 可执行缓冲::new(a.bytes()).expect("装载失败");
         assert!(buf.allocated() >= 1);
         let f: extern "system" fn() -> i64 = unsafe { std::mem::transmute(buf.entry()) };
         assert_eq!(f(), 7);
@@ -140,19 +140,19 @@ mod tests {
 
     #[test]
     fn 空机器码被拒绝() {
-        assert!(ExecutableBuffer::new(&[]).is_err());
+        assert!(可执行缓冲::new(&[]).is_err());
     }
 
     #[test]
     fn 多段机器码互不干扰() {
-        let mut a = Asm::new();
-        a.mov_imm64(Reg::Rax, 1);
+        let mut a = 汇编::new();
+        a.mov_imm64(寄存器::Rax, 1);
         a.ret();
-        let mut b = Asm::new();
-        b.mov_imm64(Reg::Rax, 2);
+        let mut b = 汇编::new();
+        b.mov_imm64(寄存器::Rax, 2);
         b.ret();
-        let ba = ExecutableBuffer::new(a.bytes()).unwrap();
-        let bb = ExecutableBuffer::new(b.bytes()).unwrap();
+        let ba = 可执行缓冲::new(a.bytes()).unwrap();
+        let bb = 可执行缓冲::new(b.bytes()).unwrap();
         let fa: extern "system" fn() -> i64 = unsafe { std::mem::transmute(ba.entry()) };
         let fb: extern "system" fn() -> i64 = unsafe { std::mem::transmute(bb.entry()) };
         assert_eq!(fa(), 1);

@@ -1,8 +1,8 @@
-//! 词法分析器 —— 对应 CPython 的 `Parser/tokenizer.c`。
+//! 词法分析器 —— 对应 CPython 的 `解析器对象/tokenizer.c`。
 //!
 //! 与英文 Python 相比有三处不同，这三处决定了本文件的大部分设计：
 //!
-//! 1. **关键字只有中文**：词法层直接查中文关键字表得到 [`Kw`]；英文关键字
+//! 1. **关键字只有中文**：词法层直接查中文关键字表得到 [`关键字种类`]；英文关键字
 //!    （`if`/`for`/`def`/`True`/`None` ……）已移除，按普通标识符处理。
 //! 2. **符号只认半角**：`（`、`，`、`：` 等全角标点在代码里按非法字符报错
 //!    （`FULLWIDTH_HINTS` 只用于给出「请改用半角」的提示）；**字符串字面量
@@ -12,8 +12,8 @@
 
 use std::rc::Rc;
 
-use crate::错误::CompileError;
-use crate::语法规范::{self, Kw};
+use crate::错误::编译错误;
+use crate::语法规范::{self, 关键字种类};
 
 // ---------------------------------------------------------------------------
 // 公共类型
@@ -25,7 +25,7 @@ pub enum 记号种类 {
     /// 标识符（允许 Unicode 汉字，例如 `矩形`）。
     Name(String),
     /// 关键字（只有中文写法）。
-    Keyword(Kw),
+    关键字实参(关键字种类),
     /// 整数字面量。
     Int(i64),
     /// 浮点数字面量。
@@ -63,7 +63,7 @@ pub enum 格式化段种类 {
     /// 字面文本（`{{`/`}}` 已还原成单个大括号）。
     Lit(String),
     /// 替换字段 `{表达式}`。
-    Expr {
+    表达式 {
         /// 表达式词法分析的结果，可直接交给语法分析器。
         tokens: Vec<记号>,
         /// 转换符：`r` / `s` / `a`。
@@ -151,7 +151,7 @@ const STR_PREFIXES: &[&str] = &[
 
 /// 字符串前缀。
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
-struct StrPrefix {
+struct 文本前缀 {
     /// 原始字符串：不处理转义。
     raw: bool,
     /// 字节串字面量。
@@ -161,7 +161,7 @@ struct StrPrefix {
 }
 
 /// 词法分析器内部状态。
-struct Lexer {
+struct 词法分析器 {
     /// 报错时使用的文件名。
     filename: Rc<str>,
     /// 源码字符（已把 `\r\n` / `\r` 统一成 `\n`）。
@@ -188,7 +188,7 @@ struct Lexer {
     tok_col: u32,
 }
 
-impl Lexer {
+impl 词法分析器 {
     /// 新建词法分析器。
     fn new(src: &str, filename: &str) -> Self {
         // 先把换行统一成 `\n`，否则 Windows 的 `\r\n` 会让列号错位。
@@ -204,7 +204,7 @@ impl Lexer {
                 chars.push(c);
             }
         }
-        Lexer {
+        词法分析器 {
             filename: Rc::from(filename),
             chars,
             pos: 0,
@@ -246,8 +246,8 @@ impl Lexer {
     }
 
     /// 构造编译期错误。
-    fn err(&self, message: impl Into<String>) -> CompileError {
-        CompileError {
+    fn err(&self, message: impl Into<String>) -> 编译错误 {
+        编译错误 {
             message: message.into(),
             file: self.filename.clone(),
             line: self.line + self.line_base - 1,
@@ -271,7 +271,7 @@ impl Lexer {
     // -- 主循环 ---------------------------------------------------------
 
     /// 执行完整的词法分析。
-    fn run(&mut self) -> Result<(), CompileError> {
+    fn run(&mut self) -> Result<(), 编译错误> {
         loop {
             // 物理行首：先算缩进，再决定这一行是否真的开始一条语句。
             if self.paren_depth == 0 && self.at_line_start {
@@ -328,7 +328,7 @@ impl Lexer {
                 '\\' => self.line_continuation()?,
                 // 字符串（可能带前缀）
                 '\'' | '"' => {
-                    let tok = self.lex_string(StrPrefix::default())?;
+                    let tok = self.lex_string(文本前缀::default())?;
                     self.push(tok.kind);
                 }
                 // 数字
@@ -395,7 +395,7 @@ impl Lexer {
     }
 
     /// 根据缩进宽度发出 Indent / Dedent。
-    fn apply_indent(&mut self, width: u32) -> Result<(), CompileError> {
+    fn apply_indent(&mut self, width: u32) -> Result<(), 编译错误> {
         let top = self.indents.last().copied().unwrap_or(0);
         if width > top {
             self.indents.push(width);
@@ -433,7 +433,7 @@ impl Lexer {
     }
 
     /// 处理反斜杠续行。
-    fn line_continuation(&mut self) -> Result<(), CompileError> {
+    fn line_continuation(&mut self) -> Result<(), 编译错误> {
         self.bump(); // 反斜杠
         // 允许换行前有尾随空白
         while matches!(self.cur(), Some(' ') | Some('\t')) {
@@ -451,7 +451,7 @@ impl Lexer {
 
     // -- 标识符与关键字 -------------------------------------------------
 
-    /// 扫描标识符；恰好是中文关键字则产出 `Keyword`（英文关键字已移除）。
+    /// 扫描标识符；恰好是中文关键字则产出 `关键字实参`（英文关键字已移除）。
     fn lex_name_or_keyword(&mut self) {
         let start = self.pos;
         while let Some(c) = self.cur() {
@@ -463,7 +463,7 @@ impl Lexer {
         }
         let 文本错误: String = self.chars[start..self.pos].iter().collect();
         match 语法规范::kw_of(&文本错误) {
-            Some(kw) => self.push(记号种类::Keyword(kw)),
+            Some(kw) => self.push(记号种类::关键字实参(kw)),
             None => self.push(记号种类::Name(文本错误)),
         }
     }
@@ -487,7 +487,7 @@ impl Lexer {
     }
 
     /// 扫描一个运算符或分隔符。
-    fn lex_operator(&mut self) -> Result<(), CompileError> {
+    fn lex_operator(&mut self) -> Result<(), 编译错误> {
         for op in OPERATORS {
             if self.matches_at(op) {
                 for _ in 0..op.chars().count() {
@@ -516,7 +516,7 @@ impl Lexer {
     // -- 数字 -----------------------------------------------------------
 
     /// 扫描数字字面量。
-    fn lex_number(&mut self) -> Result<(), CompileError> {
+    fn lex_number(&mut self) -> Result<(), 编译错误> {
         let start = self.pos;
         // 0x / 0o / 0b 前缀
         if self.cur() == Some('0') {
@@ -615,7 +615,7 @@ impl Lexer {
     // -- 字符串 ---------------------------------------------------------
 
     /// 判断当前位置是否是字符串前缀，返回前缀与它占用的字符数。
-    fn try_str_prefix(&self) -> Option<(StrPrefix, usize)> {
+    fn try_str_prefix(&self) -> Option<(文本前缀, usize)> {
         let c0 = self.norm_at(0)?;
         if !matches!(c0, 'r' | 'R' | 'b' | 'B' | 'u' | 'U' | 'f' | 'F') {
             return None;
@@ -636,7 +636,7 @@ impl Lexer {
             Some(q) if q == '\'' || q == '"' => {}
             _ => return None,
         }
-        let prefix = StrPrefix {
+        let prefix = 文本前缀 {
             raw: 文本错误.contains('r') || 文本错误.contains('R'),
             bytes: 文本错误.contains('b') || 文本错误.contains('B'),
             fstring: 文本错误.contains('f') || 文本错误.contains('F'),
@@ -645,12 +645,12 @@ impl Lexer {
     }
 
     /// 扫描一个不带前缀的字符串。
-    fn lex_string(&mut self, prefix: StrPrefix) -> Result<记号, CompileError> {
+    fn lex_string(&mut self, prefix: 文本前缀) -> Result<记号, 编译错误> {
         self.lex_string_with_prefix(prefix, 0)
     }
 
     /// 扫描一个字符串（含前缀）。
-    fn lex_string_with_prefix(&mut self, prefix: StrPrefix, prefix_len: usize) -> Result<记号, CompileError> {
+    fn lex_string_with_prefix(&mut self, prefix: 文本前缀, prefix_len: usize) -> Result<记号, 编译错误> {
         let line = self.line;
         let col = self.col;
         for _ in 0..prefix_len {
@@ -687,7 +687,7 @@ impl Lexer {
     }
 
     /// 读取固定位数的十六进制数字（用于 `\xNN`、`\uNNNN`）。
-    fn read_hex(&mut self, n: usize) -> Result<char, CompileError> {
+    fn read_hex(&mut self, n: usize) -> Result<char, 编译错误> {
         let mut value: u32 = 0;
         for _ in 0..n {
             let c = match self.cur() {
@@ -707,7 +707,7 @@ impl Lexer {
     /// 处理一个转义序列并追加到 `out`。
     ///
     /// 调用时当前字符是反斜杠；返回 `false` 表示这是一个续行转义（不产生字符）。
-    fn push_escape(&mut self, out: &mut String) -> Result<bool, CompileError> {
+    fn push_escape(&mut self, out: &mut String) -> Result<bool, 编译错误> {
         self.bump(); // 反斜杠
         let e = match self.cur() {
             None => return Err(self.err("未闭合的字符串字面量")),
@@ -740,7 +740,7 @@ impl Lexer {
     }
 
     /// 扫描普通字符串的正文（不含引号）。
-    fn lex_str_body(&mut self, raw: bool, triple: bool, quote: char) -> Result<String, CompileError> {
+    fn lex_str_body(&mut self, raw: bool, triple: bool, quote: char) -> Result<String, 编译错误> {
         let mut out = String::new();
         loop {
             let c = match self.cur() {
@@ -788,7 +788,7 @@ impl Lexer {
     // -- f-string --------------------------------------------------------
 
     /// 扫描 f-string 正文，返回片段序列。
-    fn lex_fstring_body(&mut self, raw: bool, triple: bool, quote: char) -> Result<Vec<格式化段>, CompileError> {
+    fn lex_fstring_body(&mut self, raw: bool, triple: bool, quote: char) -> Result<Vec<格式化段>, 编译错误> {
         let mut segs: Vec<格式化段> = Vec::new();
         let mut lit = String::new();
         loop {
@@ -874,7 +874,7 @@ impl Lexer {
     ///
     /// 返回 `(字段, 自文档化前缀)`：后者只在 `f"{x=}"` 这种写法下非空，
     /// 此时 `x=` 这段字面量需要插到表达式结果之前。
-    fn lex_fstring_field(&mut self, raw: bool) -> Result<(格式化段, Option<String>), CompileError> {
+    fn lex_fstring_field(&mut self, raw: bool) -> Result<(格式化段, Option<String>), 编译错误> {
         let field_line = self.line;
         self.bump(); // '{'
         let expr_start = self.pos;
@@ -973,7 +973,7 @@ impl Lexer {
         };
         Ok((
             格式化段 {
-                kind: 格式化段种类::Expr {
+                kind: 格式化段种类::表达式 {
                     tokens,
                     conv,
                     spec,
@@ -984,7 +984,7 @@ impl Lexer {
     }
 
     /// 解析格式规格 `{表达式:>10}` 中的 `:...` 部分。
-    fn lex_fstring_spec(&mut self, raw: bool) -> Result<Vec<格式化段>, CompileError> {
+    fn lex_fstring_spec(&mut self, raw: bool) -> Result<Vec<格式化段>, 编译错误> {
         self.bump(); // ':'
         let mut segs: Vec<格式化段> = Vec::new();
         let mut lit = String::new();
@@ -1051,7 +1051,7 @@ impl Lexer {
     }
 
     /// 跳过 f-string 表达式内部的一段字符串字面量。
-    fn skip_embedded_string(&mut self) -> Result<(), CompileError> {
+    fn skip_embedded_string(&mut self) -> Result<(), 编译错误> {
         let quote = match self.cur() {
             None => return Err(self.err("未闭合的字符串字面量")),
             Some(q) => q,
@@ -1082,14 +1082,14 @@ impl Lexer {
 // ---------------------------------------------------------------------------
 
 /// 对整段源码做词法分析。文件名用于错误信息。
-pub fn lex(src: &str, filename: &str) -> Result<Vec<记号>, CompileError> {
+pub fn lex(src: &str, filename: &str) -> Result<Vec<记号>, 编译错误> {
     // 容忍文件开头的 UTF-8 BOM（Windows 记事本/PowerShell 常见）。
     lex_at(src.strip_prefix('\u{feff}').unwrap_or(src), filename, 1)
 }
 
 /// 词法分析，并指定源码首行对应的原始行号（f-string 嵌套时用）。
-fn lex_at(src: &str, filename: &str, line_base: u32) -> Result<Vec<记号>, CompileError> {
-    let mut lx = Lexer::new(src, filename);
+fn lex_at(src: &str, filename: &str, line_base: u32) -> Result<Vec<记号>, 编译错误> {
+    let mut lx = 词法分析器::new(src, filename);
     lx.line_base = line_base;
     lx.run()?;
     Ok(lx.tokens)

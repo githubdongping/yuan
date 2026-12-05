@@ -9,7 +9,7 @@
 
 use std::rc::Rc;
 
-use crate::语法树::{BinOp, CmpOp, UnOp};
+use crate::语法树::{二元运算, 比较运算, 一元运算};
 use crate::值模块::值;
 
 /// 代码对象标志位 —— 对应 CPython 的 `CO_VARARGS` 等。
@@ -115,11 +115,11 @@ pub enum 操作 {
     /// 方法调用（带关键字）：`CallMethodKw(名字下标, 位置参数个数, 关键字名元组常量下标)`。
     CallMethodKw(usize, usize, usize),
     /// 二元运算。
-    BinaryOp(BinOp),
+    BinaryOp(二元运算),
     /// 一元运算。
-    UnaryOp(UnOp),
+    UnaryOp(一元运算),
     /// 比较，压入布尔值。
-    Compare(CmpOp),
+    Compare(比较运算),
     /// 构造列表。
     BuildList(usize),
     /// 构造元组。

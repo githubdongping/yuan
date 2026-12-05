@@ -1,7 +1,7 @@
 // 标记：html 转义（html.escape/unescape）+ XML 元素树最小子集（xml.etree.ElementTree）。
 // 文本模板：string.Template 的 `$名` / `${名}` / `$$` 子集。
 // 注意：本文件由 stdlib.rs 用 include! 展开，父模块已导入
-// 运行时错误 / 值 / 字典 / 虚拟机 / ModBuilder / string，不要重复 use。
+// 运行时错误 / 值 / 字典 / 虚拟机 / 模块构建器 / string，不要重复 use。
 
 // ---------------------------------------------------------------- 取值工具
 
@@ -436,7 +436,7 @@ fn 标记添加(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错
 }
 
 pub fn 建标记() -> 值 {
-    let mut b = ModBuilder::new();
+    let mut b = 模块构建器::new();
     b.func("转义", "escape", 标记转义)
         .func("反转义", "unescape", 标记反转义)
         .func("解析树", "fromstring", 标记解析)
@@ -548,7 +548,7 @@ fn 标记安全替换(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行�
 }
 
 pub fn 建文本模板() -> 值 {
-    let mut b = ModBuilder::new();
+    let mut b = 模块构建器::new();
     b.func("模板", "Template", 标记模板)
         .func("替换", "substitute", 标记替换)
         .func("安全替换", "safe_substitute", 标记安全替换);

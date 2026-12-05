@@ -25,18 +25,18 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
 
-use crate::语法树::{BinOp, CmpOp, UnOp};
+use crate::语法树::{二元运算, 比较运算, 一元运算};
 use crate::内建类型::内建类型表;
 use crate::字节码::{代码对象, 处理器, 处理器种类, 指令, 操作};
-use crate::错误::{运行时错误, TraceEntry};
+use crate::错误::{运行时错误, 回溯项};
 use crate::异常::异常登记表;
 use crate::值模块::{
     decimal_align, decimal_cmp_parts, decimal_parse, decimal_to_string, 绑定方法对象, 函数对象,
-    实例, 迭代来源, Module, 字典, 迭代器对象, 值,
+    实例, 迭代来源, 模块对象, 字典, 迭代器对象, 值,
 };
 
 /// 一次执行的控制流。
-enum Flow {
+enum 流程 {
     /// 继续执行下一条指令。
     Continue,
     /// 从当前帧返回。
@@ -520,9 +520,9 @@ impl 虚拟机 {
                         let mut handled = false;
                         if let (值::整数(x), 值::整数(y)) = (&a, &b) {
                             let r = match op {
-                                crate::语法树::BinOp::Add => x.checked_add(*y),
-                                crate::语法树::BinOp::Sub => x.checked_sub(*y),
-                                crate::语法树::BinOp::Mul => x.checked_mul(*y),
+                                crate::语法树::二元运算::Add => x.checked_add(*y),
+                                crate::语法树::二元运算::Sub => x.checked_sub(*y),
+                                crate::语法树::二元运算::Mul => x.checked_mul(*y),
                                 _ => None,
                             };
                             if let Some(z) = r {
@@ -543,18 +543,18 @@ impl 虚拟机 {
                 continue;
             }
             match self.exec(instr) {
-                Ok(Flow::Continue) => {}
-                Ok(Flow::Await) => {
+                Ok(流程::Continue) => {}
+                Ok(流程::Await) => {
                     // 任务挂起在某个未来上：帧原样留在任务里，直接退出。
                     return Ok(result);
                 }
-                Ok(Flow::Suspend) => {
+                Ok(流程::Suspend) => {
                     // 生成器让出或结束：帧已经被取走，若已到 base 层就收尾。
                     if self.frames.len() <= base {
                         return Ok(result);
                     }
                 }
-                Ok(Flow::Return(v)) => {
+                Ok(流程::Return(v)) => {
                     let f = self.frames.pop().unwrap();
                     if self.keep_finished {
                         self.finished = Some(f);
@@ -844,7 +844,7 @@ impl 虚拟机 {
                 .get(f.pc.saturating_sub(1))
                 .map(|i| i.line)
                 .unwrap_or(f.code.firstlineno);
-            e.traceback.push(TraceEntry {
+            e.traceback.push(回溯项 {
                 file: Rc::from(f.code.filename.as_str()),
                 line,
                 func: Rc::from(f.name.as_str()),
@@ -862,7 +862,7 @@ impl 虚拟机 {
                 .get(f.pc.saturating_sub(1))
                 .map(|i| i.line)
                 .unwrap_or(f.code.firstlineno);
-            let entry = TraceEntry {
+            let entry = 回溯项 {
                 file: Rc::from(f.code.filename.as_str()),
                 line,
                 func: Rc::from(f.name.as_str()),
@@ -876,7 +876,7 @@ impl 虚拟机 {
     }
 
     /// 把错误里收集到的帧链物化成 `回溯` 对象链（异常实例的 `__回溯__`）。
-    fn traceback_chain(&self, entries: &[TraceEntry]) -> 值 {
+    fn traceback_chain(&self, entries: &[回溯项]) -> 值 {
         let mut frames: Vec<(String, usize, String)> = Vec::new();
         if entries.is_empty() {
             if let Some(f) = self.frames.last() {
@@ -1023,7 +1023,7 @@ impl 虚拟机 {
     }
 
     /// 执行一条指令。
-    fn exec(&mut self, instr: crate::字节码::指令) -> Result<Flow, 运行时错误> {        let op = instr.op;
+    fn exec(&mut self, instr: crate::字节码::指令) -> Result<流程, 运行时错误> {        let op = instr.op;
         let line = instr.line;
         let _ = line;
         macro_rules! frame {
@@ -1455,9 +1455,9 @@ impl 虚拟机 {
                     if self.keep_finished {
                         self.finished = Some(f);
                     }
-                    return Ok(Flow::Suspend);
+                    return Ok(流程::Suspend);
                 }
-                return Ok(Flow::Return(v));
+                return Ok(流程::Return(v));
             }
             操作::AwaitValue => {
                 let v = pop!();
@@ -1476,7 +1476,7 @@ impl 虚拟机 {
                                     ));
                                 }
                                 self.pending_future = Some(f);
-                                return Ok(Flow::Await);
+                                return Ok(流程::Await);
                             }
                         }
                     }
@@ -1525,7 +1525,7 @@ impl 虚拟机 {
                         }
                     }
                 }
-                return Ok(Flow::Suspend);
+                return Ok(流程::Suspend);
             }
             操作::YieldFrom => {
                 let v = pop!();
@@ -1551,7 +1551,7 @@ impl 虚拟机 {
                         if let Some(f) = self.frames.pop() {
                             parent.borrow_mut().frame = Some(f);
                         }
-                        return Ok(Flow::Suspend);
+                        return Ok(流程::Suspend);
                     }
                     Ok(None) => {
                         // 委托结束，返回值已经压在栈上，继续执行。
@@ -2208,7 +2208,7 @@ impl 虚拟机 {
                 // 保留操作码，语义与 `ListAppend` 相同。
             }
         }
-        Ok(Flow::Continue)
+        Ok(流程::Continue)
     }
 
     // —— 垃圾回收 ——
@@ -3871,8 +3871,8 @@ impl 虚拟机 {
     // —— 运算 ——
 
     /// 任意精度整数的二元运算。
-    fn big_binary(&mut self, op: BinOp, a: &值, b: &值) -> Result<值, 运行时错误> {
-        use BinOp::*;
+    fn big_binary(&mut self, op: 二元运算, a: &值, b: &值) -> Result<值, 运行时错误> {
+        use 二元运算::*;
         let (x, y) = match (a.大整数值(), b.大整数值()) {
             (Some(x), Some(y)) => (x, y),
             _ => {
@@ -3896,7 +3896,7 @@ impl 虚拟机 {
                 let (q, _) = self.big_divmod(&x, &y)?;
                 Ok(值::自动整数(q))
             }
-            Mod => {
+            模块节点 => {
                 let (_, r) = self.big_divmod(&x, &y)?;
                 Ok(值::自动整数(r))
             }
@@ -3970,15 +3970,15 @@ impl 虚拟机 {
         Ok(值::自动整数(x.幂(n)))
     }
 
-    pub fn binary_op(&mut self, op: BinOp, a: &值, b: &值) -> Result<值, 运行时错误> {
-        use BinOp::*;
+    pub fn binary_op(&mut self, op: 二元运算, a: &值, b: &值) -> Result<值, 运行时错误> {
+        use 二元运算::*;
         // 任意精度整数：只要有一边是大整数，整体走高精度路径。
         if matches!(a, 值::大整数(_)) || matches!(b, 值::大整数(_)) {
             return self.big_binary(op, a, b);
         }
         // 内建类型的快速路径。
         match (op, a, b) {
-            (Mod, 值::文本(f), other) => {
+            (模块节点, 值::文本(f), other) => {
                 return self.percent_format(f, other);
             }
             (BitOr, 值::字典(x), 值::字典(y)) => {
@@ -4127,7 +4127,7 @@ impl 虚拟机 {
                     ))
                 }
             };
-            if matches!(op, Add | Sub | Mul | Div | FloorDiv | Mod | Pow) {
+            if matches!(op, Add | Sub | Mul | Div | FloorDiv | 模块节点 | Pow) {
                 return self.decimal_op(op, x, y);
             }
         }
@@ -4135,7 +4135,7 @@ impl 虚拟机 {
             if matches!(a, 值::浮点(_)) || matches!(b, 值::浮点(_)) {
                 let (x, y) = (转浮点(a), 转浮点(b));
                 if let (Some(x), Some(y)) = (x, y) {
-                    if matches!(op, Add | Sub | Mul | Div | FloorDiv | Mod | Pow) {
+                    if matches!(op, Add | Sub | Mul | Div | FloorDiv | 模块节点 | Pow) {
                         return self.number_op(
                             op,
                             crate::值模块::数值::浮点(x),
@@ -4144,7 +4144,7 @@ impl 虚拟机 {
                     }
                 }
             } else if let (Some(x), Some(y)) = (转分数(a), 转分数(b)) {
-                if matches!(op, Add | Sub | Mul | Div | FloorDiv | Mod | Pow) {
+                if matches!(op, Add | Sub | Mul | Div | FloorDiv | 模块节点 | Pow) {
                     return self.fraction_op(op, x, y);
                 }
             }
@@ -4162,7 +4162,7 @@ impl 虚拟机 {
             }
         }
         if let (Some(x), Some(y)) = (a.as_number(), b.as_number()) {
-            if matches!(op, Add | Sub | Mul | Div | FloorDiv | Mod | Pow) {
+            if matches!(op, Add | Sub | Mul | Div | FloorDiv | 模块节点 | Pow) {
                 return Ok(self.number_op(op, x, y)?);
             }
         }
@@ -4401,9 +4401,9 @@ impl 虚拟机 {
         }
     }
 
-    fn number_op(&mut self, op: BinOp, x: crate::值模块::数值, y: crate::值模块::数值) -> Result<值, 运行时错误> {
+    fn number_op(&mut self, op: 二元运算, x: crate::值模块::数值, y: crate::值模块::数值) -> Result<值, 运行时错误> {
         use crate::值模块::数值;
-        use BinOp::*;
+        use 二元运算::*;
         let both_int = x.is_int() && y.is_int();
         match op {
             Add => {
@@ -4455,7 +4455,7 @@ impl 虚拟机 {
                 }
                 Ok(值::浮点((x.as_f64() / y.as_f64()).floor()))
             }
-            Mod => {
+            模块节点 => {
                 if both_int {
                     let (a, b) = (x.as_i64(), y.as_i64());
                     if b == 0 {
@@ -4493,11 +4493,11 @@ impl 虚拟机 {
     /// 十进制数的四则运算与乘方。
     fn decimal_op(
         &mut self,
-        op: BinOp,
+        op: 二元运算,
         x: (i128, u32),
         y: (i128, u32),
     ) -> Result<值, 运行时错误> {
-        use BinOp::*;
+        use 二元运算::*;
         let overflow = || self.runtime_error("OverflowError", "十进制运算结果超出范围");
         let zero = |me: &mut Self| me.runtime_error("ZeroDivisionError", "十进制除以零");
         let make = |v: i128, s: u32| 值::十进制(v, s);
@@ -4560,7 +4560,7 @@ impl 虚拟机 {
                     Ok(make(q, scale as u32))
                 }
             }
-            FloorDiv | Mod => {
+            FloorDiv | 模块节点 => {
                 if y.0 == 0 {
                     return Err(zero(self));
                 }
@@ -4636,11 +4636,11 @@ impl 虚拟机 {
     /// 分数的四则运算与乘方。
     fn fraction_op(
         &mut self,
-        op: BinOp,
+        op: 二元运算,
         x: (i64, i64),
         y: (i64, i64),
     ) -> Result<值, 运行时错误> {
-        use BinOp::*;
+        use 二元运算::*;
         let overflow = || self.runtime_error("OverflowError", "分数运算结果超出 64 位整数范围");
         match op {
             Add => {
@@ -4689,7 +4689,7 @@ impl 虚拟机 {
                     Err(_) => Err(overflow()),
                 }
             }
-            Mod => {
+            模块节点 => {
                 if y.0 == 0 {
                     return Err(self.runtime_error("ZeroDivisionError", "分数取模除数为零"));
                 }
@@ -4754,11 +4754,11 @@ impl 虚拟机 {
     /// 复数的四则运算与乘方（`x`、`y` 为 `(实部, 虚部)`）。
     fn complex_op(
         &mut self,
-        op: BinOp,
+        op: 二元运算,
         x: (f64, f64),
         y: (f64, f64),
     ) -> Result<值, 运行时错误> {
-        use BinOp::*;
+        use 二元运算::*;
         let make = |re: f64, im: f64| 值::复数(re, im);
         match op {
             Add => Ok(make(x.0 + y.0, x.1 + y.1)),
@@ -4824,10 +4824,10 @@ impl 虚拟机 {
         }
     }
 
-    pub fn unary_op(&mut self, op: UnOp, a: &值) -> Result<值, 运行时错误> {
+    pub fn unary_op(&mut self, op: 一元运算, a: &值) -> Result<值, 运行时错误> {
         match op {
-            UnOp::Not => Ok(值::布尔(!self.is_truthy(a)?)),
-            UnOp::UAdd => {
+            一元运算::Not => Ok(值::布尔(!self.is_truthy(a)?)),
+            一元运算::UAdd => {
                 if let 值::十进制(v, s) = a {
                     return Ok(值::十进制(*v, *s));
                 }
@@ -4848,7 +4848,7 @@ impl 虚拟机 {
                 }
                 self.slot_unary(a, "__正数__", "__pos__")
             }
-            UnOp::USub => {
+            一元运算::USub => {
                 if let 值::十进制(v, s) = a {
                     return Ok(值::十进制(-*v, *s));
                 }
@@ -4869,7 +4869,7 @@ impl 虚拟机 {
                 }
                 self.slot_unary(a, "__负数__", "__neg__")
             }
-            UnOp::Invert => {
+            一元运算::Invert => {
                 if let 值::大整数(b) = a {
                     // 大整数的取反：`~x == -x - 1`。
                     let r = b.取负().减(&转大整数(&值::整数(1)));
@@ -4894,8 +4894,8 @@ impl 虚拟机 {
         ))
     }
 
-    pub fn compare(&mut self, op: CmpOp, a: &值, b: &值) -> Result<值, 运行时错误> {
-        use CmpOp::*;
+    pub fn compare(&mut self, op: 比较运算, a: &值, b: &值) -> Result<值, 运行时错误> {
+        use 比较运算::*;
         match op {
             Is => return Ok(值::布尔(值同一(a, b))),
             IsNot => return Ok(值::布尔(!值同一(a, b))),
@@ -5189,7 +5189,7 @@ impl 虚拟机 {
                         .get(caller.pc.saturating_sub(1))
                         .map(|i| i.line)
                         .unwrap_or(caller.code.firstlineno);
-                    let entry = crate::错误::TraceEntry {
+                    let entry = crate::错误::回溯项 {
                         file: Rc::from(caller.code.filename.as_str()),
                         line,
                         func: Rc::from(caller.name.as_str()),
@@ -5216,26 +5216,26 @@ impl 虚拟机 {
     ) -> Result<(), 运行时错误> {
         // 形参不一定落在局部槽里：被内层函数捕获的形参会被符号表升级成闭包单元，
         // 那时它只出现在 `cellvars` 里，必须写进单元而不是 `locals`。
-        enum Slot {
+        enum 槽 {
             Local(usize),
             Cell(usize),
         }
-        fn slot_of(code: &代码对象, name: &str) -> Option<Slot> {
+        fn slot_of(code: &代码对象, name: &str) -> Option<槽> {
             if let Some(i) = code.varnames.iter().position(|n| n == name) {
-                return Some(Slot::Local(i));
+                return Some(槽::Local(i));
             }
             if let Some(i) = code.cellvars.iter().position(|n| n == name) {
-                return Some(Slot::Cell(i));
+                return Some(槽::Cell(i));
             }
             None
         }
         fn put(frame: &mut 帧, code: &代码对象, name: &str, v: 值) -> bool {
             match slot_of(code, name) {
-                Some(Slot::Local(i)) => {
+                Some(槽::Local(i)) => {
                     frame.locals[i] = v;
                     true
                 }
-                Some(Slot::Cell(i)) => {
+                Some(槽::Cell(i)) => {
                     // 帧单元数组布局是 `[自由变量..., 闭包单元...]`，形参落单元时要跳过自由变量。
                     *frame.cells[code.freevars.len() + i].borrow_mut() = v;
                     true
@@ -6172,7 +6172,7 @@ impl 虚拟机 {
     }
 
     /// 把 `__回溯__` 实例链转成帧列表（最内层在前）。
-    fn entries_of(&self, tb: Option<&值>) -> Vec<TraceEntry> {
+    fn entries_of(&self, tb: Option<&值>) -> Vec<回溯项> {
         let mut out = Vec::new();
         let mut cur = tb.cloned();
         let mut depth = 0;
@@ -6202,7 +6202,7 @@ impl 虚拟机 {
                 Some(值::文本(s)) => s,
                 _ => Rc::from("?"),
             };
-            out.push(TraceEntry { file: file_s, line: line_n, func: func_s });
+            out.push(回溯项 { file: file_s, line: line_n, func: func_s });
             cur = next;
             depth += 1;
         }
@@ -6547,7 +6547,7 @@ impl 虚拟机 {
             })?;
 
         // 先登记空壳，跑完再填内容。
-        let module = Module {
+        let module = 模块对象 {
             name: name.clone(),
             dict: RefCell::new(HashMap::new()),
         };
@@ -6624,7 +6624,7 @@ impl 虚拟机 {
         self.globals = saved;
 
         let map: HashMap<String, 值> = module_globals.borrow().clone();
-        let module = Module {
+        let module = 模块对象 {
             name: name.to_string(),
             dict: RefCell::new(map),
         };
@@ -6755,7 +6755,7 @@ impl 虚拟机 {
 
     /// 注册一个模块。
     pub fn add_module(&mut self, name: &str, dict: HashMap<String, 值>) {
-        let m = Module {
+        let m = 模块对象 {
             name: name.to_string(),
             dict: RefCell::new(dict),
         };
@@ -6822,8 +6822,8 @@ fn 拆分父类(name: &str) -> Option<(String, String)> {
 }
 
 /// 二元运算的槽名。
-fn 二元槽位(op: BinOp) -> (&'static str, &'static str) {
-    use BinOp::*;
+fn 二元槽位(op: 二元运算) -> (&'static str, &'static str) {
+    use 二元运算::*;
     match op {
         Add => ("__加法__", "__add__"),
         Sub => ("__减法__", "__sub__"),
@@ -6831,7 +6831,7 @@ fn 二元槽位(op: BinOp) -> (&'static str, &'static str) {
         MatMul => ("__矩阵乘法__", "__matmul__"),
         Div => ("__真除法__", "__truediv__"),
         FloorDiv => ("__整除__", "__floordiv__"),
-        Mod => ("__取模__", "__mod__"),
+        模块节点 => ("__取模__", "__mod__"),
         Pow => ("__乘方__", "__pow__"),
         LShift => ("__左移__", "__lshift__"),
         RShift => ("__右移__", "__rshift__"),
@@ -6842,8 +6842,8 @@ fn 二元槽位(op: BinOp) -> (&'static str, &'static str) {
 }
 
 /// 二元运算的反向槽名。
-fn 反射二元槽位(op: BinOp) -> Option<(&'static str, &'static str)> {
-    use BinOp::*;
+fn 反射二元槽位(op: 二元运算) -> Option<(&'static str, &'static str)> {
+    use 二元运算::*;
     Some(match op {
         Add => ("__反向加法__", "__radd__"),
         Sub => ("__反向减法__", "__rsub__"),
@@ -6851,7 +6851,7 @@ fn 反射二元槽位(op: BinOp) -> Option<(&'static str, &'static str)> {
         MatMul => ("__反向矩阵乘法__", "__rmatmul__"),
         Div => ("__反向真除法__", "__rtruediv__"),
         FloorDiv => ("__反向整除__", "__rfloordiv__"),
-        Mod => ("__反向取模__", "__rmod__"),
+        模块节点 => ("__反向取模__", "__rmod__"),
         Pow => ("__反向乘方__", "__rpow__"),
         LShift => ("__反向左移__", "__rlshift__"),
         RShift => ("__反向右移__", "__rrshift__"),

@@ -30,7 +30,7 @@ fn 反汇编模块(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时�
 }
 
 fn 建反汇编() -> 值 {
-    let mut b = ModBuilder::new();
+    let mut b = 模块构建器::new();
     b.func("反汇编", "disassemble", 反汇编模块);
     b.func("文本", "text", 反汇编模块);
     b.finish("反汇编")

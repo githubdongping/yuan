@@ -3,7 +3,7 @@
 // ———————————————————————————————————————————————————————————
 
 #[derive(Clone)]
-enum Rx {
+enum 正则式 {
     Empty,
     Char(char),
     CharCi(char),
@@ -13,19 +13,19 @@ enum Rx {
     Start(bool),
     End(bool),
     WordBoundary(bool),
-    Group(usize, Box<Rx>),
-    Concat(Vec<Rx>),
-    Alt(Vec<Rx>),
-    Repeat(Box<Rx>, usize, Option<usize>, bool),
-    Atomic(Box<Rx>),
-    Possessive(Box<Rx>),
-    Ahead(Box<Rx>, bool),
-    Behind(Box<Rx>, bool),
+    Group(usize, Box<正则式>),
+    Concat(Vec<正则式>),
+    Alt(Vec<正则式>),
+    Repeat(Box<正则式>, usize, Option<usize>, bool),
+    Atomic(Box<正则式>),
+    Possessive(Box<正则式>),
+    Ahead(Box<正则式>, bool),
+    Behind(Box<正则式>, bool),
     BackRef(usize),
-    Cond(usize, Box<Rx>, Box<Rx>),
+    条件(usize, Box<正则式>, Box<正则式>),
 }
 
-struct RxParser {
+struct 正则式解析器 {
     chars: Vec<char>,
     pos: usize,
     icase: bool,
@@ -34,9 +34,9 @@ struct RxParser {
     names: Vec<(String, usize)>,
 }
 
-impl RxParser {
+impl 正则式解析器 {
     fn new(pattern: &str) -> Self {
-        RxParser {
+        正则式解析器 {
             chars: pattern.chars().collect(),
             pos: 0,
             icase: false,
@@ -58,7 +58,7 @@ impl RxParser {
         Ok(c)
     }
 
-    fn parse(mut self) -> Result<(Rx, usize, Vec<(String, usize)>), 运行时错误> {
+    fn parse(mut self) -> Result<(正则式, usize, Vec<(String, usize)>), 运行时错误> {
         if self.peek() == Some('^') {
             // 保留 `^` 作为锚点，不当作前缀。
         }
@@ -69,7 +69,7 @@ impl RxParser {
         Ok((node, self.groups, self.names))
     }
 
-    fn 解析备选(&mut self) -> Result<Rx, 运行时错误> {
+    fn 解析备选(&mut self) -> Result<正则式, 运行时错误> {
         let mut alts = vec![self.解析连接()?];
         while self.peek() == Some('|') {
             self.pos += 1;
@@ -78,12 +78,12 @@ impl RxParser {
         if alts.len() == 1 {
             Ok(alts.pop().unwrap())
         } else {
-            Ok(Rx::Alt(alts))
+            Ok(正则式::Alt(alts))
         }
     }
 
-    fn 解析连接(&mut self) -> Result<Rx, 运行时错误> {
-        let mut parts: Vec<Rx> = Vec::new();
+    fn 解析连接(&mut self) -> Result<正则式, 运行时错误> {
+        let mut parts: Vec<正则式> = Vec::new();
         loop {
             match self.peek() {
                 None | Some('|') | Some(')') => break,
@@ -94,15 +94,15 @@ impl RxParser {
             parts.push(atom);
         }
         if parts.is_empty() {
-            Ok(Rx::Empty)
+            Ok(正则式::Empty)
         } else if parts.len() == 1 {
             Ok(parts.pop().unwrap())
         } else {
-            Ok(Rx::Concat(parts))
+            Ok(正则式::Concat(parts))
         }
     }
 
-    fn 解析重复(&mut self, atom: Rx) -> Result<Rx, 运行时错误> {
+    fn 解析重复(&mut self, atom: 正则式) -> Result<正则式, 运行时错误> {
         let (min, max) = match self.peek() {
             Some('*') => {
                 self.pos += 1;
@@ -161,15 +161,15 @@ impl RxParser {
         if lazy {
             self.pos += 1;
         }
-        let node = Rx::Repeat(Box::new(atom), min, max, lazy);
+        let node = 正则式::Repeat(Box::new(atom), min, max, lazy);
         if self.peek() == Some('+') {
             self.pos += 1;
-            return Ok(Rx::Possessive(Box::new(node)));
+            return Ok(正则式::Possessive(Box::new(node)));
         }
         Ok(node)
     }
 
-    fn 解析原子(&mut self) -> Result<Rx, 运行时错误> {
+    fn 解析原子(&mut self) -> Result<正则式, 运行时错误> {
         let c = self.下一个字符()?;
         match c {
             '(' => {
@@ -186,13 +186,13 @@ impl RxParser {
                             self.pos += 1;
                             let inner = self.解析备选()?;
                             self.expect(')')?;
-                            return Ok(Rx::Ahead(Box::new(inner), false));
+                            return Ok(正则式::Ahead(Box::new(inner), false));
                         }
                         Some('!') => {
                             self.pos += 1;
                             let inner = self.解析备选()?;
                             self.expect(')')?;
-                            return Ok(Rx::Ahead(Box::new(inner), true));
+                            return Ok(正则式::Ahead(Box::new(inner), true));
                         }
                         Some('<') => {
                             self.pos += 1;
@@ -201,13 +201,13 @@ impl RxParser {
                                     self.pos += 1;
                                     let inner = self.解析备选()?;
                                     self.expect(')')?;
-                                    return Ok(Rx::Behind(Box::new(inner), false));
+                                    return Ok(正则式::Behind(Box::new(inner), false));
                                 }
                                 Some('!') => {
                                     self.pos += 1;
                                     let inner = self.解析备选()?;
                                     self.expect(')')?;
-                                    return Ok(Rx::Behind(Box::new(inner), true));
+                                    return Ok(正则式::Behind(Box::new(inner), true));
                                 }
                                 _ => {
                                     let mut name = String::new();
@@ -223,7 +223,7 @@ impl RxParser {
                                     self.names.push((name, idx));
                                     let inner = self.解析备选()?;
                                     self.expect(')')?;
-                                    return Ok(Rx::Group(idx, Box::new(inner)));
+                                    return Ok(正则式::Group(idx, Box::new(inner)));
                                 }
                             }
                         }
@@ -231,7 +231,7 @@ impl RxParser {
                             self.pos += 1;
                             let inner = self.解析备选()?;
                             self.expect(')')?;
-                            return Ok(Rx::Atomic(Box::new(inner)));
+                            return Ok(正则式::Atomic(Box::new(inner)));
                         }
                         Some('P') => {
                             self.pos += 1;
@@ -251,7 +251,7 @@ impl RxParser {
                                     self.names.push((name, idx));
                                     let inner = self.解析备选()?;
                                     self.expect(')')?;
-                                    return Ok(Rx::Group(idx, Box::new(inner)));
+                                    return Ok(正则式::Group(idx, Box::new(inner)));
                                 }
                                 Some('=') => {
                                     self.pos += 1;
@@ -272,7 +272,7 @@ impl RxParser {
                                         .ok_or_else(|| {
                                             运行时错误::new("RegexError", "未知的命名分组")
                                         })?;
-                                    return Ok(Rx::BackRef(idx));
+                                    return Ok(正则式::BackRef(idx));
                                 }
                                 _ => {
                                     return Err(运行时错误::new(
@@ -312,10 +312,10 @@ impl RxParser {
                                 None
                             };
                             self.expect(')')?;
-                            return Ok(Rx::Cond(
+                            return Ok(正则式::条件(
                                 idx,
                                 Box::new(yes),
-                                Box::new(no.unwrap_or(Rx::Empty)),
+                                Box::new(no.unwrap_or(正则式::Empty)),
                             ));
                         }
                         _ => {
@@ -327,22 +327,22 @@ impl RxParser {
                 let idx = self.groups;
                 let inner = self.解析备选()?;
                 self.expect(')')?;
-                Ok(Rx::Group(idx, Box::new(inner)))
+                Ok(正则式::Group(idx, Box::new(inner)))
             }
             '[' => self.解析字符类(),
-            '.' => Ok(Rx::Any),
-            '^' => Ok(Rx::Start(self.multiline)),
-            '$' => Ok(Rx::End(self.multiline)),
+            '.' => Ok(正则式::Any),
+            '^' => Ok(正则式::Start(self.multiline)),
+            '$' => Ok(正则式::End(self.multiline)),
             '\\' => self.解析转义(false),
             c => Ok(self.lit(c)),
         }
     }
 
-    fn lit(&self, c: char) -> Rx {
+    fn lit(&self, c: char) -> 正则式 {
         if self.icase {
-            Rx::CharCi(c)
+            正则式::CharCi(c)
         } else {
-            Rx::Char(c)
+            正则式::Char(c)
         }
     }
 
@@ -354,19 +354,19 @@ impl RxParser {
         }
     }
 
-    fn 解析转义(&mut self, in_class: bool) -> Result<Rx, 运行时错误> {
+    fn 解析转义(&mut self, in_class: bool) -> Result<正则式, 运行时错误> {
         let c = self.下一个字符()?;
         Ok(match c {
-            'd' => Rx::Class(vec![('0', '9')], false, self.icase),
-            'D' => Rx::Class(vec![('0', '9')], true, self.icase),
-            'w' => Rx::Word(false),
-            'W' => Rx::Word(true),
-            's' => Rx::Class(
+            'd' => 正则式::Class(vec![('0', '9')], false, self.icase),
+            'D' => 正则式::Class(vec![('0', '9')], true, self.icase),
+            'w' => 正则式::Word(false),
+            'W' => 正则式::Word(true),
+            's' => 正则式::Class(
                 vec![(' ', ' '), ('\t', '\t'), ('\n', '\n'), ('\r', '\r')],
                 false,
                 self.icase,
             ),
-            'S' => Rx::Class(
+            'S' => 正则式::Class(
                 vec![(' ', ' '), ('\t', '\t'), ('\n', '\n'), ('\r', '\r')],
                 true,
                 self.icase,
@@ -385,12 +385,12 @@ impl RxParser {
                         break;
                     }
                 }
-                Rx::BackRef(n)
+                正则式::BackRef(n)
             }
-            'b' if !in_class => Rx::WordBoundary(true),
-            'B' if !in_class => Rx::WordBoundary(false),
-            'A' => Rx::Start(false),
-            'Z' => Rx::End(false),
+            'b' if !in_class => 正则式::WordBoundary(true),
+            'B' if !in_class => 正则式::WordBoundary(false),
+            'A' => 正则式::Start(false),
+            'Z' => 正则式::End(false),
             other => self.lit(other),
         })
     }
@@ -433,7 +433,7 @@ impl RxParser {
         Ok(())
     }
 
-    fn 解析字符类(&mut self) -> Result<Rx, 运行时错误> {
+    fn 解析字符类(&mut self) -> Result<正则式, 运行时错误> {
         let mut neg = false;
         if self.peek() == Some('^') {
             self.pos += 1;
@@ -464,23 +464,23 @@ impl RxParser {
                 ranges.push((c, c));
             }
         }
-        Ok(Rx::Class(ranges, neg, self.icase))
+        Ok(正则式::Class(ranges, neg, self.icase))
     }
 }
 
 type Caps = Vec<Option<(usize, usize)>>;
 
-fn 新正则_结束位置(node: &Rx, t: &[char], pos: usize, caps: &Caps) -> Vec<(usize, Caps)> {
+fn 新正则_结束位置(node: &正则式, t: &[char], pos: usize, caps: &Caps) -> Vec<(usize, Caps)> {
     match node {
-        Rx::Empty => vec![(pos, caps.clone())],
-        Rx::Char(c) => {
+        正则式::Empty => vec![(pos, caps.clone())],
+        正则式::Char(c) => {
             if t.get(pos) == Some(c) {
                 vec![(pos + 1, caps.clone())]
             } else {
                 Vec::new()
             }
         }
-        Rx::CharCi(c) => {
+        正则式::CharCi(c) => {
             if let Some(ch) = t.get(pos) {
                 if ch.to_lowercase().eq(c.to_lowercase()) {
                     return vec![(pos + 1, caps.clone())];
@@ -488,14 +488,14 @@ fn 新正则_结束位置(node: &Rx, t: &[char], pos: usize, caps: &Caps) -> Vec
             }
             Vec::new()
         }
-        Rx::Any => {
+        正则式::Any => {
             if pos < t.len() && t[pos] != '\n' {
                 vec![(pos + 1, caps.clone())]
             } else {
                 Vec::new()
             }
         }
-        Rx::Word(neg) => {
+        正则式::Word(neg) => {
             if pos < t.len() {
                 let c = t[pos];
                 let hit = c.is_alphanumeric() || c == '_';
@@ -508,7 +508,7 @@ fn 新正则_结束位置(node: &Rx, t: &[char], pos: usize, caps: &Caps) -> Vec
                 Vec::new()
             }
         }
-        Rx::Class(ranges, neg, ci) => {
+        正则式::Class(ranges, neg, ci) => {
             if pos >= t.len() {
                 return Vec::new();
             }
@@ -528,21 +528,21 @@ fn 新正则_结束位置(node: &Rx, t: &[char], pos: usize, caps: &Caps) -> Vec
                 Vec::new()
             }
         }
-        Rx::Start(multiline) => {
+        正则式::Start(multiline) => {
             if pos == 0 || (*multiline && pos > 0 && t[pos - 1] == '\n') {
                 vec![(pos, caps.clone())]
             } else {
                 Vec::new()
             }
         }
-        Rx::End(multiline) => {
+        正则式::End(multiline) => {
             if pos == t.len() || (*multiline && pos < t.len() && t[pos] == '\n') {
                 vec![(pos, caps.clone())]
             } else {
                 Vec::new()
             }
         }
-        Rx::WordBoundary(outer) => {
+        正则式::WordBoundary(outer) => {
             let is_word = |c: char| c.is_alphanumeric() || c == '_';
             let before = pos > 0 && is_word(t[pos - 1]);
             let after = pos < t.len() && is_word(t[pos]);
@@ -552,7 +552,7 @@ fn 新正则_结束位置(node: &Rx, t: &[char], pos: usize, caps: &Caps) -> Vec
                 Vec::new()
             }
         }
-        Rx::Group(idx, inner) => {
+        正则式::Group(idx, inner) => {
             let mut out = Vec::new();
             for (e, mut c) in 新正则_结束位置(inner, t, pos, caps) {
                 if *idx < c.len() {
@@ -562,14 +562,14 @@ fn 新正则_结束位置(node: &Rx, t: &[char], pos: usize, caps: &Caps) -> Vec
             }
             out
         }
-        Rx::Alt(alts) => {
+        正则式::Alt(alts) => {
             let mut out = Vec::new();
             for a in alts {
                 out.extend(新正则_结束位置(a, t, pos, caps));
             }
             out
         }
-        Rx::BackRef(idx) => match caps.get(*idx).and_then(|c| *c) {
+        正则式::BackRef(idx) => match caps.get(*idx).and_then(|c| *c) {
             Some((s, e)) => {
                 let len = e.saturating_sub(s);
                 if pos + len <= t.len() && t[pos..pos + len] == t[s..e] {
@@ -580,7 +580,7 @@ fn 新正则_结束位置(node: &Rx, t: &[char], pos: usize, caps: &Caps) -> Vec
             }
             None => Vec::new(),
         },
-        Rx::Cond(idx, yes, no) => {
+        正则式::条件(idx, yes, no) => {
             let taken = caps.get(*idx).map(|c| c.is_some()).unwrap_or(false);
             if taken {
                 新正则_结束位置(yes, t, pos, caps)
@@ -588,7 +588,7 @@ fn 新正则_结束位置(node: &Rx, t: &[char], pos: usize, caps: &Caps) -> Vec
                 新正则_结束位置(no, t, pos, caps)
             }
         }
-        Rx::Concat(parts) => {
+        正则式::Concat(parts) => {
             let mut cur = vec![(pos, caps.clone())];
             for part in parts {
                 let mut next: Vec<(usize, Caps)> = Vec::new();
@@ -602,7 +602,7 @@ fn 新正则_结束位置(node: &Rx, t: &[char], pos: usize, caps: &Caps) -> Vec
             }
             cur
         }
-        Rx::Repeat(inner, min, max, lazy) => {
+        正则式::Repeat(inner, min, max, lazy) => {
             let limit = max.unwrap_or(t.len() + 1);
             let mut levels: Vec<Vec<(usize, Caps)>> = vec![vec![(pos, caps.clone())]];
             let mut count = 1usize;
@@ -639,13 +639,13 @@ fn 新正则_结束位置(node: &Rx, t: &[char], pos: usize, caps: &Caps) -> Vec
             }
             out
         }
-        Rx::Atomic(inner) | Rx::Possessive(inner) => {
+        正则式::Atomic(inner) | 正则式::Possessive(inner) => {
             // 原子组/占有量词：只保留第一个（最长）结束位置，后续不再回溯进入。
             let mut r = 新正则_结束位置(inner, t, pos, caps);
             r.truncate(1);
             r
         }
-        Rx::Ahead(inner, neg) => {
+        正则式::Ahead(inner, neg) => {
             let results = 新正则_结束位置(inner, t, pos, caps);
             let hit = !results.is_empty();
             if hit != *neg {
@@ -659,7 +659,7 @@ fn 新正则_结束位置(node: &Rx, t: &[char], pos: usize, caps: &Caps) -> Vec
                 Vec::new()
             }
         }
-        Rx::Behind(inner, neg) => {
+        正则式::Behind(inner, neg) => {
             let mut res: Vec<(usize, Caps)> = Vec::new();
             for s in 0..=pos {
                 for (e, c) in 新正则_结束位置(inner, t, s, caps) {
@@ -681,19 +681,19 @@ fn 新正则_结束位置(node: &Rx, t: &[char], pos: usize, caps: &Caps) -> Vec
     }
 }
 
-struct RxCompiled {
-    node: Rx,
+struct 正则编译体 {
+    node: 正则式,
     groups: usize,
     names: Vec<(String, usize)>,
 }
 
-struct RxHit {
+struct 正则命中 {
     start: usize,
     end: usize,
     caps: Caps,
 }
 
-fn 新正则_编译(pattern: &str) -> Result<RxCompiled, 运行时错误> {
+fn 新正则_编译(pattern: &str) -> Result<正则编译体, 运行时错误> {
     let mut pat = pattern.to_string();
     let mut icase = false;
     let mut multiline = false;
@@ -708,22 +708,22 @@ fn 新正则_编译(pattern: &str) -> Result<RxCompiled, 运行时错误> {
             break;
         }
     }
-    let mut p = RxParser::new(&pat);
+    let mut p = 正则式解析器::new(&pat);
     p.icase = icase;
     p.multiline = multiline;
     let (node, groups, names) = p.parse()?;
-    Ok(RxCompiled {
+    Ok(正则编译体 {
         node,
         groups,
         names,
     })
 }
 
-fn 新正则_查找(c: &RxCompiled, t: &[char], from: usize) -> Option<RxHit> {
+fn 新正则_查找(c: &正则编译体, t: &[char], from: usize) -> Option<正则命中> {
     for s in from..=t.len() {
         let caps: Caps = vec![None; c.groups + 1];
         if let Some((e, caps2)) = 新正则_结束位置(&c.node, t, s, &caps).into_iter().next() {
-            return Some(RxHit {
+            return Some(正则命中 {
                 start: s,
                 end: e,
                 caps: caps2,
@@ -733,8 +733,8 @@ fn 新正则_查找(c: &RxCompiled, t: &[char], from: usize) -> Option<RxHit> {
     None
 }
 
-fn 新正则_查找全部位置(c: &RxCompiled, t: &[char]) -> Vec<RxHit> {
-    let mut out: Vec<RxHit> = Vec::new();
+fn 新正则_查找全部位置(c: &正则编译体, t: &[char]) -> Vec<正则命中> {
+    let mut out: Vec<正则命中> = Vec::new();
     let mut from = 0usize;
     while let Some(h) = 新正则_查找(c, t, from) {
         let next = if h.end == h.start { h.end + 1 } else { h.end };
@@ -754,7 +754,7 @@ fn 捕获组文本(t: &[char], span: Option<(usize, usize)>) -> String {
     }
 }
 
-fn rx_text(t: &[char], h: &RxHit) -> String {
+fn rx_text(t: &[char], h: &正则命中) -> String {
     t[h.start..h.end].iter().collect()
 }
 
@@ -773,7 +773,7 @@ fn 新正则_计数参数(args: &[值]) -> Option<usize> {
 }
 
 fn build_re() -> 值 {
-    let mut b = ModBuilder::new();
+    let mut b = 模块构建器::new();
     b.func("搜索", "search", 新正则_搜索)
         .func("全部匹配", "findall", 新正则_全部匹配)
         .func("替换", "sub", rx_sub)
@@ -826,10 +826,10 @@ fn 新正则_全部匹配(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, �
 
 fn rx_replacement(
     vm: &mut 虚拟机,
-    c: &RxCompiled,
+    c: &正则编译体,
     交互解释器: &值,
     t: &[char],
-    h: &RxHit,
+    h: &正则命中,
 ) -> Result<String, 运行时错误> {
     match 交互解释器 {
         值::文本(s) => {
