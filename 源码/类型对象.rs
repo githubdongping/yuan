@@ -21,23 +21,23 @@ use crate::值模块::值;
 /// 类型种类 —— 对应 CPython 的 `Py类型对象` 中的固定槽位组合。
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum 类型种类 {
-    Object,
-    NoneType,
+    对象,
+    空值,
     布尔,
     整数,
     浮点,
     文本,
-    Bytes,
+    字节,
     列表,
     元组,
     字典,
     集合,
     Type,
     函数对象,
-    Builtin,
-    Method,
+    内建,
+    方法,
     模块对象,
-    Exception,
+    异常,
 }
 
 impl 类型种类 {
@@ -45,7 +45,7 @@ impl 类型种类 {
     pub fn payload_kind(self) -> Option<载荷种类> {
         match self {
             类型种类::文本 => Some(载荷种类::文本),
-            类型种类::Bytes => Some(载荷种类::Bytes),
+            类型种类::字节 => Some(载荷种类::字节),
             类型种类::列表 => Some(载荷种类::列表),
             类型种类::元组 => Some(载荷种类::元组),
             类型种类::字典 => Some(载荷种类::字典),
@@ -59,7 +59,7 @@ impl 类型种类 {
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum 载荷种类 {
     文本,
-    Bytes,
+    字节,
     列表,
     元组,
     字典,
@@ -299,7 +299,7 @@ pub fn type_new(
         种类: kind,
         metaclass: RefCell::new(None),
         是用户定义: is_user_defined,
-        是异常: kind == 类型种类::Exception,
+        是异常: kind == 类型种类::异常,
     });
 
     // MRO = [自身] + C3(bases 的 MRO 序列)

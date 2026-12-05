@@ -15,7 +15,7 @@
 //!
 //! ## 调用约定
 //!
-//! Windows x64：前四个整数实参走 `RCX/RDX/R8/R9`，返回值在 `RAX`，
+//! Windows x64：前四个整数实参走 `RCX/RDX/寄存器八/寄存器九`，返回值在 `RAX`，
 //! 调用者负责影子空间（这里函数体不调用系统 API，只互相调用，省略）。
 //!
 //! ## 跨函数调用怎么定位
@@ -159,11 +159,11 @@ impl<'a> 函数编译器<'a> {
         if self.arity > 4 {
             return Err("超过 4 个参数暂不原生编译".to_string());
         }
-        self.a.压入(寄存器::Rbp);
-        self.a.mov_reg(寄存器::Rbp, 寄存器::Rsp);
+        self.a.压入(寄存器::帧指针);
+        self.a.mov_reg(寄存器::帧指针, 寄存器::栈指针);
         // `sub rsp, imm32` 固定 7 字节（48 81 EC + imm32），先占位、后回填。
         self.frame_patch = self.a.here() + 3;
-        self.a.sub_imm(寄存器::Rsp, 0);
+        self.a.sub_imm(寄存器::栈指针, 0);
         for i in 0..self.arity {
             let r = 寄存器::arg(i).ok_or_else(|| "参数寄存器不足".to_string())?;
             self.a.store_rbp(-(8 * (i as i32 + 1)), r);
@@ -173,7 +173,7 @@ impl<'a> 函数编译器<'a> {
             self.stmt(&s.node)?;
         }
         // 函数体自然结束：整数函数必须有返回值，这里兜个 0。
-        self.a.zero(寄存器::Rax);
+        self.a.zero(寄存器::累加寄存器);
         Ok(())
     }
 
@@ -182,8 +182,8 @@ impl<'a> 函数编译器<'a> {
         for at in std::mem::take(&mut self.epilogue_jumps) {
             self.a.patch_to(at, epilogue);
         }
-        self.a.mov_reg(寄存器::Rsp, 寄存器::Rbp);
-        self.a.弹出元素(寄存器::Rbp);
+        self.a.mov_reg(寄存器::栈指针, 寄存器::帧指针);
+        self.a.弹出元素(寄存器::帧指针);
         self.a.ret();
         // 回填帧大小（16 字节对齐）。
         let frame = (8 * self.nslots + 15) & !15;
@@ -230,7 +230,7 @@ impl<'a> 函数编译器<'a> {
             }
             语句::如果 { test, body, orelse } => {
                 self.cond_jump_if_false(test)?;
-                let to_else = self.a.jcc_placeholder(条件::Equal);
+                let to_else = self.a.jcc_placeholder(条件::相等);
                 self.loop_body(body)?;
                 if orelse.is_empty() {
                     self.a.patch_here(to_else);
@@ -250,7 +250,7 @@ impl<'a> 函数编译器<'a> {
                 }
                 let top = self.a.here();
                 self.cond_jump_if_false(test)?;
-                let to_end = self.a.jcc_placeholder(条件::Equal);
+                let to_end = self.a.jcc_placeholder(条件::相等);
                 self.loops.push(循环上下文 { continue_to: top, breaks: Vec::new() });
                 self.loop_body(body)?;
                 let ctx = self.loops.pop().unwrap();
@@ -301,13 +301,13 @@ impl<'a> 函数编译器<'a> {
                     _ => return Err("增强赋值的目标必须是变量".to_string()),
                 };
                 let slot = self.slot_read(&name)?;
-                self.a.load_rbp(寄存器::Rax, -(8 * (slot as i32 + 1)));
-                self.a.压入(寄存器::Rax);
+                self.a.load_rbp(寄存器::累加寄存器, -(8 * (slot as i32 + 1)));
+                self.a.压入(寄存器::累加寄存器);
                 self.expr(value)?;
-                self.a.mov_reg(寄存器::Rcx, 寄存器::Rax);
-                self.a.弹出元素(寄存器::Rax);
+                self.a.mov_reg(寄存器::计数寄存器, 寄存器::累加寄存器);
+                self.a.弹出元素(寄存器::累加寄存器);
                 self.arith(*op)?;
-                self.a.store_rbp(-(8 * (slot as i32 + 1)), 寄存器::Rax);
+                self.a.store_rbp(-(8 * (slot as i32 + 1)), 寄存器::累加寄存器);
                 Ok(())
             }
             other => Err(format!("暂不原生编译的语句：{}", stmt_name(other))),
@@ -326,7 +326,7 @@ impl<'a> 函数编译器<'a> {
         match t {
             表达式::名字(n) => {
                 let slot = self.slot_write(n);
-                self.a.store_rbp(-(8 * (slot as i32 + 1)), 寄存器::Rax);
+                self.a.store_rbp(-(8 * (slot as i32 + 1)), 寄存器::累加寄存器);
                 Ok(())
             }
             _ => Err("赋值目标只能是变量".to_string()),
@@ -336,7 +336,7 @@ impl<'a> 函数编译器<'a> {
     /// 求值条件并把 `0` 与「非零」分开：结果留在标志位上，随后用 `jcc`。
     fn cond_jump_if_false(&mut self, e: &表达式) -> Result<(), String> {
         self.expr(e)?;
-        self.a.test(寄存器::Rax, 寄存器::Rax);
+        self.a.test(寄存器::累加寄存器, 寄存器::累加寄存器);
         Ok(())
     }
 
@@ -344,15 +344,15 @@ impl<'a> 函数编译器<'a> {
     fn arith(&mut self, op: 二元运算) -> Result<(), String> {
         match op {
             二元运算::加 => {
-                self.a.add(寄存器::Rax, 寄存器::Rcx);
+                self.a.add(寄存器::累加寄存器, 寄存器::计数寄存器);
                 Ok(())
             }
             二元运算::减 => {
-                self.a.sub(寄存器::Rax, 寄存器::Rcx);
+                self.a.sub(寄存器::累加寄存器, 寄存器::计数寄存器);
                 Ok(())
             }
             二元运算::乘 => {
-                self.a.imul(寄存器::Rax, 寄存器::Rcx);
+                self.a.imul(寄存器::累加寄存器, 寄存器::计数寄存器);
                 Ok(())
             }
             二元运算::整除 => {
@@ -362,12 +362,12 @@ impl<'a> 函数编译器<'a> {
             二元运算::取模 => {
                 // `a % b` 等价于 `a - (a // b) * b`，直接借道取整除法，
                 // 这样负数的符号规则自动与 Python 一致（结果与除数同号）。
-                self.a.压入(寄存器::Rax);
+                self.a.压入(寄存器::累加寄存器);
                 self.emit_floor_div();
-                self.a.imul(寄存器::Rax, 寄存器::Rcx);
-                self.a.mov_reg(寄存器::R11, 寄存器::Rax);
-                self.a.弹出元素(寄存器::Rax);
-                self.a.sub(寄存器::Rax, 寄存器::R11);
+                self.a.imul(寄存器::累加寄存器, 寄存器::计数寄存器);
+                self.a.mov_reg(寄存器::寄存器十一, 寄存器::累加寄存器);
+                self.a.弹出元素(寄存器::累加寄存器);
+                self.a.sub(寄存器::累加寄存器, 寄存器::寄存器十一);
                 Ok(())
             }
             other => Err(format!("暂不原生编译的运算：{:?}", other)),
@@ -377,16 +377,16 @@ impl<'a> 函数编译器<'a> {
     /// `rax = rax // rcx`，按 Python 的**向下取整**（x86 `idiv` 是向零取整）。
     fn emit_floor_div(&mut self) {
         self.a.cqo();
-        self.a.idiv(寄存器::Rcx);
+        self.a.idiv(寄存器::计数寄存器);
         // `idiv` 之后标志位是**未定义**的，必须自己 `test rdx, rdx`。
-        self.a.test(寄存器::Rdx, 寄存器::Rdx);
+        self.a.test(寄存器::数据寄存器, 寄存器::数据寄存器);
         // 余数非零且与除数异号 ⇒ 商要再减一。
-        let skip_a = self.a.jcc_placeholder(条件::Equal); // rdx == 0 → 已整除
-        self.a.mov_reg(寄存器::R11, 寄存器::Rdx);
-        self.a.xor(寄存器::R11, 寄存器::Rcx);
-        self.a.test(寄存器::R11, 寄存器::R11);
-        let skip_b = self.a.jcc_placeholder(条件::NotSign); // 同号 → 不用调
-        self.a.sub_imm(寄存器::Rax, 1);
+        let skip_a = self.a.jcc_placeholder(条件::相等); // rdx == 0 → 已整除
+        self.a.mov_reg(寄存器::寄存器十一, 寄存器::数据寄存器);
+        self.a.xor(寄存器::寄存器十一, 寄存器::计数寄存器);
+        self.a.test(寄存器::寄存器十一, 寄存器::寄存器十一);
+        let skip_b = self.a.jcc_placeholder(条件::非符号); // 同号 → 不用调
+        self.a.sub_imm(寄存器::累加寄存器, 1);
         self.a.patch_here(skip_a);
         self.a.patch_here(skip_b);
     }
@@ -394,33 +394,33 @@ impl<'a> 函数编译器<'a> {
     fn expr(&mut self, e: &表达式) -> Result<(), String> {
         match e {
             表达式::整数(i) => {
-                self.a.mov_imm64(寄存器::Rax, *i);
+                self.a.mov_imm64(寄存器::累加寄存器, *i);
                 Ok(())
             }
             表达式::布尔(b) => {
-                self.a.mov_imm64(寄存器::Rax, *b as i64);
+                self.a.mov_imm64(寄存器::累加寄存器, *b as i64);
                 Ok(())
             }
             表达式::名字(n) => {
                 let slot = self.slot_read(n)?;
-                self.a.load_rbp(寄存器::Rax, -(8 * (slot as i32 + 1)));
+                self.a.load_rbp(寄存器::累加寄存器, -(8 * (slot as i32 + 1)));
                 Ok(())
             }
             表达式::二元运算 { left, op, right } => {
                 self.expr(left)?;
-                self.a.压入(寄存器::Rax);
+                self.a.压入(寄存器::累加寄存器);
                 self.expr(right)?;
-                self.a.mov_reg(寄存器::Rcx, 寄存器::Rax);
-                self.a.弹出元素(寄存器::Rax);
+                self.a.mov_reg(寄存器::计数寄存器, 寄存器::累加寄存器);
+                self.a.弹出元素(寄存器::累加寄存器);
                 self.arith(*op)
             }
             表达式::一元运算 { op, operand } => {
                 self.expr(operand)?;
                 match op {
-                    一元运算::负 => self.a.neg(寄存器::Rax),
+                    一元运算::负 => self.a.neg(寄存器::累加寄存器),
                     一元运算::正 => {}
-                    一元运算::非 => self.emit_bool_from_cond(条件::Equal),
-                    一元运算::按位取反 => self.a.not(寄存器::Rax),
+                    一元运算::非 => self.emit_bool_from_cond(条件::相等),
+                    一元运算::按位取反 => self.a.not(寄存器::累加寄存器),
                 }
                 Ok(())
             }
@@ -429,20 +429,20 @@ impl<'a> 函数编译器<'a> {
                     return Err("链式比较暂不原生编译".to_string());
                 }
                 let cond = match ops[0] {
-                    比较运算::相等 => 条件::Equal,
-                    比较运算::不等 => 条件::NotEqual,
-                    比较运算::小于 => 条件::Less,
-                    比较运算::小于等于 => 条件::LessEqual,
-                    比较运算::大于 => 条件::Greater,
-                    比较运算::大于等于 => 条件::GreaterEqual,
+                    比较运算::相等 => 条件::相等,
+                    比较运算::不等 => 条件::不相等,
+                    比较运算::小于 => 条件::小于,
+                    比较运算::小于等于 => 条件::小于或等于,
+                    比较运算::大于 => 条件::大于,
+                    比较运算::大于等于 => 条件::大于或等于,
                     other => return Err(format!("暂不原生编译的比较：{:?}", other)),
                 };
                 self.expr(left)?;
-                self.a.压入(寄存器::Rax);
+                self.a.压入(寄存器::累加寄存器);
                 self.expr(&comparators[0])?;
-                self.a.mov_reg(寄存器::Rcx, 寄存器::Rax);
-                self.a.弹出元素(寄存器::Rax);
-                self.a.cmp(寄存器::Rax, 寄存器::Rcx);
+                self.a.mov_reg(寄存器::计数寄存器, 寄存器::累加寄存器);
+                self.a.弹出元素(寄存器::累加寄存器);
+                self.a.cmp(寄存器::累加寄存器, 寄存器::计数寄存器);
                 self.emit_bool_from_cond(cond);
                 Ok(())
             }
@@ -451,27 +451,27 @@ impl<'a> 函数编译器<'a> {
                     return Err("多于两项的与/或暂不原生编译".to_string());
                 }
                 let short = match op {
-                    布尔运算::与 => 条件::Equal,
-                    布尔运算::或 => 条件::NotEqual,
+                    布尔运算::与 => 条件::相等,
+                    布尔运算::或 => 条件::不相等,
                 };
                 // `与`：第一项为假就假；`或`：第一项为真就真。
                 self.expr(&values[0])?;
-                self.a.test(寄存器::Rax, 寄存器::Rax);
+                self.a.test(寄存器::累加寄存器, 寄存器::累加寄存器);
                 let to_short = self.a.jcc_placeholder(short);
                 self.expr(&values[1])?;
-                self.a.test(寄存器::Rax, 寄存器::Rax);
+                self.a.test(寄存器::累加寄存器, 寄存器::累加寄存器);
                 let from_b = self.a.jcc_placeholder(short);
-                self.a.mov_imm64(寄存器::Rax, 1);
+                self.a.mov_imm64(寄存器::累加寄存器, 1);
                 let done = self.a.jmp_placeholder();
                 self.a.patch_here(to_short);
                 self.a.patch_here(from_b);
-                self.a.mov_imm64(寄存器::Rax, 0);
+                self.a.mov_imm64(寄存器::累加寄存器, 0);
                 self.a.patch_here(done);
                 Ok(())
             }
             表达式::条件表达式 { test, body, orelse } => {
                 self.cond_jump_if_false(test)?;
-                let to_else = self.a.jcc_placeholder(条件::Equal);
+                let to_else = self.a.jcc_placeholder(条件::相等);
                 self.expr(body)?;
                 let to_end = self.a.jmp_placeholder();
                 self.a.patch_here(to_else);
@@ -496,15 +496,15 @@ impl<'a> 函数编译器<'a> {
                 // 逐个求值并压栈，再倒序弹进参数寄存器。
                 for a in 实参 {
                     self.expr(&a.值项)?;
-                    self.a.压入(寄存器::Rax);
+                    self.a.压入(寄存器::累加寄存器);
                 }
                 for i in (0..实参.len()).rev() {
                     let r = 寄存器::arg(i).ok_or_else(|| "参数寄存器不足".to_string())?;
                     self.a.弹出元素(r);
                 }
                 let 位置 = self.a.here() + 2;
-                self.a.mov_imm64(寄存器::R10, 0);
-                self.a.call_reg(寄存器::R10);
+                self.a.mov_imm64(寄存器::寄存器十, 0);
+                self.a.call_reg(寄存器::寄存器十);
                 self.修补.push(调用修补 { 位置: 位置, 目标: name, argc: 实参.len() });
                 Ok(())
             }
@@ -516,8 +516,8 @@ impl<'a> 函数编译器<'a> {
     ///
     /// `mov` 不影响标志位，所以先清 `rax` 再 `setcc`，天然把高 56 位清零。
     fn emit_bool_from_cond(&mut self, cond: 条件) {
-        self.a.mov_imm32(寄存器::Rax, 0);
-        self.a.setcc(cond, 寄存器::Rax);
+        self.a.mov_imm32(寄存器::累加寄存器, 0);
+        self.a.setcc(cond, 寄存器::累加寄存器);
     }
 }
 

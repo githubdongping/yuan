@@ -952,7 +952,7 @@ impl 虚拟机 {
                 None => return Ok(None),
             };
             match handler.种类 {
-                处理器种类::Except => {
+                处理器种类::捕获 => {
                     let tb = self.traceback_chain(&err.traceback);
                     let f = self.帧列表.last_mut().unwrap();
                     // 与 CPython 的 exc_info 栈一致：进入新的 `except` 体时，
@@ -974,7 +974,7 @@ impl 虚拟机 {
                     f.pc = handler.目标;
                     return Ok(Some(()));
                 }
-                处理器种类::Finally => {
+                处理器种类::最终 => {
                     let f = self.帧列表.last_mut().unwrap();
                     f.stack.push(exc_value.clone());
                     f.pc = handler.目标;
@@ -999,7 +999,7 @@ impl 虚拟机 {
                     // 返回假 → 异常继续传播。
                     continue;
                 }
-                处理器种类::WithAsync => {
+                处理器种类::异步使用 => {
                     // 与 `With` 相同，但退出可调用对象返回的等待对象要驱动完。
                     let exit = match handler.数据.clone() {
                         Some(v) => v,
@@ -5967,7 +5967,7 @@ impl 虚拟机 {
             &cname,
             &base_types,
             dict,
-            crate::类型对象::类型种类::Object,
+            crate::类型对象::类型种类::对象,
             true,
         )?;
         *t.metaclass.borrow_mut() = Some(meta.clone());

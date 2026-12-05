@@ -151,7 +151,7 @@ impl 解析器对象 {
     fn 新建(tokens: Vec<记号>, filename: &str) -> Self {
         let file: Rc<str> = Rc::from(filename);
         let end = 记号 {
-            种类: 记号种类::EndMarker,
+            种类: 记号种类::结束标记,
             行: 0,
             列: 0,
         };
@@ -253,22 +253,22 @@ impl 解析器对象 {
 
     /// 当前是否已经到文件末尾。
     fn at_end(&self) -> bool {
-        matches!(self.peek().种类, 记号种类::EndMarker)
+        matches!(self.peek().种类, 记号种类::结束标记)
     }
 
     /// 当前是否是逻辑行结束。
     fn at_newline(&self) -> bool {
-        matches!(self.peek().种类, 记号种类::Newline)
+        matches!(self.peek().种类, 记号种类::换行)
     }
 
     /// 当前是否是缩进。
     fn at_indent(&self) -> bool {
-        matches!(self.peek().种类, 记号种类::Indent)
+        matches!(self.peek().种类, 记号种类::缩进)
     }
 
     /// 当前是否是反缩进。
     fn at_dedent(&self) -> bool {
-        matches!(self.peek().种类, 记号种类::Dedent)
+        matches!(self.peek().种类, 记号种类::取消缩进)
     }
 
     /// 消费一个逻辑行结束。
@@ -315,10 +315,10 @@ impl 解析器对象 {
             记号种类::浮点(v) => v.to_string(),
             记号种类::文本(_) => "字符串".to_string(),
             记号种类::格式文本(_) => "f-string".to_string(),
-            记号种类::Newline => "换行".to_string(),
-            记号种类::Indent => "缩进".to_string(),
-            记号种类::Dedent => "反缩进".to_string(),
-            记号种类::EndMarker => "文件结束".to_string(),
+            记号种类::换行 => "换行".to_string(),
+            记号种类::缩进 => "缩进".to_string(),
+            记号种类::取消缩进 => "反缩进".to_string(),
+            记号种类::结束标记 => "文件结束".to_string(),
         }
     }
 
@@ -2075,7 +2075,7 @@ impl 解析器对象 {
     /// 当前记号是否可以结束一个表达式列表。
     fn at_list_end(&self) -> bool {
         match &self.peek().种类 {
-            记号种类::Newline | 记号种类::EndMarker | 记号种类::Indent | 记号种类::Dedent => true,
+            记号种类::换行 | 记号种类::结束标记 | 记号种类::缩进 | 记号种类::取消缩进 => true,
             记号种类::操作(o) => matches!(o.as_str(), ")" | "]" | "}" | "=" | ":" | ";"),
             _ => false,
         }
@@ -2290,8 +2290,8 @@ fn render_tokens(tokens: &[记号]) -> String {
             }
             记号种类::格式文本(_) => 输出.push_str("..."),
             记号种类::操作(o) => 输出.push_str(o),
-            记号种类::Newline => 输出.push(' '),
-            记号种类::Indent | 记号种类::Dedent | 记号种类::EndMarker => {}
+            记号种类::换行 => 输出.push(' '),
+            记号种类::缩进 | 记号种类::取消缩进 | 记号种类::结束标记 => {}
         }
     }
     输出.trim().to_string()

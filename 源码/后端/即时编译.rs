@@ -130,7 +130,7 @@ mod tests {
     #[test]
     fn 装载并调用() {
         let mut a = 汇编::新建();
-        a.mov_imm64(寄存器::Rax, 7);
+        a.mov_imm64(寄存器::累加寄存器, 7);
         a.ret();
         let buf = 可执行缓冲::新建(a.bytes()).expect("装载失败");
         assert!(buf.allocated() >= 1);
@@ -146,10 +146,10 @@ mod tests {
     #[test]
     fn 多段机器码互不干扰() {
         let mut a = 汇编::新建();
-        a.mov_imm64(寄存器::Rax, 1);
+        a.mov_imm64(寄存器::累加寄存器, 1);
         a.ret();
         let mut b = 汇编::新建();
-        b.mov_imm64(寄存器::Rax, 2);
+        b.mov_imm64(寄存器::累加寄存器, 2);
         b.ret();
         let ba = 可执行缓冲::新建(a.bytes()).unwrap();
         let bb = 可执行缓冲::新建(b.bytes()).unwrap();

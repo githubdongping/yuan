@@ -160,7 +160,7 @@ impl 内建类型表 {
     /// 构造全部内建类型。
     pub fn 新建() -> Result<Rc<内建类型表>, 运行时错误> {
         // 先造根类型，其它类型都以它为基类。
-        let object_type = make("对象", None, HashMap::new(), 类型种类::Object)?;
+        let object_type = make("对象", None, HashMap::new(), 类型种类::对象)?;
 
         // —— 文本 ——
         let mut d: HashMap<String, 值> = HashMap::new();
@@ -250,9 +250,9 @@ impl 内建类型表 {
             ("从键创建", "fromkeys", dict_fromkeys),
         ]);
         let dict_type = make("字典", Some(object_type.clone()), d, 类型种类::字典)?;
-        let dict_keys_type = make("字典键视图", Some(object_type.clone()), HashMap::new(), 类型种类::Object)?;
-        let dict_values_type = make("字典值视图", Some(object_type.clone()), HashMap::new(), 类型种类::Object)?;
-        let dict_items_type = make("字典项视图", Some(object_type.clone()), HashMap::new(), 类型种类::Object)?;
+        let dict_keys_type = make("字典键视图", Some(object_type.clone()), HashMap::new(), 类型种类::对象)?;
+        let dict_values_type = make("字典值视图", Some(object_type.clone()), HashMap::new(), 类型种类::对象)?;
+        let dict_items_type = make("字典项视图", Some(object_type.clone()), HashMap::new(), 类型种类::对象)?;
 
         // —— 集合 ——
         let mut d: HashMap<String, 值> = HashMap::new();
@@ -289,7 +289,7 @@ impl 内建类型表 {
             ("是超集", "issuperset", fs_issuperset),
             ("是否无交集", "isdisjoint", fs_isdisjoint),
         ]);
-        let frozen_set_type = make("冻结集合", Some(object_type.clone()), d, 类型种类::Object)?;
+        let frozen_set_type = make("冻结集合", Some(object_type.clone()), d, 类型种类::对象)?;
 
         // —— 元组 ——
         let mut d: HashMap<String, 值> = HashMap::new();
@@ -332,7 +332,7 @@ impl 内建类型表 {
             ("是否为空白字符", "isspace", bytes_isspace),
             ("连接", "join", bytes_join),
         ]);
-        let bytes_type = make("字节串", Some(object_type.clone()), d, 类型种类::Bytes)?;
+        let bytes_type = make("字节串", Some(object_type.clone()), d, 类型种类::字节)?;
 
         // —— 字节数组 ——
         let mut d: HashMap<String, 值> = HashMap::new();
@@ -363,7 +363,7 @@ impl 内建类型表 {
             ("结束于", "endswith", ba_endswith),
             ("连接", "join", ba_join),
         ]);
-        let bytearray_type = make("字节数组", Some(object_type.clone()), d, 类型种类::Object)?;
+        let bytearray_type = make("字节数组", Some(object_type.clone()), d, 类型种类::对象)?;
 
         // —— 整数 ——
         let mut d: HashMap<String, 值> = HashMap::new();
@@ -397,7 +397,7 @@ impl 内建类型表 {
         方法表!(d, [
             ("共轭", "conjugate", complex_conjugate),
         ]);
-        let complex_type = make("复数", Some(object_type.clone()), d, 类型种类::Object)?;
+        let complex_type = make("复数", Some(object_type.clone()), d, 类型种类::对象)?;
 
         // —— 分数 ——
         let mut d: HashMap<String, 值> = HashMap::new();
@@ -405,7 +405,7 @@ impl 内建类型表 {
             ("向下取整", "floor", fraction_floor),
             ("向上取整", "ceil", fraction_ceil),
         ]);
-        let fraction_type = make("分数", Some(object_type.clone()), d, 类型种类::Object)?;
+        let fraction_type = make("分数", Some(object_type.clone()), d, 类型种类::对象)?;
 
         // —— 十进制 ——
         let mut d: HashMap<String, 值> = HashMap::new();
@@ -414,7 +414,7 @@ impl 内建类型表 {
             ("向下取整", "floor", decimal_floor),
             ("向上取整", "ceil", decimal_ceil),
         ]);
-        let decimal_type = make("十进制", Some(object_type.clone()), d, 类型种类::Object)?;
+        let decimal_type = make("十进制", Some(object_type.clone()), d, 类型种类::对象)?;
 
         // —— 内存视图 ——
         let mut d: HashMap<String, 值> = HashMap::new();
@@ -428,41 +428,41 @@ impl 内建类型表 {
             ("形状", "shape", memoryview_shape),
             ("字节数", "nbytes", memoryview_nbytes),
         ]);
-        let memoryview_type = make("内存视图", Some(object_type.clone()), d, 类型种类::Object)?;
+        let memoryview_type = make("内存视图", Some(object_type.clone()), d, 类型种类::对象)?;
 
         // —— 其余无方法的类型 ——
-        let none_type = make("空类型", Some(object_type.clone()), HashMap::new(), 类型种类::NoneType)?;
+        let none_type = make("空类型", Some(object_type.clone()), HashMap::new(), 类型种类::空值)?;
         let bool_type = make("布尔值", Some(object_type.clone()), HashMap::new(), 类型种类::布尔)?;
-        let range_type = make("整数范围", Some(object_type.clone()), HashMap::new(), 类型种类::Object)?;
+        let range_type = make("整数范围", Some(object_type.clone()), HashMap::new(), 类型种类::对象)?;
         let type_type = make("类型", Some(object_type.clone()), HashMap::new(), 类型种类::Type)?;
         let function_type = make("函数", Some(object_type.clone()), HashMap::new(), 类型种类::函数对象)?;
-        let builtin_type = make("内建函数", Some(object_type.clone()), HashMap::new(), 类型种类::Builtin)?;
-        let method_type = make("方法", Some(object_type.clone()), HashMap::new(), 类型种类::Method)?;
+        let builtin_type = make("内建函数", Some(object_type.clone()), HashMap::new(), 类型种类::内建)?;
+        let method_type = make("方法", Some(object_type.clone()), HashMap::new(), 类型种类::方法)?;
         let module_type = make("模块", Some(object_type.clone()), HashMap::new(), 类型种类::模块对象)?;
-        let iterator_type = make("迭代器", Some(object_type.clone()), HashMap::new(), 类型种类::Object)?;
+        let iterator_type = make("迭代器", Some(object_type.clone()), HashMap::new(), 类型种类::对象)?;
         let mut d: HashMap<String, 值> = HashMap::new();
         方法表!(d, [
             ("发送", "send", gen_send),
             ("抛入", "throw", gen_throw),
             ("关闭", "close", gen_close),
         ]);
-        let generator_type = make("生成器", Some(object_type.clone()), d, 类型种类::Object)?;
-        let coroutine_type = make("协程", Some(object_type.clone()), HashMap::new(), 类型种类::Object)?;
-        let future_type = make("未来", Some(object_type.clone()), HashMap::new(), 类型种类::Object)?;
-        let traceback_type = make("回溯", Some(object_type.clone()), HashMap::new(), 类型种类::Object)?;
+        let generator_type = make("生成器", Some(object_type.clone()), d, 类型种类::对象)?;
+        let coroutine_type = make("协程", Some(object_type.clone()), HashMap::new(), 类型种类::对象)?;
+        let future_type = make("未来", Some(object_type.clone()), HashMap::new(), 类型种类::对象)?;
+        let traceback_type = make("回溯", Some(object_type.clone()), HashMap::new(), 类型种类::对象)?;
         // 属性（property）：描述符，`__获取描述器__`/`__设置描述器__` 调用保存的获取器/设置器。
         let mut pd: HashMap<String, 值> = HashMap::new();
         方法表!(pd, [
             ("__获取描述器__", "__get__", prop_get),
             ("__设置描述器__", "__set__", prop_set),
         ]);
-        let property_type = make("属性", Some(object_type.clone()), pd, 类型种类::Object)?;
+        let property_type = make("属性", Some(object_type.clone()), pd, 类型种类::对象)?;
         let mut cd: HashMap<String, 值> = HashMap::new();
         方法表!(cd, [("__获取描述器__", "__get__", cm_get)]);
-        let classmethod_type = make("类方法", Some(object_type.clone()), cd, 类型种类::Object)?;
+        let classmethod_type = make("类方法", Some(object_type.clone()), cd, 类型种类::对象)?;
         let mut sd: HashMap<String, 值> = HashMap::new();
         方法表!(sd, [("__获取描述器__", "__get__", sm_get)]);
-        let staticmethod_type = make("静态方法", Some(object_type.clone()), sd, 类型种类::Object)?;
+        let staticmethod_type = make("静态方法", Some(object_type.clone()), sd, 类型种类::对象)?;
 
         Ok(Rc::new(内建类型表 {
             对象类型: object_type,

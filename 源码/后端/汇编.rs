@@ -7,9 +7,9 @@
 //!
 //! 统一按 **Windows x64 调用约定**：
 //!
-//! - 整数实参：`RCX`、`RDX`、`R8`、`R9`，再多走栈；
+//! - 整数实参：`RCX`、`RDX`、`寄存器八`、`寄存器九`，再多走栈；
 //! - 返回值：`RAX`；
-//! - `RBX`、`RBP`、`RDI`、`RSI`、`R12`~`R15` 是「非易失」寄存器，被调用者要保；
+//! - `RBX`、`RBP`、`RDI`、`RSI`、`寄存器十二`~`寄存器十五` 是「非易失」寄存器，被调用者要保；
 //! - 调用前 `RSP` 必须 16 字节对齐；进入函数时因为压了返回地址，`RSP % 16 == 8`。
 //!
 //! # 为什么手写
@@ -23,22 +23,22 @@ use std::fmt;
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 #[repr(u8)]
 pub enum 寄存器 {
-    Rax = 0,
-    Rcx = 1,
-    Rdx = 2,
-    Rbx = 3,
-    Rsp = 4,
-    Rbp = 5,
-    Rsi = 6,
-    Rdi = 7,
-    R8 = 8,
-    R9 = 9,
-    R10 = 10,
-    R11 = 11,
-    R12 = 12,
-    R13 = 13,
-    R14 = 14,
-    R15 = 15,
+    累加寄存器 = 0,
+    计数寄存器 = 1,
+    数据寄存器 = 2,
+    基址寄存器 = 3,
+    栈指针 = 4,
+    帧指针 = 5,
+    源变址 = 6,
+    目的变址 = 7,
+    寄存器八 = 8,
+    寄存器九 = 9,
+    寄存器十 = 10,
+    寄存器十一 = 11,
+    寄存器十二 = 12,
+    寄存器十三 = 13,
+    寄存器十四 = 14,
+    寄存器十五 = 15,
 }
 
 impl 寄存器 {
@@ -50,10 +50,10 @@ impl 寄存器 {
     /// Win64 下前 4 个整数实参的寄存器。
     pub fn arg(i: usize) -> Option<寄存器> {
         match i {
-            0 => Some(寄存器::Rcx),
-            1 => Some(寄存器::Rdx),
-            2 => Some(寄存器::R8),
-            3 => Some(寄存器::R9),
+            0 => Some(寄存器::计数寄存器),
+            1 => Some(寄存器::数据寄存器),
+            2 => Some(寄存器::寄存器八),
+            3 => Some(寄存器::寄存器九),
             _ => None,
         }
     }
@@ -73,33 +73,33 @@ impl fmt::Display for 寄存器 {
 #[repr(u8)]
 pub enum 条件 {
     /// `O` 溢出
-    Overflow = 0x0,
+    溢出 = 0x0,
     /// `NO` 未溢出
-    NotOverflow = 0x1,
+    不溢出 = 0x1,
     /// `B`/`C` 无符号小于
-    Below = 0x2,
+    低于 = 0x2,
     /// `AE`/`NC` 无符号大于等于
-    AboveEqual = 0x3,
+    高于或等于 = 0x3,
     /// `E`/`Z` 等于
-    Equal = 0x4,
+    相等 = 0x4,
     /// `NE`/`NZ` 不等于
-    NotEqual = 0x5,
+    不相等 = 0x5,
     /// `BE` 无符号小于等于
-    BelowEqual = 0x6,
+    低于或等于 = 0x6,
     /// `A` 无符号大于
-    Above = 0x7,
+    高于 = 0x7,
     /// `S` 负数
-    Sign = 0x8,
+    符号 = 0x8,
     /// `NS` 非负
-    NotSign = 0x9,
+    非符号 = 0x9,
     /// `L` 有符号小于
-    Less = 0xC,
+    小于 = 0xC,
     /// `GE` 有符号大于等于
-    GreaterEqual = 0xD,
+    大于或等于 = 0xD,
     /// `LE` 有符号小于等于
-    LessEqual = 0xE,
+    小于或等于 = 0xE,
     /// `G` 有符号大于
-    Greater = 0xF,
+    大于 = 0xF,
 }
 
 /// 机器码缓冲区。
@@ -482,18 +482,18 @@ impl 汇编 {
 /// `frame_size` 会向上取整到 16 的倍数，保证调用其它函数时栈对齐正确
 /// （进入时 `RSP % 16 == 8`，压了 `rbp` 之后 `RSP % 16 == 0`）。
 pub fn prologue(a: &mut 汇编, frame_size: usize) {
-    a.压入(寄存器::Rbp);
-    a.mov_reg(寄存器::Rbp, 寄存器::Rsp);
+    a.压入(寄存器::帧指针);
+    a.mov_reg(寄存器::帧指针, 寄存器::栈指针);
     if frame_size > 0 {
         let padded = (frame_size + 15) & !15;
-        a.sub_imm(寄存器::Rsp, padded as i32);
+        a.sub_imm(寄存器::栈指针, padded as i32);
     }
 }
 
 /// 函数尾声：`mov rsp, rbp; pop rbp; ret`。
 pub fn epilogue(a: &mut 汇编) {
-    a.mov_reg(寄存器::Rsp, 寄存器::Rbp);
-    a.弹出元素(寄存器::Rbp);
+    a.mov_reg(寄存器::栈指针, 寄存器::帧指针);
+    a.弹出元素(寄存器::帧指针);
     a.ret();
 }
 
@@ -516,7 +516,7 @@ mod tests {
     #[test]
     fn 返回常量() {
         let mut a = 汇编::新建();
-        a.mov_imm64(寄存器::Rax, 42);
+        a.mov_imm64(寄存器::累加寄存器, 42);
         a.ret();
         let f: extern "system" fn() -> i64 = run(&a);
         assert_eq!(f(), 42);
@@ -525,8 +525,8 @@ mod tests {
     #[test]
     fn 立即数加() {
         let mut a = 汇编::新建();
-        a.mov_imm32(寄存器::Rax, 100);
-        a.add_imm(寄存器::Rax, 23);
+        a.mov_imm32(寄存器::累加寄存器, 100);
+        a.add_imm(寄存器::累加寄存器, 23);
         a.ret();
         let f: extern "system" fn() -> i64 = run(&a);
         assert_eq!(f(), 123);
@@ -536,8 +536,8 @@ mod tests {
     fn 两个参数相加() {
         // Win64：第一实参 RCX，第二实参 RDX，返回值 RAX。
         let mut a = 汇编::新建();
-        a.mov_reg(寄存器::Rax, 寄存器::Rcx);
-        a.add(寄存器::Rax, 寄存器::Rdx);
+        a.mov_reg(寄存器::累加寄存器, 寄存器::计数寄存器);
+        a.add(寄存器::累加寄存器, 寄存器::数据寄存器);
         a.ret();
         let f: extern "system" fn(i64, i64) -> i64 = run(&a);
         assert_eq!(f(3, 4), 7);
@@ -547,10 +547,10 @@ mod tests {
     #[test]
     fn 四个参数加减乘() {
         let mut a = 汇编::新建();
-        a.mov_reg(寄存器::Rax, 寄存器::Rcx);
-        a.add(寄存器::Rax, 寄存器::Rdx); // + rdx
-        a.sub(寄存器::Rax, 寄存器::R8); // - r8
-        a.imul(寄存器::Rax, 寄存器::R9); // * r9
+        a.mov_reg(寄存器::累加寄存器, 寄存器::计数寄存器);
+        a.add(寄存器::累加寄存器, 寄存器::数据寄存器); // + rdx
+        a.sub(寄存器::累加寄存器, 寄存器::寄存器八); // - r8
+        a.imul(寄存器::累加寄存器, 寄存器::寄存器九); // * r9
         a.ret();
         let f: extern "system" fn(i64, i64, i64, i64) -> i64 = run(&a);
         assert_eq!(f(1, 2, 3, 4), 0); // (1+2-3)*4
@@ -562,9 +562,9 @@ mod tests {
         // 返回 a > b ? 1 : 0
         for (a_v, b_v) in [(2i64, 1i64), (1, 2), (5, 5), (-1, -2), (-2, -1)] {
             let mut a = 汇编::新建();
-            a.zero(寄存器::Rax);
-            a.cmp(寄存器::Rcx, 寄存器::Rdx);
-            a.setcc(条件::Greater, 寄存器::Rax);
+            a.zero(寄存器::累加寄存器);
+            a.cmp(寄存器::计数寄存器, 寄存器::数据寄存器);
+            a.setcc(条件::大于, 寄存器::累加寄存器);
             a.ret();
             let f: extern "system" fn(i64, i64) -> i64 = run(&a);
             let expect = if a_v > b_v { 1 } else { 0 };
@@ -576,10 +576,10 @@ mod tests {
     fn 条件跳转与标签回填() {
         // 返回 a < 0 ? -a : a（绝对值）
         let mut a = 汇编::新建();
-        a.mov_reg(寄存器::Rax, 寄存器::Rcx);
-        a.cmp_imm(寄存器::Rcx, 0);
-        let j = a.jcc_placeholder(条件::GreaterEqual);
-        a.neg(寄存器::Rax);
+        a.mov_reg(寄存器::累加寄存器, 寄存器::计数寄存器);
+        a.cmp_imm(寄存器::计数寄存器, 0);
+        let j = a.jcc_placeholder(条件::大于或等于);
+        a.neg(寄存器::累加寄存器);
         a.patch_here(j);
         a.ret();
         let f: extern "system" fn(i64) -> i64 = run(&a);
@@ -593,15 +593,15 @@ mod tests {
         // int s = x + y; int t = s * 2; return s + t;
         let mut a = 汇编::新建();
         prologue(&mut a, 16);
-        a.mov_reg(寄存器::Rax, 寄存器::Rcx);
-        a.add(寄存器::Rax, 寄存器::Rdx);
-        a.store_rbp(-8, 寄存器::Rax); // s
-        a.mov_reg(寄存器::Rdx, 寄存器::Rax);
-        a.add(寄存器::Rdx, 寄存器::Rdx); // t = s * 2
-        a.store_rbp(-16, 寄存器::Rdx);
-        a.load_rbp(寄存器::Rax, -8);
-        a.load_rbp(寄存器::Rdx, -16);
-        a.add(寄存器::Rax, 寄存器::Rdx);
+        a.mov_reg(寄存器::累加寄存器, 寄存器::计数寄存器);
+        a.add(寄存器::累加寄存器, 寄存器::数据寄存器);
+        a.store_rbp(-8, 寄存器::累加寄存器); // s
+        a.mov_reg(寄存器::数据寄存器, 寄存器::累加寄存器);
+        a.add(寄存器::数据寄存器, 寄存器::数据寄存器); // t = s * 2
+        a.store_rbp(-16, 寄存器::数据寄存器);
+        a.load_rbp(寄存器::累加寄存器, -8);
+        a.load_rbp(寄存器::数据寄存器, -16);
+        a.add(寄存器::累加寄存器, 寄存器::数据寄存器);
         epilogue(&mut a);
         let f: extern "system" fn(i64, i64) -> i64 = run(&a);
         assert_eq!(f(3, 4), 21); // s=7, t=14, s+t=21
@@ -612,25 +612,25 @@ mod tests {
         // 从 1 加到 n
         let mut a = 汇编::新建();
         prologue(&mut a, 16);
-        a.mov_imm32(寄存器::Rax, 0);
-        a.store_rbp(-8, 寄存器::Rax); // 累加器
-        a.mov_imm32(寄存器::Rax, 1);
-        a.store_rbp(-16, 寄存器::Rax); // 计数器
+        a.mov_imm32(寄存器::累加寄存器, 0);
+        a.store_rbp(-8, 寄存器::累加寄存器); // 累加器
+        a.mov_imm32(寄存器::累加寄存器, 1);
+        a.store_rbp(-16, 寄存器::累加寄存器); // 计数器
         let top = a.here();
-        a.load_rbp(寄存器::Rax, -16);
-        a.cmp(寄存器::Rax, 寄存器::Rcx);
-        let exit = a.jcc_placeholder(条件::Greater);
-        a.load_rbp(寄存器::Rax, -8);
-        a.load_rbp(寄存器::Rdx, -16);
-        a.add(寄存器::Rax, 寄存器::Rdx);
-        a.store_rbp(-8, 寄存器::Rax);
-        a.load_rbp(寄存器::Rax, -16);
-        a.add_imm(寄存器::Rax, 1);
-        a.store_rbp(-16, 寄存器::Rax);
+        a.load_rbp(寄存器::累加寄存器, -16);
+        a.cmp(寄存器::累加寄存器, 寄存器::计数寄存器);
+        let exit = a.jcc_placeholder(条件::大于);
+        a.load_rbp(寄存器::累加寄存器, -8);
+        a.load_rbp(寄存器::数据寄存器, -16);
+        a.add(寄存器::累加寄存器, 寄存器::数据寄存器);
+        a.store_rbp(-8, 寄存器::累加寄存器);
+        a.load_rbp(寄存器::累加寄存器, -16);
+        a.add_imm(寄存器::累加寄存器, 1);
+        a.store_rbp(-16, 寄存器::累加寄存器);
         let back = a.jmp_placeholder();
         a.patch_to(back, top);
         a.patch_here(exit);
-        a.load_rbp(寄存器::Rax, -8);
+        a.load_rbp(寄存器::累加寄存器, -8);
         epilogue(&mut a);
         let f: extern "system" fn(i64) -> i64 = run(&a);
         assert_eq!(f(10), 55);

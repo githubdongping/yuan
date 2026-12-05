@@ -161,18 +161,18 @@ static 类型模式开关: AtomicU8 = AtomicU8::new(0);
 
 fn 类型模式() -> 模式 {
     match 类型模式开关.load(Ordering::Relaxed) {
-        1 => 模式::Warn,
-        2 => 模式::Error,
-        _ => 模式::Off,
+        1 => 模式::警告,
+        2 => 模式::错误,
+        _ => 模式::关闭,
     }
 }
 
 fn 设置类型模式(m: 模式) {
     类型模式开关.store(
         match m {
-            模式::Off => 0,
-            模式::Warn => 1,
-            模式::Error => 2,
+            模式::关闭 => 0,
+            模式::警告 => 1,
+            模式::错误 => 2,
         },
         Ordering::Relaxed,
     );
@@ -205,7 +205,7 @@ fn 运行源码参数(
     script_args: &[String],
 ) -> Result<(), i32> {
     // 字节码缓存：环境变量 `源语言缓存=0` 关闭；类型检查开着时不缓存（警告会重复）。
-    let cacheable = !禁用缓存模式() && 类型模式() == 模式::Off;
+    let cacheable = !禁用缓存模式() && 类型模式() == 模式::关闭;
     let cache_path = if cacheable {
         缓存路径(filename)
     } else {
@@ -434,18 +434,18 @@ fn 打包原生(src_path: &str, out_path: &str) -> Result<(), i32> {
     // 不调整就直接 call，被调函数看到的是 rsp ≡ 0，一旦它用上
     // 对齐的 SSE 指令（Rust 的 std 到处都在用）就是访问冲突。
     // 顺带留出 48 字节：32 字节影子空间 + 16 字节余量。
-    a.压入(寄存器::Rbp);
-    a.mov_reg(寄存器::Rbp, 寄存器::Rsp);
-    a.sub_imm(寄存器::Rsp, 48);
+    a.压入(寄存器::帧指针);
+    a.mov_reg(寄存器::帧指针, 寄存器::栈指针);
+    a.sub_imm(寄存器::栈指针, 48);
     let call_entry = a.call_placeholder();
-    a.mov_reg(寄存器::Rcx, 寄存器::Rax);
+    a.mov_reg(寄存器::计数寄存器, 寄存器::累加寄存器);
     let imm_print = a.here() + 2;
-    a.mov_imm64(寄存器::R10, 0);
-    a.call_reg(寄存器::R10);
-    a.mov_imm32(寄存器::Rcx, 0);
+    a.mov_imm64(寄存器::寄存器十, 0);
+    a.call_reg(寄存器::寄存器十);
+    a.mov_imm32(寄存器::计数寄存器, 0);
     let imm_exit = a.here() + 2;
-    a.mov_imm64(寄存器::R10, 0);
-    a.call_reg(寄存器::R10);
+    a.mov_imm64(寄存器::寄存器十, 0);
+    a.call_reg(寄存器::寄存器十);
     a.nop();
     let stub_len = a.长度();
     a.patch_to(call_entry, stub_len + l.offsets[entry_idx]);
@@ -675,13 +675,13 @@ fn 编译源码(
 
     // 类型检查在符号表之后、编译之前 —— 它需要的名字归属信息正是符号表算出来的。
     let mode = 类型模式();
-    if mode != 模式::Off {
+    if mode != 模式::关闭 {
         let diags = yuanyu::类型检查::check(&module, filename);
         for d in &diags {
             match mode {
-                模式::Warn => eprintln!("{}", d),
-                模式::Error => return Err(d.to_compile_error()),
-                模式::Off => {}
+                模式::警告 => eprintln!("{}", d),
+                模式::错误 => return Err(d.to_compile_error()),
+                模式::关闭 => {}
             }
         }
     }

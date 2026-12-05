@@ -401,13 +401,13 @@ impl 编译器对象 {
             // 类体的名字走**类命名空间**（`LOAD_NAME` / `STORE_NAME`），
             // 与函数作用域的快速局部槽不同：类体可以直接使用 `__准备__`
             // 预置的名字，赋值也按执行顺序进入命名空间映射。
-            符号种类::Local if is_class => 名字位置::名字,
-            符号种类::Local => 名字位置::Local(
+            符号种类::局部 if is_class => 名字位置::名字,
+            符号种类::局部 => 名字位置::Local(
                 self.sym
                     .varname_index(scope, name)
                     .expect("局部变量缺少槽位"),
             ),
-            符号种类::Cell => {
+            符号种类::单元 => {
                 let idx = self
                     .sym
                     .cellvar_index(scope, name)
@@ -415,7 +415,7 @@ impl 编译器对象 {
                 // 帧单元数组：自由变量在前，闭包单元在后。
                 名字位置::Cell(u.n_cells() - self.sym.scope(scope).单元变量表.len() + idx)
             }
-            符号种类::Free => 名字位置::Free(
+            符号种类::自由 => 名字位置::Free(
                 self.sym
                     .freevar_index(scope, name)
                     .expect("自由变量缺失"),
@@ -945,12 +945,12 @@ impl 编译器对象 {
         let mut finally_handler_idx = 0usize;
         if has_finally {
             finally_handler_idx = self.here();
-            self.emit_push_handler(0, 处理器种类::Finally, None, 位置);
+            self.emit_push_handler(0, 处理器种类::最终, None, 位置);
         }
         let mut dispatch_target = 0usize;
         if has_except {
             dispatch_target = self.here();
-            self.emit_push_handler(dispatch_target, 处理器种类::Except, None, 位置);
+            self.emit_push_handler(dispatch_target, 处理器种类::捕获, None, 位置);
         }
 
         // —— 正常路径 ——
@@ -1407,7 +1407,7 @@ impl 编译器对象 {
             }
         }
         let kind = if is_async {
-            处理器种类::WithAsync
+            处理器种类::异步使用
         } else {
             处理器种类::使用
         };

@@ -37,13 +37,13 @@ pub enum 记号种类 {
     /// 运算符与分隔符。
     操作(String),
     /// 逻辑行结束。
-    Newline,
+    换行,
     /// 缩进层级增加。
-    Indent,
+    缩进,
     /// 缩进层级减少。
-    Dedent,
+    取消缩进,
     /// 文件结束标记。
-    EndMarker,
+    结束标记,
 }
 
 /// 一个词法记号。
@@ -318,7 +318,7 @@ impl 词法分析器 {
                     if self.paren_depth > 0 {
                         // 括号内的隐式续行：不产生任何记号
                     } else {
-                        self.压入(记号种类::Newline);
+                        self.压入(记号种类::换行);
                         self.at_line_start = true;
                     }
                 }
@@ -352,20 +352,20 @@ impl 词法分析器 {
         Ok(())
     }
 
-    /// 收尾：补 Newline、补齐 Dedent、压入 EndMarker。
+    /// 收尾：补 换行、补齐 取消缩进、压入 结束标记。
     fn finish(&mut self) {
-        let ends_with_newline = matches!(self.tokens.last().map(|t| &t.种类), Some(记号种类::Newline));
+        let ends_with_newline = matches!(self.tokens.last().map(|t| &t.种类), Some(记号种类::换行));
         // 只有注释或空白的文件不产生任何语句行，也就不能有换行记号，
         // 否则解析器会把它当成一条空语句。
         if !ends_with_newline && !self.tokens.is_empty() {
-            self.压入(记号种类::Newline);
+            self.压入(记号种类::换行);
         }
         // 栈底恒为 0，所以这里弹出的个数就是缩进层数。
         while self.indents.len() > 1 {
             self.indents.pop();
-            self.压入(记号种类::Dedent);
+            self.压入(记号种类::取消缩进);
         }
-        self.压入(记号种类::EndMarker);
+        self.压入(记号种类::结束标记);
     }
 
     // -- 缩进 -----------------------------------------------------------
@@ -394,16 +394,16 @@ impl 词法分析器 {
         width
     }
 
-    /// 根据缩进宽度发出 Indent / Dedent。
+    /// 根据缩进宽度发出 缩进 / 取消缩进。
     fn apply_indent(&mut self, width: u32) -> Result<(), 编译错误> {
         let top = self.indents.last().copied().unwrap_or(0);
         if width > top {
             self.indents.push(width);
-            self.压入(记号种类::Indent);
+            self.压入(记号种类::缩进);
         } else if width < top {
             while self.indents.last().copied().unwrap_or(0) > width {
                 self.indents.pop();
-                self.压入(记号种类::Dedent);
+                self.压入(记号种类::取消缩进);
             }
             if self.indents.last().copied().unwrap_or(0) != width {
                 return Err(self.err(format!(
@@ -493,7 +493,7 @@ impl 词法分析器 {
                 for _ in 0..op.chars().count() {
                     self.bump();
                 }
-                // 括号深度：括号内的换行不产生 Newline/Indent/Dedent。
+                // 括号深度：括号内的换行不产生 换行/缩进/取消缩进。
                 match *op {
                     "(" | "[" | "{" => self.paren_depth += 1,
                     ")" | "]" | "}" => self.paren_depth = self.paren_depth.saturating_sub(1),
@@ -962,7 +962,7 @@ impl 词法分析器 {
         let expr_src: String = self.chars[expr_start..expr_end].iter().collect();
         // 递归调用同一个词法器：字段内部因此支持中文关键字与嵌套 f-string。
         let mut tokens = lex_at(&expr_src, &self.文件名, field_line + self.line_base - 1)?;
-        if matches!(tokens.last().map(|t| &t.种类), Some(记号种类::EndMarker)) {
+        if matches!(tokens.last().map(|t| &t.种类), Some(记号种类::结束标记)) {
             tokens.pop();
         }
         let self_doc_prefix = if self_doc {

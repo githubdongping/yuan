@@ -46,11 +46,11 @@ impl 作用域种类 {
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum 符号种类 {
     /// 本作用域的局部变量（走快速局部槽）。
-    Local,
+    局部,
     /// 本作用域定义、被内层捕获（走闭包单元）。
-    Cell,
+    单元,
     /// 来自外层作用域的闭包变量。
-    Free,
+    自由,
     /// 全局变量。
     全局,
 }
@@ -731,18 +731,18 @@ fn resolve(table: &mut 符号表对象) {
                     Some(h) => {
                         needed[h].insert(name.clone());
                         origin[i].insert(name.clone(), h);
-                        符号种类::Free
+                        符号种类::自由
                     }
                     None => 符号种类::全局,
                 }
             } else if s.bound.contains(&name) {
-                符号种类::Local
+                符号种类::局部
             } else {
                 match find_home(&table.scopes, i, &name) {
                     Some(h) => {
                         needed[h].insert(name.clone());
                         origin[i].insert(name.clone(), h);
-                        符号种类::Free
+                        符号种类::自由
                     }
                     None => 符号种类::全局,
                 }
@@ -776,7 +776,7 @@ fn resolve(table: &mut 符号表对象) {
                         needed[h].insert(name.clone());
                         // 中间作用域不得把这个名字当成局部变量
                         if table.scopes[jj].symbols.get(&name) != Some(&符号种类::全局) {
-                            table.scopes[jj].symbols.insert(name.clone(), 符号种类::Free);
+                            table.scopes[jj].symbols.insert(name.clone(), 符号种类::自由);
                         }
                         changed = true;
                     }
@@ -790,8 +790,8 @@ fn resolve(table: &mut 符号表对象) {
     for i in 0..n {
         let names: Vec<String> = needed[i].iter().cloned().collect();
         for name in names {
-            if table.scopes[i].symbols.get(&name) == Some(&符号种类::Local) {
-                table.scopes[i].symbols.insert(name, 符号种类::Cell);
+            if table.scopes[i].symbols.get(&name) == Some(&符号种类::局部) {
+                table.scopes[i].symbols.insert(name, 符号种类::单元);
             }
         }
     }
@@ -806,11 +806,11 @@ fn resolve(table: &mut 符号表对象) {
         let mut freevars = Vec::new();
         for name in names {
             match s.symbols[name] {
-                符号种类::Local => varnames.push(name.clone()),
-                符号种类::Cell => {
+                符号种类::局部 => varnames.push(name.clone()),
+                符号种类::单元 => {
                     cellvars.push(name.clone());
                 }
-                符号种类::Free => freevars.push(name.clone()),
+                符号种类::自由 => freevars.push(name.clone()),
                 符号种类::全局 => {}
             }
         }

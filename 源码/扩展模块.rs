@@ -170,7 +170,7 @@ fn 数据类构造(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行�
         &name,
         &[vm.btypes.对象类型.clone()],
         d,
-        crate::类型对象::类型种类::Object,
+        crate::类型对象::类型种类::对象,
         false,
     )?;
     Ok(值::类型(t))

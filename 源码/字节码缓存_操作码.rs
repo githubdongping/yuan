@@ -91,19 +91,19 @@ fn cmpop_from(id: u8) -> Option<比较运算> {
 
 fn handlerkind_id(x: &处理器种类) -> u8 {
     match x {
-        处理器种类::Except => 0,
-        处理器种类::Finally => 1,
+        处理器种类::捕获 => 0,
+        处理器种类::最终 => 1,
         处理器种类::使用 => 2,
-        处理器种类::WithAsync => 3,
+        处理器种类::异步使用 => 3,
     }
 }
 
 fn handlerkind_from(id: u8) -> Option<处理器种类> {
     Some(match id {
-        0 => 处理器种类::Except,
-        1 => 处理器种类::Finally,
+        0 => 处理器种类::捕获,
+        1 => 处理器种类::最终,
         2 => 处理器种类::使用,
-        3 => 处理器种类::WithAsync,
+        3 => 处理器种类::异步使用,
         _ => return None,
     })
 }

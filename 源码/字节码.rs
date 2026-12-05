@@ -28,13 +28,13 @@ pub mod flags {
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum 处理器种类 {
     /// `except` 处理器。
-    Except,
+    捕获,
     /// `finally` 处理器。
-    Finally,
+    最终,
     /// `with` 上下文退出处理器。
     使用,
     /// `async with` 上下文退出处理器：退出可调用对象返回的等待对象也要驱动完。
-    WithAsync,
+    异步使用,
 }
 
 /// 一条处理器记录。

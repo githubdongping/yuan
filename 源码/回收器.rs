@@ -422,7 +422,7 @@ mod 测试 {
             "测试类型",
             &[],
             std::collections::HashMap::new(),
-            crate::类型对象::类型种类::Object,
+            crate::类型对象::类型种类::对象,
             true,
         )
         .unwrap();

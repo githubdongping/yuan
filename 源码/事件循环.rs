@@ -25,18 +25,18 @@ use crate::虚拟机::{帧, 虚拟机};
 /// 还没完成的操作。
 pub enum 待办操作 {
     /// 睡到这个时刻。
-    Sleep(Instant),
+    睡眠(Instant),
     /// 等用户代码调 `完成(未来, 值)`。也可能永远没人完成它 ——
     /// 循环停下来时就是靠它判断死锁的。
-    Manual,
+    手动,
 }
 
 /// 未来对象的状态。
 pub enum 未来状态 {
     /// 还没完成。
-    Pending(待办操作),
+    待定(待办操作),
     /// 已经完成，带着结果值。
-    Ready(值),
+    就绪(值),
 }
 
 /// 一个未来对象（可以被多个任务等待）。
@@ -49,26 +49,26 @@ pub struct 未来对象 {
 impl 未来对象 {
     pub fn pending(op: 待办操作) -> Rc<RefCell<未来对象>> {
         Rc::new(RefCell::new(未来对象 {
-            状态: 未来状态::Pending(op),
+            状态: 未来状态::待定(op),
             等待者: Vec::new(),
         }))
     }
 
     pub fn ready(v: 值) -> Rc<RefCell<未来对象>> {
         Rc::new(RefCell::new(未来对象 {
-            状态: 未来状态::Ready(v),
+            状态: 未来状态::就绪(v),
             等待者: Vec::new(),
         }))
     }
 
     pub fn is_pending(&self) -> bool {
-        matches!(self.状态, 未来状态::Pending(_))
+        matches!(self.状态, 未来状态::待定(_))
     }
 
     pub fn result(&self) -> Option<值> {
         match &self.状态 {
-            未来状态::Ready(v) => Some(v.clone()),
-            未来状态::Pending(_) => None,
+            未来状态::就绪(v) => Some(v.clone()),
+            未来状态::待定(_) => None,
         }
     }
 
@@ -77,7 +77,7 @@ impl 未来对象 {
         if !self.is_pending() {
             return Vec::new();
         }
-        self.状态 = 未来状态::Ready(v);
+        self.状态 = 未来状态::就绪(v);
         std::mem::take(&mut self.等待者)
     }
 }
@@ -141,7 +141,7 @@ impl 事件循环对象 {
         &mut self,
         coro: &Rc<RefCell<crate::虚拟机::生成器对象>>,
     ) -> Result<Rc<RefCell<未来对象>>, 运行时错误> {
-        let handle = 未来对象::pending(待办操作::Manual);
+        let handle = 未来对象::pending(待办操作::手动);
         self.adopt(coro, handle.clone())?;
         Ok(handle)
     }

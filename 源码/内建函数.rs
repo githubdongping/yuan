@@ -208,7 +208,7 @@ pub fn install(vm: &mut 虚拟机) -> Result<(), 运行时错误> {
         "属性",
         std::slice::from_ref(&obj_type),
         属性字典,
-        crate::类型对象::类型种类::Object,
+        crate::类型对象::类型种类::对象,
         false,
     )?;
     reg_type(&mut b, "属性", "property", &属性类型);
@@ -223,7 +223,7 @@ pub fn install(vm: &mut 虚拟机) -> Result<(), 运行时错误> {
         "类方法",
         std::slice::from_ref(&obj_type),
         类方法字典,
-        crate::类型对象::类型种类::Object,
+        crate::类型对象::类型种类::对象,
         false,
     )?;
     reg_type(&mut b, "类方法", "classmethod", &类方法类型);
@@ -238,7 +238,7 @@ pub fn install(vm: &mut 虚拟机) -> Result<(), 运行时错误> {
         "静态方法",
         std::slice::from_ref(&obj_type),
         静态方法字典,
-        crate::类型对象::类型种类::Object,
+        crate::类型对象::类型种类::对象,
         false,
     )?;
     reg_type(&mut b, "静态方法", "staticmethod", &静态方法类型);
@@ -247,7 +247,7 @@ pub fn install(vm: &mut 虚拟机) -> Result<(), 运行时错误> {
         "超级",
         std::slice::from_ref(&obj_type),
         HashMap::new(),
-        crate::类型对象::类型种类::Object,
+        crate::类型对象::类型种类::对象,
         false,
     )?;
     // 注意：`超级` 这个名字绑给**函数**而不是类型 —— 类型注册在先会把它占住，
@@ -291,7 +291,7 @@ fn bi_sleep(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误
         return Err(vm.构造运行时错误("ValueError", "睡眠 的秒数不能是负数或 NaN"));
     }
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs_f64(secs);
-    let f = crate::事件循环::未来对象::pending(crate::事件循环::待办操作::Sleep(deadline));
+    let f = crate::事件循环::未来对象::pending(crate::事件循环::待办操作::睡眠(deadline));
     // 任务运行期间 `vm.evloop` 正被借出去跑，先暂存，循环下一步会收走。
     vm.pending_timers.push((deadline, f.clone()));
     Ok(值::未来(f))
@@ -331,7 +331,7 @@ fn bi_create_task(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时
         }
         None => return Err(vm.构造运行时错误("TypeError", "创建任务 需要一个协程")),
     };
-    let handle = crate::事件循环::未来对象::pending(crate::事件循环::待办操作::Manual);
+    let handle = crate::事件循环::未来对象::pending(crate::事件循环::待办操作::手动);
     vm.pending_submits.push((coro, handle.clone()));
     Ok(值::未来(handle))
 }
@@ -340,7 +340,7 @@ fn bi_create_task(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时
 fn bi_new_future(vm: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行时错误> {
     let _ = vm;
     Ok(值::未来(crate::事件循环::未来对象::pending(
-        crate::事件循环::待办操作::Manual,
+        crate::事件循环::待办操作::手动,
     )))
 }
 

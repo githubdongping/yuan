@@ -273,7 +273,7 @@ impl 异常登记表 {
 
             // 类型名用中文（用户可见）；英文名只留在注册表里做内部查找。
             let zh = 语法规范::exception_chinese(en).unwrap_or(en);
-            let t = match type_new(zh, &bases, HashMap::new(), 类型种类::Exception, false) {
+            let t = match type_new(zh, &bases, HashMap::new(), 类型种类::异常, false) {
                 Ok(t) => t,
                 Err(e) => panic!("创建异常类型 {} 失败：{}", en, e),
             };
@@ -296,7 +296,7 @@ impl 异常登记表 {
                 "异常组",
                 &[base_group, exception],
                 HashMap::new(),
-                类型种类::Exception,
+                类型种类::异常,
                 false,
             )
             .unwrap_or_else(|e| panic!("重建异常类型 ExceptionGroup 失败：{}", e));
