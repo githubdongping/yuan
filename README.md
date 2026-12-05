@@ -543,6 +543,7 @@ Get-ChildItem 测试\*.y | ForEach-Object { .\target\release\源语言.exe $_.Fu
   后端/            自写 x86-64 机器码后端（编码 / JIT / 代码生成）
 测试/             测试程序
 嵌入式/           静态编译到单片机（导出器 + C99 运行时 + 对拍脚本，M0 已完成）
+跨平台规划.md      Linux / macOS 支持规划（Windows 专有部分的处置与分阶段路线）
 ```
 
 ### 嵌入式（单片机）
@@ -552,6 +553,13 @@ Get-ChildItem 测试\*.y | ForEach-Object { .\target\release\源语言.exe $_.Fu
 负责执行，因此不需要解释器、也不需要带 OS 的板子。M0 已验收：
 `python 嵌入式\对拍.py` 用 114 个一致性用例比较「导出器反汇编」与「桌面 `--反汇编`」，
 **114/114 逐字节一致**。详细规划见 [嵌入式/项目规划.md](嵌入式/项目规划.md)。
+
+### 跨平台（Linux / macOS）
+
+核心解释器是纯 Rust + std，Windows 依赖只集中在「终端集成 / 子进程 shell / PE 打包 / JIT」
+四处，且已有的非 Windows 桩让 `cargo build` 在 Linux 上大概率直接通过。
+分阶段路线、平台抽象层设计、风险与验收清单见 [跨平台规划.md](跨平台规划.md)
+（最小可用 = Linux + macOS 全量用例通过，约 1–1.5 周；JIT 与统一打包在其后）。
 
 
 ---
