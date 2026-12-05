@@ -7,8 +7,8 @@
 //! 2. **符号只认半角**：`（`、`，`、`：` 等全角标点在代码里按非法字符报错
 //!    （`FULLWIDTH_HINTS` 只用于给出「请改用半角」的提示）；**字符串字面量
 //!    内部原样保留**（`"，"` 仍是全角逗号）。
-//! 3. **f-string**：替换字段 `{表达式}` 里的代码用**同一个词法器**递归
-//!    处理，因此字段内部同样支持中文关键字、嵌套 f-string 等一切特性。
+//! 3. **f-字符串**：替换字段 `{表达式}` 里的代码用**同一个词法器**递归
+//!    处理，因此字段内部同样支持中文关键字、嵌套 f-字符串 等一切特性。
 
 use std::rc::Rc;
 
@@ -32,7 +32,7 @@ pub enum 记号种类 {
     浮点(f64),
     /// 字符串字面量（已完成转义解码）。
     文本(String),
-    /// f-string 字面量。
+    /// f-字符串 字面量。
     格式文本(Vec<格式化段>),
     /// 运算符与分隔符。
     操作(String),
@@ -57,7 +57,7 @@ pub struct 记号 {
     pub 列: u32,
 }
 
-/// f-string 片段的种类。
+/// f-字符串 片段的种类。
 #[derive(Clone, Debug, PartialEq)]
 pub enum 格式化段种类 {
     /// 字面文本（`{{`/`}}` 已还原成单个大括号）。
@@ -73,7 +73,7 @@ pub enum 格式化段种类 {
     },
 }
 
-/// f-string 的一个片段。
+/// f-字符串 的一个片段。
 #[derive(Clone, Debug, PartialEq)]
 pub struct 格式化段 {
     /// 片段内容。
@@ -156,7 +156,7 @@ struct 文本前缀 {
     raw: bool,
     /// 字节串字面量。
     bytes: bool,
-    /// f-string。
+    /// f-字符串。
     fstring: bool,
 }
 
@@ -180,7 +180,7 @@ struct 词法分析器 {
     paren_depth: u32,
     /// 是否位于物理行首（用于计算缩进）。
     at_line_start: bool,
-    /// 行号基准：嵌套词法分析（f-string 字段）时用来把行号对齐回原文件。
+    /// 行号基准：嵌套词法分析（f-字符串 字段）时用来把行号对齐回原文件。
     line_base: u32,
     /// 当前记号的起始行（相对 `line_base`）。
     tok_line: u32,
@@ -785,15 +785,15 @@ impl 词法分析器 {
         }
     }
 
-    // -- f-string --------------------------------------------------------
+    // -- f-字符串 --------------------------------------------------------
 
-    /// 扫描 f-string 正文，返回片段序列。
+    /// 扫描 f-字符串 正文，返回片段序列。
     fn 词法f字符串主体(&mut self, raw: bool, triple: bool, quote: char) -> Result<Vec<格式化段>, 编译错误> {
         let mut segs: Vec<格式化段> = Vec::new();
         let mut lit = String::new();
         loop {
             let c = match self.当前() {
-                None => return Err(self.错误("未闭合的 f-string 字面量")),
+                None => return Err(self.错误("未闭合的 f-字符串 字面量")),
                 Some(c) => c,
             };
             // 结束引号
@@ -854,8 +854,8 @@ impl 词法分析器 {
                     segs.push(seg);
                 }
                 // 单独的右大括号是语法错误
-                '}' => return Err(self.错误("f-string 中出现多余的 '}'")),
-                '\n' if !triple => return Err(self.错误("未闭合的 f-string 字面量")),
+                '}' => return Err(self.错误("f-字符串 中出现多余的 '}'")),
+                '\n' if !triple => return Err(self.错误("未闭合的 f-字符串 字面量")),
                 _ => {
                     lit.push(c);
                     self.前进();
@@ -887,7 +887,7 @@ impl 词法分析器 {
 
         loop {
             let c = match self.当前() {
-                None => return Err(self.错误("未闭合的 f-string 替换字段")),
+                None => return Err(self.错误("未闭合的 f-字符串 替换字段")),
                 Some(c) => c,
             };
             match c {
@@ -919,13 +919,13 @@ impl 词法分析器 {
                     }
                     self.前进(); // '!'
                     let cc = match self.当前() {
-                        None => return Err(self.错误("未闭合的 f-string 替换字段")),
+                        None => return Err(self.错误("未闭合的 f-字符串 替换字段")),
                         Some(c) => c,
                     };
                     self.前进();
                     match cc {
                         'r' | 's' | 'a' => conv = Some(cc),
-                        _ => return Err(self.错误(format!("未知的 f-string 转换符 '{}'", cc))),
+                        _ => return Err(self.错误(format!("未知的 f-字符串 转换符 '{}'", cc))),
                     }
                     match self.当前() {
                         Some('}') => {
@@ -933,7 +933,7 @@ impl 词法分析器 {
                             break;
                         }
                         Some(':') => {} // 交给下面的 ':' 分支
-                        _ => return Err(self.错误("f-string 转换符之后只允许 ':' 或 '}'")),
+                        _ => return Err(self.错误("f-字符串 转换符之后只允许 ':' 或 '}'")),
                     }
                 }
                 // 格式规格
@@ -960,7 +960,7 @@ impl 词法分析器 {
 
         let expr_end = expr_end.unwrap_or(self.位置);
         let expr_src: String = self.chars[expr_start..expr_end].iter().collect();
-        // 递归调用同一个词法器：字段内部因此支持中文关键字与嵌套 f-string。
+        // 递归调用同一个词法器：字段内部因此支持中文关键字与嵌套 f-字符串。
         let mut tokens = 在位置词法分析(&expr_src, &self.文件名, field_line + self.line_base - 1)?;
         if matches!(tokens.last().map(|t| &t.种类), Some(记号种类::结束标记)) {
             tokens.pop();
@@ -990,7 +990,7 @@ impl 词法分析器 {
         let mut lit = String::new();
         loop {
             let c = match self.当前() {
-                None => return Err(self.错误("未闭合的 f-string 格式规格")),
+                None => return Err(self.错误("未闭合的 f-字符串 格式规格")),
                 Some(c) => c,
             };
             match c {
@@ -1050,7 +1050,7 @@ impl 词法分析器 {
         }
     }
 
-    /// 跳过 f-string 表达式内部的一段字符串字面量。
+    /// 跳过 f-字符串 表达式内部的一段字符串字面量。
     fn 跳过嵌入字符串(&mut self) -> Result<(), 编译错误> {
         let quote = match self.当前() {
             None => return Err(self.错误("未闭合的字符串字面量")),
@@ -1087,7 +1087,7 @@ pub fn 词法分析(src: &str, filename: &str) -> Result<Vec<记号>, 编译错�
     在位置词法分析(src.strip_prefix('\u{feff}').unwrap_or(src), filename, 1)
 }
 
-/// 词法分析，并指定源码首行对应的原始行号（f-string 嵌套时用）。
+/// 词法分析，并指定源码首行对应的原始行号（f-字符串 嵌套时用）。
 fn 在位置词法分析(src: &str, filename: &str, line_base: u32) -> Result<Vec<记号>, 编译错误> {
     let mut lx = 词法分析器::新建(src, filename);
     lx.line_base = line_base;

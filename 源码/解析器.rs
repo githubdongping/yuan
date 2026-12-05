@@ -314,7 +314,7 @@ impl 解析器对象 {
             记号种类::整数(v) => v.to_string(),
             记号种类::浮点(v) => v.to_string(),
             记号种类::文本(_) => "字符串".to_string(),
-            记号种类::格式文本(_) => "f-string".to_string(),
+            记号种类::格式文本(_) => "f-字符串".to_string(),
             记号种类::换行 => "换行".to_string(),
             记号种类::缩进 => "缩进".to_string(),
             记号种类::取消缩进 => "反缩进".to_string(),
@@ -1701,9 +1701,9 @@ impl 解析器对象 {
         Ok(语法树::表达式::格式文本(parts))
     }
 
-    /// 把词法层的 f-string 片段转换成 AST 片段。
+    /// 把词法层的 f-字符串 片段转换成 AST 片段。
     ///
-    /// `line` / `col` 是这个 f-string 字面量的位置，用来给替换字段
+    /// `line` / `col` 是这个 f-字符串 字面量的位置，用来给替换字段
     /// 里的错误兜底。
     fn convert_fstring(
         &self,
@@ -1737,9 +1737,9 @@ impl 解析器对象 {
         Ok(parts)
     }
 
-    /// 用一段记号流解析出一个表达式（f-string 字段用）。
+    /// 用一段记号流解析出一个表达式（f-字符串 字段用）。
     ///
-    /// `line` / `col` 是 f-string 字面量的位置：字段为空或子解析在
+    /// `line` / `col` 是 f-字符串 字面量的位置：字段为空或子解析在
     /// 字段末尾出错时，用它兜底报错位置。
     fn 解析_表达式记号(
         &self,
@@ -1749,7 +1749,7 @@ impl 解析器对象 {
     ) -> Result<语法树::表达式, 编译错误> {
         if tokens.is_empty() {
             return Err(编译错误 {
-                消息: "语法错误：f-string 的替换字段为空".to_string(),
+                消息: "语法错误：f-字符串 的替换字段为空".to_string(),
                 文件: self.文件名.clone(),
                 行: line,
                 列: col,
@@ -2274,7 +2274,7 @@ fn render_spec(spec: &[格式化段]) -> String {
     输出
 }
 
-/// 由记号流反推源码文本（仅用于 f-string 格式规格里的嵌套字段）。
+/// 由记号流反推源码文本（仅用于 f-字符串 格式规格里的嵌套字段）。
 fn render_tokens(tokens: &[记号]) -> String {
     let mut 输出 = String::new();
     for t in tokens {

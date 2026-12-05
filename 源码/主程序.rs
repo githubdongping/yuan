@@ -307,7 +307,7 @@ fn 运行源码参数(
         "命令行参数".to_string(),
         值::新建列表(argv),
     );
-    match vm.run_code(code) {
+    match vm.运行代码(code) {
         Ok(_) => Ok(()),
         Err(e) => {
             打印运行时错误(&e);
@@ -603,7 +603,7 @@ fn 运行解释(src: &str, filename: &str, entry: &str) -> Result<i64, i32> {
             return Err(1);
         }
     };
-    if let Err(e) = vm.run_code(code) {
+    if let Err(e) = vm.运行代码(code) {
         打印运行时错误(&e);
         return Err(1);
     }
@@ -1261,7 +1261,7 @@ fn 交互解释器() -> ExitCode {
 /// 交互式解释器里执行一段源码，并把结果打印出来。
 fn 运行交互片段(vm: &mut yuanyu::虚拟机::虚拟机, src: &str) {
     match 编译源码(src, "<交互>") {
-        Ok(code) => match vm.run_repl_code(code) {
+        Ok(code) => match vm.运行交互代码(code) {
             Ok(v) => {
                 if !matches!(v, 值::空) {
                     match vm.表示(&v) {

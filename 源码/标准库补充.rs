@@ -140,8 +140,8 @@ fn 解压函数(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运
 }
 
 fn 压缩文件(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let src = string(&实参, 0)?;
-    let dst = string(&实参, 1)?;
+    let src = 字符串(&实参, 0)?;
+    let dst = 字符串(&实参, 1)?;
     let data = std::fs::read(&src).map_err(|e| {
         运行时错误::新建("OSError", format!("无法读取文件 “{}”：{}", src, e.kind()))
     })?;
@@ -152,8 +152,8 @@ fn 压缩文件(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运
 }
 
 fn 解压文件(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let src = string(&实参, 0)?;
-    let dst = string(&实参, 1)?;
+    let src = 字符串(&实参, 0)?;
+    let dst = 字符串(&实参, 1)?;
     let data = std::fs::read(&src).map_err(|e| {
         运行时错误::新建("OSError", format!("无法读取文件 “{}”：{}", src, e.kind()))
     })?;
@@ -332,7 +332,7 @@ fn 压缩包列表(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 
 
 fn 压缩包读(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let data = 字节值(&取实参(&实参, 0)?)?;
-    let 名称 = string(&实参, 1)?;
+    let 名称 = 字符串(&实参, 1)?;
     let entries = 压缩包条目(&data)?;
     for (n, body) in entries {
         if n == 名称 {
@@ -347,7 +347,7 @@ fn 压缩包读(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运
 
 fn 压缩包写文件(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let data = 字节值(&取实参(&实参, 0)?)?;
-    let path = string(&实参, 1)?;
+    let path = 字符串(&实参, 1)?;
     std::fs::write(&path, data).map_err(|e| {
         运行时错误::新建("OSError", format!("无法写入文件 “{}”：{}", path, e.kind()))
     })?;
@@ -611,7 +611,7 @@ fn 数据库名字(实参: &[值], i: usize) -> Result<String, 运行时错误> 
 
 fn 数据库执行(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 名称 = 数据库名字(&实参, 0)?;
-    let sql = string(&实参, 1)?;
+    let sql = 字符串(&实参, 1)?;
     DB_STATES.with(|c| {
         let mut states = c.borrow_mut();
         let state = states
@@ -693,7 +693,7 @@ fn 线程运行一个(vm: &mut 虚拟机, idx: usize) -> Result<(String, 值), �
 }
 
 fn 线程等待(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let 名称 = string(&实参, 0)?;
+    let 名称 = 字符串(&实参, 0)?;
     if let Some(v) = THREAD_DONE.with(|c| {
         c.borrow()
             .iter()
@@ -837,7 +837,7 @@ fn 套接字新建(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 
 
 fn 套接字绑定(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 名称 = 套接字名字(&实参, 0)?;
-    let addr = string(&实参, 1)?;
+    let addr = 字符串(&实参, 1)?;
     let (host, port) = 解析地址(&addr);
     if let Some(s) = 套接字查找(&名称) {
         let mut st = s.borrow_mut();
@@ -849,7 +849,7 @@ fn 套接字绑定(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 
 
 fn 套接字连接(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 名称 = 套接字名字(&实参, 0)?;
-    let addr = string(&实参, 1)?;
+    let addr = 字符串(&实参, 1)?;
     if let Some(s) = 套接字查找(&名称) {
         s.borrow_mut().peer = Some(addr.clone());
     }
@@ -921,7 +921,7 @@ fn 建子进程() -> 值 {
 }
 
 fn 子进程运行(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let cmd = string(&实参, 0)?;
+    let cmd = 字符串(&实参, 0)?;
     let 输出 = Command::new("cmd")
         .args(["/C", &cmd])
         .output()
@@ -948,7 +948,7 @@ fn 子进程调用(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行�
 }
 
 fn 子进程启动(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let cmd = string(&实参, 0)?;
+    let cmd = 字符串(&实参, 0)?;
     let child = Command::new("cmd")
         .args(["/C", &cmd])
         .spawn()

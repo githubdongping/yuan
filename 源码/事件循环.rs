@@ -283,7 +283,7 @@ impl 事件循环对象 {
         if task.borrow().已完成 {
             return Ok(());
         }
-        vm.resume_task(&task)?;
+        vm.恢复任务(&task)?;
         let (done, waiting, result) = {
             let t = task.borrow();
             (t.已完成, t.等待中.clone(), t.结果值.clone())

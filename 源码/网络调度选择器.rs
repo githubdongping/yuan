@@ -23,7 +23,7 @@ fn 网络文本(v: &值) -> Result<String, 运行时错误> {
 
 /// `解析网址("http://example.com:8080/a/b?q=1")` → `{方案, 主机, 端口, 路径, 查询}`。
 fn 网络解析网址(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let url = string(&实参, 0)?;
+    let url = 字符串(&实参, 0)?;
     let (scheme, rest) = match url.find("://") {
         Some(i) => (url[..i].to_string(), url[i + 3..].to_string()),
         None => (String::new(), url.clone()),
@@ -61,7 +61,7 @@ fn 网络解析网址(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<�
 }
 
 fn 网络打开(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let url = string(&实参, 0)?;
+    let url = 字符串(&实参, 0)?;
     let timeout_ms = match 实参.get(1) {
         Some(值::整数(n)) => *n,
         _ => 5000,

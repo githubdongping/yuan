@@ -1477,7 +1477,7 @@ fn 列表_移除(vm: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Resu
     let target = 取实参(&实参, 1, "remove")?;
     let 项目 = l.borrow().clone();
     for (i, it) in 项目.iter().enumerate() {
-        if vm.compare(crate::语法树::比较运算::相等, it, target)?.为真() {
+        if vm.比较(crate::语法树::比较运算::相等, it, target)?.为真() {
             l.borrow_mut().remove(i);
             return Ok(值::空);
         }
@@ -1514,7 +1514,7 @@ fn 列表_索引(vm: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Resu
     let target = 取实参(&实参, 1, "index")?;
     let 项目 = l.borrow().clone();
     for (i, it) in 项目.iter().enumerate() {
-        if vm.compare(crate::语法树::比较运算::相等, it, target)?.为真() {
+        if vm.比较(crate::语法树::比较运算::相等, it, target)?.为真() {
             return Ok(值::整数(i as i64));
         }
     }
@@ -1526,7 +1526,7 @@ fn 列表_计数(vm: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Resu
     let 项目 = l.borrow().clone();
     let mut n = 0i64;
     for it in &项目 {
-        if vm.compare(crate::语法树::比较运算::相等, it, target)?.为真() {
+        if vm.比较(crate::语法树::比较运算::相等, it, target)?.为真() {
             n += 1;
         }
     }
@@ -1563,7 +1563,7 @@ fn 列表_排序(vm: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Resu
     for i in 1..n {
         let mut j = i;
         while j > 0 {
-            let less = vm.compare(crate::语法树::比较运算::小于, &pairs[j].0, &pairs[j - 1].0)?;
+            let less = vm.比较(crate::语法树::比较运算::小于, &pairs[j].0, &pairs[j - 1].0)?;
             let lt = less.为真();
             let swap = if reverse { !lt } else { lt };
             if swap {
@@ -1879,7 +1879,7 @@ fn 元组_计数(vm: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Resu
     let target = 取实参(&实参, 1, "count")?;
     let mut n = 0i64;
     for it in t.iter() {
-        if vm.compare(crate::语法树::比较运算::相等, it, target)?.为真() {
+        if vm.比较(crate::语法树::比较运算::相等, it, target)?.为真() {
             n += 1;
         }
     }
@@ -1889,7 +1889,7 @@ fn 元组_索引(vm: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Resu
     let t = 取元组(&实参, 0, "index")?;
     let target = 取实参(&实参, 1, "index")?;
     for (i, it) in t.iter().enumerate() {
-        if vm.compare(crate::语法树::比较运算::相等, it, target)?.为真() {
+        if vm.比较(crate::语法树::比较运算::相等, it, target)?.为真() {
             return Ok(值::整数(i as i64));
         }
     }
@@ -2521,7 +2521,7 @@ fn 字节数组_扩展(vm: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -
     let 项目 = vm.迭代为列表(取实参(&实参, 1, "extend")?)?;
     let mut 输出: Vec<u8> = Vec::with_capacity(项目.len());
     for it in 项目 {
-        输出.push(vm.byte_from_value(&it)?);
+        输出.push(vm.取字节(&it)?);
     }
     b.borrow_mut().extend_from_slice(&输出);
     Ok(值::空)
@@ -3117,7 +3117,7 @@ fn 生成器_发送(vm: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> R
     if !g.borrow().开始时刻 && !matches!(sent, 值::空) {
         return Err(类型错误("send", "不能向刚创建的生成器发送非空值"));
     }
-    match vm.resume_generator_ex(&g, Some(sent), None)? {
+    match vm.恢复生成器扩展(&g, Some(sent), None)? {
         Some(v) => Ok(v),
         None => Err(vm.构造运行时错误("StopIteration", "生成器已经结束")),
     }
@@ -3129,7 +3129,7 @@ fn 生成器_抛出(vm: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> R
         值::类型(t) if t.是异常 => vm.调用值(&值::类型(t), vec![], vec![])?,
         其他 => 其他,
     };
-    match vm.resume_generator_ex(&g, None, Some(exc))? {
+    match vm.恢复生成器扩展(&g, None, Some(exc))? {
         Some(v) => Ok(v),
         None => Err(vm.构造运行时错误("StopIteration", "生成器已经结束")),
     }
@@ -3141,7 +3141,7 @@ fn 生成器_关闭(vm: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> R
         return Ok(值::空);
     }
     let exc = vm.exceptions.创建实例("GeneratorExit", "")?;
-    match vm.resume_generator_ex(&g, None, Some(exc)) {
+    match vm.恢复生成器扩展(&g, None, Some(exc)) {
         // 生成器接住 GeneratorExit 之后还继续让出：CPython 报 运行时错误。
         Ok(Some(_)) => Err(vm.构造运行时错误("RuntimeError", "生成器忽略了 GeneratorExit")),
         Ok(None) => Ok(值::空),

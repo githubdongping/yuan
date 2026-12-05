@@ -1,4 +1,4 @@
-//! 类型对象 —— 对应 CPython 的 `Objects/typeobject.c`、`Include/cpython/object.h`。
+//! 类型对象 —— 对应 CPython 的 `Objects/typeobject.c`、`Include/cpython/对象.h`。
 //!
 //! 核心设计（这是整套方案成立的关键）：
 //! CPython 的 `__add__` 通过 `slotdefs` 表映射到类型字典里的 `__add__`；

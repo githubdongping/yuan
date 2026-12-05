@@ -257,7 +257,7 @@ fn children_of(v: &值, 输出: &mut Vec<值>) {
         }
         值::生成器(g) => {
             if let Ok(b) = g.try_borrow() {
-                b.trace_children(输出);
+                b.回溯子项(输出);
             }
         }
         _ => {}

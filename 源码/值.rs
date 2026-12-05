@@ -1,4 +1,4 @@
-//! 值与对象模型 —— 对应 CPython 的 `Include/object.h`、`Objects/object.c`。
+//! 值与对象模型 —— 对应 CPython 的 `Include/对象.h`、`Objects/对象.c`。
 //!
 //! 设计取舍：
 //! - **不使用引用计数 + 循环 GC**，改用 `Rc` + `RefCell`。这让实现复杂度

@@ -1,7 +1,7 @@
 // 标记：html 转义（html.escape/unescape）+ XML 元素树最小子集（xml.etree.ElementTree）。
-// 文本模板：string.Template 的 `$名` / `${名}` / `$$` 子集。
+// 文本模板：字符串.Template 的 `$名` / `${名}` / `$$` 子集。
 // 注意：本文件由 stdlib.rs 用 include! 展开，父模块已导入
-// 运行时错误 / 值 / 字典 / 虚拟机 / 模块构建器 / string，不要重复 use。
+// 运行时错误 / 值 / 字典 / 虚拟机 / 模块构建器 / 字符串，不要重复 use。
 
 // ---------------------------------------------------------------- 取值工具
 
@@ -33,7 +33,7 @@ fn 建字典(项: &[(&str, 值)]) -> 值 {
 // ---------------------------------------------------------------- html 转义
 
 fn 标记转义(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let 文本错误 = string(&实参, 0)?;
+    let 文本错误 = 字符串(&实参, 0)?;
     let mut 输出 = String::new();
     for c in 文本错误.chars() {
         match c {
@@ -49,7 +49,7 @@ fn 标记转义(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运
 }
 
 fn 标记反转义(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let 文本错误 = string(&实参, 0)?;
+    let 文本错误 = 字符串(&实参, 0)?;
     let mut 输出 = String::new();
     let chars: Vec<char> = 文本错误.chars().collect();
     let mut i = 0;
@@ -231,7 +231,7 @@ fn 元素到值(e: &元素) -> 值 {
 }
 
 fn 标记解析(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let 文本错误 = string(&实参, 0)?;
+    let 文本错误 = 字符串(&实参, 0)?;
     let ch: Vec<char> = 文本错误.chars().collect();
     let mut 位置 = 0;
     while 位置 < ch.len() && ch[位置] != '<' {
@@ -275,13 +275,13 @@ fn 收集(v: &值, 名称: &str, 输出: &mut Vec<值>) {
 
 fn 标记查找(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let tree = 实参.get(0).cloned().ok_or_else(|| 运行时错误::新建("TypeError", "查找 需要两个参数（元素, 标签）"))?;
-    let 名称 = string(&实参, 1)?;
+    let 名称 = 字符串(&实参, 1)?;
     Ok(查找(&tree, &名称).unwrap_or(值::空))
 }
 
 fn 标记查找全部(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let tree = 实参.get(0).cloned().ok_or_else(|| 运行时错误::新建("TypeError", "查找全部 需要两个参数（元素, 标签）"))?;
-    let 名称 = string(&实参, 1)?;
+    let 名称 = 字符串(&实参, 1)?;
     let mut 输出 = Vec::new();
     收集(&tree, &名称, &mut 输出);
     Ok(值::列表(std::rc::Rc::new(std::cell::RefCell::new(输出))))
@@ -289,7 +289,7 @@ fn 标记查找全部(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<�
 
 fn 标记取(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let elem = 实参.get(0).cloned().ok_or_else(|| 运行时错误::新建("TypeError", "取属性 需要两个参数（元素, 属性名）"))?;
-    let 名称 = string(&实参, 1)?;
+    let 名称 = 字符串(&实参, 1)?;
     if let Some(attrs) = 取字段(&elem, "属性") {
         if let 值::字典(d) = &attrs {
             let k = 值::文本(名称.as_str().into());
@@ -309,7 +309,7 @@ fn 标记找文本(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 
         .get(0)
         .cloned()
         .ok_or_else(|| 运行时错误::新建("TypeError", "找文本 需要至少两个参数（元素, 标签）"))?;
-    let 名称 = string(&实参, 1)?;
+    let 名称 = 字符串(&实参, 1)?;
     let default = match 实参.get(2) {
         Some(v) => v.clone(),
         None => 值::文本("".into()),
@@ -461,7 +461,7 @@ fn 模板文本(v: &值) -> Option<String> {
 }
 
 fn 标记模板(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let 文本错误 = string(&实参, 0)?;
+    let 文本错误 = 字符串(&实参, 0)?;
     Ok(建字典(&[("文本", 值::文本(文本错误.into()))]))
 }
 

@@ -127,10 +127,10 @@ pub fn 安装(vm: &mut 虚拟机) -> Result<(), 运行时错误> {
     reg_func(&mut b, "完成", "complete", bi_complete);
 
     // —— 内建类型（中文名 + 英文名）——
-    // 注意：`整数`/`文本` 这些名字**只**绑类型对象，调用时由 `虚拟机::instantiate`
+    // 注意：`整数`/`文本` 这些名字**只**绑类型对象，调用时由 `虚拟机::实例化`
     // 负责转换。注册用的是 `or_insert`（先到先得），所以这里不能再有同名的
     // `reg_func`，否则类型名会被转换函数占住，`是否实例(x, 整数)` 就会报错。
-    reg_type(&mut b, "对象", "object", &bt.对象类型);
+    reg_type(&mut b, "对象", "对象", &bt.对象类型);
     reg_type(&mut b, "整数", "int", &bt.整数类型);
     reg_type(&mut b, "浮点数", "float", &bt.浮点类型);
     reg_type(&mut b, "复数", "complex", &bt.复数类型);
@@ -251,14 +251,14 @@ pub fn 安装(vm: &mut 虚拟机) -> Result<(), 运行时错误> {
         false,
     )?;
     // 注意：`超级` 这个名字绑给**函数**而不是类型 —— 类型注册在先会把它占住，
-    // 于是 `超级()` 变成 `instantiate`，拿不到当前帧的定义类。
+    // 于是 `超级()` 变成 `实例化`，拿不到当前帧的定义类。
     // 用一个内部名字记下类型对象，`bi_super` 要用它当实例的类。
     b.insert("__超级类型__".to_string(), 值::类型(超级类型.clone()));
     reg_func(&mut b, "超级", "super", bi_super);
 
     *vm.builtins.borrow_mut() = b;
     // 用源语言写的内建模块：启动时执行一遍，登记成模块对象。
-    vm.install_source_module("异常组", include_str!("异常组.y"))?;
+    vm.安装源模块("异常组", include_str!("异常组.y"))?;
     Ok(())
 }
 
@@ -367,7 +367,7 @@ fn bi_collect(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错�
         let t = *t;
         crate::回收器::configure(t > 0, if t > 0 { t as usize } else { 0 });
     }
-    let n = vm.collect_garbage();
+    let n = vm.回收垃圾();
     Ok(值::整数(n as i64))
 }
 
@@ -571,7 +571,7 @@ pub(crate) fn bi_type_new(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, �
         _ => return Err(类型错误("类型.__新建__() 的第一个参数必须是类型")),
     };
     let kwargs = std::mem::take(&mut vm.pending_kwargs);
-    vm.create_class_value(&类, rest, &kwargs)
+    vm.创建类值(&类, rest, &kwargs)
 }
 
 /// `类型.__初始化__`：类创建完成后什么也不做（占位，供元类 `超级()` 链使用）。
@@ -717,7 +717,7 @@ fn extremum(vm: &mut 虚拟机, 实参: Vec<值>, want_max: bool, en: &str) -> R
     for c in cands.iter().skip(1) {
         let ck = keyof(vm, c)?;
         let op = if want_max { 比较运算::大于 } else { 比较运算::小于 };
-        if vm.compare(op, &ck, &best_key)?.为真() {
+        if vm.比较(op, &ck, &best_key)?.为真() {
             best = c.clone();
             best_key = ck;
         }
@@ -786,7 +786,7 @@ fn bi_sum(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> 
     }
     let mut acc = start;
     for it in &项目 {
-        acc = vm.binary_op(crate::语法树::二元运算::加, &acc, it)?;
+        acc = vm.二元运算(crate::语法树::二元运算::加, &acc, it)?;
     }
     Ok(acc)
 }
@@ -820,7 +820,7 @@ fn bi_sorted(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错�
     for i in 1..n {
         let mut j = i;
         while j > 0 {
-            let lt = vm.compare(比较运算::小于, &keyed[j].0, &keyed[j - 1].0)?.为真();
+            let lt = vm.比较(比较运算::小于, &keyed[j].0, &keyed[j - 1].0)?.为真();
             let swap = if reverse { !lt } else { lt };
             if swap {
                 keyed.swap(j, j - 1);
@@ -1020,8 +1020,8 @@ fn bi_divmod(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错�
     if 实参.len() != 2 {
         return Err(类型错误("商余() 需要两个参数"));
     }
-    let a = vm.binary_op(crate::语法树::二元运算::整除, &实参[0], &实参[1])?;
-    let b = vm.binary_op(crate::语法树::二元运算::取模, &实参[0], &实参[1])?;
+    let a = vm.二元运算(crate::语法树::二元运算::整除, &实参[0], &实参[1])?;
+    let b = vm.二元运算(crate::语法树::二元运算::取模, &实参[0], &实参[1])?;
     Ok(值::元组(Rc::new(vec![a, b])))
 }
 
@@ -1043,7 +1043,7 @@ fn bi_pow(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> 
         return Err(类型错误("幂() 需要 2 或 3 个参数"));
     }
     if 实参.len() == 2 {
-        return vm.binary_op(crate::语法树::二元运算::幂, &实参[0], &实参[1]);
+        return vm.二元运算(crate::语法树::二元运算::幂, &实参[0], &实参[1]);
     }
     let to_i = |v: &值| -> Result<i128, 运行时错误> {
         match v {
@@ -1262,8 +1262,8 @@ fn bi_iter(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误>
 fn bi_next(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let it = 取实参(&实参, 0, "next")?;
     let step = match it {
-        值::生成器(g) => vm.resume_generator(&g.clone())?,
-        _ => vm.iter_next(it)?,
+        值::生成器(g) => vm.恢复生成器(&g.clone())?,
+        _ => vm.迭代下一项(it)?,
     };
     match step {
         Some(v) => Ok(v),
@@ -1555,7 +1555,7 @@ fn bi_super(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误
                     )
                 }
             };
-            let 对象 = vm.frame_local(&code, &first_name)?;
+            let 对象 = vm.帧局部(&code, &first_name)?;
             (值::类型(t), 对象)
         }
         2 => (实参[0].clone(), 实参[1].clone()),

@@ -74,7 +74,7 @@ fn 性能分析重置(vm: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行
 
 /// 报告里指定函数的调用次数（按键名后缀匹配，便于用例做确定性断言）。
 fn 性能分析调用次数(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let 名称 = string(&实参, 0)?;
+    let 名称 = 字符串(&实参, 0)?;
     let Some(report) = 快照(vm) else {
         return Ok(值::整数(0));
     };

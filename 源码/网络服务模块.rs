@@ -67,7 +67,7 @@ fn 处理连接(stream: &mut TcpStream, 目录: &str) {
 
 /// `静态服务器(目录, 端口?)` → `{地址, 端口, 目录}`。
 fn 服务启动(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let dir = string(&实参, 0)?;
+    let dir = 字符串(&实参, 0)?;
     let port = match 实参.get(1) {
         Some(值::整数(n)) => *n as u16,
         _ => 0u16,

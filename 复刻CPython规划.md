@@ -1258,3 +1258,9 @@ P4「内建类型清点」收尾完成：`字节数组`、`冻结集合`、`字�
 - 跨文件调用点同步：`符号表::build` → `符号表::构建`（`反汇编模块.rs`/`虚拟机.rs`/`后端/代码生成.rs`）。
 - 验收：`cargo build --all-targets` 通过；`cargo test` 44 + 1（114 用例）全绿。
 
+
+## 第 186 轮：虚拟机与标准库的英文自由函数中文化（99 个）
+- `虚拟机.rs`（71 个）：`binary_op→二元运算`、`unary_op→一元运算`、`exec→执行`、`run_code→运行代码`、`instantiate→实例化`、`ns_lookup/ns_set/ns_delete→命名空间查找/设置/删除`、`import_module→导入模块`、`special→特殊方法`、`slot_of→槽位`、`slice_bounds→切片边界`、`iter_next→迭代下一项`、`compare/compare_ordered→比较/有序比较`、`handle_exception→处理异常`、`traceback_chain→回溯链`、`put→放入` 等。
+- `标准库.rs`（28 个）：`install→安装`、`is_builtin_module→是内建模块`、`sha256_digest→sha256摘要`、`struct_format→结构化格式`、`ser_dumps/ser_loads→序列化转文本/从文本`、`walk→遍历`、`want_list→取列表`、`ws→空白`、`string→字符串`、`array→数组`、`gcd→最大公因数` 等。
+- 验收：两个文件已无英文 `fn`；`cargo build --all-targets` 通过；`cargo test` 44 + 1（114 用例）全绿；审计英文标识符 1,535 → 1,370。
+
