@@ -1788,6 +1788,19 @@ print(len(二维.shape), 二维.shape[0], 二维.shape[1], 二维.nbytes)
 print(二维.tolist())
 """
 
+CASES['97_虚拟环境激活'] = r"""
+import venv, os, shutil
+d = os.path.join(os.getcwd(), "_vt_venv")
+venv.create(d, with_pip=False)
+print(os.path.isdir(os.path.join(d, "Scripts")))
+print(2)
+t = open(os.path.join(d, "Scripts", "activate.bat"), encoding="utf-8").read()
+print("PATH" in t)
+print("VIRTUAL_ENV" in t)
+print(os.path.isfile(os.path.join(d, "Scripts", "python.exe")))
+shutil.rmtree(d, ignore_errors=True)
+"""
+
 for name, code in CASES.items():
     src = os.path.join(tmp, name + '.py')
     io.open(src, 'w', encoding='utf-8', newline='').write(code)
