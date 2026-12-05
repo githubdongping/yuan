@@ -1601,7 +1601,7 @@ fn build_system() -> Value {
         .value(
             "版本",
             "version",
-            text_value(format!("中语言 {}", env!("CARGO_PKG_VERSION"))),
+            text_value(format!("源语言 {}", env!("CARGO_PKG_VERSION"))),
         )
         .func("退出", "exit", s_exit)
         .func("环境变量", "getenv", s_env)

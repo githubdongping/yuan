@@ -17,6 +17,8 @@ enum Rx {
     Concat(Vec<Rx>),
     Alt(Vec<Rx>),
     Repeat(Box<Rx>, usize, Option<usize>, bool),
+    Atomic(Box<Rx>),
+    Possessive(Box<Rx>),
     Ahead(Box<Rx>, bool),
     Behind(Box<Rx>, bool),
     BackRef(usize),
@@ -159,7 +161,12 @@ impl RxParser {
         if lazy {
             self.pos += 1;
         }
-        Ok(Rx::Repeat(Box::new(atom), min, max, lazy))
+        let node = Rx::Repeat(Box::new(atom), min, max, lazy);
+        if self.peek() == Some('+') {
+            self.pos += 1;
+            return Ok(Rx::Possessive(Box::new(node)));
+        }
+        Ok(node)
     }
 
     fn parse_atom(&mut self) -> Result<Rx, RuntimeError> {
@@ -219,6 +226,12 @@ impl RxParser {
                                     return Ok(Rx::Group(idx, Box::new(inner)));
                                 }
                             }
+                        }
+                        Some('>') => {
+                            self.pos += 1;
+                            let inner = self.parse_alt()?;
+                            self.expect(')')?;
+                            return Ok(Rx::Atomic(Box::new(inner)));
                         }
                         Some('P') => {
                             self.pos += 1;
@@ -625,6 +638,12 @@ fn rx_ends(node: &Rx, t: &[char], pos: usize, caps: &Caps) -> Vec<(usize, Caps)>
                 }
             }
             out
+        }
+        Rx::Atomic(inner) | Rx::Possessive(inner) => {
+            // 原子组/占有量词：只保留第一个（最长）结束位置，后续不再回溯进入。
+            let mut r = rx_ends(inner, t, pos, caps);
+            r.truncate(1);
+            r
         }
         Rx::Ahead(inner, neg) => {
             let results = rx_ends(inner, t, pos, caps);

@@ -1834,6 +1834,16 @@ except AttributeError:
 print("%(名前)s" % {"名前": "值"})
 '''
 
+CASES['108_正则原子组'] = r"""
+import re
+print(bool(re.match(r'(?>a+)ab', 'aaab')))
+print(bool(re.match(r'(a+)ab', 'aaab')))
+print(bool(re.match(r'a*+a', 'aaaa')))
+print(re.findall(r'(?>a+)', 'aaaa'))
+print(re.sub(r'(?>a+)b', 'aaab', 'X'))
+print(re.sub(r'(a+)b', 'aaab', 'X'))
+"""
+
 CASES['102_标识与密钥'] = r'''
 import uuid, secrets
 u = str(uuid.uuid4())
