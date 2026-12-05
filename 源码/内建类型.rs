@@ -3292,7 +3292,7 @@ fn mv_obj(v: &值) -> Result<Rc<crate::值模块::内存视图对象>, 运行时
 }
 
 /// 解析格式字符串（`B`、`<H`、`>i` 等），返回（归一化格式, 元素大小）。
-fn parse_mv_format(fmt: &str) -> Result<(Rc<str>, usize), 运行时错误> {
+fn 解析_内存视图格式(fmt: &str) -> Result<(Rc<str>, usize), 运行时错误> {
     let mut it = fmt.chars();
     let mut prefix: Option<char> = None;
     let c = match it.next() {
@@ -3357,7 +3357,7 @@ fn memoryview_cast(_vm: &mut crate::虚拟机::虚拟机, args: Vec<值>) -> Res
         Some(值::文本(s)) => s.to_string(),
         _ => return Err(运行时错误::new("TypeError", "“转换”需要格式字符串")),
     };
-    let (format, itemsize) = parse_mv_format(&fmt)?;
+    let (format, itemsize) = 解析_内存视图格式(&fmt)?;
     let elem_count = m.nbytes / itemsize;
     if elem_count * itemsize != m.nbytes {
         return Err(运行时错误::new(

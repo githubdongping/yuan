@@ -312,7 +312,7 @@ impl Checker {
                         match &s.node {
                             StmtNode::AnnAssign { target, annotation, .. } => {
                                 if let Expr::Name(n) = target {
-                                    info.members.insert(n.clone(), parse_ty(annotation));
+                                    info.members.insert(n.clone(), 解析_类型(annotation));
                                 }
                             }
                             StmtNode::FunctionDef(f) => {
@@ -338,13 +338,13 @@ impl Checker {
                     }
                 }
                 StmtNode::AnnAssign { target, annotation, value } => {
-                    let ty = parse_ty(annotation);
+                    let ty = 解析_类型(annotation);
                     if let Expr::Name(n) = target {
                         self.declare(n, ty);
                     }
                     if let Some(v) = value {
                         let vt = self.expr(v);
-                        let et = parse_ty(annotation);
+                        let et = 解析_类型(annotation);
                         if !accepts(&et, &vt) {
                             let pos = self.pos();
                             self.err_at(pos, &et, &vt);
@@ -391,7 +391,7 @@ impl Checker {
                 }
             }
             StmtNode::AnnAssign { target, annotation, value } => {
-                let declared = parse_ty(annotation);
+                let declared = 解析_类型(annotation);
                 if let Some(v) = value {
                     let vt = self.expr(v);
                     if !accepts(&declared, &vt) {
@@ -770,7 +770,7 @@ impl Checker {
                         args.annotations
                             .iter()
                             .find(|(x, _)| x == n)
-                            .map(|(_, a)| parse_ty(a))
+                            .map(|(_, a)| 解析_类型(a))
                             .unwrap_or(类型项::Any)
                     })
                     .collect();
@@ -1217,7 +1217,7 @@ pub fn accepts(expected: &类型项, actual: &类型项) -> bool {
 }
 
 /// 注解表达式 → 类型。
-pub fn parse_ty(e: &Expr) -> 类型项 {
+pub fn 解析_类型(e: &Expr) -> 类型项 {
     match e {
         Expr::Name(n) => match n.as_str() {
             "任意" | "any" | "Any" | "对象" => 类型项::Any,
@@ -1242,27 +1242,27 @@ pub fn parse_ty(e: &Expr) -> 类型项 {
                 _ => return 类型项::Any,
             };
             match head {
-                "列表" | "list" | "List" => 类型项::List(Box::new(parse_ty(index))),
-                "集合" | "set" | "Set" => 类型项::Set(Box::new(parse_ty(index))),
-                "可空" | "Optional" | "optional" => 类型项::Optional(Box::new(parse_ty(index))),
-                "生成器" | "生成器对象" => 类型项::Gen(Box::new(parse_ty(index))),
-                "协程" | "Coroutine" => 类型项::Coro(Box::new(parse_ty(index))),
+                "列表" | "list" | "List" => 类型项::List(Box::new(解析_类型(index))),
+                "集合" | "set" | "Set" => 类型项::Set(Box::new(解析_类型(index))),
+                "可空" | "Optional" | "optional" => 类型项::Optional(Box::new(解析_类型(index))),
+                "生成器" | "生成器对象" => 类型项::Gen(Box::new(解析_类型(index))),
+                "协程" | "Coroutine" => 类型项::Coro(Box::new(解析_类型(index))),
                 "字典" | "dict" | "Dict" => match &**index {
                     Expr::Tuple(ts) if ts.len() == 2 => {
-                        类型项::Dict(Box::new(parse_ty(&ts[0])), Box::new(parse_ty(&ts[1])))
+                        类型项::Dict(Box::new(解析_类型(&ts[0])), Box::new(解析_类型(&ts[1])))
                     }
-                    other => 类型项::Dict(Box::new(parse_ty(other)), Box::new(类型项::Any)),
+                    other => 类型项::Dict(Box::new(解析_类型(other)), Box::new(类型项::Any)),
                 },
                 "元组" | "tuple" | "Tuple" => match &**index {
-                    Expr::Tuple(ts) => 类型项::Tuple(ts.iter().map(parse_ty).collect()),
-                    other => 类型项::Tuple(vec![parse_ty(other)]),
+                    Expr::Tuple(ts) => 类型项::Tuple(ts.iter().map(解析_类型).collect()),
+                    other => 类型项::Tuple(vec![解析_类型(other)]),
                 },
                 _ => 类型项::Any,
             }
         }
         Expr::BinOp { op: BinOp::BitOr, left, right } => {
-            let a = parse_ty(left);
-            let b = parse_ty(right);
+            let a = 解析_类型(left);
+            let b = 解析_类型(right);
             let mut parts = Vec::new();
             for t in [a, b] {
                 match t {
@@ -1272,7 +1272,7 @@ pub fn parse_ty(e: &Expr) -> 类型项 {
             }
             类型项::Union(parts)
         }
-        Expr::Tuple(ts) => 类型项::Tuple(ts.iter().map(parse_ty).collect()),
+        Expr::Tuple(ts) => 类型项::Tuple(ts.iter().map(解析_类型).collect()),
         _ => 类型项::Any,
     }
 }
@@ -1291,7 +1291,7 @@ fn signature(args: &语法树::Arguments, returns: Option<&Expr>, is_async: bool
         params.push((n.clone(), ann_of(args, n)));
     }
     let ret = match returns {
-        Some(e) => parse_ty(e),
+        Some(e) => 解析_类型(e),
         None => 类型项::Any,
     };
     let ret = if is_async { 类型项::Coro(Box::new(ret)) } else { ret };
@@ -1319,6 +1319,6 @@ fn ann_of(args: &语法树::Arguments, name: &str) -> 类型项 {
     args.annotations
         .iter()
         .find(|(n, _)| n == name)
-        .map(|(_, a)| parse_ty(a))
+        .map(|(_, a)| 解析_类型(a))
         .unwrap_or(类型项::Any)
 }

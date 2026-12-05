@@ -700,7 +700,7 @@ mod tests {
 
     /// 用解释器算一遍同一个函数，作为对拍基准。
     fn 解释(src: &str, name: &str, args: &[i64]) -> i64 {
-        let module = crate::解析器::parse_source(src, "测试").expect("解析失败");
+        let module = crate::解析器::解析_源码(src, "测试").expect("解析失败");
         let table = crate::符号表::build(&module);
         let code = crate::编译器::编译器对象::new(table, "测试")
             .compile(&module)
@@ -724,7 +724,7 @@ mod tests {
     }
 
     fn 原生(src: &str, name: &str, args: &[i64]) -> i64 {
-        let module = crate::解析器::parse_source(src, "测试").expect("解析失败");
+        let module = crate::解析器::解析_源码(src, "测试").expect("解析失败");
         let (m, skipped) = compile_module(&module);
         assert!(skipped.is_empty(), "有函数没能原生编译：{:?}", skipped);
         let jit = JitModule::load(&m).expect("装载失败");
@@ -853,7 +853,7 @@ mod tests {
 定义 整数函数(数: 整数) -> 整数:
     返回 数 * 3
 ";
-        let module = crate::解析器::parse_source(src, "测试").expect("解析失败");
+        let module = crate::解析器::解析_源码(src, "测试").expect("解析失败");
         let (m, skipped) = compile_module(&module);
         assert_eq!(m.funcs.len(), 1, "应当只编出一个函数");
         assert_eq!(m.funcs[0].name, "整数函数");

@@ -380,7 +380,7 @@ fn run_pack_native(src_path: &str, out_path: &str) -> Result<(), i32> {
             return Err(1);
         }
     };
-    let module = match yuanyu::解析器::parse_source(&src, src_path) {
+    let module = match yuanyu::解析器::解析_源码(&src, src_path) {
         Ok(m) => m,
         Err(e) => {
             eprintln!("{}", e);
@@ -529,7 +529,7 @@ fn run_pack_native(src_path: &str, out_path: &str) -> Result<(), i32> {
 fn run_native(src: &str, filename: &str) -> Result<(), i32> {
     use yuanyu::后端::代码生成::{compile_module, JitModule};
 
-    let module = match yuanyu::解析器::parse_source(src, filename) {
+    let module = match yuanyu::解析器::解析_源码(src, filename) {
         Ok(m) => m,
         Err(e) => {
             eprintln!("{}", e);
@@ -671,7 +671,7 @@ fn compile(
     src: &str,
     filename: &str,
 ) -> Result<std::rc::Rc<yuanyu::字节码::代码对象>, yuanyu::CompileError> {
-    let module = yuanyu::解析器::parse_source(src, filename)?;
+    let module = yuanyu::解析器::解析_源码(src, filename)?;
 
     // 类型检查在符号表之后、编译之前 —— 它需要的名字归属信息正是符号表算出来的。
     let mode = type_mode();

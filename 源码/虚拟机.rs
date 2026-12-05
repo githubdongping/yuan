@@ -5425,7 +5425,7 @@ impl 虚拟机 {
                                 "整数() 的进制必须在 2 到 36 之间（0 表示自动）",
                             ));
                         }
-                        return match parse_int_text(t, b as u32) {
+                        return match 解析_整数文本(t, b as u32) {
                             Some(n) => Ok(n),
                             None => Err(self.runtime_error(
                                 "ValueError",
@@ -5433,7 +5433,7 @@ impl 虚拟机 {
                             )),
                         };
                     }
-                    return match parse_int_text(t, 0) {
+                    return match 解析_整数文本(t, 0) {
                         Some(n) => Ok(n),
                         None => Err(self.runtime_error(
                             "ValueError",
@@ -5485,7 +5485,7 @@ impl 虚拟机 {
                     return Ok(值::复数(re, im));
                 }
                 if let 值::文本(s) = &v {
-                    return match parse_complex_text(s) {
+                    return match 解析_复数文本(s) {
                         Some((re, im)) => Ok(值::复数(re, im)),
                         None => Err(self.runtime_error(
                             "ValueError",
@@ -5614,7 +5614,7 @@ impl 虚拟机 {
                     值::布尔(b) => Some((*b as i64, 1)),
                     值::分数(n, d) => Some((*n, *d)),
                     值::浮点(f) => float_to_fraction(*f, 1_000_000),
-                    值::文本(s) => match parse_fraction_text(s) {
+                    值::文本(s) => match 解析_分数文本(s) {
                         Some(p) => Some(p),
                         None => {
                             return Err(self.runtime_error(
@@ -6536,7 +6536,7 @@ impl 虚拟机 {
         })?;
         let src = src.strip_prefix('\u{feff}').unwrap_or(&src).to_string();
         let shown = path.display().to_string();
-        let module_ast = crate::解析器::parse_source(&src, &shown).map_err(|e| {
+        let module_ast = crate::解析器::解析_源码(&src, &shown).map_err(|e| {
             self.runtime_error("SyntaxError", format!("模块 “{}” 有语法错误：{}", name, e))
         })?;
         let table = crate::符号表::build(&module_ast);
@@ -6598,7 +6598,7 @@ impl 虚拟机 {
     /// 不落磁盘；模块在独立的全局命名空间里执行，执行完把名字收进模块字典。
     pub fn install_source_module(&mut self, name: &str, src: &str) -> Result<(), 运行时错误> {
         let shown = format!("<内置模块 {}>", name);
-        let ast = crate::解析器::parse_source(src, &shown).map_err(|e| {
+        let ast = crate::解析器::解析_源码(src, &shown).map_err(|e| {
             self.runtime_error("SyntaxError", format!("内置模块 “{}” 有语法错误：{}", name, e))
         })?;
         let table = crate::符号表::build(&ast);
@@ -7134,7 +7134,7 @@ fn complex_repr(re: f64, im: f64) -> String {
 }
 
 /// 解析形如 `"1+2j"`、`"(1+2j)"`、`"2j"`、`"-1.5"` 的复数字符串。
-fn parse_complex_text(s: &str) -> Option<(f64, f64)> {
+fn 解析_复数文本(s: &str) -> Option<(f64, f64)> {
     let t: String = s.chars().filter(|c| !c.is_whitespace()).collect();
     if t.is_empty() {
         return None;
@@ -7227,7 +7227,7 @@ fn fraction_repr(数值实参: i64, den: i64) -> String {
 }
 
 /// 解析 `"3/4"`、`"3"`、`"0.75"` 三种形式的分数文本。
-fn parse_fraction_text(s: &str) -> Option<(i64, i64)> {
+fn 解析_分数文本(s: &str) -> Option<(i64, i64)> {
     let t: String = s.trim().chars().filter(|c| !c.is_whitespace()).collect();
     if let Some((a, b)) = t.split_once('/') {
         let 数值实参: i64 = a.parse().ok()?;
@@ -7301,7 +7301,7 @@ fn set_like_items(v: &值) -> Option<Vec<值>> {
 }
 
 /// 按进制解析整数文本；`base == 0` 时按 `0x/0o/0b` 前缀推断（默认十进制）。
-fn parse_int_text(文本错误: &str, base: u32) -> Option<值> {
+fn 解析_整数文本(文本错误: &str, base: u32) -> Option<值> {
     let t = 文本错误.trim();
     let lower = t.to_ascii_lowercase();
     let (neg, rest) = if let Some(r) = lower.strip_prefix('-') {
