@@ -1,0 +1,14 @@
+[bytearray(b"a"), bytearray(b"b"), bytearray(b"c")]
+[bytearray(b"a"), bytearray(b"b")]
+[bytearray(b"a"), bytearray(b"b,c")]
+[bytearray(b"a,b"), bytearray(b"c")]
+bytearray(b"hi")
+(bytearray(b"a"), bytearray(b"-"), bytearray(b"b-c"))
+(bytearray(b"a-b"), bytearray(b"-"), bytearray(b"c"))
+[bytearray(b"a"), bytearray(b"b")]
+真
+真
+3
+1
+bytearray(b"a-b")
+bytearray(b"bba")

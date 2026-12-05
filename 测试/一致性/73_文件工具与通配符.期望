@@ -1,0 +1,10 @@
+["a.txt", "b.txt"]
+真 假
+dst
+["a.txt", "b.txt", "c.md"]
+假
+真
+moved.txt
+真
+真
+真

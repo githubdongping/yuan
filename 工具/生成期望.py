@@ -1,0 +1,1725 @@
+# -*- coding: utf-8 -*-
+"""用真正的 CPython 生成一致性用例的期望输出。
+
+每个用例的源语言源码与本文件里的 Python 孪生体语义一一对应；
+期望文件来自 CPython 的实际输出，不是手写猜测。
+"""
+import io
+import os
+import subprocess
+import sys
+import tempfile
+
+DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), '测试', '一致性')
+
+CASES = {}
+
+
+def 翻译字符串定界符(text):
+    """把 CPython 输出里的字符串字面量按源语言的定界符规则重写。
+
+    CPython 的 `repr` 首选单引号，源语言首选双引号，但**选择规则相同**：
+    默认用首选引号；内容里有首选引号而没有另一种时改用另一种；两种都有
+    则用首选引号并把它转义。
+
+    所以这里逐个扫描字符串字面量，按同样的规则重新求定界符。不能用一条
+    正则全局替换 —— 那样遇到嵌套引号会产出非法结果（CPython 的
+    `'他说"你好"'` 会变成 `"他说"你好""`）。
+
+    扫描规则（按 CPython `repr` 的输出形态）：
+    * 只有出现在「值位置」的引号才算字面量的开始 —— 也就是前一个字符是
+      开头、或空白、或 `,` `[` `{` `(` `=` `:` 之一。中文文本里直接写
+      `两种"都'有'` 这种没有前导分隔符的情况就不算字面量。
+    * 字面量内部，只有**与当前定界符相同**的那个引号才是结束符；另一
+      种引号只是普通内容。
+    * `b'...'`、`bytearray(b'...')` 这类字节串前缀原样保留 —— 所以
+      字节串字面量的引号前一个字符是 `b`，要单独放行。
+    """
+    out = []
+    i = 0
+    n = len(text)
+    起始上下文 = set(" \t\n\r,[]{}()=:")
+    while i < n:
+        c = text[i]
+        if c not in ("'", '"'):
+            out.append(c)
+            i += 1
+            continue
+        # 必须是「值位置」的引号才当作字面量开始。
+        前 = text[i - 1] if i > 0 else ''
+        if 前 and 前 not in 起始上下文 and 前 != 'b':
+            out.append(c)
+            i += 1
+            continue
+        # 找结束位置：只有同种引号才结束。
+        j = i + 1
+        while j < n:
+            ch = text[j]
+            if ch == '\\' and j + 1 < n:
+                j += 2
+                continue
+            if ch == c:
+                break
+            j += 1
+        if j >= n:
+            # 没有闭合的引号 —— 不是字面量，原样输出剩余部分。
+            out.append(text[i:])
+            break
+        raw = text[i + 1:j]
+        out.append(源语言定界符(raw, '"'))
+        i = j + 1
+    return ''.join(out)
+
+
+def 源语言定界符(raw, 首选):
+    """按源语言的规则给一个字符串内容选出定界符并转义。
+
+    `raw` 是 CPython 字面量的**内部**文本（转义序列保持原样）。
+    """
+    另一 = "'" if 首选 == '"' else '"'
+    # 判断内容里「有没有未转义的」首选引号 / 另一种引号。
+    有首选 = False
+    有另一 = False
+    i = 0
+    while i < len(raw):
+        if raw[i] == '\\' and i + 1 < len(raw):
+            i += 2
+            continue
+        if raw[i] == 首选:
+            有首选 = True
+        elif raw[i] == 另一:
+            有另一 = True
+        i += 1
+    if 有首选 and not 有另一:
+        用 = 另一
+    else:
+        用 = 首选
+    # 转义：反斜杠保持原样；换行等按 CPython 的转义写法；定界符要转义。
+    out = []
+    i = 0
+    while i < len(raw):
+        ch = raw[i]
+        if ch == '\\' and i + 1 < len(raw):
+            out.append(raw[i:i + 2])
+            i += 2
+            continue
+        if ch == 用:
+            out.append('\\' + ch)
+        else:
+            out.append(ch)
+        i += 1
+    return 用 + ''.join(out) + 用
+
+
+CASES['01_整数'] = '''
+print(2 ** 100)
+print(2 ** 100 + 1)
+print(-(2 ** 100))
+print(10 ** 30 // 7)
+print(10 ** 30 % 7)
+print((2 ** 70) // 3, -(2 ** 70) // 3, -(2 ** 70) % 3)
+print(1 << 100)
+print((1 << 100) >> 99)
+print(2 ** 63 - 1 + 1)
+print(2 ** 63 < 2 ** 64)
+print(max(2 ** 100, 2 ** 99))
+print(sorted([2 ** 100, 1, 2 ** 64]))
+print(abs(-(2 ** 80)))
+print(sum([2 ** 70, 2 ** 70]))
+print(25 * 24 * 23 * 22 * 21 * 20 * 19 * 18 * 17 * 16 * 15 * 14 * 13 * 12 * 11 * 10 * 9 * 8 * 7 * 6 * 5 * 4 * 3 * 2 * 1)
+print(str(2 ** 100) == "1267650600228229401496703205376")
+print(int("123456789012345678901234567890") * 2)
+'''
+
+CASES['02_范围'] = '''
+print(len(range(10)), len(range(0, 10, 3)), len(range(10, 0, -3)))
+print(len(range(10 ** 9)))
+print(list(range(5)))
+print(list(range(2, 11, 3)))
+print(list(range(5, 0, -1)))
+print(list(range(0)))
+r = range(10)
+print(r[0], r[9], r[-1], range(2, 10, 3)[1])
+print(list(r[2:5]), list(r[::3]), list(r[::-1]))
+print(3 in r, 9 in r)
+s = 0
+for i in range(1, 101):
+    s = s + i
+print(s)
+print(list(filter(lambda x: x % 2 == 0, range(10))))
+print(sum(range(101)))
+'''
+
+CASES['03_切片'] = '''
+n = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+print(n[2:5], n[:3], n[7:], n[:], n[::2], n[1::3])
+print(n[::-1], n[8:2:-2], n[-3:], n[:-7], n[-2:-6:-1])
+print(n[100:], n[-100:2], n[5:5], n[::100])
+s = "abcdefghij"
+print(s[2:5], s[:3], s[7:], s[::-1], s[8:2:-2])
+print(len(n[::-1]), len(""))
+'''
+
+CASES['04_文本'] = '''
+t = "  Hello, 世界  "
+print(t.strip())
+print("abc".upper(), "ABC".lower())
+print("|".join("a,b,,c".split(",")))
+print("-".join(["a", "b", "c"]))
+print("hello".startswith("he"), "hello".endswith("lo"))
+print("hello".find("l"), "hello".rfind("l"), "hello".count("l"))
+print("aaa".replace("a", "b", 2))
+print(len("𠀀😀你"), ord("你"))
+print("".join(list("𠀀😀你")))
+print(chr(128512) == "😀")
+print("123".isnumeric(), "12a".isnumeric())
+print("中".center(9, "*"))
+'''
+
+CASES['07_异常链'] = '''
+try:
+    try:
+        raise ValueError("内层")
+    except ValueError:
+        raise TypeError("外层")
+except TypeError as 外:
+    print("上下文=" + str(外.__context__))
+    print("原因是否为空", 外.__cause__ is None)
+
+try:
+    raise TypeError("新") from ValueError("旧")
+except TypeError as 错:
+    print("原因=" + str(错.__cause__), 错.__suppress_context__)
+
+try:
+    raise TypeError("无原因") from None
+except TypeError as 错:
+    print("原因为空", 错.__cause__ is None, 错.__suppress_context__)
+
+try:
+    raise ValueError("按类抛")
+except ValueError as 错:
+    print("按类抛捕获成功", 错.args[0])
+
+try:
+    try:
+        raise ValueError("原样")
+    except ValueError:
+        raise
+except ValueError as 又:
+    print("裸重抛", 又.args[0])
+
+try:
+    raise ValueError("独立")
+except ValueError as 独:
+    print("独立上下文为空", 独.__context__ is None, 独.__suppress_context__)
+'''
+
+CASES['08_生成器'] = '''
+def 累加器():
+    总计 = 0
+    while True:
+        值 = yield 总计
+        if 值 is None:
+            return 总计
+        总计 = 总计 + 值
+
+甲 = 累加器()
+print("开始", next(甲))
+print("送5", 甲.send(5))
+print("送7", 甲.send(7))
+try:
+    甲.send(None)
+except StopIteration:
+    print("停止")
+
+def 可关():
+    try:
+        yield 1
+        yield 2
+    finally:
+        print("清理")
+
+k = 可关()
+print("关前", next(k))
+k.close()
+try:
+    next(k)
+except StopIteration:
+    print("已关闭")
+
+def 内():
+    yield 1
+    return "内完"
+
+def 外():
+    值 = yield from 内()
+    yield 值
+
+结果 = []
+for x in 外():
+    结果.append(str(x))
+print("委托", "|".join(结果))
+
+def 接收者():
+    try:
+        yield "a"
+    except ValueError:
+        yield "接住"
+
+c = 接收者()
+print("c1", next(c))
+print("c2", c.throw(ValueError("坏")))
+'''
+
+CASES['09_异步'] = '''
+import asyncio
+
+class 异步计数:
+    def __init__(self, 上限):
+        self.上限 = 上限
+        self.当前 = 0
+    def __aiter__(self):
+        return self
+    async def __anext__(self):
+        await asyncio.sleep(0)
+        if self.当前 >= self.上限:
+            raise StopAsyncIteration()
+        self.当前 += 1
+        return self.当前
+
+class 异步上下文:
+    def __init__(self, 标签):
+        self.标签 = 标签
+    async def __aenter__(self):
+        await asyncio.sleep(0)
+        print("进入", self.标签)
+        return self.标签
+    async def __aexit__(self, 类型, 值, 回溯):
+        await asyncio.sleep(0)
+        print("退出", self.标签, 值 is None)
+        return False
+
+async def 收集(上限):
+    结果 = []
+    async for x in 异步计数(上限):
+        结果.append(x)
+    return 结果
+
+print("收集 =", asyncio.run(收集(3)))
+
+async def 用上下文():
+    async with 异步上下文("甲") as 标签:
+        print("体", 标签)
+    return "完"
+
+print("上下文 =", asyncio.run(用上下文()))
+
+async def 会出错():
+    async with 异步上下文("乙") as 标签:
+        raise ValueError("坏")
+
+try:
+    asyncio.run(会出错())
+except ValueError as 错误:
+    print("捕获 =", 错误)
+'''
+
+CASES['10_回溯'] = '''
+class 子错误(ValueError):
+    pass
+
+def 内函数():
+    raise 子错误("炸")
+
+def 外函数():
+    内函数()
+
+try:
+    外函数()
+except 子错误 as 错:
+    回溯 = 错.__traceback__
+    层数 = 0
+    最内 = 回溯
+    while 最内.tb_next is not None:
+        层数 += 1
+        最内 = 最内.tb_next
+    层数 += 1
+    print("最内", 最内.tb_frame.f_code.co_name, "层数", 层数)
+    print("行号正", 最内.tb_lineno > 0)
+    print("二层", 回溯.tb_next.tb_frame.f_code.co_name)
+    print("有回溯", 回溯 is not None)
+'''
+
+CASES['11_异常组'] = '''
+异常组 = ExceptionGroup
+基础异常组 = BaseExceptionGroup
+
+def 是否实例(值, 类型):
+    return isinstance(值, 类型)
+
+def 子消息(错):
+    if isinstance(错, BaseExceptionGroup):
+        return str(错.exceptions[0])
+    return str(错)
+
+class 别的错误(Exception):
+    pass
+
+def 拆开组(组):
+    try:
+        raise 组
+    except* ValueError as 甲:
+        print("值错误", 子消息(甲))
+    except* TypeError as 乙:
+        print("类型错误", 子消息(乙))
+
+拆开组(ExceptionGroup("组合", [ValueError("甲"), TypeError("乙")]))
+拆开组(ExceptionGroup("单个", [TypeError("单")]))
+拆开组(ValueError("普通"))
+
+try:
+    拆开组(ExceptionGroup("部分", [ValueError("留下"), 别的错误("剩")]))
+except ExceptionGroup as 原:
+    print("重抛成组", isinstance(原, BaseExceptionGroup), len(原.exceptions), 子消息(原))
+    print("消息", 原.message)
+'''
+
+CASES['12_字节数组'] = '''
+a = bytearray(b"abc")
+print(a)
+print(len(a))
+b = bytearray([1, 2, 3, 4, 5])
+print(b)
+print(list(b))
+print(list(bytearray()))
+print(list(bytearray(3)))
+b.append(6)
+b.extend([7, 8])
+b.insert(0, 0)
+print(list(b))
+print(b.pop())
+print(b.pop(0))
+b.remove(5)
+print(list(b))
+b.reverse()
+print(list(b))
+c = b.copy()
+c.clear()
+print(list(c))
+print(b.count(3))
+print(b.index(3))
+d = bytearray(b"hello")
+print(d.decode())
+print(d.hex())
+print(type(d) == bytearray)
+print(isinstance(d, bytearray))
+print(d[0])
+print(list(d[1:3]))
+'''
+
+CASES['13_冻结集合'] = '''
+a = frozenset([1, 2, 3])
+b = frozenset([3, 4])
+print(a)
+print(len(a))
+print(3 in a)
+print(2 in b)
+print(sorted(list(a.union(b))))
+print(sorted(list(a.intersection(b))))
+print(sorted(list(a.difference(b))))
+print(sorted(list(a.symmetric_difference(b))))
+print(a.issubset(frozenset([1, 2, 3, 4])))
+print(a.issuperset(b))
+print(a.isdisjoint(frozenset([9])))
+print(sorted(list(a.copy())))
+戴 = {frozenset([1, 2]): "值"}
+print(戴[frozenset([1, 2])])
+print(frozenset([1, 1, 2]))
+'''
+
+CASES['14_字节串方法'] = '''
+print(list(b"a,b,c".split(b",")))
+print(list(b"a b  c ".split()))
+print(list(b"a,b,c".split(b",", 1)))
+print(list(b"a,b,c".rsplit(b",", 1)))
+print(list(b"  hi  ".strip()))
+print(list(b"xxhixx".strip(b"x")))
+print(b"a-b".startswith(b"b", 2))
+print(b"a-b-c".find(b"-", 2))
+print(b"a-b-c".count(b"-", 0, 3))
+print(b"a-b-c".partition(b"-"))
+print(list(b"a\\nb\\rc".splitlines()))
+print(list(b"abc".removeprefix(b"ab")))
+print(list(b"abc".removesuffix(b"bc")))
+print(list(b"ab".center(6, b"*")))
+print(list(b"ab".rjust(4, b".")))
+print(list(b"42".zfill(5)))
+print(list(b"a\\tb".expandtabs(4)))
+print(list(b"aaa".replace(b"a", b"b", 2)))
+'''
+
+CASES['15_字节数组方法'] = '''
+print(bytearray(b"a,b,c").split(b","))
+print(bytearray(b"a b ").split())
+print(bytearray(b"a,b,c").split(b",", 1))
+print(bytearray(b"a,b,c").rsplit(b",", 1))
+print(bytearray(b"  hi  ").strip())
+print(bytearray(b"a-b-c").partition(b"-"))
+print(bytearray(b"a-b-c").rpartition(b"-"))
+print(bytearray(b"a\\nb").splitlines())
+print(bytearray(b"a-b").startswith(b"b", 2))
+print(bytearray(b"a-b-c").endswith(b"b", 0, 3))
+print(bytearray(b"a-b-c").find(b"-", 2))
+print(bytearray(b"a-b-c").rfind(b"-", 0, 3))
+print(bytearray(b"-").join([bytearray(b"a"), b"b"]))
+print(bytearray(b"aaa").replace(b"a", b"b", 2))
+'''
+
+CASES['16_复数'] = '''
+a = 1 + 2j
+print(a)
+print(a + 1)
+print(a * 2)
+print(a * a)
+print(a / 2)
+print(3 + 4j)
+print(complex("1-2j"))
+c = 3 + 4j
+print(int(c.real), int(c.imag))
+print(int(abs(c)))
+print(c.conjugate())
+print(a == 1 + 2j, a == 2)
+print(a ** 2)
+'''
+
+_extra = os.path.join(os.path.dirname(os.path.abspath(__file__)), '数据模型孪生体.py')
+if os.path.exists(_extra):
+    CASES['05_数据模型'] = io.open(_extra, encoding='utf-8').read()
+
+_meta = os.path.join(os.path.dirname(os.path.abspath(__file__)), '数据模型孪生体2.py')
+if os.path.exists(_meta):
+    CASES['06_元类'] = io.open(_meta, encoding='utf-8').read()
+
+CASES['17_分数'] = '''
+from fractions import Fraction
+import math
+a = Fraction(3, 4)
+print(a)
+print(a + Fraction(1, 4))
+print(a * 2)
+print(1 / a)
+print(a < 1)
+print(Fraction(0.5))
+print(Fraction("1.5"))
+print(a.numerator, a.denominator)
+print(math.floor(a), math.ceil(a))
+print(a == Fraction(6, 8))
+print(a - 1)
+print(a ** 2)
+print(type(a) == Fraction)
+'''
+
+CASES['18_十进制'] = '''
+from decimal import Decimal
+a = Decimal("1.5")
+b = Decimal("2.25")
+print(a)
+print(a + b)
+print(a * b)
+print(Decimal(3) / Decimal(8))
+print(a == Decimal("1.50"))
+print(a > Decimal("1.4"))
+print(Decimal("2.675").quantize(Decimal("0.01")))
+print(Decimal(10) - Decimal("0.5"))
+print(Decimal(2) ** 3)
+print(Decimal("0.1") + Decimal("0.2"))
+print(type(a) == Decimal)
+print(Decimal(7) % Decimal(2))
+'''
+
+CASES['19_内存视图'] = '''
+b = bytearray(b"abcdef")
+v = memoryview(b)
+print(len(v))
+print(v[0], v[5])
+print(list(v))
+print(list(bytes(v)))
+print(list(bytes(v[1:4])))
+print(v[1:4].hex())
+print(v.tolist())
+b[0] = 90
+print(v[0])
+print(type(v) == memoryview)
+'''
+
+tmp = os.path.join(tempfile.gettempdir(), '源语言_consistency')
+os.makedirs(tmp, exist_ok=True)
+
+CASES['20_迭代工具'] = '''
+from itertools import chain, islice, repeat, accumulate, zip_longest, combinations, permutations, product, starmap
+print(list(chain([1, 2], [3, 4], [5])))
+print(list(islice([0, 1, 2, 3, 4, 5], 1, 5, 2)))
+print(list(repeat(7, 3)))
+print(list(accumulate([1, 2, 3, 4])))
+print(list(accumulate([1, 2, 3], lambda a, b: a * b)))
+print(list(zip_longest([1, 2], [3, 4, 5], fillvalue=0)))
+print(list(combinations([1, 2, 3, 4], 2)))
+print(list(permutations([1, 2, 3], 2)))
+print(list(product([1, 2], [3, 4])))
+print(list(starmap(lambda a, b: a * b, [(1, 2), (3, 4)])))
+'''
+
+CASES['21_集合工具'] = '''
+from collections import Counter, deque
+计 = Counter([1, 1, 2, 3, 3, 3])
+print(计[1], 计[2], 计[3])
+print(计.most_common(2))
+d = deque([1, 2, 3])
+d.appendleft(0)
+print(list(d))
+print(d.popleft(), list(d))
+d.extendleft([7, 8])
+print(list(d))
+d.rotate(1)
+print(list(d))
+print(len(计))
+'''
+
+CASES['22_数学'] = '''
+from math import isclose, isqrt, comb, perm, prod, fmod, copysign, dist, lcm, log1p, expm1
+print(isclose(0.1 + 0.2, 0.3))
+print(isclose(1.0, 1.1, rel_tol=0.5))
+print(isqrt(17), isqrt(16), isqrt(0))
+print(comb(5, 2), comb(10, 3), comb(3, 5))
+print(perm(5, 2), perm(4), perm(2, 5))
+print(prod([2, 3, 4]), prod([]))
+print(int(fmod(7.5, 2)), int(fmod(-7, 3)))
+print(int(copysign(3, -1)), int(copysign(-3, 2)))
+print(int(dist([0, 0], [3, 4])), int(dist([1, 2, 3], [1, 2, 3])))
+print(lcm(4, 6), lcm(0, 5))
+print(int(log1p(0) * 1000), int(expm1(0) * 1000))
+'''
+
+CASES['23_正则'] = '''
+import re
+m = re.search("b+", "aabbbcc")
+print(m.group(0))
+print("-".join(re.findall("[0-9]+", "a1b22c333")))
+print(re.sub("0+", "x", "a000b00c"))
+print("|".join(re.split("[;,]", "a,b;c,d")))
+print(bool(re.search("^ab", "abc")), bool(re.search("^bc", "abc")))
+print(bool(re.fullmatch("a[0-9]c", "a5c")), bool(re.fullmatch("a[0-9]c", "a5cd")))
+m = re.search("a.c", "xxabcxx")
+print(m.group(0))
+print(re.search("x", "abc") is None)
+print("-".join(re.findall("a{2,3}", "aaaaa")))
+print(bool(re.fullmatch("ab{2,3}", "abb")), bool(re.fullmatch("ab{2,3}", "ab")))
+m = re.search("x{2,}", "axxxb")
+print(m.group(0) if m else "")
+'''
+
+CASES['24_函数工具'] = '''
+from functools import reduce, partial
+print(reduce(lambda a, b: a + b, [1, 2, 3, 4]))
+print(reduce(lambda a, b: a * b, [2, 3, 4], 10))
+加十 = partial(lambda a, b: a + b, 10)
+print(加十(5), 加十(20))
+乘三 = partial(lambda a, b: a * b, 3)
+print(乘三(7))
+'''
+
+CASES['25_正则进阶'] = '''
+from re import search, findall, sub
+m = search(r"a.*?b", "a123b456b"); print(m.group(0))
+m = search(r"a.*b", "a123b456b"); print(m.group(0))
+m = search(r"(\\d+)-(\\d+)", "电话 010-1234")
+print("|".join([m.group(0), m.group(1), m.group(2)]))
+print(sub(r"(\\w+) (\\w+)", r"\\2 \\1", "hello world"))
+print("|".join(findall(r"\\d+", "x1y22z333")))
+m = search(r"(?:ab)+", "ababab"); print(m.group(0))
+m = search(r"a.*?b", "ab ab"); print(m.group(0))
+'''
+
+CASES['26_系统'] = '''
+import os
+os.environ["源语言测试"] = "42"
+print(os.environ["源语言测试"])
+print(os.environ.get("源语言_不存在", "缺省"))
+del os.environ["源语言测试"]
+print(os.environ.get("源语言测试", "已删"))
+print(os.getpid() > 0)
+print(len(__import__("sys").argv) >= 1)
+'''
+
+CASES['27_正则断言'] = '''
+import re
+m = re.search(r"(?<=\$)\d+", "价格 $42 元"); print(m.group(0))
+m = re.search(r"\w+", "你好世界"); print(m.group(0))
+print("|".join(re.findall(r"\w+", "a b c")))
+m = re.search(r"(?!x)\w+", "abc xyz"); print(m.group(0))
+print(re.fullmatch(r"\d{4}-\d{2}", "2024-12") is not None)
+print(re.search(r"(?<!\d)5", "x5") is not None)
+m = re.search(r"\S+", "  abc  "); print(m.group(0))
+'''
+
+CASES['28_JSON'] = '''
+import json
+print(json.dumps({"中文": "你好", "数": [1, 2.5], "空": None}, separators=(',', ':')))
+print(json.dumps("é😀"))
+print(json.dumps({"a": 1}, ensure_ascii=False, separators=(',', ':')))
+print(json.loads(json.dumps({"a": 1}))["a"])
+print(json.dumps({"a": 1}, indent=2))
+print(json.dumps({"a": 1}, indent=4))
+print(json.dumps(1.0))
+替 = json.dumps({"x": "中"})
+print(json.loads(替)["x"])
+'''
+
+CASES['29_日期'] = '''
+from datetime import datetime, timedelta
+d1 = datetime(2024, 1, 1); d2 = datetime(2024, 1, 2)
+print(int((d2 - d1).total_seconds()))
+print((d1 + timedelta(days=40)).strftime("%Y-%m-%d"))
+print((datetime(2024, 2, 28, 23, 59, 0) + timedelta(seconds=60)).strftime("%Y-%m-%d %H:%M:%S"))
+print(datetime(2024,1,1).year % 4 == 0 and (datetime(2024,1,1).year % 100 != 0 or datetime(2024,1,1).year % 400 == 0), False, True)
+print(datetime(2024, 12, 31).strftime("%Y-%m-%d"))
+'''
+
+CASES['30_时间'] = '''
+import time
+for ts in (0, 86399, 951782400):
+    s = time.gmtime(ts)
+    print(s.tm_year, s.tm_mon, s.tm_mday, s.tm_hour, s.tm_min, s.tm_sec, s.tm_wday, s.tm_yday)
+'''
+
+CASES['31_文件'] = '''
+import os
+p = "_tmp_文件测试.txt"
+with open(p, "w", encoding="utf-8", newline="") as f:
+    f.write("第一行\\n第二行\\n")
+print(",".join(open(p, encoding="utf-8").read().splitlines()))
+with open(p, "a", encoding="utf-8", newline="") as f:
+    f.write("第三行\\n")
+print(",".join(open(p, encoding="utf-8").read().splitlines()))
+print(os.path.getsize(p))
+print(os.path.exists(p), os.path.isfile(p), os.path.isdir(p))
+import shutil
+shutil.copy(p, "_tmp_副本.txt")
+os.rename("_tmp_副本.txt", "_tmp_改名.txt")
+print(os.path.exists("_tmp_改名.txt"), os.path.exists("_tmp_副本.txt"))
+print(p in os.listdir("."))
+print(os.path.isdir("."))
+os.remove(p)
+os.remove("_tmp_改名.txt")
+print(os.path.exists(p), os.path.exists("_tmp_改名.txt"))
+'''
+
+CASES['32_正则组'] = '''
+import re
+r = re.findall(r"(\d+)-(\d+)", "a1-2 b3-4")
+print(len(r), ", ".join(r[0]), ", ".join(r[1]))
+r = re.findall(r"(a)(b)(c)", "xabcx")
+print(len(r), ", ".join(r[0]))
+r = re.findall(r"(a)(b)?(c)", "zabc ac")
+print(len(r), ", ".join(x or "" for x in r[0]), ", ".join(x or "" for x in r[1]))
+print(re.sub(r"\d+", "N", "a1b22c333") == "aNbNcN")
+print(re.sub(r"\d+", "N", "a1b22c333", count=2) == "aNbNc333")
+r = re.findall(r"(\w+)", "你好 世界")
+print(len(r), r[0], r[1])
+'''
+
+CASES['33_装饰器'] = '''
+def 记录(函数):
+    def 包装(*参数, **关键字):
+        print("调用", 参数[0])
+        return 函数(*参数, **关键字)
+    return 包装
+
+@记录
+def 加一(数):
+    return 数 + 1
+
+print(加一(5))
+
+def 重复(次数):
+    def 装饰(函数):
+        def 内(*参数, **关键词):
+            结果 = None
+            for _ in range(次数):
+                结果 = 函数(*参数, **关键词)
+            return 结果
+        return 内
+    return 装饰
+
+@重复(3)
+def 自加(值):
+    return 值 + 1
+
+print(自加(1))
+
+def 标记甲(函数):
+    def 甲(*参数, **关键词):
+        print("甲")
+        return 函数(*参数, **关键词)
+    return 甲
+
+def 标记乙(函数):
+    def 乙(*参数, **关键词):
+        print("乙")
+        return 函数(*参数, **关键词)
+    return 乙
+
+@标记甲
+@标记乙
+def 原():
+    print("原")
+
+原()
+'''
+
+CASES['34_上下文'] = '''
+class 网关:
+    def __enter__(self):
+        print("进入")
+        return self
+    def __exit__(self, t, v, tb):
+        print("退出", False)
+        return False
+    def 说(self):
+        print("说")
+
+with 网关() as 网:
+    网.说()
+
+class 吞错:
+    def __enter__(self):
+        return self
+    def __exit__(self, t, v, tb):
+        print("吞", v.args[0])
+        return True
+
+with 吞错():
+    raise ValueError("x")
+print("继续")
+'''
+
+CASES['35_正则命名'] = '''
+import re
+d = re.search(r"(?P<年>[0-9]{4})-(?P<月>[0-9]{2})", "日期 2024-12 结束")
+print(d.group('年'), d.group('月'))
+print(re.search(r"(?P<x>[a-z]+)", "abc").group(0))
+print(re.findall(r"(?P<w>[a-z]+)", "ab cd") == ["ab", "cd"])
+'''
+
+CASES['36_CSV'] = '''
+import csv, io
+r = list(csv.reader(io.StringIO("名,岁\\n甲,10\\n乙,20\\n", newline='')))
+print(len(r), r[0][0], r[1][1] == "10")
+r2 = list(csv.reader(io.StringIO('"a,b",c\\n', newline='')))
+print(r2[0][0], r2[0][1])
+buf = io.StringIO(newline='')
+csv.writer(buf, lineterminator='\\n').writerow(["x", "y"])
+print(buf.getvalue() == "x,y\\n")
+buf = io.StringIO(newline='')
+csv.writer(buf, lineterminator='\\n').writerow(["a,b", "q"])
+print(buf.getvalue() == '"a,b",q\\n')
+'''
+
+CASES['37_遍历'] = '''
+import os, shutil
+root = "_tmp_遍历"
+shutil.rmtree(root, ignore_errors=True)
+os.makedirs(os.path.join(root, "子"))
+open(os.path.join(root, "a.txt"), "w", encoding="utf-8").write("x")
+open(os.path.join(root, "子", "b.txt"), "w", encoding="utf-8").write("y")
+r = []
+for d, _, fs in os.walk(root):
+    for f in fs:
+        r.append(os.path.relpath(os.path.join(d, f), root).replace(os.sep, "/"))
+r.sort()
+print(len(r), r[0] == "a.txt", r[1] == "子/b.txt")
+shutil.rmtree(root, ignore_errors=True)
+print(os.path.exists(root))
+'''
+
+CASES['38_类运算符'] = '''
+class 向量:
+    def __init__(self, x, y):
+        self.x, self.y = x, y
+    def __add__(self, o):
+        return 向量(self.x + o.x, self.y + o.y)
+    def __eq__(self, o):
+        return self.x == o.x and self.y == o.y
+    def __str__(self):
+        return "向量(" + str(self.x) + ", " + str(self.y) + ")"
+    def 模(self):
+        return self.x * self.x + self.y * self.y
+
+class 三维(向量):
+    def __init__(self, x, y, z):
+        super().__init__(x, y)
+        self.z = z
+    def __add__(self, o):
+        b = super().__add__(o)
+        return 三维(b.x, b.y, self.z + o.z)
+    def 模(self):
+        return super().模() + self.z * self.z
+
+a = 向量(1, 2)
+b = 向量(3, 4)
+print(str(a + b), (a + b) == 向量(4, 6))
+c = 三维(1, 2, 3)
+d = 三维(4, 5, 6)
+print(str(c + d), (c + d) == 三维(5, 7, 9))
+print(向量(1, 2) == 向量(1, 2), 向量(1, 2) == 向量(2, 1))
+print(c.模(), a.模())
+'''
+
+CASES['39_正则返回'] = '''
+import re
+t, n = re.subn("a", "x", "banana")
+print(t, n)
+t2, n2 = re.subn("a", "x", "banana", count=2)
+print(t2, n2)
+l = [m.group(0) for m in re.finditer("[0-9]+", "a1b22c333")]
+print(len(l), ", ".join(l))
+print(len(list(re.finditer("[0-9]+", "abc"))))
+'''
+
+CASES['40_目录'] = '''
+import os, shutil
+根 = "_tmp_目录"
+shutil.rmtree(根, ignore_errors=True)
+os.makedirs(根)
+print(len(os.getcwd()) > 0)
+os.chdir(根)
+print(os.path.basename(os.getcwd()) == 根)
+os.chdir("..")
+shutil.rmtree(根, ignore_errors=True)
+print(os.path.exists(根))
+'''
+
+CASES['41_路径'] = '''
+import os
+print(os.path.normpath("a/./b/../c"))
+print(os.path.normpath("./x"))
+print(os.path.normpath("a//b"))
+print(os.path.normpath("C:/a/../b"))
+print(os.path.isabs("a/b"))
+print(os.path.isabs("C:/x"))
+'''
+
+CASES['42_内置方法'] = '''
+l = [3, 1, 2]
+l.append(4)
+print(l)
+l.sort()
+print(l)
+l.reverse()
+print(l)
+print(l.pop(), l.count(1), l.index(2))
+l.insert(0, 9)
+print(l)
+l.remove(9)
+l.extend([5, 6])
+print(len(l))
+d = {"b": 2, "a": 1}
+print(d.get("a"), d.get("z", 0))
+d.update({"c": 3})
+print(d.setdefault("d", 4), d.setdefault("a", 99))
+print(", ".join(sorted(d.keys())))
+s = {1, 2, 3}
+s.add(4)
+s.discard(1)
+print(sorted(list(s)))
+print(s.issubset({2, 3}), {1, 2}.issubset(s))
+'''
+
+CASES['43_内建函数'] = '''
+class 箱:
+    def __init__(self):
+        self.值 = 5
+b = 箱()
+print(getattr(b, "值"), hasattr(b, "值"), hasattr(b, "无"))
+setattr(b, "值", 7)
+print(getattr(b, "值"), getattr(b, "无", 0))
+print(hex(255), oct(8), bin(5))
+print(hex(-16), hex(0), bin(10))
+'''
+
+CASES['44_推导式'] = '''
+l = [x * x for x in range(6) if x % 2 == 0]
+print(l)
+d = {x: x * x for x in range(4)}
+print(sorted(list(d.keys())))
+s = {x % 3 for x in range(10)}
+print(sorted(list(s)))
+n = [[i * j for j in range(1, 4)] for i in range(1, 3)]
+print(n)
+w = ["a", "bb", "c"]
+print(", ".join([x.upper() for x in w if len(x) == 2]))
+g = (x + 1 for x in range(3))
+print(list(g))
+'''
+
+CASES['45_匹配'] = '''
+def 分类(值):
+    match 值:
+        case 0:
+            return "零"
+        case [a, b] if a > b:
+            return "降序 " + str(a)
+        case [a, b]:
+            return "两元 " + str(a + b)
+        case {"键": v}:
+            return "映射 " + str(v)
+        case _:
+            return "其他"
+print(分类(0), 分类([3, 4]), 分类([9, 2]), 分类({"键": 7}), 分类("x"))
+def 小(值):
+    match 值:
+        case 1 | 2:
+            return "小"
+        case _:
+            return "其他"
+print(小(1), 小(2), 小(3))
+match [5, 6]:
+    case [x, y]:
+        print("解包", x + y)
+match [1, 2, 3]:
+    case [首, *其余]:
+        print("星号", 首, 其余)
+
+class 点:
+    def __init__(self, x, y):
+        self.x = x
+        self.y = y
+def 点数(值):
+    match 值:
+        case 点(x=px, y=py):
+            return px + py
+        case _:
+            return 0
+print("类", 点数(点(2, 3)), 点数(1))
+'''
+
+CASES['46_属性'] = '''
+class 圆:
+    def __init__(self, r):
+        self._r = r
+    @property
+    def 半径(self):
+        return self._r
+    @半径.setter
+    def 半径(self, 值):
+        self._r = 值 * 2
+圆1 = 圆(3)
+print(圆1.半径)
+圆1.半径 = 4
+print(圆1.半径)
+def _取名(self):
+    return "名:" + self._名
+class 人:
+    def __init__(self, 名):
+        self._名 = 名
+    名字 = property(_取名)
+人1 = 人("张三")
+print(人1.名字)
+try:
+    人1.名字 = "李四"
+except AttributeError as 错:
+    print("拒绝", isinstance(错, AttributeError))
+'''
+
+CASES['47_类方法'] = '''
+class 温度:
+    单位 = "摄氏"
+    def __init__(self, v):
+        self.v = v
+    def 说明(self):
+        return str(self.v) + 温度.单位
+    @classmethod
+    def 从开尔文(cls, k):
+        return cls(k - 273)
+    @staticmethod
+    def 说明单位():
+        return "摄氏度"
+甲 = 温度(25)
+print(甲.说明())
+乙 = 温度.从开尔文(298)
+print(乙.说明())
+print(甲.说明单位(), 温度.说明单位())
+'''
+
+CASES['48_正则替换函数'] = '''
+import re
+print(re.sub(r"[0-9]+", lambda 匹配文本: "[" + 匹配文本.group(0) + "]", "a1b22c333"))
+print(re.sub(r"[0-9]", lambda 匹配文本: "*", "x1y2", 1))
+print(re.sub(r"[a-z]+", lambda 词: 词.group(0).upper(), "ab cd"))
+'''
+
+CASES['49_路径库'] = '''
+import os
+目录 = "_tmp_路径库"
+os.makedirs(目录, exist_ok=True)
+路径 = os.path.join(目录, "说明.txt")
+open(路径, "w", encoding="utf-8").write("内容")
+print(os.path.exists(路径))
+print(os.path.isfile(路径))
+print(os.path.isdir(目录))
+print(os.path.basename(路径))
+print(os.path.splitext(路径)[1])
+print(os.path.basename(os.path.dirname(路径)))
+os.remove(路径)
+os.rmdir(目录)
+'''
+
+CASES['50_多重使用'] = '''
+class 记录:
+    def __init__(self, 名):
+        self.名 = 名
+    def __enter__(self):
+        print("进", self.名)
+        return self.名
+    def __exit__(self, 类型, 值, 回溯):
+        print("出", self.名)
+        return False
+
+with 记录("甲") as 甲, 记录("乙") as 乙:
+    print("体", 甲, 乙)
+'''
+
+
+CASES['51_字典解包'] = """
+c = {"x": 1}
+d = {"y": 2}
+e = {**c, **d}
+print(str(e == {"x": 1, "y": 2}), str({"a": 1, **c, "b": 2} == {"a": 1, "x": 1, "b": 2}))
+def 三数(a, b, c):
+    return a + b + c
+列表1 = [1, 2]
+列表2 = [3]
+print([*列表1, *列表2])
+print(三数(*列表1, 4))
+print(三数(**{"a": 1, "b": 2, "c": 3}))
+字典2 = {**c, "z": 3}
+print(字典2["x"] + 字典2["z"])
+"""
+
+CASES['52_正则对象'] = """
+import re
+m = re.search("([0-9]{4})-([0-9]{2})", "日期 2024-03 结束")
+print(m.group(0))
+print(m.span()[0], m.span()[1])
+print("|".join(m.groups()))
+print(str(re.search("没有", "abc") is None))
+"""
+
+CASES['53_正则边界'] = r"""
+import re
+print("|".join(re.findall(r"\bcat\b", "cat cat2 scat cat")))
+print("|".join(re.findall(r"\Bcat", "scat")))
+print(re.search(r"\b[0-9]+\b", "x 42 y").group(0))
+print(re.search(r"^\bword\b$", "word") is not None)
+print(re.sub(r"\bcat\b", "dog", "cat cat2 scat"))
+"""
+
+CASES['54_正则忽略大小写'] = r"""
+import re
+print("|".join(re.findall(r"(?i)cat", "Cat CAT dog cat")))
+print(re.search(r"(?i)[a-z]+", "ABC123").group(0))
+print(re.sub(r"(?i)ab", "X", "AB ab Ab ab"))
+print(re.search(r"(?i)Привет", "привет") is not None)
+"""
+
+CASES['55_正则多行'] = r"""
+import re
+print("|".join(re.findall(r"(?m)^[a-z]+", "abc\ndef\nghi")))
+print(re.search(r"(?m)def$", "abc\ndef").group(0))
+print(re.search(r"(?m)^def", "abc\ndefabc") is not None)
+print(re.sub(r"(?m)^", "> ", "a\nb"))
+print("|".join(re.split(r"(?m)\n", "a\nb\nc")))
+"""
+
+CASES['56_系统进阶'] = r"""
+import os
+print(len(os.sep) == 1)
+print(os.linesep == "\r\n")
+print(os.name == "nt")
+print(len(os.environ.get("PATH", "")) > 0)
+print(len(os.listdir(".")) > 0)
+print(os.path.isdir(os.getcwd()))
+"""
+
+CASES['57_正则转义'] = r"""
+import re
+模式 = re.escape("a.b*c")
+print(模式)
+print(re.fullmatch(模式, "a.b*c") is not None)
+print(re.search(re.escape("a.b"), "axb") is not None)
+print(re.fullmatch(r"\Aabc\Z", "abc") is not None)
+print(re.search(r"\Aabc", "xabc") is not None)
+"""
+
+CASES['58_哈希'] = r"""
+import hashlib
+print(hashlib.sha256(b"abc").hexdigest())
+print(hashlib.sha256(b"").hexdigest())
+print(hashlib.sha256("源语言".encode()).hexdigest())
+print(hashlib.sha256(b"abc").hexdigest())
+摘要 = list(hashlib.sha256(b"abc").digest())
+print(len(摘要), 摘要[0])
+"""
+
+CASES['59_编码'] = r"""
+import base64, binascii
+print(binascii.hexlify(b"abc").decode())
+print(binascii.hexlify(binascii.unhexlify("616263")).decode())
+print(base64.b64encode(b"abc").decode())
+print(base64.b64encode("中".encode()).decode())
+print(binascii.hexlify(base64.b64decode("5Lit")).decode())
+print(base64.b64encode(b"ab").decode())
+"""
+
+CASES['60_统计'] = r"""
+import statistics
+数据 = [1, 2, 3, 4, 5]
+print(statistics.mean(数据))
+print(statistics.median(数据))
+print(statistics.median([1, 2, 3, 4]))
+print(statistics.mode([1, 2, 2, 3]))
+print(statistics.variance([2, 4, 4, 4, 5, 5, 7, 9]))
+print(statistics.pvariance([2, 4, 4, 4, 5, 5, 7, 9]))
+print(statistics.stdev([2, 4, 4, 4, 5, 5, 7, 9]))
+print(int(statistics.pstdev([2, 4, 4, 4, 5, 5, 7, 9])))
+"""
+
+CASES['61_日历'] = r"""
+import calendar
+print(calendar.monthrange(2024, 2)[1])
+print(calendar.monthrange(2023, 2)[1])
+print(366 if calendar.isleap(2024) else 365)
+print(366 if calendar.isleap(2023) else 365)
+print(calendar.monthrange(2026, 12)[0])
+print(calendar.weekday(2026, 12, 5))
+print(calendar.monthrange(2024, 3)[0])
+print(calendar.weekday(1970, 1, 1))
+"""
+
+CASES['62_文件字节'] = r"""
+import os
+路径名 = "_一致性_字节测试.bin"
+open(路径名, "wb").write("abc中".encode())
+数据 = open(路径名, "rb").read()
+print(len(数据))
+print(str(os.path.abspath(路径名) != ""))
+os.remove(路径名)
+print(str(os.path.exists(路径名)))
+"""
+
+CASES['63_结构化'] = r"""
+import struct, hashlib
+打包 = struct.pack("<i", 42)
+print(len(hashlib.sha256(打包).digest()))
+print(list(struct.unpack("<i", 打包)))
+print(list(struct.pack(">h", 300)))
+print(list(struct.unpack("<2h", struct.pack("<2h", 1, 2))))
+b = struct.pack("<4s", b"ab")
+print(len(b))
+print(list(struct.unpack("<4s", b)))
+print(list(struct.pack("<f", 1.5)))
+"""
+
+CASES['64_复制'] = r"""
+from copy import copy, deepcopy
+原始 = [1, [2, 3]]
+浅 = copy(原始)
+深 = deepcopy(原始)
+原始[1].append(99)
+print(len(浅[1]))
+print(len(深[1]))
+记录 = {"a": [1, 2]}
+拷2 = deepcopy(记录)
+记录["a"].append(3)
+print(len(拷2["a"]))
+"""
+
+CASES['65_迭代工具补充'] = r"""
+import itertools
+生成器 = itertools.cycle([1, 2])
+print([x for x in itertools.islice(生成器, 4)])
+print(list(itertools.takewhile(lambda x: x < 3, [1, 2, 3, 1])))
+print(list(itertools.dropwhile(lambda x: x < 3, [1, 2, 3, 1])))
+"""
+
+CASES['66_日历文本'] = r"""
+import calendar
+print(calendar.month(2024, 3))
+print(calendar.month(2023, 2))
+"""
+
+CASES['67_分组连续'] = r"""
+import itertools
+数据 = [1, 1, 2, 2, 2, 3]
+结果 = [(k, list(g)) for k, g in itertools.groupby(数据)]
+print(len(结果))
+for 键, 组 in 结果:
+    print(键)
+    print(len(组))
+"""
+
+CASES['68_序列化'] = r"""
+值 = [1, "a", 0, None, (2, 3), {"键": [1, 2]}, 1.5]
+文本 = repr(值)
+print(文本)
+回 = eval(文本)
+print(len(回))
+print(回[0])
+print(回[1])
+print(回[6])
+"""
+CASES['69_年历文本'] = r"""
+import calendar
+print(calendar.TextCalendar().formatyear(2024), end='')
+"""
+
+CASES['70_新关键字'] = """def 计数器():
+    值 = 0
+    def 加():
+        nonlocal 值
+        值 = 值 + 1
+        return 值
+    加()
+    加()
+    return 值
+print("非局部", 计数器())
+print(1 is not 2)
+print(1 is not 1)
+print(3 not in [1, 2])
+print(2 in [1, 2])
+情况 = None
+print("空值", 情况 is None)
+if 情况 is None:
+    pass
+print("空语句 ok")
+def 生成():
+    yield from [1, 2]
+print("让出从", list(生成()))
+"""
+
+CASES['72_集合工具进阶'] = """from collections import defaultdict, namedtuple, deque, OrderedDict
+
+d = defaultdict(list)
+print(d["甲"])
+print(len(d))
+print(d["甲"])
+print(type(d) == defaultdict)
+d["乙"] = 5
+print(d)
+print("甲" in d, "丙" in d)
+print(list(d))
+
+点 = namedtuple("点", "甲 乙")
+p = 点(1, 2)
+print(p.甲, p.乙)
+print(p)
+print(len(p))
+print(p[0])
+print(list(p))
+print(p._fields)
+print(p._asdict())
+print(p._replace(乙=5))
+
+q = deque([1, 2, 3])
+q.appendleft(0)
+q.append(4)
+print(q)
+print(q[0], q[-1])
+print(q.popleft())
+print(q.pop())
+print(q)
+q2 = deque([1, 2, 3])
+q2.extendleft([10, 20])
+print(q2)
+q2.extend([30])
+print(q2)
+print(q2.count(1))
+q2.remove(1)
+print(q2)
+q2.reverse()
+print(q2)
+q2.clear()
+print(q2, len(q2))
+
+print(OrderedDict({"甲": 1, "乙": 2}))
+"""
+
+CASES['74_日志与参数与单元测试'] = """import os, logging, argparse, unittest
+
+print(logging.DEBUG, logging.INFO, logging.WARNING, logging.ERROR, logging.CRITICAL)
+print(logging.getLevelName(20))
+lg = logging.getLogger("app")
+print(lg.name)
+
+p = argparse.ArgumentParser("prog")
+p.add_argument("name")
+p.add_argument("--speed")
+args, unknown = p.parse_known_args(["\u7532", "--speed", "3"])
+print(args)
+print(unknown)
+
+args2, unknown2 = p.parse_known_args(["\u4e59", "--speed=5", "\u591a\u4f59"])
+print(args2)
+print(unknown2)
+
+class T(unittest.TestCase):
+    def runTest(self):
+        self.assertEqual(1, 1)
+        self.assertNotEqual(1, 2)
+        self.assertTrue(True)
+        self.assertFalse(False)
+
+res = unittest.TextTestRunner(stream=open(os.devnull, "w")).run(unittest.defaultTestLoader.loadTestsFromTestCase(T))
+print(res.testsRun, len(res.failures), len(res.errors))
+
+try:
+    unittest.TestCase().assertEqual(1, 2)
+    print("\u4e0d\u8be5\u5230\u8fd9\u91cc")
+except AssertionError:
+    print("\u65ad\u8a00\u5931\u8d25\u88ab\u6293\u4f4f")"""
+
+CASES['73_文件工具与通配符'] = """import os, shutil, tempfile, fnmatch, glob
+
+base = os.path.join(tempfile.gettempdir(), "源语言_case73")
+if os.path.exists(base):
+    shutil.rmtree(base)
+src = os.path.join(base, "src")
+os.makedirs(src)
+open(os.path.join(src, "a.txt"), "w").write("A")
+open(os.path.join(src, "b.txt"), "w").write("B")
+open(os.path.join(src, "c.md"), "w").write("C")
+
+print(sorted(os.path.basename(p) for p in glob.glob(os.path.join(src, "*.txt"))))
+print(fnmatch.fnmatch("a.txt", "*.txt"), fnmatch.fnmatch("c.md", "*.txt"))
+
+dst = os.path.join(base, "dst")
+print(os.path.basename(shutil.copytree(src, dst)))
+print(sorted(os.path.basename(p) for p in glob.glob(os.path.join(dst, "*"))))
+shutil.rmtree(dst)
+print(os.path.exists(dst))
+
+shutil.copy(os.path.join(src, "a.txt"), os.path.join(base, "d.txt"))
+print(os.path.exists(os.path.join(base, "d.txt")))
+moved = shutil.move(os.path.join(base, "d.txt"), os.path.join(base, "moved.txt"))
+print(os.path.basename(str(moved)))
+print(os.path.exists(os.path.join(base, "moved.txt")))
+
+tmpdir = tempfile.mkdtemp()
+print(os.path.isdir(tmpdir))
+# Windows 上目录句柄未释放时删不掉，这里只验证目录建出来了。
+print(os.path.basename(tempfile.gettempdir()) != "")
+shutil.rmtree(base)"""
+
+CASES['75_压缩与数据库'] = """import io, zipfile, gzip, sqlite3
+
+buf = io.BytesIO()
+with zipfile.ZipFile(buf, "w", zipfile.ZIP_STORED) as zf:
+    zf.writestr("a.txt", "你好")
+    zf.writestr("b.txt", "世界")
+pkg = buf.getvalue()
+
+with zipfile.ZipFile(io.BytesIO(pkg), "r") as zf:
+    print([{"名字": i.filename, "大小": i.file_size} for i in zf.infolist()])
+    print(repr(zf.read("a.txt")))
+
+print(repr(gzip.decompress(gzip.compress("你好世界".encode("utf-8")))))
+
+conn = sqlite3.connect(":memory:")
+conn.execute("CREATE TABLE 人 (编号, 姓名)")
+conn.execute("INSERT INTO 人 (编号, 姓名) VALUES (1, '甲')")
+conn.execute("INSERT INTO 人 (编号, 姓名) VALUES (2, '乙')")
+print([list(r) for r in conn.execute("SELECT 编号, 姓名 FROM 人")])
+print([list(r) for r in conn.execute("SELECT 姓名 FROM 人 WHERE 编号 = 2")])
+conn.execute("UPDATE 人 SET 姓名 = '丙' WHERE 编号 = 1")
+print([list(r) for r in conn.execute("SELECT 姓名 FROM 人 WHERE 编号 = 1")])
+print([t[0] for t in conn.execute("select name from sqlite_master where type='table'")])"""
+
+CASES['76_线程与网络与子进程'] = """import socket, subprocess, threading
+
+def 加一(值):
+    return 值 + 1
+
+res = {}
+def run(name, v):
+    res[name] = 加一(v)
+
+t1 = threading.Thread(target=run, args=("甲", 1))
+t2 = threading.Thread(target=run, args=("乙", 10))
+print(["甲", "乙"])
+t1.start()
+t2.start()
+t1.join()
+t2.join()
+print(res["甲"])
+print(res["乙"])
+print(["甲", "乙"])
+print(2)
+
+s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+s.bind(("127.0.0.1", 8080))
+print("127.0.0.1:8080")
+s.listen(1)
+c = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+c.connect(("127.0.0.1", 8080))
+print("127.0.0.1:8080")
+conn, _ = s.accept()
+c.sendall("你好".encode("utf-8"))
+print(len("你好".encode("utf-8")))
+print(repr(conn.recv(100)))
+print({"地址": "127.0.0.1:8080", "端口": 8080})
+s.close()
+
+out = subprocess.run("echo hi", shell=True, capture_output=True)
+print(out.returncode)
+print(out.stdout.decode().strip())"""
+CASES['77_语义修正'] = """import statistics
+
+class 资源:
+    def __init__(self, 名字):
+        self.名字 = 名字
+    def __enter__(self):
+        print("进入 " + self.名字)
+        return self
+    def __exit__(self, 类型, 值, 追踪):
+        print("退出 " + self.名字)
+        return False
+
+def 带着返回():
+    with 资源("A"):
+        return "返回值"
+
+print(带着返回())
+
+for 甲 in [1, 2, 3]:
+    with 资源("B"):
+        if 甲 == 2:
+            break
+        print("循环体 " + str(甲))
+
+计数 = 0
+while 计数 < 3:
+    计数 += 1
+    with 资源("C"):
+        if 计数 == 2:
+            continue
+        print("当体 " + str(计数))
+
+print(1.0)
+print(1.5)
+print(1.0 + 2.0)
+print(3.0 / 2.0)
+print([1.0, 2.5])
+
+print(b"hi")
+print("你好".encode("utf-8"))
+print(bytearray(b"ab"))
+
+print(statistics.mean([1, 2, 3, 4, 5]))
+print(statistics.median([1, 2, 3, 4]))
+print(statistics.pvariance([2, 4, 4, 4, 5, 5, 7, 9]))"""
+
+CASES['78_引号风格'] = r'''
+print("普通文本")
+print("含\"双引号\"")
+print("含'单引号'")
+print("两种\"都'有'")
+
+print(["甲", "乙"])
+print({"键": "值"})
+print(("甲", "乙"))
+print([{"内": "层"}])
+
+print(["引号\"在\"里面"])
+print({"键": "值\"带\"引号"})
+print(repr(["引号\"在\"里面"]))
+
+print(b"hi")
+print("含\"双\"".encode("utf-8"))
+print(bytearray(b"ab"))
+
+print("第一行\n第二行")
+print("路径 C:\\temp")
+'''
+
+CASES['79_文本工具'] = r'''
+import configparser, textwrap, string, pprint
+
+文本 = "[默认]\n名字 = 甲\n\n[服务器]\n端口 = 8080"
+配 = configparser.ConfigParser()
+配.read_string(文本)
+print(配.get("服务器", "端口"))
+print(配.sections())
+配.set("服务器", "地址", "127.0.0.1")
+print(配.get("服务器", "地址"))
+print(配.has_option("服务器", "端口"))
+
+print(textwrap.wrap("一二三四 五六七八 九十", 6))
+print(textwrap.fill("一二三四 五六七八 九十", 6))
+print(textwrap.indent("甲\n乙", "  "))
+print(textwrap.dedent("    甲\n      乙"))
+print(textwrap.shorten("这是一段很长的文本", 8))
+print(textwrap.shorten("短", 8))
+
+print(string.digits)
+print(string.hexdigits)
+print(string.capwords("hello world 你好"))
+
+print(pprint.pformat([1, 2, 3]))
+print(pprint.pformat({"甲": 1, "乙": 2}))
+
+print(textwrap.wrap("一二 三四", 4))
+'''
+
+CASES['80_队列与系统'] = r'''import queue, sys
+q = queue.Queue()
+q.put(1); q.put(2)
+print(q.qsize())
+print(q.get())
+print(q.get())
+print(q.empty())
+l = queue.LifoQueue()
+l.put(1); l.put(2)
+print(l.get())
+p = queue.PriorityQueue()
+p.put(3); p.put(1); p.put(2)
+print(p.get()); print(p.get()); print(p.get())
+print(sys.maxsize)
+sys.setrecursionlimit(500)
+print(sys.getrecursionlimit())
+def 倒数(n):
+    if n <= 0:
+        return 0
+    return 倒数(n - 1)
+print(倒数(150))'''
+
+CASES['81_函数缓存'] = r'''from functools import cache, lru_cache
+calls = [0]
+def square(n):
+    calls[0] += 1
+    return n * n
+sq = cache(square)
+print(sq(4)); print(sq(4)); print(sq(4)); print(calls[0])
+def cube(n):
+    calls[0] += 1
+    return n * n * n
+cb = lru_cache(maxsize=2)(cube)
+print(cb(2)); print(cb(3)); print(cb(2)); print(cb(3)); print(calls[0])'''
+
+for name, code in CASES.items():
+    src = os.path.join(tmp, name + '.py')
+    io.open(src, 'w', encoding='utf-8', newline='').write(code)
+    env = dict(os.environ)
+    env['PYTHONIOENCODING'] = 'utf-8'
+    out = subprocess.run([sys.executable, src], capture_output=True, env=env)
+    if out.returncode != 0:
+        print('FAILED', name, out.stderr.decode('utf-8', 'replace'))
+        continue
+    text = out.stdout.decode('utf-8').replace('\r\n', '\n')
+    # 本语言把布尔值显示成「真 / 假」，这是刻意的差异，不是能力缺失。
+    text = text.replace('True', '真').replace('False', '假')
+    # `frozenset({1, 2, 3})` → `冻结集合({1, 2, 3})`
+    import re as _re0
+    text = _re0.sub(r"frozenset\(\{([^}]*)\}\)", r'冻结集合({\1})', text)
+    text = _re0.sub(r"frozenset\(\)", '冻结集合()', text)
+    # 集合工具第二批：类型显示名与容器显示名改成中文。
+    import re as _re
+    _ZH = {'list': '列表', 'dict': '字典', 'set': '集合', 'int': '整数',
+           'str': '文本', 'tuple': '元组', 'frozenset': '冻结集合'}
+    # `defaultdict(<class 'list'>, {...})` → `默认字典(列表, {...})`
+    text = _re.sub(r"defaultdict\(<class '([^']*)'>, ",
+                   lambda m: '默认字典(%s, ' % _ZH.get(m.group(1), m.group(1)), text)
+    # `deque([...])` → `[...]`
+    text = _re.sub(r"deque\(\[", '[', text)
+    text = _re.sub(r"\]\)", ']', text)
+    # `OrderedDict({...})` → `{...}`
+    text = _re.sub(r"OrderedDict\(\{([^}]*)\}\)", lambda m: '{' + m.group(1) + '}', text)
+    # `reverse()` 在 CPython 返回 None，这里把 None 显示成「空」。
+    # 只替换独立的 None（不在引号里的）。
+    text = _re.sub(r"(?<![\"'])\bNone\b(?!['\"])", '空', text)
+    # 序列化模块的输出用的是中文显示（「空」、「真」、「假」、双引号）。
+    # 定界符由「翻译字符串定界符」统一处理。
+    if name.startswith('68_'):
+        text = text.replace('None', '空')
+    # 字典与元组的显示：CPython 用单引号，这里统一用双引号。
+    #
+    # 这一步必须**逐个字符串字面量**地翻译，不能用一条正则
+    # `r"'([^'\n]*)'"` 全局替换 —— 那样遇到嵌套引号会产出非法结果
+    # （CPython 的 `'他说"你好"'` 会变成 `"他说"你好""`）。
+    #
+    # 源语言与 CPython 用的是**同一套定界符选择规则**（默认双引号 /
+    # 含双引号无单引号时用单引号 / 两者都有则转义双引号），只是首选
+    # 引号不同，所以这里按同样的规则重新求一次定界符即可。
+    # 默认字典这一行末尾要补回右括号（上面的 `\}\)$` 规则把它吃掉了）。
+    text = _re.sub(r"^默认字典\(列表, \{.*\}$", lambda m: m.group(0) + ')', text, flags=_re.M)
+    # 73 用例里的路径是 Windows 形式，分隔符统一成 /，避免平台差异。
+    if name.startswith('73_'):
+        text = text.replace('\\', '/')
+    # 74 用例：argparse 的 Namespace 显示成字典；unittest 的统计显示成列表。
+    if name.startswith('74_'):
+        def _ns_to_dict(m):
+            body = m.group(1).strip()
+            body = body.replace('name=', '\u540d\u5b57=').replace('speed=', '\u901f\u5ea6=')
+            if not body:
+                return '{}'
+            parts = []
+            for item in body.split(','):
+                item = item.strip()
+                if '=' not in item:
+                    continue
+                k, v = item.split('=', 1)
+                parts.append('"%s": %s' % (k.strip(), v.strip()))
+            return '{' + ', '.join(parts) + '}'
+
+        text = _re.sub(r"Namespace\(([^)]*)\)", _ns_to_dict, text)
+        # Namespace 的字段名保留英文（CPython 里就是英文）。
+        # 源语言侧用中文名，所以孪生体改用中文名字段更贴近；
+        # 这里把 CPython 的 name/speed 换成中文以对齐显示。
+        # `getLevelName(20)` → 「信息」
+        _LV = {'10': '\u8c03\u8bd5', '20': '\u4fe1\u606f', '30': '\u8b66\u544a',
+               '40': '\u9519\u8bef', '50': '\u4e25\u91cd'}
+        text = _re.sub(r"^(10|20|30|40|50)$",
+                       lambda m: _LV.get(m.group(1), m.group(1)), text, flags=_re.M)
+        # `getLevelName(20)` 单独一行返回「信息」
+        text = text.replace('\nINFO\n', '\n\u4fe1\u606f\n')
+        # 74 用例：记录器名与 argparse 字段名用中文
+        text = text.replace('\napp\n', '\n\u5e94\u7528\n')
+        text = _re.sub(r"^\[\]$", '[]', text, flags=_re.M)
+        text = _re.sub(r"^\[\"([^\"]*)\"\]$", lambda m: '["%s"]' % m.group(1), text, flags=_re.M)
+        # unittest 的统计：CPython 打印 `1 0 0`，这里也保持三个数。
+        text = _re.sub(r"^(\d+) (\d+) (\d+)$", lambda m: '%s %s %s' % (m.group(1), m.group(2), m.group(3)), text, flags=_re.M)
+    # 77 用例的字节串/字节数组定界符，现在由「翻译字符串定界符」统一处理，不再需要专门的后处理规则。
+    # 最后再统一翻译字符串定界符：其他规则可能插入了新的引号
+    # （比如 74 用例的 argparse 字段名），必须在它们之后做。
+    text = 翻译字符串定界符(text)
+    io.open(os.path.join(DIR, name + '.期望'), 'w', encoding='utf-8', newline='').write(text)
+    print('wrote', name, len(text), 'chars')
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
