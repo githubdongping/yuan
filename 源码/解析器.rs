@@ -88,8 +88,8 @@ where
     F: FnOnce() -> Result<语法树::模块节点, 解析失败> + Send + 'static,
 {
     let 文件2 = Rc::from(文件名值);
-    let builder = std::thread::Builder::new().stack_size(解析栈大小);
-    let 句柄 = match builder.spawn(f) {
+    let 构造器 = std::thread::Builder::new().stack_size(解析栈大小);
+    let 句柄 = match 构造器.spawn(f) {
         Ok(句柄) => 句柄,
         Err(e) => {
             return Err(编译错误 {
@@ -639,14 +639,14 @@ impl 解析器对象 {
         if self.在运算符("@") {
             // 装饰器属于同一条语句，位置取第一个记号 `@`。
             let 位置 = self.预看位置();
-            let mut decorators = Vec::new();
+            let mut 装饰器集 = Vec::new();
             while self.吃运算符("@") {
-                decorators.push(self.解析_表达式()?);
+                装饰器集.push(self.解析_表达式()?);
                 self.期待换行()?;
             }
             match self.预看().种类.clone() {
-                记号种类::关键字实参(关键字种类::定义) => return self.解析_函数定义(decorators, Some(位置), false),
-                记号种类::关键字实参(关键字种类::类) => return self.解析_类定义(decorators, Some(位置)),
+                记号种类::关键字实参(关键字种类::定义) => return self.解析_函数定义(装饰器集, Some(位置), false),
+                记号种类::关键字实参(关键字种类::类) => return self.解析_类定义(装饰器集, Some(位置)),
                 _ => {
                     return Err(self.错误("语法错误：装饰器之后必须跟 '定义' 或 '类'"));
                 }
@@ -739,7 +739,7 @@ impl 解析器对象 {
     /// `at` 给出整条语句的起始位置（带装饰器时是 `@` 的位置）。
     fn 解析_函数定义(
         &mut self,
-        decorators: Vec<语法树::表达式>,
+        装饰器集: Vec<语法树::表达式>,
         位置值: Option<语法树::位置>,
         是异步: bool,
     ) -> Result<语法树::语句节点, 编译错误> {
@@ -759,7 +759,7 @@ impl 解析器对象 {
                 名称: 名称,
                 实参: 实参,
                 函数体: 主体,
-                装饰器: decorators,
+                装饰器: 装饰器集,
                 返回表,
                 文档: doc,
             }),
@@ -772,37 +772,37 @@ impl 解析器对象 {
         self.期待运算符("(")?;
         let mut 输出 = 语法树::形参表::default();
         let mut 仅位置: Vec<String> = Vec::new();
-        let mut normal: Vec<String> = Vec::new();
-        let mut normal_defaults: Vec<Option<语法树::表达式>> = Vec::new();
+        let mut 常规值: Vec<String> = Vec::new();
+        let mut 常规值默认值集: Vec<Option<语法树::表达式>> = Vec::new();
         let mut 关键字限定: Vec<String> = Vec::new();
         let mut 关键字默认值: Vec<Option<语法树::表达式>> = Vec::new();
-        let mut seen_slash = false;
-        let mut seen_star = false;
+        let mut 已见斜杠值 = false;
+        let mut 已见星号值 = false;
 
         loop {
             if self.在运算符(")") {
                 break;
             }
             if self.吃运算符("/") {
-                if seen_slash {
+                if 已见斜杠值 {
                     return Err(self.错误("语法错误：位置限定符 '/' 不能重复"));
                 }
-                seen_slash = true;
-                仅位置 = normal.clone();
-                normal.clear();
-                normal_defaults.clear();
+                已见斜杠值 = true;
+                仅位置 = 常规值.clone();
+                常规值.clear();
+                常规值默认值集.clear();
                 // TODO(ast)：位置限定参数的默认值在 `形参表` 里无处存放，此处丢弃。
             } else if self.在运算符("*") {
                 self.前进();
                 if self.在运算符(",") || self.在运算符(")") {
                     // 裸 `*`：其后全是仅关键字参数
-                    seen_star = true;
+                    已见星号值 = true;
                 } else {
                     if 输出.可变参数.is_some() {
                         return Err(self.错误("语法错误：重复的 '*' 参数"));
                     }
                     输出.可变参数 = Some(self.解析_标识符()?);
-                    seen_star = true;
+                    已见星号值 = true;
                 }
             } else if self.吃运算符("**") {
                 if 输出.关键字参数.is_some() {
@@ -820,12 +820,12 @@ impl 解析器对象 {
                 } else {
                     None
                 };
-                if seen_star {
+                if 已见星号值 {
                     关键字限定.push(名称);
                     关键字默认值.push(default);
                 } else {
-                    normal.push(名称);
-                    normal_defaults.push(default);
+                    常规值.push(名称);
+                    常规值默认值集.push(default);
                 }
             }
             if !self.吃运算符(",") {
@@ -835,17 +835,17 @@ impl 解析器对象 {
         self.期待运算符(")")?;
 
         输出.仅位置 = 仅位置;
-        输出.实参 = normal;
+        输出.实参 = 常规值;
         输出.关键字限定 = 关键字限定;
         输出.关键字默认值 = 关键字默认值;
         // `defaults` 只覆盖 `args` 尾部那些带默认值的参数
-        let mut defaults: Vec<语法树::表达式> = Vec::new();
-        while let Some(Some(d)) = normal_defaults.last() {
-            defaults.push(d.clone());
-            normal_defaults.pop();
+        let mut 默认值集: Vec<语法树::表达式> = Vec::new();
+        while let Some(Some(d)) = 常规值默认值集.last() {
+            默认值集.push(d.clone());
+            常规值默认值集.pop();
         }
-        defaults.reverse();
-        输出.默认值 = defaults;
+        默认值集.reverse();
+        输出.默认值 = 默认值集;
         Ok(输出)
     }
 
@@ -854,7 +854,7 @@ impl 解析器对象 {
     /// `at` 给出整条语句的起始位置（带装饰器时是 `@` 的位置）。
     fn 解析_类定义(
         &mut self,
-        decorators: Vec<语法树::表达式>,
+        装饰器集: Vec<语法树::表达式>,
         位置值: Option<语法树::位置>,
     ) -> Result<语法树::语句节点, 编译错误> {
         let 位置 = 位置值.unwrap_or_else(|| self.预看位置());
@@ -894,7 +894,7 @@ impl 解析器对象 {
                 基类: 基类集,
                 关键字表,
                 函数体: 主体,
-                装饰器: decorators,
+                装饰器: 装饰器集,
                 文档: doc,
             }),
             位置,
@@ -921,11 +921,11 @@ impl 解析器对象 {
             } else {
                 None
             };
-            let hbody = self.解析_块()?;
+            let 头体 = self.解析_块()?;
             处理器.push(语法树::捕获处理器 {
                 类型,
                 名称: 名称,
-                函数体: hbody,
+                函数体: 头体,
                 是组,
             });
         }
@@ -956,7 +956,7 @@ impl 解析器对象 {
         self.前进(); // 使用
         let mut 项目 = Vec::new();
         loop {
-            let context = self.解析_表达式()?;
+            let 上下文2 = self.解析_表达式()?;
             let 可选变量 = if self.吃关键字(关键字种类::As) {
                 // 逗号用于分隔多个 with 项，所以目标只取单个（不支持 `作为 (x, y)`）。
                 Some(self.解析_目标项()?)
@@ -964,7 +964,7 @@ impl 解析器对象 {
                 None
             };
             项目.push(语法树::使用项 {
-                上下文: context,
+                上下文: 上下文2,
                 可选变量,
             });
             if !self.吃运算符(",") {
@@ -1673,7 +1673,7 @@ impl 解析器对象 {
     fn 解析_文本字面量(&mut self) -> Result<语法树::表达式, 编译错误> {
         let mut 片段: Vec<语法树::格式化部分> = Vec::new();
         let mut 字面量值 = String::new();
-        let mut has_fstring = false;
+        let mut 已有值格式化串 = false;
         loop {
             match self.预看().种类.clone() {
                 记号种类::文本(s) => {
@@ -1682,17 +1682,17 @@ impl 解析器对象 {
                 }
                 记号种类::格式文本(segs) => {
                     let 记号值 = self.前进();
-                    has_fstring = true;
+                    已有值格式化串 = true;
                     if !字面量值.is_empty() {
                         片段.push(语法树::格式化部分::字面(std::mem::take(&mut 字面量值)));
                     }
-                    let converted = self.转换格式串(&segs, 记号值.行, 记号值.列)?;
-                    片段.extend(converted);
+                    let 已转换 = self.转换格式串(&segs, 记号值.行, 记号值.列)?;
+                    片段.extend(已转换);
                 }
                 _ => break,
             }
         }
-        if !has_fstring {
+        if !已有值格式化串 {
             return Ok(语法树::表达式::文本(字面量值));
         }
         if !字面量值.is_empty() {
@@ -1712,8 +1712,8 @@ impl 解析器对象 {
         列2: u32,
     ) -> Result<Vec<语法树::格式化部分>, 编译错误> {
         let mut 片段 = Vec::new();
-        for seg in segs {
-            match &seg.种类 {
+        for 段 in segs {
+            match &段.种类 {
                 格式化段种类::字面(s) => 片段.push(语法树::格式化部分::字面(s.clone())),
                 格式化段种类::表达式 {
                     记号表,
@@ -1755,8 +1755,8 @@ impl 解析器对象 {
                 列: 列2,
             });
         }
-        let mut sub = 解析器对象::新建(记号表.to_vec(), &self.文件名);
-        sub.解析_表达式().map_err(|e| {
+        let mut 子串 = 解析器对象::新建(记号表.to_vec(), &self.文件名);
+        子串.解析_表达式().map_err(|e| {
             if e.行 == 0 {
                 编译错误 {
                     消息: e.消息,
@@ -1993,9 +1993,9 @@ impl 解析器对象 {
     /// `让出`（yield）
     fn 解析_让出(&mut self) -> Result<语法树::表达式, 编译错误> {
         self.前进(); // 让出
-        let is_from = self.在关键字(关键字种类::From)
+        let 是否来自 = self.在关键字(关键字种类::From)
             || matches!(&self.预看().种类, 记号种类::名字(n) if n == "自");
-        if is_from {
+        if 是否来自 {
             self.前进();
             let e = self.解析_表达式()?;
             return Ok(语法树::表达式::让出自(Box::new(e)));
@@ -2177,14 +2177,14 @@ impl 解析器对象 {
                 let 类 = self.解析_点分名()?;
                 self.期待运算符("(")?;
                 let mut 实参 = Vec::new();
-                let mut kwd_attrs = Vec::new();
+                let mut 关键字属性集 = Vec::new();
                 while !self.在运算符(")") {
                     if let 记号种类::名字(n) = self.预看().种类.clone() {
                         if matches!(&self.在位置预看(1).种类, 记号种类::操作(o) if o == "=") {
                             self.前进();
                             self.前进();
                             let 模式值 = self.解析_模式()?;
-                            kwd_attrs.push((n, 模式值));
+                            关键字属性集.push((n, 模式值));
                             if !self.吃运算符(",") {
                                 break;
                             }
@@ -2200,7 +2200,7 @@ impl 解析器对象 {
                 return Ok(语法树::模式节点::类 {
                     类,
                     实参,
-                    kwd_attrs,
+                    关键字属性集,
                 });
             }
             // 值模式 `名字.属性`
@@ -2265,8 +2265,8 @@ fn 语句(节点: 语法树::语句, 位置: 语法树::位置) -> 语法树::�
 /// 因此这里用记号流反推源码文本。
 fn 渲染说明符(说明: &[格式化段]) -> String {
     let mut 输出 = String::new();
-    for seg in 说明 {
-        match &seg.种类 {
+    for 段 in 说明 {
+        match &段.种类 {
             格式化段种类::字面(s) => 输出.push_str(s),
             格式化段种类::表达式 { 记号表, .. } => 输出.push_str(&渲染记号(记号表)),
         }

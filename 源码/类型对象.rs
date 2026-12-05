@@ -258,20 +258,20 @@ pub fn 线性化合并(序列集: Vec<Vec<Rc<类型对象>>>) -> Option<Vec<Rc<�
             break;
         }
         // 选取「不出现在任何其它序列尾部」的首元素。
-        let mut candidate: Option<Rc<类型对象>> = None;
-        'outer: for 序列值 in &序列集 {
+        let mut 候选值: Option<Rc<类型对象>> = None;
+        '外部值: for 序列值 in &序列集 {
             let 头部 = &序列值[0];
-            let in_tail = 序列集.iter().any(|s| {
+            let 在尾部 = 序列集.iter().any(|s| {
                 s[1..]
                     .iter()
                     .any(|t| Rc::ptr_eq(t, 头部))
             });
-            if !in_tail {
-                candidate = Some(头部.clone());
-                break 'outer;
+            if !在尾部 {
+                候选值 = Some(头部.clone());
+                break '外部值;
             }
         }
-        let c = candidate?;
+        let c = 候选值?;
         结果.push(c.clone());
         for 序列值 in 序列集.iter_mut() {
             if Rc::ptr_eq(&序列值[0], &c) {

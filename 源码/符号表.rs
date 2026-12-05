@@ -1,4 +1,4 @@
-﻿//! 符号表 —— 对应 CPython 的 `Python/symtable.c`。
+//! 符号表 —— 对应 CPython 的 `Python/symtable.c`。
 //!
 //! 负责三件事：
 //! 1. 记录每个作用域里**绑定**（赋值、参数、导入、循环目标…）与**使用**（读取）的名字；
@@ -291,7 +291,7 @@ impl 构建器 {
             语句::类定义(c) => self.访问类定义(c, 键),
             语句::导入 { 名称集 } => {
                 for 别名值 in 名称集 {
-                    let bind_name = 别名值.别名.clone().unwrap_or_else(|| {
+                    let 绑定名称 = 别名值.别名.clone().unwrap_or_else(|| {
                         别名值
                             .名称
                             .split('.')
@@ -299,13 +299,13 @@ impl 构建器 {
                             .unwrap_or(&别名值.名称)
                             .to_string()
                     });
-                    self.绑定(&bind_name);
+                    self.绑定(&绑定名称);
                 }
             }
             语句::从导入 { 名称集, .. } => {
                 for 别名值 in 名称集 {
-                    let bind_name = 别名值.别名.clone().unwrap_or_else(|| 别名值.名称.clone());
-                    self.绑定(&bind_name);
+                    let 绑定名称 = 别名值.别名.clone().unwrap_or_else(|| 别名值.名称.clone());
+                    self.绑定(&绑定名称);
                 }
             }
             语句::全局(名称集) => {
@@ -581,9 +581,9 @@ impl 构建器 {
     fn 访问生成器(&mut self, 生成器集: &[推导]) {
         for (i, g) in 生成器集.iter().enumerate() {
             if i == 0 {
-                let outer = self.作用域[self.当前()].父.unwrap();
+                let 外部值 = self.作用域[self.当前()].父.unwrap();
                 let 已保存值 = self.栈.pop().unwrap();
-                self.栈.push(outer);
+                self.栈.push(外部值);
                 self.访问表达式(&g.迭代器);
                 self.栈.pop();
                 self.栈.push(已保存值);
@@ -665,12 +665,12 @@ impl 构建器 {
                     self.访问模式(p);
                 }
             }
-            模式节点::类 { 类, 实参, kwd_attrs } => {
+            模式节点::类 { 类, 实参, 关键字属性集 } => {
                 self.访问表达式(类);
                 for a in 实参 {
                     self.访问模式(a);
                 }
-                for (_, v) in kwd_attrs {
+                for (_, v) in 关键字属性集 {
                     self.访问模式(v);
                 }
             }
@@ -700,9 +700,9 @@ fn 解析(表: &mut 符号表对象) {
     let n = 表.作用域.len();
 
     // 需要升级为闭包单元的名字：needed[作用域] = { 被内层捕获的名字 }
-    let mut needed: Vec<HashSet<String>> = vec![HashSet::new(); n];
+    let mut 已需要: Vec<HashSet<String>> = vec![HashSet::new(); n];
     // 自由变量的「定义来源」：origin[作用域][名字] = 定义它的作用域下标
-    let mut origin: Vec<HashMap<String, usize>> = vec![HashMap::new(); n];
+    let mut 原始值: Vec<HashMap<String, usize>> = vec![HashMap::new(); n];
 
     // —— 第一遍：判定归属 ——
     for i in 0..n {
@@ -716,12 +716,12 @@ fn 解析(表: &mut 符号表对象) {
         名称集.sort();
         名称集.dedup();
 
-        let mut kinds: HashMap<String, 符号种类> = HashMap::new();
+        let mut 种类集: HashMap<String, 符号种类> = HashMap::new();
         for 名称 in 名称集 {
             let s = &表.作用域[i];
             // 模块作用域：所有名字都走全局命名空间
             if s.种类 == 作用域种类::模块对象 {
-                kinds.insert(名称, 符号种类::全局);
+                种类集.insert(名称, 符号种类::全局);
                 continue;
             }
             let 种类2 = if s.全局变量表.contains(&名称) {
@@ -729,8 +729,8 @@ fn 解析(表: &mut 符号表对象) {
             } else if s.非局部.contains(&名称) {
                 match 找归属(&表.作用域, i, &名称) {
                     Some(h) => {
-                        needed[h].insert(名称.clone());
-                        origin[i].insert(名称.clone(), h);
+                        已需要[h].insert(名称.clone());
+                        原始值[i].insert(名称.clone(), h);
                         符号种类::自由
                     }
                     None => 符号种类::全局,
@@ -740,16 +740,16 @@ fn 解析(表: &mut 符号表对象) {
             } else {
                 match 找归属(&表.作用域, i, &名称) {
                     Some(h) => {
-                        needed[h].insert(名称.clone());
-                        origin[i].insert(名称.clone(), h);
+                        已需要[h].insert(名称.clone());
+                        原始值[i].insert(名称.clone(), h);
                         符号种类::自由
                     }
                     None => 符号种类::全局,
                 }
             };
-            kinds.insert(名称, 种类2);
+            种类集.insert(名称, 种类2);
         }
-        表.作用域[i].符号表 = kinds;
+        表.作用域[i].符号表 = 种类集;
     }
 
     // —— 第二遍：闭包链传播 ——
@@ -757,11 +757,11 @@ fn 解析(表: &mut 符号表对象) {
     // 若 `inner` 捕获了 `outer` 定义的变量 `x`，而两者之间还隔着若干作用域，
     // 这些中间作用域也必须持有 `x`（作为自由变量），否则闭包链断裂：
     // `inner` 只能从**直接外层**的单元数组里取到 `x`。
-    let mut changed = true;
-    while changed {
-        changed = false;
+    let mut 已改变 = true;
+    while 已改变 {
+        已改变 = false;
         for i in 0..n {
-            let 项目: Vec<(String, usize)> = origin[i]
+            let 项目: Vec<(String, usize)> = 原始值[i]
                 .iter()
                 .map(|(k, v)| (k.clone(), *v))
                 .collect();
@@ -771,14 +771,14 @@ fn 解析(表: &mut 符号表对象) {
                     if jj == h {
                         break;
                     }
-                    if !origin[jj].contains_key(&名称) {
-                        origin[jj].insert(名称.clone(), h);
-                        needed[h].insert(名称.clone());
+                    if !原始值[jj].contains_key(&名称) {
+                        原始值[jj].insert(名称.clone(), h);
+                        已需要[h].insert(名称.clone());
                         // 中间作用域不得把这个名字当成局部变量
                         if 表.作用域[jj].符号表.get(&名称) != Some(&符号种类::全局) {
                             表.作用域[jj].符号表.insert(名称.clone(), 符号种类::自由);
                         }
-                        changed = true;
+                        已改变 = true;
                     }
                     j = 表.作用域[jj].父;
                 }
@@ -788,7 +788,7 @@ fn 解析(表: &mut 符号表对象) {
 
     // —— 第三遍：被内层捕获的名字升级为闭包单元 ——
     for i in 0..n {
-        let 名称集: Vec<String> = needed[i].iter().cloned().collect();
+        let 名称集: Vec<String> = 已需要[i].iter().cloned().collect();
         for 名称 in 名称集 {
             if 表.作用域[i].符号表.get(&名称) == Some(&符号种类::局部) {
                 表.作用域[i].符号表.insert(名称, 符号种类::单元);
@@ -801,22 +801,22 @@ fn 解析(表: &mut 符号表对象) {
         let s = &表.作用域[i];
         let mut 名称集: Vec<&String> = s.符号表.keys().collect();
         名称集.sort();
-        let mut varnames = Vec::new();
-        let mut cellvars = Vec::new();
-        let mut freevars = Vec::new();
+        let mut 变量名集 = Vec::new();
+        let mut 单元变量集 = Vec::new();
+        let mut 自由变量集 = Vec::new();
         for 名称 in 名称集 {
             match s.符号表[名称] {
-                符号种类::局部 => varnames.push(名称.clone()),
+                符号种类::局部 => 变量名集.push(名称.clone()),
                 符号种类::单元 => {
-                    cellvars.push(名称.clone());
+                    单元变量集.push(名称.clone());
                 }
-                符号种类::自由 => freevars.push(名称.clone()),
+                符号种类::自由 => 自由变量集.push(名称.clone()),
                 符号种类::全局 => {}
             }
         }
         let 作用域 = &mut 表.作用域[i];
-        作用域.变量名表 = varnames;
-        作用域.单元变量表 = cellvars;
-        作用域.自由变量表 = freevars;
+        作用域.变量名表 = 变量名集;
+        作用域.单元变量表 = 单元变量集;
+        作用域.自由变量表 = 自由变量集;
     }
 }

@@ -267,7 +267,7 @@ fn 子项(v: &值, 输出: &mut Vec<值>) {
 /// 从给定的根出发做一次收集，返回这次清掉的垃圾对象数。
 pub fn 回收(roots: &[值]) -> usize {
     // 1. 升级登记表，同时把这一轮的分配计数清零。
-    let (列表集, 字典集, 集合集, insts, gens) = 寄存器表.with(|寄存器| {
+    let (列表集, 字典集, 集合集, 实例集2, 生成器集2) = 寄存器表.with(|寄存器| {
         let mut r = 寄存器.borrow_mut();
         r.分配集 = 0;
         let 列表集: Vec<Rc<RefCell<Vec<值>>>> =
@@ -275,13 +275,13 @@ pub fn 回收(roots: &[值]) -> usize {
         let 字典集: Vec<Rc<RefCell<字典>>> = r.字典集.iter().filter_map(|w| w.upgrade()).collect();
         let 集合集: Vec<Rc<RefCell<crate::值模块::集合值>>> =
             r.集合集.iter().filter_map(|w| w.upgrade()).collect();
-        let insts: Vec<Rc<RefCell<实例>>> =
+        let 实例集2: Vec<Rc<RefCell<实例>>> =
             r.实例集.iter().filter_map(|w| w.upgrade()).collect();
-        let gens: Vec<Rc<RefCell<crate::虚拟机::生成器对象>>> =
+        let 生成器集2: Vec<Rc<RefCell<crate::虚拟机::生成器对象>>> =
             r.生成器集.iter().filter_map(|w| w.upgrade()).collect();
         // 顺手清掉已释放的弱引用，免得登记表无限长。
         清理(&mut r);
-        (列表集, 字典集, 集合集, insts, gens)
+        (列表集, 字典集, 集合集, 实例集2, 生成器集2)
     });
 
     // 2. 建立「堆对象指针 → 序号」，只有登记过的容器才需要清扫。
@@ -317,7 +317,7 @@ pub fn 回收(roots: &[值]) -> usize {
             },
         );
     }
-    for 迭代项 in &insts {
+    for 迭代项 in &实例集2 {
         下标2.insert(
             (3, Rc::as_ptr(迭代项) as *const () as usize),
             {
@@ -327,7 +327,7 @@ pub fn 回收(roots: &[值]) -> usize {
             },
         );
     }
-    for g in &gens {
+    for g in &生成器集2 {
         下标2.insert(
             (9, Rc::as_ptr(g) as *const () as usize),
             {
@@ -339,19 +339,19 @@ pub fn 回收(roots: &[值]) -> usize {
     }
 
     // 3. 标记：从根出发，遇到登记过的容器就记一笔。
-    let mut marked = vec![false; n];
-    let mut seen: HashSet<(u8, usize)> = HashSet::new();
+    let mut 已标记 = vec![false; n];
+    let mut 已见: HashSet<(u8, usize)> = HashSet::new();
     let mut 栈: Vec<值> = roots.to_vec();
     let mut 缓冲: Vec<值> = Vec::new();
     while let Some(v) = 栈.pop() {
         // 先把自己标上：根本身可能就是登记过的容器（比如一个全局列表），
         // 只标「子节点」会把它误当成垃圾清掉。
         if let Some(key) = 种类(&v) {
-            if !seen.insert(key) {
+            if !已见.insert(key) {
                 continue; // 已经处理过，不必再展开
             }
             if let Some(&i) = 下标2.get(&key) {
-                marked[i] = true;
+                已标记[i] = true;
             }
         }
         缓冲.clear();
@@ -362,54 +362,54 @@ pub fn 回收(roots: &[值]) -> usize {
     }
 
     // 4. 清扫：没标上的就是环状垃圾，清空内容让它自然释放。
-    let mut removed = 0usize;
+    let mut 已移除 = 0usize;
     for (i, l) in 列表集.iter().enumerate() {
-        if !marked[i] {
+        if !已标记[i] {
             l.borrow_mut().clear();
-            removed += 1;
+            已移除 += 1;
         }
     }
     let 基准 = 列表集.len();
     for (i, d) in 字典集.iter().enumerate() {
-        if !marked[基准 + i] {
+        if !已标记[基准 + i] {
             d.borrow_mut().清空();
-            removed += 1;
+            已移除 += 1;
         }
     }
     let 基准 = 基准 + 字典集.len();
     for (i, s) in 集合集.iter().enumerate() {
-        if !marked[基准 + i] {
+        if !已标记[基准 + i] {
             s.borrow_mut().清空();
-            removed += 1;
+            已移除 += 1;
         }
     }
     let 基准 = 基准 + 集合集.len();
-    for (i, 迭代项) in insts.iter().enumerate() {
-        if !marked[基准 + i] {
+    for (i, 迭代项) in 实例集2.iter().enumerate() {
+        if !已标记[基准 + i] {
             迭代项.borrow_mut().字典字段.borrow_mut().clear();
             *迭代项.borrow_mut().载荷.borrow_mut() = None;
-            removed += 1;
+            已移除 += 1;
         }
     }
 
-    let 基准 = 基准 + insts.len();
-    for (i, g) in gens.iter().enumerate() {
-        if !marked[基准 + i] {
+    let 基准 = 基准 + 实例集2.len();
+    for (i, g) in 生成器集2.iter().enumerate() {
+        if !已标记[基准 + i] {
             let mut b = g.borrow_mut();
             b.帧 = None;
             b.返回值 = None;
             b.已完成 = true;
             drop(b);
-            removed += 1;
+            已移除 += 1;
         }
     }
 
     寄存器表.with(|寄存器| {
         let mut r = 寄存器.borrow_mut();
-        r.已回收 += removed;
+        r.已回收 += 已移除;
         r.轮数 += 1;
     });
-    removed
+    已移除
 }
 
 #[cfg(test)]

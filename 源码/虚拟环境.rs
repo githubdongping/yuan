@@ -13,12 +13,12 @@ fn 虚拟环境创建(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<�
     let 可执行文件 = std::env::current_exe()
         .map_err(|e| 文本错误(format!("取不到解释器路径：{}", e)))?;
     let 目标 = 脚本目录.join("源语言.exe");
-    let copied = if 目标.exists() {
+    let 已复制 = if 目标.exists() {
         true
     } else {
         std::fs::copy(&可执行文件, &目标).is_ok()
     };
-    if !copied {
+    if !已复制 {
         return Err(文本错误(format!(
             "复制解释器失败：{} → {}",
             可执行文件.display(),
@@ -32,7 +32,7 @@ fn 虚拟环境创建(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<�
         env!("CARGO_PKG_VERSION")
     );
     std::fs::write(&cfg, 主体).map_err(|e| 文本错误(format!("写配置文件失败：{}", e)))?;
-    let scripts_written = 写激活脚本(&根, &脚本目录)?;
+    let 脚本集已写入 = 写激活脚本(&根, &脚本目录)?;
     let mut d = 字典::新建();
     d.插入(
         值::文本(Rc::from("目录")),
@@ -45,7 +45,7 @@ fn 虚拟环境创建(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<�
     d.插入(
         值::文本(Rc::from("激活脚本")),
         值::新建列表(
-            scripts_written
+            脚本集已写入
                 .iter()
                 .map(|p| 文本值(p.display().to_string()))
                 .collect(),
@@ -59,34 +59,34 @@ fn 写激活脚本(
     根: &std::path::Path,
     脚本目录: &std::path::Path,
 ) -> Result<Vec<std::path::PathBuf>, 运行时错误> {
-    let root_s = 根.display().to_string();
-    let bat = 脚本目录.join("激活.bat");
-    let bat_body = format!(
+    let 根值集合值 = 根.display().to_string();
+    let 批值 = 脚本目录.join("激活.bat");
+    let 批值主体 = format!(
         "@echo off\r\nrem 源语言虚拟环境激活脚本\r\nset \"VIRTUAL_ENV={}\"\r\nset \"PATH=%VIRTUAL_ENV%\\Scripts;%PATH%\"\r\nset \"PROMPT=(源语言) %PROMPT%\"\r\n",
-        root_s
+        根值集合值
     );
-    std::fs::write(&bat, bat_body).map_err(|e| 文本错误(format!("写激活脚本失败：{}", e)))?;
-    let ps1 = 脚本目录.join("Activate.ps1");
-    let ps1_body = format!(
+    std::fs::write(&批值, 批值主体).map_err(|e| 文本错误(format!("写激活脚本失败：{}", e)))?;
+    let 位置一 = 脚本目录.join("Activate.ps1");
+    let 位置一主体 = format!(
         "# 源语言虚拟环境激活脚本\n$env:VIRTUAL_ENV = \"{}\"\n$env:PATH = \"$env:VIRTUAL_ENV\\Scripts;$env:PATH\"\n",
-        root_s
+        根值集合值
     );
-    std::fs::write(&ps1, ps1_body).map_err(|e| 文本错误(format!("写激活脚本失败：{}", e)))?;
-    Ok(vec![bat, ps1])
+    std::fs::write(&位置一, 位置一主体).map_err(|e| 文本错误(format!("写激活脚本失败：{}", e)))?;
+    Ok(vec![批值, 位置一])
 }
 
 /// `激活脚本(目录)` → `[.bat, .ps1]` 路径列表；缺失则 `值错误`。
 fn 虚拟环境脚本(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 目录 = 字符串(&实参, 0)?;
     let 脚本目录 = std::path::PathBuf::from(&目录).join("Scripts");
-    let bat = 脚本目录.join("激活.bat");
-    let ps1 = 脚本目录.join("Activate.ps1");
-    if !bat.is_file() || !ps1.is_file() {
+    let 批值 = 脚本目录.join("激活.bat");
+    let 位置一 = 脚本目录.join("Activate.ps1");
+    if !批值.is_file() || !位置一.is_file() {
         return Err(文本错误(format!("虚拟环境里没有激活脚本：{}", 脚本目录.display())));
     }
     Ok(值::新建列表(vec![
-        文本值(bat.display().to_string()),
-        文本值(ps1.display().to_string()),
+        文本值(批值.display().to_string()),
+        文本值(位置一.display().to_string()),
     ]))
 }
 

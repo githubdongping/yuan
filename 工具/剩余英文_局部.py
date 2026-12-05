@@ -49,5 +49,5 @@ for dp, _, fs in os.walk(SRC):
                 counter[nm] += 1; loc.setdefault(nm, f'{rel}:{i+1}')
 
 print('局部英文标识符种类', len(counter), '共', sum(counter.values()))
-for n, c in counter.most_common(80):
+for n, c in counter.most_common():
     print(f'  {n}  x{c}  {loc[n]}')

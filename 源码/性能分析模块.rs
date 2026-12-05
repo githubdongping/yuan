@@ -27,13 +27,13 @@ fn 性能分析开始(虚机: &mut 虚拟机, _args: Vec<值>) -> Result<值, �
 }
 
 fn 性能分析停止(虚机: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行时错误> {
-    let report = 快照(虚机);
+    let 报告 = 快照(虚机);
     虚机.性能 = None;
-    let Some(report) = report else {
+    let Some(报告) = 报告 else {
         return Ok(值::新建列表(Vec::new()));
     };
     let mut 输出 = Vec::new();
-    for (名称, 调用记录, ns) in report.条目 {
+    for (名称, 调用记录, ns) in 报告.条目 {
         let mut d = crate::值模块::字典::新建();
         d.插入(文本值("函数"), 文本值(名称));
         d.插入(文本值("调用次数"), 值::整数(调用记录 as i64));
@@ -44,16 +44,16 @@ fn 性能分析停止(虚机: &mut 虚拟机, _args: Vec<值>) -> Result<值, �
 }
 
 fn 性能分析报告(虚机: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行时错误> {
-    let Some(report) = 快照(虚机) else {
+    let Some(报告) = 快照(虚机) else {
         return Ok(值::空);
     };
     let mut s = String::new();
     s.push_str(&format!(
         "性能分析：共 {:.1} 毫秒\n",
-        report.总纳秒 as f64 / 1_000_000.0
+        报告.总纳秒 as f64 / 1_000_000.0
     ));
     s.push_str("函数\t调用次数\t累计毫秒\n");
-    for (名称, 调用记录, ns) in report.条目.iter().take(20) {
+    for (名称, 调用记录, ns) in 报告.条目.iter().take(20) {
         s.push_str(&format!("{}\t{}\t{:.2}\n", 名称, 调用记录, *ns as f64 / 1_000_000.0));
     }
     Ok(文本值(s))
@@ -75,11 +75,11 @@ fn 性能分析重置(虚机: &mut 虚拟机, _args: Vec<值>) -> Result<值, �
 /// 报告里指定函数的调用次数（按键名后缀匹配，便于用例做确定性断言）。
 fn 性能分析调用次数(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 名称 = 字符串(&实参, 0)?;
-    let Some(report) = 快照(虚机) else {
+    let Some(报告) = 快照(虚机) else {
         return Ok(值::整数(0));
     };
     let 后缀 = format!(":{}", 名称);
-    let n = report
+    let n = 报告
         .条目
         .iter()
         .find(|(k, _, _)| k.ends_with(&后缀))

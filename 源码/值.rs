@@ -243,8 +243,8 @@ impl 内存视图对象 {
 
     /// 对第一维做切片（`step` 可为负），产生带 stride 的新视图。
     pub fn 首维切片(&self, 起点: usize, 停止值: isize, step: isize) -> 内存视图对象 {
-        let stride0 = self.步长.first().copied().unwrap_or(1);
-        let 偏移2 = (self.偏移 as isize + 起点 as isize * stride0).max(0) as usize;
+        let 跨距零 = self.步长.first().copied().unwrap_or(1);
+        let 偏移2 = (self.偏移 as isize + 起点 as isize * 跨距零).max(0) as usize;
         let mut 形状2 = self.形状.clone();
         if 形状2.is_empty() {
             形状2.push(0);
@@ -482,7 +482,7 @@ pub enum 迭代来源 {
     /// 序列：列表、元组等。
     序列 { 项目: Vec<值>, 下标2: usize },
     /// 整数区间。
-    范围 { current: i64, 结束: i64, step: i64 },
+    范围 { 当前值: i64, 结束: i64, step: i64 },
     /// 字典：产出键。
     字典 { 项目: Vec<值>, 下标2: usize },
     /// 文本：产出字符。
@@ -931,8 +931,8 @@ impl PartialEq for 值 {
             (值::分数(a, b), 值::布尔(v)) | (值::布尔(v), 值::分数(a, b)) => {
                 *b == 1 && *a == (*v as i64)
             }
-            (值::十进制(a, sa), 值::十进制(b, sb)) => {
-                crate::值模块::十进制比较部分(*a, *sa, *b, *sb) == Some(std::cmp::Ordering::Equal)
+            (值::十进制(a, 起始值), 值::十进制(b, 字符串缓冲)) => {
+                crate::值模块::十进制比较部分(*a, *起始值, *b, *字符串缓冲) == Some(std::cmp::Ordering::Equal)
             }
             (值::内存视图(a), 值::内存视图(b)) => {
                 Rc::ptr_eq(&a.缓冲, &b.缓冲)
@@ -970,13 +970,13 @@ impl PartialEq for 值 {
                 if ka != kb {
                     return false;
                 }
-                let (可变参数, vb) = (字典视图项目(a, *ka), 字典视图项目(b, *kb));
-                可变参数.len() == vb.len() && 可变参数.iter().all(|x| vb.iter().any(|y| x == y))
+                let (可变参数, 变参值) = (字典视图项目(a, *ka), 字典视图项目(b, *kb));
+                可变参数.len() == 变参值.len() && 可变参数.iter().all(|x| 变参值.iter().any(|y| x == y))
             }
             (值::字典视图(a, 0), 值::集合(s)) | (值::集合(s), 值::字典视图(a, 0)) => {
                 let 可变参数 = 字典视图项目(a, 0);
-                let vb = s.borrow();
-                可变参数.len() == vb.长度() && 可变参数.iter().all(|x| vb.包含(x))
+                let 变参值 = s.borrow();
+                可变参数.len() == 变参值.长度() && 可变参数.iter().all(|x| 变参值.包含(x))
             }
             (值::字典视图(a, 0), 值::冻结集合(s)) | (值::冻结集合(s), 值::字典视图(a, 0)) => {
                 let 可变参数 = 字典视图项目(a, 0);
@@ -995,12 +995,12 @@ impl PartialEq for 值 {
             (值::生成器(a), 值::生成器(b)) => Rc::ptr_eq(a, b),
             (值::未来(a), 值::未来(b)) => Rc::ptr_eq(a, b),
             (值::切片 { 下界: l1, 上界: u1, step: s1 }, 值::切片 { 下界: l2, 上界: u2, step: s2 }) => {
-                let opt_eq = |a: &Option<Box<值>>, b: &Option<Box<值>>| match (a, b) {
+                let 选项值相等值 = |a: &Option<Box<值>>, b: &Option<Box<值>>| match (a, b) {
                     (None, None) => true,
                     (Some(x), Some(y)) => x == y,
                     _ => false,
                 };
-                opt_eq(l1, l2) && opt_eq(u1, u2) && opt_eq(s1, s2)
+                选项值相等值(l1, l2) && 选项值相等值(u1, u2) && 选项值相等值(s1, s2)
             }
             _ => false,
         }
@@ -1235,19 +1235,19 @@ pub fn 十进制去尾零(值: i128, 比例值: u32) -> (i128, u32) {
 /// 比较两个十进制数的大小（按数值对齐后比较）。
 pub fn 十进制比较部分(
     a: i128,
-    sa: u32,
+    起始值: u32,
     b: i128,
-    sb: u32,
+    字符串缓冲: u32,
 ) -> Option<std::cmp::Ordering> {
-    let (x, y, _) = 十进制对齐(a, sa, b, sb)?;
+    let (x, y, _) = 十进制对齐(a, 起始值, b, 字符串缓冲)?;
     Some(x.cmp(&y))
 }
 
 /// 对齐两个十进制数到公共小数位数，返回 `(系数甲, 系数乙, 小数位数)`。
-pub fn 十进制对齐(a: i128, sa: u32, b: i128, sb: u32) -> Option<(i128, i128, u32)> {
-    let 目标 = sa.max(sb);
-    let x = 十进制重标度(a, sa, 目标)?;
-    let y = 十进制重标度(b, sb, 目标)?;
+pub fn 十进制对齐(a: i128, 起始值: u32, b: i128, 字符串缓冲: u32) -> Option<(i128, i128, u32)> {
+    let 目标 = 起始值.max(字符串缓冲);
+    let x = 十进制重标度(a, 起始值, 目标)?;
+    let y = 十进制重标度(b, 字符串缓冲, 目标)?;
     Some((x, y, 目标))
 }
 
@@ -1306,50 +1306,50 @@ pub fn 十进制解析(文本2: &str) -> Option<(i128, u32)> {
     }
     let mut 数字集 = String::new();
     let mut 比例值: i32 = 0;
-    let mut seen_dot = false;
-    let mut seen_digit = false;
+    let mut 已见点值 = false;
+    let mut 已见数字 = false;
     while let Some(&c) = 迭代项.peek() {
         if c.is_ascii_digit() {
             数字集.push(c);
-            seen_digit = true;
-            if seen_dot {
+            已见数字 = true;
+            if 已见点值 {
                 比例值 += 1;
             }
             迭代项.next();
-        } else if c == '.' && !seen_dot {
-            seen_dot = true;
+        } else if c == '.' && !已见点值 {
+            已见点值 = true;
             迭代项.next();
         } else {
             break;
         }
     }
-    if !seen_digit {
+    if !已见数字 {
         return None;
     }
     if 迭代项.peek() == Some(&'e') || 迭代项.peek() == Some(&'E') {
         迭代项.next();
-        let mut eneg = false;
+        let mut 负指数 = false;
         if 迭代项.peek() == Some(&'+') {
             迭代项.next();
         } else if 迭代项.peek() == Some(&'-') {
-            eneg = true;
+            负指数 = true;
             迭代项.next();
         }
         let mut exp: i32 = 0;
-        let mut ed = false;
+        let mut 已编辑 = false;
         while let Some(&c) = 迭代项.peek() {
             if let Some(d) = c.to_digit(10) {
                 exp = exp.checked_mul(10)?.checked_add(d as i32)?;
-                ed = true;
+                已编辑 = true;
                 迭代项.next();
             } else {
                 return None;
             }
         }
-        if !ed {
+        if !已编辑 {
             return None;
         }
-        比例值 += if eneg { exp } else { -exp };
+        比例值 += if 负指数 { exp } else { -exp };
     }
     if 迭代项.next().is_some() {
         return None;

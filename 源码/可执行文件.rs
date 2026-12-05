@@ -85,13 +85,13 @@ pub fn 解析为(字节: &[u8]) -> Result<可执行文件布局, String> {
     if 字节.get(可执行头..可执行头 + 4) != Some(b"PE\0\0") {
         return Err("找不到 PE 签名".to_string());
     }
-    let coff = 可执行头 + 4;
-    let 节数 = 读16(字节, coff + 2)?;
-    let 可选头大小 = 读16(字节, coff + 16)?;
-    let 选项 = coff + 20;
-    let magic = 读16(字节, 选项)?;
-    if magic != 0x20b {
-        return Err(format!("只支持 PE32+（64 位），这个文件的 magic 是 0x{:x}", magic));
+    let COFF头 = 可执行头 + 4;
+    let 节数 = 读16(字节, COFF头 + 2)?;
+    let 可选头大小 = 读16(字节, COFF头 + 16)?;
+    let 选项 = COFF头 + 20;
+    let 魔数值 = 读16(字节, 选项)?;
+    if 魔数值 != 0x20b {
+        return Err(format!("只支持 PE32+（64 位），这个文件的 magic 是 0x{:x}", 魔数值));
     }
     let 条目 = 读32(字节, 选项 + 16)?;
     let 映像基址 = 读64(字节, 选项 + 24)?;
@@ -104,9 +104,9 @@ pub fn 解析为(字节: &[u8]) -> Result<可执行文件布局, String> {
     let mut 区段 = Vec::with_capacity(节数 as usize);
     for i in 0..节数 as usize {
         let 位置 = 节区表 + i * 40;
-        let raw_name = 字节.get(位置..位置 + 8).ok_or_else(|| "节表越界".to_string())?;
-        let 结束 = raw_name.iter().position(|&c| c == 0).unwrap_or(8);
-        let 名称 = String::from_utf8_lossy(&raw_name[..结束]).to_string();
+        let 原文名称 = 字节.get(位置..位置 + 8).ok_or_else(|| "节表越界".to_string())?;
+        let 结束 = 原文名称.iter().position(|&c| c == 0).unwrap_or(8);
+        let 名称 = String::from_utf8_lossy(&原文名称[..结束]).to_string();
         区段.push(节区 {
             名称: 名称,
             虚拟大小: 读32(字节, 位置 + 8)?,
@@ -164,42 +164,42 @@ pub fn 追加节区(
     if 名称.len() > 8 {
         return Err(format!("节名 `{}` 超过 8 字节", 名称));
     }
-    let table_end = 可执行头.节区表 + (可执行头.节数 as usize) * 40;
-    let header_limit = 可执行头.头大小 as usize;
-    if table_end + 40 > header_limit {
+    let 表值结束 = 可执行头.节区表 + (可执行头.节数 as usize) * 40;
+    let 头项限制值 = 可执行头.头大小 as usize;
+    if 表值结束 + 40 > 头项限制值 {
         return Err(format!(
             "头部空间不够放新节表项（需要 {} 字节，SizeOfHeaders = {}）",
-            table_end + 40 - header_limit,
-            header_limit
+            表值结束 + 40 - 头项限制值,
+            头项限制值
         ));
     }
 
     // 新节区放在所有现有节区之后。
-    let last_end = 可执行头
+    let 末值结束 = 可执行头
         .区段
         .iter()
         .map(|s| s.虚拟地址 + 向上对齐(s.虚拟大小.max(s.原始大小), 可执行头.节对齐))
         .max()
         .unwrap_or(0);
-    let new_rva = 向上对齐(last_end.max(可执行头.映像大小), 可执行头.节对齐);
-    let new_vsize = 向上对齐(数据.len() as u32, 可执行头.节对齐);
-    let new_raw_size = 向上对齐(数据.len() as u32, 可执行头.文件对齐);
+    let 新值相对虚拟地址 = 向上对齐(末值结束.max(可执行头.映像大小), 可执行头.节对齐);
+    let 新值虚拟大小 = 向上对齐(数据.len() as u32, 可执行头.节对齐);
+    let 新值原文大小 = 向上对齐(数据.len() as u32, 可执行头.文件对齐);
 
     // 节区数据按 FileAlignment 追加到文件末尾。
     let 原始偏移 = 向上对齐(字节.len() as u32, 可执行头.文件对齐);
     let mut 输出 = vec![0u8; 原始偏移 as usize];
     输出[..字节.len()].copy_from_slice(字节);
     输出.extend_from_slice(数据);
-    输出.resize(原始偏移 as usize + new_raw_size as usize, 0);
+    输出.resize(原始偏移 as usize + 新值原文大小 as usize, 0);
 
     // 写节表项。
-    let 位置 = table_end;
+    let 位置 = 表值结束;
     let mut 名称值 = [0u8; 8];
     名称值[..名称.len()].copy_from_slice(名称.as_bytes());
     输出[位置..位置 + 8].copy_from_slice(&名称值);
     写32(&mut 输出, 位置 + 8, 数据.len() as u32);
-    写32(&mut 输出, 位置 + 12, new_rva);
-    写32(&mut 输出, 位置 + 16, new_raw_size);
+    写32(&mut 输出, 位置 + 12, 新值相对虚拟地址);
+    写32(&mut 输出, 位置 + 16, 新值原文大小);
     写32(&mut 输出, 位置 + 20, 原始偏移);
     写32(&mut 输出, 位置 + 24, 0); // 无重定位
     写32(&mut 输出, 位置 + 28, 0);
@@ -207,25 +207,25 @@ pub fn 追加节区(
     写32(&mut 输出, 位置 + 36, 特性);
 
     // 节数 +1。
-    let coff = 读32(字节, 0x3C)? as usize + 4;
+    let COFF头 = 读32(字节, 0x3C)? as usize + 4;
     let n = 可执行头.节数 + 1;
-    输出[coff + 2..coff + 4].copy_from_slice(&n.to_le_bytes());
+    输出[COFF头 + 2..COFF头 + 4].copy_from_slice(&n.to_le_bytes());
 
     // 更新 SizeOfImage。
-    let 选项 = coff + 20;
-    写32(&mut 输出, 选项 + 56, new_rva + new_vsize);
+    let 选项 = COFF头 + 20;
+    写32(&mut 输出, 选项 + 56, 新值相对虚拟地址 + 新值虚拟大小);
 
     可执行头.节数 = n;
-    可执行头.映像大小 = new_rva + new_vsize;
+    可执行头.映像大小 = 新值相对虚拟地址 + 新值虚拟大小;
     可执行头.区段.push(节区 {
         名称: 名称.to_string(),
         虚拟大小: 数据.len() as u32,
-        虚拟地址: new_rva,
-        原始大小: new_raw_size,
+        虚拟地址: 新值相对虚拟地址,
+        原始大小: 新值原文大小,
         原始偏移,
         特性,
     });
-    Ok((输出, new_rva))
+    Ok((输出, 新值相对虚拟地址))
 }
 
 /// 改入口点（RVA）。
@@ -247,10 +247,10 @@ pub fn 设入口(字节: &mut [u8], 相对虚拟地址: u32) -> Result<(), Strin
 pub fn 强制固定基址(字节: &mut [u8]) -> Result<(), String> {
     let 可执行头 = 读32(字节, 0x3C)? as usize;
     let 选项 = 可执行头 + 4 + 20;
-    let dll_flags_at = 选项 + 70;
-    let v = 读16(字节, dll_flags_at)?;
-    let cleared = v & !(0x0040u16 | 0x0020u16);
-    字节[dll_flags_at..dll_flags_at + 2].copy_from_slice(&cleared.to_le_bytes());
+    let 动态库值标志集位置值 = 选项 + 70;
+    let v = 读16(字节, 动态库值标志集位置值)?;
+    let 已清空 = v & !(0x0040u16 | 0x0020u16);
+    字节[动态库值标志集位置值..动态库值标志集位置值 + 2].copy_from_slice(&已清空.to_le_bytes());
     Ok(())
 }
 
@@ -312,10 +312,10 @@ mod tests {
         let (输出, 相对虚拟地址) = 追加节区(&字节, &mut 可执行头值, ".zhcode", &数据, 代码标志).expect("追加失败");
         assert_eq!(可执行头值.节数, 之前值 + 1);
         assert!(相对虚拟地址 >= 0x1000, "RVA 看着不对：{:#x}", 相对虚拟地址);
-        let pel2 = 解析为(&输出).expect("追加后解析失败");
-        let (s, got) = 找节区(&输出, &pel2, ".zhcode").expect("找不到新节区");
+        let 可执行头值2 = 解析为(&输出).expect("追加后解析失败");
+        let (s, got) = 找节区(&输出, &可执行头值2, ".zhcode").expect("找不到新节区");
         assert_eq!(s.虚拟地址, 相对虚拟地址);
         assert_eq!(&got[..37], &数据[..]);
-        assert!(pel2.映像大小 >= 相对虚拟地址 + 37);
+        assert!(可执行头值2.映像大小 >= 相对虚拟地址 + 37);
     }
 }

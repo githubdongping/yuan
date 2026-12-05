@@ -179,8 +179,8 @@ fn 设置类型模式(m: 模式) {
 }
 
 /// 处理一个源文件。
-fn 运行源码(来源: &str, 文件名值: &str, dump: bool) -> Result<(), i32> {
-    运行源码参数(来源, 文件名值, dump, &[])
+fn 运行源码(来源: &str, 文件名值: &str, 导出值: bool) -> Result<(), i32> {
+    运行源码参数(来源, 文件名值, 导出值, &[])
 }
 
 /// 是否关闭字节码缓存（环境变量 `源语言缓存=0`）。
@@ -193,31 +193,31 @@ fn 禁用缓存模式() -> bool {
 fn 缓存路径(文件名值: &str) -> Option<std::path::PathBuf> {
     let f = std::fs::canonicalize(文件名值).ok()?;
     let 目录 = f.parent()?;
-    let stem = f.file_stem()?.to_str()?.to_string();
-    Some(目录.join("__源缓存__").join(format!("{}.yc", stem)))
+    let 词干 = f.file_stem()?.to_str()?.to_string();
+    Some(目录.join("__源缓存__").join(format!("{}.yc", 词干)))
 }
 
 /// 带脚本参数的版本（参数会放进全局变量 `命令行参数`）。
 fn 运行源码参数(
     来源: &str,
     文件名值: &str,
-    dump: bool,
+    导出值: bool,
     script_args: &[String],
 ) -> Result<(), i32> {
     // 字节码缓存：环境变量 `源语言缓存=0` 关闭；类型检查开着时不缓存（警告会重复）。
-    let cacheable = !禁用缓存模式() && 类型模式() == 模式::关闭;
-    let cache_path = if cacheable {
+    let 可缓存 = !禁用缓存模式() && 类型模式() == 模式::关闭;
+    let 缓存路径2 = if 可缓存 {
         缓存路径(文件名值)
     } else {
         None
     };
-    let src_bytes = 来源.as_bytes();
-    let 代码值 = match &cache_path {
-        Some(path) => match yuanyu::字节码缓存::读缓存(path, src_bytes) {
+    let 来源字节集 = 来源.as_bytes();
+    let 代码值 = match &缓存路径2 {
+        Some(path) => match yuanyu::字节码缓存::读缓存(path, 来源字节集) {
             Some(c) => c,
             None => match 编译源码(来源, 文件名值) {
                 Ok(c) => {
-                    yuanyu::字节码缓存::写缓存(path, src_bytes, &c);
+                    yuanyu::字节码缓存::写缓存(path, 来源字节集, &c);
                     c
                 }
                 Err(e) => {
@@ -234,7 +234,7 @@ fn 运行源码参数(
             }
         },
     };
-    if dump {
+    if 导出值 {
         println!("{}", 代码值.反汇编文本());
         return Ok(());
     }
@@ -250,19 +250,19 @@ fn 运行源码参数(
     };
     // 脚本所在目录优先作为模块搜索目录。
     if 调试模式() {
-        let specs: Vec<String> = 调试断点表()
+        let 说明集: Vec<String> = 调试断点表()
             .lock()
             .map(|b| b.clone())
             .unwrap_or_default();
         let mut 断点 = Vec::new();
         let mut 函数断点 = Vec::new();
-        for s in &specs {
+        for s in &说明集 {
             // 不在末尾的「整数或 文件:行」就当成函数名断点。
-            let looks_line = s
+            let 外观值行值 = s
                 .rsplit_once(':')
                 .map(|(_, l)| l.parse::<u32>().is_ok())
                 .unwrap_or_else(|| s.parse::<u32>().is_ok());
-            if looks_line {
+            if 外观值行值 {
                 if let Some((f, l)) = 解析断点(s, 文件名值) {
                     断点.push((f, l));
                 }
@@ -349,11 +349,11 @@ fn 输出符号表() -> Result<(), i32> {
 /// `--对照表 [筛选]`：列出「源码名（中文）↔ 英文名」对照表。
 ///
 /// 源码里只写中文名；英文名仅作 CPython 参考，由解释器内部按表翻译。
-fn 输出名称表(filter: Option<&str>) {
+fn 输出名称表(过滤值: Option<&str>) {
     let mut 计数 = 0usize;
     println!("分类\t中文名\t英文名\t说明");
     for (cat, zh, en, note) in yuanyu::对照表::对照表.iter() {
-        if let Some(f) = filter {
+        if let Some(f) = 过滤值 {
             if !cat.contains(f) && !zh.contains(f) && !en.contains(f) {
                 continue;
             }
@@ -391,7 +391,7 @@ fn 打包原生(src_path: &str, out_path: &str) -> Result<(), i32> {
     for (名称, why) in &skipped {
         eprintln!("跳过 {}：{}", 名称, why);
     }
-    let entry_idx = match native
+    let 条目下标 = match native
         .函数
         .iter()
         .position(|f| f.元数 == 0 && (f.名称 == "主" || f.名称 == "main"))
@@ -437,21 +437,21 @@ fn 打包原生(src_path: &str, out_path: &str) -> Result<(), i32> {
     a.压入(寄存器::帧指针);
     a.移动寄存器(寄存器::帧指针, 寄存器::栈指针);
     a.减立即(寄存器::栈指针, 48);
-    let call_entry = a.调用占位();
+    let 调用条目 = a.调用占位();
     a.移动寄存器(寄存器::计数寄存器, 寄存器::累加寄存器);
-    let imm_print = a.当前位置() + 2;
+    let 立即值打印值 = a.当前位置() + 2;
     a.移动立即64(寄存器::寄存器十, 0);
     a.调用寄存器(寄存器::寄存器十);
     a.移动立即32(寄存器::计数寄存器, 0);
-    let imm_exit = a.当前位置() + 2;
+    let 立即值退出值 = a.当前位置() + 2;
     a.移动立即64(寄存器::寄存器十, 0);
     a.调用寄存器(寄存器::寄存器十);
     a.空操作();
-    let stub_len = a.长度();
-    a.补丁到(call_entry, stub_len + l.偏移[entry_idx]);
-    let stub = a.转入字节();
+    let 桩值长度 = a.长度();
+    a.补丁到(调用条目, 桩值长度 + l.偏移[条目下标]);
+    let 桩值 = a.转入字节();
 
-    let mut 代码值 = stub;
+    let mut 代码值 = 桩值;
     代码值.extend_from_slice(&l.数据块);
 
     let (mut 输出, 相对虚拟地址) = match yuanyu::可执行文件::追加节区(&主机, &mut 可执行头值, ".yycod", &代码值, yuanyu::可执行文件::代码标志) {
@@ -462,11 +462,11 @@ fn 打包原生(src_path: &str, out_path: &str) -> Result<(), i32> {
         }
     };
     let 秒 = 可执行头值.区段.last().cloned().expect("刚加的节区不见了");
-    let data_off = 秒.原始偏移 as usize;
+    let 数据偏移 = 秒.原始偏移 as usize;
     let 基准 = 可执行头值.映像基址 + 相对虚拟地址 as u64;
 
     // 桩里两次 `call 宿主函数` 的绝对地址。
-    for (位置, want) in [(imm_print, "源语言_打印整数"), (imm_exit, "源语言_退出")] {
+    for (位置, want) in [(立即值打印值, "源语言_打印整数"), (立即值退出值, "源语言_退出")] {
         let 可变参数 = match 符号集值.get(want) {
             Some(v) => *v,
             None => {
@@ -474,15 +474,15 @@ fn 打包原生(src_path: &str, out_path: &str) -> Result<(), i32> {
                 return Err(1);
             }
         };
-        输出[data_off + 位置..data_off + 位置 + 8].copy_from_slice(&可变参数.to_le_bytes());
+        输出[数据偏移 + 位置..数据偏移 + 位置 + 8].copy_from_slice(&可变参数.to_le_bytes());
     }
     // 模块内部跨函数调用的绝对地址。
     for &(位置, ti) in &l.修补 {
         // 注意 + stub_len：节区开头是入口桩，模块的机器码从它后面才开始。
         // 漏掉这一项的话，所有跨函数调用都会跳到节区开头（也就是桩自己），
         // 表现为「无限递归 → 栈溢出」。
-        let 地址值 = 基准 + stub_len as u64 + l.偏移[ti] as u64;
-        let 位置值 = data_off + stub_len + 位置;
+        let 地址值 = 基准 + 桩值长度 as u64 + l.偏移[ti] as u64;
+        let 位置值 = 数据偏移 + 桩值长度 + 位置;
         输出[位置值..位置值 + 8].copy_from_slice(&地址值.to_le_bytes());
     }
     // 把生成代码的入口写进宿主的 `.yyslot`，不改 PE 入口点：
@@ -494,12 +494,12 @@ fn 打包原生(src_path: &str, out_path: &str) -> Result<(), i32> {
             return Err(1);
         }
     };
-    let slot_off = slot.原始偏移 as usize;
-    if slot_off + 8 > 输出.len() {
+    let 槽位偏移 = slot.原始偏移 as usize;
+    if 槽位偏移 + 8 > 输出.len() {
         eprintln!("跳板槽超出文件范围");
         return Err(1);
     }
-    输出[slot_off..slot_off + 8].copy_from_slice(&基准.to_le_bytes());
+    输出[槽位偏移..槽位偏移 + 8].copy_from_slice(&基准.to_le_bytes());
     if let Err(e) = yuanyu::可执行文件::强制固定基址(&mut 输出) {
         eprintln!("{}", e);
         return Err(1);
@@ -563,7 +563,7 @@ fn 运行原生(来源: &str, 文件名值: &str) -> Result<(), i32> {
         }
     };
 
-    let np = unsafe {
+    let 新指针 = unsafe {
         match 即时值.取调用(&条目, &[]) {
             Ok(v) => v,
             Err(e) => {
@@ -572,17 +572,17 @@ fn 运行原生(来源: &str, 文件名值: &str) -> Result<(), i32> {
             }
         }
     };
-    println!("原生执行 {}() = {}", 条目, np);
-    let ip = match 运行解释(来源, 文件名值, &条目) {
+    println!("原生执行 {}() = {}", 条目, 新指针);
+    let 地址端口 = match 运行解释(来源, 文件名值, &条目) {
         Ok(v) => v,
         Err(代码值) => return Err(代码值),
     };
-    println!("解释执行 {}() = {}", 条目, ip);
-    if np == ip {
+    println!("解释执行 {}() = {}", 条目, 地址端口);
+    if 新指针 == 地址端口 {
         println!("一致 ✓");
         Ok(())
     } else {
-        eprintln!("不一致 ✗ 原生 {} ≠ 解释 {}", np, ip);
+        eprintln!("不一致 ✗ 原生 {} ≠ 解释 {}", 新指针, 地址端口);
         Err(1)
     }
 }
@@ -676,8 +676,8 @@ fn 编译源码(
     // 类型检查在符号表之后、编译之前 —— 它需要的名字归属信息正是符号表算出来的。
     let 模式2 = 类型模式();
     if 模式2 != 模式::关闭 {
-        let diags = yuanyu::类型检查::检查(&模块, 文件名值);
-        for d in &diags {
+        let 诊断集 = yuanyu::类型检查::检查(&模块, 文件名值);
+        for d in &诊断集 {
             match 模式2 {
                 模式::警告 => eprintln!("{}", d),
                 模式::错误 => return Err(d.转编译错误()),
@@ -712,7 +712,7 @@ fn 父进程名() -> Option<String> {
     }
     #[link(name = "kernel32")]
     extern "system" {
-        fn CreateToolhelp32Snapshot(标志集: u32, pid: u32) -> isize;
+        fn CreateToolhelp32Snapshot(标志集: u32, 进程号: u32) -> isize;
         fn Process32FirstW(快照: isize, 条目: *mut 进程项) -> i32;
         fn Process32NextW(快照: isize, 条目: *mut 进程项) -> i32;
         fn CloseHandle(h: isize) -> i32;
@@ -723,13 +723,13 @@ fn 父进程名() -> Option<String> {
         if 快照 == -1 || 快照 == 0 {
             return None;
         }
-        let my = std::process::id();
+        let 我的值 = std::process::id();
         let mut 父 = 0u32;
         let mut 自身值 = std::mem::zeroed::<进程项>();
         自身值.dw_size = std::mem::size_of::<进程项>() as u32;
         if Process32FirstW(快照, &mut 自身值) != 0 {
             loop {
-                if 自身值.th32_process_id == my {
+                if 自身值.th32_process_id == 我的值 {
                     父 = 自身值.th32_parent_process_id;
                     break;
                 }
@@ -781,7 +781,7 @@ fn 从资源管理器双击() -> bool {
 /// 用 Windows Terminal 重新打开当前程序（原样转发参数），失败返回 false。
 #[cfg(windows)]
 fn 重新在终端里打开(实参: &[String]) -> bool {
-    let wt = std::env::var_os("LOCALAPPDATA")
+    let 宽类型 = std::env::var_os("LOCALAPPDATA")
         .map(|p| {
             std::path::PathBuf::from(p)
                 .join("Microsoft")
@@ -794,9 +794,9 @@ fn 重新在终端里打开(实参: &[String]) -> bool {
         Ok(e) => e,
         Err(_) => return false,
     };
-    let cwd = std::env::current_dir().unwrap_or_else(|_| std::path::PathBuf::from("."));
-    let mut 命令值 = std::process::Command::new(&wt);
-    命令值.arg("-d").arg(&cwd).arg(&可执行路径);
+    let 当前目录 = std::env::current_dir().unwrap_or_else(|_| std::path::PathBuf::from("."));
+    let mut 命令值 = std::process::Command::new(&宽类型);
+    命令值.arg("-d").arg(&当前目录).arg(&可执行路径);
     for a in 实参 {
         命令值.arg(a);
     }
@@ -829,10 +829,10 @@ fn 运行() -> ExitCode {
     // 而打包器恰恰要**从文件里**把这块读出来 —— 所以这里必须真引用一次。
     std::hint::black_box(&yuanyu_symbols);
     // 这是打包出来的原生程序吗？是的话，控制流立刻交给生成的机器码。
-    let native_entry = yuanyu_native_entry.load(std::sync::atomic::Ordering::Acquire);
-    if native_entry != 0 {
-        let run: extern "C" fn() -> ! = unsafe { std::mem::transmute(native_entry as usize) };
-        run();
+    let 原生值条目 = yuanyu_native_entry.load(std::sync::atomic::Ordering::Acquire);
+    if 原生值条目 != 0 {
+        let 运行值: extern "C" fn() -> ! = unsafe { std::mem::transmute(原生值条目 as usize) };
+        运行值();
     }
     let 实参: Vec<String> = std::env::args().skip(1).collect();
 
@@ -908,8 +908,8 @@ fn 运行() -> ExitCode {
         };
     }
     if let Some(位置) = 实参.iter().position(|a| a == "--对照表" || a == "--names") {
-        let filter = 实参.get(位置 + 1).filter(|a| !a.starts_with('-'));
-        输出名称表(filter.map(|s| s.as_str()));
+        let 过滤值 = 实参.get(位置 + 1).filter(|a| !a.starts_with('-'));
+        输出名称表(过滤值.map(|s| s.as_str()));
         return ExitCode::SUCCESS;
     }
     // 打包产物：直接执行内嵌源码，其余参数交给脚本。
@@ -919,12 +919,12 @@ fn 运行() -> ExitCode {
             Err(_) => ExitCode::FAILURE,
         };
     }
-    let mut dump = false;
+    let mut 导出值 = false;
     let mut 下标 = 0;
     while 下标 < 实参.len() {
         match 实参[下标].as_str() {
             "--反汇编" | "--dis" => {
-                dump = true;
+                导出值 = true;
                 下标 += 1;
             }
             "--原生" | "--native" => {
@@ -1015,7 +1015,7 @@ fn 运行() -> ExitCode {
             eprintln!("错误：-c 后面缺少代码");
             return ExitCode::FAILURE;
         }
-        return match 运行源码(&其余[1], "<命令行>", dump) {
+        return match 运行源码(&其余[1], "<命令行>", 导出值) {
             Ok(()) => ExitCode::SUCCESS,
             Err(_) => ExitCode::FAILURE,
         };
@@ -1048,7 +1048,7 @@ fn 运行() -> ExitCode {
             }
         };
         let 已显示 = path.display().to_string();
-        return match 运行源码参数(&来源, &已显示, dump, &其余[2..]) {
+        return match 运行源码参数(&来源, &已显示, 导出值, &其余[2..]) {
             Ok(()) => ExitCode::SUCCESS,
             Err(_) => ExitCode::FAILURE,
         };
@@ -1062,7 +1062,7 @@ fn 运行() -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
-    match 运行源码参数(&来源, path, dump, &其余[1..]) {
+    match 运行源码参数(&来源, path, 导出值, &其余[1..]) {
         Ok(()) => ExitCode::SUCCESS,
         Err(_) => ExitCode::FAILURE,
     }
@@ -1072,8 +1072,8 @@ fn 运行() -> ExitCode {
 /// 依次尝试 `名字.y`、`名字\__main__.y`、`名字\__init__.y`。
 fn 定位模块(名称: &str) -> Option<std::path::PathBuf> {
     let mut 目录集: Vec<std::path::PathBuf> = Vec::new();
-    if let Ok(cwd) = std::env::current_dir() {
-        目录集.push(cwd);
+    if let Ok(当前目录) = std::env::current_dir() {
+        目录集.push(当前目录);
     }
     if let Ok(extra) = std::env::var("源语言路径") {
         for 部分 in extra.split(';') {
@@ -1084,13 +1084,13 @@ fn 定位模块(名称: &str) -> Option<std::path::PathBuf> {
         }
     }
     for 目录 in 目录集 {
-        for cand in [
+        for 候选 in [
             目录.join(format!("{}.y", 名称)),
             目录.join(名称).join("__main__.y"),
             目录.join(名称).join("__init__.y"),
         ] {
-            if cand.is_file() {
-                return Some(cand);
+            if 候选.is_file() {
+                return Some(候选);
             }
         }
     }
@@ -1187,8 +1187,8 @@ fn 打印用法() {
 fn 设置控制台为UTF8() {
     #[link(name = "kernel32")]
     extern "system" {
-        fn SetConsoleOutputCP(cp: u32) -> i32;
-        fn SetConsoleCP(cp: u32) -> i32;
+        fn SetConsoleOutputCP(复制值: u32) -> i32;
+        fn SetConsoleCP(复制值: u32) -> i32;
     }
     const 代码页_UTF8: u32 = 65001;
     unsafe {
@@ -1201,12 +1201,12 @@ fn 设置控制台为UTF8() {
 fn 设置控制台为UTF8() {}
 
 fn 交互解释器() -> ExitCode {
-    let interactive = io::stdin().is_terminal();
-    if interactive {
+    let 交互式 = io::stdin().is_terminal();
+    if 交互式 {
         println!("源语言 {}（仿 CPython 架构）", env!("CARGO_PKG_VERSION"));
         println!("输入「退出()」结束。");
     }
-    let mut buffer = String::new();
+    let mut 缓冲区 = String::new();
     let mut 虚机 = match yuanyu::虚拟机::虚拟机::新建() {
         Ok(v) => v,
         Err(e) => {
@@ -1215,8 +1215,8 @@ fn 交互解释器() -> ExitCode {
         }
     };
     loop {
-        if interactive {
-            if buffer.is_empty() {
+        if 交互式 {
+            if 缓冲区.is_empty() {
                 print!(">>> ");
             } else {
                 print!("... ");
@@ -1227,8 +1227,8 @@ fn 交互解释器() -> ExitCode {
         match io::stdin().read_line(&mut 行号) {
             Ok(0) => {
                 // 输入结束：把剩下的内容当最后一段执行。
-                if !buffer.trim().is_empty() {
-                    let 来源 = std::mem::take(&mut buffer);
+                if !缓冲区.trim().is_empty() {
+                    let 来源 = std::mem::take(&mut 缓冲区);
                     运行交互片段(&mut 虚机, &来源);
                 }
                 break;
@@ -1236,23 +1236,23 @@ fn 交互解释器() -> ExitCode {
             Ok(_) => {}
             Err(_) => break,
         }
-        let blank = 行号.trim().is_empty();
-        if blank {
-            if buffer.trim().is_empty() {
-                buffer.clear();
+        let 空行 = 行号.trim().is_empty();
+        if 空行 {
+            if 缓冲区.trim().is_empty() {
+                缓冲区.clear();
                 continue;
             }
             // 空行结束一个代码块。
         } else {
-            let trimmed = 行号.trim_end();
-            let is_header = trimmed.ends_with(':') || trimmed.ends_with('：');
-            let is_continuation = 行号.starts_with(' ') || 行号.starts_with('\t');
-            buffer.push_str(&行号);
-            if is_header || (is_continuation && !buffer.trim().is_empty()) {
+            let 已裁剪 = 行号.trim_end();
+            let 是否头项 = 已裁剪.ends_with(':') || 已裁剪.ends_with('：');
+            let 是否续行 = 行号.starts_with(' ') || 行号.starts_with('\t');
+            缓冲区.push_str(&行号);
+            if 是否头项 || (是否续行 && !缓冲区.trim().is_empty()) {
                 continue;
             }
         }
-        let 来源 = std::mem::take(&mut buffer);
+        let 来源 = std::mem::take(&mut 缓冲区);
         运行交互片段(&mut 虚机, &来源);
     }
     ExitCode::SUCCESS

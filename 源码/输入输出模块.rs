@@ -76,11 +76,11 @@ fn 输入输出写(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运�
             值::文本(s) => s.to_string(),
             其他 => 虚机.转文本(其他)?,
         };
-        let cnt = s.chars().count() as i64;
+        let 计数 = s.chars().count() as i64;
         let mut 缓冲 = 输入输出取文本(&d);
         缓冲.push_str(&s);
         输入输出写入(&d, "数据", 文本值(&缓冲));
-        cnt
+        计数
     } else {
         let b = match &v {
             值::字节串(b) => b.as_ref().clone(),

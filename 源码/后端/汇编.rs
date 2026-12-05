@@ -361,11 +361,11 @@ impl 汇编 {
         self.算术立即(7, r, v);
     }
 
-    fn 算术立即(&mut self, digit: u8, r: 寄存器, v: i32) {
+    fn 算术立即(&mut self, 数字: u8, r: 寄存器, v: i32) {
         let d = r.数值实参();
         self.REX前缀(true, 0, 0, d);
         self.取字节(0x81);
-        self.取字节(Self::模组寄存器(digit, d));
+        self.取字节(Self::模组寄存器(数字, d));
         self.写i32(v);
     }
 

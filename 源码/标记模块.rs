@@ -61,7 +61,7 @@ fn 标记反转义(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 
             }
             if j < chars.len() && chars[j] == ';' {
                 let 条目值2: String = chars[i + 1..j].iter().collect();
-                let rep = match 条目值2.as_str() {
+                let 重复值 = match 条目值2.as_str() {
                     "amp" => Some('&'),
                     "lt" => Some('<'),
                     "gt" => Some('>'),
@@ -77,7 +77,7 @@ fn 标记反转义(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 
                         }
                     }
                 };
-                if let Some(c) = rep {
+                if let Some(c) = 重复值 {
                     输出.push(c);
                     i = j + 1;
                     continue;
@@ -466,8 +466,8 @@ fn 标记模板(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运
 }
 
 fn 替换核心(_虚拟机: &mut 虚拟机, 实参: Vec<值>, safe: bool) -> Result<值, 运行时错误> {
-    let tmpl = 实参.get(0).cloned().ok_or_else(|| 运行时错误::新建("TypeError", "替换 需要两个参数（模板, 映射）"))?;
-    let 文本错误 = 模板文本(&tmpl).or_else(|| match &tmpl { 值::文本(s) => Some(s.to_string()), _ => None })
+    let 模板 = 实参.get(0).cloned().ok_or_else(|| 运行时错误::新建("TypeError", "替换 需要两个参数（模板, 映射）"))?;
+    let 文本错误 = 模板文本(&模板).or_else(|| match &模板 { 值::文本(s) => Some(s.to_string()), _ => None })
         .ok_or_else(|| 运行时错误::新建("TypeError", "替换 的第一个参数必须是模板或文本"))?;
     let 映射值2 = 实参.get(1).cloned().ok_or_else(|| 运行时错误::新建("TypeError", "替换 需要映射"))?;
     let chars: Vec<char> = 文本错误.chars().collect();

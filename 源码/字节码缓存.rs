@@ -274,18 +274,18 @@ fn 写代码对象(w: &mut 写器, c: &代码对象) -> Result<(), String> {
         写值(w, v)?;
     }
     w.变量(c.代码表.len() as u64);
-    for sub in &c.代码表 {
-        写代码对象(w, sub)?;
+    for 子串 in &c.代码表 {
+        写代码对象(w, 子串)?;
     }
     写列表(w, &c.名称表);
     写列表(w, &c.变量名表);
     写列表(w, &c.单元变量表);
     写列表(w, &c.自由变量表);
     w.变量(c.指令表.len() as u64);
-    for ins in &c.指令表 {
-        ins.操作码.编码(w);
-        w.变量(ins.行 as u64);
-        w.变量(ins.列 as u64);
+    for 插入值 in &c.指令表 {
+        插入值.操作码.编码(w);
+        w.变量(插入值.行 as u64);
+        w.变量(插入值.列 as u64);
     }
     w.变量(c.参数个数 as u64);
     w.变量(c.位置参数个数 as u64);
@@ -313,59 +313,59 @@ fn 写代码对象(w: &mut 写器, c: &代码对象) -> Result<(), String> {
 
 fn 读代码对象(r: &mut 读器<'_>) -> Result<Rc<代码对象>, String> {
     let 名称 = r.读文本()?;
-    let qualname = r.读文本()?;
+    let 限定名2 = r.读文本()?;
     let 文件名值 = r.读文本()?;
-    let firstlineno = r.变量()? as u32;
-    let nconsts = r.变量()? as usize;
-    let mut consts = Vec::with_capacity(nconsts);
-    for _ in 0..nconsts {
-        consts.push(读值(r)?);
+    let 首行号2 = r.变量()? as u32;
+    let 常量数 = r.变量()? as usize;
+    let mut 常量集 = Vec::with_capacity(常量数);
+    for _ in 0..常量数 {
+        常量集.push(读值(r)?);
     }
-    let ncodes = r.变量()? as usize;
-    let mut 代码表 = Vec::with_capacity(ncodes);
-    for _ in 0..ncodes {
+    let 代码数 = r.变量()? as usize;
+    let mut 代码表 = Vec::with_capacity(代码数);
+    for _ in 0..代码数 {
         代码表.push(读代码对象(r)?);
     }
     let 名称集 = 读列表(r)?;
-    let varnames = 读列表(r)?;
-    let cellvars = 读列表(r)?;
-    let freevars = 读列表(r)?;
-    let ninstrs = r.变量()? as usize;
-    let mut instrs = Vec::with_capacity(ninstrs);
-    for _ in 0..ninstrs {
+    let 变量名集 = 读列表(r)?;
+    let 单元变量集 = 读列表(r)?;
+    let 自由变量集 = 读列表(r)?;
+    let 指令数 = r.变量()? as usize;
+    let mut 指令集 = Vec::with_capacity(指令数);
+    for _ in 0..指令数 {
         let 操作 = 操作_解码(r)?;
         let 行号 = r.变量()? as u32;
         let 列2 = r.变量()? as u32;
-        instrs.push(指令::新建(操作, 行号, 列2));
+        指令集.push(指令::新建(操作, 行号, 列2));
     }
     let 实参数 = r.变量()? as usize;
     let 仅位置实参数 = r.变量()? as usize;
     let 仅关键字实参数 = r.变量()? as usize;
     let 实参名称集 = 读列表(r)?;
     let 仅关键字名称集 = 读列表(r)?;
-    let kwdefault_names = 读列表(r)?;
+    let 关键字默认名称集 = 读列表(r)?;
     let 可变参数名2 = if r.读u8()? == 0 { None } else { Some(r.读文本()?) };
     let 关键字参数名 = if r.读u8()? == 0 { None } else { Some(r.读文本()?) };
     let 标志集 = r.变量()? as u32;
     Ok(Rc::new(代码对象 {
         名称: 名称,
-        限定名: qualname,
+        限定名: 限定名2,
         文件名: 文件名值,
-        首行号: firstlineno,
+        首行号: 首行号2,
         所属类: std::cell::RefCell::new(None),
-        常量表: consts,
+        常量表: 常量集,
         代码表,
         名称表: 名称集,
-        变量名表: varnames,
-        单元变量表: cellvars,
-        自由变量表: freevars,
-        指令表: instrs,
+        变量名表: 变量名集,
+        单元变量表: 单元变量集,
+        自由变量表: 自由变量集,
+        指令表: 指令集,
         参数个数: 实参数,
         位置参数个数: 仅位置实参数,
         仅关键字参数个数: 仅关键字实参数,
         参数名表: 实参名称集,
         仅关键字参数名表: 仅关键字名称集,
-        关键字默认名表: kwdefault_names,
+        关键字默认名表: 关键字默认名称集,
         可变参数名: 可变参数名2,
         可变关键字参数名: 关键字参数名,
         标志: 标志集,
@@ -410,8 +410,8 @@ pub fn 读缓存(path: &Path, src: &[u8]) -> Option<Rc<代码对象>> {
     };
     let 大小 = u64::from_le_bytes(take(8)?.try_into().ok()?);
     let hash = u64::from_le_bytes(take(8)?.try_into().ok()?);
-    let version = u32::from_le_bytes(take(4)?.try_into().ok()?);
-    if version != 格式版本 || 大小 != src.len() as u64 || hash != 源哈希(src) {
+    let 版本值 = u32::from_le_bytes(take(4)?.try_into().ok()?);
+    if 版本值 != 格式版本 || 大小 != src.len() as u64 || hash != 源哈希(src) {
         return None;
     }
     let mut r = 读器::新建(&缓冲区[p..]);
@@ -427,15 +427,15 @@ pub fn 写缓存(path: &Path, src: &[u8], code: &代码对象) {
     if 写代码对象(&mut 主体, code).is_err() {
         return;
     }
-    let payload = 主体.完成();
+    let 负载 = 主体.完成();
     let mut 输出 = 写器::新建();
     输出.写字节(魔数);
     输出.写u64(src.len() as u64);
     输出.写u64(源哈希(src));
     输出.写u32(格式版本);
-    输出.写u64(payload.len() as u64);
+    输出.写u64(负载.len() as u64);
     let mut 全部 = 输出.完成();
-    全部.extend_from_slice(&payload);
+    全部.extend_from_slice(&负载);
     let _ = std::fs::write(path, 全部);
 }
 

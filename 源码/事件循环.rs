@@ -128,8 +128,8 @@ impl 事件循环对象 {
     }
 
     /// 登记一个定时器未来。
-    pub fn 加定时器(&mut self, deadline: Instant, f: Rc<RefCell<未来对象>>) {
-        self.定时器表.push((deadline, f));
+    pub fn 加定时器(&mut self, 截止时间: Instant, f: Rc<RefCell<未来对象>>) {
+        self.定时器表.push((截止时间, f));
     }
 
     pub fn 任务数(&self) -> usize {
@@ -218,40 +218,40 @@ impl 事件循环对象 {
 
         // 0. 任务运行期间用 `创建任务` / `睡眠` / `完成` 登记的东西，先收进来。
         if !虚机.待定唤醒.is_empty() {
-            let ids: Vec<u64> = 虚机.待定唤醒.drain(..).collect();
-            for 标识 in ids {
+            let 标识集: Vec<u64> = 虚机.待定唤醒.drain(..).collect();
+            for 标识 in 标识集 {
                 self.就绪.push_back(标识);
             }
             return Ok(true);
         }
         if !虚机.待定提交.is_empty() {
-            let submits: Vec<_> = 虚机.待定提交.drain(..).collect();
-            for (协程值, 句柄2) in submits {
+            let 提交集: Vec<_> = 虚机.待定提交.drain(..).collect();
+            for (协程值, 句柄2) in 提交集 {
                 self.接管(&协程值, 句柄2)?;
             }
             return Ok(true);
         }
         if !虚机.待定定时器.is_empty() {
-            let timers: Vec<_> = 虚机.待定定时器.drain(..).collect();
-            for (at, f) in timers {
+            let 定时器集: Vec<_> = 虚机.待定定时器.drain(..).collect();
+            for (at, f) in 定时器集 {
                 self.定时器表.push((at, f));
             }
             return Ok(true);
         }
 
         // 1. 到点的定时器先完成。
-        let now = Instant::now();
-        let mut fired: Vec<Rc<RefCell<未来对象>>> = Vec::new();
+        let 现在值 = Instant::now();
+        let mut 已触发: Vec<Rc<RefCell<未来对象>>> = Vec::new();
         self.定时器表.retain(|(at, f)| {
-            if *at <= now {
-                fired.push(f.clone());
+            if *at <= 现在值 {
+                已触发.push(f.clone());
                 false
             } else {
                 true
             }
         });
-        if !fired.is_empty() {
-            for f in fired {
+        if !已触发.is_empty() {
+            for f in 已触发 {
                 let 等待集 = { f.borrow_mut().完成(值::空) };
                 self.唤醒(等待集);
             }
@@ -266,9 +266,9 @@ impl 事件循环对象 {
 
         // 3. 没活干但还有定时器：睡到最近的那个。
         if let Some(at) = self.定时器表.iter().map(|(at, _)| *at).min() {
-            let wait = at.saturating_duration_since(Instant::now());
+            let 等待值 = at.saturating_duration_since(Instant::now());
             // 上限 1 毫秒，保证 `完成()` 这类外部事件也不会被拖太久。
-            std::thread::sleep(wait.min(Duration::from_millis(1)));
+            std::thread::sleep(等待值.min(Duration::from_millis(1)));
             return Ok(true);
         }
 
@@ -310,14 +310,14 @@ impl 事件循环对象 {
     pub fn 运行(&mut self, 虚机: &mut 虚拟机) -> Result<(), 运行时错误> {
         while self.步进(虚机)? {}
         // 剩下的都是「等一个永远不会被完成的未来」。
-        let stuck: Vec<String> = self
+        let 卡住值: Vec<String> = self
             .任务表
             .values()
             .filter(|t| !t.borrow().已完成)
             .map(|t| t.borrow().名称.clone())
             .collect();
-        if !stuck.is_empty() {
-            let mut 名称集 = stuck.clone();
+        if !卡住值.is_empty() {
+            let mut 名称集 = 卡住值.clone();
             名称集.sort();
             名称集.dedup();
             return Err(运行时错误::新建(

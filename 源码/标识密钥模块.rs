@@ -3,18 +3,18 @@
 fn 随机字节(n: usize) -> Vec<u8> {
     use std::hash::{BuildHasher, Hasher};
     let mut 输出: Vec<u8> = Vec::with_capacity(n + 8);
-    let mut counter: u64 = 0;
+    let mut 计数器: u64 = 0;
     while 输出.len() < n {
         let 状态 = std::collections::hash_map::RandomState::new();
         let mut h = 状态.build_hasher();
-        h.write_u64(counter);
-        let nanos = std::time::SystemTime::now()
+        h.write_u64(计数器);
+        let 纳秒值 = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map(|d| d.as_nanos())
             .unwrap_or(0);
-        h.write_u128(nanos);
+        h.write_u128(纳秒值);
         输出.extend_from_slice(&h.finish().to_le_bytes());
-        counter = counter.wrapping_add(1);
+        计数器 = 计数器.wrapping_add(1);
     }
     输出.truncate(n);
     输出

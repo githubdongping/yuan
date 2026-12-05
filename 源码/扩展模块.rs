@@ -137,11 +137,11 @@ fn 数据类替换(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运�
 
 fn 数据类构造(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 名称 = 字符串(&实参, 0)?;
-    let field_list = match 取实参(&实参, 1)? {
+    let 字段列表 = match 取实参(&实参, 1)? {
         值::列表(l) => l.borrow().clone(),
         _ => return Err(文本错误("数据类() 的字段必须是列表")),
     };
-    let 字段集: Vec<值> = field_list
+    let 字段集: Vec<值> = 字段列表
         .iter()
         .map(|x| match x {
             值::文本(s) => Ok(值::文本(s.clone())),

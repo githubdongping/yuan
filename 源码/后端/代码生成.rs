@@ -67,16 +67,16 @@ impl 原生模块 {
 /// 返回 `(成功的, 跳过的及原因)`。跳过不是错误 —— 那些函数照旧由解释器跑。
 pub fn 编译模块(模块: &模块节点) -> (原生模块, Vec<(String, String)>) {
     let mut 输出 = 原生模块::default();
-    let mut skipped = Vec::new();
+    let mut 已跳过 = Vec::new();
     for 语句 in &模块.函数体 {
         if let 语句::函数定义(f) = &语句.节点 {
             match 编译函数(f) {
                 Ok(nf) => 输出.函数.push(nf),
-                Err(why) => skipped.push((f.名称.clone(), why)),
+                Err(why) => 已跳过.push((f.名称.clone(), why)),
             }
         }
     }
-    (输出, skipped)
+    (输出, 已跳过)
 }
 
 fn 整数注解(e: &Option<表达式>) -> bool {
@@ -99,12 +99,12 @@ fn 编译函数(f: &函数定义) -> Result<原生函数, String> {
     if !整数注解(&f.返回表) {
         return Err("返回类型没标成 `整数`".to_string());
     }
-    let mut ann: HashMap<&str, bool> = HashMap::new();
+    let mut 注解集: HashMap<&str, bool> = HashMap::new();
     for (n, e) in &f.实参.注解 {
-        ann.insert(n.as_str(), 整数注解(&Some(e.clone())));
+        注解集.insert(n.as_str(), 整数注解(&Some(e.clone())));
     }
     for p in f.实参.仅位置.iter().chain(f.实参.实参.iter()) {
-        if ann.get(p.as_str()) != Some(&true) {
+        if 注解集.get(p.as_str()) != Some(&true) {
             return Err(format!("参数 `{}` 没标成 `整数`", p));
         }
     }
@@ -178,9 +178,9 @@ impl<'基址> 函数编译器<'基址> {
     }
 
     fn 完成(mut self) -> 原生函数 {
-        let epilogue = self.基址.当前位置();
+        let 尾声值 = self.基址.当前位置();
         for 位置值 in std::mem::take(&mut self.尾声跳转) {
-            self.基址.补丁到(位置值, epilogue);
+            self.基址.补丁到(位置值, 尾声值);
         }
         self.基址.移动寄存器(寄存器::栈指针, 寄存器::帧指针);
         self.基址.弹出元素(寄存器::帧指针);
@@ -230,13 +230,13 @@ impl<'基址> 函数编译器<'基址> {
             }
             语句::如果 { test, 主体, 否则分支 } => {
                 self.条件跳转若假(test)?;
-                let to_else = self.基址.条件跳转占位(条件::相等);
+                let 到否则值 = self.基址.条件跳转占位(条件::相等);
                 self.循环体(主体)?;
                 if 否则分支.is_empty() {
-                    self.基址.补丁此处(to_else);
+                    self.基址.补丁此处(到否则值);
                 } else {
                     let 到结尾值 = self.基址.跳转占位();
-                    self.基址.补丁此处(to_else);
+                    self.基址.补丁此处(到否则值);
                     self.循环体(否则分支)?;
                     self.基址.补丁此处(到结尾值);
                 }
@@ -254,8 +254,8 @@ impl<'基址> 函数编译器<'基址> {
                 self.循环栈.push(循环上下文 { 继续目标: 栈顶, 跳出表: Vec::new() });
                 self.循环体(主体)?;
                 let 上下文 = self.循环栈.pop().unwrap();
-                let to_top = self.基址.跳转占位();
-                self.基址.补丁到(to_top, 上下文.继续目标);
+                let 到栈顶值 = self.基址.跳转占位();
+                self.基址.补丁到(到栈顶值, 上下文.继续目标);
                 self.基址.补丁此处(到结尾值);
                 for b in 上下文.跳出表 {
                     self.基址.补丁此处(b);
@@ -381,14 +381,14 @@ impl<'基址> 函数编译器<'基址> {
         // `idiv` 之后标志位是**未定义**的，必须自己 `test rdx, rdx`。
         self.基址.测试(寄存器::数据寄存器, 寄存器::数据寄存器);
         // 余数非零且与除数异号 ⇒ 商要再减一。
-        let skip_a = self.基址.条件跳转占位(条件::相等); // rdx == 0 → 已整除
+        let 跳过值 = self.基址.条件跳转占位(条件::相等); // rdx == 0 → 已整除
         self.基址.移动寄存器(寄存器::寄存器十一, 寄存器::数据寄存器);
         self.基址.按位异或(寄存器::寄存器十一, 寄存器::计数寄存器);
         self.基址.测试(寄存器::寄存器十一, 寄存器::寄存器十一);
-        let skip_b = self.基址.条件跳转占位(条件::非符号); // 同号 → 不用调
+        let 跳过值块 = self.基址.条件跳转占位(条件::非符号); // 同号 → 不用调
         self.基址.减立即(寄存器::累加寄存器, 1);
-        self.基址.补丁此处(skip_a);
-        self.基址.补丁此处(skip_b);
+        self.基址.补丁此处(跳过值);
+        self.基址.补丁此处(跳过值块);
     }
 
     fn 表达式(&mut self, e: &表达式) -> Result<(), String> {
@@ -450,31 +450,31 @@ impl<'基址> 函数编译器<'基址> {
                 if values.len() != 2 {
                     return Err("多于两项的与/或暂不原生编译".to_string());
                 }
-                let short = match 操作 {
+                let 短整值 = match 操作 {
                     布尔运算::与 => 条件::相等,
                     布尔运算::或 => 条件::不相等,
                 };
                 // `与`：第一项为假就假；`或`：第一项为真就真。
                 self.表达式(&values[0])?;
                 self.基址.测试(寄存器::累加寄存器, 寄存器::累加寄存器);
-                let to_short = self.基址.条件跳转占位(short);
+                let 到短整值 = self.基址.条件跳转占位(短整值);
                 self.表达式(&values[1])?;
                 self.基址.测试(寄存器::累加寄存器, 寄存器::累加寄存器);
-                let from_b = self.基址.条件跳转占位(short);
+                let 来自块 = self.基址.条件跳转占位(短整值);
                 self.基址.移动立即64(寄存器::累加寄存器, 1);
                 let 完成值 = self.基址.跳转占位();
-                self.基址.补丁此处(to_short);
-                self.基址.补丁此处(from_b);
+                self.基址.补丁此处(到短整值);
+                self.基址.补丁此处(来自块);
                 self.基址.移动立即64(寄存器::累加寄存器, 0);
                 self.基址.补丁此处(完成值);
                 Ok(())
             }
             表达式::条件表达式 { test, 主体, 否则分支 } => {
                 self.条件跳转若假(test)?;
-                let to_else = self.基址.条件跳转占位(条件::相等);
+                let 到否则值 = self.基址.条件跳转占位(条件::相等);
                 self.表达式(主体)?;
                 let 到结尾值 = self.基址.跳转占位();
-                self.基址.补丁此处(to_else);
+                self.基址.补丁此处(到否则值);
                 self.表达式(否则分支)?;
                 self.基址.补丁此处(到结尾值);
                 Ok(())
@@ -622,24 +622,24 @@ pub fn 布局(m: &原生模块) -> Result<布局, String> {
     for (i, f) in m.函数.iter().enumerate() {
         数据块[偏移[i]..偏移[i] + f.代码.len()].copy_from_slice(&f.代码);
     }
-    let mut fixups = Vec::new();
+    let mut 修补集 = Vec::new();
     for (i, f) in m.函数.iter().enumerate() {
-        for fx in &f.修补 {
+        for 定界值 in &f.修补 {
             let 时间索引 = m
                 .函数
                 .iter()
-                .position(|g| g.名称 == fx.目标)
-                .ok_or_else(|| format!("函数 `{}` 调用了未编译的 `{}`", f.名称, fx.目标))?;
-            if m.函数[时间索引].元数 != fx.参数个数 {
+                .position(|g| g.名称 == 定界值.目标)
+                .ok_or_else(|| format!("函数 `{}` 调用了未编译的 `{}`", f.名称, 定界值.目标))?;
+            if m.函数[时间索引].元数 != 定界值.参数个数 {
                 return Err(format!(
                     "函数 `{}` 调用 `{}` 时给了 {} 个实参，但后者需要 {} 个",
-                    f.名称, fx.目标, fx.参数个数, m.函数[时间索引].元数
+                    f.名称, 定界值.目标, 定界值.参数个数, m.函数[时间索引].元数
                 ));
             }
-            fixups.push((偏移[i] + fx.位置, 时间索引));
+            修补集.push((偏移[i] + 定界值.位置, 时间索引));
         }
     }
-    Ok(布局 { 数据块, 偏移, 修补: fixups })
+    Ok(布局 { 数据块, 偏移, 修补: 修补集 })
 }
 
 impl 即时编译模块 {
@@ -725,8 +725,8 @@ mod tests {
 
     fn 原生(来源: &str, 名称: &str, 实参: &[i64]) -> i64 {
         let 模块 = crate::解析器::解析_源码(来源, "测试").expect("解析失败");
-        let (m, skipped) = 编译模块(&模块);
-        assert!(skipped.is_empty(), "有函数没能原生编译：{:?}", skipped);
+        let (m, 已跳过) = 编译模块(&模块);
+        assert!(已跳过.is_empty(), "有函数没能原生编译：{:?}", 已跳过);
         let 即时值 = 即时编译模块::加载(&m).expect("装载失败");
         unsafe { 即时值.取调用(名称, 实参).expect("调用失败") }
     }
@@ -734,8 +734,8 @@ mod tests {
     fn 对拍(来源: &str, 名称: &str, 分支集: &[&[i64]]) {
         for 分支值 in 分支集 {
             let 取实参 = 解释(来源, 名称, 分支值);
-            let got = 原生(来源, 名称, 分支值);
-            assert_eq!(got, 取实参, "`{}` 在实参 {:?} 上不一致", 名称, 分支值);
+            let 已获得 = 原生(来源, 名称, 分支值);
+            assert_eq!(已获得, 取实参, "`{}` 在实参 {:?} 上不一致", 名称, 分支值);
         }
     }
 
@@ -854,11 +854,11 @@ mod tests {
     返回 数 * 3
 ";
         let 模块 = crate::解析器::解析_源码(来源, "测试").expect("解析失败");
-        let (m, skipped) = 编译模块(&模块);
+        let (m, 已跳过) = 编译模块(&模块);
         assert_eq!(m.函数.len(), 1, "应当只编出一个函数");
         assert_eq!(m.函数[0].名称, "整数函数");
-        assert_eq!(skipped.len(), 1);
-        assert_eq!(skipped[0].0, "文本函数");
+        assert_eq!(已跳过.len(), 1);
+        assert_eq!(已跳过[0].0, "文本函数");
         let 即时值 = 即时编译模块::加载(&m).expect("装载失败");
         assert_eq!(unsafe { 即时值.取调用("整数函数", &[7]).unwrap() }, 21);
     }

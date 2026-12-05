@@ -23,18 +23,18 @@ fn 字节值(v: &值) -> Result<Vec<u8>, 运行时错误> {
 }
 
 fn 校验和字节(数据: &[u8]) -> u32 {
-    let mut crc = 0xFFFF_FFFFu32;
+    let mut 校验值 = 0xFFFF_FFFFu32;
     for &b in 数据 {
-        crc ^= b as u32;
+        校验值 ^= b as u32;
         for _ in 0..8 {
-            if crc & 1 != 0 {
-                crc = (crc >> 1) ^ 0xEDB8_8320;
+            if 校验值 & 1 != 0 {
+                校验值 = (校验值 >> 1) ^ 0xEDB8_8320;
             } else {
-                crc >>= 1;
+                校验值 >>= 1;
             }
         }
     }
-    !crc
+    !校验值
 }
 
 // —— 压缩（gzip：存储块，RFC 1951 类型 00）——
@@ -45,16 +45,16 @@ fn 压缩数据(数据: &[u8]) -> Vec<u8> {
     ];
     let mut 位置 = 0usize;
     loop {
-        let remain = 数据.len() - 位置;
-        let take = remain.min(65535);
-        let final_block = take == remain;
-        输出.push(if final_block { 0x01 } else { 0x00 });
+        let 剩余 = 数据.len() - 位置;
+        let take = 剩余.min(65535);
+        let 最终值块 = take == 剩余;
+        输出.push(if 最终值块 { 0x01 } else { 0x00 });
         let len = take as u16;
         输出.extend_from_slice(&len.to_le_bytes());
         输出.extend_from_slice(&(!len).to_le_bytes());
         输出.extend_from_slice(&数据[位置..位置 + take]);
         位置 += take;
-        if final_block {
+        if 最终值块 {
             break;
         }
     }
@@ -67,28 +67,28 @@ fn 解压数据(数据: &[u8]) -> Result<Vec<u8>, 运行时错误> {
     if 数据.len() < 18 || 数据[0] != 0x1f || 数据[1] != 0x8b || 数据[2] != 0x08 {
         return Err(运行时错误::新建("OSError", "不是有效的 gzip 数据"));
     }
-    let flg = 数据[3];
+    let 标志值 = 数据[3];
     let mut 位置 = 10usize;
-    if flg & 0x04 != 0 {
+    if 标志值 & 0x04 != 0 {
         if 位置 + 2 > 数据.len() {
             return Err(运行时错误::新建("OSError", "gzip 头部损坏"));
         }
-        let xlen = u16::from_le_bytes([数据[位置], 数据[位置 + 1]]) as usize;
-        位置 += 2 + xlen;
+        let 长度值 = u16::from_le_bytes([数据[位置], 数据[位置 + 1]]) as usize;
+        位置 += 2 + 长度值;
     }
-    if flg & 0x08 != 0 {
+    if 标志值 & 0x08 != 0 {
         while 位置 < 数据.len() && 数据[位置] != 0 {
             位置 += 1;
         }
         位置 += 1;
     }
-    if flg & 0x10 != 0 {
+    if 标志值 & 0x10 != 0 {
         while 位置 < 数据.len() && 数据[位置] != 0 {
             位置 += 1;
         }
         位置 += 1;
     }
-    if flg & 0x02 != 0 {
+    if 标志值 & 0x02 != 0 {
         位置 += 2;
     }
     let mut 输出: Vec<u8> = Vec::new();
@@ -96,11 +96,11 @@ fn 解压数据(数据: &[u8]) -> Result<Vec<u8>, 运行时错误> {
         if 位置 >= 数据.len() {
             return Err(运行时错误::新建("OSError", "gzip 数据被截断"));
         }
-        let hdr = 数据[位置];
+        let 头 = 数据[位置];
         位置 += 1;
-        let final_block = hdr & 1 != 0;
-        let btype = (hdr >> 1) & 0x03;
-        if btype != 0 {
+        let 最终值块 = 头 & 1 != 0;
+        let 基础类型 = (头 >> 1) & 0x03;
+        if 基础类型 != 0 {
             return Err(运行时错误::新建("OSError", "暂不支持压缩的 gzip 块"));
         }
         if 位置 + 4 > 数据.len() {
@@ -113,7 +113,7 @@ fn 解压数据(数据: &[u8]) -> Result<Vec<u8>, 运行时错误> {
         }
         输出.extend_from_slice(&数据[位置..位置 + len]);
         位置 += len;
-        if final_block {
+        if 最终值块 {
             break;
         }
     }
@@ -168,17 +168,17 @@ fn 解压文件(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运
 
 fn 压缩包打包(entries: &[(String, Vec<u8>)]) -> Vec<u8> {
     let mut 输出: Vec<u8> = Vec::new();
-    let mut central: Vec<u8> = Vec::new();
+    let mut 中央值: Vec<u8> = Vec::new();
     for (名称, 数据) in entries {
-        let offset = 输出.len() as u32;
-        let crc = 校验和字节(数据);
+        let 偏移 = 输出.len() as u32;
+        let 校验值 = 校验和字节(数据);
         输出.extend_from_slice(&0x0403_4b50u32.to_le_bytes());
         输出.extend_from_slice(&20u16.to_le_bytes());
         输出.extend_from_slice(&0u16.to_le_bytes());
         输出.extend_from_slice(&0u16.to_le_bytes());
         输出.extend_from_slice(&0u16.to_le_bytes());
         输出.extend_from_slice(&0u16.to_le_bytes());
-        输出.extend_from_slice(&crc.to_le_bytes());
+        输出.extend_from_slice(&校验值.to_le_bytes());
         输出.extend_from_slice(&(数据.len() as u32).to_le_bytes());
         输出.extend_from_slice(&(数据.len() as u32).to_le_bytes());
         输出.extend_from_slice(&(名称.len() as u16).to_le_bytes());
@@ -186,35 +186,35 @@ fn 压缩包打包(entries: &[(String, Vec<u8>)]) -> Vec<u8> {
         输出.extend_from_slice(名称.as_bytes());
         输出.extend_from_slice(数据);
 
-        central.extend_from_slice(&0x0201_4b50u32.to_le_bytes());
-        central.extend_from_slice(&20u16.to_le_bytes());
-        central.extend_from_slice(&20u16.to_le_bytes());
-        central.extend_from_slice(&0u16.to_le_bytes());
-        central.extend_from_slice(&0u16.to_le_bytes());
-        central.extend_from_slice(&0u16.to_le_bytes());
-        central.extend_from_slice(&0u16.to_le_bytes());
-        central.extend_from_slice(&crc.to_le_bytes());
-        central.extend_from_slice(&(数据.len() as u32).to_le_bytes());
-        central.extend_from_slice(&(数据.len() as u32).to_le_bytes());
-        central.extend_from_slice(&(名称.len() as u16).to_le_bytes());
-        central.extend_from_slice(&0u16.to_le_bytes());
-        central.extend_from_slice(&0u16.to_le_bytes());
-        central.extend_from_slice(&0u16.to_le_bytes());
-        central.extend_from_slice(&0u16.to_le_bytes());
-        central.extend_from_slice(&0u32.to_le_bytes());
-        central.extend_from_slice(&offset.to_le_bytes());
-        central.extend_from_slice(名称.as_bytes());
+        中央值.extend_from_slice(&0x0201_4b50u32.to_le_bytes());
+        中央值.extend_from_slice(&20u16.to_le_bytes());
+        中央值.extend_from_slice(&20u16.to_le_bytes());
+        中央值.extend_from_slice(&0u16.to_le_bytes());
+        中央值.extend_from_slice(&0u16.to_le_bytes());
+        中央值.extend_from_slice(&0u16.to_le_bytes());
+        中央值.extend_from_slice(&0u16.to_le_bytes());
+        中央值.extend_from_slice(&校验值.to_le_bytes());
+        中央值.extend_from_slice(&(数据.len() as u32).to_le_bytes());
+        中央值.extend_from_slice(&(数据.len() as u32).to_le_bytes());
+        中央值.extend_from_slice(&(名称.len() as u16).to_le_bytes());
+        中央值.extend_from_slice(&0u16.to_le_bytes());
+        中央值.extend_from_slice(&0u16.to_le_bytes());
+        中央值.extend_from_slice(&0u16.to_le_bytes());
+        中央值.extend_from_slice(&0u16.to_le_bytes());
+        中央值.extend_from_slice(&0u32.to_le_bytes());
+        中央值.extend_from_slice(&偏移.to_le_bytes());
+        中央值.extend_from_slice(名称.as_bytes());
     }
-    let cd_offset = 输出.len() as u32;
-    let cd_size = central.len() as u32;
-    输出.extend_from_slice(&central);
+    let 代码段偏移 = 输出.len() as u32;
+    let 代码段大小 = 中央值.len() as u32;
+    输出.extend_from_slice(&中央值);
     输出.extend_from_slice(&0x0605_4b50u32.to_le_bytes());
     输出.extend_from_slice(&0u16.to_le_bytes());
     输出.extend_from_slice(&0u16.to_le_bytes());
     输出.extend_from_slice(&(entries.len() as u16).to_le_bytes());
     输出.extend_from_slice(&(entries.len() as u16).to_le_bytes());
-    输出.extend_from_slice(&cd_size.to_le_bytes());
-    输出.extend_from_slice(&cd_offset.to_le_bytes());
+    输出.extend_from_slice(&代码段大小.to_le_bytes());
+    输出.extend_from_slice(&代码段偏移.to_le_bytes());
     输出.extend_from_slice(&0u16.to_le_bytes());
     输出
 }
@@ -240,11 +240,11 @@ fn 取32位(数据: &[u8], 位置: usize) -> Option<u32> {
 
 fn 压缩包条目(数据: &[u8]) -> Result<Vec<(String, Vec<u8>)>, 运行时错误> {
     // 从目录末尾往前找 EOCD。
-    let mut eocd = None;
+    let mut 中央目录 = None;
     let mut i = 数据.len().saturating_sub(22);
     loop {
         if 取32位(数据, i) == Some(0x0605_4b50) {
-            eocd = Some(i);
+            中央目录 = Some(i);
             break;
         }
         if i == 0 {
@@ -252,41 +252,41 @@ fn 压缩包条目(数据: &[u8]) -> Result<Vec<(String, Vec<u8>)>, 运行时错
         }
         i -= 1;
     }
-    let eocd = eocd.ok_or_else(|| 运行时错误::新建("OSError", "不是有效的 zip 数据"))?;
-    let 计数 = 取16位(数据, eocd + 10).unwrap_or(0) as usize;
-    let cd_offset = 取32位(数据, eocd + 16).unwrap_or(0) as usize;
-    let mut 位置 = cd_offset;
+    let 中央目录 = 中央目录.ok_or_else(|| 运行时错误::新建("OSError", "不是有效的 zip 数据"))?;
+    let 计数 = 取16位(数据, 中央目录 + 10).unwrap_or(0) as usize;
+    let 代码段偏移 = 取32位(数据, 中央目录 + 16).unwrap_or(0) as usize;
+    let mut 位置 = 代码段偏移;
     let mut 输出: Vec<(String, Vec<u8>)> = Vec::new();
     for _ in 0..计数 {
         if 取32位(数据, 位置) != Some(0x0201_4b50) {
             return Err(运行时错误::新建("OSError", "zip 目录损坏"));
         }
-        let method = 取16位(数据, 位置 + 10).unwrap_or(0);
-        let csize = 取32位(数据, 位置 + 20).unwrap_or(0) as usize;
-        let name_len = 取16位(数据, 位置 + 28).unwrap_or(0) as usize;
-        let extra_len = 取16位(数据, 位置 + 30).unwrap_or(0) as usize;
-        let comment_len = 取16位(数据, 位置 + 32).unwrap_or(0) as usize;
-        let local_off = 取32位(数据, 位置 + 42).unwrap_or(0) as usize;
-        let name_start = 位置 + 46;
-        let name_end = name_start + name_len;
-        if name_end > 数据.len() {
+        let 方法 = 取16位(数据, 位置 + 10).unwrap_or(0);
+        let 常量大小 = 取32位(数据, 位置 + 20).unwrap_or(0) as usize;
+        let 名称长度 = 取16位(数据, 位置 + 28).unwrap_or(0) as usize;
+        let 额外值长度 = 取16位(数据, 位置 + 30).unwrap_or(0) as usize;
+        let 注释长度 = 取16位(数据, 位置 + 32).unwrap_or(0) as usize;
+        let 局部表偏移 = 取32位(数据, 位置 + 42).unwrap_or(0) as usize;
+        let 名称起点 = 位置 + 46;
+        let 名称结束 = 名称起点 + 名称长度;
+        if 名称结束 > 数据.len() {
             return Err(运行时错误::新建("OSError", "zip 目录损坏"));
         }
-        let 名称 = String::from_utf8_lossy(&数据[name_start..name_end]).to_string();
-        let lname_len = 取16位(数据, local_off + 26).unwrap_or(0) as usize;
-        let lextra_len = 取16位(数据, local_off + 28).unwrap_or(0) as usize;
-        let data_start = local_off + 30 + lname_len + lextra_len;
-        if data_start + csize > 数据.len() {
+        let 名称 = String::from_utf8_lossy(&数据[名称起点..名称结束]).to_string();
+        let 逻辑名长度 = 取16位(数据, 局部表偏移 + 26).unwrap_or(0) as usize;
+        let 剩余长度长度 = 取16位(数据, 局部表偏移 + 28).unwrap_or(0) as usize;
+        let 数据起点 = 局部表偏移 + 30 + 逻辑名长度 + 剩余长度长度;
+        if 数据起点 + 常量大小 > 数据.len() {
             return Err(运行时错误::新建("OSError", "zip 数据损坏"));
         }
-        let 原文 = &数据[data_start..data_start + csize];
-        let 主体 = if method == 0 {
+        let 原文 = &数据[数据起点..数据起点 + 常量大小];
+        let 主体 = if 方法 == 0 {
             原文.to_vec()
         } else {
             return Err(运行时错误::新建("OSError", "暂不支持压缩的 zip 条目"));
         };
         输出.push((名称, 主体));
-        位置 = name_end + extra_len + comment_len;
+        位置 = 名称结束 + 额外值长度 + 注释长度;
     }
     Ok(输出)
 }
@@ -372,10 +372,10 @@ thread_local! {
         std::cell::RefCell::new(Vec::new());
 }
 
-fn 数据库分词(sql: &str) -> Vec<String> {
+fn 数据库分词(SQL语句: &str) -> Vec<String> {
     let mut 输出: Vec<String> = Vec::new();
     let mut 当前 = String::new();
-    for 字符 in sql.chars() {
+    for 字符 in SQL语句.chars() {
         if 字符.is_whitespace() || 字符 == ',' || 字符 == '(' || 字符 == ')' {
             if !当前.is_empty() {
                 输出.push(当前.clone());
@@ -406,18 +406,18 @@ fn 数据行相等(行项: &[值], 列数: &[String], cond_col: &str, cond_val: 
     }
 }
 
-fn 数据库执行语句(状态值: &mut 数据库状态, sql: &str) -> Result<值, 运行时错误> {
-    let toks = 数据库分词(sql);
-    if toks.is_empty() {
+fn 数据库执行语句(状态值: &mut 数据库状态, SQL语句: &str) -> Result<值, 运行时错误> {
+    let 记号集 = 数据库分词(SQL语句);
+    if 记号集.is_empty() {
         return Ok(值::空);
     }
-    match toks[0].as_str() {
+    match 记号集[0].as_str() {
         "建表" | "CREATE" => {
-            if toks.len() < 3 {
+            if 记号集.len() < 3 {
                 return Err(运行时错误::新建("DatabaseError", "建表 语法：建表 表名 (列1, 列2, ...)"));
             }
-            let 名称 = toks[1].clone();
-            let 列数: Vec<String> = toks[2..].to_vec();
+            let 名称 = 记号集[1].clone();
+            let 列数: Vec<String> = 记号集[2..].to_vec();
             状态值.表集.retain(|(n, _)| *n != 名称);
             状态值.表集.push((
                 名称,
@@ -429,18 +429,18 @@ fn 数据库执行语句(状态值: &mut 数据库状态, sql: &str) -> Result<�
             Ok(值::空)
         }
         "插入" | "INSERT" => {
-            if toks.len() < 4 {
+            if 记号集.len() < 4 {
                 return Err(运行时错误::新建("DatabaseError", "插入 语法：插入 表名 (列1, 列2) 值 (v1, v2)"));
             }
-            let 名称 = toks[1].clone();
-            let mut cols: Vec<String> = Vec::new();
+            let 名称 = 记号集[1].clone();
+            let mut 列集: Vec<String> = Vec::new();
             let mut i = 2usize;
-            while i < toks.len() && toks[i] != "值" && toks[i] != "VALUES" && toks[i] != "values" {
-                cols.push(toks[i].clone());
+            while i < 记号集.len() && 记号集[i] != "值" && 记号集[i] != "VALUES" && 记号集[i] != "values" {
+                列集.push(记号集[i].clone());
                 i += 1;
             }
             i += 1;
-            let 值集: Vec<值> = toks[i..].iter().map(|t| 数据库值(t)).collect();
+            let 值集: Vec<值> = 记号集[i..].iter().map(|t| 数据库值(t)).collect();
             let 表 = 状态值
                 .表集
                 .iter_mut()
@@ -449,7 +449,7 @@ fn 数据库执行语句(状态值: &mut 数据库状态, sql: &str) -> Result<�
                 .1
                 .clone();
             let mut 行项: Vec<值> = vec![值::空; 表.列数.len()];
-            for (k, c) in cols.iter().enumerate() {
+            for (k, c) in 列集.iter().enumerate() {
                 if let Some(下标) = 表.列数.iter().position(|x| x == c) {
                     if let Some(v) = 值集.get(k) {
                         行项[下标] = v.clone();
@@ -464,21 +464,21 @@ fn 数据库执行语句(状态值: &mut 数据库状态, sql: &str) -> Result<�
             Ok(值::空)
         }
         "查询" | "SELECT" => {
-            let mut cols: Vec<String> = Vec::new();
+            let mut 列集: Vec<String> = Vec::new();
             let mut i = 1usize;
-            while i < toks.len() && toks[i] != "从" && toks[i] != "FROM" && toks[i] != "from" {
-                cols.push(toks[i].clone());
+            while i < 记号集.len() && 记号集[i] != "从" && 记号集[i] != "FROM" && 记号集[i] != "from" {
+                列集.push(记号集[i].clone());
                 i += 1;
             }
             i += 1;
-            if i >= toks.len() {
+            if i >= 记号集.len() {
                 return Err(运行时错误::新建("DatabaseError", "查询 缺少表名"));
             }
-            let 名称 = toks[i].clone();
+            let 名称 = 记号集[i].clone();
             i += 1;
             let mut 条件: Option<(String, 值)> = None;
-            if i + 2 < toks.len() && toks[i + 1] == "=" {
-                条件 = Some((toks[i].clone(), 数据库值(&toks[i + 2])));
+            if i + 2 < 记号集.len() && 记号集[i + 1] == "=" {
+                条件 = Some((记号集[i].clone(), 数据库值(&记号集[i + 2])));
             }
             let 表 = 状态值
                 .表集
@@ -496,39 +496,39 @@ fn 数据库执行语句(状态值: &mut 数据库状态, sql: &str) -> Result<�
                 if !保留值 {
                     continue;
                 }
-                if cols.len() == 1 && (cols[0] == "*" || cols[0] == "全部") {
+                if 列集.len() == 1 && (列集[0] == "*" || 列集[0] == "全部") {
                     行数.push(值::新建列表(行项.clone()));
                 } else {
-                    let mut out_row: Vec<值> = Vec::new();
-                    for c in &cols {
+                    let mut 输出值行项: Vec<值> = Vec::new();
+                    for c in &列集 {
                         if let Some(下标) = 表.列数.iter().position(|x| x == c) {
-                            out_row.push(行项.get(下标).cloned().unwrap_or(值::空));
+                            输出值行项.push(行项.get(下标).cloned().unwrap_or(值::空));
                         }
                     }
-                    行数.push(值::新建列表(out_row));
+                    行数.push(值::新建列表(输出值行项));
                 }
             }
             Ok(值::新建列表(行数))
         }
         "更新" | "UPDATE" => {
-            if toks.len() < 4 {
+            if 记号集.len() < 4 {
                 return Err(运行时错误::新建("DatabaseError", "更新 语法：更新 表名 设 列 = 值 ..."));
             }
-            let 名称 = toks[1].clone();
+            let 名称 = 记号集[1].clone();
             let mut i = 2usize;
-            if toks[i] == "设" || toks[i] == "SET" || toks[i] == "set" {
+            if 记号集[i] == "设" || 记号集[i] == "SET" || 记号集[i] == "set" {
                 i += 1;
             }
-            let mut assigns: Vec<(String, 值)> = Vec::new();
+            let mut 赋值集: Vec<(String, 值)> = Vec::new();
             let mut 条件: Option<(String, 值)> = None;
-            while i < toks.len() {
-                if i + 2 < toks.len() && toks[i + 1] == "=" {
+            while i < 记号集.len() {
+                if i + 2 < 记号集.len() && 记号集[i + 1] == "=" {
                     // 判断这是赋值还是条件：条件出现在「赋值之后」的最后一个三元组。
-                    if i + 3 >= toks.len() {
-                        条件 = Some((toks[i].clone(), 数据库值(&toks[i + 2])));
+                    if i + 3 >= 记号集.len() {
+                        条件 = Some((记号集[i].clone(), 数据库值(&记号集[i + 2])));
                         break;
                     } else {
-                        assigns.push((toks[i].clone(), 数据库值(&toks[i + 2])));
+                        赋值集.push((记号集[i].clone(), 数据库值(&记号集[i + 2])));
                         i += 3;
                     }
                 } else {
@@ -543,7 +543,7 @@ fn 数据库执行语句(状态值: &mut 数据库状态, sql: &str) -> Result<�
                             None => true,
                         };
                         if 保留值 {
-                            for (c, v) in &assigns {
+                            for (c, v) in &赋值集 {
                                 if let Some(下标) = t.列数.iter().position(|x| x == c) {
                                     行项[下标] = v.clone();
                                 }
@@ -563,8 +563,8 @@ fn 数据库执行语句(状态值: &mut 数据库状态, sql: &str) -> Result<�
             Ok(值::新建列表(名称集))
         }
         "清空" | "DROP" | "drop" => {
-            if toks.len() >= 2 {
-                let 名称 = toks[1].clone();
+            if 记号集.len() >= 2 {
+                let 名称 = 记号集[1].clone();
                 状态值.表集.retain(|(n, _)| *n != 名称);
             }
             Ok(值::空)
@@ -611,22 +611,22 @@ fn 数据库名字(实参: &[值], i: usize) -> Result<String, 运行时错误> 
 
 fn 数据库执行(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 名称 = 数据库名字(&实参, 0)?;
-    let sql = 字符串(&实参, 1)?;
+    let SQL语句 = 字符串(&实参, 1)?;
     数据库状态.with(|c| {
-        let mut states = c.borrow_mut();
-        let 状态值 = states
+        let mut 状态集 = c.borrow_mut();
+        let 状态值 = 状态集
             .iter_mut()
             .find(|(n, _)| *n == 名称)
             .ok_or_else(|| 运行时错误::新建("DatabaseError", "连接已经失效"))?;
-        数据库执行语句(&mut 状态值.1, &sql)
+        数据库执行语句(&mut 状态值.1, &SQL语句)
     })
 }
 
 fn 数据库表名(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 名称 = 数据库名字(&实参, 0)?;
     数据库状态.with(|c| {
-        let states = c.borrow();
-        let 状态值 = states
+        let 状态集 = c.borrow();
+        let 状态值 = 状态集
             .iter()
             .find(|(n, _)| *n == 名称)
             .ok_or_else(|| 运行时错误::新建("DatabaseError", "连接已经失效"))?;
@@ -674,12 +674,12 @@ fn 线程启动(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运
         Some(值::文本(s)) => s.to_string(),
         _ => format!("线程{}", 线程任务.with(|c| c.borrow().len() + 1)),
     };
-    let call_args: Vec<值> = 实参[2..].to_vec();
+    let 调用实参集: Vec<值> = 实参[2..].to_vec();
     线程任务.with(|c| {
         c.borrow_mut().push(任务 {
             名称: 名称.clone(),
             函数值: 函数,
-            实参: call_args,
+            实参: 调用实参集,
         })
     });
     Ok(文本值(名称))
@@ -742,8 +742,8 @@ fn 线程数(_虚拟机: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行�
 
 fn 线程睡眠(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     if let Some(值::浮点(secs)) = 实参.first() {
-        let ms = (*secs * 1000.0) as u64;
-        std::thread::sleep(std::time::Duration::from_millis(ms.min(5000)));
+        let 毫秒值 = (*secs * 1000.0) as u64;
+        std::thread::sleep(std::time::Duration::from_millis(毫秒值.min(5000)));
     }
     Ok(值::空)
 }

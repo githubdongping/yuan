@@ -1,4 +1,4 @@
-﻿//! 内建命名空间 —— 对应 CPython 的 `Python/bltinmodule.c`。
+//! 内建命名空间 —— 对应 CPython 的 `Python/bltinmodule.c`。
 //!
 //! 所有内建函数都以**中文名**为主名注册，同时登记英文别名；
 //! 异常类型则同时登记中文名与英文名（两者指向同一个类型对象）。
@@ -64,7 +64,7 @@ fn 注册类型(map: &mut HashMap<String, 值>, 中文值2: &str, 英文值: &st
 /// 把内建函数与内建类型装入 `vm.内建表`。
 pub fn 安装(虚机: &mut 虚拟机) -> Result<(), 运行时错误> {
     crate::语法规范::植入中文别名();
-    let bt: Rc<内建类型表> = 虚机.内建类型表.clone();
+    let 基础表: Rc<内建类型表> = 虚机.内建类型表.clone();
     let mut b: HashMap<String, 值> = HashMap::new();
 
     // —— 内建函数 ——
@@ -130,47 +130,47 @@ pub fn 安装(虚机: &mut 虚拟机) -> Result<(), 运行时错误> {
     // 注意：`整数`/`文本` 这些名字**只**绑类型对象，调用时由 `虚拟机::实例化`
     // 负责转换。注册用的是 `or_insert`（先到先得），所以这里不能再有同名的
     // `注册函数`，否则类型名会被转换函数占住，`是否实例(x, 整数)` 就会报错。
-    注册类型(&mut b, "对象", "对象", &bt.对象类型);
-    注册类型(&mut b, "整数", "int", &bt.整数类型);
-    注册类型(&mut b, "浮点数", "float", &bt.浮点类型);
-    注册类型(&mut b, "复数", "complex", &bt.复数类型);
-    注册类型(&mut b, "分数", "fractions", &bt.分数类型);
-    注册类型(&mut b, "十进制", "decimal", &bt.十进制类型);
-    注册类型(&mut b, "内存视图", "memoryview", &bt.内存视图类型);
-    注册类型(&mut b, "布尔值", "bool", &bt.布尔类型);
-    注册类型(&mut b, "文本", "str", &bt.文本类型);
-    注册类型(&mut b, "字节串", "bytes", &bt.字节串类型);
-    注册类型(&mut b, "字节数组", "bytearray", &bt.字节数组类型);
-    注册类型(&mut b, "列表", "list", &bt.列表类型);
-    注册类型(&mut b, "元组", "tuple", &bt.元组类型);
-    注册类型(&mut b, "字典", "字典", &bt.字典类型);
-    注册类型(&mut b, "集合", "set", &bt.集合类型);
-    注册类型(&mut b, "冻结集合", "frozenset", &bt.冻结集合类型);
-    注册类型(&mut b, "类型", "type", &bt.类型类型);
-    注册类型(&mut b, "函数", "function", &bt.函数类型);
-    注册类型(&mut b, "模块", "module", &bt.模块类型);
+    注册类型(&mut b, "对象", "对象", &基础表.对象类型);
+    注册类型(&mut b, "整数", "int", &基础表.整数类型);
+    注册类型(&mut b, "浮点数", "float", &基础表.浮点类型);
+    注册类型(&mut b, "复数", "complex", &基础表.复数类型);
+    注册类型(&mut b, "分数", "fractions", &基础表.分数类型);
+    注册类型(&mut b, "十进制", "decimal", &基础表.十进制类型);
+    注册类型(&mut b, "内存视图", "memoryview", &基础表.内存视图类型);
+    注册类型(&mut b, "布尔值", "bool", &基础表.布尔类型);
+    注册类型(&mut b, "文本", "str", &基础表.文本类型);
+    注册类型(&mut b, "字节串", "bytes", &基础表.字节串类型);
+    注册类型(&mut b, "字节数组", "bytearray", &基础表.字节数组类型);
+    注册类型(&mut b, "列表", "list", &基础表.列表类型);
+    注册类型(&mut b, "元组", "tuple", &基础表.元组类型);
+    注册类型(&mut b, "字典", "字典", &基础表.字典类型);
+    注册类型(&mut b, "集合", "set", &基础表.集合类型);
+    注册类型(&mut b, "冻结集合", "frozenset", &基础表.冻结集合类型);
+    注册类型(&mut b, "类型", "type", &基础表.类型类型);
+    注册类型(&mut b, "函数", "function", &基础表.函数类型);
+    注册类型(&mut b, "模块", "module", &基础表.模块类型);
 
     // —— 建类与建实例的默认实现 ——
     // `类型.__新建__` 既处理 `类型(x)`，也处理 `类 名(...)` 的类创建；
     // `对象.__新建__` 是所有普通类的默认实例构造。
-    let 类型标记 = bt.类型类型.clone();
+    let 类型标记 = 基础表.类型类型.clone();
     {
         let mut d = 类型标记.字典字段.borrow_mut();
         let new = 按格式("__新建__", "__new__", 类型新建);
         d.insert("__新建__".to_string(), new.clone());
-        let init = 按格式("__初始化__", "__init__", 类型初始化);
-        d.insert("__初始化__".to_string(), init.clone());
+        let 初始值 = 按格式("__初始化__", "__init__", 类型初始化);
+        d.insert("__初始化__".to_string(), 初始值.clone());
     }
     类型标记.槽位表.borrow_mut().填充(&类型标记);
-    let object_t = bt.对象类型.clone();
+    let 对象值临时值 = 基础表.对象类型.clone();
     {
-        let mut d = object_t.字典字段.borrow_mut();
+        let mut d = 对象值临时值.字典字段.borrow_mut();
         let new = 按格式("__新建__", "__new__", 对象新建);
         d.insert("__新建__".to_string(), new.clone());
-        let hook = 按格式("__初始化子类__", "__init_subclass__", 对象初始化子类);
-        d.insert("__初始化子类__".to_string(), hook.clone());
+        let 钩子 = 按格式("__初始化子类__", "__init_subclass__", 对象初始化子类);
+        d.insert("__初始化子类__".to_string(), 钩子.clone());
     }
-    object_t.槽位表.borrow_mut().填充(&object_t);
+    对象值临时值.槽位表.borrow_mut().填充(&对象值临时值);
 
     // —— 常量 ——
     b.insert("真".to_string(), 值::布尔(true));
@@ -192,7 +192,7 @@ pub fn 安装(虚机: &mut 虚拟机) -> Result<(), 运行时错误> {
     b.insert("__名称__".to_string(), 文本值("内建"));
 
     // —— 描述符与 super ——
-    let obj_type = bt.对象类型.clone();
+    let 对象类型2 = 基础表.对象类型.clone();
     let mut 属性字典: HashMap<String, 值> = HashMap::new();
     for (中文值2, 英文值, f) in [
         ("__获取描述器__", "__get__", 属性取 as crate::值模块::原生函数),
@@ -206,7 +206,7 @@ pub fn 安装(虚机: &mut 虚拟机) -> Result<(), 运行时错误> {
     }
     let 属性类型 = crate::类型对象::新建类型(
         "属性",
-        std::slice::from_ref(&obj_type),
+        std::slice::from_ref(&对象类型2),
         属性字典,
         crate::类型对象::类型种类::对象,
         false,
@@ -221,7 +221,7 @@ pub fn 安装(虚机: &mut 虚拟机) -> Result<(), 运行时错误> {
     }
     let 类方法类型 = crate::类型对象::新建类型(
         "类方法",
-        std::slice::from_ref(&obj_type),
+        std::slice::from_ref(&对象类型2),
         类方法字典,
         crate::类型对象::类型种类::对象,
         false,
@@ -236,7 +236,7 @@ pub fn 安装(虚机: &mut 虚拟机) -> Result<(), 运行时错误> {
     }
     let 静态方法类型 = crate::类型对象::新建类型(
         "静态方法",
-        std::slice::from_ref(&obj_type),
+        std::slice::from_ref(&对象类型2),
         静态方法字典,
         crate::类型对象::类型种类::对象,
         false,
@@ -245,7 +245,7 @@ pub fn 安装(虚机: &mut 虚拟机) -> Result<(), 运行时错误> {
 
     let 超级类型 = crate::类型对象::新建类型(
         "超级",
-        std::slice::from_ref(&obj_type),
+        std::slice::from_ref(&对象类型2),
         HashMap::new(),
         crate::类型对象::类型种类::对象,
         false,
@@ -290,10 +290,10 @@ fn 睡眠(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错�
     if 秒集.is_nan() || 秒集 < 0.0 {
         return Err(虚机.构造运行时错误("ValueError", "睡眠 的秒数不能是负数或 NaN"));
     }
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs_f64(秒集);
-    let f = crate::事件循环::未来对象::待定(crate::事件循环::待办操作::睡眠(deadline));
+    let 截止时间 = std::time::Instant::now() + std::time::Duration::from_secs_f64(秒集);
+    let f = crate::事件循环::未来对象::待定(crate::事件循环::待办操作::睡眠(截止时间));
     // 任务运行期间 `vm.事件循环` 正被借出去跑，先暂存，循环下一步会收走。
-    虚机.待定定时器.push((deadline, f.clone()));
+    虚机.待定定时器.push((截止时间, f.clone()));
     Ok(值::未来(f))
 }
 
@@ -311,9 +311,9 @@ fn 运行(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错�
     };
     let 句柄 = 虚机.事件循环.提交(&协程值)?;
     // 循环需要 `&mut 虚拟机`，而它自己也是 `虚拟机` 的字段 —— 先搬出来再还给回去。
-    let mut lp = std::mem::take(&mut 虚机.事件循环);
-    let r = lp.运行(虚机);
-    虚机.事件循环 = lp;
+    let mut 低位指针 = std::mem::take(&mut 虚机.事件循环);
+    let r = 低位指针.运行(虚机);
+    虚机.事件循环 = 低位指针;
     r?;
     let 输出 = 句柄.borrow().结果();
     Ok(输出.unwrap_or(值::空))
@@ -385,12 +385,12 @@ fn 打印(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错�
 }
 
 fn 输入(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let prompt = if let Some(p) = 实参.first() {
+    let 提示值 = if let Some(p) = 实参.first() {
         虚机.转文本(p)?
     } else {
         String::new()
     };
-    print!("{}", prompt);
+    print!("{}", 提示值);
     use std::io::Write;
     let _ = std::io::stdout().flush();
     let mut 行 = String::new();
@@ -417,8 +417,8 @@ fn 长度(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错�
         值::迭代器(迭代项) => {
             let 借用值 = 迭代项.borrow();
             match 借用值.来源 {
-                crate::值模块::迭代来源::范围 { current, 结束, step } => {
-                    范围长度(current, 结束, step)
+                crate::值模块::迭代来源::范围 { 当前值, 结束, step } => {
+                    范围长度(当前值, 结束, step)
                 }
                 _ => return Err(类型错误("长度()：迭代器没有长度")),
             }
@@ -486,7 +486,7 @@ fn 范围(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错�
     // `范围(10 ** 9)` 因此是常数级内存，和 CPython 的 `range` 一致。
     Ok(值::迭代器(Rc::new(RefCell::new(crate::值模块::迭代器对象 {
         来源: crate::值模块::迭代来源::范围 {
-            current: 起点,
+            当前值: 起点,
             结束: 停止值,
             step,
         },
@@ -619,10 +619,10 @@ fn 是否实例(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行�
             None => return Err(类型错误("isinstance()：第二个参数必须是类型或类型元组")),
         },
     };
-    let actual = 虚机.类型(对象);
+    let 实际值 = 虚机.类型(对象);
     for t in &目标集 {
-        if Rc::ptr_eq(&actual, t)
-            || actual
+        if Rc::ptr_eq(&实际值, t)
+            || 实际值
                 .方法解析顺序
                 .borrow()
                 .iter()
@@ -690,8 +690,8 @@ fn 收集候选(虚机: &mut 虚拟机, 实参: &[值]) -> Result<Vec<值>, 运�
 }
 
 fn 取极值(虚机: &mut 虚拟机, 实参: Vec<值>, want_max: bool, 英文值: &str) -> Result<值, 运行时错误> {
-    let cands = 收集候选(虚机, &实参)?;
-    if cands.is_empty() {
+    let 候选集 = 收集候选(虚机, &实参)?;
+    if 候选集.is_empty() {
         return Err(运行时错误::新建(
             "ValueError",
             format!("{}()：参数为空", 英文值),
@@ -706,20 +706,20 @@ fn 取极值(虚机: &mut 虚拟机, 实参: Vec<值>, want_max: bool, 英文值
             _ => return Err(类型错误(format!("{}() 不支持关键字参数 “{}”", 英文值, k))),
         }
     }
-    let keyof = |虚机: &mut 虚拟机, v: &值| -> Result<值, 运行时错误> {
+    let 键函数 = |虚机: &mut 虚拟机, v: &值| -> Result<值, 运行时错误> {
         match &键值 {
             Some(f) => 虚机.调用值(f, vec![v.clone()], vec![]),
             None => Ok(v.clone()),
         }
     };
-    let mut 最优值 = cands[0].clone();
-    let mut best_key = keyof(虚机, &最优值)?;
-    for c in cands.iter().skip(1) {
-        let ck = keyof(虚机, c)?;
+    let mut 最优值 = 候选集[0].clone();
+    let mut 最优值键值 = 键函数(虚机, &最优值)?;
+    for c in 候选集.iter().skip(1) {
+        let 检查值 = 键函数(虚机, c)?;
         let 操作 = if want_max { 比较运算::大于 } else { 比较运算::小于 };
-        if 虚机.比较(操作, &ck, &best_key)?.为真() {
+        if 虚机.比较(操作, &检查值, &最优值键值)?.为真() {
             最优值 = c.clone();
-            best_key = ck;
+            最优值键值 = 检查值;
         }
     }
     Ok(最优值)
@@ -736,8 +736,8 @@ fn 求和(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错�
     let 项目 = 逐项(虚机, 取实参(&实参, 0, "sum")?)?;
     let 起点 = 实参.get(1).cloned().unwrap_or(值::整数(0));
     // 整数相加保持精确整数（CPython 3.12+ 对整数仍是精确累加）。
-    let all_int = matches!(起点, 值::整数(_)) && 项目.iter().all(|v| matches!(v, 值::整数(_)));
-    if all_int {
+    let 全部整数 = matches!(起点, 值::整数(_)) && 项目.iter().all(|v| matches!(v, 值::整数(_)));
+    if 全部整数 {
         let mut 累加器: i128 = match 起点 {
             值::整数(n) => n as i128,
             _ => 0,
@@ -752,10 +752,10 @@ fn 求和(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错�
         }
     }
     // 浮点情形用 Neumaier 补偿求和，匹配 CPython 3.12+ 的 `sum([0.1, 0.2, 0.3]) == 0.6`。
-    let all_num = matches!(起点, 值::整数(_) | 值::浮点(_))
+    let 全部数值 = matches!(起点, 值::整数(_) | 值::浮点(_))
         && 项目.iter().all(|v| matches!(v, 值::整数(_) | 值::浮点(_)));
-    if all_num {
-        let any_float = matches!(起点, 值::浮点(_)) || 项目.iter().any(|v| matches!(v, 值::浮点(_)));
+    if 全部数值 {
+        let 任意值浮点 = matches!(起点, 值::浮点(_)) || 项目.iter().any(|v| matches!(v, 值::浮点(_)));
         let mut s = match 起点 {
             值::整数(n) => n as f64,
             值::浮点(f) => f,
@@ -776,7 +776,7 @@ fn 求和(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错�
             s = t;
         }
         let 合计 = s + c;
-        if !any_float {
+        if !任意值浮点 {
             let r = 合计.round();
             if (合计 - r).abs() <= 1e-9 * 合计.abs().max(1.0) {
                 return Ok(值::浮点(r));
@@ -1045,15 +1045,15 @@ fn 幂(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误>
     if 实参.len() == 2 {
         return 虚机.二元运算(crate::语法树::二元运算::幂, &实参[0], &实参[1]);
     }
-    let to_i = |v: &值| -> Result<i128, 运行时错误> {
+    let 到序号 = |v: &值| -> Result<i128, 运行时错误> {
         match v {
             值::整数(i) => Ok(*i as i128),
             _ => Err(类型错误("幂() 的三参数形式只支持整数")),
         }
     };
-    let 基准 = to_i(&实参[0])?;
-    let exp = to_i(&实参[1])?;
-    let m = to_i(&实参[2])?;
+    let 基准 = 到序号(&实参[0])?;
+    let exp = 到序号(&实参[1])?;
+    let m = 到序号(&实参[2])?;
     if m == 0 {
         return Err(运行时错误::新建("ValueError", "幂() 的模不能为零".to_string()));
     }
@@ -1103,29 +1103,29 @@ fn 变量(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错�
 fn 标识值(v: &值) -> i64 {
     use std::collections::hash_map::DefaultHasher;
     use std::hash::{Hash, Hasher};
-    let thin = |p: *const u8| p as usize as i64;
+    let 细值 = |p: *const u8| p as usize as i64;
     match v {
-        值::大整数(r) => thin(Rc::as_ptr(r) as *const u8),
-        值::内存视图(r) => thin(Rc::as_ptr(r) as *const u8),
-        值::部分(r) => thin(Rc::as_ptr(r) as *const u8),
-        值::文本(r) => thin(r.as_ptr()),
-        值::字节串(r) => thin(Rc::as_ptr(r) as *const u8),
-        值::字节数组(r) => thin(Rc::as_ptr(r) as *const u8),
-        值::列表(r) => thin(Rc::as_ptr(r) as *const u8),
-        值::元组(r) => thin(Rc::as_ptr(r) as *const u8),
-        值::字典(r) => thin(Rc::as_ptr(r) as *const u8),
-        值::字典视图(r, _) => thin(Rc::as_ptr(r) as *const u8),
-        值::集合(r) => thin(Rc::as_ptr(r) as *const u8),
-        值::冻结集合(r) => thin(Rc::as_ptr(r) as *const u8),
-        值::实例(r) => thin(Rc::as_ptr(r) as *const u8),
-        值::类型(r) => thin(Rc::as_ptr(r) as *const u8),
-        值::函数(r) => thin(Rc::as_ptr(r) as *const u8),
-        值::内建(r) => thin(Rc::as_ptr(r) as *const u8),
-        值::绑定方法(r) => thin(Rc::as_ptr(r) as *const u8),
-        值::模块(r) => thin(Rc::as_ptr(r) as *const u8),
-        值::迭代器(r) => thin(Rc::as_ptr(r) as *const u8),
-        值::生成器(r) => thin(Rc::as_ptr(r) as *const u8),
-        值::未来(r) => thin(Rc::as_ptr(r) as *const u8),
+        值::大整数(r) => 细值(Rc::as_ptr(r) as *const u8),
+        值::内存视图(r) => 细值(Rc::as_ptr(r) as *const u8),
+        值::部分(r) => 细值(Rc::as_ptr(r) as *const u8),
+        值::文本(r) => 细值(r.as_ptr()),
+        值::字节串(r) => 细值(Rc::as_ptr(r) as *const u8),
+        值::字节数组(r) => 细值(Rc::as_ptr(r) as *const u8),
+        值::列表(r) => 细值(Rc::as_ptr(r) as *const u8),
+        值::元组(r) => 细值(Rc::as_ptr(r) as *const u8),
+        值::字典(r) => 细值(Rc::as_ptr(r) as *const u8),
+        值::字典视图(r, _) => 细值(Rc::as_ptr(r) as *const u8),
+        值::集合(r) => 细值(Rc::as_ptr(r) as *const u8),
+        值::冻结集合(r) => 细值(Rc::as_ptr(r) as *const u8),
+        值::实例(r) => 细值(Rc::as_ptr(r) as *const u8),
+        值::类型(r) => 细值(Rc::as_ptr(r) as *const u8),
+        值::函数(r) => 细值(Rc::as_ptr(r) as *const u8),
+        值::内建(r) => 细值(Rc::as_ptr(r) as *const u8),
+        值::绑定方法(r) => 细值(Rc::as_ptr(r) as *const u8),
+        值::模块(r) => 细值(Rc::as_ptr(r) as *const u8),
+        值::迭代器(r) => 细值(Rc::as_ptr(r) as *const u8),
+        值::生成器(r) => 细值(Rc::as_ptr(r) as *const u8),
+        值::未来(r) => 细值(Rc::as_ptr(r) as *const u8),
         _ => {
             let mut h = DefaultHasher::new();
             v.hash(&mut h);
@@ -1330,7 +1330,7 @@ fn 转进制(mut n: u64, 基准: u32) -> String {
     String::from_utf8(缓冲).unwrap_or_default()
 }
 
-fn 整数进制文本(虚机: &mut 虚拟机, 实参: Vec<值>, 前缀: &str, radix: u32, radix_base: &str) -> Result<值, 运行时错误> {
+fn 整数进制文本(虚机: &mut 虚拟机, 实参: Vec<值>, 前缀: &str, 进制: u32, radix_base: &str) -> Result<值, 运行时错误> {
     let _ = 虚机;
     let n = match 取实参(&实参, 0, radix_base)? {
         值::整数(n) => *n,
@@ -1339,7 +1339,7 @@ fn 整数进制文本(虚机: &mut 虚拟机, 实参: Vec<值>, 前缀: &str, ra
     };
     let 负向值 = n < 0;
     let abs = if 负向值 { (n as i128).unsigned_abs() as u64 } else { n as u64 };
-    let 文本2 = format!("{}{}{}", if 负向值 { "-" } else { "" }, 前缀, 转进制(abs, radix));
+    let 文本2 = format!("{}{}{}", if 负向值 { "-" } else { "" }, 前缀, 转进制(abs, 进制));
     Ok(值::文本(Rc::from(文本2)))
 }
 
@@ -1394,7 +1394,7 @@ fn 打开(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错�
         值::文本(s) => s.to_string(),
         其他 => return Err(类型错误(format!("打开()：路径应当是文本，而得到「{}」", 其他.类型名()))),
     };
-    let content = match std::fs::read_to_string(&path) {
+    let 内容 = match std::fs::read_to_string(&path) {
         Ok(c) => c,
         Err(e) => {
             return Err(运行时错误::新建(
@@ -1403,7 +1403,7 @@ fn 打开(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错�
             ))
         }
     };
-    Ok(文本值(content))
+    Ok(文本值(内容))
 }
 
 fn 退出(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
@@ -1487,11 +1487,11 @@ fn 属性设(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时�
 fn 属性删除(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 自身 = 实参.first().cloned().unwrap_or(值::空);
     let 对象 = 实参.get(1).cloned().unwrap_or(值::空);
-    let deleter = 属性字段(&自身, "删");
-    if matches!(deleter, 值::空) {
+    let 删除器 = 属性字段(&自身, "删");
+    if matches!(删除器, 值::空) {
         return Err(虚机.构造运行时错误("AttributeError", "属性没有删除器，不能删除"));
     }
-    虚机.调用值(&deleter, vec![对象], vec![])?;
+    虚机.调用值(&删除器, vec![对象], vec![])?;
     Ok(值::空)
 }
 
@@ -1588,7 +1588,7 @@ fn 属性(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错�
     if 实参.is_empty() {
         return Err(类型错误("属性() 至少需要一个获取器"));
     }
-    let pt = 虚机.内建类型表.属性类型.clone();
+    let 位置二 = 虚机.内建类型表.属性类型.clone();
     let mut 字典 = HashMap::new();
     字典.insert("获取器".to_string(), 实参[0].clone());
     字典.insert(
@@ -1596,7 +1596,7 @@ fn 属性(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错�
         实参.get(1).cloned().unwrap_or(值::空),
     );
     Ok(值::新建实例(实例 {
-        所属类: pt,
+        所属类: 位置二,
         字典字段: RefCell::new(字典),
         载荷: RefCell::new(None),
     }))

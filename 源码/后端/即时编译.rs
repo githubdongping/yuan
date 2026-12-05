@@ -151,12 +151,12 @@ mod tests {
         let mut b = 汇编::新建();
         b.移动立即64(寄存器::累加寄存器, 2);
         b.返回();
-        let ba = 可执行缓冲::新建(a.字节序列()).unwrap();
-        let bb = 可执行缓冲::新建(b.字节序列()).unwrap();
-        let fa: extern "system" fn() -> i64 = unsafe { std::mem::transmute(ba.入口()) };
-        let fb: extern "system" fn() -> i64 = unsafe { std::mem::transmute(bb.入口()) };
-        assert_eq!(fa(), 1);
-        assert_eq!(fb(), 2);
-        assert_eq!(fa(), 1);
+        let 基础数组 = 可执行缓冲::新建(a.字节序列()).unwrap();
+        let 块集 = 可执行缓冲::新建(b.字节序列()).unwrap();
+        let 文件甲: extern "system" fn() -> i64 = unsafe { std::mem::transmute(基础数组.入口()) };
+        let 文件乙: extern "system" fn() -> i64 = unsafe { std::mem::transmute(块集.入口()) };
+        assert_eq!(文件甲(), 1);
+        assert_eq!(文件乙(), 2);
+        assert_eq!(文件甲(), 1);
     }
 }
