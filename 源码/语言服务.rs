@@ -485,6 +485,24 @@ impl 服务 {
                     写消息(&响应(&id, 结果));
                 }
             }
+            "textDocument/definition" => {
+                if let Some(id) = id {
+                    let 结果 = self.定义跳转(&参数);
+                    写消息(&响应(&id, 结果));
+                }
+            }
+            "textDocument/rename" => {
+                if let Some(id) = id {
+                    let 结果 = self.重命名(&参数);
+                    写消息(&响应(&id, 结果));
+                }
+            }
+            "textDocument/documentHighlight" => {
+                if let Some(id) = id {
+                    let 结果 = self.高亮(&参数);
+                    写消息(&响应(&id, 结果));
+                }
+            }
             _ => {
                 // 未实现的方法：请求回 null，通知忽略。
                 if let Some(id) = id {
@@ -510,6 +528,9 @@ impl 服务 {
                     ),
                     ("hoverProvider".into(), JSON::布尔(true)),
                     ("documentSymbolProvider".into(), JSON::布尔(true)),
+                    ("definitionProvider".into(), JSON::布尔(true)),
+                    ("renameProvider".into(), JSON::布尔(true)),
+                    ("documentHighlightProvider".into(), JSON::布尔(true)),
                 ]),
             ),
             (
@@ -660,6 +681,122 @@ impl 服务 {
         集合.into_iter().collect()
     }
 
+    /// 全文档找 `词` 的整词出现位置（行、列），按出现顺序。
+    fn 出现位置(&self, 词: &str) -> Vec<(u32, u32)> {
+        let mut 结果 = Vec::new();
+        let 词长 = 词.chars().count();
+        for (行号, 行) in self.文档.lines().enumerate() {
+            let 字符集: Vec<char> = 行.chars().collect();
+            let 是标识 = |c: char| c.is_alphanumeric() || c == '_';
+            let mut i = 0;
+            while i + 词长 <= 字符集.len() {
+                let 片段: String = 字符集[i..i + 词长].iter().collect();
+                let 左界 = i == 0 || !是标识(字符集[i - 1]);
+                let 右界 = i + 词长 == 字符集.len() || !是标识(字符集[i + 词长]);
+                if 片段 == 词 && 左界 && 右界 {
+                    结果.push((行号 as u32, i as u32));
+                    i += 词长;
+                } else {
+                    i += 1;
+                }
+            }
+        }
+        结果
+    }
+
+    /// 定义位置：`定义 词`、`类 词`，或行首 `词 =`（模块级赋值）。
+    fn 定义位置(&self, 词: &str) -> Option<(u32, u32)> {
+        for (行号, 行) in self.文档.lines().enumerate() {
+            let 去掉缩进 = 行.trim_start();
+            let 缩进 = 行.chars().count() - 去掉缩进.chars().count();
+            let 候选 = [
+                format!("定义 {}(", 词),
+                format!("定义 {} ", 词),
+                format!("定义 {}:", 词),
+                format!("类 {}:", 词),
+                format!("类 {}(", 词),
+                format!("{} = ", 词),
+            ];
+            if 候选.iter().any(|前缀| 去掉缩进.starts_with(前缀.as_str())) {
+                let 列 = if 去掉缩进.starts_with(&format!("{} = ", 词)) {
+                    缩进 as u32
+                } else {
+                    // `定义 ` / `类 ` 之后
+                    (缩进 + 3) as u32
+                };
+                return Some((行号 as u32, 列));
+            }
+        }
+        None
+    }
+
+    fn 定义跳转(&self, 参数: &JSON) -> JSON {
+        let (行, 列) = Self::位置(参数);
+        let (词, _) = self.光标词(行, 列);
+        if 词.is_empty() {
+            return JSON::空;
+        }
+        let (定行, 定列) = match self.定义位置(&词) {
+            Some(位置) => 位置,
+            None => return JSON::空,
+        };
+        JSON::对象(vec![
+            ("uri".into(), JSON::字符串(self.地址.clone())),
+            ("range".into(), 范围(定行, 定列, 词.chars().count() as u32)),
+        ])
+    }
+
+    fn 重命名(&self, 参数: &JSON) -> JSON {
+        let (行, 列) = Self::位置(参数);
+        let (词, _) = self.光标词(行, 列);
+        let 新名 = 参数
+            .取("newName")
+            .and_then(JSON::文本)
+            .unwrap_or("")
+            .to_string();
+        if 词.is_empty() || 新名.is_empty() {
+            return JSON::空;
+        }
+        let 词长 = 词.chars().count() as u32;
+        let 编辑集: Vec<JSON> = self
+            .出现位置(&词)
+            .into_iter()
+            .map(|(行, 列)| {
+                JSON::对象(vec![
+                    ("range".into(), 范围(行, 列, 词长)),
+                    ("newText".into(), JSON::字符串(新名.clone())),
+                ])
+            })
+            .collect();
+        if 编辑集.is_empty() {
+            return JSON::空;
+        }
+        JSON::对象(vec![(
+            "changes".into(),
+            JSON::对象(vec![(self.地址.clone(), JSON::数组(编辑集))]),
+        )])
+    }
+
+    fn 高亮(&self, 参数: &JSON) -> JSON {
+        let (行, 列) = Self::位置(参数);
+        let (词, _) = self.光标词(行, 列);
+        if 词.is_empty() {
+            return JSON::数组(Vec::new());
+        }
+        let 词长 = 词.chars().count() as u32;
+        let 项: Vec<JSON> = self
+            .出现位置(&词)
+            .into_iter()
+            .map(|(行, 列)| {
+                JSON::对象(vec![
+                    ("range".into(), 范围(行, 列, 词长)),
+                    ("kind".into(), JSON::数字(1.0)),
+                ])
+            })
+            .collect();
+        JSON::数组(项)
+    }
+
     fn 发布诊断(&self) {
         let mut 项 = Vec::new();
         match 解析器::解析_源码(&self.文档, "当前.y") {
@@ -712,4 +849,64 @@ pub fn 运行() -> ExitCode {
         }
     }
     ExitCode::SUCCESS
+}
+
+#[cfg(test)]
+mod 测试 {
+    use super::*;
+
+    fn 造服务(文本: &str) -> 服务 {
+        let mut s = 服务::新建();
+        s.地址 = "file:///测试.y".to_string();
+        s.文档 = 文本.to_string();
+        s
+    }
+
+    #[test]
+    fn 定义跳转找到函数定义行() {
+        let s = 造服务("定义 问候():\n    返回 1\n打印(问候())\n");
+        let 参数 = JSON::对象(vec![
+            ("position".into(), JSON::对象(vec![
+                ("line".into(), JSON::数字(2.0)),
+                ("character".into(), JSON::数字(4.0)),
+            ])),
+        ]);
+        let 结果 = s.定义跳转(&参数);
+        let 行 = 结果.取("range").and_then(|r| r.取("start")).and_then(|p| p.取("line")).and_then(JSON::整数);
+        assert_eq!(行, Some(0));
+    }
+
+    #[test]
+    fn 重命名返回整词替换() {
+        let s = 造服务("甲 = 1\n打印(甲 + 甲)\n");
+        let 参数 = JSON::对象(vec![
+            ("position".into(), JSON::对象(vec![
+                ("line".into(), JSON::数字(1.0)),
+                ("character".into(), JSON::数字(3.0)),
+            ])),
+            ("newName".into(), JSON::字符串("乙".into())),
+        ]);
+        let 结果 = s.重命名(&参数);
+        let 编辑 = 结果.取("changes").and_then(|c| c.取("file:///测试.y")).and_then(|v| match v {
+            JSON::数组(项) => Some(项.len()),
+            _ => None,
+        });
+        assert_eq!(编辑, Some(3));
+    }
+
+    #[test]
+    fn 高亮列出全部出现() {
+        let s = 造服务("x = 1\nprint(x)\nx = 2\n");
+        let 参数 = JSON::对象(vec![
+            ("position".into(), JSON::对象(vec![
+                ("line".into(), JSON::数字(1.0)),
+                ("character".into(), JSON::数字(6.0)),
+            ])),
+        ]);
+        let 结果 = s.高亮(&参数);
+        match 结果 {
+            JSON::数组(项) => assert_eq!(项.len(), 3),
+            _ => panic!("应为数组"),
+        }
+    }
 }
