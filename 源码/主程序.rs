@@ -241,7 +241,7 @@ fn run_source_args(
     if native_mode() {
         return run_native(src, filename);
     }
-    let mut vm = match yuanyu::虚拟机::Vm::new() {
+    let mut vm = match yuanyu::虚拟机::虚拟机::new() {
         Ok(v) => v,
         Err(e) => {
             eprintln!("{}", e);
@@ -596,7 +596,7 @@ fn run_interpreted(src: &str, filename: &str, entry: &str) -> Result<i64, i32> {
             return Err(1);
         }
     };
-    let mut vm = match yuanyu::虚拟机::Vm::new() {
+    let mut vm = match yuanyu::虚拟机::虚拟机::new() {
         Ok(v) => v,
         Err(e) => {
             eprintln!("{}", e);
@@ -1207,7 +1207,7 @@ fn repl() -> ExitCode {
         println!("输入「退出()」结束。");
     }
     let mut buffer = String::new();
-    let mut vm = match yuanyu::虚拟机::Vm::new() {
+    let mut vm = match yuanyu::虚拟机::虚拟机::new() {
         Ok(v) => v,
         Err(e) => {
             eprintln!("{}", e);
@@ -1259,7 +1259,7 @@ fn repl() -> ExitCode {
 }
 
 /// 交互式解释器里执行一段源码，并把结果打印出来。
-fn run_repl_chunk(vm: &mut yuanyu::虚拟机::Vm, src: &str) {
+fn run_repl_chunk(vm: &mut yuanyu::虚拟机::虚拟机, src: &str) {
     match compile(src, "<交互>") {
         Ok(code) => match vm.run_repl_code(code) {
             Ok(v) => {

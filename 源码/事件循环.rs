@@ -20,7 +20,7 @@ use std::time::{Duration, Instant};
 
 use crate::错误::运行时错误;
 use crate::值::Value;
-use crate::虚拟机::{帧, Vm};
+use crate::虚拟机::{帧, 虚拟机};
 
 /// 还没完成的操作。
 pub enum PendingOp {
@@ -207,7 +207,7 @@ impl EventLoop {
     }
 
     /// 走一步。返回 `false` 表示既没有可跑的任务，也没有还没到点的定时器。
-    fn step(&mut self, vm: &mut Vm) -> Result<bool, 运行时错误> {
+    fn step(&mut self, vm: &mut 虚拟机) -> Result<bool, 运行时错误> {
         self.steps += 1;
         if self.steps > self.step_limit {
             return Err(运行时错误::new(
@@ -275,7 +275,7 @@ impl EventLoop {
         Ok(false)
     }
 
-    fn resume(&mut self, vm: &mut Vm, id: u64) -> Result<(), 运行时错误> {
+    fn resume(&mut self, vm: &mut 虚拟机, id: u64) -> Result<(), 运行时错误> {
         let task = match self.tasks.get(&id) {
             Some(t) => t.clone(),
             None => return Ok(()),
@@ -307,7 +307,7 @@ impl EventLoop {
     }
 
     /// 跑到所有任务结束、所有定时器到点为止。
-    pub fn run(&mut self, vm: &mut Vm) -> Result<(), 运行时错误> {
+    pub fn run(&mut self, vm: &mut 虚拟机) -> Result<(), 运行时错误> {
         while self.step(vm)? {}
         // 剩下的都是「等一个永远不会被完成的未来」。
         let stuck: Vec<String> = self

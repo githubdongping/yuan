@@ -22,7 +22,7 @@ fn 网络文本(v: &Value) -> Result<String, 运行时错误> {
 }
 
 /// `解析网址("http://example.com:8080/a/b?q=1")` → `{方案, 主机, 端口, 路径, 查询}`。
-fn 网络解析网址(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, 运行时错误> {
+fn 网络解析网址(_vm: &mut 虚拟机, args: Vec<Value>) -> Result<Value, 运行时错误> {
     let url = string(&args, 0)?;
     let (scheme, rest) = match url.find("://") {
         Some(i) => (url[..i].to_string(), url[i + 3..].to_string()),
@@ -60,7 +60,7 @@ fn 网络解析网址(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, 运行时
     ]))
 }
 
-fn 网络打开(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, 运行时错误> {
+fn 网络打开(_vm: &mut 虚拟机, args: Vec<Value>) -> Result<Value, 运行时错误> {
     let url = string(&args, 0)?;
     let timeout_ms = match args.get(1) {
         Some(Value::Int(n)) => *n,
@@ -115,7 +115,7 @@ fn 网络打开(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, 运行时错误
     ]))
 }
 
-fn 网络获取(vm: &mut Vm, args: Vec<Value>) -> Result<Value, 运行时错误> {
+fn 网络获取(vm: &mut 虚拟机, args: Vec<Value>) -> Result<Value, 运行时错误> {
     let r = 网络打开(vm, args)?;
     if let Value::Dict(d) = &r {
         if let Some(v) = d.borrow().get(&Value::Str(Rc::from("正文"))) {
@@ -144,13 +144,13 @@ fn 调度项(v: &Value) -> Result<Rc<RefCell<Vec<Value>>>, 运行时错误> {
     Err(文本错误("调度器对象不合法"))
 }
 
-fn 调度新建(_vm: &mut Vm, _args: Vec<Value>) -> Result<Value, 运行时错误> {
+fn 调度新建(_vm: &mut 虚拟机, _args: Vec<Value>) -> Result<Value, 运行时错误> {
     let mut d = 字典::new();
     d.insert(Value::Str(Rc::from("任务")), Value::new_list(Vec::new()));
     Ok(Value::new_dict(d))
 }
 
-fn 调度进入(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, 运行时错误> {
+fn 调度进入(_vm: &mut 虚拟机, args: Vec<Value>) -> Result<Value, 运行时错误> {
     let sched = 取实参(&args, 0)?;
     let items = 调度项(&sched)?;
     let delay = match 取实参(&args, 1)? {
@@ -171,7 +171,7 @@ fn 调度进入(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, 运行时错误
     Ok(Value::None)
 }
 
-fn 调度运行(vm: &mut Vm, args: Vec<Value>) -> Result<Value, 运行时错误> {
+fn 调度运行(vm: &mut 虚拟机, args: Vec<Value>) -> Result<Value, 运行时错误> {
     let sched = 取实参(&args, 0)?;
     let items = 调度项(&sched)?;
     let mut tasks: Vec<Value> = items.borrow().clone();
@@ -201,7 +201,7 @@ fn 调度运行(vm: &mut Vm, args: Vec<Value>) -> Result<Value, 运行时错误>
     Ok(Value::None)
 }
 
-fn 调度空(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, 运行时错误> {
+fn 调度空(_vm: &mut 虚拟机, args: Vec<Value>) -> Result<Value, 运行时错误> {
     let sched = 取实参(&args, 0)?;
     let items = 调度项(&sched)?;
     let empty = items.borrow().is_empty();
@@ -228,13 +228,13 @@ fn 选择器项(v: &Value) -> Result<Rc<RefCell<Vec<Value>>>, 运行时错误> {
     Err(文本错误("选择器对象不合法"))
 }
 
-fn 选择器新建(_vm: &mut Vm, _args: Vec<Value>) -> Result<Value, 运行时错误> {
+fn 选择器新建(_vm: &mut 虚拟机, _args: Vec<Value>) -> Result<Value, 运行时错误> {
     let mut d = 字典::new();
     d.insert(Value::Str(Rc::from("项")), Value::new_list(Vec::new()));
     Ok(Value::new_dict(d))
 }
 
-fn 选择器注册(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, 运行时错误> {
+fn 选择器注册(_vm: &mut 虚拟机, args: Vec<Value>) -> Result<Value, 运行时错误> {
     let sel = 取实参(&args, 0)?;
     let items = 选择器项(&sel)?;
     let obj = 取实参(&args, 1)?;
@@ -244,14 +244,14 @@ fn 选择器注册(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, 运行时错
     Ok(key)
 }
 
-fn 选择器选择(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, 运行时错误> {
+fn 选择器选择(_vm: &mut 虚拟机, args: Vec<Value>) -> Result<Value, 运行时错误> {
     let sel = 取实参(&args, 0)?;
     let items = 选择器项(&sel)?;
     let out: Vec<Value> = items.borrow().clone();
     Ok(Value::new_list(out))
 }
 
-fn 选择器注销(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, 运行时错误> {
+fn 选择器注销(_vm: &mut 虚拟机, args: Vec<Value>) -> Result<Value, 运行时错误> {
     let sel = 取实参(&args, 0)?;
     let items = 选择器项(&sel)?;
     let obj = 取实参(&args, 1)?;

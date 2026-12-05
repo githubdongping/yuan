@@ -197,7 +197,7 @@ pub struct ProfileReport {
     pub total_ns: u64,
 }
 
-pub struct Vm {
+pub struct 虚拟机 {
     /// 全局命名空间。
     pub globals: Rc<RefCell<HashMap<String, Value>>>,
     /// 内建命名空间。
@@ -261,11 +261,11 @@ pub struct Vm {
     pub 调试: Option<调试状态>,
 }
 
-impl Vm {
+impl 虚拟机 {
     /// 新建虚拟机。
-    pub fn new() -> Result<Vm, 运行时错误> {
+    pub fn new() -> Result<虚拟机, 运行时错误> {
         let btypes = BuiltinTypes::new()?;
-        let mut vm = Vm {
+        let mut vm = 虚拟机 {
             globals: Rc::new(RefCell::new(HashMap::new())),
             builtins: Rc::new(RefCell::new(HashMap::new())),
             modules: Rc::new(RefCell::new(HashMap::new())),
@@ -6594,7 +6594,7 @@ impl Vm {
 
     /// 执行一个用源语言写的内建模块，并把结果登记成模块对象。
     ///
-    /// 与 [`Vm::import_module`] 的区别：源码已经嵌在可执行文件里（`include_str!`），
+    /// 与 [`虚拟机::import_module`] 的区别：源码已经嵌在可执行文件里（`include_str!`），
     /// 不落磁盘；模块在独立的全局命名空间里执行，执行完把名字收进模块字典。
     pub fn install_source_module(&mut self, name: &str, src: &str) -> Result<(), 运行时错误> {
         let shown = format!("<内置模块 {}>", name);
@@ -6769,8 +6769,8 @@ impl Vm {
 mod 测试 {
     use super::*;
 
-    fn 造_vm() -> Vm {
-        Vm::new().expect("建不出虚拟机")
+    fn 造_vm() -> 虚拟机 {
+        虚拟机::new().expect("建不出虚拟机")
     }
 
     #[test]
@@ -6923,7 +6923,7 @@ pub fn value_identical(a: &Value, b: &Value) -> bool {
 /// 自由函数形式的调用（供 `types.rs` 的描述符协议使用）。
 ///
 /// 只在**没有虚拟机上下文**时可用；需要回调用户代码的场景请用
-/// `Vm::call_value`。
+/// `虚拟机::call_value`。
 pub fn call_callable(
     callable: &Value,
     args: Vec<Value>,
@@ -6932,11 +6932,11 @@ pub fn call_callable(
     match callable {
         Value::Builtin(b) => {
             let func = b.func;
-            let mut vm = Vm::new()?;
+            let mut vm = 虚拟机::new()?;
             func(&mut vm, args)
         }
         Value::Function(f) => {
-            let mut vm = Vm::new()?;
+            let mut vm = 虚拟机::new()?;
             vm.call_function(f, args, kwargs)
         }
         other => Err(运行时错误::new(
@@ -6950,7 +6950,7 @@ pub fn call_callable(
 impl crate::虚拟机::Generator {
     /// 把这个（挂起的）生成器帧里持有的值都倒出来，供垃圾回收器追踪可达性。
     ///
-    /// 挂起的生成器帧不在 `Vm.frames` 里 —— 它被搬进了生成器对象，
+    /// 挂起的生成器帧不在 `虚拟机.frames` 里 —— 它被搬进了生成器对象，
     /// 所以必须从生成器这边补上，否则帧里的局部变量会被当成垃圾清掉。
     pub fn trace_children(&self, out: &mut Vec<Value>) {
         if let Some(f) = self.frame.as_ref() {

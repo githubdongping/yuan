@@ -705,7 +705,7 @@ mod tests {
         let code = crate::编译器::Compiler::new(table, "测试")
             .compile(&module)
             .expect("编译失败");
-        let mut vm = crate::虚拟机::Vm::new().expect("初始化失败");
+        let mut vm = crate::虚拟机::虚拟机::new().expect("初始化失败");
         vm.run_code(code).expect("解释失败");
         let f = vm
             .globals

@@ -14,7 +14,7 @@ fn 反汇编源码文本(src: &str) -> Result<Value, 运行时错误> {
 }
 
 /// `反汇编(源码文本或函数)`：返回字节码清单。
-fn 反汇编模块(vm: &mut Vm, args: Vec<Value>) -> Result<Value, 运行时错误> {
+fn 反汇编模块(vm: &mut 虚拟机, args: Vec<Value>) -> Result<Value, 运行时错误> {
     let arg = 取实参(&args, 0)?;
     match &arg {
         Value::Str(src) => 反汇编源码文本(src),

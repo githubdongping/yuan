@@ -56,15 +56,15 @@ fn 输入输出检查(d: &std::rc::Rc<std::cell::RefCell<字典>>) -> Result<(),
     Ok(())
 }
 
-fn 字符串缓冲构造(_vm: &mut Vm, _args: Vec<Value>) -> Result<Value, 运行时错误> {
+fn 字符串缓冲构造(_vm: &mut 虚拟机, _args: Vec<Value>) -> Result<Value, 运行时错误> {
     Ok(输入输出新建("文本"))
 }
 
-fn 字节缓冲构造(_vm: &mut Vm, _args: Vec<Value>) -> Result<Value, 运行时错误> {
+fn 字节缓冲构造(_vm: &mut 虚拟机, _args: Vec<Value>) -> Result<Value, 运行时错误> {
     Ok(输入输出新建("字节"))
 }
 
-fn 输入输出写(vm: &mut Vm, args: Vec<Value>) -> Result<Value, 运行时错误> {
+fn 输入输出写(vm: &mut 虚拟机, args: Vec<Value>) -> Result<Value, 运行时错误> {
     let d = 输入输出缓冲(&args, "write")?;
     输入输出检查(&d)?;
     let v = args
@@ -105,7 +105,7 @@ fn 输入输出写(vm: &mut Vm, args: Vec<Value>) -> Result<Value, 运行时错�
     Ok(Value::Int(n))
 }
 
-fn 输入输出取值(vm: &mut Vm, args: Vec<Value>) -> Result<Value, 运行时错误> {
+fn 输入输出取值(vm: &mut 虚拟机, args: Vec<Value>) -> Result<Value, 运行时错误> {
     let d = 输入输出缓冲(&args, "getvalue")?;
     let _ = vm;
     if matches!(输入输出取(&d, "文本"), Some(Value::Bool(true))) {
@@ -115,7 +115,7 @@ fn 输入输出取值(vm: &mut Vm, args: Vec<Value>) -> Result<Value, 运行时�
     }
 }
 
-fn 输入输出位置(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, 运行时错误> {
+fn 输入输出位置(_vm: &mut 虚拟机, args: Vec<Value>) -> Result<Value, 运行时错误> {
     let d = 输入输出缓冲(&args, "tell")?;
     match 输入输出取(&d, "位置") {
         Some(Value::Int(n)) => Ok(Value::Int(n)),
@@ -123,7 +123,7 @@ fn 输入输出位置(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, 运行时
     }
 }
 
-fn 输入输出查找(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, 运行时错误> {
+fn 输入输出查找(_vm: &mut 虚拟机, args: Vec<Value>) -> Result<Value, 运行时错误> {
     let d = 输入输出缓冲(&args, "seek")?;
     输入输出检查(&d)?;
     let pos = match args.get(1) {
@@ -134,7 +134,7 @@ fn 输入输出查找(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, 运行时
     Ok(Value::Int(pos))
 }
 
-fn 输入输出读(vm: &mut Vm, args: Vec<Value>) -> Result<Value, 运行时错误> {
+fn 输入输出读(vm: &mut 虚拟机, args: Vec<Value>) -> Result<Value, 运行时错误> {
     let d = 输入输出缓冲(&args, "read")?;
     输入输出检查(&d)?;
     let _ = vm;
@@ -167,7 +167,7 @@ fn 输入输出读(vm: &mut Vm, args: Vec<Value>) -> Result<Value, 运行时错�
     }
 }
 
-fn 输入输出读行(vm: &mut Vm, args: Vec<Value>) -> Result<Value, 运行时错误> {
+fn 输入输出读行(vm: &mut 虚拟机, args: Vec<Value>) -> Result<Value, 运行时错误> {
     let d = 输入输出缓冲(&args, "readline")?;
     输入输出检查(&d)?;
     let _ = vm;
@@ -204,14 +204,14 @@ fn 输入输出读行(vm: &mut Vm, args: Vec<Value>) -> Result<Value, 运行时�
     }
 }
 
-fn 输入输出关闭(vm: &mut Vm, args: Vec<Value>) -> Result<Value, 运行时错误> {
+fn 输入输出关闭(vm: &mut 虚拟机, args: Vec<Value>) -> Result<Value, 运行时错误> {
     let d = 输入输出缓冲(&args, "close")?;
     let _ = vm;
     输入输出写入(&d, "关闭", Value::Bool(true));
     Ok(Value::None)
 }
 
-fn 输入输出已关闭(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, 运行时错误> {
+fn 输入输出已关闭(_vm: &mut 虚拟机, args: Vec<Value>) -> Result<Value, 运行时错误> {
     let d = 输入输出缓冲(&args, "closed")?;
     Ok(Value::Bool(输入输出是否关闭(&d)))
 }

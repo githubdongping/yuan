@@ -20,7 +20,7 @@ use crate::类型对象::类型对象;
 ///
 /// 这与 Python 层 `__初始化__(self, ...)` 的约定一致，因此槽表里的
 /// 每一项——无论是 C 层实现还是 Python 层重写——都能用同一条路径调用。
-pub type 原生函数 = fn(&mut crate::虚拟机::Vm, Vec<Value>) -> Result<Value, 运行时错误>;
+pub type 原生函数 = fn(&mut crate::虚拟机::虚拟机, Vec<Value>) -> Result<Value, 运行时错误>;
 
 /// 内存视图对象：共享字节缓冲 + 可见区间 + 格式 + 形状。
 ///
@@ -727,7 +727,7 @@ impl Value {
             Value::Set(s) => !s.borrow().is_empty(),
             Value::FrozenSet(s) => !s.is_empty(),
             // 自定义对象的真值由 `__布尔__` 槽决定；这里拿不到虚拟机，
-            // 交由 `虚拟机::Vm::is_truthy` 处理，此处只做保守判断。
+            // 交由 `虚拟机::虚拟机::is_truthy` 处理，此处只做保守判断。
             Value::实例(_) => true,
             _ => true,
         }
