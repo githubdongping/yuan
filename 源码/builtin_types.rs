@@ -1528,29 +1528,48 @@ fn list_count(vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, Runtime
 }
 fn list_sort(vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let l = a_list(&args, 0, "sort")?;
-    let reverse = if args.len() > 1 {
+    let mut reverse = if args.len() > 1 {
         vm.is_truthy(arg(&args, 1, "sort")?)?
     } else {
         false
     };
-    let mut items = l.borrow().clone();
-    // 插入排序（错误无法从闭包里传播，所以手写）。
+    let kw = std::mem::take(&mut vm.pending_kwargs);
+    let mut key_fn: Option<Value> = None;
+    for (k, v) in kw {
+        match k.as_str() {
+            "逆序" | "reverse" => reverse = vm.is_truthy(&v)?,
+            "键" | "key" => key_fn = Some(v),
+            _ => {}
+        }
+    }
+    let items = l.borrow().clone();
     let n = items.len();
+    // 待排序的 (键值, 原值) 对；键函数只调用一次，与 CPython 一致。
+    let mut pairs: Vec<(Value, Value)> = Vec::with_capacity(n);
+    for it in items.iter() {
+        let key = match &key_fn {
+            Some(f) => vm.call_value(f, vec![it.clone()], vec![])?,
+            None => it.clone(),
+        };
+        pairs.push((key, it.clone()));
+    }
+    // 插入排序（错误无法从闭包里传播，所以手写）。
     for i in 1..n {
         let mut j = i;
         while j > 0 {
-            let less = vm.compare(crate::ast::CmpOp::Lt, &items[j], &items[j - 1])?;
+            let less = vm.compare(crate::ast::CmpOp::Lt, &pairs[j].0, &pairs[j - 1].0)?;
             let lt = less.is_truthy();
             let swap = if reverse { !lt } else { lt };
             if swap {
-                items.swap(j, j - 1);
+                pairs.swap(j, j - 1);
                 j -= 1;
             } else {
                 break;
             }
         }
     }
-    *l.borrow_mut() = items;
+    let sorted: Vec<Value> = pairs.into_iter().map(|(_, v)| v).collect();
+    *l.borrow_mut() = sorted;
     Ok(Value::None)
 }
 fn list_reverse(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {

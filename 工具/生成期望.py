@@ -1888,6 +1888,18 @@ print(list("abc".encode("ascii")))
 print("你好".encode("utf-8").decode("utf-8"))
 '''
 
+CASES['113_列表排序关键字'] = r'''
+数 = [3, 1, 2]
+数.sort()
+print(数)
+名 = ["甲", "丙", "乙"]
+名.sort(reverse=True)
+print(名)
+对 = [(1, "乙"), (2, "甲")]
+对.sort(key=lambda p: p[1])
+print(对)
+'''
+
 for name, code in CASES.items():
     src = os.path.join(tmp, name + '.py')
     io.open(src, 'w', encoding='utf-8', newline='').write(code)
