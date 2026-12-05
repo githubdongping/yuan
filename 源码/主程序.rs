@@ -279,8 +279,8 @@ fn 运行源码参数(
     if let Some(dir) = std::path::Path::new(filename).parent() {
         if !dir.as_os_str().is_empty() {
             let abs = dir.to_path_buf();
-            if !vm.script_dirs.iter().any(|d| d == &abs) {
-                vm.script_dirs.insert(0, abs);
+            if !vm.脚本目录.iter().any(|d| d == &abs) {
+                vm.脚本目录.insert(0, abs);
             }
         }
     }
@@ -392,9 +392,9 @@ fn 打包原生(src_path: &str, out_path: &str) -> Result<(), i32> {
         eprintln!("跳过 {}：{}", 名称, why);
     }
     let entry_idx = match native
-        .funcs
+        .函数
         .iter()
-        .position(|f| f.arity == 0 && (f.名称 == "主" || f.名称 == "main"))
+        .position(|f| f.元数 == 0 && (f.名称 == "主" || f.名称 == "main"))
     {
         Some(i) => i,
         None => {
@@ -448,11 +448,11 @@ fn 打包原生(src_path: &str, out_path: &str) -> Result<(), i32> {
     a.call_reg(寄存器::寄存器十);
     a.nop();
     let stub_len = a.长度();
-    a.patch_to(call_entry, stub_len + l.offsets[entry_idx]);
+    a.patch_to(call_entry, stub_len + l.偏移[entry_idx]);
     let stub = a.into_bytes();
 
     let mut code = stub;
-    code.extend_from_slice(&l.blob);
+    code.extend_from_slice(&l.数据块);
 
     let (mut 输出, rva) = match yuanyu::可执行文件::追加节区(&host, &mut pel, ".yycod", &code, yuanyu::可执行文件::CODE_FLAGS) {
         Ok(v) => v,
@@ -461,7 +461,7 @@ fn 打包原生(src_path: &str, out_path: &str) -> Result<(), i32> {
             return Err(1);
         }
     };
-    let sec = pel.sections.last().cloned().expect("刚加的节区不见了");
+    let sec = pel.区段.last().cloned().expect("刚加的节区不见了");
     let data_off = sec.原始偏移 as usize;
     let base = pel.映像基址 + rva as u64;
 
@@ -481,7 +481,7 @@ fn 打包原生(src_path: &str, out_path: &str) -> Result<(), i32> {
         // 注意 + stub_len：节区开头是入口桩，模块的机器码从它后面才开始。
         // 漏掉这一项的话，所有跨函数调用都会跳到节区开头（也就是桩自己），
         // 表现为「无限递归 → 栈溢出」。
-        let addr = base + stub_len as u64 + l.offsets[ti] as u64;
+        let addr = base + stub_len as u64 + l.偏移[ti] as u64;
         let at = data_off + stub_len + 位置;
         输出[at..at + 8].copy_from_slice(&addr.to_le_bytes());
     }
@@ -515,8 +515,8 @@ fn 打包原生(src_path: &str, out_path: &str) -> Result<(), i32> {
     println!("  跳板槽 .yyslot = {:#x}（CRT 初始化后从 main 转过去）", base);
     println!(
         "  原生函数 {} 个：{}",
-        native.funcs.len(),
-        native.funcs.iter().map(|f| f.名称.as_str()).collect::<Vec<_>>().join("、")
+        native.函数.len(),
+        native.函数.iter().map(|f| f.名称.as_str()).collect::<Vec<_>>().join("、")
     );
     println!("  文件大小 = {} 字节（宿主 {} 字节）", 输出.len(), host.len());
     Ok(())
@@ -537,9 +537,9 @@ fn 运行原生(src: &str, filename: &str) -> Result<(), i32> {
         }
     };
     let (native, skipped) = compile_module(&module);
-    println!("原生编译：成功 {} 个函数", native.funcs.len());
-    for f in &native.funcs {
-        println!("  {}（{} 个参数，{} 字节机器码）", f.名称, f.arity, f.代码.len());
+    println!("原生编译：成功 {} 个函数", native.函数.len());
+    for f in &native.函数 {
+        println!("  {}（{} 个参数，{} 字节机器码）", f.名称, f.元数, f.代码.len());
     }
     if !skipped.is_empty() {
         println!("跳过 {} 个（继续由解释器执行）：", skipped.len());
@@ -555,7 +555,7 @@ fn 运行原生(src: &str, filename: &str) -> Result<(), i32> {
             return Err(1);
         }
     };
-    let entry = match native.funcs.iter().find(|f| f.arity == 0 && (f.名称 == "主" || f.名称 == "main")) {
+    let entry = match native.函数.iter().find(|f| f.元数 == 0 && (f.名称 == "主" || f.名称 == "main")) {
         Some(f) => f.名称.clone(),
         None => {
             println!("（没有无参数的 `主` 函数，只编不跑）");
@@ -638,7 +638,7 @@ fn 运行解释(src: &str, filename: &str, entry: &str) -> Result<i64, i32> {
 /// 除零错误: 除以零
 /// ```
 fn 打印运行时错误(e: &yuanyu::运行时错误) {
-    if e.exc_type.as_ref() == "SystemExit" {
+    if e.异常类型.as_ref() == "SystemExit" {
         // `退出()` 不是错误，静默结束。
         return;
     }
@@ -647,19 +647,19 @@ fn 打印运行时错误(e: &yuanyu::运行时错误) {
 
 /// 递归渲染异常链：先打印更早的异常，再打分隔说明，最后打印本异常。
 fn 渲染失败(e: &yuanyu::运行时错误) {
-    if let Some(cause) = &e.cause {
-        渲染失败(cause);
+    if let Some(原因) = &e.原因 {
+        渲染失败(原因);
         eprintln!("\n以上异常是以下异常的直接原因：\n");
     } else if let Some(ctx) = &e.上下文 {
-        if !e.suppress_context {
+        if !e.抑制上下文 {
             渲染失败(ctx);
             eprintln!("\n以上异常是处理以下异常时发生的：\n");
         }
     }
-    if !e.traceback.is_empty() {
+    if !e.回溯.is_empty() {
         eprintln!("回溯（最近调用在后）：");
         // 帧栈是从内到外收集的，展示时反过来（最近调用在后）。
-        for entry in e.traceback.iter().rev() {
+        for entry in e.回溯.iter().rev() {
             eprintln!("  {}", entry);
         }
     }

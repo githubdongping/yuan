@@ -61,10 +61,10 @@ fn reg_type(map: &mut HashMap<String, 值>, cn: &str, en: &str, t: &Rc<crate::�
 // 安装
 // ———————————————————————————————————————————————————————————
 
-/// 把内建函数与内建类型装入 `vm.builtins`。
+/// 把内建函数与内建类型装入 `vm.内建表`。
 pub fn 安装(vm: &mut 虚拟机) -> Result<(), 运行时错误> {
     crate::语法规范::seed_chinese_aliases();
-    let bt: Rc<内建类型表> = vm.btypes.clone();
+    let bt: Rc<内建类型表> = vm.内建类型表.clone();
     let mut b: HashMap<String, 值> = HashMap::new();
 
     // —— 内建函数 ——
@@ -179,8 +179,8 @@ pub fn 安装(vm: &mut 虚拟机) -> Result<(), 运行时错误> {
     b.insert("未实现".to_string(), 值::未实现);
 
     // —— 异常类型（中文名与英文名指向同一类型对象）——
-    for en in vm.exceptions.名字表() {
-        if let Some(t) = vm.exceptions.取(&en) {
+    for en in vm.异常项.名字表() {
+        if let Some(t) = vm.异常项.取(&en) {
             let cn = crate::语法规范::exception_chinese(&en)
                 .map(|s| s.to_string())
                 .unwrap_or_else(|| en.clone());
@@ -256,7 +256,7 @@ pub fn 安装(vm: &mut 虚拟机) -> Result<(), 运行时错误> {
     b.insert("__超级类型__".to_string(), 值::类型(超级类型.clone()));
     reg_func(&mut b, "超级", "super", bi_super);
 
-    *vm.builtins.borrow_mut() = b;
+    *vm.内建表.borrow_mut() = b;
     // 用源语言写的内建模块：启动时执行一遍，登记成模块对象。
     vm.安装源模块("异常组", include_str!("异常组.y"))?;
     Ok(())
@@ -292,15 +292,15 @@ fn bi_sleep(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误
     }
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs_f64(secs);
     let f = crate::事件循环::未来对象::待定(crate::事件循环::待办操作::睡眠(deadline));
-    // 任务运行期间 `vm.evloop` 正被借出去跑，先暂存，循环下一步会收走。
-    vm.pending_timers.push((deadline, f.clone()));
+    // 任务运行期间 `vm.事件循环` 正被借出去跑，先暂存，循环下一步会收走。
+    vm.待定定时器.push((deadline, f.clone()));
     Ok(值::未来(f))
 }
 
 /// `运行(协程)` —— 提交一个任务，跑到底，返回它的返回值。
 fn bi_run(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let coro = match 实参.first() {
-        Some(值::生成器(g)) if g.borrow().is_coroutine => g.clone(),
+        Some(值::生成器(g)) if g.borrow().是协程 => g.clone(),
         Some(其他) => {
             return Err(vm.构造运行时错误(
                 "TypeError",
@@ -309,11 +309,11 @@ fn bi_run(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> 
         }
         None => return Err(vm.构造运行时错误("TypeError", "运行 需要一个协程")),
     };
-    let handle = vm.evloop.提交(&coro)?;
+    let handle = vm.事件循环.提交(&coro)?;
     // 循环需要 `&mut 虚拟机`，而它自己也是 `虚拟机` 的字段 —— 先搬出来再还给回去。
-    let mut lp = std::mem::take(&mut vm.evloop);
+    let mut lp = std::mem::take(&mut vm.事件循环);
     let r = lp.运行(vm);
-    vm.evloop = lp;
+    vm.事件循环 = lp;
     r?;
     let 输出 = handle.borrow().结果();
     Ok(输出.unwrap_or(值::空))
@@ -322,7 +322,7 @@ fn bi_run(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> 
 /// `创建任务(协程)` —— 提交一个任务但**不**等它，返回一个代表它的未来。
 fn bi_create_task(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let coro = match 实参.first() {
-        Some(值::生成器(g)) if g.borrow().is_coroutine => g.clone(),
+        Some(值::生成器(g)) if g.borrow().是协程 => g.clone(),
         Some(其他) => {
             return Err(vm.构造运行时错误(
                 "TypeError",
@@ -332,7 +332,7 @@ fn bi_create_task(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时
         None => return Err(vm.构造运行时错误("TypeError", "创建任务 需要一个协程")),
     };
     let handle = crate::事件循环::未来对象::待定(crate::事件循环::待办操作::手动);
-    vm.pending_submits.push((coro, handle.clone()));
+    vm.待定提交.push((coro, handle.clone()));
     Ok(值::未来(handle))
 }
 
@@ -358,7 +358,7 @@ fn bi_complete(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错
     };
     let v = 实参.get(1).cloned().unwrap_or(值::空);
     let waiters = f.borrow_mut().完成(v);
-    vm.pending_wake.extend(waiters);
+    vm.待定唤醒.extend(waiters);
     Ok(值::空)
 }
 
@@ -570,7 +570,7 @@ pub(crate) fn bi_type_new(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, �
         值::类型(t) => t,
         _ => return Err(类型错误("类型.__新建__() 的第一个参数必须是类型")),
     };
-    let kwargs = std::mem::take(&mut vm.pending_kwargs);
+    let kwargs = std::mem::take(&mut vm.待定关键字);
     vm.创建类值(&类, rest, &kwargs)
 }
 
@@ -581,7 +581,7 @@ fn bi_type_init(_虚拟机: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运�
 
 /// `对象.__初始化子类__`：默认实现不接受任何类关键字，与 CPython 一致。
 fn bi_object_init_subclass(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let kw = std::mem::take(&mut vm.pending_kwargs);
+    let kw = std::mem::take(&mut vm.待定关键字);
     if !kw.is_empty() {
         return Err(类型错误("对象.__初始化子类__() 不接受关键字参数"));
     }
@@ -698,7 +698,7 @@ fn extremum(vm: &mut 虚拟机, 实参: Vec<值>, want_max: bool, en: &str) -> R
         ));
     }
     // 关键字 `键=`/`key=`：先映射再比较（与 CPython 的 key= 一致）。
-    let kw = std::mem::take(&mut vm.pending_kwargs);
+    let kw = std::mem::take(&mut vm.待定关键字);
     let mut key: Option<值> = None;
     for (k, v) in kw {
         match k.as_str() {
@@ -800,7 +800,7 @@ fn bi_sorted(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错�
     };
     // 第二参数是「键函数」，第三参数是「是否倒序」；也接受关键字 `键=`/`key=`、`逆序=`/`reverse=`。
     let mut key = 实参.get(1).cloned().filter(|v| !matches!(v, 值::空));
-    let kw = std::mem::take(&mut vm.pending_kwargs);
+    let kw = std::mem::take(&mut vm.待定关键字);
     for (k, v) in kw {
         match k.as_str() {
             "键" | "key" => key = Some(v),
@@ -1573,7 +1573,7 @@ fn bi_super(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误
         ));
     }
     // 实例的类是「超级」类型，而不是传进来的那个类（传进来的类只是查找起点）。
-    let 超级类型 = match vm.builtins.borrow().get("__超级类型__").cloned() {
+    let 超级类型 = match vm.内建表.borrow().get("__超级类型__").cloned() {
         Some(值::类型(t)) => t,
         _ => return Err(vm.构造运行时错误("SystemError", "找不到 超级 类型")),
     };
@@ -1588,7 +1588,7 @@ fn bi_property(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错
     if 实参.is_empty() {
         return Err(类型错误("属性() 至少需要一个获取器"));
     }
-    let pt = vm.btypes.属性类型.clone();
+    let pt = vm.内建类型表.属性类型.clone();
     let mut 字典 = HashMap::new();
     字典.insert("获取器".to_string(), 实参[0].clone());
     字典.insert(
@@ -1605,7 +1605,7 @@ fn bi_property(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错
 /// `类方法(函数)`：把函数包成绑定到类的描述符。
 fn bi_classmethod(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let f = 实参.first().cloned().ok_or_else(|| 类型错误("类方法() 需要一个函数"))?;
-    let t = vm.btypes.classmethod_type.clone();
+    let t = vm.内建类型表.类方法类型.clone();
     let mut 字典 = HashMap::new();
     字典.insert("函数".to_string(), f);
     Ok(值::新建实例(实例 {
@@ -1621,7 +1621,7 @@ fn bi_staticmethod(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行�
         .first()
         .cloned()
         .ok_or_else(|| 类型错误("静态方法() 需要一个函数"))?;
-    let t = vm.btypes.staticmethod_type.clone();
+    let t = vm.内建类型表.静态方法类型.clone();
     let mut 字典 = HashMap::new();
     字典.insert("函数".to_string(), f);
     Ok(值::新建实例(实例 {

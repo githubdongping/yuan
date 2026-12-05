@@ -1,6 +1,6 @@
-﻿//! 异常体系 —— 对应 CPython 的 `Python/exceptions.c` 与 `Include/pyerrors.h`。
+﻿//! 异常体系 —— 对应 CPython 的 `Python/异常项.c` 与 `Include/pyerrors.h`。
 //!
-//! CPython 在 `Python/exceptions.c` 里用一张静态表描述全部内置异常：
+//! CPython 在 `Python/异常项.c` 里用一张静态表描述全部内置异常：
 //! 每条记录给出**异常名**与**直接基类**。`PyErr_NewException` 依此建出
 //! 异常类型对象，`PyErr_ExceptionMatches` 则沿类型对象的 MRO 判断
 //! 「某异常是不是某类异常的子类」。本模块沿用那张表的写法搬到 Rust 侧：
@@ -9,7 +9,7 @@
 //!
 //! 与 CPython 最大的不同是**命名**：源语言 以中文为母语，
 //! 于是每个异常都有两个等价的名字——
-//! 英文名（`ValueError`）用于内部表示，好让 `运行时错误::exc_type`
+//! 英文名（`ValueError`）用于内部表示，好让 `运行时错误::异常类型`
 //! 里的字符串与 CPython 的错误信息逐字对齐；
 //! 中文名（`值错误`）用于书写与阅读。
 //! 两个名字指向**同一个**类型对象：
@@ -224,7 +224,7 @@ pub struct 异常登记表 {
     types: HashMap<String, Rc<类型对象>>,
     /// 键：中文异常名（`"值错误"`）。
     by_chinese: HashMap<String, Rc<类型对象>>,
-    /// 中文名 → 英文名：内部比较（`exc_type == "ValueError"`）用。
+    /// 中文名 → 英文名：内部比较（`异常类型 == "ValueError"`）用。
     en_of_chinese: HashMap<String, String>,
 }
 
@@ -351,9 +351,9 @@ impl 异常登记表 {
     ///
     /// 异常类型不存在时返回 `NameError`，因为「用到一个不存在的名字」
     /// 在 CPython 里正是 `NameError`。
-    pub fn 创建实例(&self, exc_type: &str, message: &str) -> Result<值, 运行时错误> {
-        let t = self.取(exc_type).ok_or_else(|| {
-            运行时错误::新建("NameError", format!("未知的异常类型：{}", exc_type))
+    pub fn 创建实例(&self, 异常类型: &str, message: &str) -> Result<值, 运行时错误> {
+        let t = self.取(异常类型).ok_or_else(|| {
+            运行时错误::新建("NameError", format!("未知的异常类型：{}", 异常类型))
         })?;
 
         let mut 字典: HashMap<String, 值> = HashMap::new();
@@ -378,14 +378,14 @@ impl Default for 异常登记表 {
 }
 
 /// 构造一个运行时错误（不注册到任何 VM）。
-pub fn 错误(exc_type: &str, message: impl Into<String>) -> 运行时错误 {
-    运行时错误::新建(exc_type, message)
+pub fn 错误(异常类型: &str, message: impl Into<String>) -> 运行时错误 {
+    运行时错误::新建(异常类型, message)
 }
 
 /// 中文异常名（未知则回退英文名）。
-pub fn 中文名(exc_type: &str) -> String {
-    语法规范::exception_chinese(exc_type)
-        .unwrap_or(exc_type)
+pub fn 中文名(异常类型: &str) -> String {
+    语法规范::exception_chinese(异常类型)
+        .unwrap_or(异常类型)
         .to_string()
 }
 
@@ -532,7 +532,7 @@ mod tests {
     fn 未知异常类型报名称错误() {
         let reg = 异常登记表::新建();
         let e = reg.创建实例("不存在的异常", "消息").unwrap_err();
-        assert_eq!(&*e.exc_type, "NameError");
+        assert_eq!(&*e.异常类型, "NameError");
         assert!(e.消息.contains("不存在的异常"));
     }
 
@@ -541,7 +541,7 @@ mod tests {
         assert_eq!(中文名("ValueError"), "值错误");
         assert_eq!(中文名("查无此类"), "查无此类");
         let e = 错误("KeyError", "找不到键");
-        assert_eq!(&*e.exc_type, "KeyError");
+        assert_eq!(&*e.异常类型, "KeyError");
         assert_eq!(e.显示名(), "键错误");
         assert_eq!(e.to_string(), "键错误: 找不到键");
     }

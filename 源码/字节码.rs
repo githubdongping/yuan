@@ -255,7 +255,7 @@ pub enum 操作 {
     },
     /// `from X import *`：`导入星号 { module: 模块名常量下标, level }`。
     导入星号 { module: usize, level: usize },
-    /// 创建函数：`创建函数 { code, ndefaults, nkwdefaults, flags, closure }`。
+    /// 创建函数：`创建函数 { code, ndefaults, nkwdefaults, flags, 闭包 }`。
     创建函数 {
         /// 嵌套代码对象池下标。
         代码: usize,
@@ -362,7 +362,7 @@ pub struct 代码对象 {
     /// 常量池。
     pub 常量表: Vec<值>,
     /// 嵌套代码对象池（函数体、类体）。
-    pub codes: Vec<Rc<代码对象>>,
+    pub 代码表: Vec<Rc<代码对象>>,
     /// 名字池。
     pub 名称表: Vec<String>,
     /// 局部变量名（按索引）。
@@ -430,7 +430,7 @@ impl 代码对象 {
                 描述操作(&ins.操作码, &self.常量表, &self.名称表)
             ));
         }
-        for c in &self.codes {
+        for c in &self.代码表 {
             输出.push_str(&c.反汇编文本());
         }
         输出

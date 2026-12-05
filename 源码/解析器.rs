@@ -492,12 +492,12 @@ impl 解析器对象 {
                     } else {
                         None
                     };
-                    let cause = if self.eat_kw(关键字种类::From) {
+                    let 原因 = if self.eat_kw(关键字种类::From) {
                         Some(self.解析_表达式()?)
                     } else {
                         None
                     };
-                    Ok(stmt(语法树::语句::抛出 { exc, cause }, 位置))
+                    Ok(stmt(语法树::语句::抛出 { exc, 原因 }, 位置))
                 }
                 关键字种类::断言 => {
                     self.前进();
@@ -771,11 +771,11 @@ impl 解析器对象 {
     fn 解析_形参(&mut self) -> Result<语法树::形参表, 编译错误> {
         self.expect_op("(")?;
         let mut 输出 = 语法树::形参表::default();
-        let mut posonly: Vec<String> = Vec::new();
+        let mut 仅位置: Vec<String> = Vec::new();
         let mut normal: Vec<String> = Vec::new();
         let mut normal_defaults: Vec<Option<语法树::表达式>> = Vec::new();
-        let mut kwonly: Vec<String> = Vec::new();
-        let mut kw_defaults: Vec<Option<语法树::表达式>> = Vec::new();
+        let mut 关键字限定: Vec<String> = Vec::new();
+        let mut 关键字默认值: Vec<Option<语法树::表达式>> = Vec::new();
         let mut seen_slash = false;
         let mut seen_star = false;
 
@@ -788,7 +788,7 @@ impl 解析器对象 {
                     return Err(self.错误("语法错误：位置限定符 '/' 不能重复"));
                 }
                 seen_slash = true;
-                posonly = normal.clone();
+                仅位置 = normal.clone();
                 normal.clear();
                 normal_defaults.clear();
                 // TODO(ast)：位置限定参数的默认值在 `形参表` 里无处存放，此处丢弃。
@@ -798,22 +798,22 @@ impl 解析器对象 {
                     // 裸 `*`：其后全是仅关键字参数
                     seen_star = true;
                 } else {
-                    if 输出.vararg.is_some() {
+                    if 输出.可变参数.is_some() {
                         return Err(self.错误("语法错误：重复的 '*' 参数"));
                     }
-                    输出.vararg = Some(self.解析_标识符()?);
+                    输出.可变参数 = Some(self.解析_标识符()?);
                     seen_star = true;
                 }
             } else if self.eat_op("**") {
-                if 输出.kwarg.is_some() {
+                if 输出.关键字参数.is_some() {
                     return Err(self.错误("语法错误：重复的 '**' 参数"));
                 }
-                输出.kwarg = Some(self.解析_标识符()?);
+                输出.关键字参数 = Some(self.解析_标识符()?);
             } else {
                 let 名称 = self.解析_标识符()?;
                 if self.eat_op(":") {
                     let annotation = self.解析_表达式()?;
-                    输出.annotations.push((名称.clone(), annotation));
+                    输出.注解.push((名称.clone(), annotation));
                 }
                 let default = if self.eat_op("=") {
                     Some(self.解析_表达式()?)
@@ -821,8 +821,8 @@ impl 解析器对象 {
                     None
                 };
                 if seen_star {
-                    kwonly.push(名称);
-                    kw_defaults.push(default);
+                    关键字限定.push(名称);
+                    关键字默认值.push(default);
                 } else {
                     normal.push(名称);
                     normal_defaults.push(default);
@@ -834,10 +834,10 @@ impl 解析器对象 {
         }
         self.expect_op(")")?;
 
-        输出.posonly = posonly;
+        输出.仅位置 = 仅位置;
         输出.实参 = normal;
-        输出.kwonly = kwonly;
-        输出.kw_defaults = kw_defaults;
+        输出.关键字限定 = 关键字限定;
+        输出.关键字默认值 = 关键字默认值;
         // `defaults` 只覆盖 `args` 尾部那些带默认值的参数
         let mut defaults: Vec<语法树::表达式> = Vec::new();
         while let Some(Some(d)) = normal_defaults.last() {
@@ -861,7 +861,7 @@ impl 解析器对象 {
         self.前进(); // 类
         let 名称 = self.解析_标识符()?;
         let mut bases = Vec::new();
-        let mut keywords = Vec::new();
+        let mut 关键字表 = Vec::new();
         if self.eat_op("(") {
             loop {
                 if self.at_op(")") {
@@ -873,7 +873,7 @@ impl 解析器对象 {
                         self.前进();
                         self.前进();
                         let 值 = self.解析_表达式()?;
-                        keywords.push(语法树::关键字实参 { 名称: n, 值项: 值 });
+                        关键字表.push(语法树::关键字实参 { 名称: n, 值项: 值 });
                         if !self.eat_op(",") {
                             break;
                         }
@@ -892,7 +892,7 @@ impl 解析器对象 {
             语法树::语句::类定义(语法树::类定义 {
                 名称: 名称,
                 基类: bases,
-                keywords,
+                关键字表,
                 函数体: body,
                 装饰器: decorators,
                 文档: doc,
@@ -906,11 +906,11 @@ impl 解析器对象 {
         let 位置 = self.预看位置();
         self.前进(); // 尝试
         let body = self.解析_块()?;
-        let mut handlers = Vec::new();
+        let mut 处理器 = Vec::new();
         while self.at_kw(关键字种类::Except) {
             self.前进();
             // `捕获* 类别:` —— `except*`（星号紧跟在关键字之后）。
-            let is_group = self.eat_op("*");
+            let 是组 = self.eat_op("*");
             let typ = if self.at_op(":") {
                 None
             } else {
@@ -922,11 +922,11 @@ impl 解析器对象 {
                 None
             };
             let hbody = self.解析_块()?;
-            handlers.push(语法树::捕获处理器 {
+            处理器.push(语法树::捕获处理器 {
                 typ,
                 名称: 名称,
                 函数体: hbody,
-                is_group,
+                是组,
             });
         }
         let orelse = if self.eat_kw(关键字种类::Else) {
@@ -942,7 +942,7 @@ impl 解析器对象 {
         Ok(stmt(
             语法树::语句::尝试 {
                 body,
-                handlers,
+                处理器,
                 orelse,
                 finalbody,
             },
@@ -957,7 +957,7 @@ impl 解析器对象 {
         let mut 项目 = Vec::new();
         loop {
             let context = self.解析_表达式()?;
-            let optional_vars = if self.eat_kw(关键字种类::As) {
+            let 可选变量 = if self.eat_kw(关键字种类::As) {
                 // 逗号用于分隔多个 with 项，所以目标只取单个（不支持 `作为 (x, y)`）。
                 Some(self.解析_目标项()?)
             } else {
@@ -965,7 +965,7 @@ impl 解析器对象 {
             };
             项目.push(语法树::使用项 {
                 上下文: context,
-                optional_vars,
+                可选变量,
             });
             if !self.eat_op(",") {
                 break;
@@ -1042,12 +1042,12 @@ impl 解析器对象 {
                 path.push('.');
                 path.push_str(&self.解析_标识符()?);
             }
-            let asname = if self.eat_kw(关键字种类::As) {
+            let 别名 = if self.eat_kw(关键字种类::As) {
                 Some(self.解析_标识符()?)
             } else {
                 None
             };
-            names.push(语法树::别名 { 名称: path, asname });
+            names.push(语法树::别名 { 名称: path, 别名 });
             if !self.eat_op(",") {
                 break;
             }
@@ -1079,17 +1079,17 @@ impl 解析器对象 {
             if self.eat_op("*") {
                 names.push(语法树::别名 {
                     名称: "*".to_string(),
-                    asname: None,
+                    别名: None,
                 });
                 break;
             }
             let 名称 = self.解析_标识符()?;
-            let asname = if self.eat_kw(关键字种类::As) {
+            let 别名 = if self.eat_kw(关键字种类::As) {
                 Some(self.解析_标识符()?)
             } else {
                 None
             };
-            names.push(语法树::别名 { 名称: 名称, asname });
+            names.push(语法树::别名 { 名称: 名称, 别名 });
             if !self.eat_op(",") {
                 break;
             }
@@ -1469,11 +1469,11 @@ impl 解析器对象 {
                     attr,
                 };
             } else if self.at_op("(") {
-                let (实参, keywords) = self.解析_调用实参()?;
+                let (实参, 关键字表) = self.解析_调用实参()?;
                 e = 语法树::表达式::调用 {
                     函数: Box::new(e),
                     实参,
-                    keywords,
+                    关键字表,
                 };
             } else if self.at_op("[") {
                 match self.解析_下标()? {
@@ -1507,7 +1507,7 @@ impl 解析器对象 {
     fn 解析_调用实参(&mut self) -> Result<(Vec<语法树::实参节点>, Vec<语法树::关键字实参>), 编译错误> {
         self.expect_op("(")?;
         let mut 实参 = Vec::new();
-        let mut keywords = Vec::new();
+        let mut 关键字表 = Vec::new();
         loop {
             if self.at_op(")") {
                 break;
@@ -1518,7 +1518,7 @@ impl 解析器对象 {
                     self.前进();
                     self.前进();
                     let 值 = self.解析_表达式()?;
-                    keywords.push(语法树::关键字实参 { 名称: n, 值项: 值 });
+                    关键字表.push(语法树::关键字实参 { 名称: n, 值项: 值 });
                     if !self.eat_op(",") {
                         break;
                     }
@@ -1528,7 +1528,7 @@ impl 解析器对象 {
             // `**` 解包
             if self.eat_op("**") {
                 let 值 = self.解析_表达式()?;
-                keywords.push(语法树::关键字实参 {
+                关键字表.push(语法树::关键字实参 {
                     // 「**」解包没有参数名，用 "**" 标记以便编译器区分
                     名称: "**".to_string(),
                     值项: 语法树::表达式::星号(Box::new(值)),
@@ -1559,7 +1559,7 @@ impl 解析器对象 {
             }
         }
         self.expect_op(")")?;
-        Ok((实参, keywords))
+        Ok((实参, 关键字表))
     }
 
     /// 下标与切片。
@@ -1932,15 +1932,15 @@ impl 解析器对象 {
             let target = self.解析_目标列表()?;
             self.expect_kw(关键字种类::在)?;
             let iter = self.解析_或表达式()?;
-            let mut ifs = Vec::new();
+            let mut 如果表 = Vec::new();
             while self.at_kw(关键字种类::如果) {
                 self.前进();
-                ifs.push(self.解析_或表达式()?);
+                如果表.push(self.解析_或表达式()?);
             }
             generators.push(语法树::推导 {
                 目标: target,
                 iter,
-                ifs,
+                如果表,
                 是异步: is_async,
             });
             if !(self.at_kw(关键字种类::循环) || self.at_kw(关键字种类::Async)) {
@@ -1961,11 +1961,11 @@ impl 解析器对象 {
             if self.at_op("*") {
                 self.前进();
                 if !self.at_op(",") && !self.at_op(":") {
-                    实参.vararg = Some(self.解析_标识符()?);
+                    实参.可变参数 = Some(self.解析_标识符()?);
                 }
             } else if self.at_op("**") {
                 self.前进();
-                实参.kwarg = Some(self.解析_标识符()?);
+                实参.关键字参数 = Some(self.解析_标识符()?);
             } else {
                 let 名称 = self.解析_标识符()?;
                 let default = if self.eat_op("=") {

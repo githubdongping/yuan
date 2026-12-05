@@ -1,4 +1,4 @@
-//! 错误与异常 —— 对应 CPython 的 `Python/exceptions.c`、`Include/pyerrors.h`。
+//! 错误与异常 —— 对应 CPython 的 `Python/异常项.c`、`Include/pyerrors.h`。
 //!
 //! CPython 的错误分两层：**异常对象**（类 + 实例）与**回溯**（帧链）。
 //! 这里保持同样的结构：运行时错误携带一个异常实例和一条回溯。
@@ -29,33 +29,33 @@ impl fmt::Display for 回溯项 {
 #[derive(Clone, Debug)]
 pub struct 运行时错误 {
     /// 异常类（类型对象）。
-    pub exc_type: Rc<str>,
+    pub 异常类型: Rc<str>,
     /// 异常消息（不含类名）。
     pub 消息: String,
     /// 回溯帧链，最内层在前。
-    pub traceback: Vec<回溯项>,
+    pub 回溯: Vec<回溯项>,
     /// 原始异常实例（若异常是用 `抛出` 抛出的对象）。
     ///
     /// 这样 `捕获 值错误:` 才能按**类型对象**匹配，而不是只按名字。
     pub 载荷: Option<值>,
     /// 显式原因（`抛出 X 从 原因`）。
-    pub cause: Option<Box<运行时错误>>,
+    pub 原因: Option<Box<运行时错误>>,
     /// 隐式上下文（处理异常时又抛出新的异常）。
     pub 上下文: Option<Box<运行时错误>>,
     /// `从 空` 时抑制上下文显示。
-    pub suppress_context: bool,
+    pub 抑制上下文: bool,
 }
 
 impl 运行时错误 {
-    pub fn 新建(exc_type: &str, message: impl Into<String>) -> Self {
+    pub fn 新建(异常类型: &str, message: impl Into<String>) -> Self {
         运行时错误 {
-            exc_type: Rc::from(exc_type),
+            异常类型: Rc::from(异常类型),
             消息: message.into(),
-            traceback: Vec::new(),
+            回溯: Vec::new(),
             载荷: None,
-            cause: None,
+            原因: None,
             上下文: None,
-            suppress_context: false,
+            抑制上下文: false,
         }
     }
 
@@ -66,13 +66,13 @@ impl 运行时错误 {
     }
 
     pub fn 带回溯(mut self, tb: Vec<回溯项>) -> Self {
-        self.traceback = tb;
+        self.回溯 = tb;
         self
     }
 
     /// 中文类名（若规格表里有登记）。
     pub fn 显示名(&self) -> &str {
-        crate::语法规范::exception_chinese(&self.exc_type).unwrap_or(&self.exc_type)
+        crate::语法规范::exception_chinese(&self.异常类型).unwrap_or(&self.异常类型)
     }
 }
 

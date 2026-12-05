@@ -142,7 +142,7 @@ pub fn hint_suffix(名称: &str) -> String {
 
 /// 内建模块的 CPython 英文名 → 源语言模块名（导入失败提示用）。
 pub const MODULE_HINTS: &[(&str, &str)] = &[
-    ("profile", "性能分析"),
+    ("性能", "性能分析"),
     ("cProfile", "性能分析"),
     ("http.server", "网络服务"),
     ("html", "标记"),

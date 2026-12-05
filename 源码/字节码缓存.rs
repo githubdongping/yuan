@@ -273,8 +273,8 @@ fn 写代码对象(w: &mut 写器, c: &代码对象) -> Result<(), String> {
     for v in &c.常量表 {
         写值(w, v)?;
     }
-    w.变量(c.codes.len() as u64);
-    for sub in &c.codes {
+    w.变量(c.代码表.len() as u64);
+    for sub in &c.代码表 {
         写代码对象(w, sub)?;
     }
     写列表(w, &c.名称表);
@@ -322,9 +322,9 @@ fn 读代码对象(r: &mut 读器<'_>) -> Result<Rc<代码对象>, String> {
         consts.push(读值(r)?);
     }
     let ncodes = r.变量()? as usize;
-    let mut codes = Vec::with_capacity(ncodes);
+    let mut 代码表 = Vec::with_capacity(ncodes);
     for _ in 0..ncodes {
-        codes.push(读代码对象(r)?);
+        代码表.push(读代码对象(r)?);
     }
     let names = 读列表(r)?;
     let varnames = 读列表(r)?;
@@ -354,7 +354,7 @@ fn 读代码对象(r: &mut 读器<'_>) -> Result<Rc<代码对象>, String> {
         首行号: firstlineno,
         所属类: std::cell::RefCell::new(None),
         常量表: consts,
-        codes,
+        代码表,
         名称表: names,
         变量名表: varnames,
         单元变量表: cellvars,

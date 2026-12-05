@@ -1264,3 +1264,13 @@ P4「内建类型清点」收尾完成：`字节数组`、`冻结集合`、`字�
 - `标准库.rs`（28 个）：`install→安装`、`is_builtin_module→是内建模块`、`sha256_digest→sha256摘要`、`struct_format→结构化格式`、`ser_dumps/ser_loads→序列化转文本/从文本`、`walk→遍历`、`want_list→取列表`、`ws→空白`、`string→字符串`、`array→数组`、`gcd→最大公因数` 等。
 - 验收：两个文件已无英文 `fn`；`cargo build --all-targets` 通过；`cargo test` 44 + 1（114 用例）全绿；审计英文标识符 1,535 → 1,370。
 
+
+## 第 187 轮：结构体字段名中文化（70 个）
+- `类型对象.rs`：`metaclass→元类`、`btypes→内建类型表`、`builtins→内建表`。
+- `值.rs`：`closure→闭包`；`异常.rs`：`cause→原因`、`suppress_context→抑制上下文`、`handled_exc→已处理异常`。
+- `内建类型.rs`：`builtin_type→内建函数类型`、`classmethod_type/method_type/staticmethod_type→类方法类型/方法类型/静态方法类型`、`coroutine_type/future_type/traceback_type→协程类型/未来类型/回溯类型`。
+- `虚拟机.rs`：`frame→帧`（仅安全位置）、`stack→栈`、`pc→程序计数器` 以外的大批字段：`pending_*→待定*`、`max_depth→最大深度`、`generator→生成器`、`gen_stack→生成器栈`、`kwarg/kwonly/kw_defaults→关键字参数/关键字限定/关键字默认值`、`last_yield→上次让出`、`return_value→返回值`、`traceback→回溯`。
+- `语法树.rs`/`词法器.rs`/`语法树`：`annotations→注解`、`await_target→等待目标`、`asname→别名`、`optional_vars→可选变量`、`pattern→模式`、`node→节点`、`parent→父`、`scopes→作用域`、`code(s)→代码(表)`、`offsets→偏移`、`sections→区段`、`symbols→符号表`、`import_stack→导入栈`、`is_coroutine/is_group→是协程/是组`、`task_mode→任务模式`、`repl_echo→交互回显`、`script_dirs→脚本目录`、`profile→性能`、`total_ns/cumulative_ns→总纳秒/累计纳秒`。
+- 说明：`frame/locals/pc/stack/entry/iter` 等与标准库 API（`.iter(`、`.entry(`）或常见局部变量同名的字段，需按「先全量改名再修 std 调用」的方式单独处理，本轮先只改安全字段。
+- 验收：`cargo build --all-targets` 通过；`cargo test` 44 + 1（114 用例）全绿。
+

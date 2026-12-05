@@ -156,7 +156,7 @@ impl 事件循环对象 {
             let mut b = coro.borrow_mut();
             if b.已完成 {
                 // 已经跑完了：把手就是它的结果。
-                let v = b.return_value.clone().unwrap_or(值::空);
+                let v = b.返回值.clone().unwrap_or(值::空);
                 drop(b);
                 let waiters = handle.borrow_mut().完成(v);
                 self.唤醒(waiters);
@@ -166,7 +166,7 @@ impl 事件循环对象 {
                 Some(mut f) => {
                     // 任务的根帧不是「生成器帧」：它返回时要把返回值交出去，
                     // 而不是当成迭代结束。
-                    f.generator = false;
+                    f.生成器 = false;
                     f
                 }
                 None => {
@@ -217,22 +217,22 @@ impl 事件循环对象 {
         }
 
         // 0. 任务运行期间用 `创建任务` / `睡眠` / `完成` 登记的东西，先收进来。
-        if !vm.pending_wake.is_empty() {
-            let ids: Vec<u64> = vm.pending_wake.drain(..).collect();
+        if !vm.待定唤醒.is_empty() {
+            let ids: Vec<u64> = vm.待定唤醒.drain(..).collect();
             for id in ids {
                 self.就绪.push_back(id);
             }
             return Ok(true);
         }
-        if !vm.pending_submits.is_empty() {
-            let submits: Vec<_> = vm.pending_submits.drain(..).collect();
+        if !vm.待定提交.is_empty() {
+            let submits: Vec<_> = vm.待定提交.drain(..).collect();
             for (coro, handle) in submits {
                 self.接管(&coro, handle)?;
             }
             return Ok(true);
         }
-        if !vm.pending_timers.is_empty() {
-            let timers: Vec<_> = vm.pending_timers.drain(..).collect();
+        if !vm.待定定时器.is_empty() {
+            let timers: Vec<_> = vm.待定定时器.drain(..).collect();
             for (at, f) in timers {
                 self.定时器表.push((at, f));
             }

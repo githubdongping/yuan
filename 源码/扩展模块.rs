@@ -124,7 +124,7 @@ fn 数据类替换(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行�
     let 类 = 实例.borrow().所属类.clone();
     let fields = 字段名列表(&类);
     let mut values: HashMap<String, 值> = 实例.borrow().字典字段.borrow().clone();
-    let kwargs = std::mem::take(&mut vm.pending_kwargs);
+    let kwargs = std::mem::take(&mut vm.待定关键字);
     for (k, v) in kwargs {
         if fields.contains(&k) {
             values.insert(k, v);
@@ -168,7 +168,7 @@ fn 数据类构造(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行�
     );
     let t = crate::类型对象::新建类型(
         &名称,
-        &[vm.btypes.对象类型.clone()],
+        &[vm.内建类型表.对象类型.clone()],
         d,
         crate::类型对象::类型种类::对象,
         false,

@@ -212,7 +212,7 @@ pub struct 类型对象 {
     /// 类型种类。
     pub 种类: 类型种类,
     /// 元类：创建本类型的那个类。`空` 表示内建 `类型`。
-    pub metaclass: RefCell<Option<Rc<类型对象>>>,
+    pub 元类: RefCell<Option<Rc<类型对象>>>,
     /// 是否为用户用 `类` 语句定义的类。
     pub 是用户定义: bool,
     /// 是否为异常类。
@@ -297,7 +297,7 @@ pub fn 新建类型(
         字典字段: RefCell::new(字典),
         槽位表: RefCell::new(槽位表::default()),
         种类: kind,
-        metaclass: RefCell::new(None),
+        元类: RefCell::new(None),
         是用户定义: is_user_defined,
         是异常: kind == 类型种类::异常,
     });

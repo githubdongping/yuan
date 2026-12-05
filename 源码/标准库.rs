@@ -1780,7 +1780,7 @@ fn 系统_设置环境变量(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Re
 }
 
 fn 系统_递归限制(vm: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行时错误> {
-    Ok(值::整数(vm.max_depth as i64))
+    Ok(值::整数(vm.最大深度 as i64))
 }
 
 fn 系统_设置递归限制(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
@@ -1788,7 +1788,7 @@ fn 系统_设置递归限制(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值
     if n < 10 {
         return Err(运行时错误::新建("ValueError", "递归限制不能小于 10"));
     }
-    vm.max_depth = n as usize;
+    vm.最大深度 = n as usize;
     Ok(值::空)
 }
 
@@ -2955,7 +2955,7 @@ fn 日志_记录器类型(vm: &mut 虚拟机) -> Result<Rc<crate::类型对象::
         "记录".to_string(),
         值::内建(内建函数对象::新建("记录", "log", 日志_输出, "")),
     );
-    let base = vm.btypes.对象类型.clone();
+    let base = vm.内建类型表.对象类型.clone();
     crate::类型对象::新建类型(
         "记录器",
         &[base],
@@ -3375,7 +3375,7 @@ fn 建单元测试() -> 值 {
 
 /// 把全部内建模块注册进 `虚拟机`。由 `虚拟机::new` 调用。
 pub fn 安装(vm: &mut 虚拟机) -> Result<(), 运行时错误> {
-    let modules: [(&str, fn() -> 值); 53] = [
+    let 模块表: [(&str, fn() -> 值); 53] = [
         ("数学", 建数学),
         ("时间", 建时间),
         ("随机", 建随机),
@@ -3430,12 +3430,12 @@ pub fn 安装(vm: &mut 虚拟机) -> Result<(), 运行时错误> {
         ("标记", 建标记),
         ("文本模板", 建文本模板),
     ];
-    for (名称, build) in modules {
+    for (名称, build) in 模块表 {
         let m = build();
-        vm.modules.borrow_mut().insert(名称.to_string(), m);
+        vm.模块表.borrow_mut().insert(名称.to_string(), m);
     }
     let sys = 建系统();
-    vm.modules.borrow_mut().insert("系统".to_string(), sys);
+    vm.模块表.borrow_mut().insert("系统".to_string(), sys);
     // 纯中文：不再给模块挂英文别名。
     Ok(())
 }
@@ -3493,7 +3493,7 @@ fn 建数据交换() -> 值 {
 }
 
 fn 数据交换_可选关键字(vm: &mut 虚拟机, cn: &str, en: &str) -> Option<值> {
-    vm.pending_kwargs
+    vm.待定关键字
         .iter()
         .find(|(k, _)| k == cn || k == en)
         .map(|(_, v)| v.clone())
@@ -4117,7 +4117,7 @@ fn 迭代工具_压缩(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运�
         return Ok(序列迭代(Vec::new()));
     }
     let mut fill = 值::空;
-    let kw = std::mem::take(&mut vm.pending_kwargs);
+    let kw = std::mem::take(&mut vm.待定关键字);
     for (k, v) in kw {
         if k == "填充值" || k == "填充" || k == "fillvalue" {
             fill = v;
@@ -4297,7 +4297,7 @@ fn 默认字典类型(vm: &mut 虚拟机) -> Result<Rc<crate::类型对象::类�
     );
     let t = crate::类型对象::新建类型(
         "默认字典",
-        &[vm.btypes.对象类型.clone()],
+        &[vm.内建类型表.对象类型.clone()],
         d,
         crate::类型对象::类型种类::对象,
         false,
@@ -4744,7 +4744,7 @@ fn 默认字典缺失(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运�
     let key = 取实参(&实参, 1)?;
     let factory = match &dict_value {
         值::字典(d) => {
-            let t = vm.btypes.字典类型.clone();
+            let t = vm.内建类型表.字典类型.clone();
             let _ = t;
             d.borrow().取(&文本值("工厂")).cloned()
         }
@@ -4871,7 +4871,7 @@ fn 建命名元组(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行�
         值::内建(内建函数对象::新建("替换", "replace", 命名元组替换, "")),
     );
     // 元组基类：命名元组仍然是元组。
-    let tuple_type = vm.btypes.元组类型.clone();
+    let tuple_type = vm.内建类型表.元组类型.clone();
     let t = crate::类型对象::新建类型(
         &名称,
         &[tuple_type],
@@ -5994,10 +5994,10 @@ fn 函数工具_归约(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运�
 
 fn 函数工具_部分(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let f = 取实参(&实参, 0)?;
-    let bound: Vec<值> = 实参.iter().skip(1).cloned().collect();
+    let 绑定: Vec<值> = 实参.iter().skip(1).cloned().collect();
     Ok(值::部分(Rc::new(crate::值模块::部分函数对象 {
         函数值: f,
-        实参: bound,
+        实参: 绑定,
     })))
 }
 
@@ -6017,7 +6017,7 @@ fn 函数工具_缓存类型(vm: &mut 虚拟机) -> Result<Rc<crate::类型对�
     );
     let t = crate::类型对象::新建类型(
         "缓存函数",
-        &[vm.btypes.对象类型.clone()],
+        &[vm.内建类型表.对象类型.clone()],
         d,
         crate::类型对象::类型种类::对象,
         false,
@@ -6118,7 +6118,7 @@ fn 建函数工具() -> 值 {
 // 类型注解（typing 的存根）
 // ———————————————————————————————————————————————————————————
 //
-// 源语言对注解**不做运行时求值**（与 `from __future__ import annotations`
+// 源语言对注解**不做运行时求值**（与 `from __future__ import 注解`
 // 的行为一致）：注解只供静态检查读，运行时原样跳过。
 // 既然如此，这里提供的名字只需要「能被写进注解」即可 —— 它们的值是什么
 // 并不重要，但为了可读性（`打印(类型注解.任意)`）统一给成带前缀的文本。
@@ -6245,7 +6245,7 @@ fn 建配置() -> 值 {
         .函数("写", "write", 配置_写)
         .函数("取", "get", 配置_取)
         .函数("设", "set", 配置_设)
-        .函数("段", "sections", 配置_段名)
+        .函数("段", "区段", 配置_段名)
         .函数("项", "项目", 配置_项)
         .函数("有", "has_option", 配置_有)
         .函数("有段", "has_section", 配置_有段);

@@ -67,13 +67,13 @@ pub struct 作用域 {
     /// 子作用域下标。
     pub children: Vec<usize>,
     /// 本作用域中赋值或作为形参出现的名字。
-    pub bound: HashSet<String>,
+    pub 绑定: HashSet<String>,
     /// 本作用域中读取的名字。
     pub used: HashSet<String>,
     /// `global` 声明的名字。
     pub 全局变量表: HashSet<String>,
     /// `nonlocal` 声明的名字。
-    pub nonlocals: HashSet<String>,
+    pub 非局部: HashSet<String>,
     /// 最终的名字归属表。
     pub symbols: HashMap<String, 符号种类>,
     /// 局部变量顺序（索引即槽位）。
@@ -91,10 +91,10 @@ impl 作用域 {
             名称: 名称,
             parent,
             children: Vec::new(),
-            bound: HashSet::new(),
+            绑定: HashSet::new(),
             used: HashSet::new(),
             全局变量表: HashSet::new(),
-            nonlocals: HashSet::new(),
+            非局部: HashSet::new(),
             symbols: HashMap::new(),
             变量名表: Vec::new(),
             单元变量表: Vec::new(),
@@ -115,7 +115,7 @@ pub struct 符号表对象 {
     /// 编译器与符号表构建器借用**同一棵 AST**，因此节点的地址稳定，
     /// 可以用它把「函数定义语句 / 类定义语句 / 匿名函数表达式 / 推导式表达式」
     /// 精确对应到它们各自的作用域。
-    pub node_scopes: HashMap<usize, usize>,
+    pub 节点作用域: HashMap<usize, usize>,
 }
 
 impl 符号表对象 {
@@ -150,7 +150,7 @@ impl 符号表对象 {
 
     /// 取某个 AST 节点引入的作用域下标。
     pub fn 节点作用域(&self, node: *const ()) -> Option<usize> {
-        self.node_scopes.get(&(node as usize)).copied()
+        self.节点作用域.get(&(node as usize)).copied()
     }
 }
 
@@ -159,7 +159,7 @@ pub fn 构建(mod_ast: &模块节点) -> 符号表对象 {
     let mut b = 构建器 {
         scopes: vec![作用域::新建(作用域种类::模块对象, "<模块>".into(), None)],
         stack: vec![0],
-        node_scopes: HashMap::new(),
+        节点作用域: HashMap::new(),
     };
     for stmt in &mod_ast.函数体 {
         b.访问语句(stmt);
@@ -167,7 +167,7 @@ pub fn 构建(mod_ast: &模块节点) -> 符号表对象 {
     let mut table = 符号表对象 {
         scopes: b.scopes,
         root: 0,
-        node_scopes: b.node_scopes,
+        节点作用域: b.节点作用域,
     };
     解析(&mut table);
     table
@@ -176,7 +176,7 @@ pub fn 构建(mod_ast: &模块节点) -> 符号表对象 {
 struct 构建器 {
     scopes: Vec<作用域>,
     stack: Vec<usize>,
-    node_scopes: HashMap<usize, usize>,
+    节点作用域: HashMap<usize, usize>,
 }
 
 impl 构建器 {
@@ -202,10 +202,10 @@ impl 构建器 {
     /// 若该名字已被 `global` / `nonlocal` 声明，则不再算作本作用域的局部名。
     fn 绑定(&mut self, 名称: &str) {
         let c = self.当前();
-        if self.scopes[c].全局变量表.contains(名称) || self.scopes[c].nonlocals.contains(名称) {
+        if self.scopes[c].全局变量表.contains(名称) || self.scopes[c].非局部.contains(名称) {
             return;
         }
-        self.scopes[c].bound.insert(名称.to_string());
+        self.scopes[c].绑定.insert(名称.to_string());
     }
 
     fn 使用名称(&mut self, 名称: &str) {
@@ -291,7 +291,7 @@ impl 构建器 {
             语句::类定义(c) => self.访问类定义(c, key),
             语句::导入 { names } => {
                 for alias in names {
-                    let bind_name = alias.asname.clone().unwrap_or_else(|| {
+                    let bind_name = alias.别名.clone().unwrap_or_else(|| {
                         alias
                             .名称
                             .split('.')
@@ -304,7 +304,7 @@ impl 构建器 {
             }
             语句::从导入 { names, .. } => {
                 for alias in names {
-                    let bind_name = alias.asname.clone().unwrap_or_else(|| alias.名称.clone());
+                    let bind_name = alias.别名.clone().unwrap_or_else(|| alias.名称.clone());
                     self.绑定(&bind_name);
                 }
             }
@@ -312,26 +312,26 @@ impl 构建器 {
                 let c = self.当前();
                 for n in names {
                     self.scopes[c].全局变量表.insert(n.clone());
-                    self.scopes[c].bound.remove(n);
+                    self.scopes[c].绑定.remove(n);
                 }
             }
             语句::非局部(names) => {
                 let c = self.当前();
                 for n in names {
-                    self.scopes[c].nonlocals.insert(n.clone());
-                    self.scopes[c].bound.remove(n);
+                    self.scopes[c].非局部.insert(n.clone());
+                    self.scopes[c].绑定.remove(n);
                 }
             }
             语句::尝试 {
                 body,
-                handlers,
+                处理器,
                 orelse,
                 finalbody,
             } => {
                 for s in body {
                     self.访问语句(s);
                 }
-                for h in handlers {
+                for h in 处理器 {
                     if let Some(t) = &h.typ {
                         self.访问表达式(t);
                     }
@@ -349,11 +349,11 @@ impl 构建器 {
                     self.访问语句(s);
                 }
             }
-            语句::抛出 { exc, cause } => {
+            语句::抛出 { exc, 原因 } => {
                 if let Some(e) = exc {
                     self.访问表达式(e);
                 }
-                if let Some(c) = cause {
+                if let Some(c) = 原因 {
                     self.访问表达式(c);
                 }
             }
@@ -366,7 +366,7 @@ impl 构建器 {
             语句::使用 { 项目, body, .. } => {
                 for item in 项目 {
                     self.访问表达式(&item.上下文);
-                    if let Some(v) = &item.optional_vars {
+                    if let Some(v) = &item.可选变量 {
                         self.访问目标(v);
                     }
                 }
@@ -397,7 +397,7 @@ impl 构建器 {
         for a in &f.实参.默认值 {
             self.访问表达式(a);
         }
-        for v in &f.实参.kw_defaults {
+        for v in &f.实参.关键字默认值 {
             if let Some(v) = v {
                 self.访问表达式(v);
             }
@@ -407,7 +407,7 @@ impl 构建器 {
         }
         self.绑定(&f.名称);
         let idx = self.压入作用域(作用域种类::函数对象, f.名称.clone());
-        self.node_scopes.insert(key, idx);
+        self.节点作用域.insert(key, idx);
         self.绑定参数(&f.实参);
         for s in &f.函数体 {
             self.访问语句(s);
@@ -416,19 +416,19 @@ impl 构建器 {
     }
 
     fn 绑定参数(&mut self, 实参: &crate::语法树::形参表) {
-        for a in &实参.posonly {
+        for a in &实参.仅位置 {
             self.绑定(a);
         }
         for a in &实参.实参 {
             self.绑定(a);
         }
-        for a in &实参.kwonly {
+        for a in &实参.关键字限定 {
             self.绑定(a);
         }
-        if let Some(a) = &实参.vararg {
+        if let Some(a) = &实参.可变参数 {
             self.绑定(a);
         }
-        if let Some(a) = &实参.kwarg {
+        if let Some(a) = &实参.关键字参数 {
             self.绑定(a);
         }
     }
@@ -440,12 +440,12 @@ impl 构建器 {
         for b in &c.基类 {
             self.访问表达式(b);
         }
-        for k in &c.keywords {
+        for k in &c.关键字表 {
             self.访问表达式(&k.值项);
         }
         self.绑定(&c.名称);
         let idx = self.压入作用域(作用域种类::类, c.名称.clone());
-        self.node_scopes.insert(key, idx);
+        self.节点作用域.insert(key, idx);
         for s in &c.函数体 {
             self.访问语句(s);
         }
@@ -480,13 +480,13 @@ impl 构建器 {
             表达式::调用 {
                 函数,
                 实参,
-                keywords,
+                关键字表,
             } => {
                 self.访问表达式(函数);
                 for a in 实参 {
                     self.访问表达式(&a.值项);
                 }
-                for k in keywords {
+                for k in 关键字表 {
                     self.访问表达式(&k.值项);
                 }
             }
@@ -538,7 +538,7 @@ impl 构建器 {
             表达式::匿名函数 { 实参, body } => {
                 let key = e as *const 表达式 as usize;
                 let idx = self.压入作用域(作用域种类::匿名函数, "<匿名函数>".into());
-                self.node_scopes.insert(key, idx);
+                self.节点作用域.insert(key, idx);
                 self.绑定参数(实参);
                 self.访问表达式(body);
                 self.弹出作用域();
@@ -551,7 +551,7 @@ impl 构建器 {
             } => {
                 let key = e as *const 表达式 as usize;
                 let idx = self.压入作用域(作用域种类::推导, "<推导式>".into());
-                self.node_scopes.insert(key, idx);
+                self.节点作用域.insert(key, idx);
                 self.访问生成器(generators);
                 self.访问表达式(elt);
                 if let Some(v) = 值 {
@@ -591,7 +591,7 @@ impl 构建器 {
                 self.访问表达式(&g.iter);
             }
             self.访问目标(&g.目标);
-            for cond in &g.ifs {
+            for cond in &g.如果表 {
                 self.访问表达式(cond);
             }
         }
@@ -687,7 +687,7 @@ fn 找归属(scopes: &[作用域], from: usize, 名称: &str) -> Option<usize> {
     let mut cur = scopes[from].parent;
     while let Some(i) = cur {
         let s = &scopes[i];
-        if s.种类.提供闭包() && s.bound.contains(名称) && !s.全局变量表.contains(名称) {
+        if s.种类.提供闭包() && s.绑定.contains(名称) && !s.全局变量表.contains(名称) {
             return Some(i);
         }
         cur = s.parent;
@@ -709,8 +709,8 @@ fn 解析(table: &mut 符号表对象) {
         let mut names: Vec<String> = table.scopes[i]
             .used
             .iter()
-            .chain(table.scopes[i].bound.iter())
-            .chain(table.scopes[i].nonlocals.iter())
+            .chain(table.scopes[i].绑定.iter())
+            .chain(table.scopes[i].非局部.iter())
             .cloned()
             .collect();
         names.sort();
@@ -726,7 +726,7 @@ fn 解析(table: &mut 符号表对象) {
             }
             let kind = if s.全局变量表.contains(&名称) {
                 符号种类::全局
-            } else if s.nonlocals.contains(&名称) {
+            } else if s.非局部.contains(&名称) {
                 match 找归属(&table.scopes, i, &名称) {
                     Some(h) => {
                         needed[h].insert(名称.clone());
@@ -735,7 +735,7 @@ fn 解析(table: &mut 符号表对象) {
                     }
                     None => 符号种类::全局,
                 }
-            } else if s.bound.contains(&名称) {
+            } else if s.绑定.contains(&名称) {
                 符号种类::局部
             } else {
                 match 找归属(&table.scopes, i, &名称) {

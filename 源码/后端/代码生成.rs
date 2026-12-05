@@ -38,14 +38,14 @@ pub struct 调用修补 {
     /// 被调用函数名。
     pub 目标: String,
     /// 实参个数（装载时校验，防止签名对不上时静默出错）。
-    pub argc: usize,
+    pub 参数个数: usize,
 }
 
 /// 一个编译好的原生函数。
 #[derive(Debug)]
 pub struct 原生函数 {
     pub 名称: String,
-    pub arity: usize,
+    pub 元数: usize,
     pub 代码: Vec<u8>,
     pub 修补: Vec<调用修补>,
 }
@@ -53,12 +53,12 @@ pub struct 原生函数 {
 /// 一个模块里所有原生函数的集合。
 #[derive(Debug, Default)]
 pub struct 原生模块 {
-    pub funcs: Vec<原生函数>,
+    pub 函数: Vec<原生函数>,
 }
 
 impl 原生模块 {
     pub fn 取(&self, 名称: &str) -> Option<&原生函数> {
-        self.funcs.iter().find(|f| f.名称 == 名称)
+        self.函数.iter().find(|f| f.名称 == 名称)
     }
 }
 
@@ -71,7 +71,7 @@ pub fn compile_module(module: &模块节点) -> (原生模块, Vec<(String, Stri
     for stmt in &module.函数体 {
         if let 语句::函数定义(f) = &stmt.node {
             match compile_function(f) {
-                Ok(nf) => 输出.funcs.push(nf),
+                Ok(nf) => 输出.函数.push(nf),
                 Err(why) => skipped.push((f.名称.clone(), why)),
             }
         }
@@ -90,20 +90,20 @@ fn compile_function(f: &函数定义) -> Result<原生函数, String> {
     if !f.装饰器.is_empty() {
         return Err("带装饰器的函数暂不原生编译".to_string());
     }
-    if f.实参.vararg.is_some() || f.实参.kwarg.is_some() {
+    if f.实参.可变参数.is_some() || f.实参.关键字参数.is_some() {
         return Err("`*args`/`**kwargs` 暂不原生编译".to_string());
     }
-    if !f.实参.kwonly.is_empty() || !f.实参.默认值.is_empty() || !f.实参.kw_defaults.is_empty() {
+    if !f.实参.关键字限定.is_empty() || !f.实参.默认值.is_empty() || !f.实参.关键字默认值.is_empty() {
         return Err("默认值/仅关键字参数暂不原生编译".to_string());
     }
     if !int_annotation(&f.returns) {
         return Err("返回类型没标成 `整数`".to_string());
     }
     let mut ann: HashMap<&str, bool> = HashMap::new();
-    for (n, e) in &f.实参.annotations {
+    for (n, e) in &f.实参.注解 {
         ann.insert(n.as_str(), int_annotation(&Some(e.clone())));
     }
-    for p in f.实参.posonly.iter().chain(f.实参.实参.iter()) {
+    for p in f.实参.仅位置.iter().chain(f.实参.实参.iter()) {
         if ann.get(p.as_str()) != Some(&true) {
             return Err(format!("参数 `{}` 没标成 `整数`", p));
         }
@@ -125,7 +125,7 @@ struct 函数编译器<'a> {
     /// 变量名 → 栈槽编号（0 起，槽 i 位于 `rbp - 8*(i+1)`）。
     槽位表: HashMap<String, usize>,
     nslots: usize,
-    arity: usize,
+    元数: usize,
     epilogue_jumps: Vec<usize>,
     修补: Vec<调用修补>,
     loops: Vec<循环上下文>,
@@ -136,17 +136,17 @@ struct 函数编译器<'a> {
 impl<'a> 函数编译器<'a> {
     fn 新建(f: &'a 函数定义) -> 函数编译器<'a> {
         let mut slots = HashMap::new();
-        let mut arity = 0;
-        for p in f.实参.posonly.iter().chain(f.实参.实参.iter()) {
-            slots.insert(p.clone(), arity);
-            arity += 1;
+        let mut 元数 = 0;
+        for p in f.实参.仅位置.iter().chain(f.实参.实参.iter()) {
+            slots.insert(p.clone(), 元数);
+            元数 += 1;
         }
         函数编译器 {
             f,
             a: 汇编::新建(),
             槽位表: slots,
-            nslots: arity,
-            arity,
+            nslots: 元数,
+            元数,
             epilogue_jumps: Vec::new(),
             修补: Vec::new(),
             loops: Vec::new(),
@@ -156,7 +156,7 @@ impl<'a> 函数编译器<'a> {
 
     /// 序言 + 把实参落进栈槽。
     fn emit_frame(&mut self) -> Result<(), String> {
-        if self.arity > 4 {
+        if self.元数 > 4 {
             return Err("超过 4 个参数暂不原生编译".to_string());
         }
         self.a.压入(寄存器::帧指针);
@@ -164,7 +164,7 @@ impl<'a> 函数编译器<'a> {
         // `sub rsp, imm32` 固定 7 字节（48 81 EC + imm32），先占位、后回填。
         self.frame_patch = self.a.here() + 3;
         self.a.sub_imm(寄存器::栈指针, 0);
-        for i in 0..self.arity {
+        for i in 0..self.元数 {
             let r = 寄存器::arg(i).ok_or_else(|| "参数寄存器不足".to_string())?;
             self.a.store_rbp(-(8 * (i as i32 + 1)), r);
         }
@@ -191,7 +191,7 @@ impl<'a> 函数编译器<'a> {
         bytes[self.frame_patch..self.frame_patch + 4].copy_from_slice(&(frame as i32).to_le_bytes());
         原生函数 {
             名称: self.f.名称.clone(),
-            arity: self.arity,
+            元数: self.元数,
             代码: bytes,
             修补: std::mem::take(&mut self.修补),
         }
@@ -479,12 +479,12 @@ impl<'a> 函数编译器<'a> {
                 self.a.patch_here(to_end);
                 Ok(())
             }
-            表达式::调用 { 函数, 实参, keywords } => {
+            表达式::调用 { 函数, 实参, 关键字表 } => {
                 let 名称 = match 函数.as_ref() {
                     表达式::名字(n) => n.clone(),
                     _ => return Err("只支持调用具名函数".to_string()),
                 };
-                if !keywords.is_empty() {
+                if !关键字表.is_empty() {
                     return Err("关键字实参暂不原生编译".to_string());
                 }
                 if 实参.iter().any(|a| a.名称.is_some()) {
@@ -505,7 +505,7 @@ impl<'a> 函数编译器<'a> {
                 let 位置 = self.a.here() + 2;
                 self.a.mov_imm64(寄存器::寄存器十, 0);
                 self.a.call_reg(寄存器::寄存器十);
-                self.修补.push(调用修补 { 位置: 位置, 目标: 名称, argc: 实参.len() });
+                self.修补.push(调用修补 { 位置: 位置, 目标: 名称, 参数个数: 实参.len() });
                 Ok(())
             }
             其他 => Err(format!("暂不原生编译的表达式：{}", expr_name(其他))),
@@ -600,63 +600,63 @@ pub struct 即时编译模块 {
 /// 还是来自 PE 的 `ImageBase`。
 pub struct 布局 {
     /// 所有函数的机器码首尾相接。
-    pub blob: Vec<u8>,
-    /// 每个函数在 `blob` 里的起始偏移。
-    pub offsets: Vec<usize>,
-    /// `(blob 内的回填位置, 目标函数下标)`。
+    pub 数据块: Vec<u8>,
+    /// 每个函数在 `数据块` 里的起始偏移。
+    pub 偏移: Vec<usize>,
+    /// `(数据块 内的回填位置, 目标函数下标)`。
     pub 修补: Vec<(usize, usize)>,
 }
 
 /// 排布模块，并校验跨函数调用的目标与实参个数。
 pub fn layout(m: &原生模块) -> Result<布局, String> {
-    let mut offsets = Vec::with_capacity(m.funcs.len());
+    let mut 偏移 = Vec::with_capacity(m.函数.len());
     let mut total = 0usize;
-    for f in &m.funcs {
-        offsets.push(total);
+    for f in &m.函数 {
+        偏移.push(total);
         total += f.代码.len();
     }
     if total == 0 {
         return Err("没有可原生编译的函数".to_string());
     }
-    let mut blob = vec![0u8; total];
-    for (i, f) in m.funcs.iter().enumerate() {
-        blob[offsets[i]..offsets[i] + f.代码.len()].copy_from_slice(&f.代码);
+    let mut 数据块 = vec![0u8; total];
+    for (i, f) in m.函数.iter().enumerate() {
+        数据块[偏移[i]..偏移[i] + f.代码.len()].copy_from_slice(&f.代码);
     }
     let mut fixups = Vec::new();
-    for (i, f) in m.funcs.iter().enumerate() {
+    for (i, f) in m.函数.iter().enumerate() {
         for fx in &f.修补 {
             let ti = m
-                .funcs
+                .函数
                 .iter()
                 .position(|g| g.名称 == fx.目标)
                 .ok_or_else(|| format!("函数 `{}` 调用了未编译的 `{}`", f.名称, fx.目标))?;
-            if m.funcs[ti].arity != fx.argc {
+            if m.函数[ti].元数 != fx.参数个数 {
                 return Err(format!(
                     "函数 `{}` 调用 `{}` 时给了 {} 个实参，但后者需要 {} 个",
-                    f.名称, fx.目标, fx.argc, m.funcs[ti].arity
+                    f.名称, fx.目标, fx.参数个数, m.函数[ti].元数
                 ));
             }
-            fixups.push((offsets[i] + fx.位置, ti));
+            fixups.push((偏移[i] + fx.位置, ti));
         }
     }
-    Ok(布局 { blob, offsets, 修补: fixups })
+    Ok(布局 { 数据块, 偏移, 修补: fixups })
 }
 
 impl 即时编译模块 {
     pub fn load(m: &原生模块) -> Result<即时编译模块, String> {
         let l = layout(m)?;
-        let buf = crate::后端::即时编译::可执行缓冲::新建(&l.blob)?;
+        let buf = crate::后端::即时编译::可执行缓冲::新建(&l.数据块)?;
         let base = buf.入口() as usize;
         for &(位置, ti) in &l.修补 {
-            let addr = (base + l.offsets[ti]) as u64;
+            let addr = (base + l.偏移[ti]) as u64;
             let at = buf.入口().wrapping_add(位置) as *mut u64;
             unsafe {
                 std::ptr::write_unaligned(at, addr);
             }
         }
         let mut addrs = HashMap::new();
-        for (i, f) in m.funcs.iter().enumerate() {
-            addrs.insert(f.名称.clone(), base + l.offsets[i]);
+        for (i, f) in m.函数.iter().enumerate() {
+            addrs.insert(f.名称.clone(), base + l.偏移[i]);
         }
         Ok(即时编译模块 { 缓冲: buf, addrs })
     }
@@ -855,8 +855,8 @@ mod tests {
 ";
         let module = crate::解析器::解析_源码(src, "测试").expect("解析失败");
         let (m, skipped) = compile_module(&module);
-        assert_eq!(m.funcs.len(), 1, "应当只编出一个函数");
-        assert_eq!(m.funcs[0].名称, "整数函数");
+        assert_eq!(m.函数.len(), 1, "应当只编出一个函数");
+        assert_eq!(m.函数[0].名称, "整数函数");
         assert_eq!(skipped.len(), 1);
         assert_eq!(skipped[0].0, "文本函数");
         let jit = 即时编译模块::load(&m).expect("装载失败");

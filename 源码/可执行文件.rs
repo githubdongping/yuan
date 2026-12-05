@@ -40,7 +40,7 @@ pub struct 可执行文件布局 {
     pub 头大小: u32,
     pub entry: u32,
     pub 节数: u16,
-    pub sections: Vec<节区>,
+    pub 区段: Vec<节区>,
     /// 节表在文件里的起始偏移（不含节表结束位置）。
     pub 节区表: usize,
     /// `SizeOfOptionalHeader`。
@@ -101,13 +101,13 @@ pub fn 解析为(bytes: &[u8]) -> Result<可执行文件布局, String> {
     let 头大小 = 读32(bytes, opt + 60)?;
 
     let 节区表 = opt + 可选头大小 as usize;
-    let mut sections = Vec::with_capacity(节数 as usize);
+    let mut 区段 = Vec::with_capacity(节数 as usize);
     for i in 0..节数 as usize {
         let at = 节区表 + i * 40;
         let raw_name = bytes.get(at..at + 8).ok_or_else(|| "节表越界".to_string())?;
         let end = raw_name.iter().position(|&c| c == 0).unwrap_or(8);
         let 名称 = String::from_utf8_lossy(&raw_name[..end]).to_string();
-        sections.push(节区 {
+        区段.push(节区 {
             名称: 名称,
             虚拟大小: 读32(bytes, at + 8)?,
             虚拟地址: 读32(bytes, at + 12)?,
@@ -124,7 +124,7 @@ pub fn 解析为(bytes: &[u8]) -> Result<可执行文件布局, String> {
         头大小,
         entry,
         节数,
-        sections,
+        区段,
         节区表,
         可选头大小,
     })
@@ -143,7 +143,7 @@ pub fn 节区字节<'a>(bytes: &'a [u8], s: &节区) -> &'a [u8] {
 
 /// 按名字找一个节区。
 pub fn 找节区<'a>(bytes: &'a [u8], pe: &可执行文件布局, 名称: &str) -> Option<(节区, &'a [u8])> {
-    pe.sections
+    pe.区段
         .iter()
         .find(|s| s.名称 == 名称)
         .map(|s| (s.clone(), 节区字节(bytes, s)))
@@ -176,7 +176,7 @@ pub fn 追加节区(
 
     // 新节区放在所有现有节区之后。
     let last_end = pe
-        .sections
+        .区段
         .iter()
         .map(|s| s.虚拟地址 + 向上对齐(s.虚拟大小.max(s.原始大小), pe.节对齐))
         .max()
@@ -217,7 +217,7 @@ pub fn 追加节区(
 
     pe.节数 = n;
     pe.映像大小 = new_rva + new_vsize;
-    pe.sections.push(节区 {
+    pe.区段.push(节区 {
         名称: 名称.to_string(),
         虚拟大小: data.len() as u32,
         虚拟地址: new_rva,
@@ -277,7 +277,7 @@ mod tests {
         let pe = 解析为(&bytes).expect("解析失败");
         assert!(pe.映像基址 >= 0x1000_0000, "ImageBase 看着不对：{:#x}", pe.映像基址);
         assert!(pe.节数 >= 3, "节区数太少：{}", pe.节数);
-        assert!(pe.sections.iter().any(|s| s.名称 == ".text"), "没有 .text 节");
+        assert!(pe.区段.iter().any(|s| s.名称 == ".text"), "没有 .text 节");
         assert_eq!(pe.节对齐 & (pe.节对齐 - 1), 0, "节对齐不是 2 的幂");
     }
 

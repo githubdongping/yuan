@@ -189,9 +189,9 @@ struct 函数签名 {
     /// 带默认值的形参个数（从尾部算）。
     默认值: usize,
     /// 是否有 `*args`。
-    vararg: bool,
+    可变参数: bool,
     /// 是否有 `**kwargs`。
-    kwarg: bool,
+    关键字参数: bool,
     /// 返回类型。
     ret: 类型项,
 }
@@ -210,7 +210,7 @@ pub fn check(module: &模块节点, filename: &str) -> Vec<诊断> {
         文件名: filename.to_string(),
         diags: Vec::new(),
         classes: HashMap::new(),
-        funcs: HashMap::new(),
+        函数: HashMap::new(),
         scopes: vec![HashMap::new()],
         returns: Vec::new(),
         loops: 0,
@@ -227,7 +227,7 @@ struct 检查器 {
     文件名: String,
     diags: Vec<诊断>,
     classes: HashMap<String, 类信息>,
-    funcs: HashMap<String, 函数签名>,
+    函数: HashMap<String, 函数签名>,
     scopes: Vec<HashMap<String, 类型项>>,
     /// 正在检查的函数声明的返回类型（栈）。
     returns: Vec<类型项>,
@@ -301,7 +301,7 @@ impl 检查器 {
             match &stmt.node {
                 语句::函数定义(f) => {
                     let sig = signature(&f.实参, f.returns.as_ref(), f.是异步);
-                    self.funcs.insert(f.名称.clone(), sig.clone());
+                    self.函数.insert(f.名称.clone(), sig.clone());
                     // 函数名本身也是「函数类型」值。
                     let tys: Vec<类型项> = sig.params.iter().map(|(_, t)| t.clone()).collect();
                     self.declare(&f.名称, 类型项::函数(tys, Box::new(sig.ret.clone())));
@@ -474,11 +474,11 @@ impl 检查器 {
                 for (n, t) in &sig.params {
                     self.declare(n, t.clone());
                 }
-                if f.实参.vararg.is_some() {
-                    self.declare(f.实参.vararg.as_ref().unwrap(), 类型项::任意);
+                if f.实参.可变参数.is_some() {
+                    self.declare(f.实参.可变参数.as_ref().unwrap(), 类型项::任意);
                 }
-                if f.实参.kwarg.is_some() {
-                    self.declare(f.实参.kwarg.as_ref().unwrap(), 类型项::任意);
+                if f.实参.关键字参数.is_some() {
+                    self.declare(f.实参.关键字参数.as_ref().unwrap(), 类型项::任意);
                 }
                 self.returns.push(value_return_ty(&sig.ret));
                 let saved_loops = self.loops;
@@ -498,11 +498,11 @@ impl 检查器 {
             }
             语句::导入 { .. } | 语句::从导入 { .. } => {}
             语句::全局(_) | 语句::非局部(_) => {}
-            语句::尝试 { body, handlers, orelse, finalbody } => {
+            语句::尝试 { body, 处理器, orelse, finalbody } => {
                 self.push_scope();
                 self.body(body);
                 self.pop_scope();
-                for h in handlers {
+                for h in 处理器 {
                     if let Some(t) = &h.typ {
                         self.表达式(t);
                     }
@@ -520,11 +520,11 @@ impl 检查器 {
                 self.body(finalbody);
                 self.pop_scope();
             }
-            语句::抛出 { exc, cause } => {
+            语句::抛出 { exc, 原因 } => {
                 if let Some(e) = exc {
                     self.表达式(e);
                 }
-                if let Some(e) = cause {
+                if let Some(e) = 原因 {
                     self.表达式(e);
                 }
             }
@@ -541,7 +541,7 @@ impl 检查器 {
                         类型项::实例(_) => 类型项::任意,
                         _ => 类型项::任意,
                     };
-                    if let Some(t) = &it.optional_vars {
+                    if let Some(t) = &it.可选变量 {
                         self.assign_target(t, &inner);
                     }
                 }
@@ -649,7 +649,7 @@ impl 检查器 {
                 let vt = self.表达式(值);
                 self.member_ty(&vt, attr)
             }
-            表达式::调用 { 函数, 实参, keywords } => self.调用(函数, 实参, keywords),
+            表达式::调用 { 函数, 实参, 关键字表 } => self.调用(函数, 实参, 关键字表),
             表达式::下标形式 { 值, index } => {
                 let vt = self.表达式(值);
                 let it = self.表达式(index);
@@ -767,7 +767,7 @@ impl 检查器 {
                     .实参
                     .iter()
                     .map(|n| {
-                        实参.annotations
+                        实参.注解
                             .iter()
                             .find(|(x, _)| x == n)
                             .map(|(_, a)| 解析_类型(a))
@@ -788,7 +788,7 @@ impl 检查器 {
                     let it = self.表达式(&g.iter);
                     let elem = element_ty(&it);
                     self.assign_target(&g.目标, &elem);
-                    for cond in &g.ifs {
+                    for cond in &g.如果表 {
                         self.condition(cond);
                     }
                 }
@@ -891,7 +891,7 @@ impl 检查器 {
     }
 
     /// 调用表达式的类型。
-    fn 调用(&mut self, 函数: &表达式, 实参: &[语法树::实参节点], keywords: &[语法树::关键字实参]) -> 类型项 {
+    fn 调用(&mut self, 函数: &表达式, 实参: &[语法树::实参节点], 关键字表: &[语法树::关键字实参]) -> 类型项 {
         // 构造一个本模块的类：`点(3, 4)` 实际调 `__初始化__`，而 `self` 不占实参，
         // 按普通函数签名去数参数必然错位（`属性(取, 设)` 这类内建类型同理）。
         // 构造调用只检查实参表达式本身的错误，不做元数/类型比对。
@@ -903,7 +903,7 @@ impl 检查器 {
                     for a in 实参 {
                         self.表达式(&a.值项);
                     }
-                    for k in keywords {
+                    for k in 关键字表 {
                         self.表达式(&k.值项);
                     }
                     return 类型项::任意;
@@ -916,7 +916,7 @@ impl 检查器 {
                 for a in 实参 {
                     self.表达式(&a.值项);
                 }
-                for k in keywords {
+                for k in 关键字表 {
                     self.表达式(&k.值项);
                 }
                 return 类型项::实例(n.clone());
@@ -924,7 +924,7 @@ impl 检查器 {
         }
 
         let sig = match 函数 {
-            表达式::名字(n) if self.funcs.contains_key(n) => self.funcs.get(n).cloned(),
+            表达式::名字(n) if self.函数.contains_key(n) => self.函数.get(n).cloned(),
             表达式::属性 { 值, attr } => {
                 let recv = self.表达式(值);
                 match &recv {
@@ -945,7 +945,7 @@ impl 检查器 {
             let t = self.表达式(&a.值项);
             arg_tys.push((a.名称.clone(), t, self.位置()));
         }
-        for k in keywords {
+        for k in 关键字表 {
             let t = self.表达式(&k.值项);
             arg_tys.push((Some(k.名称.clone()), t, self.位置()));
         }
@@ -956,8 +956,8 @@ impl 检查器 {
 
         // 参数个数。
         let positional = arg_tys.iter().filter(|(n, _, _)| n.is_none() || is_star(n)).count();
-        let named: Vec<&String> = keywords.iter().map(|k| &k.名称).collect();
-        if !sig.vararg && positional > sig.params.len() {
+        let named: Vec<&String> = 关键字表.iter().map(|k| &k.名称).collect();
+        if !sig.可变参数 && positional > sig.params.len() {
             let p = arg_tys.first().map(|(_, _, p)| *p).unwrap_or(语法树::位置 { 行: 1, 列: 1 });
             self.错误(
                 p,
@@ -969,7 +969,7 @@ impl 检查器 {
             );
         } else {
             let required = sig.params.len().saturating_sub(sig.默认值);
-            if positional + named.len() < required && !sig.vararg && !sig.kwarg {
+            if positional + named.len() < required && !sig.可变参数 && !sig.关键字参数 {
                 let p = arg_tys.first().map(|(_, _, p)| *p).unwrap_or(语法树::位置 { 行: 1, 列: 1 });
                 self.错误(
                     p,
@@ -1281,13 +1281,13 @@ pub fn 解析_类型(e: &表达式) -> 类型项 {
 /// 从形参表构造签名。
 fn signature(实参: &语法树::形参表, returns: Option<&表达式>, is_async: bool) -> 函数签名 {
     let mut params: Vec<(String, 类型项)> = Vec::new();
-    for n in &实参.posonly {
+    for n in &实参.仅位置 {
         params.push((n.clone(), ann_of(实参, n)));
     }
     for n in &实参.实参 {
         params.push((n.clone(), ann_of(实参, n)));
     }
-    for n in &实参.kwonly {
+    for n in &实参.关键字限定 {
         params.push((n.clone(), ann_of(实参, n)));
     }
     let ret = match returns {
@@ -1298,8 +1298,8 @@ fn signature(实参: &语法树::形参表, returns: Option<&表达式>, is_asyn
     函数签名 {
         params,
         默认值: 实参.默认值.len(),
-        vararg: 实参.vararg.is_some(),
-        kwarg: 实参.kwarg.is_some(),
+        可变参数: 实参.可变参数.is_some(),
+        关键字参数: 实参.关键字参数.is_some(),
         ret,
     }
 }
@@ -1316,7 +1316,7 @@ fn value_return_ty(ret: &类型项) -> 类型项 {
 }
 
 fn ann_of(实参: &语法树::形参表, 名称: &str) -> 类型项 {
-    实参.annotations
+    实参.注解
         .iter()
         .find(|(n, _)| n == 名称)
         .map(|(_, a)| 解析_类型(a))

@@ -526,7 +526,7 @@ pub struct 函数对象 {
     /// 定义处的全局命名空间。
     pub 全局变量表: Rc<RefCell<HashMap<String, 值>>>,
     /// 闭包捕获的自由变量单元（对应 CPython 的 cell 数组）。
-    pub closure: Vec<Rc<RefCell<值>>>,
+    pub 闭包: Vec<Rc<RefCell<值>>>,
     /// 位置参数默认值。
     pub 默认值: Vec<值>,
     /// 仅关键字参数的默认值。
@@ -766,7 +766,7 @@ impl 值 {
             值::模块(_) => "模块",
             值::迭代器(_) => "迭代器",
             值::生成器(g) => {
-                if g.borrow().is_coroutine {
+                if g.borrow().是协程 {
                     "协程"
                 } else {
                     "生成器"

@@ -221,7 +221,7 @@ fn children_of(v: &值, 输出: &mut Vec<值>) {
             }
         }
         值::函数(f) => {
-            for c in f.closure.iter() {
+            for c in f.闭包.iter() {
                 输出.push(c.borrow().clone());
             }
             输出.extend(f.默认值.iter().cloned());
@@ -397,7 +397,7 @@ pub fn 回收(roots: &[值]) -> usize {
         if !marked[base + i] {
             let mut b = g.borrow_mut();
             b.frame = None;
-            b.return_value = None;
+            b.返回值 = None;
             b.已完成 = true;
             drop(b);
             removed += 1;

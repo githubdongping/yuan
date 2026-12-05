@@ -194,25 +194,25 @@ pub struct 关键字实参 {
 #[derive(Clone, Debug, Default)]
 pub struct 形参表 {
     /// 仅位置参数（`/` 之前）。
-    pub posonly: Vec<String>,
+    pub 仅位置: Vec<String>,
     /// 位置或关键字参数。
     pub 实参: Vec<String>,
     /// `*args`。
-    pub vararg: Option<String>,
+    pub 可变参数: Option<String>,
     /// 仅关键字参数。
-    pub kwonly: Vec<String>,
-    /// 仅关键字参数的默认值（与 `kwonly` 等长）。
-    pub kw_defaults: Vec<Option<表达式>>,
+    pub 关键字限定: Vec<String>,
+    /// 仅关键字参数的默认值（与 `关键字限定` 等长）。
+    pub 关键字默认值: Vec<Option<表达式>>,
     /// `**kwargs`。
-    pub kwarg: Option<String>,
+    pub 关键字参数: Option<String>,
     /// 位置参数的默认值（与 `args` 尾部对应）。
     pub 默认值: Vec<表达式>,
     /// 形参注解：`名字 → 注解表达式`（`定义 甲(x: 整数)` 里的 `整数`）。
     ///
     /// 用一个扁平的「名字→注解」表而不是平行数组，是因为注解只被静态类型检查
-    /// （[`crate::typeck`]）按名字查，顺序无所谓；而 `posonly`/`args`/`kwonly`
+    /// （[`crate::typeck`]）按名字查，顺序无所谓；而 `仅位置`/`args`/`关键字限定`
     /// 的顺序对运行时绑定是有意义的，不能为了对齐注解去动它们。
-    pub annotations: Vec<(String, 表达式)>,
+    pub 注解: Vec<(String, 表达式)>,
 }
 
 /// `f"..."` 的一个片段。
@@ -245,7 +245,7 @@ pub enum 表达式 {
     调用 {
         函数: Box<表达式>,
         实参: Vec<实参节点>,
-        keywords: Vec<关键字实参>,
+        关键字表: Vec<关键字实参>,
     },
     /// 下标访问 `a[b]`。
     下标形式 {
@@ -324,7 +324,7 @@ pub enum 推导种类 {
 pub struct 推导 {
     pub 目标: 表达式,
     pub iter: 表达式,
-    pub ifs: Vec<表达式>,
+    pub 如果表: Vec<表达式>,
     pub 是异步: bool,
 }
 
@@ -332,7 +332,7 @@ pub struct 推导 {
 #[derive(Clone, Debug)]
 pub struct 别名 {
     pub 名称: String,
-    pub asname: Option<String>,
+    pub 别名: Option<String>,
 }
 
 /// 函数定义。
@@ -353,7 +353,7 @@ pub struct 函数定义 {
 pub struct 类定义 {
     pub 名称: String,
     pub 基类: Vec<表达式>,
-    pub keywords: Vec<关键字实参>,
+    pub 关键字表: Vec<关键字实参>,
     pub 函数体: Vec<Stmt>,
     pub 装饰器: Vec<表达式>,
     pub 文档: Option<String>,
@@ -366,14 +366,14 @@ pub struct 捕获处理器 {
     pub 名称: Option<String>,
     pub 函数体: Vec<Stmt>,
     /// `捕获*`：按异常组拆分处理（`except*`）。
-    pub is_group: bool,
+    pub 是组: bool,
 }
 
 /// `with` 子句。
 #[derive(Clone, Debug)]
 pub struct 使用项 {
     pub 上下文: 表达式,
-    pub optional_vars: Option<表达式>,
+    pub 可选变量: Option<表达式>,
 }
 
 /// `match` 的一个分支。
@@ -458,13 +458,13 @@ pub enum 语句 {
     非局部(Vec<String>),
     尝试 {
         body: Vec<Stmt>,
-        handlers: Vec<捕获处理器>,
+        处理器: Vec<捕获处理器>,
         orelse: Vec<Stmt>,
         finalbody: Vec<Stmt>,
     },
     抛出 {
         exc: Option<表达式>,
-        cause: Option<表达式>,
+        原因: Option<表达式>,
     },
     断言 {
         test: 表达式,

@@ -44,24 +44,24 @@ pub struct 内建类型表 {
     pub 范围类型: Rc<类型对象>,
     pub 类型类型: Rc<类型对象>,
     pub 函数类型: Rc<类型对象>,
-    pub builtin_type: Rc<类型对象>,
-    pub method_type: Rc<类型对象>,
+    pub 内建函数类型: Rc<类型对象>,
+    pub 方法类型: Rc<类型对象>,
     pub 模块类型: Rc<类型对象>,
     pub 迭代器类型: Rc<类型对象>,
     /// 生成器类型（`让出` 产生的惰性序列）。
     pub 生成器类型: Rc<类型对象>,
     /// 协程（`异步 定义` 的函数调用结果）。
-    pub coroutine_type: Rc<类型对象>,
+    pub 协程类型: Rc<类型对象>,
     /// 未来（事件循环里「还没完成的事情」）。
-    pub future_type: Rc<类型对象>,
+    pub 未来类型: Rc<类型对象>,
     /// 回溯（异常实例的 `__回溯__` 链上的一层）。
-    pub traceback_type: Rc<类型对象>,
+    pub 回溯类型: Rc<类型对象>,
     /// 属性（property）：把获取器/设置器包装成描述符。
     pub 属性类型: Rc<类型对象>,
     /// 类方法（classmethod）：描述符，把函数绑定到类。
-    pub classmethod_type: Rc<类型对象>,
+    pub 类方法类型: Rc<类型对象>,
     /// 静态方法（staticmethod）：描述符，原样返回函数。
-    pub staticmethod_type: Rc<类型对象>,
+    pub 静态方法类型: Rc<类型对象>,
 }
 
 // ———————————————————————————————————————————————————————————
@@ -436,8 +436,8 @@ impl 内建类型表 {
         let range_type = 创建("整数范围", Some(object_type.clone()), HashMap::new(), 类型种类::对象)?;
         let type_type = 创建("类型", Some(object_type.clone()), HashMap::new(), 类型种类::Type)?;
         let function_type = 创建("函数", Some(object_type.clone()), HashMap::new(), 类型种类::函数对象)?;
-        let builtin_type = 创建("内建函数", Some(object_type.clone()), HashMap::new(), 类型种类::内建)?;
-        let method_type = 创建("方法", Some(object_type.clone()), HashMap::new(), 类型种类::方法)?;
+        let 内建函数类型 = 创建("内建函数", Some(object_type.clone()), HashMap::new(), 类型种类::内建)?;
+        let 方法类型 = 创建("方法", Some(object_type.clone()), HashMap::new(), 类型种类::方法)?;
         let module_type = 创建("模块", Some(object_type.clone()), HashMap::new(), 类型种类::模块对象)?;
         let iterator_type = 创建("迭代器", Some(object_type.clone()), HashMap::new(), 类型种类::对象)?;
         let mut d: HashMap<String, 值> = HashMap::new();
@@ -447,9 +447,9 @@ impl 内建类型表 {
             ("关闭", "close", 生成器_关闭),
         ]);
         let generator_type = 创建("生成器", Some(object_type.clone()), d, 类型种类::对象)?;
-        let coroutine_type = 创建("协程", Some(object_type.clone()), HashMap::new(), 类型种类::对象)?;
-        let future_type = 创建("未来", Some(object_type.clone()), HashMap::new(), 类型种类::对象)?;
-        let traceback_type = 创建("回溯", Some(object_type.clone()), HashMap::new(), 类型种类::对象)?;
+        let 协程类型 = 创建("协程", Some(object_type.clone()), HashMap::new(), 类型种类::对象)?;
+        let 未来类型 = 创建("未来", Some(object_type.clone()), HashMap::new(), 类型种类::对象)?;
+        let 回溯类型 = 创建("回溯", Some(object_type.clone()), HashMap::new(), 类型种类::对象)?;
         // 属性（property）：描述符，`__获取描述器__`/`__设置描述器__` 调用保存的获取器/设置器。
         let mut pd: HashMap<String, 值> = HashMap::new();
         方法表!(pd, [
@@ -459,10 +459,10 @@ impl 内建类型表 {
         let property_type = 创建("属性", Some(object_type.clone()), pd, 类型种类::对象)?;
         let mut cd: HashMap<String, 值> = HashMap::new();
         方法表!(cd, [("__获取描述器__", "__get__", 类方法取)]);
-        let classmethod_type = 创建("类方法", Some(object_type.clone()), cd, 类型种类::对象)?;
+        let 类方法类型 = 创建("类方法", Some(object_type.clone()), cd, 类型种类::对象)?;
         let mut sd: HashMap<String, 值> = HashMap::new();
         方法表!(sd, [("__获取描述器__", "__get__", 静态方法取)]);
-        let staticmethod_type = 创建("静态方法", Some(object_type.clone()), sd, 类型种类::对象)?;
+        let 静态方法类型 = 创建("静态方法", Some(object_type.clone()), sd, 类型种类::对象)?;
 
         Ok(Rc::new(内建类型表 {
             对象类型: object_type,
@@ -488,17 +488,17 @@ impl 内建类型表 {
             范围类型: range_type,
             类型类型: type_type,
             函数类型: function_type,
-            builtin_type,
-            method_type,
+            内建函数类型,
+            方法类型,
             模块类型: module_type,
             迭代器类型: iterator_type,
             生成器类型: generator_type,
-            coroutine_type,
-            future_type,
-            traceback_type,
+            协程类型,
+            未来类型,
+            回溯类型,
             属性类型: property_type,
-            classmethod_type,
-            staticmethod_type,
+            类方法类型,
+            静态方法类型,
         }))
     }
 }
@@ -1539,7 +1539,7 @@ fn 列表_排序(vm: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Resu
     } else {
         false
     };
-    let kw = std::mem::take(&mut vm.pending_kwargs);
+    let kw = std::mem::take(&mut vm.待定关键字);
     let mut key_fn: Option<值> = None;
     for (k, v) in kw {
         match k.as_str() {
@@ -2588,7 +2588,7 @@ fn 字节数组_反转(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec
 
 fn 字节数组_排序(vm: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let b = 取字节数组(&实参, "sort")?;
-    let kw = std::mem::take(&mut vm.pending_kwargs);
+    let kw = std::mem::take(&mut vm.待定关键字);
     let mut reverse = false;
     for (k, v) in kw {
         if k == "负序" {
@@ -3140,12 +3140,12 @@ fn 生成器_关闭(vm: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> R
     if g.borrow().已完成 {
         return Ok(值::空);
     }
-    let exc = vm.exceptions.创建实例("GeneratorExit", "")?;
+    let exc = vm.异常项.创建实例("GeneratorExit", "")?;
     match vm.恢复生成器扩展(&g, None, Some(exc)) {
         // 生成器接住 GeneratorExit 之后还继续让出：CPython 报 运行时错误。
         Ok(Some(_)) => Err(vm.构造运行时错误("RuntimeError", "生成器忽略了 GeneratorExit")),
         Ok(None) => Ok(值::空),
-        Err(e) if e.exc_type.as_ref() == "GeneratorExit" => Ok(值::空),
+        Err(e) if e.异常类型.as_ref() == "GeneratorExit" => Ok(值::空),
         Err(e) => Err(e),
     }
 }

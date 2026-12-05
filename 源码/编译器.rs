@@ -250,7 +250,7 @@ impl 编译器对象 {
             文件名: self.文件名.clone(),
             首行号: u.首行号,
             常量表: u.常量表,
-            codes: u.children,
+            代码表: u.children,
             名称表: u.名称表,
             变量名表: u.变量名表,
             单元变量表: u.单元变量表,
@@ -782,7 +782,7 @@ impl 编译器对象 {
                 for alias in names {
                     let n = self.驻留名称(&alias.名称);
                     self.发射(操作::导入(n), 位置);
-                    let bind = alias.asname.clone().unwrap_or_else(|| {
+                    let bind = alias.别名.clone().unwrap_or_else(|| {
                         alias.名称.split('.').next().unwrap_or("").to_string()
                     });
                     self.编译存储(&bind, 位置);
@@ -808,7 +808,7 @@ impl 编译器对象 {
                         },
                         位置,
                     );
-                    let bind = alias.asname.clone().unwrap_or_else(|| alias.名称.clone());
+                    let bind = alias.别名.clone().unwrap_or_else(|| alias.名称.clone());
                     self.编译存储(&bind, 位置);
                 }
             }
@@ -817,16 +817,16 @@ impl 编译器对象 {
             语句::非局部(_) => {}
             语句::尝试 {
                 body,
-                handlers,
+                处理器,
                 orelse,
                 finalbody,
             } => {
-                self.编译尝试(body, handlers, orelse, finalbody, 位置)?;
+                self.编译尝试(body, 处理器, orelse, finalbody, 位置)?;
             }
-            语句::抛出 { exc, cause } => {
+            语句::抛出 { exc, 原因 } => {
                 match exc {
                     Some(e) => {
-                        match cause {
+                        match 原因 {
                             Some(c) => {
                                 // `抛出 异常 从 原因`：栈上先放原因，再放异常。
                                 self.编译表达式(c, 位置)?;
@@ -923,13 +923,13 @@ impl 编译器对象 {
     fn 编译尝试(
         &mut self,
         body: &[Stmt],
-        handlers: &[捕获处理器],
+        处理器: &[捕获处理器],
         orelse: &[Stmt],
         finalbody: &[Stmt],
         位置: 位置,
     ) -> Result<(), 编译错误> {
         let has_finally = !finalbody.is_empty();
-        let has_except = !handlers.is_empty();
+        let has_except = !处理器.is_empty();
         let base_hd = self.单元().handler_depth;
         let base_depth = self.单元().depth;
         let fin_stack_base = self.单元().finally_stack.len();
@@ -979,10 +979,10 @@ impl 编译器对象 {
             // 运行时栈：[异常值]
             self.单元可变().handler_depth = base_hd + if has_finally { 1 } else { 0 } + 1;
             self.单元可变().depth = base_depth + 1;
-            if handlers.iter().any(|h| h.is_group) {
+            if 处理器.iter().any(|h| h.是组) {
                 // `捕获*`：不「先匹配先赢」，而是每个分支都拆一遍异常组。
                 self.编译星号分派(
-                    handlers,
+                    处理器,
                     base_hd,
                     base_depth,
                     has_finally,
@@ -993,7 +993,7 @@ impl 编译器对象 {
                 // 每个处理器：类型判断 → 不匹配跳到下一个判断 → 匹配则执行体。
                 // 最后一个判断不匹配时跳到统一的 `Raise`。
                 let mut pending_fail: Vec<usize> = Vec::new();
-                for h in handlers {
+                for h in 处理器 {
                 // 上一个判断不匹配时，跳到本次判断的起点。
                 let check_addr = self.此处();
                 for idx in pending_fail.drain(..) {
@@ -1094,7 +1094,7 @@ impl 编译器对象 {
     /// 还有没人认领的子异常就重新抛出。
     fn 编译星号分派(
         &mut self,
-        handlers: &[crate::语法树::捕获处理器],
+        处理器: &[crate::语法树::捕获处理器],
         base_hd: usize,
         base_depth: i32,
         has_finally: bool,
@@ -1104,7 +1104,7 @@ impl 编译器对象 {
         let rest_slot = self.新建隐藏("剩余异常");
         let mut pending_fail: Vec<usize> = Vec::new();
         let mut pending_body: Vec<usize> = Vec::new();
-        for h in handlers {
+        for h in 处理器 {
             // 上一个分支不匹配、或上一个分支体执行完，都到这里继续拆。
             let check_addr = self.此处();
             for idx in pending_fail.drain(..) {
@@ -1178,7 +1178,7 @@ impl 编译器对象 {
         // 1. 函数体（编译期生成子单元）。
         let qualname = f.名称.clone();
         let code_idx = self.编译函数体(f, scope, &qualname, 位置)?;
-        let closure = self.闭包(scope);
+        let 闭包 = self.闭包(scope);
 
         // 2. 装饰器表达式（源码顺序求值）。
         let mut dec_slots = Vec::new();
@@ -1194,7 +1194,7 @@ impl 编译器对象 {
             self.编译表达式(d, 位置)?;
         }
         let mut nkwdefaults = 0usize;
-        for d in &f.实参.kw_defaults {
+        for d in &f.实参.关键字默认值 {
             if let Some(d) = d {
                 self.编译表达式(d, 位置)?;
                 nkwdefaults += 1;
@@ -1203,10 +1203,10 @@ impl 编译器对象 {
 
         // 4. 创建函数。
         let mut fl = 0u32;
-        if f.实参.vararg.is_some() {
+        if f.实参.可变参数.is_some() {
             fl |= flags::可变参数标志;
         }
-        if f.实参.kwarg.is_some() {
+        if f.实参.关键字参数.is_some() {
             fl |= flags::可变关键字参数标志;
         }
         self.发射(
@@ -1215,7 +1215,7 @@ impl 编译器对象 {
                 默认值个数: f.实参.默认值.len(),
                 仅关键字默认值个数: nkwdefaults,
                 标志: fl,
-                闭包: closure,
+                闭包: 闭包,
             },
             位置,
         );
@@ -1247,13 +1247,13 @@ impl 编译器对象 {
         let mut 单元 = self.新建单元(scope, &f.名称, qualname, 位置.行);
         // 形参信息要在指令生成前写好。
         let mut argnames: Vec<String> = Vec::new();
-        argnames.extend(f.实参.posonly.iter().cloned());
+        argnames.extend(f.实参.仅位置.iter().cloned());
         argnames.extend(f.实参.实参.iter().cloned());
-        let kwonlynames: Vec<String> = f.实参.kwonly.clone();
-        let varargname = f.实参.vararg.clone();
-        let kwargname = f.实参.kwarg.clone();
+        let kwonlynames: Vec<String> = f.实参.关键字限定.clone();
+        let varargname = f.实参.可变参数.clone();
+        let kwargname = f.实参.关键字参数.clone();
         let argcount = argnames.len();
-        let posonlyargcount = f.实参.posonly.len();
+        let posonlyargcount = f.实参.仅位置.len();
         let kwonlyargcount = kwonlynames.len();
         let mut fl = if f.是异步 {
             // 协程在实现上就是生成器：既能被 等待 驱动，也能被 循环 迭代。
@@ -1321,11 +1321,11 @@ impl 编译器对象 {
             self.编译表达式(b, 位置)?;
         }
         // 2b. 类关键字（`元类=...`、`__初始化子类__` 的额外参数）。
-        for kw in &c.keywords {
+        for kw in &c.关键字表 {
             self.编译表达式(&kw.值项, 位置)?;
         }
         let kw_names: Vec<usize> = c
-            .keywords
+            .关键字表
             .iter()
             .map(|kw| self.驻留名称(&kw.名称))
             .collect();
@@ -1400,7 +1400,7 @@ impl 编译器对象 {
         // 栈：[退出可调用, 进入结果]
         let exit_slot = self.新建隐藏("退出");
         self.发射(操作::存储局部(exit_slot), 位置);
-        match &item.optional_vars {
+        match &item.可选变量 {
             Some(v) => self.编译存储目标(v, 位置)?,
             None => {
                 self.发射(操作::弹出值, 位置);
@@ -1745,8 +1745,8 @@ impl 编译器对象 {
             表达式::调用 {
                 函数,
                 实参,
-                keywords,
-            } => self.编译调用(函数, 实参, keywords, 位置)?,
+                关键字表,
+            } => self.编译调用(函数, 实参, 关键字表, 位置)?,
             表达式::下标形式 { 值, index } => {
                 self.编译表达式(值, 位置)?;
                 self.编译表达式(index, 位置)?;
@@ -1988,13 +1988,13 @@ impl 编译器对象 {
         &mut self,
         函数: &表达式,
         实参: &[实参节点],
-        keywords: &[关键字实参],
+        关键字表: &[关键字实参],
         位置: 位置,
     ) -> Result<(), 编译错误> {
         let has_star = 实参
             .iter()
             .any(|a| matches!(a.值项, crate::语法树::表达式::星号(_)));
-        let has_dstar = keywords.iter().any(|k| k.名称 == "**");
+        let has_dstar = 关键字表.iter().any(|k| k.名称 == "**");
 
         self.编译表达式(函数, 位置)?;
 
@@ -2003,13 +2003,13 @@ impl 编译器对象 {
             for a in 实参 {
                 self.编译表达式(&a.值项, 位置)?;
             }
-            if keywords.is_empty() {
+            if 关键字表.is_empty() {
                 self.发射(操作::调用(实参.len()), 位置);
             } else {
-                for k in keywords {
+                for k in 关键字表 {
                     self.编译表达式(&k.值项, 位置)?;
                 }
-                let names: Vec<值> = keywords
+                let names: Vec<值> = 关键字表
                     .iter()
                     .map(|k| 值::文本(k.名称.as_str().into()))
                     .collect();
@@ -2017,7 +2017,7 @@ impl 编译器对象 {
                 self.发射(
                     操作::关键字调用 {
                         参数个数: 实参.len(),
-                        关键字个数: keywords.len(),
+                        关键字个数: 关键字表.len(),
                         关键字名: kwnames,
                     },
                     位置,
@@ -2049,7 +2049,7 @@ impl 编译器对象 {
         let dict_slot = self.新建隐藏("关键字参数");
         self.发射(操作::构建字典(0), 位置);
         self.发射(操作::存储局部(dict_slot), 位置);
-        for k in keywords {
+        for k in 关键字表 {
             if k.名称 == "**" {
                 self.编译表达式(&k.值项, 位置)?;
                 self.发射(操作::字典更新(dict_slot), 位置);
@@ -2077,7 +2077,7 @@ impl 编译器对象 {
             self.编译表达式(d, 位置)?;
         }
         let mut nkwdefaults = 0usize;
-        for d in &实参.kw_defaults {
+        for d in &实参.关键字默认值 {
             if let Some(d) = d {
                 self.编译表达式(d, 位置)?;
                 nkwdefaults += 1;
@@ -2087,13 +2087,13 @@ impl 编译器对象 {
         // 函数体。
         let mut 单元 = self.新建单元(scope, "<匿名函数>", "<匿名函数>", 位置.行);
         let mut argnames: Vec<String> = Vec::new();
-        argnames.extend(实参.posonly.iter().cloned());
+        argnames.extend(实参.仅位置.iter().cloned());
         argnames.extend(实参.实参.iter().cloned());
-        let kwonlynames = 实参.kwonly.clone();
-        let varargname = 实参.vararg.clone();
-        let kwargname = 实参.kwarg.clone();
+        let kwonlynames = 实参.关键字限定.clone();
+        let varargname = 实参.可变参数.clone();
+        let kwargname = 实参.关键字参数.clone();
         let argcount = argnames.len();
-        let posonlyargcount = 实参.posonly.len();
+        let posonlyargcount = 实参.仅位置.len();
         let kwonlyargcount = kwonlynames.len();
         let mut fl = 0u32;
         if varargname.is_some() {
@@ -2115,14 +2115,14 @@ impl 编译器对象 {
         self.发射(操作::返回, 位置);
         let code_idx = self.弹出单元()?;
 
-        let closure = self.闭包(scope);
+        let 闭包 = self.闭包(scope);
         self.发射(
             操作::创建函数 {
                 代码: code_idx,
                 默认值个数: 实参.默认值.len(),
                 仅关键字默认值个数: nkwdefaults,
                 标志: fl,
-                闭包: closure,
+                闭包: 闭包,
             },
             位置,
         );
@@ -2186,7 +2186,7 @@ impl 编译器对象 {
             Some(s) => s,
             None => return Err(self.在位置错误(位置, "生成器表达式缺少作用域信息".into())),
         };
-        let closure = self.闭包(scope);
+        let 闭包 = self.闭包(scope);
 
         // 隐式生成器函数：一个形参接住外层求好的第一个可迭代对象。
         let mut 单元 = self.新建单元(scope, "<生成器表达式>", "<生成器表达式>", 位置.行);
@@ -2214,7 +2214,7 @@ impl 编译器对象 {
                 默认值个数: 0,
                 仅关键字默认值个数: 0,
                 标志: crate::字节码::flags::生成器标志,
-                闭包: closure,
+                闭包: 闭包,
             },
             位置,
         );
@@ -2250,7 +2250,7 @@ impl 编译器对象 {
         self.bind_overlay(&g.目标, slot);
         self.编译存储目标(&g.目标, 位置)?;
         let mut filter_jumps = Vec::new();
-        for cond in &g.ifs {
+        for cond in &g.如果表 {
             self.编译表达式(cond, 位置)?;
             let j = self.发射跳转(操作::弹出并假跳转(0), 位置);
             filter_jumps.push(j);
@@ -2315,7 +2315,7 @@ impl 编译器对象 {
 
         // 过滤条件。
         let mut filter_jumps = Vec::new();
-        for cond in &g.ifs {
+        for cond in &g.如果表 {
             self.编译表达式(cond, 位置)?;
             let j = self.发射跳转(操作::弹出并假跳转(0), 位置);
             filter_jumps.push(j);
