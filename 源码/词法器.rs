@@ -167,7 +167,7 @@ struct 词法分析器 {
     /// 源码字符（已把 `\r\n` / `\r` 统一成 `\n`）。
     chars: Vec<char>,
     /// 当前游标。
-    pos: usize,
+    位置: usize,
     /// 当前行号（1 起，相对 `line_base`）。
     行: u32,
     /// 当前列号（1 起）。
@@ -207,7 +207,7 @@ impl 词法分析器 {
         词法分析器 {
             文件名: Rc::from(filename),
             chars,
-            pos: 0,
+            位置: 0,
             行: 1,
             列: 1,
             tokens: Vec::new(),
@@ -224,18 +224,18 @@ impl 词法分析器 {
 
     /// 当前字符。
     fn cur(&self) -> Option<char> {
-        self.chars.get(self.pos).copied()
+        self.chars.get(self.位置).copied()
     }
 
     /// 从当前位置往后第 `n` 个字符。
     fn peek_at(&self, n: usize) -> Option<char> {
-        self.chars.get(self.pos + n).copied()
+        self.chars.get(self.位置 + n).copied()
     }
 
     /// 前进一个字符并更新行列。
     fn bump(&mut self) -> Option<char> {
-        let c = self.chars.get(self.pos).copied()?;
-        self.pos += 1;
+        let c = self.chars.get(self.位置).copied()?;
+        self.位置 += 1;
         if c == '\n' {
             self.行 += 1;
             self.列 = 1;
@@ -248,8 +248,8 @@ impl 词法分析器 {
     /// 构造编译期错误。
     fn err(&self, message: impl Into<String>) -> 编译错误 {
         编译错误 {
-            message: message.into(),
-            file: self.文件名.clone(),
+            消息: message.into(),
+            文件: self.文件名.clone(),
             行: self.行 + self.line_base - 1,
             列: self.列,
         }
@@ -453,7 +453,7 @@ impl 词法分析器 {
 
     /// 扫描标识符；恰好是中文关键字则产出 `关键字实参`（英文关键字已移除）。
     fn lex_name_or_keyword(&mut self) {
-        let start = self.pos;
+        let start = self.位置;
         while let Some(c) = self.cur() {
             if is_ident_continue(c) {
                 self.bump();
@@ -461,7 +461,7 @@ impl 词法分析器 {
                 break;
             }
         }
-        let 文本错误: String = self.chars[start..self.pos].iter().collect();
+        let 文本错误: String = self.chars[start..self.位置].iter().collect();
         match 语法规范::kw_of(&文本错误) {
             Some(kw) => self.压入(记号种类::关键字实参(kw)),
             None => self.压入(记号种类::Name(文本错误)),
@@ -472,7 +472,7 @@ impl 词法分析器 {
 
     /// 第 `n` 个字符（不做任何归一化：符号必须是半角）。
     fn norm_at(&self, n: usize) -> Option<char> {
-        self.chars.get(self.pos + n).copied()
+        self.chars.get(self.位置 + n).copied()
     }
 
     /// 从当前位置开始是否匹配给定运算符。
@@ -517,7 +517,7 @@ impl 词法分析器 {
 
     /// 扫描数字字面量。
     fn lex_number(&mut self) -> Result<(), 编译错误> {
-        let start = self.pos;
+        let start = self.位置;
         // 0x / 0o / 0b 前缀
         if self.cur() == Some('0') {
             let radix = match self.peek_at(1) {
@@ -529,7 +529,7 @@ impl 词法分析器 {
             if let Some(radix) = radix {
                 self.bump();
                 self.bump();
-                let dstart = self.pos;
+                let dstart = self.位置;
                 while let Some(c) = self.cur() {
                     if c == '_' || c.is_ascii_alphanumeric() {
                         self.bump();
@@ -537,7 +537,7 @@ impl 词法分析器 {
                         break;
                     }
                 }
-                let digits: String = self.chars[dstart..self.pos]
+                let digits: String = self.chars[dstart..self.位置]
                     .iter()
                     .copied()
                     .filter(|c| *c != '_')
@@ -594,7 +594,7 @@ impl 词法分析器 {
             }
         }
 
-        let 文本错误: String = self.chars[start..self.pos]
+        let 文本错误: String = self.chars[start..self.位置]
             .iter()
             .copied()
             .filter(|c| *c != '_')
@@ -877,7 +877,7 @@ impl 词法分析器 {
     fn lex_fstring_field(&mut self, raw: bool) -> Result<(格式化段, Option<String>), 编译错误> {
         let field_line = self.行;
         self.bump(); // '{'
-        let expr_start = self.pos;
+        let expr_start = self.位置;
         let mut expr_end: Option<usize> = None;
         let mut depth: u32 = 0;
         let mut conv: Option<char> = None;
@@ -904,7 +904,7 @@ impl 词法分析器 {
                 '}' => {
                     if depth == 0 {
                         if expr_end.is_none() {
-                            expr_end = Some(self.pos);
+                            expr_end = Some(self.位置);
                         }
                         self.bump();
                         break;
@@ -915,7 +915,7 @@ impl 词法分析器 {
                 // 转换符 `!r` / `!s` / `!a`（`!=` 是比较运算符，不算转换符）
                 '!' if depth == 0 && self.peek_at(1) != Some('=') => {
                     if expr_end.is_none() {
-                        expr_end = Some(self.pos);
+                        expr_end = Some(self.位置);
                     }
                     self.bump(); // '!'
                     let cc = match self.cur() {
@@ -939,7 +939,7 @@ impl 词法分析器 {
                 // 格式规格
                 ':' if depth == 0 => {
                     if expr_end.is_none() {
-                        expr_end = Some(self.pos);
+                        expr_end = Some(self.位置);
                     }
                     spec = Some(self.lex_fstring_spec(raw)?);
                     break;
@@ -947,7 +947,7 @@ impl 词法分析器 {
                 // 自文档化等号 `f"{x=}"`
                 '=' if depth == 0 && matches!(self.peek_at(1), Some('}') | Some('!') | Some(':')) => {
                     if expr_end.is_none() {
-                        expr_end = Some(self.pos);
+                        expr_end = Some(self.位置);
                     }
                     self_doc = true;
                     self.bump();
@@ -958,7 +958,7 @@ impl 词法分析器 {
             }
         }
 
-        let expr_end = expr_end.unwrap_or(self.pos);
+        let expr_end = expr_end.unwrap_or(self.位置);
         let expr_src: String = self.chars[expr_start..expr_end].iter().collect();
         // 递归调用同一个词法器：字段内部因此支持中文关键字与嵌套 f-string。
         let mut tokens = lex_at(&expr_src, &self.文件名, field_line + self.line_base - 1)?;

@@ -34,7 +34,7 @@ use crate::后端::汇编::{汇编, 条件, 寄存器};
 #[derive(Debug, Clone)]
 pub struct 调用修补 {
     /// `mov r10, imm64` 里 imm64 的字节偏移。
-    pub pos: usize,
+    pub 位置: usize,
     /// 被调用函数名。
     pub 目标: String,
     /// 实参个数（装载时校验，防止签名对不上时静默出错）。
@@ -47,7 +47,7 @@ pub struct 原生函数 {
     pub 名称: String,
     pub arity: usize,
     pub 代码: Vec<u8>,
-    pub fixups: Vec<调用修补>,
+    pub 修补: Vec<调用修补>,
 }
 
 /// 一个模块里所有原生函数的集合。
@@ -68,7 +68,7 @@ impl 原生模块 {
 pub fn compile_module(module: &模块节点) -> (原生模块, Vec<(String, String)>) {
     let mut out = 原生模块::default();
     let mut skipped = Vec::new();
-    for stmt in &module.body {
+    for stmt in &module.函数体 {
         if let 语句::函数定义(f) = &stmt.node {
             match compile_function(f) {
                 Ok(nf) => out.funcs.push(nf),
@@ -84,16 +84,16 @@ fn int_annotation(e: &Option<表达式>) -> bool {
 }
 
 fn compile_function(f: &函数定义) -> Result<原生函数, String> {
-    if f.is_async {
+    if f.是异步 {
         return Err("异步函数暂不原生编译".to_string());
     }
-    if !f.decorators.is_empty() {
+    if !f.装饰器.is_empty() {
         return Err("带装饰器的函数暂不原生编译".to_string());
     }
     if f.实参.vararg.is_some() || f.实参.kwarg.is_some() {
         return Err("`*args`/`**kwargs` 暂不原生编译".to_string());
     }
-    if !f.实参.kwonly.is_empty() || !f.实参.defaults.is_empty() || !f.实参.kw_defaults.is_empty() {
+    if !f.实参.kwonly.is_empty() || !f.实参.默认值.is_empty() || !f.实参.kw_defaults.is_empty() {
         return Err("默认值/仅关键字参数暂不原生编译".to_string());
     }
     if !int_annotation(&f.returns) {
@@ -127,7 +127,7 @@ struct 函数编译器<'a> {
     nslots: usize,
     arity: usize,
     epilogue_jumps: Vec<usize>,
-    fixups: Vec<调用修补>,
+    修补: Vec<调用修补>,
     loops: Vec<循环上下文>,
     /// `sub rsp, imm32` 里那个 imm32 的偏移，函数体编完才知道帧多大。
     frame_patch: usize,
@@ -148,7 +148,7 @@ impl<'a> 函数编译器<'a> {
             nslots: arity,
             arity,
             epilogue_jumps: Vec::new(),
-            fixups: Vec::new(),
+            修补: Vec::new(),
             loops: Vec::new(),
             frame_patch: 0,
         }
@@ -168,7 +168,7 @@ impl<'a> 函数编译器<'a> {
             let r = 寄存器::arg(i).ok_or_else(|| "参数寄存器不足".to_string())?;
             self.a.store_rbp(-(8 * (i as i32 + 1)), r);
         }
-        let body: Vec<_> = self.f.body.clone();
+        let body: Vec<_> = self.f.函数体.clone();
         for s in &body {
             self.stmt(&s.node)?;
         }
@@ -193,7 +193,7 @@ impl<'a> 函数编译器<'a> {
             名称: self.f.名称.clone(),
             arity: self.arity,
             代码: bytes,
-            fixups: std::mem::take(&mut self.fixups),
+            修补: std::mem::take(&mut self.修补),
         }
     }
 
@@ -505,7 +505,7 @@ impl<'a> 函数编译器<'a> {
                 let pos = self.a.here() + 2;
                 self.a.mov_imm64(寄存器::R10, 0);
                 self.a.call_reg(寄存器::R10);
-                self.fixups.push(调用修补 { pos, 目标: name, argc: args.len() });
+                self.修补.push(调用修补 { 位置: pos, 目标: name, argc: args.len() });
                 Ok(())
             }
             other => Err(format!("暂不原生编译的表达式：{}", expr_name(other))),
@@ -604,7 +604,7 @@ pub struct 布局 {
     /// 每个函数在 `blob` 里的起始偏移。
     pub offsets: Vec<usize>,
     /// `(blob 内的回填位置, 目标函数下标)`。
-    pub fixups: Vec<(usize, usize)>,
+    pub 修补: Vec<(usize, usize)>,
 }
 
 /// 排布模块，并校验跨函数调用的目标与实参个数。
@@ -624,7 +624,7 @@ pub fn layout(m: &原生模块) -> Result<布局, String> {
     }
     let mut fixups = Vec::new();
     for (i, f) in m.funcs.iter().enumerate() {
-        for fx in &f.fixups {
+        for fx in &f.修补 {
             let ti = m
                 .funcs
                 .iter()
@@ -636,10 +636,10 @@ pub fn layout(m: &原生模块) -> Result<布局, String> {
                     f.名称, fx.目标, fx.argc, m.funcs[ti].arity
                 ));
             }
-            fixups.push((offsets[i] + fx.pos, ti));
+            fixups.push((offsets[i] + fx.位置, ti));
         }
     }
-    Ok(布局 { blob, offsets, fixups })
+    Ok(布局 { blob, offsets, 修补: fixups })
 }
 
 impl 即时编译模块 {
@@ -647,7 +647,7 @@ impl 即时编译模块 {
         let l = layout(m)?;
         let buf = crate::后端::即时编译::可执行缓冲::新建(&l.blob)?;
         let base = buf.entry() as usize;
-        for &(pos, ti) in &l.fixups {
+        for &(pos, ti) in &l.修补 {
             let addr = (base + l.offsets[ti]) as u64;
             let at = buf.entry().wrapping_add(pos) as *mut u64;
             unsafe {
@@ -708,7 +708,7 @@ mod tests {
         let mut vm = crate::虚拟机::虚拟机::新建().expect("初始化失败");
         vm.run_code(code).expect("解释失败");
         let f = vm
-            .globals
+            .全局变量表
             .borrow()
             .get(name)
             .cloned()

@@ -645,7 +645,7 @@ fn 数据库表名(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时
 #[derive(Clone)]
 struct 任务 {
     名称: String,
-    func: 值,
+    函数值: 值,
     实参: Vec<值>,
 }
 
@@ -678,7 +678,7 @@ fn 线程启动(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错
     THREAD_TASKS.with(|c| {
         c.borrow_mut().push(任务 {
             名称: name.clone(),
-            func,
+            函数值: func,
             实参: call_args,
         })
     });
@@ -687,7 +687,7 @@ fn 线程启动(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错
 
 fn 线程运行一个(vm: &mut 虚拟机, idx: usize) -> Result<(String, 值), 运行时错误> {
     let task = THREAD_TASKS.with(|c| c.borrow_mut().remove(idx));
-    let r = vm.调用值(&task.func, task.实参, vec![])?;
+    let r = vm.调用值(&task.函数值, task.实参, vec![])?;
     THREAD_DONE.with(|c| c.borrow_mut().push((task.名称.clone(), r.clone())));
     Ok((task.名称, r))
 }
@@ -758,7 +758,7 @@ fn 线程加锁(_vm: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行时�
 
 struct 套接字状态 {
     名称: String,
-    addr: String,
+    地址: String,
     port: i64,
     inbox: Vec<Vec<u8>>,
     peer: Option<String>,
@@ -823,7 +823,7 @@ fn 套接字新建(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时
     SOCKS.with(|c| {
         c.borrow_mut().push(Rc::new(std::cell::RefCell::new(套接字状态 {
             名称: name.clone(),
-            addr: String::new(),
+            地址: String::new(),
             port: 0,
             inbox: Vec::new(),
             peer: None,
@@ -841,7 +841,7 @@ fn 套接字绑定(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时
     let (host, port) = 解析地址(&addr);
     if let Some(s) = 套接字查找(&name) {
         let mut st = s.borrow_mut();
-        st.addr = host;
+        st.地址 = host;
         st.port = port;
     }
     Ok(文本值(addr))
@@ -867,7 +867,7 @@ fn 套接字发送(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时
                 .iter()
                 .find(|s| {
                     let st = s.borrow();
-                    !st.addr.is_empty() && format!("{}:{}", st.addr, st.port) == peer_addr
+                    !st.地址.is_empty() && format!("{}:{}", st.地址, st.port) == peer_addr
                 })
                 .cloned()
         });
@@ -896,7 +896,7 @@ fn 套接字取地址(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行
     let s = 套接字查找(&name).ok_or_else(|| 运行时错误::新建("OSError", "套接字已关闭"))?;
     let (host, port) = {
         let st = s.borrow();
-        (st.addr.clone(), st.port)
+        (st.地址.clone(), st.port)
     };
     let mut d = crate::值模块::字典::新建();
     d.插入(文本值("地址"), 文本值(format!("{}:{}", host, port)));

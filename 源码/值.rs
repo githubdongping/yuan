@@ -322,7 +322,7 @@ impl 内存视图对象 {
 /// 集合的存储：保序的条目表 + 哈希索引（成员判断 O(1)）。
 /// 集合的存储：保序的条目表 + 哈希索引（成员判断 O(1)）。
 pub struct 集合值 {
-    pub entries: Vec<值>,
+    pub 条目: Vec<值>,
     pub 索引: std::collections::HashSet<值>,
 }
 
@@ -339,7 +339,7 @@ impl 集合值 {
     }
     pub fn 插入(&mut self, v: 值) -> bool {
         if self.索引.insert(v.clone()) {
-            self.entries.push(v);
+            self.条目.push(v);
             true
         } else {
             false
@@ -347,8 +347,8 @@ impl 集合值 {
     }
     pub fn 移除(&mut self, v: &值) -> Option<值> {
         if self.索引.remove(v) {
-            if let Some(i) = self.entries.iter().position(|x| x == v) {
-                return Some(self.entries.remove(i));
+            if let Some(i) = self.条目.iter().position(|x| x == v) {
+                return Some(self.条目.remove(i));
             }
         }
         None
@@ -360,23 +360,23 @@ impl 集合值 {
         self.索引.contains(v)
     }
     pub fn 长度(&self) -> usize {
-        self.entries.len()
+        self.条目.len()
     }
     pub fn 为空(&self) -> bool {
-        self.entries.is_empty()
+        self.条目.is_empty()
     }
     pub fn 迭代(&self) -> std::slice::Iter<'_, 值> {
-        self.entries.iter()
+        self.条目.iter()
     }
     pub fn to_vec(&self) -> Vec<值> {
-        self.entries.clone()
+        self.条目.clone()
     }
     pub fn 清空(&mut self) {
-        self.entries.clear();
+        self.条目.clear();
         self.索引.clear();
     }
     pub fn 弹出元素(&mut self) -> Option<值> {
-        let v = self.entries.pop()?;
+        let v = self.条目.pop()?;
         self.索引.remove(&v);
         Some(v)
     }
@@ -387,8 +387,8 @@ impl 集合值 {
         }
     }
     pub fn retain<F: FnMut(&值) -> bool>(&mut self, mut f: F) {
-        let mut new = Vec::with_capacity(self.entries.len());
-        for v in self.entries.drain(..) {
+        let mut new = Vec::with_capacity(self.条目.len());
+        for v in self.条目.drain(..) {
             if f(&v) {
                 new.push(v);
             }
@@ -397,7 +397,7 @@ impl 集合值 {
         for v in &new {
             self.索引.insert(v.clone());
         }
-        self.entries = new;
+        self.条目 = new;
     }
 }
 
@@ -497,7 +497,7 @@ pub enum 迭代来源 {
 #[derive(Debug)]
 pub struct 迭代器对象 {
     /// 数据来源。
-    pub source: 迭代来源,
+    pub 来源: 迭代来源,
 }
 
 /// 用户定义类的实例。
@@ -511,7 +511,7 @@ pub struct 实例 {
     ///
     /// CPython 里内建类型的子类通过 `tp_basicsize` 共享基类布局；
     /// 这里改为显式携带一份基类数据，语义等价但省去了布局计算。
-    pub payload: RefCell<Option<值>>,
+    pub 载荷: RefCell<Option<值>>,
 }
 
 /// 函数对象。
@@ -524,24 +524,24 @@ pub struct 函数对象 {
     /// 编译产物。
     pub 代码: Rc<代码对象>,
     /// 定义处的全局命名空间。
-    pub globals: Rc<RefCell<HashMap<String, 值>>>,
+    pub 全局变量表: Rc<RefCell<HashMap<String, 值>>>,
     /// 闭包捕获的自由变量单元（对应 CPython 的 cell 数组）。
     pub closure: Vec<Rc<RefCell<值>>>,
     /// 位置参数默认值。
-    pub defaults: Vec<值>,
+    pub 默认值: Vec<值>,
     /// 仅关键字参数的默认值。
-    pub kwdefaults: Vec<(String, 值)>,
+    pub 关键字默认值: Vec<(String, 值)>,
     /// 文档字符串。
-    pub doc: Option<String>,
+    pub 文档: Option<String>,
 }
 
 /// 绑定方法。
 #[derive(Debug)]
 pub struct 绑定方法对象 {
     /// 被绑定的函数或内建方法。
-    pub func: 值,
+    pub 函数值: 值,
     /// 绑定的 `self`。
-    pub self_obj: 值,
+    pub 自身对象: 值,
 }
 
 /// 内建函数 / 内建方法 —— 对应 CPython 的 `PyCFunction`。
@@ -554,20 +554,20 @@ pub struct 内建函数对象 {
     /// 中文名字，例如 `大写`。
     pub 名称: String,
     /// 英文名字（用于对照与英文名兼容），可为空串。
-    pub en_name: String,
+    pub 英文名: String,
     /// 实现。
-    pub func: 原生函数,
+    pub 函数值: 原生函数,
     /// 文档字符串。
-    pub doc: Option<String>,
+    pub 文档: Option<String>,
 }
 
 impl 内建函数对象 {
     pub fn 新建(name: &str, en_name: &str, func: 原生函数, doc: &str) -> Rc<内建函数对象> {
         Rc::new(内建函数对象 {
             名称: name.to_string(),
-            en_name: en_name.to_string(),
-            func,
-            doc: Some(doc.to_string()),
+            英文名: en_name.to_string(),
+            函数值: func,
+            文档: Some(doc.to_string()),
         })
     }
 }
@@ -587,7 +587,7 @@ pub struct 模块对象 {
 /// 查找走哈希表，遍历走顺序表。
 #[derive(Default, Debug)]
 pub struct 字典 {
-    entries: Vec<(值, 值)>,
+    条目: Vec<(值, 值)>,
     索引: HashMap<值, usize>,
 }
 
@@ -597,15 +597,15 @@ impl 字典 {
     }
 
     pub fn 长度(&self) -> usize {
-        self.entries.len()
+        self.条目.len()
     }
 
     pub fn 为空(&self) -> bool {
-        self.entries.is_empty()
+        self.条目.is_empty()
     }
 
     pub fn 取(&self, key: &值) -> Option<&值> {
-        self.索引.get(key).map(|&i| &self.entries[i].1)
+        self.索引.get(key).map(|&i| &self.条目[i].1)
     }
 
     pub fn contains_key(&self, key: &值) -> bool {
@@ -616,12 +616,12 @@ impl 字典 {
     pub fn 插入(&mut self, key: 值, value: 值) -> bool {
         match self.索引.get(&key) {
             Some(&i) => {
-                self.entries[i].1 = value;
+                self.条目[i].1 = value;
                 false
             }
             None => {
-                self.索引.insert(key.clone(), self.entries.len());
-                self.entries.push((key, value));
+                self.索引.insert(key.clone(), self.条目.len());
+                self.条目.push((key, value));
                 true
             }
         }
@@ -630,30 +630,30 @@ impl 字典 {
     /// 删除。返回被删除的值。
     pub fn 移除(&mut self, key: &值) -> Option<值> {
         let i = self.索引.remove(key)?;
-        let (_, v) = self.entries.remove(i);
+        let (_, v) = self.条目.remove(i);
         // 删除后所有后续下标前移，重建索引。
         self.索引.clear();
-        for (n, (k, _)) in self.entries.iter().enumerate() {
+        for (n, (k, _)) in self.条目.iter().enumerate() {
             self.索引.insert(k.clone(), n);
         }
         Some(v)
     }
 
     pub fn 清空(&mut self) {
-        self.entries.clear();
+        self.条目.clear();
         self.索引.clear();
     }
 
     pub fn 键(&self) -> Vec<值> {
-        self.entries.iter().map(|(k, _)| k.clone()).collect()
+        self.条目.iter().map(|(k, _)| k.clone()).collect()
     }
 
     pub fn 值(&self) -> Vec<值> {
-        self.entries.iter().map(|(_, v)| v.clone()).collect()
+        self.条目.iter().map(|(_, v)| v.clone()).collect()
     }
 
     pub fn 项(&self) -> Vec<(值, 值)> {
-        self.entries.clone()
+        self.条目.clone()
     }
 }
 
@@ -694,7 +694,7 @@ impl 值 {
         值::new_instance(实例 {
             所属类: class.clone(),
             字典字段: std::cell::RefCell::new(dict),
-            payload: std::cell::RefCell::new(None),
+            载荷: std::cell::RefCell::new(None),
         })
     }
 
@@ -957,7 +957,7 @@ impl PartialEq for 值 {
             (值::字典(a), 值::字典(b)) => {
                 let (a, b) = (a.borrow(), b.borrow());
                 a.长度() == b.长度()
-                    && a.entries
+                    && a.条目
                         .iter()
                         .all(|(k, v)| b.取(k).map(|o| o == v).unwrap_or(false))
             }
@@ -1172,17 +1172,17 @@ impl std::fmt::Debug for 值 {
             值::内存视图(m) => {
                 write!(fmt, "内存视图({}..{})", m.偏移, m.偏移 + m.字节数)
             }
-            值::部分(p) => write!(fmt, "部分函数({:?}, {:?})", p.func, p.实参),
+            值::部分(p) => write!(fmt, "部分函数({:?}, {:?})", p.函数值, p.实参),
             值::文本(s) => write!(fmt, "{:?}", s),
             值::字节串(b) => write!(fmt, "{:?}", b),
             值::字节数组(b) => write!(fmt, "bytearray({:?})", b.borrow()),
             值::列表(l) => write!(fmt, "列表({:?})", l.borrow()),
             值::元组(t) => write!(fmt, "元组({:?})", t),
-            值::字典(d) => write!(fmt, "字典({:?})", d.borrow().entries),
+            值::字典(d) => write!(fmt, "字典({:?})", d.borrow().条目),
             值::字典视图(d, k) => {
                 write!(fmt, "字典视图({}, {} 项)", k, d.borrow().长度())
             }
-            值::集合(s) => write!(fmt, "集合({:?})", s.borrow().entries),
+            值::集合(s) => write!(fmt, "集合({:?})", s.borrow().条目),
             值::冻结集合(s) => write!(fmt, "冻结集合({:?})", s),
             值::实例(i) => {
                 write!(fmt, "实例<{}>", i.borrow().所属类.名称.borrow())
@@ -1190,14 +1190,14 @@ impl std::fmt::Debug for 值 {
             值::类型(t) => write!(fmt, "<类型 {}>", t.名称.borrow()),
             值::函数(func) => write!(fmt, "<函数 {}>", func.名称),
             值::内建(bf) => write!(fmt, "<内建函数 {}>", bf.名称),
-            值::绑定方法(m) => write!(fmt, "<方法 {:?}>", m.func),
+            值::绑定方法(m) => write!(fmt, "<方法 {:?}>", m.函数值),
             值::模块(m) => write!(fmt, "<模块 {}>", m.borrow().名称),
-            值::迭代器(i) => write!(fmt, "<迭代器 {:?}>", i.borrow().source),
+            值::迭代器(i) => write!(fmt, "<迭代器 {:?}>", i.borrow().来源),
             值::生成器(g) => write!(
                 fmt,
                 "<生成器 {}{}>",
                 g.borrow().名称,
-                if g.borrow().done { "（已结束）" } else { "" }
+                if g.borrow().已完成 { "（已结束）" } else { "" }
             ),
             值::未来(f) => {
                 if f.borrow().is_pending() {
@@ -1378,7 +1378,7 @@ pub fn decimal_parse(text: &str) -> Option<(i128, u32)> {
 /// 只支持位置参数；调用时把已绑定的参数拼在实参前面。
 pub struct 部分函数对象 {
     /// 被包装的可调用对象。
-    pub func: 值,
+    pub 函数值: 值,
     /// 已绑定的位置参数。
     pub 实参: Vec<值>,
 }

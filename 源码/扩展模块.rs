@@ -168,7 +168,7 @@ fn 数据类构造(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时�
     );
     let t = crate::类型对象::type_new(
         &name,
-        &[vm.btypes.object_type.clone()],
+        &[vm.btypes.对象类型.clone()],
         d,
         crate::类型对象::类型种类::Object,
         false,

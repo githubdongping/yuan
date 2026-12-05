@@ -23,12 +23,12 @@ impl fmt::Display for 位置 {
 #[derive(Clone, Debug)]
 pub struct 带位置<T> {
     pub node: T,
-    pub pos: 位置,
+    pub 位置: 位置,
 }
 
 impl<T> 带位置<T> {
     pub fn 新建(node: T, pos: 位置) -> Self {
-        带位置 { node, pos }
+        带位置 { node, 位置: pos }
     }
 }
 
@@ -206,7 +206,7 @@ pub struct 形参表 {
     /// `**kwargs`。
     pub kwarg: Option<String>,
     /// 位置参数的默认值（与 `args` 尾部对应）。
-    pub defaults: Vec<表达式>,
+    pub 默认值: Vec<表达式>,
     /// 形参注解：`名字 → 注解表达式`（`定义 甲(x: 整数)` 里的 `整数`）。
     ///
     /// 用一个扁平的「名字→注解」表而不是平行数组，是因为注解只被静态类型检查
@@ -325,7 +325,7 @@ pub struct 推导 {
     pub 目标: 表达式,
     pub iter: 表达式,
     pub ifs: Vec<表达式>,
-    pub is_async: bool,
+    pub 是异步: bool,
 }
 
 /// 导入别名。
@@ -339,13 +339,13 @@ pub struct 别名 {
 #[derive(Clone, Debug)]
 pub struct 函数定义 {
     /// `异步 定义`：调用后得到协程对象。
-    pub is_async: bool,
+    pub 是异步: bool,
     pub 名称: String,
     pub 实参: 形参表,
-    pub body: Vec<Stmt>,
-    pub decorators: Vec<表达式>,
+    pub 函数体: Vec<Stmt>,
+    pub 装饰器: Vec<表达式>,
     pub returns: Option<表达式>,
-    pub doc: Option<String>,
+    pub 文档: Option<String>,
 }
 
 /// 类定义。
@@ -354,9 +354,9 @@ pub struct 类定义 {
     pub 名称: String,
     pub 基类: Vec<表达式>,
     pub keywords: Vec<关键字实参>,
-    pub body: Vec<Stmt>,
-    pub decorators: Vec<表达式>,
-    pub doc: Option<String>,
+    pub 函数体: Vec<Stmt>,
+    pub 装饰器: Vec<表达式>,
+    pub 文档: Option<String>,
 }
 
 /// `except` 子句。
@@ -364,7 +364,7 @@ pub struct 类定义 {
 pub struct 捕获处理器 {
     pub typ: Option<表达式>,
     pub 名称: Option<String>,
-    pub body: Vec<Stmt>,
+    pub 函数体: Vec<Stmt>,
     /// `捕获*`：按异常组拆分处理（`except*`）。
     pub is_group: bool,
 }
@@ -372,7 +372,7 @@ pub struct 捕获处理器 {
 /// `with` 子句。
 #[derive(Clone, Debug)]
 pub struct 使用项 {
-    pub context: 表达式,
+    pub 上下文: 表达式,
     pub optional_vars: Option<表达式>,
 }
 
@@ -381,7 +381,7 @@ pub struct 使用项 {
 pub struct 匹配分支 {
     pub pattern: 模式节点,
     pub guard: Option<表达式>,
-    pub body: Vec<Stmt>,
+    pub 函数体: Vec<Stmt>,
 }
 
 /// `match` 模式。
@@ -494,5 +494,5 @@ pub type Stmt = 带位置<语句>;
 /// 一个可执行单元：模块（顶层）或函数体。
 #[derive(Clone, Debug)]
 pub struct 模块节点 {
-    pub body: Vec<Stmt>,
+    pub 函数体: Vec<Stmt>,
 }

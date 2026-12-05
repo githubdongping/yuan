@@ -43,7 +43,7 @@ pub struct 符号项 {
     /// 这里存**指针**而不是 `usize`：常量求值阶段不允许把指针转成整数
     /// （`pointers cannot be cast to integers during const eval`），
     /// 而指针本身作为静态初值是允许的，链接器会把它重定位成最终地址。
-    pub addr: *const (),
+    pub 地址: *const (),
 }
 
 // 裸指针不是 `Sync`，但这张表在运行时只读，打包器也只从文件里读字节。
@@ -94,8 +94,8 @@ pub static yuanyu_native_entry: std::sync::atomic::AtomicU64 = std::sync::atomic
 #[no_mangle]
 #[link_section = ".yysym"]
 pub static yuanyu_symbols: [符号项; 2] = [
-    符号项 { 名称: 符号名("源语言_打印整数"), addr: yuanyu_print_i64 as *const () },
-    符号项 { 名称: 符号名("源语言_退出"), addr: yuanyu_exit as *const () },
+    符号项 { 名称: 符号名("源语言_打印整数"), 地址: yuanyu_print_i64 as *const () },
+    符号项 { 名称: 符号名("源语言_退出"), 地址: yuanyu_exit as *const () },
 ];
 
 /// 读宿主自己的 `.yysym`，得到「符号名 → 虚拟地址」。
@@ -287,7 +287,7 @@ fn 运行源码参数(
     // 模块元信息：主程序的 `__名称__` 是 `__主程序__`，
     // 这样 `如果 __名称__ == "__主程序__":` 这种惯用法才成立。
     {
-        let mut g = vm.globals.borrow_mut();
+        let mut g = vm.全局变量表.borrow_mut();
         g.insert(
             "__名称__".to_string(),
             值::文本(Rc::from("__主程序__")),
@@ -303,7 +303,7 @@ fn 运行源码参数(
         .iter()
         .map(|s| 值::文本(Rc::from(s.as_str())))
         .collect();
-    vm.globals.borrow_mut().insert(
+    vm.全局变量表.borrow_mut().insert(
         "命令行参数".to_string(),
         值::new_list(argv),
     );
@@ -477,7 +477,7 @@ fn 打包原生(src_path: &str, out_path: &str) -> Result<(), i32> {
         out[data_off + pos..data_off + pos + 8].copy_from_slice(&va.to_le_bytes());
     }
     // 模块内部跨函数调用的绝对地址。
-    for &(pos, ti) in &l.fixups {
+    for &(pos, ti) in &l.修补 {
         // 注意 + stub_len：节区开头是入口桩，模块的机器码从它后面才开始。
         // 漏掉这一项的话，所有跨函数调用都会跳到节区开头（也就是桩自己），
         // 表现为「无限递归 → 栈溢出」。
@@ -607,7 +607,7 @@ fn 运行解释(src: &str, filename: &str, entry: &str) -> Result<i64, i32> {
         打印运行时错误(&e);
         return Err(1);
     }
-    let f = match vm.globals.borrow().get(entry).cloned() {
+    let f = match vm.全局变量表.borrow().get(entry).cloned() {
         Some(f) => f,
         None => {
             eprintln!("全局里没有 `{}`", entry);
@@ -650,7 +650,7 @@ fn 渲染失败(e: &yuanyu::运行时错误) {
     if let Some(cause) = &e.cause {
         渲染失败(cause);
         eprintln!("\n以上异常是以下异常的直接原因：\n");
-    } else if let Some(ctx) = &e.context {
+    } else if let Some(ctx) = &e.上下文 {
         if !e.suppress_context {
             渲染失败(ctx);
             eprintln!("\n以上异常是处理以下异常时发生的：\n");

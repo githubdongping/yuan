@@ -40,7 +40,7 @@ const MAX_DEPTH: u32 = 100;
 /// [`编译错误`] 的文件名是 `Rc<str>`，不是 `Send`，所以解析线程
 /// 内部用这个可跨线程的形态报错，回到调用方再还原成 [`编译错误`]。
 struct 解析失败 {
-    message: String,
+    消息: String,
     行: u32,
     列: u32,
 }
@@ -48,7 +48,7 @@ struct 解析失败 {
 impl From<编译错误> for 解析失败 {
     fn from(e: 编译错误) -> Self {
         解析失败 {
-            message: e.message,
+            消息: e.消息,
             行: e.行,
             列: e.列,
         }
@@ -93,8 +93,8 @@ where
         Ok(handle) => handle,
         Err(e) => {
             return Err(编译错误 {
-                message: format!("解析失败：无法创建解析线程：{}", e),
-                file,
+                消息: format!("解析失败：无法创建解析线程：{}", e),
+                文件: file,
                 行: 1,
                 列: 1,
             })
@@ -103,14 +103,14 @@ where
     match handle.join() {
         Ok(Ok(mod_ast)) => Ok(mod_ast),
         Ok(Err(fail)) => Err(编译错误 {
-            message: fail.message,
-            file,
+            消息: fail.消息,
+            文件: file,
             行: fail.行,
             列: fail.列,
         }),
         Err(_) => Err(编译错误 {
-            message: "解析失败：解析线程异常终止（嵌套层级可能过深）".to_string(),
-            file,
+            消息: "解析失败：解析线程异常终止（嵌套层级可能过深）".to_string(),
+            文件: file,
             行: 1,
             列: 1,
         }),
@@ -137,7 +137,7 @@ struct 解析器对象 {
     /// 记号流（词法器保证以 `EndMarker` 结尾）。
     tokens: Vec<记号>,
     /// 当前游标。
-    pos: usize,
+    位置: usize,
     /// 报错时使用的文件名。
     文件名: Rc<str>,
     /// 记号流耗尽时的兜底记号。
@@ -157,7 +157,7 @@ impl 解析器对象 {
         };
         解析器对象 {
             tokens,
-            pos: 0,
+            位置: 0,
             文件名: file,
             end,
             depth: 0,
@@ -168,12 +168,12 @@ impl 解析器对象 {
 
     /// 当前记号。
     fn peek(&self) -> &记号 {
-        self.tokens.get(self.pos).unwrap_or(&self.end)
+        self.tokens.get(self.位置).unwrap_or(&self.end)
     }
 
     /// 从当前位置往后第 `n` 个记号。
     fn peek_at(&self, n: usize) -> &记号 {
-        self.tokens.get(self.pos + n).unwrap_or(&self.end)
+        self.tokens.get(self.位置 + n).unwrap_or(&self.end)
     }
 
     /// 当前记号的位置（语句的起始位置）。
@@ -187,9 +187,9 @@ impl 解析器对象 {
 
     /// 消费当前记号并前进。
     fn bump(&mut self) -> 记号 {
-        let tok = self.tokens.get(self.pos).cloned().unwrap_or_else(|| self.end.clone());
-        if self.pos < self.tokens.len() {
-            self.pos += 1;
+        let tok = self.tokens.get(self.位置).cloned().unwrap_or_else(|| self.end.clone());
+        if self.位置 < self.tokens.len() {
+            self.位置 += 1;
         }
         tok
     }
@@ -298,8 +298,8 @@ impl 解析器对象 {
         // 兜底记号的行列是 0，报错时统一落到 1 行 1 列。
         let (line, col) = if t.行 == 0 { (1, 1) } else { (t.行, t.列) };
         编译错误 {
-            message: message.into(),
-            file: self.文件名.clone(),
+            消息: message.into(),
+            文件: self.文件名.clone(),
             行: line,
             列: col,
         }
@@ -357,7 +357,7 @@ impl 解析器对象 {
                 body.extend(line);
             }
         }
-        Ok(语法树::模块节点 { body })
+        Ok(语法树::模块节点 { 函数体: body })
     }
 
     /// 跳过空行记号。
@@ -755,13 +755,13 @@ impl 解析器对象 {
         let (body, doc) = split_doc(self.解析_块()?);
         Ok(stmt(
             语法树::语句::函数定义(语法树::函数定义 {
-                is_async,
+                是异步: is_async,
                 名称: name,
                 实参: args,
-                body,
-                decorators,
+                函数体: body,
+                装饰器: decorators,
                 returns,
-                doc,
+                文档: doc,
             }),
             pos,
         ))
@@ -845,7 +845,7 @@ impl 解析器对象 {
             normal_defaults.pop();
         }
         defaults.reverse();
-        out.defaults = defaults;
+        out.默认值 = defaults;
         Ok(out)
     }
 
@@ -893,9 +893,9 @@ impl 解析器对象 {
                 名称: name,
                 基类: bases,
                 keywords,
-                body,
-                decorators,
-                doc,
+                函数体: body,
+                装饰器: decorators,
+                文档: doc,
             }),
             pos,
         ))
@@ -925,7 +925,7 @@ impl 解析器对象 {
             handlers.push(语法树::捕获处理器 {
                 typ,
                 名称: name,
-                body: hbody,
+                函数体: hbody,
                 is_group,
             });
         }
@@ -964,7 +964,7 @@ impl 解析器对象 {
                 None
             };
             items.push(语法树::使用项 {
-                context,
+                上下文: context,
                 optional_vars,
             });
             if !self.eat_op(",") {
@@ -1017,7 +1017,7 @@ impl 解析器对象 {
             cases.push(语法树::匹配分支 {
                 pattern,
                 guard,
-                body,
+                函数体: body,
             });
         }
         if self.at_dedent() {
@@ -1749,8 +1749,8 @@ impl 解析器对象 {
     ) -> Result<语法树::表达式, 编译错误> {
         if tokens.is_empty() {
             return Err(编译错误 {
-                message: "语法错误：f-string 的替换字段为空".to_string(),
-                file: self.文件名.clone(),
+                消息: "语法错误：f-string 的替换字段为空".to_string(),
+                文件: self.文件名.clone(),
                 行: line,
                 列: col,
             });
@@ -1759,8 +1759,8 @@ impl 解析器对象 {
         sub.解析_表达式().map_err(|e| {
             if e.行 == 0 {
                 编译错误 {
-                    message: e.message,
-                    file: self.文件名.clone(),
+                    消息: e.消息,
+                    文件: self.文件名.clone(),
                     行: line,
                     列: col,
                 }
@@ -1941,7 +1941,7 @@ impl 解析器对象 {
                 目标: target,
                 iter,
                 ifs,
-                is_async,
+                是异步: is_async,
             });
             if !(self.at_kw(关键字种类::For) || self.at_kw(关键字种类::Async)) {
                 break;
@@ -1975,7 +1975,7 @@ impl 解析器对象 {
                 };
                 args.实参.push(name);
                 if let Some(d) = default {
-                    args.defaults.push(d);
+                    args.默认值.push(d);
                 }
             }
             if !self.eat_op(",") {
@@ -2256,7 +2256,7 @@ fn split_doc(body: Vec<语法树::Stmt>) -> (Vec<语法树::Stmt>, Option<String
 
 /// 造一条带位置信息的语句。
 fn stmt(node: 语法树::语句, pos: 语法树::位置) -> 语法树::Stmt {
-    语法树::Stmt { node, pos }
+    语法树::Stmt { node, 位置: pos }
 }
 
 /// 把格式规格片段还原成一段文本。

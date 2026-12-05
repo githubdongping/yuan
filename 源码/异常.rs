@@ -366,7 +366,7 @@ impl 异常登记表 {
         Ok(值::new_instance(实例 {
             所属类: t.clone(),
             字典字段: RefCell::new(dict),
-            payload: RefCell::new(None),
+            载荷: RefCell::new(None),
         }))
     }
 }
@@ -533,7 +533,7 @@ mod tests {
         let reg = 异常登记表::新建();
         let e = reg.make_instance("不存在的异常", "消息").unwrap_err();
         assert_eq!(&*e.exc_type, "NameError");
-        assert!(e.message.contains("不存在的异常"));
+        assert!(e.消息.contains("不存在的异常"));
     }
 
     #[test]

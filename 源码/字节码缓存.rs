@@ -89,36 +89,36 @@ impl 写器 {
 /// 字节读取器。
 pub struct 读器<'a> {
     缓冲: &'a [u8],
-    pos: usize,
+    位置: usize,
 }
 
 impl<'a> 读器<'a> {
     pub fn 新建(buf: &'a [u8]) -> Self {
-        读器 { 缓冲: buf, pos: 0 }
+        读器 { 缓冲: buf, 位置: 0 }
     }
 
     pub fn u8(&mut self) -> Result<u8, String> {
-        let b = *self.缓冲.get(self.pos).ok_or("缓存意外结束")?;
-        self.pos += 1;
+        let b = *self.缓冲.get(self.位置).ok_or("缓存意外结束")?;
+        self.位置 += 1;
         Ok(b)
     }
 
     pub fn u16(&mut self) -> Result<u16, String> {
-        if self.pos + 2 > self.缓冲.len() {
+        if self.位置 + 2 > self.缓冲.len() {
             return Err("缓存意外结束".to_string());
         }
-        let v = u16::from_le_bytes([self.缓冲[self.pos], self.缓冲[self.pos + 1]]);
-        self.pos += 2;
+        let v = u16::from_le_bytes([self.缓冲[self.位置], self.缓冲[self.位置 + 1]]);
+        self.位置 += 2;
         Ok(v)
     }
 
     pub fn u64(&mut self) -> Result<u64, String> {
-        if self.pos + 8 > self.缓冲.len() {
+        if self.位置 + 8 > self.缓冲.len() {
             return Err("缓存意外结束".to_string());
         }
         let mut a = [0u8; 8];
-        a.copy_from_slice(&self.缓冲[self.pos..self.pos + 8]);
-        self.pos += 8;
+        a.copy_from_slice(&self.缓冲[self.位置..self.位置 + 8]);
+        self.位置 += 8;
         Ok(u64::from_le_bytes(a))
     }
 
@@ -148,22 +148,22 @@ impl<'a> 读器<'a> {
 
     pub fn str(&mut self) -> Result<String, String> {
         let n = self.var()? as usize;
-        if self.pos + n > self.缓冲.len() {
+        if self.位置 + n > self.缓冲.len() {
             return Err("缓存意外结束".to_string());
         }
-        let s = std::str::from_utf8(&self.缓冲[self.pos..self.pos + n])
+        let s = std::str::from_utf8(&self.缓冲[self.位置..self.位置 + n])
             .map_err(|e| format!("缓存里的文本不是 UTF-8：{}", e))?;
-        self.pos += n;
+        self.位置 += n;
         Ok(s.to_string())
     }
 
     pub fn bytes(&mut self) -> Result<Vec<u8>, String> {
         let n = self.var()? as usize;
-        if self.pos + n > self.缓冲.len() {
+        if self.位置 + n > self.缓冲.len() {
             return Err("缓存意外结束".to_string());
         }
-        let s = self.缓冲[self.pos..self.pos + n].to_vec();
-        self.pos += n;
+        let s = self.缓冲[self.位置..self.位置 + n].to_vec();
+        self.位置 += n;
         Ok(s)
     }
 }

@@ -12,16 +12,16 @@ use crate::值模块::值;
 #[derive(Clone, Debug)]
 pub struct 回溯项 {
     /// 源文件名。
-    pub file: Rc<str>,
+    pub 文件: Rc<str>,
     /// 行号（1 起）。
     pub 行: u32,
     /// 所在函数名。
-    pub func: Rc<str>,
+    pub 函数值: Rc<str>,
 }
 
 impl fmt::Display for 回溯项 {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "文件 \"{}\", 第 {} 行, 在 {}", self.file, self.行, self.func)
+        write!(f, "文件 \"{}\", 第 {} 行, 在 {}", self.文件, self.行, self.函数值)
     }
 }
 
@@ -31,17 +31,17 @@ pub struct 运行时错误 {
     /// 异常类（类型对象）。
     pub exc_type: Rc<str>,
     /// 异常消息（不含类名）。
-    pub message: String,
+    pub 消息: String,
     /// 回溯帧链，最内层在前。
     pub traceback: Vec<回溯项>,
     /// 原始异常实例（若异常是用 `抛出` 抛出的对象）。
     ///
     /// 这样 `捕获 值错误:` 才能按**类型对象**匹配，而不是只按名字。
-    pub payload: Option<值>,
+    pub 载荷: Option<值>,
     /// 显式原因（`抛出 X 从 原因`）。
     pub cause: Option<Box<运行时错误>>,
     /// 隐式上下文（处理异常时又抛出新的异常）。
-    pub context: Option<Box<运行时错误>>,
+    pub 上下文: Option<Box<运行时错误>>,
     /// `从 空` 时抑制上下文显示。
     pub suppress_context: bool,
 }
@@ -50,18 +50,18 @@ impl 运行时错误 {
     pub fn 新建(exc_type: &str, message: impl Into<String>) -> Self {
         运行时错误 {
             exc_type: Rc::from(exc_type),
-            message: message.into(),
+            消息: message.into(),
             traceback: Vec::new(),
-            payload: None,
+            载荷: None,
             cause: None,
-            context: None,
+            上下文: None,
             suppress_context: false,
         }
     }
 
     /// 附带原始异常实例。
     pub fn with_payload(mut self, payload: 值) -> Self {
-        self.payload = Some(payload);
+        self.载荷 = Some(payload);
         self
     }
 
@@ -78,24 +78,24 @@ impl 运行时错误 {
 
 impl fmt::Display for 运行时错误 {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{}: {}", self.display_name(), self.message)
+        write!(f, "{}: {}", self.display_name(), self.消息)
     }
 }
 
 /// 编译期错误（语法/符号表），带行列。
 #[derive(Clone, Debug)]
 pub struct 编译错误 {
-    pub message: String,
-    pub file: Rc<str>,
+    pub 消息: String,
+    pub 文件: Rc<str>,
     pub 行: u32,
     pub 列: u32,
 }
 
 impl fmt::Display for 编译错误 {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "文件 \"{}\", 第 {} 行, 第 {} 列", self.file, self.行, self.列)?;
-        if !self.message.is_empty() {
-            write!(f, "\n{}", self.message)?;
+        write!(f, "文件 \"{}\", 第 {} 行, 第 {} 列", self.文件, self.行, self.列)?;
+        if !self.消息.is_empty() {
+            write!(f, "\n{}", self.消息)?;
         }
         Ok(())
     }

@@ -206,7 +206,7 @@ fn children_of(v: &值, out: &mut Vec<值>) {
                 for val in i.字典字段.borrow().values() {
                     out.push(val.clone());
                 }
-                if let Some(p) = i.payload.borrow().as_ref() {
+                if let Some(p) = i.载荷.borrow().as_ref() {
                     out.push(p.clone());
                 }
                 out.push(值::类型(i.所属类.clone()));
@@ -224,8 +224,8 @@ fn children_of(v: &值, out: &mut Vec<值>) {
             for c in f.closure.iter() {
                 out.push(c.borrow().clone());
             }
-            out.extend(f.defaults.iter().cloned());
-            for (_, v) in f.kwdefaults.iter() {
+            out.extend(f.默认值.iter().cloned());
+            for (_, v) in f.关键字默认值.iter() {
                 out.push(v.clone());
             }
         }
@@ -237,12 +237,12 @@ fn children_of(v: &值, out: &mut Vec<值>) {
             }
         }
         值::绑定方法(bm) => {
-            out.push(bm.func.clone());
-            out.push(bm.self_obj.clone());
+            out.push(bm.函数值.clone());
+            out.push(bm.自身对象.clone());
         }
         值::迭代器(it) => {
             if let Ok(i) = it.try_borrow() {
-                match &i.source {
+                match &i.来源 {
                     crate::值模块::迭代来源::序列 { items, .. } => {
                         out.extend(items.iter().cloned());
                     }
@@ -387,7 +387,7 @@ pub fn collect(roots: &[值]) -> usize {
     for (i, it) in insts.iter().enumerate() {
         if !marked[base + i] {
             it.borrow_mut().字典字段.borrow_mut().clear();
-            *it.borrow_mut().payload.borrow_mut() = None;
+            *it.borrow_mut().载荷.borrow_mut() = None;
             removed += 1;
         }
     }
@@ -398,7 +398,7 @@ pub fn collect(roots: &[值]) -> usize {
             let mut b = g.borrow_mut();
             b.frame = None;
             b.return_value = None;
-            b.done = true;
+            b.已完成 = true;
             drop(b);
             removed += 1;
         }
@@ -429,7 +429,7 @@ mod 测试 {
         值::new_instance(实例 {
             所属类: t,
             字典字段: RefCell::new(std::collections::HashMap::new()),
-            payload: RefCell::new(None),
+            载荷: RefCell::new(None),
         })
     }
 

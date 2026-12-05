@@ -71,7 +71,7 @@ pub struct 作用域 {
     /// 本作用域中读取的名字。
     pub used: HashSet<String>,
     /// `global` 声明的名字。
-    pub globals: HashSet<String>,
+    pub 全局变量表: HashSet<String>,
     /// `nonlocal` 声明的名字。
     pub nonlocals: HashSet<String>,
     /// 最终的名字归属表。
@@ -93,7 +93,7 @@ impl 作用域 {
             children: Vec::new(),
             bound: HashSet::new(),
             used: HashSet::new(),
-            globals: HashSet::new(),
+            全局变量表: HashSet::new(),
             nonlocals: HashSet::new(),
             symbols: HashMap::new(),
             变量名表: Vec::new(),
@@ -161,7 +161,7 @@ pub fn build(mod_ast: &模块节点) -> 符号表对象 {
         stack: vec![0],
         node_scopes: HashMap::new(),
     };
-    for stmt in &mod_ast.body {
+    for stmt in &mod_ast.函数体 {
         b.visit_stmt(stmt);
     }
     let mut table = 符号表对象 {
@@ -202,7 +202,7 @@ impl 构建器 {
     /// 若该名字已被 `global` / `nonlocal` 声明，则不再算作本作用域的局部名。
     fn bind(&mut self, name: &str) {
         let c = self.cur();
-        if self.scopes[c].globals.contains(name) || self.scopes[c].nonlocals.contains(name) {
+        if self.scopes[c].全局变量表.contains(name) || self.scopes[c].nonlocals.contains(name) {
             return;
         }
         self.scopes[c].bound.insert(name.to_string());
@@ -311,7 +311,7 @@ impl 构建器 {
             语句::Global(names) => {
                 let c = self.cur();
                 for n in names {
-                    self.scopes[c].globals.insert(n.clone());
+                    self.scopes[c].全局变量表.insert(n.clone());
                     self.scopes[c].bound.remove(n);
                 }
             }
@@ -338,7 +338,7 @@ impl 构建器 {
                     if let Some(n) = &h.名称 {
                         self.bind(n);
                     }
-                    for s in &h.body {
+                    for s in &h.函数体 {
                         self.visit_stmt(s);
                     }
                 }
@@ -365,7 +365,7 @@ impl 构建器 {
             }
             语句::With { items, body, .. } => {
                 for item in items {
-                    self.visit_expr(&item.context);
+                    self.visit_expr(&item.上下文);
                     if let Some(v) = &item.optional_vars {
                         self.visit_target(v);
                     }
@@ -381,7 +381,7 @@ impl 构建器 {
                     if let Some(g) = &case.guard {
                         self.visit_expr(g);
                     }
-                    for s in &case.body {
+                    for s in &case.函数体 {
                         self.visit_stmt(s);
                     }
                 }
@@ -391,10 +391,10 @@ impl 构建器 {
 
     fn visit_function_def(&mut self, f: &函数定义, key: usize) {
         // 装饰器与默认值在**定义处**作用域求值
-        for d in &f.decorators {
+        for d in &f.装饰器 {
             self.visit_expr(d);
         }
-        for a in &f.实参.defaults {
+        for a in &f.实参.默认值 {
             self.visit_expr(a);
         }
         for v in &f.实参.kw_defaults {
@@ -409,7 +409,7 @@ impl 构建器 {
         let idx = self.push_scope(作用域种类::函数对象, f.名称.clone());
         self.node_scopes.insert(key, idx);
         self.bind_params(&f.实参);
-        for s in &f.body {
+        for s in &f.函数体 {
             self.visit_stmt(s);
         }
         self.pop_scope();
@@ -434,7 +434,7 @@ impl 构建器 {
     }
 
     fn visit_class_def(&mut self, c: &类定义, key: usize) {
-        for d in &c.decorators {
+        for d in &c.装饰器 {
             self.visit_expr(d);
         }
         for b in &c.基类 {
@@ -446,7 +446,7 @@ impl 构建器 {
         self.bind(&c.名称);
         let idx = self.push_scope(作用域种类::Class, c.名称.clone());
         self.node_scopes.insert(key, idx);
-        for s in &c.body {
+        for s in &c.函数体 {
             self.visit_stmt(s);
         }
         self.pop_scope();
@@ -687,7 +687,7 @@ fn find_home(scopes: &[作用域], from: usize, name: &str) -> Option<usize> {
     let mut cur = scopes[from].parent;
     while let Some(i) = cur {
         let s = &scopes[i];
-        if s.种类.provides_closure() && s.bound.contains(name) && !s.globals.contains(name) {
+        if s.种类.provides_closure() && s.bound.contains(name) && !s.全局变量表.contains(name) {
             return Some(i);
         }
         cur = s.parent;
@@ -724,7 +724,7 @@ fn resolve(table: &mut 符号表对象) {
                 kinds.insert(name, 符号种类::Global);
                 continue;
             }
-            let kind = if s.globals.contains(&name) {
+            let kind = if s.全局变量表.contains(&name) {
                 符号种类::Global
             } else if s.nonlocals.contains(&name) {
                 match find_home(&table.scopes, i, &name) {

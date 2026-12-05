@@ -90,9 +90,9 @@ impl 模块构建器 {
     fn func(&mut self, cn: &str, en: &str, f: 原生函数) -> &mut Self {
         let b = Rc::new(内建函数对象 {
             名称: cn.to_string(),
-            en_name: en.to_string(),
-            func: f,
-            doc: None,
+            英文名: en.to_string(),
+            函数值: f,
+            文档: None,
         });
         self.字典字段.insert(cn.to_string(), 值::内建(b.clone()));
         self.字典字段.insert(en.to_string(), 值::内建(b));
@@ -2753,24 +2753,24 @@ fn py_repr_text(v: &值) -> Result<String, 运行时错误> {
 
 struct 字面量解析器 {
     chars: Vec<char>,
-    pos: usize,
+    位置: usize,
 }
 
 impl 字面量解析器 {
     fn ws(&mut self) {
-        while self.pos < self.chars.len() && self.chars[self.pos].is_whitespace() { self.pos += 1; }
+        while self.位置 < self.chars.len() && self.chars[self.位置].is_whitespace() { self.位置 += 1; }
     }
     fn peek(&mut self) -> Option<char> {
         self.ws();
-        self.chars.get(self.pos).copied()
+        self.chars.get(self.位置).copied()
     }
     fn 吃掉(&mut self, c: char) -> bool {
-        if self.peek() == Some(c) { self.pos += 1; true } else { false }
+        if self.peek() == Some(c) { self.位置 += 1; true } else { false }
     }
     fn parse(&mut self) -> Result<值, 运行时错误> {
         let c = self.peek().ok_or_else(|| 运行时错误::新建("ValueError", "从文本: 意外的结尾"))?;
         if c == '[' {
-            self.pos += 1;
+            self.位置 += 1;
             let mut items = Vec::new();
             loop {
                 if self.吃掉(']') { break; }
@@ -2780,7 +2780,7 @@ impl 字面量解析器 {
             return Ok(值::列表(std::rc::Rc::new(std::cell::RefCell::new(items))));
         }
         if c == '(' {
-            self.pos += 1;
+            self.位置 += 1;
             let mut items = Vec::new();
             loop {
                 if self.吃掉(')') { break; }
@@ -2790,7 +2790,7 @@ impl 字面量解析器 {
             return Ok(值::元组(std::rc::Rc::new(items)));
         }
         if c == '{' {
-            self.pos += 1;
+            self.位置 += 1;
             let mut d = crate::值模块::字典::新建();
             loop {
                 if self.吃掉('}') { break; }
@@ -2803,32 +2803,32 @@ impl 字面量解析器 {
             return Ok(值::字典(std::rc::Rc::new(std::cell::RefCell::new(d))));
         }
         if c == '\'' || c == '"' {
-            self.pos += 1;
+            self.位置 += 1;
             return self.解析字符串(c);
         }
         if c.is_ascii_digit() || c == '-' || c == '+' {
-            let start = self.pos;
-            self.pos += 1;
-            while self.pos < self.chars.len()
-                && (self.chars[self.pos].is_ascii_digit()
-                    || self.chars[self.pos] == '.'
-                    || self.chars[self.pos] == 'e'
-                    || self.chars[self.pos] == 'E'
-                    || ((self.chars[self.pos] == '-' || self.chars[self.pos] == '+')
-                        && (self.chars[self.pos - 1] == 'e' || self.chars[self.pos - 1] == 'E')))
+            let start = self.位置;
+            self.位置 += 1;
+            while self.位置 < self.chars.len()
+                && (self.chars[self.位置].is_ascii_digit()
+                    || self.chars[self.位置] == '.'
+                    || self.chars[self.位置] == 'e'
+                    || self.chars[self.位置] == 'E'
+                    || ((self.chars[self.位置] == '-' || self.chars[self.位置] == '+')
+                        && (self.chars[self.位置 - 1] == 'e' || self.chars[self.位置 - 1] == 'E')))
             {
-                self.pos += 1;
+                self.位置 += 1;
             }
-            let raw: String = self.chars[start..self.pos].iter().collect();
+            let raw: String = self.chars[start..self.位置].iter().collect();
             if raw.contains('.') || raw.contains('e') || raw.contains('E') {
                 return raw.parse::<f64>().map(值::浮点).map_err(|_| 运行时错误::新建("ValueError", "从文本: 浮点数不合法"));
             }
             return raw.parse::<i64>().map(值::整数).map_err(|_| 运行时错误::新建("ValueError", "从文本: 整数不合法"));
         }
         if c.is_alphabetic() {
-            let start = self.pos;
-            while self.pos < self.chars.len() && self.chars[self.pos].is_alphanumeric() { self.pos += 1; }
-            let word: String = self.chars[start..self.pos].iter().collect();
+            let start = self.位置;
+            while self.位置 < self.chars.len() && self.chars[self.位置].is_alphanumeric() { self.位置 += 1; }
+            let word: String = self.chars[start..self.位置].iter().collect();
             return match word.as_str() {
                 "True" | "真" => Ok(值::布尔(true)),
                 "False" | "假" => Ok(值::布尔(false)),
@@ -2846,14 +2846,14 @@ impl 字面量解析器 {
     }
     fn 解析字符串(&mut self, quote: char) -> Result<值, 运行时错误> {
         let mut out = String::new();
-        while self.pos < self.chars.len() {
-            let c = self.chars[self.pos];
-            self.pos += 1;
+        while self.位置 < self.chars.len() {
+            let c = self.chars[self.位置];
+            self.位置 += 1;
             if c == quote { return Ok(值::文本(std::rc::Rc::from(out.as_str()))); }
             if c == '\\' {
-                if self.pos >= self.chars.len() { break; }
-                let esc = self.chars[self.pos];
-                self.pos += 1;
+                if self.位置 >= self.chars.len() { break; }
+                let esc = self.chars[self.位置];
+                self.位置 += 1;
                 match esc {
                     'n' => out.push('\n'),
                     't' => out.push('\t'),
@@ -2864,7 +2864,7 @@ impl 字面量解析器 {
                     'x' => {
                         let mut hex = String::new();
                         for _ in 0..2 {
-                            if self.pos < self.chars.len() { hex.push(self.chars[self.pos]); self.pos += 1; }
+                            if self.位置 < self.chars.len() { hex.push(self.chars[self.位置]); self.位置 += 1; }
                         }
                         if let Ok(n) = u8::from_str_radix(&hex, 16) { out.push(n as char); }
                     }
@@ -2918,7 +2918,7 @@ fn ser_dumps(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误
 
 fn ser_loads(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     let t = string(&args, 0)?;
-    let mut p = 字面量解析器 { chars: t.chars().collect(), pos: 0 };
+    let mut p = 字面量解析器 { chars: t.chars().collect(), 位置: 0 };
     p.parse()
 }
 
@@ -2955,7 +2955,7 @@ fn 日志_记录器类型(vm: &mut 虚拟机) -> Result<Rc<crate::类型对象::
         "记录".to_string(),
         值::内建(内建函数对象::新建("记录", "log", 日志_输出, "")),
     );
-    let base = vm.btypes.object_type.clone();
+    let base = vm.btypes.对象类型.clone();
     crate::类型对象::type_new(
         "记录器",
         &[base],
@@ -3284,7 +3284,7 @@ fn 单元测试_断言抛出(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 
     match r {
         Ok(_) => Err(运行时错误::新建("AssertionError", format!("断言失败：应该抛出 {}，却没有抛", exc_name))),
         Err(e) => {
-            let msg = e.message.clone();
+            let msg = e.消息.clone();
             if !msg.contains(&exc_name) && !msg.contains(&异常名中文(&exc_name)) {
                 return Err(运行时错误::新建(
                     "AssertionError",
@@ -3541,15 +3541,15 @@ fn 数据交换_从文本(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, �
     };
     let mut p = 数据交换解析器 {
         chars: src.chars().collect(),
-        pos: 0,
+        位置: 0,
     };
     p.skip_ws();
     let v = p.value()?;
     p.skip_ws();
-    if p.pos < p.chars.len() {
+    if p.位置 < p.chars.len() {
         return Err(运行时错误::新建(
             "ValueError",
-            format!("JSON 解析失败：第 {} 个字符之后还有多余内容", p.pos),
+            format!("JSON 解析失败：第 {} 个字符之后还有多余内容", p.位置),
         ));
     }
     Ok(v)
@@ -3676,14 +3676,14 @@ fn 数据交换_转义(s: &str) -> String {
 
 struct 数据交换解析器 {
     chars: Vec<char>,
-    pos: usize,
+    位置: usize,
 }
 
 impl 数据交换解析器 {
     fn skip_ws(&mut self) {
-        while let Some(c) = self.chars.get(self.pos) {
+        while let Some(c) = self.chars.get(self.位置) {
             if *c == ' ' || *c == '\n' || *c == '\r' || *c == '\t' {
-                self.pos += 1;
+                self.位置 += 1;
             } else {
                 break;
             }
@@ -3691,13 +3691,13 @@ impl 数据交换解析器 {
     }
 
     fn peek(&self) -> Option<char> {
-        self.chars.get(self.pos).copied()
+        self.chars.get(self.位置).copied()
     }
 
     fn err(&self, what: &str) -> 运行时错误 {
         运行时错误::新建(
             "ValueError",
-            format!("JSON 解析失败：第 {} 个字符处 {}", self.pos, what),
+            format!("JSON 解析失败：第 {} 个字符处 {}", self.位置, what),
         )
     }
 
@@ -3730,7 +3730,7 @@ impl 数据交换解析器 {
             if self.peek() != Some(ch) {
                 return Err(self.err(&format!("期望「{}」", w)));
             }
-            self.pos += 1;
+            self.位置 += 1;
         }
         Ok(())
     }
@@ -3739,19 +3739,19 @@ impl 数据交换解析器 {
         if self.peek() != Some('"') {
             return Err(self.err("期望字符串"));
         }
-        self.pos += 1;
+        self.位置 += 1;
         let mut out = String::new();
         loop {
             let c = match self.peek() {
                 Some(c) => c,
                 None => return Err(self.err("字符串未结束")),
             };
-            self.pos += 1;
+            self.位置 += 1;
             match c {
                 '"' => break,
                 '\\' => {
                     let e = self.peek().ok_or_else(|| self.err("转义未结束"))?;
-                    self.pos += 1;
+                    self.位置 += 1;
                     match e {
                         '"' => out.push('"'),
                         '\\' => out.push('\\'),
@@ -3765,7 +3765,7 @@ impl 数据交换解析器 {
                             let mut code = 0u32;
                             for _ in 0..4 {
                                 let h = self.peek().ok_or_else(|| self.err("\\u 未结束"))?;
-                                self.pos += 1;
+                                self.位置 += 1;
                                 let d = h
                                     .to_digit(16)
                                     .ok_or_else(|| self.err("\\u 后面不是十六进制"))?;
@@ -3774,15 +3774,15 @@ impl 数据交换解析器 {
                             // 代理对：高代理后面必须跟 \uDC00..DFFF。
                             if (0xD800..0xDC00).contains(&code) {
                                 if self.peek() == Some('\\') {
-                                    self.pos += 1;
+                                    self.位置 += 1;
                                     if self.peek() == Some('u') {
-                                        self.pos += 1;
+                                        self.位置 += 1;
                                         let mut low = 0u32;
                                         for _ in 0..4 {
                                             let h = self
                                                 .peek()
                                                 .ok_or_else(|| self.err("\\u 未结束"))?;
-                                            self.pos += 1;
+                                            self.位置 += 1;
                                             let d = h.to_digit(16).ok_or_else(|| {
                                                 self.err("\\u 后面不是十六进制")
                                             })?;
@@ -3809,24 +3809,24 @@ impl 数据交换解析器 {
     }
 
     fn number(&mut self) -> Result<值, 运行时错误> {
-        let start = self.pos;
+        let start = self.位置;
         if self.peek() == Some('-') {
-            self.pos += 1;
+            self.位置 += 1;
         }
         let mut is_float = false;
         while let Some(c) = self.peek() {
             if c.is_ascii_digit() {
-                self.pos += 1;
+                self.位置 += 1;
             } else if c == '.' || c == 'e' || c == 'E' || c == '+' || c == '-' {
                 if c == '.' || c == 'e' || c == 'E' {
                     is_float = true;
                 }
-                self.pos += 1;
+                self.位置 += 1;
             } else {
                 break;
             }
         }
-        let 文本错误: String = self.chars[start..self.pos].iter().collect();
+        let 文本错误: String = self.chars[start..self.位置].iter().collect();
         if is_float {
             文本错误.parse::<f64>()
                 .map(值::浮点)
@@ -3839,11 +3839,11 @@ impl 数据交换解析器 {
     }
 
     fn array(&mut self) -> Result<值, 运行时错误> {
-        self.pos += 1; // [
+        self.位置 += 1; // [
         let mut items: Vec<值> = Vec::new();
         self.skip_ws();
         if self.peek() == Some(']') {
-            self.pos += 1;
+            self.位置 += 1;
             return Ok(值::列表(Rc::new(std::cell::RefCell::new(items))));
         }
         loop {
@@ -3851,10 +3851,10 @@ impl 数据交换解析器 {
             self.skip_ws();
             match self.peek() {
                 Some(',') => {
-                    self.pos += 1;
+                    self.位置 += 1;
                 }
                 Some(']') => {
-                    self.pos += 1;
+                    self.位置 += 1;
                     break;
                 }
                 _ => return Err(self.err("数组里期望「,」或「]」")),
@@ -3864,11 +3864,11 @@ impl 数据交换解析器 {
     }
 
     fn object(&mut self) -> Result<值, 运行时错误> {
-        self.pos += 1; // {
+        self.位置 += 1; // {
         let mut d = crate::值模块::字典::新建();
         self.skip_ws();
         if self.peek() == Some('}') {
-            self.pos += 1;
+            self.位置 += 1;
             return Ok(值::字典(Rc::new(std::cell::RefCell::new(d))));
         }
         loop {
@@ -3878,16 +3878,16 @@ impl 数据交换解析器 {
             if self.peek() != Some(':') {
                 return Err(self.err("对象里期望「:」"));
             }
-            self.pos += 1;
+            self.位置 += 1;
             let v = self.value()?;
             d.插入(值::文本(k), v);
             self.skip_ws();
             match self.peek() {
                 Some(',') => {
-                    self.pos += 1;
+                    self.位置 += 1;
                 }
                 Some('}') => {
-                    self.pos += 1;
+                    self.位置 += 1;
                     break;
                 }
                 _ => return Err(self.err("对象里期望「,」或「}」")),
@@ -4052,7 +4052,7 @@ use crate::值模块::{迭代来源, 迭代器对象};
 
 fn seq_iter(items: Vec<值>) -> 值 {
     值::迭代器(Rc::new(RefCell::new(迭代器对象 {
-        source: 迭代来源::序列 { items, index: 0 },
+        来源: 迭代来源::序列 { items, index: 0 },
     })))
 }
 
@@ -4297,7 +4297,7 @@ fn 默认字典类型(vm: &mut 虚拟机) -> Result<Rc<crate::类型对象::类�
     );
     let t = crate::类型对象::type_new(
         "默认字典",
-        &[vm.btypes.object_type.clone()],
+        &[vm.btypes.对象类型.clone()],
         d,
         crate::类型对象::类型种类::Object,
         false,
@@ -4744,7 +4744,7 @@ fn 默认字典缺失(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行�
     let key = 取实参(&args, 1)?;
     let factory = match &dict_value {
         值::字典(d) => {
-            let t = vm.btypes.dict_type.clone();
+            let t = vm.btypes.字典类型.clone();
             let _ = t;
             d.borrow().取(&文本值("工厂")).cloned()
         }
@@ -4871,7 +4871,7 @@ fn 建命名元组(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时�
         值::内建(内建函数对象::新建("替换", "replace", 命名元组替换, "")),
     );
     // 元组基类：命名元组仍然是元组。
-    let tuple_type = vm.btypes.tuple_type.clone();
+    let tuple_type = vm.btypes.元组类型.clone();
     let t = crate::类型对象::type_new(
         &name,
         &[tuple_type],
@@ -5427,20 +5427,20 @@ enum 正则节点 {
 
 struct 正则解析器 {
     chars: Vec<char>,
-    pos: usize,
+    位置: usize,
     icase: bool,
     multiline: bool,
 }
 
 impl 正则解析器 {
     fn peek(&self) -> Option<char> {
-        self.chars.get(self.pos).copied()
+        self.chars.get(self.位置).copied()
     }
 
     fn 下一个字符(&mut self) -> Result<char, 运行时错误> {
         match self.peek() {
             Some(c) => {
-                self.pos += 1;
+                self.位置 += 1;
                 Ok(c)
             }
             None => Err(文本错误("正则表达式意外结束")),
@@ -5454,7 +5454,7 @@ impl 正则解析器 {
     fn 解析备选(&mut self) -> Result<正则节点, 运行时错误> {
         let mut alts = vec![self.解析连接()?];
         while self.peek() == Some('|') {
-            self.pos += 1;
+            self.位置 += 1;
             alts.push(self.解析连接()?);
         }
         Ok(if alts.len() == 1 {
@@ -5483,22 +5483,22 @@ impl 正则解析器 {
         let atom = self.解析原子()?;
         let (min, max) = match self.peek() {
             Some('*') => {
-                self.pos += 1;
+                self.位置 += 1;
                 (0, None)
             }
             Some('+') => {
-                self.pos += 1;
+                self.位置 += 1;
                 (1, None)
             }
             Some('?') => {
-                self.pos += 1;
+                self.位置 += 1;
                 (0, Some(1))
             }
             Some('{') => {
-                self.pos += 1;
+                self.位置 += 1;
                 let min = self.解析数字()?;
                 let max = if self.peek() == Some(',') {
-                    self.pos += 1;
+                    self.位置 += 1;
                     if self.peek() == Some('}') {
                         None
                     } else {
@@ -5522,7 +5522,7 @@ impl 正则解析器 {
         let mut any = false;
         while let Some(c) = self.peek() {
             if c.is_ascii_digit() {
-                self.pos += 1;
+                self.位置 += 1;
                 any = true;
                 n = n.saturating_mul(10).saturating_add(c as usize - '0' as usize);
             } else {
@@ -5583,7 +5583,7 @@ impl 正则解析器 {
     fn 解析字符类(&mut self) -> Result<正则节点, 运行时错误> {
         let mut neg = false;
         if self.peek() == Some('^') {
-            self.pos += 1;
+            self.位置 += 1;
             neg = true;
         }
         let mut ranges: Vec<(char, char)> = Vec::new();
@@ -5617,8 +5617,8 @@ impl 正则解析器 {
                 }
                 continue;
             }
-            if self.peek() == Some('-') && self.chars.get(self.pos + 1).copied() != Some(']') {
-                self.pos += 1;
+            if self.peek() == Some('-') && self.chars.get(self.位置 + 1).copied() != Some(']') {
+                self.位置 += 1;
                 let hi = self.下一个字符()?;
                 ranges.push((c, hi));
             } else {
@@ -5768,7 +5768,7 @@ fn 正则_编译(pattern: &str) -> Result<正则节点, 运行时错误> {
     }
     let mut p = 正则解析器 {
         chars: pat.chars().collect(),
-        pos: 0,
+        位置: 0,
         icase,
         multiline,
     };
@@ -5996,7 +5996,7 @@ fn 函数工具_部分(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运�
     let f = 取实参(&args, 0)?;
     let bound: Vec<值> = args.iter().skip(1).cloned().collect();
     Ok(值::部分(Rc::new(crate::值模块::部分函数对象 {
-        func: f,
+        函数值: f,
         实参: bound,
     })))
 }
@@ -6017,7 +6017,7 @@ fn 函数工具_缓存类型(vm: &mut 虚拟机) -> Result<Rc<crate::类型对�
     );
     let t = crate::类型对象::type_new(
         "缓存函数",
-        &[vm.btypes.object_type.clone()],
+        &[vm.btypes.对象类型.clone()],
         d,
         crate::类型对象::类型种类::Object,
         false,
@@ -6214,7 +6214,7 @@ fn 调试_清除(vm: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行时�
 fn 调试_设置断点(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     let line = 整数实参(&args, 0)? as u32;
     let file = vm
-        .frames
+        .帧列表
         .last()
         .map(|f| f.代码.文件名.clone())
         .unwrap_or_default();

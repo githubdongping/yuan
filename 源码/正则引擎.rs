@@ -27,7 +27,7 @@ enum 正则式 {
 
 struct 正则式解析器 {
     chars: Vec<char>,
-    pos: usize,
+    位置: usize,
     icase: bool,
     multiline: bool,
     groups: usize,
@@ -38,7 +38,7 @@ impl 正则式解析器 {
     fn 新建(pattern: &str) -> Self {
         正则式解析器 {
             chars: pattern.chars().collect(),
-            pos: 0,
+            位置: 0,
             icase: false,
             multiline: false,
             groups: 0,
@@ -47,14 +47,14 @@ impl 正则式解析器 {
     }
 
     fn peek(&self) -> Option<char> {
-        self.chars.get(self.pos).copied()
+        self.chars.get(self.位置).copied()
     }
 
     fn 下一个字符(&mut self) -> Result<char, 运行时错误> {
         let c = self
             .peek()
             .ok_or_else(|| 运行时错误::新建("RegexError", "正则表达式意外结束"))?;
-        self.pos += 1;
+        self.位置 += 1;
         Ok(c)
     }
 
@@ -63,7 +63,7 @@ impl 正则式解析器 {
             // 保留 `^` 作为锚点，不当作前缀。
         }
         let node = self.解析备选()?;
-        if self.pos < self.chars.len() {
+        if self.位置 < self.chars.len() {
             return Err(运行时错误::新建("RegexError", "正则表达式有多余的字符"));
         }
         Ok((node, self.groups, self.名称表))
@@ -72,7 +72,7 @@ impl 正则式解析器 {
     fn 解析备选(&mut self) -> Result<正则式, 运行时错误> {
         let mut alts = vec![self.解析连接()?];
         while self.peek() == Some('|') {
-            self.pos += 1;
+            self.位置 += 1;
             alts.push(self.解析连接()?);
         }
         if alts.len() == 1 {
@@ -105,43 +105,43 @@ impl 正则式解析器 {
     fn 解析重复(&mut self, atom: 正则式) -> Result<正则式, 运行时错误> {
         let (min, max) = match self.peek() {
             Some('*') => {
-                self.pos += 1;
+                self.位置 += 1;
                 (0usize, None)
             }
             Some('+') => {
-                self.pos += 1;
+                self.位置 += 1;
                 (1usize, None)
             }
             Some('?') => {
-                self.pos += 1;
+                self.位置 += 1;
                 (0usize, Some(1))
             }
             Some('{') => {
                 // 读 `{m}` / `{m,}` / `{m,n}`，读不成就当普通字符。
-                let save = self.pos;
-                self.pos += 1;
+                let save = self.位置;
+                self.位置 += 1;
                 let mut lo = String::new();
                 while let Some(c) = self.peek() {
                     if c.is_ascii_digit() {
                         lo.push(c);
-                        self.pos += 1;
+                        self.位置 += 1;
                     } else {
                         break;
                     }
                 }
                 if lo.is_empty() {
-                    self.pos = save;
+                    self.位置 = save;
                     return Ok(atom);
                 }
                 let lo_n: usize = lo.parse().unwrap_or(0);
                 let mut hi_n: Option<usize> = Some(lo_n);
                 if self.peek() == Some(',') {
-                    self.pos += 1;
+                    self.位置 += 1;
                     let mut hi = String::new();
                     while let Some(c) = self.peek() {
                         if c.is_ascii_digit() {
                             hi.push(c);
-                            self.pos += 1;
+                            self.位置 += 1;
                         } else {
                             break;
                         }
@@ -149,21 +149,21 @@ impl 正则式解析器 {
                     hi_n = if hi.is_empty() { None } else { hi.parse().ok() };
                 }
                 if self.peek() != Some('}') {
-                    self.pos = save;
+                    self.位置 = save;
                     return Ok(atom);
                 }
-                self.pos += 1;
+                self.位置 += 1;
                 (lo_n, hi_n)
             }
             _ => return Ok(atom),
         };
         let lazy = self.peek() == Some('?');
         if lazy {
-            self.pos += 1;
+            self.位置 += 1;
         }
         let node = 正则式::Repeat(Box::new(atom), min, max, lazy);
         if self.peek() == Some('+') {
-            self.pos += 1;
+            self.位置 += 1;
             return Ok(正则式::Possessive(Box::new(node)));
         }
         Ok(node)
@@ -174,37 +174,37 @@ impl 正则式解析器 {
         match c {
             '(' => {
                 if self.peek() == Some('?') {
-                    self.pos += 1;
+                    self.位置 += 1;
                     match self.peek() {
                         Some(':') => {
-                            self.pos += 1;
+                            self.位置 += 1;
                             let inner = self.解析备选()?;
                             self.expect(')')?;
                             return Ok(inner);
                         }
                         Some('=') => {
-                            self.pos += 1;
+                            self.位置 += 1;
                             let inner = self.解析备选()?;
                             self.expect(')')?;
                             return Ok(正则式::Ahead(Box::new(inner), false));
                         }
                         Some('!') => {
-                            self.pos += 1;
+                            self.位置 += 1;
                             let inner = self.解析备选()?;
                             self.expect(')')?;
                             return Ok(正则式::Ahead(Box::new(inner), true));
                         }
                         Some('<') => {
-                            self.pos += 1;
+                            self.位置 += 1;
                             match self.peek() {
                                 Some('=') => {
-                                    self.pos += 1;
+                                    self.位置 += 1;
                                     let inner = self.解析备选()?;
                                     self.expect(')')?;
                                     return Ok(正则式::Behind(Box::new(inner), false));
                                 }
                                 Some('!') => {
-                                    self.pos += 1;
+                                    self.位置 += 1;
                                     let inner = self.解析备选()?;
                                     self.expect(')')?;
                                     return Ok(正则式::Behind(Box::new(inner), true));
@@ -228,16 +228,16 @@ impl 正则式解析器 {
                             }
                         }
                         Some('>') => {
-                            self.pos += 1;
+                            self.位置 += 1;
                             let inner = self.解析备选()?;
                             self.expect(')')?;
                             return Ok(正则式::Atomic(Box::new(inner)));
                         }
                         Some('P') => {
-                            self.pos += 1;
+                            self.位置 += 1;
                             match self.peek() {
                                 Some('<') => {
-                                    self.pos += 1;
+                                    self.位置 += 1;
                                     let mut name = String::new();
                                     loop {
                                         let ch = self.下一个字符()?;
@@ -254,7 +254,7 @@ impl 正则式解析器 {
                                     return Ok(正则式::Group(idx, Box::new(inner)));
                                 }
                                 Some('=') => {
-                                    self.pos += 1;
+                                    self.位置 += 1;
                                     let mut name = String::new();
                                     loop {
                                         let ch = self.下一个字符()?;
@@ -283,7 +283,7 @@ impl 正则式解析器 {
                             }
                         }
                         Some('(') => {
-                            self.pos += 1;
+                            self.位置 += 1;
                             let mut token = String::new();
                             loop {
                                 let ch = self.下一个字符()?;
@@ -306,7 +306,7 @@ impl 正则式解析器 {
                             };
                             let yes = self.解析连接()?;
                             let no = if self.peek() == Some('|') {
-                                self.pos += 1;
+                                self.位置 += 1;
                                 Some(self.解析连接()?)
                             } else {
                                 None
@@ -380,7 +380,7 @@ impl 正则式解析器 {
                 while let Some(ch) = self.peek() {
                     if ch.is_ascii_digit() {
                         n = n * 10 + ch.to_digit(10).unwrap() as usize;
-                        self.pos += 1;
+                        self.位置 += 1;
                     } else {
                         break;
                     }
@@ -436,7 +436,7 @@ impl 正则式解析器 {
     fn 解析字符类(&mut self) -> Result<正则式, 运行时错误> {
         let mut neg = false;
         if self.peek() == Some('^') {
-            self.pos += 1;
+            self.位置 += 1;
             neg = true;
         }
         let mut ranges: Vec<(char, char)> = Vec::new();
@@ -445,7 +445,7 @@ impl 正则式解析器 {
             match self.peek() {
                 None => break,
                 Some(']') if !first => {
-                    self.pos += 1;
+                    self.位置 += 1;
                     break;
                 }
                 _ => {}
@@ -456,8 +456,8 @@ impl 正则式解析器 {
                 self.正则_类转义(&mut ranges)?;
                 continue;
             }
-            if self.peek() == Some('-') && self.chars.get(self.pos + 1).copied() != Some(']') {
-                self.pos += 1;
+            if self.peek() == Some('-') && self.chars.get(self.位置 + 1).copied() != Some(']') {
+                self.位置 += 1;
                 let hi = self.skip_escape()?;
                 ranges.push((c, hi));
             } else {

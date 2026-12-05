@@ -41,32 +41,32 @@ pub enum 未来状态 {
 
 /// 一个未来对象（可以被多个任务等待）。
 pub struct 未来对象 {
-    pub state: 未来状态,
+    pub 状态: 未来状态,
     /// 正在等它的任务编号。
-    pub waiters: Vec<u64>,
+    pub 等待者: Vec<u64>,
 }
 
 impl 未来对象 {
     pub fn pending(op: 待办操作) -> Rc<RefCell<未来对象>> {
         Rc::new(RefCell::new(未来对象 {
-            state: 未来状态::Pending(op),
-            waiters: Vec::new(),
+            状态: 未来状态::Pending(op),
+            等待者: Vec::new(),
         }))
     }
 
     pub fn ready(v: 值) -> Rc<RefCell<未来对象>> {
         Rc::new(RefCell::new(未来对象 {
-            state: 未来状态::Ready(v),
-            waiters: Vec::new(),
+            状态: 未来状态::Ready(v),
+            等待者: Vec::new(),
         }))
     }
 
     pub fn is_pending(&self) -> bool {
-        matches!(self.state, 未来状态::Pending(_))
+        matches!(self.状态, 未来状态::Pending(_))
     }
 
     pub fn result(&self) -> Option<值> {
-        match &self.state {
+        match &self.状态 {
             未来状态::Ready(v) => Some(v.clone()),
             未来状态::Pending(_) => None,
         }
@@ -77,36 +77,36 @@ impl 未来对象 {
         if !self.is_pending() {
             return Vec::new();
         }
-        self.state = 未来状态::Ready(v);
-        std::mem::take(&mut self.waiters)
+        self.状态 = 未来状态::Ready(v);
+        std::mem::take(&mut self.等待者)
     }
 }
 
 /// 一个任务：一段可以挂起的执行，外加它自己的帧栈。
 pub struct 任务 {
-    pub id: u64,
+    pub 编号: u64,
     pub 名称: String,
     /// 这个任务自己的帧栈（挂起时存在这里）。
-    pub frames: Vec<帧>,
+    pub 帧列表: Vec<帧>,
     /// 正在等的未来。
-    pub waiting: Option<Rc<RefCell<未来对象>>>,
-    pub done: bool,
+    pub 等待中: Option<Rc<RefCell<未来对象>>>,
+    pub 已完成: bool,
     /// 跑完时的结果。
-    pub result: Option<值>,
+    pub 结果值: Option<值>,
     /// 交给 `创建任务` 调用者的「把手」：任务结束时被完成。
-    pub handle: Rc<RefCell<未来对象>>,
+    pub 句柄: Rc<RefCell<未来对象>>,
 }
 
 /// 事件循环。
 pub struct 事件循环对象 {
-    next_id: u64,
-    ready: VecDeque<u64>,
-    tasks: HashMap<u64, Rc<RefCell<任务>>>,
-    timers: Vec<(Instant, Rc<RefCell<未来对象>>)>,
+    下一个编号: u64,
+    就绪: VecDeque<u64>,
+    任务表: HashMap<u64, Rc<RefCell<任务>>>,
+    定时器表: Vec<(Instant, Rc<RefCell<未来对象>>)>,
     /// 已经跑了多少轮（供测试与调试观察）。
-    pub steps: usize,
+    pub 步数: usize,
     /// 一轮最多跑多少步，防止「任务自己死循环」把进程挂死。
-    pub step_limit: usize,
+    pub 步数上限: usize,
 }
 
 impl Default for 事件循环对象 {
@@ -118,22 +118,22 @@ impl Default for 事件循环对象 {
 impl 事件循环对象 {
     pub fn 新建() -> 事件循环对象 {
         事件循环对象 {
-            next_id: 1,
-            ready: VecDeque::new(),
-            tasks: HashMap::new(),
-            timers: Vec::new(),
-            steps: 0,
-            step_limit: 5_000_000,
+            下一个编号: 1,
+            就绪: VecDeque::new(),
+            任务表: HashMap::new(),
+            定时器表: Vec::new(),
+            步数: 0,
+            步数上限: 5_000_000,
         }
     }
 
     /// 登记一个定时器未来。
     pub fn add_timer(&mut self, deadline: Instant, f: Rc<RefCell<未来对象>>) {
-        self.timers.push((deadline, f));
+        self.定时器表.push((deadline, f));
     }
 
     pub fn task_count(&self) -> usize {
-        self.tasks.len()
+        self.任务表.len()
     }
 
     /// 把协程包成任务并放进就绪队列。
@@ -154,7 +154,7 @@ impl 事件循环对象 {
     ) -> Result<(), 运行时错误> {
         let frame = {
             let mut b = coro.borrow_mut();
-            if b.done {
+            if b.已完成 {
                 // 已经跑完了：把手就是它的结果。
                 let v = b.return_value.clone().unwrap_or(值::空);
                 drop(b);
@@ -177,39 +177,39 @@ impl 事件循环对象 {
                 }
             }
         };
-        let id = self.next_id;
-        self.next_id += 1;
+        let id = self.下一个编号;
+        self.下一个编号 += 1;
         let name = frame.名称.clone();
         if handle.borrow().is_pending() {
             // 交进来的把手还没完成，任务结束后由 loop 完成它。
         }
-        self.tasks.insert(
+        self.任务表.insert(
             id,
             Rc::new(RefCell::new(任务 {
-                id,
+                编号: id,
                 名称: name,
-                frames: vec![frame],
-                waiting: None,
-                done: false,
-                result: None,
-                handle: handle.clone(),
+                帧列表: vec![frame],
+                等待中: None,
+                已完成: false,
+                结果值: None,
+                句柄: handle.clone(),
             })),
         );
-        self.ready.push_back(id);
+        self.就绪.push_back(id);
         Ok(())
     }
 
     /// 未来完成：把它名下的任务放回就绪队列。
     pub fn wake(&mut self, waiters: Vec<u64>) {
         for id in waiters {
-            self.ready.push_back(id);
+            self.就绪.push_back(id);
         }
     }
 
     /// 走一步。返回 `false` 表示既没有可跑的任务，也没有还没到点的定时器。
     fn step(&mut self, vm: &mut 虚拟机) -> Result<bool, 运行时错误> {
-        self.steps += 1;
-        if self.steps > self.step_limit {
+        self.步数 += 1;
+        if self.步数 > self.步数上限 {
             return Err(运行时错误::新建(
                 "RuntimeError",
                 "事件循环空转超过上限（可能有任务在死循环）",
@@ -220,7 +220,7 @@ impl 事件循环对象 {
         if !vm.pending_wake.is_empty() {
             let ids: Vec<u64> = vm.pending_wake.drain(..).collect();
             for id in ids {
-                self.ready.push_back(id);
+                self.就绪.push_back(id);
             }
             return Ok(true);
         }
@@ -234,7 +234,7 @@ impl 事件循环对象 {
         if !vm.pending_timers.is_empty() {
             let timers: Vec<_> = vm.pending_timers.drain(..).collect();
             for (at, f) in timers {
-                self.timers.push((at, f));
+                self.定时器表.push((at, f));
             }
             return Ok(true);
         }
@@ -242,7 +242,7 @@ impl 事件循环对象 {
         // 1. 到点的定时器先完成。
         let now = Instant::now();
         let mut fired: Vec<Rc<RefCell<未来对象>>> = Vec::new();
-        self.timers.retain(|(at, f)| {
+        self.定时器表.retain(|(at, f)| {
             if *at <= now {
                 fired.push(f.clone());
                 false
@@ -259,13 +259,13 @@ impl 事件循环对象 {
         }
 
         // 2. 有就绪任务就跑一个。
-        if let Some(id) = self.ready.pop_front() {
+        if let Some(id) = self.就绪.pop_front() {
             self.resume(vm, id)?;
             return Ok(true);
         }
 
         // 3. 没活干但还有定时器：睡到最近的那个。
-        if let Some(at) = self.timers.iter().map(|(at, _)| *at).min() {
+        if let Some(at) = self.定时器表.iter().map(|(at, _)| *at).min() {
             let wait = at.saturating_duration_since(Instant::now());
             // 上限 1 毫秒，保证 `完成()` 这类外部事件也不会被拖太久。
             std::thread::sleep(wait.min(Duration::from_millis(1)));
@@ -276,31 +276,31 @@ impl 事件循环对象 {
     }
 
     fn resume(&mut self, vm: &mut 虚拟机, id: u64) -> Result<(), 运行时错误> {
-        let task = match self.tasks.get(&id) {
+        let task = match self.任务表.get(&id) {
             Some(t) => t.clone(),
             None => return Ok(()),
         };
-        if task.borrow().done {
+        if task.borrow().已完成 {
             return Ok(());
         }
         vm.resume_task(&task)?;
         let (done, waiting, result) = {
             let t = task.borrow();
-            (t.done, t.waiting.clone(), t.result.clone())
+            (t.已完成, t.等待中.clone(), t.结果值.clone())
         };
         if done {
             // 「把手」也是个未来：任务跑完后它变成就绪，
             // 于是 `等待 创建任务(...)` 能拿到任务的返回值。
-            let handle = task.borrow().handle.clone();
+            let handle = task.borrow().句柄.clone();
             let waiters = handle.borrow_mut().complete(result.unwrap_or(值::空));
             self.wake(waiters);
             return Ok(());
         }
         if let Some(f) = waiting {
             if f.borrow().is_pending() {
-                f.borrow_mut().waiters.push(id);
+                f.borrow_mut().等待者.push(id);
             } else {
-                self.ready.push_back(id);
+                self.就绪.push_back(id);
             }
         }
         Ok(())
@@ -311,9 +311,9 @@ impl 事件循环对象 {
         while self.step(vm)? {}
         // 剩下的都是「等一个永远不会被完成的未来」。
         let stuck: Vec<String> = self
-            .tasks
+            .任务表
             .values()
-            .filter(|t| !t.borrow().done)
+            .filter(|t| !t.borrow().已完成)
             .map(|t| t.borrow().名称.clone())
             .collect();
         if !stuck.is_empty() {

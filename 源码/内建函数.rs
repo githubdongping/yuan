@@ -130,30 +130,30 @@ pub fn install(vm: &mut 虚拟机) -> Result<(), 运行时错误> {
     // 注意：`整数`/`文本` 这些名字**只**绑类型对象，调用时由 `虚拟机::instantiate`
     // 负责转换。注册用的是 `or_insert`（先到先得），所以这里不能再有同名的
     // `reg_func`，否则类型名会被转换函数占住，`是否实例(x, 整数)` 就会报错。
-    reg_type(&mut b, "对象", "object", &bt.object_type);
-    reg_type(&mut b, "整数", "int", &bt.int_type);
-    reg_type(&mut b, "浮点数", "float", &bt.float_type);
-    reg_type(&mut b, "复数", "complex", &bt.complex_type);
-    reg_type(&mut b, "分数", "fractions", &bt.fraction_type);
-    reg_type(&mut b, "十进制", "decimal", &bt.decimal_type);
-    reg_type(&mut b, "内存视图", "memoryview", &bt.memoryview_type);
-    reg_type(&mut b, "布尔值", "bool", &bt.bool_type);
-    reg_type(&mut b, "文本", "str", &bt.str_type);
-    reg_type(&mut b, "字节串", "bytes", &bt.bytes_type);
-    reg_type(&mut b, "字节数组", "bytearray", &bt.bytearray_type);
-    reg_type(&mut b, "列表", "list", &bt.list_type);
-    reg_type(&mut b, "元组", "tuple", &bt.tuple_type);
-    reg_type(&mut b, "字典", "dict", &bt.dict_type);
-    reg_type(&mut b, "集合", "set", &bt.set_type);
-    reg_type(&mut b, "冻结集合", "frozenset", &bt.frozen_set_type);
-    reg_type(&mut b, "类型", "type", &bt.type_type);
-    reg_type(&mut b, "函数", "function", &bt.function_type);
-    reg_type(&mut b, "模块", "module", &bt.module_type);
+    reg_type(&mut b, "对象", "object", &bt.对象类型);
+    reg_type(&mut b, "整数", "int", &bt.整数类型);
+    reg_type(&mut b, "浮点数", "float", &bt.浮点类型);
+    reg_type(&mut b, "复数", "complex", &bt.复数类型);
+    reg_type(&mut b, "分数", "fractions", &bt.分数类型);
+    reg_type(&mut b, "十进制", "decimal", &bt.十进制类型);
+    reg_type(&mut b, "内存视图", "memoryview", &bt.内存视图类型);
+    reg_type(&mut b, "布尔值", "bool", &bt.布尔类型);
+    reg_type(&mut b, "文本", "str", &bt.文本类型);
+    reg_type(&mut b, "字节串", "bytes", &bt.字节串类型);
+    reg_type(&mut b, "字节数组", "bytearray", &bt.字节数组类型);
+    reg_type(&mut b, "列表", "list", &bt.列表类型);
+    reg_type(&mut b, "元组", "tuple", &bt.元组类型);
+    reg_type(&mut b, "字典", "dict", &bt.字典类型);
+    reg_type(&mut b, "集合", "set", &bt.集合类型);
+    reg_type(&mut b, "冻结集合", "frozenset", &bt.冻结集合类型);
+    reg_type(&mut b, "类型", "type", &bt.类型类型);
+    reg_type(&mut b, "函数", "function", &bt.函数类型);
+    reg_type(&mut b, "模块", "module", &bt.模块类型);
 
     // —— 建类与建实例的默认实现 ——
     // `类型.__新建__` 既处理 `类型(x)`，也处理 `类 名(...)` 的类创建；
     // `对象.__新建__` 是所有普通类的默认实例构造。
-    let type_t = bt.type_type.clone();
+    let type_t = bt.类型类型.clone();
     {
         let mut d = type_t.字典字段.borrow_mut();
         let new = bf("__新建__", "__new__", bi_type_new);
@@ -162,7 +162,7 @@ pub fn install(vm: &mut 虚拟机) -> Result<(), 运行时错误> {
         d.insert("__初始化__".to_string(), init.clone());
     }
     type_t.槽位表.borrow_mut().fill(&type_t);
-    let object_t = bt.object_type.clone();
+    let object_t = bt.对象类型.clone();
     {
         let mut d = object_t.字典字段.borrow_mut();
         let new = bf("__新建__", "__new__", bi_object_new);
@@ -192,7 +192,7 @@ pub fn install(vm: &mut 虚拟机) -> Result<(), 运行时错误> {
     b.insert("__名称__".to_string(), text("内建"));
 
     // —— 描述符与 super ——
-    let obj_type = bt.object_type.clone();
+    let obj_type = bt.对象类型.clone();
     let mut 属性字典: HashMap<String, 值> = HashMap::new();
     for (cn, en, f) in [
         ("__获取描述器__", "__get__", prop_get as crate::值模块::原生函数),
@@ -416,7 +416,7 @@ fn bi_len(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
         // 惰性范围的长度用算术算出来，不materialize。
         值::迭代器(it) => {
             let borrowed = it.borrow();
-            match borrowed.source {
+            match borrowed.来源 {
                 crate::值模块::迭代来源::范围 { current, end, step } => {
                     range_len(current, end, step)
                 }
@@ -485,7 +485,7 @@ fn bi_range(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> 
     // 惰性：只记下边界，不预先造出元素。
     // `范围(10 ** 9)` 因此是常数级内存，和 CPython 的 `range` 一致。
     Ok(值::迭代器(Rc::new(RefCell::new(crate::值模块::迭代器对象 {
-        source: crate::值模块::迭代来源::范围 {
+        来源: crate::值模块::迭代来源::范围 {
             current: start,
             end: stop,
             step,
@@ -598,7 +598,7 @@ fn bi_object_new(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时�
     Ok(值::new_instance(crate::值模块::实例 {
         所属类: cls,
         字典字段: RefCell::new(HashMap::new()),
-        payload: RefCell::new(None),
+        载荷: RefCell::new(None),
     }))
 }
 
@@ -1161,7 +1161,7 @@ fn bi_slice(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误>
 fn bi_globals(vm: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行时错误> {
     let mut d = 字典::新建();
     let pairs: Vec<(String, 值)> = vm
-        .globals
+        .全局变量表
         .borrow()
         .iter()
         .map(|(k, v)| (k.clone(), v.clone()))
@@ -1174,7 +1174,7 @@ fn bi_globals(vm: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行时错�
 
 fn bi_locals(vm: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行时错误> {
     let mut d = 字典::新建();
-    let pairs: Vec<(String, 值)> = match vm.frames.last() {
+    let pairs: Vec<(String, 值)> = match vm.帧列表.last() {
         Some(f) => f
             .代码
             .变量名表
@@ -1230,10 +1230,10 @@ fn bi_dir(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     let mut names: Vec<String> = match args.first() {
         None => {
             let mut out: Vec<String> = Vec::new();
-            if let Some(f) = vm.frames.last() {
+            if let Some(f) = vm.帧列表.last() {
                 out.extend(f.代码.变量名表.iter().cloned());
             }
-            out.extend(vm.globals.borrow().keys().cloned());
+            out.extend(vm.全局变量表.borrow().keys().cloned());
             out
         }
         Some(v) => {
@@ -1518,8 +1518,8 @@ fn cm_get(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     let owner = args.get(2).cloned().unwrap_or(值::空);
     let f = prop_field(&this, "函数");
     Ok(值::绑定方法(Rc::new(crate::值模块::绑定方法对象 {
-        func: f,
-        self_obj: owner,
+        函数值: f,
+        自身对象: owner,
     })))
 }
 
@@ -1533,7 +1533,7 @@ fn bi_super(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> 
     let (cls, obj) = match args.len() {
         0 => {
             let (code, first_name) = {
-                let f = match vm.frames.last() {
+                let f = match vm.帧列表.last() {
                     Some(f) => f,
                     None => {
                         return Err(vm.构造运行时错误("RuntimeError", "超级() 只能在方法里调用"))
@@ -1588,7 +1588,7 @@ fn bi_property(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错�
     if args.is_empty() {
         return Err(typo("属性() 至少需要一个获取器"));
     }
-    let pt = vm.btypes.property_type.clone();
+    let pt = vm.btypes.属性类型.clone();
     let mut dict = HashMap::new();
     dict.insert("获取器".to_string(), args[0].clone());
     dict.insert(
@@ -1598,7 +1598,7 @@ fn bi_property(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错�
     Ok(值::new_instance(实例 {
         所属类: pt,
         字典字段: RefCell::new(dict),
-        payload: RefCell::new(None),
+        载荷: RefCell::new(None),
     }))
 }
 
@@ -1611,7 +1611,7 @@ fn bi_classmethod(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时�
     Ok(值::new_instance(实例 {
         所属类: t,
         字典字段: RefCell::new(dict),
-        payload: RefCell::new(None),
+        载荷: RefCell::new(None),
     }))
 }
 
@@ -1627,6 +1627,6 @@ fn bi_staticmethod(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时�
     Ok(值::new_instance(实例 {
         所属类: t,
         字典字段: RefCell::new(dict),
-        payload: RefCell::new(None),
+        载荷: RefCell::new(None),
     }))
 }

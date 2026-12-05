@@ -51,7 +51,7 @@ enum 名字位置 {
 #[derive(Clone)]
 struct 最终信息 {
     /// `finally` 子句的语句列表（要复制多份：正常副本、异常副本、内联副本）。
-    body: Vec<Stmt>,
+    函数体: Vec<Stmt>,
 }
 
 /// 一个 `with` 块的上下文。
@@ -60,7 +60,7 @@ struct 使用上下文 {
     /// 退出可调用对象所在的局部槽位。
     exit_slot: usize,
     /// 是否是 `异步 使用`（退出返回值要驱动完）。
-    is_async: bool,
+    是异步: bool,
 }
 
 /// 循环上下文。
@@ -183,7 +183,7 @@ impl 编译器对象 {
     pub fn 编译源码(mut self, mod_ast: &模块节点) -> Result<Rc<代码对象>, 编译错误> {
         let unit = self.new_unit(0, "<模块>", "<模块>", 1);
         self.units.push(unit);
-        self.compile_stmts(&mod_ast.body)?;
+        self.compile_stmts(&mod_ast.函数体)?;
         // 模块结束：返回空值。
         let c = self.intern_const(值::空);
         self.emit(操作::LoadConst(c), 位置::default());
@@ -525,7 +525,7 @@ impl 编译器对象 {
     }
 
     fn compile_stmt(&mut self, stmt: &Stmt) -> Result<(), 编译错误> {
-        let pos = stmt.pos;
+        let pos = stmt.位置;
         match &stmt.node {
             语句::表达式(e) => {
                 self.compile_expr(e, pos)?;
@@ -899,7 +899,7 @@ impl 编译器对象 {
         //    先取最内层的 `with`，逐个收尾。
         while self.unit().with_stack.len() > 0 {
             let ctx = self.unit_mut().with_stack.pop().unwrap();
-            if ctx.is_async {
+            if ctx.是异步 {
                 self.emit(操作::EndWithAsync { 退出槽: ctx.exit_slot }, pos);
             } else {
                 self.emit(操作::EndWith { 退出槽: ctx.exit_slot }, pos);
@@ -915,7 +915,7 @@ impl 编译器对象 {
         // 4. 就地执行途经的 `finally` 体（从最内层到最外层）。
         while self.unit().finally_stack.len() > base_fin {
             let info = self.unit_mut().finally_stack.pop().unwrap();
-            self.compile_stmts(&info.body)?;
+            self.compile_stmts(&info.函数体)?;
         }
         Ok(())
     }
@@ -937,7 +937,7 @@ impl 编译器对象 {
         // `finally` 体要复制多份，先登记。
         if has_finally {
             self.unit_mut().finally_stack.push(最终信息 {
-                body: finalbody.to_vec(),
+                函数体: finalbody.to_vec(),
             });
         }
 
@@ -1035,7 +1035,7 @@ impl 编译器对象 {
                     self.emit(操作::LoadFast(bind_slot), pos);
                     self.compile_store(name, pos);
                 }
-                self.compile_stmts(&h.body)?;
+                self.compile_stmts(&h.函数体)?;
                 // 处理器体正常结束：退出「正在处理」状态，让后续抛出的异常
                 // 不再把这里捕获的异常当成 `__上下文__`。
                 self.emit(操作::PopException, pos);
@@ -1149,7 +1149,7 @@ impl 编译器对象 {
                 self.emit(操作::LoadFast(bind_slot), pos);
                 self.compile_store(name, pos);
             }
-            self.compile_stmts(&h.body)?;
+            self.compile_stmts(&h.函数体)?;
             self.emit(操作::PopException, pos);
             if has_finally {
                 self.emit_pop_handler(pos);
@@ -1182,7 +1182,7 @@ impl 编译器对象 {
 
         // 2. 装饰器表达式（源码顺序求值）。
         let mut dec_slots = Vec::new();
-        for d in &f.decorators {
+        for d in &f.装饰器 {
             let slot = self.new_hidden("装饰器");
             self.compile_expr(d, pos)?;
             self.emit(操作::StoreFast(slot), pos);
@@ -1190,7 +1190,7 @@ impl 编译器对象 {
         }
 
         // 3. 默认值（运行时求值，压在栈上）。
-        for d in &f.实参.defaults {
+        for d in &f.实参.默认值 {
             self.compile_expr(d, pos)?;
         }
         let mut nkwdefaults = 0usize;
@@ -1212,7 +1212,7 @@ impl 编译器对象 {
         self.emit(
             操作::MakeFunction {
                 代码: code_idx,
-                默认值个数: f.实参.defaults.len(),
+                默认值个数: f.实参.默认值.len(),
                 仅关键字默认值个数: nkwdefaults,
                 标志: fl,
                 闭包: closure,
@@ -1255,7 +1255,7 @@ impl 编译器对象 {
         let argcount = argnames.len();
         let posonlyargcount = f.实参.posonly.len();
         let kwonlyargcount = kwonlynames.len();
-        let mut fl = if f.is_async {
+        let mut fl = if f.是异步 {
             // 协程在实现上就是生成器：既能被 等待 驱动，也能被 循环 迭代。
             crate::字节码::flags::协程标志 | crate::字节码::flags::生成器标志
         } else {
@@ -1277,7 +1277,7 @@ impl 编译器对象 {
         unit.标志 = fl;
 
         self.units.push(unit);
-        self.compile_stmts(&f.body)?;
+        self.compile_stmts(&f.函数体)?;
         // 隐式返回空值。
         { let c = self.intern_const(值::空); self.emit(操作::LoadConst(c), pos); }
         self.emit(操作::Return, pos);
@@ -1333,7 +1333,7 @@ impl 编译器对象 {
 
         // 3. 装饰器。
         let mut dec_slots = Vec::new();
-        for d in &c.decorators {
+        for d in &c.装饰器 {
             let slot = self.new_hidden("装饰器");
             self.compile_expr(d, pos)?;
             self.emit(操作::StoreFast(slot), pos);
@@ -1373,7 +1373,7 @@ impl 编译器对象 {
     ) -> Result<usize, 编译错误> {
         let unit = self.new_unit(scope, &c.名称, qualname, pos.行);
         self.units.push(unit);
-        self.compile_stmts(&c.body)?;
+        self.compile_stmts(&c.函数体)?;
         { let c = self.intern_const(值::空); self.emit(操作::LoadConst(c), pos); }
         self.emit(操作::Return, pos);
         self.pop_unit()
@@ -1391,7 +1391,7 @@ impl 编译器对象 {
         }
         // 多个 `with` 项按 Python 语义嵌套。
         let item = &items[0];
-        self.compile_expr(&item.context, pos)?;
+        self.compile_expr(&item.上下文, pos)?;
         if is_async {
             self.emit(操作::SetupWithAsync, pos);
         } else {
@@ -1418,7 +1418,7 @@ impl 编译器对象 {
         // 登记 `with` 上下文：`跳出`/`继续` 离开时要先调用 `__退出__`。
         self.unit_mut().with_stack.push(使用上下文 {
             exit_slot,
-            is_async,
+            是异步: is_async,
         });
         if items.len() > 1 {
             self.compile_with(&items[1..], body, pos, is_async)?;
@@ -1458,7 +1458,7 @@ impl 编译器对象 {
                 self.compile_expr(g, pos)?;
                 guard_fail = Some(self.emit_jump(操作::PopJumpIfFalse(0), pos));
             }
-            self.compile_stmts(&case.body)?;
+            self.compile_stmts(&case.函数体)?;
             let end_j = self.emit_jump(操作::Jump(0), pos);
             end_jumps.push(end_j);
             // 本分支不成立 → 下一个分支。
@@ -2073,7 +2073,7 @@ impl 编译器对象 {
         pos: 位置,
     ) -> Result<(), 编译错误> {
         // 默认值在定义处（外层作用域）求值。
-        for d in &args.defaults {
+        for d in &args.默认值 {
             self.compile_expr(d, pos)?;
         }
         let mut nkwdefaults = 0usize;
@@ -2119,7 +2119,7 @@ impl 编译器对象 {
         self.emit(
             操作::MakeFunction {
                 代码: code_idx,
-                默认值个数: args.defaults.len(),
+                默认值个数: args.默认值.len(),
                 仅关键字默认值个数: nkwdefaults,
                 标志: fl,
                 闭包: closure,
@@ -2355,8 +2355,8 @@ impl 编译器对象 {
 
     fn err_at(&self, pos: 位置, message: String) -> 编译错误 {
         编译错误 {
-            message,
-            file: self.文件名.clone().into(),
+            消息: message,
+            文件: self.文件名.clone().into(),
             行: pos.行,
             列: pos.列,
         }

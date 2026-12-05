@@ -8,19 +8,19 @@ use crate::虚拟机::{性能数据, 性能报告};
 /// 生成只读快照。
 fn 快照(vm: &虚拟机) -> Option<性能报告> {
     let p = vm.profile.as_ref()?;
-    let total = p.started.map(|s| s.elapsed().as_nanos() as u64).unwrap_or(0);
+    let total = p.开始时刻.map(|s| s.elapsed().as_nanos() as u64).unwrap_or(0);
     let mut entries: Vec<(String, u64, u64)> = p
         .calls
         .iter()
         .map(|(k, c)| (k.clone(), *c, *p.cumulative_ns.get(k).unwrap_or(&0)))
         .collect();
     entries.sort_by(|a, b| b.2.cmp(&a.2));
-    Some(性能报告 { entries, total_ns: total })
+    Some(性能报告 { 条目: entries, total_ns: total })
 }
 
 fn 性能分析开始(vm: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行时错误> {
     vm.profile = Some(性能数据 {
-        started: Some(std::time::Instant::now()),
+        开始时刻: Some(std::time::Instant::now()),
         ..Default::default()
     });
     Ok(值::空)
@@ -33,7 +33,7 @@ fn 性能分析停止(vm: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行
         return Ok(值::new_list(Vec::new()));
     };
     let mut out = Vec::new();
-    for (name, calls, ns) in report.entries {
+    for (name, calls, ns) in report.条目 {
         let mut d = crate::值模块::字典::新建();
         d.插入(文本值("函数"), 文本值(name));
         d.插入(文本值("调用次数"), 值::整数(calls as i64));
@@ -53,7 +53,7 @@ fn 性能分析报告(vm: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行
         report.total_ns as f64 / 1_000_000.0
     ));
     s.push_str("函数\t调用次数\t累计毫秒\n");
-    for (name, calls, ns) in report.entries.iter().take(20) {
+    for (name, calls, ns) in report.条目.iter().take(20) {
         s.push_str(&format!("{}\t{}\t{:.2}\n", name, calls, *ns as f64 / 1_000_000.0));
     }
     Ok(文本值(s))
@@ -67,7 +67,7 @@ fn 性能分析重置(vm: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行
     if let Some(p) = vm.profile.as_mut() {
         p.calls.clear();
         p.cumulative_ns.clear();
-        p.started = Some(std::time::Instant::now());
+        p.开始时刻 = Some(std::time::Instant::now());
     }
     Ok(值::空)
 }
@@ -80,7 +80,7 @@ fn 性能分析调用次数(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, �
     };
     let suffix = format!(":{}", name);
     let n = report
-        .entries
+        .条目
         .iter()
         .find(|(k, _, _)| k.ends_with(&suffix))
         .map(|(_, c, _)| *c as i64)

@@ -152,18 +152,18 @@ impl fmt::Display for 类型项 {
 #[derive(Clone, Debug)]
 pub struct 诊断 {
     pub 文件名: String,
-    pub pos: 语法树::位置,
-    pub message: String,
+    pub 位置: 语法树::位置,
+    pub 消息: String,
 }
 
 impl 诊断 {
     /// 转成编译器认识的错误格式（带文件/行/列）。
     pub fn to_compile_error(&self) -> 编译错误 {
         编译错误 {
-            message: self.message.clone(),
-            file: std::rc::Rc::from(self.文件名.as_str()),
-            行: self.pos.行,
-            列: self.pos.列,
+            消息: self.消息.clone(),
+            文件: std::rc::Rc::from(self.文件名.as_str()),
+            行: self.位置.行,
+            列: self.位置.列,
         }
     }
 }
@@ -173,7 +173,7 @@ impl fmt::Display for 诊断 {
         write!(
             f,
             "文件 \"{}\", 第 {} 行, 第 {} 列\n{}",
-            self.文件名, self.pos.行, self.pos.列, self.message
+            self.文件名, self.位置.行, self.位置.列, self.消息
         )
     }
 }
@@ -187,7 +187,7 @@ struct 函数签名 {
     /// 形参（名字 + 类型），不含 `*args` / `**kwargs`。
     params: Vec<(String, 类型项)>,
     /// 带默认值的形参个数（从尾部算）。
-    defaults: usize,
+    默认值: usize,
     /// 是否有 `*args`。
     vararg: bool,
     /// 是否有 `**kwargs`。
@@ -217,7 +217,7 @@ pub fn check(module: &模块节点, filename: &str) -> Vec<诊断> {
         cur_pos: 语法树::位置 { 行: 1, 列: 1 },
     };
     c.collect(module);
-    for stmt in &module.body {
+    for stmt in &module.函数体 {
         c.stmt(stmt);
     }
     c.diags
@@ -246,8 +246,8 @@ impl 检查器 {
     fn err(&mut self, pos: 语法树::位置, msg: impl Into<String>) {
         self.diags.push(诊断 {
             文件名: self.文件名.clone(),
-            pos,
-            message: format!("类型错误: {}", msg.into()),
+            位置: pos,
+            消息: format!("类型错误: {}", msg.into()),
         });
     }
 
@@ -297,10 +297,10 @@ impl 检查器 {
     // ---- 第一遍：收集签名 ----------------------------------------------
 
     fn collect(&mut self, module: &模块节点) {
-        for stmt in &module.body {
+        for stmt in &module.函数体 {
             match &stmt.node {
                 语句::函数定义(f) => {
-                    let sig = signature(&f.实参, f.returns.as_ref(), f.is_async);
+                    let sig = signature(&f.实参, f.returns.as_ref(), f.是异步);
                     self.funcs.insert(f.名称.clone(), sig.clone());
                     // 函数名本身也是「函数类型」值。
                     let tys: Vec<类型项> = sig.params.iter().map(|(_, t)| t.clone()).collect();
@@ -308,7 +308,7 @@ impl 检查器 {
                 }
                 语句::类定义(cd) => {
                     let mut info = 类信息::default();
-                    for s in &cd.body {
+                    for s in &cd.函数体 {
                         match &s.node {
                             语句::AnnAssign { 目标, annotation, .. } => {
                                 if let 表达式::Name(n) = 目标 {
@@ -316,7 +316,7 @@ impl 检查器 {
                                 }
                             }
                             语句::函数定义(f) => {
-                                let mut sig = signature(&f.实参, f.returns.as_ref(), f.is_async);
+                                let mut sig = signature(&f.实参, f.returns.as_ref(), f.是异步);
                                 // 方法签名里去掉 `self`。
                                 if !sig.params.is_empty() {
                                     sig.params.remove(0);
@@ -365,7 +365,7 @@ impl 检查器 {
     }
 
     fn stmt(&mut self, stmt: &Stmt) {
-        let pos = stmt.pos;
+        let pos = stmt.位置;
         self.cur_pos = pos;
         match &stmt.node {
             语句::表达式(e) => {
@@ -467,7 +467,7 @@ impl 检查器 {
                 self.pop_scope();
             }
             语句::函数定义(f) => {
-                let sig = signature(&f.实参, f.returns.as_ref(), f.is_async);
+                let sig = signature(&f.实参, f.returns.as_ref(), f.是异步);
                 let tys: Vec<类型项> = sig.params.iter().map(|(_, t)| t.clone()).collect();
                 self.declare(&f.名称, 类型项::Func(tys, Box::new(sig.ret.clone())));
                 self.push_scope();
@@ -483,7 +483,7 @@ impl 检查器 {
                 self.returns.push(value_return_ty(&sig.ret));
                 let saved_loops = self.loops;
                 self.loops = 0;
-                self.body(&f.body);
+                self.body(&f.函数体);
                 self.loops = saved_loops;
                 self.returns.pop();
                 self.pop_scope();
@@ -493,7 +493,7 @@ impl 检查器 {
                     self.expr(b);
                 }
                 self.push_scope();
-                self.body(&cd.body);
+                self.body(&cd.函数体);
                 self.pop_scope();
             }
             语句::Import { .. } | 语句::ImportFrom { .. } => {}
@@ -510,7 +510,7 @@ impl 检查器 {
                     if let Some(n) = &h.名称 {
                         self.declare(n, 类型项::实例("异常".to_string()));
                     }
-                    self.body(&h.body);
+                    self.body(&h.函数体);
                     self.pop_scope();
                 }
                 self.push_scope();
@@ -536,7 +536,7 @@ impl 检查器 {
             }
             语句::With { items, body, .. } => {
                 for it in items {
-                    let ctx = self.expr(&it.context);
+                    let ctx = self.expr(&it.上下文);
                     let inner = match &ctx {
                         类型项::实例(_) => 类型项::Any,
                         _ => 类型项::Any,
@@ -556,7 +556,7 @@ impl 检查器 {
                     if let Some(g) = &c.guard {
                         self.condition(g);
                     }
-                    self.body(&c.body);
+                    self.body(&c.函数体);
                     self.pop_scope();
                 }
             }
@@ -968,7 +968,7 @@ impl 检查器 {
                 ),
             );
         } else {
-            let required = sig.params.len().saturating_sub(sig.defaults);
+            let required = sig.params.len().saturating_sub(sig.默认值);
             if positional + named.len() < required && !sig.vararg && !sig.kwarg {
                 let p = arg_tys.first().map(|(_, _, p)| *p).unwrap_or(语法树::位置 { 行: 1, 列: 1 });
                 self.err(
@@ -1297,7 +1297,7 @@ fn signature(args: &语法树::形参表, returns: Option<&表达式>, is_async:
     let ret = if is_async { 类型项::Coro(Box::new(ret)) } else { ret };
     函数签名 {
         params,
-        defaults: args.defaults.len(),
+        默认值: args.默认值.len(),
         vararg: args.vararg.is_some(),
         kwarg: args.kwarg.is_some(),
         ret,

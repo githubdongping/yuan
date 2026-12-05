@@ -18,38 +18,38 @@ use crate::值模块::{绑定方法对象, 内建函数对象, 原生函数, 字
 
 /// 内建类型集合。
 pub struct 内建类型表 {
-    pub object_type: Rc<类型对象>,
-    pub none_type: Rc<类型对象>,
-    pub bool_type: Rc<类型对象>,
-    pub int_type: Rc<类型对象>,
-    pub float_type: Rc<类型对象>,
+    pub 对象类型: Rc<类型对象>,
+    pub 空值类型: Rc<类型对象>,
+    pub 布尔类型: Rc<类型对象>,
+    pub 整数类型: Rc<类型对象>,
+    pub 浮点类型: Rc<类型对象>,
     /// 复数。
-    pub complex_type: Rc<类型对象>,
-    pub fraction_type: Rc<类型对象>,
-    pub decimal_type: Rc<类型对象>,
-    pub memoryview_type: Rc<类型对象>,
-    pub str_type: Rc<类型对象>,
-    pub bytes_type: Rc<类型对象>,
+    pub 复数类型: Rc<类型对象>,
+    pub 分数类型: Rc<类型对象>,
+    pub 十进制类型: Rc<类型对象>,
+    pub 内存视图类型: Rc<类型对象>,
+    pub 文本类型: Rc<类型对象>,
+    pub 字节串类型: Rc<类型对象>,
     /// 字节数组（可变字节序列 `bytearray`）。
-    pub bytearray_type: Rc<类型对象>,
-    pub list_type: Rc<类型对象>,
-    pub tuple_type: Rc<类型对象>,
-    pub dict_type: Rc<类型对象>,
-    pub dict_keys_type: Rc<类型对象>,
-    pub dict_values_type: Rc<类型对象>,
-    pub dict_items_type: Rc<类型对象>,
-    pub set_type: Rc<类型对象>,
+    pub 字节数组类型: Rc<类型对象>,
+    pub 列表类型: Rc<类型对象>,
+    pub 元组类型: Rc<类型对象>,
+    pub 字典类型: Rc<类型对象>,
+    pub 字典键视图类型: Rc<类型对象>,
+    pub 字典值视图类型: Rc<类型对象>,
+    pub 字典项视图类型: Rc<类型对象>,
+    pub 集合类型: Rc<类型对象>,
     /// 冻结集合（不可变集合 `frozenset`）。
-    pub frozen_set_type: Rc<类型对象>,
-    pub range_type: Rc<类型对象>,
-    pub type_type: Rc<类型对象>,
-    pub function_type: Rc<类型对象>,
+    pub 冻结集合类型: Rc<类型对象>,
+    pub 范围类型: Rc<类型对象>,
+    pub 类型类型: Rc<类型对象>,
+    pub 函数类型: Rc<类型对象>,
     pub builtin_type: Rc<类型对象>,
     pub method_type: Rc<类型对象>,
-    pub module_type: Rc<类型对象>,
-    pub iterator_type: Rc<类型对象>,
+    pub 模块类型: Rc<类型对象>,
+    pub 迭代器类型: Rc<类型对象>,
     /// 生成器类型（`让出` 产生的惰性序列）。
-    pub generator_type: Rc<类型对象>,
+    pub 生成器类型: Rc<类型对象>,
     /// 协程（`异步 定义` 的函数调用结果）。
     pub coroutine_type: Rc<类型对象>,
     /// 未来（事件循环里「还没完成的事情」）。
@@ -57,7 +57,7 @@ pub struct 内建类型表 {
     /// 回溯（异常实例的 `__回溯__` 链上的一层）。
     pub traceback_type: Rc<类型对象>,
     /// 属性（property）：把获取器/设置器包装成描述符。
-    pub property_type: Rc<类型对象>,
+    pub 属性类型: Rc<类型对象>,
     /// 类方法（classmethod）：描述符，把函数绑定到类。
     pub classmethod_type: Rc<类型对象>,
     /// 静态方法（staticmethod）：描述符，原样返回函数。
@@ -465,38 +465,38 @@ impl 内建类型表 {
         let staticmethod_type = make("静态方法", Some(object_type.clone()), sd, 类型种类::Object)?;
 
         Ok(Rc::new(内建类型表 {
-            object_type,
-            none_type,
-            bool_type,
-            int_type,
-            float_type,
-            complex_type,
-            fraction_type,
-            decimal_type,
-            memoryview_type,
-            str_type,
-            bytes_type,
-            bytearray_type,
-            list_type,
-            tuple_type,
-            dict_type,
-            dict_keys_type,
-            dict_values_type,
-            dict_items_type,
-            set_type,
-            frozen_set_type,
-            range_type,
-            type_type,
-            function_type,
+            对象类型: object_type,
+            空值类型: none_type,
+            布尔类型: bool_type,
+            整数类型: int_type,
+            浮点类型: float_type,
+            复数类型: complex_type,
+            分数类型: fraction_type,
+            十进制类型: decimal_type,
+            内存视图类型: memoryview_type,
+            文本类型: str_type,
+            字节串类型: bytes_type,
+            字节数组类型: bytearray_type,
+            列表类型: list_type,
+            元组类型: tuple_type,
+            字典类型: dict_type,
+            字典键视图类型: dict_keys_type,
+            字典值视图类型: dict_values_type,
+            字典项视图类型: dict_items_type,
+            集合类型: set_type,
+            冻结集合类型: frozen_set_type,
+            范围类型: range_type,
+            类型类型: type_type,
+            函数类型: function_type,
             builtin_type,
             method_type,
-            module_type,
-            iterator_type,
-            generator_type,
+            模块类型: module_type,
+            迭代器类型: iterator_type,
+            生成器类型: generator_type,
             coroutine_type,
             future_type,
             traceback_type,
-            property_type,
+            属性类型: property_type,
             classmethod_type,
             staticmethod_type,
         }))
@@ -1746,7 +1746,7 @@ fn set_discard(_vm: &mut crate::虚拟机::虚拟机, args: Vec<值>) -> Result<
 }
 fn set_pop(_vm: &mut crate::虚拟机::虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     let s = a_set(&args, 0, "pop")?;
-    let first = s.borrow().entries.first().cloned();
+    let first = s.borrow().条目.first().cloned();
     match first {
         Some(v) => {
             s.borrow_mut().移除(&v);
@@ -3114,7 +3114,7 @@ fn a_generator(args: &[值], en: &str) -> Result<Rc<std::cell::RefCell<crate::�
 fn gen_send(vm: &mut crate::虚拟机::虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     let g = a_generator(&args, "send")?;
     let sent = args.get(1).cloned().unwrap_or(值::空);
-    if !g.borrow().started && !matches!(sent, 值::空) {
+    if !g.borrow().开始时刻 && !matches!(sent, 值::空) {
         return Err(typo("send", "不能向刚创建的生成器发送非空值"));
     }
     match vm.resume_generator_ex(&g, Some(sent), None)? {
@@ -3137,7 +3137,7 @@ fn gen_throw(vm: &mut crate::虚拟机::虚拟机, args: Vec<值>) -> Result<值
 
 fn gen_close(vm: &mut crate::虚拟机::虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     let g = a_generator(&args, "close")?;
-    if g.borrow().done {
+    if g.borrow().已完成 {
         return Ok(值::空);
     }
     let exc = vm.exceptions.make_instance("GeneratorExit", "")?;
@@ -3507,8 +3507,8 @@ pub fn cm_get(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错�
     let owner = args.get(2).cloned().unwrap_or(值::空);
     match descriptor_func(&this) {
         Some(f) if !matches!(f, 值::空) => Ok(值::绑定方法(Rc::new(绑定方法对象 {
-            func: f,
-            self_obj: owner,
+            函数值: f,
+            自身对象: owner,
         }))),
         _ => Err(运行时错误::新建(
             "AttributeError",
