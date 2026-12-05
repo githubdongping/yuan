@@ -499,7 +499,8 @@ CPython 在分配时就地试删除，这里是攒到阈值（默认 5 万个容
 
 - 源码里的**类型名、字段名、函数名、方法、宏、常量**全部中文化（如 `虚拟机`/`值`/`类型对象`/`指令`/`运行时错误`/`字节序列`）。
 - 仅保留英文的三类：① Rust 语言自身（关键字、trait 方法、标准库 API 调用如 `clone/push/len/borrow`）；② Windows API（`CreateToolhelp32Snapshot`/`VirtualAlloc` 等）；③ `extern "C"` 导出符号 `yuanyu_print_i64`/`yuanyu_exit`（链接器要求 ASCII）。
-- 审计脚本：`工具/中文化审计.py`（列出剩余英文标识符并分类）。
+- 审计脚本：`工具/剩余英文.py`（自有函数与结构字段）、`工具/剩余英文_局部.py`（局部标识符）、`工具/中文化审计.py`（全量分类统计）。
+- 最终审计结果：自有函数仅剩 `fn _`（占位）与 `impl From`（Rust trait）；自有字段仅剩 `std`/`chars`/`crate`（标准库 API 与 Rust 路径关键字）；局部英文标识符仅剩 `cfg`（`cfg!` 宏）、`exit`（`std::process::exit`）、`test`（`#[test]`）、`doc`（`#[doc]`）——源码中已无英文内部标识符。
 
 ## 测试
 
