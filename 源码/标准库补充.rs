@@ -644,7 +644,7 @@ fn 数据库表名(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时
 
 #[derive(Clone)]
 struct 任务 {
-    name: String,
+    名称: String,
     func: 值,
     args: Vec<值>,
 }
@@ -677,7 +677,7 @@ fn 线程启动(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错
     let call_args: Vec<值> = args[2..].to_vec();
     THREAD_TASKS.with(|c| {
         c.borrow_mut().push(任务 {
-            name: name.clone(),
+            名称: name.clone(),
             func,
             args: call_args,
         })
@@ -688,8 +688,8 @@ fn 线程启动(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错
 fn 线程运行一个(vm: &mut 虚拟机, idx: usize) -> Result<(String, 值), 运行时错误> {
     let task = THREAD_TASKS.with(|c| c.borrow_mut().remove(idx));
     let r = vm.调用值(&task.func, task.args, vec![])?;
-    THREAD_DONE.with(|c| c.borrow_mut().push((task.name.clone(), r.clone())));
-    Ok((task.name, r))
+    THREAD_DONE.with(|c| c.borrow_mut().push((task.名称.clone(), r.clone())));
+    Ok((task.名称, r))
 }
 
 fn 线程等待(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
@@ -702,7 +702,7 @@ fn 线程等待(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错�
     }) {
         return Ok(v);
     }
-    let idx = THREAD_TASKS.with(|c| c.borrow().iter().position(|t| t.name == name));
+    let idx = THREAD_TASKS.with(|c| c.borrow().iter().position(|t| t.名称 == name));
     let idx = idx.ok_or_else(|| 运行时错误::新建("RuntimeError", format!("没有线程 “{}”", name)))?;
     let (_, v) = 线程运行一个(vm, idx)?;
     Ok(v)
@@ -719,7 +719,7 @@ fn 线程待运行(_vm: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行�
     let names: Vec<值> = THREAD_TASKS.with(|c| {
         c.borrow()
             .iter()
-            .map(|t| 文本值(t.name.clone()))
+            .map(|t| 文本值(t.名称.clone()))
             .collect()
     });
     Ok(值::new_list(names))
@@ -757,7 +757,7 @@ fn 线程加锁(_vm: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行时�
 // —— 网络套接字（内存模拟）——
 
 struct 套接字状态 {
-    name: String,
+    名称: String,
     addr: String,
     port: i64,
     inbox: Vec<Vec<u8>>,
@@ -792,7 +792,7 @@ fn 套接字查找(name: &str) -> Option<Rc<std::cell::RefCell<套接字状态>>
     SOCKS.with(|c| {
         c.borrow()
             .iter()
-            .find(|s| s.borrow().name == name)
+            .find(|s| s.borrow().名称 == name)
             .cloned()
     })
 }
@@ -822,7 +822,7 @@ fn 套接字新建(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时
     let name = format!("套接字{}", seq);
     SOCKS.with(|c| {
         c.borrow_mut().push(Rc::new(std::cell::RefCell::new(套接字状态 {
-            name: name.clone(),
+            名称: name.clone(),
             addr: String::new(),
             port: 0,
             inbox: Vec::new(),
@@ -906,7 +906,7 @@ fn 套接字取地址(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行
 
 fn 套接字关闭(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     let name = 套接字名字(&args, 0)?;
-    SOCKS.with(|c| c.borrow_mut().retain(|s| s.borrow().name != name));
+    SOCKS.with(|c| c.borrow_mut().retain(|s| s.borrow().名称 != name));
     Ok(值::空)
 }
 

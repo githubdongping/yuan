@@ -22,7 +22,7 @@ pub const CODE_FLAGS: u32 = IMAGE_SCN_CNT_CODE | IMAGE_SCN_MEM_EXECUTE | IMAGE_S
 /// 一个节区在文件里的位置。
 #[derive(Debug, Clone)]
 pub struct 节区 {
-    pub name: String,
+    pub 名称: String,
     pub virtual_size: u32,
     pub virtual_address: u32,
     pub raw_size: u32,
@@ -108,7 +108,7 @@ pub fn parse(bytes: &[u8]) -> Result<可执行文件布局, String> {
         let end = raw_name.iter().position(|&c| c == 0).unwrap_or(8);
         let name = String::from_utf8_lossy(&raw_name[..end]).to_string();
         sections.push(节区 {
-            name,
+            名称: name,
             virtual_size: rd32(bytes, at + 8)?,
             virtual_address: rd32(bytes, at + 12)?,
             raw_size: rd32(bytes, at + 16)?,
@@ -145,7 +145,7 @@ pub fn section_bytes<'a>(bytes: &'a [u8], s: &节区) -> &'a [u8] {
 pub fn find_section<'a>(bytes: &'a [u8], pe: &可执行文件布局, name: &str) -> Option<(节区, &'a [u8])> {
     pe.sections
         .iter()
-        .find(|s| s.name == name)
+        .find(|s| s.名称 == name)
         .map(|s| (s.clone(), section_bytes(bytes, s)))
 }
 
@@ -218,7 +218,7 @@ pub fn append_section(
     pe.num_sections = n;
     pe.size_of_image = new_rva + new_vsize;
     pe.sections.push(节区 {
-        name: name.to_string(),
+        名称: name.to_string(),
         virtual_size: data.len() as u32,
         virtual_address: new_rva,
         raw_size: new_raw_size,
@@ -277,7 +277,7 @@ mod tests {
         let pe = parse(&bytes).expect("解析失败");
         assert!(pe.image_base >= 0x1000_0000, "ImageBase 看着不对：{:#x}", pe.image_base);
         assert!(pe.num_sections >= 3, "节区数太少：{}", pe.num_sections);
-        assert!(pe.sections.iter().any(|s| s.name == ".text"), "没有 .text 节");
+        assert!(pe.sections.iter().any(|s| s.名称 == ".text"), "没有 .text 节");
         assert_eq!(pe.section_alignment & (pe.section_alignment - 1), 0, "节对齐不是 2 的幂");
     }
 

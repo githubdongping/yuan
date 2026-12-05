@@ -85,7 +85,7 @@ impl 未来对象 {
 /// 一个任务：一段可以挂起的执行，外加它自己的帧栈。
 pub struct 任务 {
     pub id: u64,
-    pub name: String,
+    pub 名称: String,
     /// 这个任务自己的帧栈（挂起时存在这里）。
     pub frames: Vec<帧>,
     /// 正在等的未来。
@@ -179,7 +179,7 @@ impl 事件循环对象 {
         };
         let id = self.next_id;
         self.next_id += 1;
-        let name = frame.name.clone();
+        let name = frame.名称.clone();
         if handle.borrow().is_pending() {
             // 交进来的把手还没完成，任务结束后由 loop 完成它。
         }
@@ -187,7 +187,7 @@ impl 事件循环对象 {
             id,
             Rc::new(RefCell::new(任务 {
                 id,
-                name,
+                名称: name,
                 frames: vec![frame],
                 waiting: None,
                 done: false,
@@ -314,7 +314,7 @@ impl 事件循环对象 {
             .tasks
             .values()
             .filter(|t| !t.borrow().done)
-            .map(|t| t.borrow().name.clone())
+            .map(|t| t.borrow().名称.clone())
             .collect();
         if !stuck.is_empty() {
             let mut names = stuck.clone();

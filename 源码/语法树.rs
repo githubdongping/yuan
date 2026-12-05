@@ -179,14 +179,14 @@ impl 比较运算 {
 /// 调用实参。`name` 为 `None` 表示 `*args` 解包。
 #[derive(Clone, Debug)]
 pub struct 实参节点 {
-    pub name: Option<String>,
+    pub 名称: Option<String>,
     pub value: 表达式,
 }
 
 /// 关键字实参。
 #[derive(Clone, Debug)]
 pub struct 关键字实参 {
-    pub name: String,
+    pub 名称: String,
     pub value: 表达式,
 }
 
@@ -331,7 +331,7 @@ pub struct 推导 {
 /// 导入别名。
 #[derive(Clone, Debug)]
 pub struct 别名 {
-    pub name: String,
+    pub 名称: String,
     pub asname: Option<String>,
 }
 
@@ -340,7 +340,7 @@ pub struct 别名 {
 pub struct 函数定义 {
     /// `异步 定义`：调用后得到协程对象。
     pub is_async: bool,
-    pub name: String,
+    pub 名称: String,
     pub args: 形参表,
     pub body: Vec<Stmt>,
     pub decorators: Vec<表达式>,
@@ -351,7 +351,7 @@ pub struct 函数定义 {
 /// 类定义。
 #[derive(Clone, Debug)]
 pub struct 类定义 {
-    pub name: String,
+    pub 名称: String,
     pub bases: Vec<表达式>,
     pub keywords: Vec<关键字实参>,
     pub body: Vec<Stmt>,
@@ -363,7 +363,7 @@ pub struct 类定义 {
 #[derive(Clone, Debug)]
 pub struct 捕获处理器 {
     pub typ: Option<表达式>,
-    pub name: Option<String>,
+    pub 名称: Option<String>,
     pub body: Vec<Stmt>,
     /// `捕获*`：按异常组拆分处理（`except*`）。
     pub is_group: bool,

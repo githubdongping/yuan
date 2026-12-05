@@ -66,7 +66,7 @@ pub struct 生成器对象 {
     /// 是否已经跑完。
     pub done: bool,
     /// 生成器函数的限定名（用于显示）。
-    pub name: String,
+    pub 名称: String,
     /// 跑完时的返回值（`返回 x`；生成器通常为 `空`）。
     pub return_value: Option<值>,
     /// 是协程（`异步 定义`）还是普通生成器（`让出`）。
@@ -96,7 +96,7 @@ pub struct 帧 {
     /// 全局命名空间。
     pub globals: Rc<RefCell<HashMap<String, 值>>>,
     /// 帧名（用于回溯）。
-    pub name: String,
+    pub 名称: String,
     /// 本帧是否为生成器帧（决定 `操作::Return` 是结束迭代还是返回值）。
     pub generator: bool,
     /// 本帧是「`等待` 某个协程」压进来的子帧时指向那个协程对象，
@@ -124,7 +124,7 @@ impl 帧 {
         }
         let locals_len = code.varnames.len();
         帧 {
-            name: code.name.clone(),
+            名称: code.名称.clone(),
             code,
             pc: 0,
             stack: Vec::new(),
@@ -618,7 +618,7 @@ impl 虚拟机 {
             (
                 f.code.filename.clone(),
                 instr.line,
-                f.name.clone(),
+                f.名称.clone(),
                 self.frames.len(),
             )
         };
@@ -664,7 +664,7 @@ impl 虚拟机 {
                     .get(f.pc.saturating_sub(1))
                     .map(|i| i.line)
                     .unwrap_or(f.code.firstlineno);
-                (f.code.filename.clone(), line, f.name.clone(), self.frames.len())
+                (f.code.filename.clone(), line, f.名称.clone(), self.frames.len())
             }
             None => return Ok(()),
         };
@@ -792,7 +792,7 @@ impl 虚拟机 {
                 .get(f.pc.saturating_sub(1))
                 .map(|x| x.line)
                 .unwrap_or(f.code.firstlineno);
-            println!("  #{} {}:{} 在 {}", i, f.code.filename, line, f.name);
+            println!("  #{} {}:{} 在 {}", i, f.code.filename, line, f.名称);
         }
     }
 
@@ -847,7 +847,7 @@ impl 虚拟机 {
             e.traceback.push(回溯项 {
                 file: Rc::from(f.code.filename.as_str()),
                 line,
-                func: Rc::from(f.name.as_str()),
+                func: Rc::from(f.名称.as_str()),
             });
         }
         e
@@ -865,7 +865,7 @@ impl 虚拟机 {
             let entry = 回溯项 {
                 file: Rc::from(f.code.filename.as_str()),
                 line,
-                func: Rc::from(f.name.as_str()),
+                func: Rc::from(f.名称.as_str()),
             };
             if e.traceback.last().map(|t| (t.file.clone(), t.line, t.func.clone()))
                 != Some((entry.file.clone(), entry.line, entry.func.clone()))
@@ -886,7 +886,7 @@ impl 虚拟机 {
                     .get(f.pc.saturating_sub(1))
                     .map(|i| i.line)
                     .unwrap_or(f.code.firstlineno);
-                frames.push((f.code.filename.to_string(), line as usize, f.name.to_string()));
+                frames.push((f.code.filename.to_string(), line as usize, f.名称.to_string()));
             }
         } else {
             for e in entries {
@@ -1857,7 +1857,7 @@ impl 虚拟机 {
                     }
                 }
                 let f = 函数对象 {
-                    name: code_obj.name.clone(),
+                    名称: code_obj.名称.clone(),
                     qualname: code_obj.qualname.clone(),
                     code: code_obj,
                     globals: 帧!().globals.clone(),
@@ -1885,7 +1885,7 @@ impl 虚拟机 {
                     let f = 帧!();
                     let cname = match f.code.consts.get(name) {
                         Some(值::文本(s)) => s.to_string(),
-                        _ => code_obj.name.clone(),
+                        _ => code_obj.名称.clone(),
                     };
                     let kws: Vec<String> = kwnames
                         .iter()
@@ -1951,7 +1951,7 @@ impl 虚拟机 {
                         let cm_func = match &prep {
                             值::实例(i) => {
                                 let is_cm =
-                                    i.borrow().class.name.borrow().as_str() == "类方法";
+                                    i.borrow().class.名称.borrow().as_str() == "类方法";
                                 if is_cm {
                                     i.borrow().dict.borrow().get("函数").cloned()
                                 } else {
@@ -2368,7 +2368,7 @@ impl 虚拟机 {
         match obj {
             值::实例(inst) => {
                 let t = inst.borrow().class.clone();
-                if t.name.borrow().as_str() == "超级" {
+                if t.名称.borrow().as_str() == "超级" {
                     return self.super_attr(inst, name);
                 }
                 match name {
@@ -2510,7 +2510,7 @@ impl 虚拟机 {
                     "AttributeError",
                     format!(
                 "类型 “{}” 没有属性 “{}”{}",
-                t.name.borrow(),
+                t.名称.borrow(),
                 name,
                 crate::语法规范::hint_suffix(name)
             ),
@@ -2524,7 +2524,7 @@ impl 虚拟机 {
                     "AttributeError",
                     format!(
                 "模块 “{}” 没有属性 “{}”{}",
-                m.borrow().name,
+                m.borrow().名称,
                 name,
                 crate::语法规范::hint_suffix(name)
             ),
@@ -2650,7 +2650,7 @@ impl 虚拟机 {
                             "AttributeError",
                             format!(
                                 "{} 用了 __槽位__，不能添加字段 “{}”（允许：{}）",
-                                t.name.borrow(),
+                                t.名称.borrow(),
                                 name,
                                 allowed.join("、")
                             ),
@@ -2757,8 +2757,8 @@ impl 虚拟机 {
                     "TypeError",
                     format!(
                         "超级：{} 不是 {} 的基类",
-                        cls.name.borrow(),
-                        start.name.borrow()
+                        cls.名称.borrow(),
+                        start.名称.borrow()
                     ),
                 ))
             }
@@ -2772,7 +2772,7 @@ impl 虚拟机 {
             "AttributeError",
             format!(
                 "超级({}) 没有属性 “{}”{}",
-                cls.name.borrow(),
+                cls.名称.borrow(),
                 name,
                 crate::语法规范::hint_suffix(name)
             ),
@@ -3833,7 +3833,7 @@ impl 虚拟机 {
         let g = Rc::new(RefCell::new(生成器对象 {
             frame: Some(frame),
             done: false,
-            name: f.qualname.clone(),
+            名称: f.qualname.clone(),
             return_value: None,
             is_coroutine: code.flags & crate::字节码::flags::协程标志 != 0,
             started: false,
@@ -5157,19 +5157,19 @@ impl 虚拟机 {
         let mut frame = 帧::新建(code.clone(), f.globals.clone(), f.closure.clone());
         self.bind_arguments(&code, &f.defaults, args, kwargs, &mut frame)?;
                 let profile_started = if self.profile.is_some() { Some(std::time::Instant::now()) } else { None };
-        let profile_key = format!("{}:{}", code.filename, code.name);
+        let profile_key = format!("{}:{}", code.filename, code.名称);
         let base = self.frames.len();
         self.frames.push(frame);
         // 函数断点：进入该函数时立刻停下（在跑第一行之前）。
         let hit_func = self
             .调试
             .as_ref()
-            .map(|st| st.断点函数.iter().any(|n| n == &code.name))
+            .map(|st| st.断点函数.iter().any(|n| n == &code.名称))
             .unwrap_or(false);
         if hit_func {
             let host = code.filename.clone();
             let ln = code.firstlineno;
-            let nm = code.name.clone();
+            let nm = code.名称.clone();
             self.调试会话(&host, ln, &nm, base)?;
         }
         let r = self.run(base);
@@ -5192,7 +5192,7 @@ impl 虚拟机 {
                     let entry = crate::错误::回溯项 {
                         file: Rc::from(caller.code.filename.as_str()),
                         line,
-                        func: Rc::from(caller.name.as_str()),
+                        func: Rc::from(caller.名称.as_str()),
                     };
                     if e.traceback.last().map(|t| (t.file.clone(), t.line, t.func.clone()))
                         != Some((entry.file.clone(), entry.line, entry.func.clone()))
@@ -5251,7 +5251,7 @@ impl 虚拟机 {
                 "TypeError",
                 format!(
                     "函数 “{}” 需要 {} 个位置参数，但给了 {} 个",
-                    code.name,
+                    code.名称,
                     npos,
                     args.len()
                 ),
@@ -5303,7 +5303,7 @@ impl 虚拟机 {
             }
             return Err(self.构造运行时错误(
                 "TypeError",
-                format!("函数 “{}” 没有名为 “{}” 的参数", code.name, k),
+                format!("函数 “{}” 没有名为 “{}” 的参数", code.名称, k),
             ));
         }
         if let Some(ka) = code.kwargname.clone() {
@@ -5320,7 +5320,7 @@ impl 虚拟机 {
             if slot_of(code, kn).is_some() && !assigned.iter().any(|n| n == kn) {
                 return Err(self.构造运行时错误(
                     "TypeError",
-                    format!("函数 “{}” 缺少仅关键字参数 “{}”", code.name, kn),
+                    format!("函数 “{}” 缺少仅关键字参数 “{}”", code.名称, kn),
                 ));
             }
         }
@@ -5359,7 +5359,7 @@ impl 虚拟机 {
             return Ok(值::类型(self.类型(&args[0])));
         }
         // 内建类型的实例化。
-        let name = t.name.borrow().clone();
+        let name = t.名称.borrow().clone();
         // 描述符与 super：它们都是「带几个字段的实例」，不需要新的值变体。
         match name.as_str() {
             "属性" => {
@@ -5760,7 +5760,7 @@ impl 虚拟机 {
             dict.insert("实参".to_string(), argv);
             // 异常组：`异常组("消息", [子异常, ...])` 的第二个参数就是子异常列表。
             // CPython 里这是 `ExceptionGroup.__new__` 的语义，这里按形状识别。
-            if args.len() == 2 && t.name.borrow().as_str() == "异常组" {
+            if args.len() == 2 && t.名称.borrow().as_str() == "异常组" {
                 if let Some(items) = match &args[1] {
                     值::列表(l) => Some(l.borrow().clone()),
                     值::元组(ts) => Some(ts.as_ref().clone()),
@@ -6045,7 +6045,7 @@ impl 虚拟机 {
         match v {
             值::实例(inst) => {
                 let t = inst.borrow().class.clone();
-                let exc_type = self.exceptions.english_name(&t.name.borrow());
+                let exc_type = self.exceptions.english_name(&t.名称.borrow());
                 let message = inst
                     .borrow()
                     .dict
@@ -6084,7 +6084,7 @@ impl 虚拟机 {
                 Ok(e)
             }
             值::类型(t) => {
-                let name = t.name.borrow().clone();
+                let name = t.名称.borrow().clone();
                 let mut e = self.构造运行时错误(&name, "");
                 e.payload = Some(v.clone());
                 Ok(e)
@@ -6105,7 +6105,7 @@ impl 虚拟机 {
             return 运行时错误::新建("Exception", self.转文本(v).unwrap_or_default());
         };
         let t = inst.borrow().class.clone();
-        let name = t.name.borrow().clone();
+        let name = t.名称.borrow().clone();
         let message = {
             let i = inst.borrow();
             let d = i.dict.borrow();
@@ -6324,7 +6324,7 @@ impl 虚拟机 {
 
     /// 类型的中文显示名（异常类型按其中文名显示）。
     pub fn display_type_name(&self, t: &Rc<crate::类型对象::类型对象>) -> String {
-        let en = t.name.borrow().clone();
+        let en = t.名称.borrow().clone();
         if t.is_exception {
             if let Some(cn) = crate::语法规范::exception_chinese(&en) {
                 return cn.to_string();
@@ -6435,9 +6435,9 @@ impl 虚拟机 {
                     return self.转文本(&r);
                 }
                 if t.is_exception {
-                    let cn = crate::语法规范::exception_chinese(&t.name.borrow())
+                    let cn = crate::语法规范::exception_chinese(&t.名称.borrow())
                         .map(|s| s.to_string())
-                        .unwrap_or_else(|| t.name.borrow().clone());
+                        .unwrap_or_else(|| t.名称.borrow().clone());
                     let msg = self.exception_message(v)?;
                     let shown = self.转文本(&msg)?;
                     return Ok(if shown.is_empty() {
@@ -6462,18 +6462,18 @@ impl 虚拟机 {
                 };
                 Ok(format!("{}([{}])", name, parts.join(", ")))
             }
-            值::函数(f) => Ok(format!("<函数 {}>", f.name)),
-            值::内建(f) => Ok(format!("<内建函数 {}>", f.name)),
+            值::函数(f) => Ok(format!("<函数 {}>", f.名称)),
+            值::内建(f) => Ok(format!("<内建函数 {}>", f.名称)),
             值::绑定方法(_) => Ok("<绑定方法>".into()),
-            值::模块(m) => Ok(format!("<模块 {}>", m.borrow().name)),
+            值::模块(m) => Ok(format!("<模块 {}>", m.borrow().名称)),
             值::生成器(g) => {
                 let b = g.borrow();
                 if b.done {
-                    Ok(format!("<生成器 {}（已结束）>", b.name))
+                    Ok(format!("<生成器 {}（已结束）>", b.名称))
                 } else if b.frame.is_some() {
-                    Ok(format!("<生成器 {}（运行中）>", b.name))
+                    Ok(format!("<生成器 {}（运行中）>", b.名称))
                 } else {
-                    Ok(format!("<生成器 {}>", b.name))
+                    Ok(format!("<生成器 {}>", b.名称))
                 }
             }
             值::切片 { .. } => Ok("<切片>".into()),
@@ -6548,7 +6548,7 @@ impl 虚拟机 {
 
         // 先登记空壳，跑完再填内容。
         let module = 模块对象 {
-            name: name.clone(),
+            名称: name.clone(),
             dict: RefCell::new(HashMap::new()),
         };
         let value = 值::模块(Rc::new(RefCell::new(module)));
@@ -6625,7 +6625,7 @@ impl 虚拟机 {
 
         let map: HashMap<String, 值> = module_globals.borrow().clone();
         let module = 模块对象 {
-            name: name.to_string(),
+            名称: name.to_string(),
             dict: RefCell::new(map),
         };
         self.modules
@@ -6756,7 +6756,7 @@ impl 虚拟机 {
     /// 注册一个模块。
     pub fn add_module(&mut self, name: &str, dict: HashMap<String, 值>) {
         let m = 模块对象 {
-            name: name.to_string(),
+            名称: name.to_string(),
             dict: RefCell::new(dict),
         };
         self.modules

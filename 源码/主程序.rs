@@ -37,7 +37,7 @@ const 打包尾长: u64 = 24;
 #[repr(C)]
 pub struct 符号项 {
     /// 定长名字（最长 31 字节 + 结尾 0）。
-    pub name: [u8; 32],
+    pub 名称: [u8; 32],
     /// 函数在映像里的**虚拟地址**（不是 RVA）。
     ///
     /// 这里存**指针**而不是 `usize`：常量求值阶段不允许把指针转成整数
@@ -94,8 +94,8 @@ pub static yuanyu_native_entry: std::sync::atomic::AtomicU64 = std::sync::atomic
 #[no_mangle]
 #[link_section = ".yysym"]
 pub static yuanyu_symbols: [符号项; 2] = [
-    符号项 { name: 符号名("源语言_打印整数"), addr: yuanyu_print_i64 as *const () },
-    符号项 { name: 符号名("源语言_退出"), addr: yuanyu_exit as *const () },
+    符号项 { 名称: 符号名("源语言_打印整数"), addr: yuanyu_print_i64 as *const () },
+    符号项 { 名称: 符号名("源语言_退出"), addr: yuanyu_exit as *const () },
 ];
 
 /// 读宿主自己的 `.yysym`，得到「符号名 → 虚拟地址」。
@@ -394,7 +394,7 @@ fn 打包原生(src_path: &str, out_path: &str) -> Result<(), i32> {
     let entry_idx = match native
         .funcs
         .iter()
-        .position(|f| f.arity == 0 && (f.name == "主" || f.name == "main"))
+        .position(|f| f.arity == 0 && (f.名称 == "主" || f.名称 == "main"))
     {
         Some(i) => i,
         None => {
@@ -516,7 +516,7 @@ fn 打包原生(src_path: &str, out_path: &str) -> Result<(), i32> {
     println!(
         "  原生函数 {} 个：{}",
         native.funcs.len(),
-        native.funcs.iter().map(|f| f.name.as_str()).collect::<Vec<_>>().join("、")
+        native.funcs.iter().map(|f| f.名称.as_str()).collect::<Vec<_>>().join("、")
     );
     println!("  文件大小 = {} 字节（宿主 {} 字节）", out.len(), host.len());
     Ok(())
@@ -539,7 +539,7 @@ fn 运行原生(src: &str, filename: &str) -> Result<(), i32> {
     let (native, skipped) = compile_module(&module);
     println!("原生编译：成功 {} 个函数", native.funcs.len());
     for f in &native.funcs {
-        println!("  {}（{} 个参数，{} 字节机器码）", f.name, f.arity, f.code.len());
+        println!("  {}（{} 个参数，{} 字节机器码）", f.名称, f.arity, f.code.len());
     }
     if !skipped.is_empty() {
         println!("跳过 {} 个（继续由解释器执行）：", skipped.len());
@@ -555,8 +555,8 @@ fn 运行原生(src: &str, filename: &str) -> Result<(), i32> {
             return Err(1);
         }
     };
-    let entry = match native.funcs.iter().find(|f| f.arity == 0 && (f.name == "主" || f.name == "main")) {
-        Some(f) => f.name.clone(),
+    let entry = match native.funcs.iter().find(|f| f.arity == 0 && (f.名称 == "主" || f.名称 == "main")) {
+        Some(f) => f.名称.clone(),
         None => {
             println!("（没有无参数的 `主` 函数，只编不跑）");
             return Ok(());

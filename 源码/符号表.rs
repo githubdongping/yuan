@@ -61,7 +61,7 @@ pub struct 作用域 {
     /// 作用域种类。
     pub kind: 作用域种类,
     /// 作用域名（函数名 / 类名 / `<模块>`）。
-    pub name: String,
+    pub 名称: String,
     /// 父作用域下标。
     pub parent: Option<usize>,
     /// 子作用域下标。
@@ -88,7 +88,7 @@ impl 作用域 {
     fn 新建(kind: 作用域种类, name: String, parent: Option<usize>) -> Self {
         作用域 {
             kind,
-            name,
+            名称: name,
             parent,
             children: Vec::new(),
             bound: HashSet::new(),
@@ -293,10 +293,10 @@ impl 构建器 {
                 for alias in names {
                     let bind_name = alias.asname.clone().unwrap_or_else(|| {
                         alias
-                            .name
+                            .名称
                             .split('.')
                             .next()
-                            .unwrap_or(&alias.name)
+                            .unwrap_or(&alias.名称)
                             .to_string()
                     });
                     self.bind(&bind_name);
@@ -304,7 +304,7 @@ impl 构建器 {
             }
             语句::ImportFrom { names, .. } => {
                 for alias in names {
-                    let bind_name = alias.asname.clone().unwrap_or_else(|| alias.name.clone());
+                    let bind_name = alias.asname.clone().unwrap_or_else(|| alias.名称.clone());
                     self.bind(&bind_name);
                 }
             }
@@ -335,7 +335,7 @@ impl 构建器 {
                     if let Some(t) = &h.typ {
                         self.visit_expr(t);
                     }
-                    if let Some(n) = &h.name {
+                    if let Some(n) = &h.名称 {
                         self.bind(n);
                     }
                     for s in &h.body {
@@ -405,8 +405,8 @@ impl 构建器 {
         if let Some(r) = &f.returns {
             self.visit_expr(r);
         }
-        self.bind(&f.name);
-        let idx = self.push_scope(作用域种类::函数对象, f.name.clone());
+        self.bind(&f.名称);
+        let idx = self.push_scope(作用域种类::函数对象, f.名称.clone());
         self.node_scopes.insert(key, idx);
         self.bind_params(&f.args);
         for s in &f.body {
@@ -443,8 +443,8 @@ impl 构建器 {
         for k in &c.keywords {
             self.visit_expr(&k.value);
         }
-        self.bind(&c.name);
-        let idx = self.push_scope(作用域种类::Class, c.name.clone());
+        self.bind(&c.名称);
+        let idx = self.push_scope(作用域种类::Class, c.名称.clone());
         self.node_scopes.insert(key, idx);
         for s in &c.body {
             self.visit_stmt(s);

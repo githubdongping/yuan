@@ -84,7 +84,7 @@ struct 单元 {
     /// 对应的符号表作用域下标。
     scope: usize,
     /// 代码名。
-    name: String,
+    名称: String,
     /// 限定名。
     qualname: String,
     /// 起始行号。
@@ -197,7 +197,7 @@ impl 编译器对象 {
         let sc = self.sym.scope(scope);
         单元 {
             scope,
-            name: name.to_string(),
+            名称: name.to_string(),
             qualname: qualname.to_string(),
             firstlineno,
             consts: Vec::new(),
@@ -245,7 +245,7 @@ impl 编译器对象 {
         let u = self.units.pop().expect("单元栈为空");
         let code = Rc::new(代码对象 {
             defining_class: std::cell::RefCell::new(None),
-            name: u.name,
+            名称: u.名称,
             qualname: u.qualname,
             filename: self.filename.clone(),
             firstlineno: u.firstlineno,
@@ -780,10 +780,10 @@ impl 编译器对象 {
             }
             语句::Import { names } => {
                 for alias in names {
-                    let n = self.intern_name(&alias.name);
+                    let n = self.intern_name(&alias.名称);
                     self.emit(操作::Import(n), pos);
                     let bind = alias.asname.clone().unwrap_or_else(|| {
-                        alias.name.split('.').next().unwrap_or("").to_string()
+                        alias.名称.split('.').next().unwrap_or("").to_string()
                     });
                     self.compile_store(&bind, pos);
                 }
@@ -795,11 +795,11 @@ impl 编译器对象 {
             } => {
                 let m = self.intern_const(值::文本(module.as_str().into()));
                 for alias in names {
-                    if alias.name == "*" {
+                    if alias.名称 == "*" {
                         self.emit(操作::ImportStar { module: m, level: *level }, pos);
                         continue;
                     }
-                    let n = self.intern_const(值::文本(alias.name.as_str().into()));
+                    let n = self.intern_const(值::文本(alias.名称.as_str().into()));
                     self.emit(
                         操作::ImportFrom {
                             module: m,
@@ -808,7 +808,7 @@ impl 编译器对象 {
                         },
                         pos,
                     );
-                    let bind = alias.asname.clone().unwrap_or_else(|| alias.name.clone());
+                    let bind = alias.asname.clone().unwrap_or_else(|| alias.名称.clone());
                     self.compile_store(&bind, pos);
                 }
             }
@@ -1031,7 +1031,7 @@ impl 编译器对象 {
                 // 栈上还留着一个异常值，先丢掉。
                 self.emit(操作::Pop, pos);
                 self.unit_mut().depth -= 1;
-                if let Some(name) = &h.name {
+                if let Some(name) = &h.名称 {
                     self.emit(操作::LoadFast(bind_slot), pos);
                     self.compile_store(name, pos);
                 }
@@ -1145,7 +1145,7 @@ impl 编译器对象 {
             }
             self.unit_mut().handler_depth = base_hd + if has_finally { 1 } else { 0 };
             // 注意：异常值**留在栈上**，后面分支还要继续拆，分支体不弹它。
-            if let Some(name) = &h.name {
+            if let Some(name) = &h.名称 {
                 self.emit(操作::LoadFast(bind_slot), pos);
                 self.compile_store(name, pos);
             }
@@ -1176,7 +1176,7 @@ impl 编译器对象 {
         pos: 位置,
     ) -> Result<(), 编译错误> {
         // 1. 函数体（编译期生成子单元）。
-        let qualname = f.name.clone();
+        let qualname = f.名称.clone();
         let code_idx = self.compile_function_body(f, scope, &qualname, pos)?;
         let closure = self.closure_for(scope);
 
@@ -1232,7 +1232,7 @@ impl 编译器对象 {
 
         // 6. 绑定到名字。
         self.emit(操作::LoadFast(fslot), pos);
-        self.compile_store(&f.name, pos);
+        self.compile_store(&f.名称, pos);
         Ok(())
     }
 
@@ -1244,7 +1244,7 @@ impl 编译器对象 {
         qualname: &str,
         pos: 位置,
     ) -> Result<usize, 编译错误> {
-        let mut unit = self.new_unit(scope, &f.name, qualname, pos.line);
+        let mut unit = self.new_unit(scope, &f.名称, qualname, pos.line);
         // 形参信息要在指令生成前写好。
         let mut argnames: Vec<String> = Vec::new();
         argnames.extend(f.args.posonly.iter().cloned());
@@ -1314,7 +1314,7 @@ impl 编译器对象 {
         pos: 位置,
     ) -> Result<(), 编译错误> {
         // 1. 类体（编译期生成子单元）。
-        let code_idx = self.compile_class_body(c, scope, &c.name, pos)?;
+        let code_idx = self.compile_class_body(c, scope, &c.名称, pos)?;
 
         // 2. 基类（运行时求值，压在栈上）。
         for b in &c.bases {
@@ -1327,9 +1327,9 @@ impl 编译器对象 {
         let kw_names: Vec<usize> = c
             .keywords
             .iter()
-            .map(|kw| self.intern_name(&kw.name))
+            .map(|kw| self.intern_name(&kw.名称))
             .collect();
-        let name_idx = self.intern_const(值::文本(c.name.as_str().into()));
+        let name_idx = self.intern_const(值::文本(c.名称.as_str().into()));
 
         // 3. 装饰器。
         let mut dec_slots = Vec::new();
@@ -1360,7 +1360,7 @@ impl 编译器对象 {
             self.emit(操作::StoreFast(cslot), pos);
         }
         self.emit(操作::LoadFast(cslot), pos);
-        self.compile_store(&c.name, pos);
+        self.compile_store(&c.名称, pos);
         Ok(())
     }
 
@@ -1371,7 +1371,7 @@ impl 编译器对象 {
         qualname: &str,
         pos: 位置,
     ) -> Result<usize, 编译错误> {
-        let unit = self.new_unit(scope, &c.name, qualname, pos.line);
+        let unit = self.new_unit(scope, &c.名称, qualname, pos.line);
         self.units.push(unit);
         self.compile_stmts(&c.body)?;
         { let c = self.intern_const(值::空); self.emit(操作::LoadConst(c), pos); }
@@ -1994,7 +1994,7 @@ impl 编译器对象 {
         let has_star = args
             .iter()
             .any(|a| matches!(a.value, crate::语法树::表达式::Starred(_)));
-        let has_dstar = keywords.iter().any(|k| k.name == "**");
+        let has_dstar = keywords.iter().any(|k| k.名称 == "**");
 
         self.compile_expr(func, pos)?;
 
@@ -2011,7 +2011,7 @@ impl 编译器对象 {
                 }
                 let names: Vec<值> = keywords
                     .iter()
-                    .map(|k| 值::文本(k.name.as_str().into()))
+                    .map(|k| 值::文本(k.名称.as_str().into()))
                     .collect();
                 let kwnames = self.fresh_const(值::元组(Rc::new(names)));
                 self.emit(
@@ -2050,11 +2050,11 @@ impl 编译器对象 {
         self.emit(操作::BuildDict(0), pos);
         self.emit(操作::StoreFast(dict_slot), pos);
         for k in keywords {
-            if k.name == "**" {
+            if k.名称 == "**" {
                 self.compile_expr(&k.value, pos)?;
                 self.emit(操作::DictUpdate(dict_slot), pos);
             } else {
-                let c = self.intern_const(值::文本(k.name.as_str().into()));
+                let c = self.intern_const(值::文本(k.名称.as_str().into()));
                 self.emit(操作::LoadConst(c), pos);
                 self.compile_expr(&k.value, pos)?;
                 self.emit(操作::DictSetItem(dict_slot), pos);

@@ -756,7 +756,7 @@ impl 解析器对象 {
         Ok(stmt(
             语法树::语句::函数定义(语法树::函数定义 {
                 is_async,
-                name,
+                名称: name,
                 args,
                 body,
                 decorators,
@@ -873,7 +873,7 @@ impl 解析器对象 {
                         self.bump();
                         self.bump();
                         let value = self.解析_表达式()?;
-                        keywords.push(语法树::关键字实参 { name: n, value });
+                        keywords.push(语法树::关键字实参 { 名称: n, value });
                         if !self.eat_op(",") {
                             break;
                         }
@@ -890,7 +890,7 @@ impl 解析器对象 {
         let (body, doc) = split_doc(self.解析_块()?);
         Ok(stmt(
             语法树::语句::类定义(语法树::类定义 {
-                name,
+                名称: name,
                 bases,
                 keywords,
                 body,
@@ -924,7 +924,7 @@ impl 解析器对象 {
             let hbody = self.解析_块()?;
             handlers.push(语法树::捕获处理器 {
                 typ,
-                name,
+                名称: name,
                 body: hbody,
                 is_group,
             });
@@ -1047,7 +1047,7 @@ impl 解析器对象 {
             } else {
                 None
             };
-            names.push(语法树::别名 { name: path, asname });
+            names.push(语法树::别名 { 名称: path, asname });
             if !self.eat_op(",") {
                 break;
             }
@@ -1078,7 +1078,7 @@ impl 解析器对象 {
         loop {
             if self.eat_op("*") {
                 names.push(语法树::别名 {
-                    name: "*".to_string(),
+                    名称: "*".to_string(),
                     asname: None,
                 });
                 break;
@@ -1089,7 +1089,7 @@ impl 解析器对象 {
             } else {
                 None
             };
-            names.push(语法树::别名 { name, asname });
+            names.push(语法树::别名 { 名称: name, asname });
             if !self.eat_op(",") {
                 break;
             }
@@ -1518,7 +1518,7 @@ impl 解析器对象 {
                     self.bump();
                     self.bump();
                     let value = self.解析_表达式()?;
-                    keywords.push(语法树::关键字实参 { name: n, value });
+                    keywords.push(语法树::关键字实参 { 名称: n, value });
                     if !self.eat_op(",") {
                         break;
                     }
@@ -1530,7 +1530,7 @@ impl 解析器对象 {
                 let value = self.解析_表达式()?;
                 keywords.push(语法树::关键字实参 {
                     // 「**」解包没有参数名，用 "**" 标记以便编译器区分
-                    name: "**".to_string(),
+                    名称: "**".to_string(),
                     value: 语法树::表达式::Starred(Box::new(value)),
                 });
                 if !self.eat_op(",") {
@@ -1542,7 +1542,7 @@ impl 解析器对象 {
             if self.eat_op("*") {
                 let value = self.解析_表达式()?;
                 args.push(语法树::实参节点 {
-                    name: None,
+                    名称: None,
                     value: 语法树::表达式::Starred(Box::new(value)),
                 });
                 if !self.eat_op(",") {
@@ -1551,7 +1551,7 @@ impl 解析器对象 {
                 continue;
             }
             args.push(语法树::实参节点 {
-                name: None,
+                名称: None,
                 value: self.解析_表达式()?,
             });
             if !self.eat_op(",") {

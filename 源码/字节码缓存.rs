@@ -265,7 +265,7 @@ fn 读列表(r: &mut 读器<'_>) -> Result<Vec<String>, String> {
 }
 
 fn 写代码对象(w: &mut 写器, c: &代码对象) -> Result<(), String> {
-    w.str(&c.name);
+    w.str(&c.名称);
     w.str(&c.qualname);
     w.str(&c.filename);
     w.var(c.firstlineno as u64);
@@ -348,7 +348,7 @@ fn 读代码对象(r: &mut 读器<'_>) -> Result<Rc<代码对象>, String> {
     let kwargname = if r.u8()? == 0 { None } else { Some(r.str()?) };
     let flags = r.var()? as u32;
     Ok(Rc::new(代码对象 {
-        name,
+        名称: name,
         qualname,
         filename,
         firstlineno,

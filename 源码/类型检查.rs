@@ -301,10 +301,10 @@ impl 检查器 {
             match &stmt.node {
                 语句::函数定义(f) => {
                     let sig = signature(&f.args, f.returns.as_ref(), f.is_async);
-                    self.funcs.insert(f.name.clone(), sig.clone());
+                    self.funcs.insert(f.名称.clone(), sig.clone());
                     // 函数名本身也是「函数类型」值。
                     let tys: Vec<类型项> = sig.params.iter().map(|(_, t)| t.clone()).collect();
-                    self.declare(&f.name, 类型项::Func(tys, Box::new(sig.ret.clone())));
+                    self.declare(&f.名称, 类型项::Func(tys, Box::new(sig.ret.clone())));
                 }
                 语句::类定义(cd) => {
                     let mut info = 类信息::default();
@@ -321,13 +321,13 @@ impl 检查器 {
                                 if !sig.params.is_empty() {
                                     sig.params.remove(0);
                                 }
-                                info.methods.insert(f.name.clone(), sig);
+                                info.methods.insert(f.名称.clone(), sig);
                             }
                             _ => {}
                         }
                     }
-                    self.classes.insert(cd.name.clone(), info);
-                    self.declare(&cd.name, 类型项::实例(cd.name.clone()));
+                    self.classes.insert(cd.名称.clone(), info);
+                    self.declare(&cd.名称, 类型项::实例(cd.名称.clone()));
                 }
                 语句::Assign { targets, value } => {
                     let ty = self.expr(value);
@@ -469,7 +469,7 @@ impl 检查器 {
             语句::函数定义(f) => {
                 let sig = signature(&f.args, f.returns.as_ref(), f.is_async);
                 let tys: Vec<类型项> = sig.params.iter().map(|(_, t)| t.clone()).collect();
-                self.declare(&f.name, 类型项::Func(tys, Box::new(sig.ret.clone())));
+                self.declare(&f.名称, 类型项::Func(tys, Box::new(sig.ret.clone())));
                 self.push_scope();
                 for (n, t) in &sig.params {
                     self.declare(n, t.clone());
@@ -507,7 +507,7 @@ impl 检查器 {
                         self.expr(t);
                     }
                     self.push_scope();
-                    if let Some(n) = &h.name {
+                    if let Some(n) = &h.名称 {
                         self.declare(n, 类型项::实例("异常".to_string()));
                     }
                     self.body(&h.body);
@@ -943,11 +943,11 @@ impl 检查器 {
         let mut arg_tys: Vec<(Option<String>, 类型项, 语法树::位置)> = Vec::new();
         for a in args {
             let t = self.expr(&a.value);
-            arg_tys.push((a.name.clone(), t, self.pos()));
+            arg_tys.push((a.名称.clone(), t, self.pos()));
         }
         for k in keywords {
             let t = self.expr(&k.value);
-            arg_tys.push((Some(k.name.clone()), t, self.pos()));
+            arg_tys.push((Some(k.名称.clone()), t, self.pos()));
         }
 
         let Some(sig) = sig else {
@@ -956,7 +956,7 @@ impl 检查器 {
 
         // 参数个数。
         let positional = arg_tys.iter().filter(|(n, _, _)| n.is_none() || is_star(n)).count();
-        let named: Vec<&String> = keywords.iter().map(|k| &k.name).collect();
+        let named: Vec<&String> = keywords.iter().map(|k| &k.名称).collect();
         if !sig.vararg && positional > sig.params.len() {
             let p = arg_tys.first().map(|(_, _, p)| *p).unwrap_or(语法树::位置 { line: 1, col: 1 });
             self.err(

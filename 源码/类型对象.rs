@@ -200,7 +200,7 @@ macro_rules! 定义槽位 {
 /// 类型对象 —— 对应 CPython 的 `Py类型对象`。
 pub struct 类型对象 {
     /// 类型名（中文）。
-    pub name: RefCell<String>,
+    pub 名称: RefCell<String>,
     /// 直接基类。
     pub bases: RefCell<Vec<Rc<类型对象>>>,
     /// 方法解析顺序（C3 线性化），第一个是自身。
@@ -291,7 +291,7 @@ pub fn type_new(
     is_user_defined: bool,
 ) -> Result<Rc<类型对象>, 运行时错误> {
     let t = Rc::new(类型对象 {
-        name: RefCell::new(name.to_string()),
+        名称: RefCell::new(name.to_string()),
         bases: RefCell::new(bases.to_vec()),
         mro: RefCell::new(Vec::new()),
         dict: RefCell::new(dict),
@@ -341,6 +341,6 @@ pub fn is_descriptor(v: &值) -> bool {
 
 impl std::fmt::Debug for 类型对象 {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "<类型 {}>", self.name.borrow())
+        write!(f, "<类型 {}>", self.名称.borrow())
     }
 }

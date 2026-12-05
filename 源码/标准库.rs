@@ -89,7 +89,7 @@ impl 模块构建器 {
 
     fn func(&mut self, cn: &str, en: &str, f: 原生函数) -> &mut Self {
         let b = Rc::new(内建函数对象 {
-            name: cn.to_string(),
+            名称: cn.to_string(),
             en_name: en.to_string(),
             func: f,
             doc: None,
@@ -107,7 +107,7 @@ impl 模块构建器 {
 
     fn finish(self, name: &str) -> 值 {
         值::模块(Rc::new(std::cell::RefCell::new(模块对象 {
-            name: name.to_string(),
+            名称: name.to_string(),
             dict: std::cell::RefCell::new(self.dict),
         })))
     }
@@ -4428,7 +4428,7 @@ fn 默认字典表示(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行�
     let inst = 默认字典_实例(&args)?;
     let factory = inst.borrow().dict.borrow().get("工厂").cloned();
     let fname = match factory {
-        Some(值::内建(f)) => f.name.clone(),
+        Some(值::内建(f)) => f.名称.clone(),
         Some(other) => vm.表示(&other)?,
         None => "空".to_string(),
     };
@@ -4901,7 +4901,7 @@ fn 命名元组新建(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行�
     if rest.len() != names.len() {
         return Err(文本错误(format!(
             "{} 需要 {} 个字段，却给了 {} 个",
-            cls.name.borrow(),
+            cls.名称.borrow(),
             names.len(),
             rest.len()
         )));
@@ -5000,7 +5000,7 @@ fn 命名元组表示(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行�
     let (name, names) = match &obj {
         值::实例(inst) => {
             let cls = inst.borrow().class.clone();
-            let nm = cls.name.borrow().clone();
+            let nm = cls.名称.borrow().clone();
             (nm, 命名元组字段名(&cls))
         }
         _ => ("命名元组".to_string(), Vec::new()),
@@ -5075,7 +5075,7 @@ fn 命名元组替换(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行�
                 None => {
                     return Err(文本错误(format!(
                         "命名元组 {} 没有字段 “{}”",
-                        cls.name.borrow(),
+                        cls.名称.borrow(),
                         name
                     )))
                 }

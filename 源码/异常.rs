@@ -444,7 +444,7 @@ mod tests {
             let t = reg.取(name).unwrap();
             let bases = t.bases.borrow();
             assert_eq!(bases.len(), 1, "{} 应当恰有一个直接基类", name);
-            let base_name = bases[0].name.borrow().clone();
+            let base_name = bases[0].名称.borrow().clone();
             base_name
         };
 
@@ -479,7 +479,7 @@ mod tests {
         let mro_names: Vec<String> = {
             let t = reg.取("UnicodeDecodeError").unwrap();
             let mro = t.mro.borrow();
-            mro.iter().map(|t| t.name.borrow().clone()).collect()
+            mro.iter().map(|t| t.名称.borrow().clone()).collect()
         };
         assert!(mro_names.contains(&zh("Exception")));
         assert!(mro_names.contains(&zh("BaseException")));
@@ -488,7 +488,7 @@ mod tests {
         let mro_names: Vec<String> = {
             let t = reg.取("BrokenPipeError").unwrap();
             let mro = t.mro.borrow();
-            mro.iter().map(|t| t.name.borrow().clone()).collect()
+            mro.iter().map(|t| t.名称.borrow().clone()).collect()
         };
         assert!(mro_names.contains(&zh("ConnectionError")));
         assert!(mro_names.contains(&zh("OSError")));
@@ -501,7 +501,7 @@ mod tests {
         let (class_name, message, args) = match &v {
             值::实例(i) => {
                 let inst = i.borrow();
-                let class_name = inst.class.name.borrow().clone();
+                let class_name = inst.class.名称.borrow().clone();
                 let message = match inst.dict.borrow().get("__消息__") {
                     Some(值::文本(s)) => Some(s.to_string()),
                     _ => None,

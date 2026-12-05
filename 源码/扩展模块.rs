@@ -93,7 +93,7 @@ fn 数据类初始化(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行
 
 fn 数据类表示(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     let inst = 数据类实例(&args)?;
-    let name = inst.borrow().class.name.borrow().clone();
+    let name = inst.borrow().class.名称.borrow().clone();
     let fields = 字段名列表(&inst.borrow().class);
     let mut parts: Vec<String> = Vec::new();
     for f in &fields {
@@ -129,7 +129,7 @@ fn 数据类替换(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时�
         if fields.contains(&k) {
             values.insert(k, v);
         } else {
-            return Err(文本错误(format!("{} 没有字段 “{}”", cls.name.borrow(), k)));
+            return Err(文本错误(format!("{} 没有字段 “{}”", cls.名称.borrow(), k)));
         }
     }
     Ok(值::new_instance_with(&cls, values))

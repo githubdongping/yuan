@@ -44,7 +44,7 @@ pub struct 调用修补 {
 /// 一个编译好的原生函数。
 #[derive(Debug)]
 pub struct 原生函数 {
-    pub name: String,
+    pub 名称: String,
     pub arity: usize,
     pub code: Vec<u8>,
     pub fixups: Vec<调用修补>,
@@ -58,7 +58,7 @@ pub struct 原生模块 {
 
 impl 原生模块 {
     pub fn 取(&self, name: &str) -> Option<&原生函数> {
-        self.funcs.iter().find(|f| f.name == name)
+        self.funcs.iter().find(|f| f.名称 == name)
     }
 }
 
@@ -72,7 +72,7 @@ pub fn compile_module(module: &模块节点) -> (原生模块, Vec<(String, Stri
         if let 语句::函数定义(f) = &stmt.node {
             match compile_function(f) {
                 Ok(nf) => out.funcs.push(nf),
-                Err(why) => skipped.push((f.name.clone(), why)),
+                Err(why) => skipped.push((f.名称.clone(), why)),
             }
         }
     }
@@ -190,7 +190,7 @@ impl<'a> 函数编译器<'a> {
         let mut bytes = self.a.into_bytes();
         bytes[self.frame_patch..self.frame_patch + 4].copy_from_slice(&(frame as i32).to_le_bytes());
         原生函数 {
-            name: self.f.name.clone(),
+            名称: self.f.名称.clone(),
             arity: self.arity,
             code: bytes,
             fixups: std::mem::take(&mut self.fixups),
@@ -487,7 +487,7 @@ impl<'a> 函数编译器<'a> {
                 if !keywords.is_empty() {
                     return Err("关键字实参暂不原生编译".to_string());
                 }
-                if args.iter().any(|a| a.name.is_some()) {
+                if args.iter().any(|a| a.名称.is_some()) {
                     return Err("实参解包暂不原生编译".to_string());
                 }
                 if args.len() > 4 {
@@ -628,12 +628,12 @@ pub fn layout(m: &原生模块) -> Result<布局, String> {
             let ti = m
                 .funcs
                 .iter()
-                .position(|g| g.name == fx.target)
-                .ok_or_else(|| format!("函数 `{}` 调用了未编译的 `{}`", f.name, fx.target))?;
+                .position(|g| g.名称 == fx.target)
+                .ok_or_else(|| format!("函数 `{}` 调用了未编译的 `{}`", f.名称, fx.target))?;
             if m.funcs[ti].arity != fx.argc {
                 return Err(format!(
                     "函数 `{}` 调用 `{}` 时给了 {} 个实参，但后者需要 {} 个",
-                    f.name, fx.target, fx.argc, m.funcs[ti].arity
+                    f.名称, fx.target, fx.argc, m.funcs[ti].arity
                 ));
             }
             fixups.push((offsets[i] + fx.pos, ti));
@@ -656,7 +656,7 @@ impl 即时编译模块 {
         }
         let mut addrs = HashMap::new();
         for (i, f) in m.funcs.iter().enumerate() {
-            addrs.insert(f.name.clone(), base + l.offsets[i]);
+            addrs.insert(f.名称.clone(), base + l.offsets[i]);
         }
         Ok(即时编译模块 { buf, addrs })
     }
@@ -856,7 +856,7 @@ mod tests {
         let module = crate::解析器::解析_源码(src, "测试").expect("解析失败");
         let (m, skipped) = compile_module(&module);
         assert_eq!(m.funcs.len(), 1, "应当只编出一个函数");
-        assert_eq!(m.funcs[0].name, "整数函数");
+        assert_eq!(m.funcs[0].名称, "整数函数");
         assert_eq!(skipped.len(), 1);
         assert_eq!(skipped[0].0, "文本函数");
         let jit = 即时编译模块::load(&m).expect("装载失败");

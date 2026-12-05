@@ -518,7 +518,7 @@ pub struct 实例 {
 #[derive(Debug)]
 pub struct 函数对象 {
     /// 函数名。
-    pub name: String,
+    pub 名称: String,
     /// 限定名（`类.方法`）。
     pub qualname: String,
     /// 编译产物。
@@ -552,7 +552,7 @@ pub struct 绑定方法对象 {
 #[derive(Debug)]
 pub struct 内建函数对象 {
     /// 中文名字，例如 `大写`。
-    pub name: String,
+    pub 名称: String,
     /// 英文名字（用于对照与英文名兼容），可为空串。
     pub en_name: String,
     /// 实现。
@@ -564,7 +564,7 @@ pub struct 内建函数对象 {
 impl 内建函数对象 {
     pub fn 新建(name: &str, en_name: &str, func: 原生函数, doc: &str) -> Rc<内建函数对象> {
         Rc::new(内建函数对象 {
-            name: name.to_string(),
+            名称: name.to_string(),
             en_name: en_name.to_string(),
             func,
             doc: Some(doc.to_string()),
@@ -576,7 +576,7 @@ impl 内建函数对象 {
 #[derive(Debug)]
 pub struct 模块对象 {
     /// 模块名。
-    pub name: String,
+    pub 名称: String,
     /// 模块命名空间。
     pub dict: RefCell<HashMap<String, 值>>,
 }
@@ -1185,18 +1185,18 @@ impl std::fmt::Debug for 值 {
             值::集合(s) => write!(fmt, "集合({:?})", s.borrow().entries),
             值::冻结集合(s) => write!(fmt, "冻结集合({:?})", s),
             值::实例(i) => {
-                write!(fmt, "实例<{}>", i.borrow().class.name.borrow())
+                write!(fmt, "实例<{}>", i.borrow().class.名称.borrow())
             }
-            值::类型(t) => write!(fmt, "<类型 {}>", t.name.borrow()),
-            值::函数(func) => write!(fmt, "<函数 {}>", func.name),
-            值::内建(bf) => write!(fmt, "<内建函数 {}>", bf.name),
+            值::类型(t) => write!(fmt, "<类型 {}>", t.名称.borrow()),
+            值::函数(func) => write!(fmt, "<函数 {}>", func.名称),
+            值::内建(bf) => write!(fmt, "<内建函数 {}>", bf.名称),
             值::绑定方法(m) => write!(fmt, "<方法 {:?}>", m.func),
-            值::模块(m) => write!(fmt, "<模块 {}>", m.borrow().name),
+            值::模块(m) => write!(fmt, "<模块 {}>", m.borrow().名称),
             值::迭代器(i) => write!(fmt, "<迭代器 {:?}>", i.borrow().source),
             值::生成器(g) => write!(
                 fmt,
                 "<生成器 {}{}>",
-                g.borrow().name,
+                g.borrow().名称,
                 if g.borrow().done { "（已结束）" } else { "" }
             ),
             值::未来(f) => {
