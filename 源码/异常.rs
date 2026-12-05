@@ -262,7 +262,7 @@ impl 异常登记表 {
 
         for &(en, parent_en) in 异常层级 {
             // 根节点（BaseException）没有基类，其余取直接基类。
-            let bases: Vec<Rc<类型对象>> = if parent_en == en {
+            let 基类集: Vec<Rc<类型对象>> = if parent_en == en {
                 Vec::new()
             } else {
                 match 寄存器.类型表.get(parent_en) {
@@ -273,7 +273,7 @@ impl 异常登记表 {
 
             // 类型名用中文（用户可见）；英文名只留在注册表里做内部查找。
             let zh = 语法规范::异常中文名(en).unwrap_or(en);
-            let t = match 新建类型(zh, &bases, HashMap::new(), 类型种类::异常, false) {
+            let t = match 新建类型(zh, &基类集, HashMap::new(), 类型种类::异常, false) {
                 Ok(t) => t,
                 Err(e) => panic!("创建异常类型 {} 失败：{}", en, e),
             };
@@ -351,16 +351,16 @@ impl 异常登记表 {
     ///
     /// 异常类型不存在时返回 `NameError`，因为「用到一个不存在的名字」
     /// 在 CPython 里正是 `NameError`。
-    pub fn 创建实例(&self, 异常类型: &str, message: &str) -> Result<值, 运行时错误> {
+    pub fn 创建实例(&self, 异常类型: &str, 消息值: &str) -> Result<值, 运行时错误> {
         let t = self.取(异常类型).ok_or_else(|| {
             运行时错误::新建("NameError", format!("未知的异常类型：{}", 异常类型))
         })?;
 
         let mut 字典: HashMap<String, 值> = HashMap::new();
-        字典.insert("__消息__".to_string(), 值::文本(Rc::from(message)));
+        字典.insert("__消息__".to_string(), 值::文本(Rc::from(消息值)));
         字典.insert(
             "实参".to_string(),
-            值::元组(Rc::new(vec![值::文本(Rc::from(message))])),
+            值::元组(Rc::new(vec![值::文本(Rc::from(消息值))])),
         );
 
         Ok(值::新建实例(实例 {
@@ -378,8 +378,8 @@ impl Default for 异常登记表 {
 }
 
 /// 构造一个运行时错误（不注册到任何 VM）。
-pub fn 错误(异常类型: &str, message: impl Into<String>) -> 运行时错误 {
-    运行时错误::新建(异常类型, message)
+pub fn 错误(异常类型: &str, 消息值: impl Into<String>) -> 运行时错误 {
+    运行时错误::新建(异常类型, 消息值)
 }
 
 /// 中文异常名（未知则回退英文名）。
@@ -442,9 +442,9 @@ mod tests {
         };
         let base_of = |名称: &str| -> String {
             let t = 寄存器.取(名称).unwrap();
-            let bases = t.基类.borrow();
-            assert_eq!(bases.len(), 1, "{} 应当恰有一个直接基类", 名称);
-            let base_name = bases[0].名称.borrow().clone();
+            let 基类集 = t.基类.borrow();
+            assert_eq!(基类集.len(), 1, "{} 应当恰有一个直接基类", 名称);
+            let base_name = 基类集[0].名称.borrow().clone();
             base_name
         };
 
@@ -478,8 +478,8 @@ mod tests {
         // MRO 里能看到祖先，捕获取代异常时才能被 `捕获 异常:` 接住。
         let mro_names: Vec<String> = {
             let t = 寄存器.取("UnicodeDecodeError").unwrap();
-            let mro = t.方法解析顺序.borrow();
-            mro.iter().map(|t| t.名称.borrow().clone()).collect()
+            let 方法序 = t.方法解析顺序.borrow();
+            方法序.iter().map(|t| t.名称.borrow().clone()).collect()
         };
         assert!(mro_names.contains(&zh("Exception")));
         assert!(mro_names.contains(&zh("BaseException")));
@@ -487,8 +487,8 @@ mod tests {
         // 分层的异常也能沿 MRO 被祖先接住。
         let mro_names: Vec<String> = {
             let t = 寄存器.取("BrokenPipeError").unwrap();
-            let mro = t.方法解析顺序.borrow();
-            mro.iter().map(|t| t.名称.borrow().clone()).collect()
+            let 方法序 = t.方法解析顺序.borrow();
+            方法序.iter().map(|t| t.名称.borrow().clone()).collect()
         };
         assert!(mro_names.contains(&zh("ConnectionError")));
         assert!(mro_names.contains(&zh("OSError")));
@@ -498,11 +498,11 @@ mod tests {
     fn 实例带着消息与参数() {
         let 寄存器 = 异常登记表::新建();
         let v = 寄存器.创建实例("ValueError", "值不合适").unwrap();
-        let (class_name, message, 实参) = match &v {
+        let (class_name, 消息值, 实参) = match &v {
             值::实例(i) => {
                 let 实例 = i.borrow();
                 let class_name = 实例.所属类.名称.borrow().clone();
-                let message = match 实例.字典字段.borrow().get("__消息__") {
+                let 消息值 = match 实例.字典字段.borrow().get("__消息__") {
                     Some(值::文本(s)) => Some(s.to_string()),
                     _ => None,
                 };
@@ -519,12 +519,12 @@ mod tests {
                     }
                     _ => None,
                 };
-                (class_name, message, 实参)
+                (class_name, 消息值, 实参)
             }
             _ => panic!("应当是实例"),
         };
         assert_eq!(class_name, "值错误");
-        assert_eq!(message.as_deref(), Some("值不合适"));
+        assert_eq!(消息值.as_deref(), Some("值不合适"));
         assert_eq!(实参, Some(vec!["值不合适".to_string()]));
     }
 

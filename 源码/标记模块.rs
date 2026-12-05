@@ -288,9 +288,9 @@ fn 标记查找全部(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<�
 }
 
 fn 标记取(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let elem = 实参.get(0).cloned().ok_or_else(|| 运行时错误::新建("TypeError", "取属性 需要两个参数（元素, 属性名）"))?;
+    let 元素值 = 实参.get(0).cloned().ok_or_else(|| 运行时错误::新建("TypeError", "取属性 需要两个参数（元素, 属性名）"))?;
     let 名称 = 字符串(&实参, 1)?;
-    if let Some(attrs) = 取字段(&elem, "属性") {
+    if let Some(attrs) = 取字段(&元素值, "属性") {
         if let 值::字典(d) = &attrs {
             let k = 值::文本(名称.as_str().into());
             if let Some(v) = d.borrow().取(&k).cloned() {

@@ -93,8 +93,8 @@ pub struct 读器<'a> {
 }
 
 impl<'a> 读器<'a> {
-    pub fn 新建(buf: &'a [u8]) -> Self {
-        读器 { 缓冲: buf, 位置: 0 }
+    pub fn 新建(缓冲区: &'a [u8]) -> Self {
+        读器 { 缓冲: 缓冲区, 位置: 0 }
     }
 
     pub fn 读u8(&mut self) -> Result<u8, String> {
@@ -326,17 +326,17 @@ fn 读代码对象(r: &mut 读器<'_>) -> Result<Rc<代码对象>, String> {
     for _ in 0..ncodes {
         代码表.push(读代码对象(r)?);
     }
-    let names = 读列表(r)?;
+    let 名称集 = 读列表(r)?;
     let varnames = 读列表(r)?;
     let cellvars = 读列表(r)?;
     let freevars = 读列表(r)?;
     let ninstrs = r.变量()? as usize;
     let mut instrs = Vec::with_capacity(ninstrs);
     for _ in 0..ninstrs {
-        let op = 操作_解码(r)?;
-        let line = r.变量()? as u32;
-        let col = r.变量()? as u32;
-        instrs.push(指令::新建(op, line, col));
+        let 操作 = 操作_解码(r)?;
+        let 行号 = r.变量()? as u32;
+        let 列2 = r.变量()? as u32;
+        instrs.push(指令::新建(操作, 行号, 列2));
     }
     let argcount = r.变量()? as usize;
     let posonlyargcount = r.变量()? as usize;
@@ -355,7 +355,7 @@ fn 读代码对象(r: &mut 读器<'_>) -> Result<Rc<代码对象>, String> {
         所属类: std::cell::RefCell::new(None),
         常量表: consts,
         代码表,
-        名称表: names,
+        名称表: 名称集,
         变量名表: varnames,
         单元变量表: cellvars,
         自由变量表: freevars,
@@ -390,20 +390,20 @@ pub fn 源哈希(src: &[u8]) -> u64 {
 /// 都返回 `None`，由调用方回落编译。
 pub fn 读缓存(path: &Path, src: &[u8]) -> Option<Rc<代码对象>> {
     let mut f = std::fs::File::open(path).ok()?;
-    let mut buf = Vec::new();
-    f.read_to_end(&mut buf).ok()?;
-    if buf.len() < 8 + 8 + 8 + 4 {
+    let mut 缓冲区 = Vec::new();
+    f.read_to_end(&mut 缓冲区).ok()?;
+    if 缓冲区.len() < 8 + 8 + 8 + 4 {
         return None;
     }
-    if &buf[0..8] != 魔数 {
+    if &缓冲区[0..8] != 魔数 {
         return None;
     }
     let mut p = 8usize;
     let mut take = |n: usize| -> Option<&[u8]> {
-        if p + n > buf.len() {
+        if p + n > 缓冲区.len() {
             None
         } else {
-            let s = &buf[p..p + n];
+            let s = &缓冲区[p..p + n];
             p += n;
             Some(s)
         }
@@ -414,7 +414,7 @@ pub fn 读缓存(path: &Path, src: &[u8]) -> Option<Rc<代码对象>> {
     if version != 格式版本 || 大小 != src.len() as u64 || hash != 源哈希(src) {
         return None;
     }
-    let mut r = 读器::新建(&buf[p..]);
+    let mut r = 读器::新建(&缓冲区[p..]);
     读代码对象(&mut r).ok()
 }
 
@@ -423,11 +423,11 @@ pub fn 写缓存(path: &Path, src: &[u8], code: &代码对象) {
     if let Some(dir) = path.parent() {
         let _ = std::fs::create_dir_all(dir);
     }
-    let mut body = 写器::新建();
-    if 写代码对象(&mut body, code).is_err() {
+    let mut 主体 = 写器::新建();
+    if 写代码对象(&mut 主体, code).is_err() {
         return;
     }
-    let payload = body.完成();
+    let payload = 主体.完成();
     let mut 输出 = 写器::新建();
     输出.写字节(魔数);
     输出.写u64(src.len() as u64);

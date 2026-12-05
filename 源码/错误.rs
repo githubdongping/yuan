@@ -47,10 +47,10 @@ pub struct 运行时错误 {
 }
 
 impl 运行时错误 {
-    pub fn 新建(异常类型: &str, message: impl Into<String>) -> Self {
+    pub fn 新建(异常类型: &str, 消息值: impl Into<String>) -> Self {
         运行时错误 {
             异常类型: Rc::from(异常类型),
-            消息: message.into(),
+            消息: 消息值.into(),
             回溯: Vec::new(),
             载荷: None,
             原因: None,

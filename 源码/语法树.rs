@@ -240,7 +240,7 @@ pub enum 表达式 {
     名字(String),
     属性 {
         值: Box<表达式>,
-        attr: String,
+        属性: String,
     },
     调用 {
         函数: Box<表达式>,
@@ -252,7 +252,7 @@ pub enum 表达式 {
         /// 被下标的对象。
         值: Box<表达式>,
         /// 下标表达式。
-        index: Box<表达式>,
+        下标2: Box<表达式>,
     },
     元组(Vec<表达式>),
     列表(Vec<表达式>),
@@ -260,42 +260,42 @@ pub enum 表达式 {
     字典(Vec<(Option<表达式>, 表达式)>),
     集合(Vec<表达式>),
     切片 {
-        lower: Option<Box<表达式>>,
-        upper: Option<Box<表达式>>,
+        下界: Option<Box<表达式>>,
+        上界: Option<Box<表达式>>,
         step: Option<Box<表达式>>,
     },
     二元运算 {
-        left: Box<表达式>,
-        op: 二元运算,
-        right: Box<表达式>,
+        左侧值: Box<表达式>,
+        操作: 二元运算,
+        右侧值: Box<表达式>,
     },
     一元运算 {
-        op: 一元运算,
-        operand: Box<表达式>,
+        操作: 一元运算,
+        操作数: Box<表达式>,
     },
     布尔运算 {
-        op: 布尔运算,
+        操作: 布尔运算,
         values: Vec<表达式>,
     },
     比较 {
-        left: Box<表达式>,
+        左侧值: Box<表达式>,
         ops: Vec<比较运算>,
-        comparators: Vec<表达式>,
+        比较器集: Vec<表达式>,
     },
     条件表达式 {
         test: Box<表达式>,
-        body: Box<表达式>,
-        orelse: Box<表达式>,
+        主体: Box<表达式>,
+        否则分支: Box<表达式>,
     },
     匿名函数 {
         实参: Box<形参表>,
-        body: Box<表达式>,
+        主体: Box<表达式>,
     },
     推导 {
         种类: 推导种类,
-        elt: Box<表达式>,
+        元素: Box<表达式>,
         值: Option<Box<表达式>>,
-        generators: Vec<推导>,
+        生成器集: Vec<推导>,
     },
     /// `*expr`（仅在调用与容器字面量中出现）。
     星号(Box<表达式>),
@@ -408,17 +408,17 @@ pub enum 模式节点 {
 pub enum 语句 {
     表达式(表达式),
     赋值 {
-        targets: Vec<表达式>,
+        目标集: Vec<表达式>,
         值: 表达式,
     },
     增强赋值 {
         目标: 表达式,
-        op: 二元运算,
+        操作: 二元运算,
         值: 表达式,
     },
     注解赋值 {
         目标: 表达式,
-        annotation: 表达式,
+        注解: 表达式,
         值: Option<表达式>,
     },
     返回(Option<表达式>),
@@ -428,57 +428,57 @@ pub enum 语句 {
     继续,
     如果 {
         test: 表达式,
-        body: Vec<语句节点>,
-        orelse: Vec<语句节点>,
+        主体: Vec<语句节点>,
+        否则分支: Vec<语句节点>,
     },
     当 {
         test: 表达式,
-        body: Vec<语句节点>,
-        orelse: Vec<语句节点>,
+        主体: Vec<语句节点>,
+        否则分支: Vec<语句节点>,
     },
     循环 {
         目标: 表达式,
         迭代器: 表达式,
-        body: Vec<语句节点>,
-        orelse: Vec<语句节点>,
+        主体: Vec<语句节点>,
+        否则分支: Vec<语句节点>,
         /// 异步 循环：走 __异步迭代器__ / __等待下一个__ 协议。
-        is_async: bool,
+        是异步: bool,
     },
     函数定义(函数定义),
     类定义(类定义),
     导入 {
-        names: Vec<别名>,
+        名称集: Vec<别名>,
     },
     从导入 {
-        module: String,
-        names: Vec<别名>,
-        level: usize,
+        模块: String,
+        名称集: Vec<别名>,
+        层级值: usize,
     },
     全局(Vec<String>),
     非局部(Vec<String>),
     尝试 {
-        body: Vec<语句节点>,
+        主体: Vec<语句节点>,
         处理器: Vec<捕获处理器>,
-        orelse: Vec<语句节点>,
-        finalbody: Vec<语句节点>,
+        否则分支: Vec<语句节点>,
+        最终主体: Vec<语句节点>,
     },
     抛出 {
-        exc: Option<表达式>,
+        异常: Option<表达式>,
         原因: Option<表达式>,
     },
     断言 {
         test: 表达式,
-        msg: Option<表达式>,
+        消息: Option<表达式>,
     },
     使用 {
         项目: Vec<使用项>,
-        body: Vec<语句节点>,
+        主体: Vec<语句节点>,
         /// 异步 使用：走 __进入异步__ / __退出异步__ 协议。
-        is_async: bool,
+        是异步: bool,
     },
     匹配 {
-        subject: 表达式,
-        cases: Vec<匹配分支>,
+        主体文本: 表达式,
+        分支集: Vec<匹配分支>,
     },
 }
 

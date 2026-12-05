@@ -148,21 +148,21 @@ fn 输入输出读(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运�
     };
     if matches!(输入输出取(&d, "文本"), Some(值::布尔(true))) {
         let 缓冲: Vec<char> = 输入输出取文本(&d).chars().collect();
-        let end = match 限制 {
+        let 结束 = match 限制 {
             Some(n) => (起点 + n).min(缓冲.len()),
             None => 缓冲.len(),
         };
-        let 输出: String = 缓冲[起点.min(缓冲.len())..end].iter().collect();
-        输入输出写入(&d, "位置", 值::整数(end as i64));
+        let 输出: String = 缓冲[起点.min(缓冲.len())..结束].iter().collect();
+        输入输出写入(&d, "位置", 值::整数(结束 as i64));
         Ok(文本值(&输出))
     } else {
         let 缓冲 = 输入输出取字节(&d);
-        let end = match 限制 {
+        let 结束 = match 限制 {
             Some(n) => (起点 + n).min(缓冲.len()),
             None => 缓冲.len(),
         };
-        let 输出 = 缓冲[起点.min(缓冲.len())..end].to_vec();
-        输入输出写入(&d, "位置", 值::整数(end as i64));
+        let 输出 = 缓冲[起点.min(缓冲.len())..结束].to_vec();
+        输入输出写入(&d, "位置", 值::整数(结束 as i64));
         Ok(值::字节串(std::rc::Rc::new(输出)))
     }
 }

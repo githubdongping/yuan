@@ -65,10 +65,10 @@ impl 原生模块 {
 /// 编译整个模块里所有「整数函数」。
 ///
 /// 返回 `(成功的, 跳过的及原因)`。跳过不是错误 —— 那些函数照旧由解释器跑。
-pub fn 编译模块(module: &模块节点) -> (原生模块, Vec<(String, String)>) {
+pub fn 编译模块(模块: &模块节点) -> (原生模块, Vec<(String, String)>) {
     let mut 输出 = 原生模块::default();
     let mut skipped = Vec::new();
-    for 语句 in &module.函数体 {
+    for 语句 in &模块.函数体 {
         if let 语句::函数定义(f) = &语句.节点 {
             match 编译函数(f) {
                 Ok(nf) => 输出.函数.push(nf),
@@ -168,8 +168,8 @@ impl<'基址> 函数编译器<'基址> {
             let r = 寄存器::实参(i).ok_or_else(|| "参数寄存器不足".to_string())?;
             self.基址.存基址指针(-(8 * (i as i32 + 1)), r);
         }
-        let body: Vec<_> = self.f.函数体.clone();
-        for s in &body {
+        let 主体: Vec<_> = self.f.函数体.clone();
+        for s in &主体 {
             self.语句(&s.节点)?;
         }
         // 函数体自然结束：整数函数必须有返回值，这里兜个 0。
@@ -179,8 +179,8 @@ impl<'基址> 函数编译器<'基址> {
 
     fn 完成(mut self) -> 原生函数 {
         let epilogue = self.基址.当前位置();
-        for at in std::mem::take(&mut self.尾声跳转) {
-            self.基址.补丁到(at, epilogue);
+        for 位置值 in std::mem::take(&mut self.尾声跳转) {
+            self.基址.补丁到(位置值, epilogue);
         }
         self.基址.移动寄存器(寄存器::栈指针, 寄存器::帧指针);
         self.基址.弹出元素(寄存器::帧指针);
@@ -228,22 +228,22 @@ impl<'基址> 函数编译器<'基址> {
                 self.表达式(e)?;
                 Ok(())
             }
-            语句::如果 { test, body, orelse } => {
+            语句::如果 { test, 主体, 否则分支 } => {
                 self.条件跳转若假(test)?;
                 let to_else = self.基址.条件跳转占位(条件::相等);
-                self.循环体(body)?;
-                if orelse.is_empty() {
+                self.循环体(主体)?;
+                if 否则分支.is_empty() {
                     self.基址.补丁此处(to_else);
                 } else {
                     let to_end = self.基址.跳转占位();
                     self.基址.补丁此处(to_else);
-                    self.循环体(orelse)?;
+                    self.循环体(否则分支)?;
                     self.基址.补丁此处(to_end);
                 }
                 Ok(())
             }
-            语句::当 { test, body, orelse } => {
-                if !orelse.is_empty() {
+            语句::当 { test, 主体, 否则分支 } => {
+                if !否则分支.is_empty() {
                     // `当 … 否则` 的「正常结束才执行」语义要额外维护一个标志位，
                     // 第一版先不接，免得编出「跳出也执行」的错误行为。
                     return Err("`当 … 否则` 暂不原生编译".to_string());
@@ -252,7 +252,7 @@ impl<'基址> 函数编译器<'基址> {
                 self.条件跳转若假(test)?;
                 let to_end = self.基址.条件跳转占位(条件::相等);
                 self.循环栈.push(循环上下文 { 继续目标: 栈顶, 跳出表: Vec::new() });
-                self.循环体(body)?;
+                self.循环体(主体)?;
                 let 上下文 = self.循环栈.pop().unwrap();
                 let to_top = self.基址.跳转占位();
                 self.基址.补丁到(to_top, 上下文.继续目标);
@@ -281,12 +281,12 @@ impl<'基址> 函数编译器<'基址> {
                 self.基址.补丁到(j, 终点);
                 Ok(())
             }
-            语句::赋值 { targets, 值 } => {
-                if targets.len() != 1 {
+            语句::赋值 { 目标集, 值 } => {
+                if 目标集.len() != 1 {
                     return Err("多目标赋值暂不原生编译".to_string());
                 }
                 self.表达式(值)?;
-                self.存储目标(&targets[0])?;
+                self.存储目标(&目标集[0])?;
                 Ok(())
             }
             语句::注解赋值 { 目标, 值, .. } => {
@@ -295,7 +295,7 @@ impl<'基址> 函数编译器<'基址> {
                 self.存储目标(目标)?;
                 Ok(())
             }
-            语句::增强赋值 { 目标, op, 值 } => {
+            语句::增强赋值 { 目标, 操作, 值 } => {
                 let 名称 = match 目标 {
                     表达式::名字(n) => n.clone(),
                     _ => return Err("增强赋值的目标必须是变量".to_string()),
@@ -306,7 +306,7 @@ impl<'基址> 函数编译器<'基址> {
                 self.表达式(值)?;
                 self.基址.移动寄存器(寄存器::计数寄存器, 寄存器::累加寄存器);
                 self.基址.弹出元素(寄存器::累加寄存器);
-                self.算术(*op)?;
+                self.算术(*操作)?;
                 self.基址.存基址指针(-(8 * (槽位 as i32 + 1)), 寄存器::累加寄存器);
                 Ok(())
             }
@@ -315,8 +315,8 @@ impl<'基址> 函数编译器<'基址> {
     }
 
     /// 循环体/分支体：体内可以再嵌套分支，所以直接复用 `语句`。
-    fn 循环体(&mut self, body: &[crate::语法树::语句节点]) -> Result<(), String> {
-        for s in body {
+    fn 循环体(&mut self, 主体: &[crate::语法树::语句节点]) -> Result<(), String> {
+        for s in 主体 {
             self.语句(&s.节点)?;
         }
         Ok(())
@@ -341,8 +341,8 @@ impl<'基址> 函数编译器<'基址> {
     }
 
     /// `rax = a op b`，其中 `a` 在 `rax`、`b` 在 `rcx`。
-    fn 算术(&mut self, op: 二元运算) -> Result<(), String> {
-        match op {
+    fn 算术(&mut self, 操作: 二元运算) -> Result<(), String> {
+        match 操作 {
             二元运算::加 => {
                 self.基址.加法(寄存器::累加寄存器, 寄存器::计数寄存器);
                 Ok(())
@@ -406,17 +406,17 @@ impl<'基址> 函数编译器<'基址> {
                 self.基址.取基址指针(寄存器::累加寄存器, -(8 * (槽位 as i32 + 1)));
                 Ok(())
             }
-            表达式::二元运算 { left, op, right } => {
-                self.表达式(left)?;
+            表达式::二元运算 { 左侧值, 操作, 右侧值 } => {
+                self.表达式(左侧值)?;
                 self.基址.压入(寄存器::累加寄存器);
-                self.表达式(right)?;
+                self.表达式(右侧值)?;
                 self.基址.移动寄存器(寄存器::计数寄存器, 寄存器::累加寄存器);
                 self.基址.弹出元素(寄存器::累加寄存器);
-                self.算术(*op)
+                self.算术(*操作)
             }
-            表达式::一元运算 { op, operand } => {
-                self.表达式(operand)?;
-                match op {
+            表达式::一元运算 { 操作, 操作数 } => {
+                self.表达式(操作数)?;
+                match 操作 {
                     一元运算::负 => self.基址.取负值(寄存器::累加寄存器),
                     一元运算::正 => {}
                     一元运算::非 => self.发射布尔来自条件(条件::相等),
@@ -424,11 +424,11 @@ impl<'基址> 函数编译器<'基址> {
                 }
                 Ok(())
             }
-            表达式::比较 { left, ops, comparators } => {
-                if ops.len() != 1 || comparators.len() != 1 {
+            表达式::比较 { 左侧值, ops, 比较器集 } => {
+                if ops.len() != 1 || 比较器集.len() != 1 {
                     return Err("链式比较暂不原生编译".to_string());
                 }
-                let cond = match ops[0] {
+                let 条件2 = match ops[0] {
                     比较运算::相等 => 条件::相等,
                     比较运算::不等 => 条件::不相等,
                     比较运算::小于 => 条件::小于,
@@ -437,20 +437,20 @@ impl<'基址> 函数编译器<'基址> {
                     比较运算::大于等于 => 条件::大于或等于,
                     其他 => return Err(format!("暂不原生编译的比较：{:?}", 其他)),
                 };
-                self.表达式(left)?;
+                self.表达式(左侧值)?;
                 self.基址.压入(寄存器::累加寄存器);
-                self.表达式(&comparators[0])?;
+                self.表达式(&比较器集[0])?;
                 self.基址.移动寄存器(寄存器::计数寄存器, 寄存器::累加寄存器);
                 self.基址.弹出元素(寄存器::累加寄存器);
                 self.基址.比较指令(寄存器::累加寄存器, 寄存器::计数寄存器);
-                self.发射布尔来自条件(cond);
+                self.发射布尔来自条件(条件2);
                 Ok(())
             }
-            表达式::布尔运算 { op, values } => {
+            表达式::布尔运算 { 操作, values } => {
                 if values.len() != 2 {
                     return Err("多于两项的与/或暂不原生编译".to_string());
                 }
-                let short = match op {
+                let short = match 操作 {
                     布尔运算::与 => 条件::相等,
                     布尔运算::或 => 条件::不相等,
                 };
@@ -462,20 +462,20 @@ impl<'基址> 函数编译器<'基址> {
                 self.基址.测试(寄存器::累加寄存器, 寄存器::累加寄存器);
                 let from_b = self.基址.条件跳转占位(short);
                 self.基址.移动立即64(寄存器::累加寄存器, 1);
-                let done = self.基址.跳转占位();
+                let 完成值 = self.基址.跳转占位();
                 self.基址.补丁此处(to_short);
                 self.基址.补丁此处(from_b);
                 self.基址.移动立即64(寄存器::累加寄存器, 0);
-                self.基址.补丁此处(done);
+                self.基址.补丁此处(完成值);
                 Ok(())
             }
-            表达式::条件表达式 { test, body, orelse } => {
+            表达式::条件表达式 { test, 主体, 否则分支 } => {
                 self.条件跳转若假(test)?;
                 let to_else = self.基址.条件跳转占位(条件::相等);
-                self.表达式(body)?;
+                self.表达式(主体)?;
                 let to_end = self.基址.跳转占位();
                 self.基址.补丁此处(to_else);
-                self.表达式(orelse)?;
+                self.表达式(否则分支)?;
                 self.基址.补丁此处(to_end);
                 Ok(())
             }
@@ -515,9 +515,9 @@ impl<'基址> 函数编译器<'基址> {
     /// 标志位已由 `cmp`/`test` 设好，把结果变成 `rax` 里的 0/1。
     ///
     /// `mov` 不影响标志位，所以先清 `rax` 再 `setcc`，天然把高 56 位清零。
-    fn 发射布尔来自条件(&mut self, cond: 条件) {
+    fn 发射布尔来自条件(&mut self, 条件2: 条件) {
         self.基址.移动立即32(寄存器::累加寄存器, 0);
-        self.基址.设置条件码(cond, 寄存器::累加寄存器);
+        self.基址.设置条件码(条件2, 寄存器::累加寄存器);
     }
 }
 
@@ -645,20 +645,20 @@ pub fn 布局(m: &原生模块) -> Result<布局, String> {
 impl 即时编译模块 {
     pub fn 加载(m: &原生模块) -> Result<即时编译模块, String> {
         let l = 布局(m)?;
-        let buf = crate::后端::即时编译::可执行缓冲::新建(&l.数据块)?;
-        let 基准 = buf.入口() as usize;
+        let 缓冲区 = crate::后端::即时编译::可执行缓冲::新建(&l.数据块)?;
+        let 基准 = 缓冲区.入口() as usize;
         for &(位置, ti) in &l.修补 {
             let 地址 = (基准 + l.偏移[ti]) as u64;
-            let at = buf.入口().wrapping_add(位置) as *mut u64;
+            let 位置值 = 缓冲区.入口().wrapping_add(位置) as *mut u64;
             unsafe {
-                std::ptr::write_unaligned(at, 地址);
+                std::ptr::write_unaligned(位置值, 地址);
             }
         }
         let mut 地址表 = HashMap::new();
         for (i, f) in m.函数.iter().enumerate() {
             地址表.insert(f.名称.clone(), 基准 + l.偏移[i]);
         }
-        Ok(即时编译模块 { 缓冲: buf, 地址表 })
+        Ok(即时编译模块 { 缓冲: 缓冲区, 地址表 })
     }
 
     pub fn 地址(&self, 名称: &str) -> Option<usize> {
@@ -700,13 +700,13 @@ mod tests {
 
     /// 用解释器算一遍同一个函数，作为对拍基准。
     fn 解释(来源: &str, 名称: &str, 实参: &[i64]) -> i64 {
-        let module = crate::解析器::解析_源码(来源, "测试").expect("解析失败");
-        let 表 = crate::符号表::构建(&module);
-        let code = crate::编译器::编译器对象::新建(表, "测试")
-            .编译源码(&module)
+        let 模块 = crate::解析器::解析_源码(来源, "测试").expect("解析失败");
+        let 表 = crate::符号表::构建(&模块);
+        let 代码值 = crate::编译器::编译器对象::新建(表, "测试")
+            .编译源码(&模块)
             .expect("编译失败");
         let mut 虚机 = crate::虚拟机::虚拟机::新建().expect("初始化失败");
-        虚机.运行代码(code).expect("解释失败");
+        虚机.运行代码(代码值).expect("解释失败");
         let f = 虚机
             .全局变量表
             .borrow()
@@ -724,15 +724,15 @@ mod tests {
     }
 
     fn 原生(来源: &str, 名称: &str, 实参: &[i64]) -> i64 {
-        let module = crate::解析器::解析_源码(来源, "测试").expect("解析失败");
-        let (m, skipped) = 编译模块(&module);
+        let 模块 = crate::解析器::解析_源码(来源, "测试").expect("解析失败");
+        let (m, skipped) = 编译模块(&模块);
         assert!(skipped.is_empty(), "有函数没能原生编译：{:?}", skipped);
-        let jit = 即时编译模块::加载(&m).expect("装载失败");
-        unsafe { jit.取调用(名称, 实参).expect("调用失败") }
+        let 即时值 = 即时编译模块::加载(&m).expect("装载失败");
+        unsafe { 即时值.取调用(名称, 实参).expect("调用失败") }
     }
 
-    fn 对拍(来源: &str, 名称: &str, cases: &[&[i64]]) {
-        for case in cases {
+    fn 对拍(来源: &str, 名称: &str, 分支集: &[&[i64]]) {
+        for case in 分支集 {
             let 取实参 = 解释(来源, 名称, case);
             let got = 原生(来源, 名称, case);
             assert_eq!(got, 取实参, "`{}` 在实参 {:?} 上不一致", 名称, case);
@@ -853,13 +853,13 @@ mod tests {
 定义 整数函数(数: 整数) -> 整数:
     返回 数 * 3
 ";
-        let module = crate::解析器::解析_源码(来源, "测试").expect("解析失败");
-        let (m, skipped) = 编译模块(&module);
+        let 模块 = crate::解析器::解析_源码(来源, "测试").expect("解析失败");
+        let (m, skipped) = 编译模块(&模块);
         assert_eq!(m.函数.len(), 1, "应当只编出一个函数");
         assert_eq!(m.函数[0].名称, "整数函数");
         assert_eq!(skipped.len(), 1);
         assert_eq!(skipped[0].0, "文本函数");
-        let jit = 即时编译模块::加载(&m).expect("装载失败");
-        assert_eq!(unsafe { jit.取调用("整数函数", &[7]).unwrap() }, 21);
+        let 即时值 = 即时编译模块::加载(&m).expect("装载失败");
+        assert_eq!(unsafe { 即时值.取调用("整数函数", &[7]).unwrap() }, 21);
     }
 }

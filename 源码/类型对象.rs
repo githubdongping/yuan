@@ -179,7 +179,7 @@ macro_rules! 定义槽位 {
     整数实参           => ("__整数__", "__int__"),
     浮点值         => ("__浮点数__", "__float__"),
     complex       => ("__复数__", "__complex__"),
-    index         => ("__索引__", "__index__"),
+    下标2         => ("__索引__", "__index__"),
     // —— 上下文管理器 ——
     enter         => ("__进入__", "__enter__"),
     exit          => ("__退出__", "__exit__"),
@@ -188,7 +188,7 @@ macro_rules! 定义槽位 {
     qualname      => ("__限定名__", "__qualname__"),
     doc           => ("__文档__", "__doc__"),
     字典          => ("__字典__", "__dict__"),
-    module        => ("__模块__", "__module__"),
+    模块        => ("__模块__", "__module__"),
     // —— 异步协议 ——
     await_        => ("__等待__", "__await__"),
     aiter         => ("__异步迭代__", "__aiter__"),
@@ -240,28 +240,28 @@ impl 类型对象 {
 
     /// 自身在 MRO 中的位置（0 表示自身）。
     pub fn 方法解析下标(&self) -> Option<usize> {
-        let me = self as *const 类型对象;
+        let 自身值 = self as *const 类型对象;
         self.方法解析顺序
             .borrow()
             .iter()
-            .position(|t| std::ptr::eq(Rc::as_ptr(t), me))
+            .position(|t| std::ptr::eq(Rc::as_ptr(t), 自身值))
     }
 }
 
 /// 计算 C3 线性化 —— 对应 CPython 的 `新建类型` 中的 `mro_implementation` / `mro_internal`。
-pub fn 线性化合并(seqs: Vec<Vec<Rc<类型对象>>>) -> Option<Vec<Rc<类型对象>>> {
-    let mut seqs: Vec<Vec<Rc<类型对象>>> = seqs.into_iter().filter(|s| !s.is_empty()).collect();
+pub fn 线性化合并(序列集: Vec<Vec<Rc<类型对象>>>) -> Option<Vec<Rc<类型对象>>> {
+    let mut 序列集: Vec<Vec<Rc<类型对象>>> = 序列集.into_iter().filter(|s| !s.is_empty()).collect();
     let mut 结果: Vec<Rc<类型对象>> = Vec::new();
     loop {
-        seqs.retain(|s| !s.is_empty());
-        if seqs.is_empty() {
+        序列集.retain(|s| !s.is_empty());
+        if 序列集.is_empty() {
             break;
         }
         // 选取「不出现在任何其它序列尾部」的首元素。
         let mut candidate: Option<Rc<类型对象>> = None;
-        'outer: for 序列值 in &seqs {
+        'outer: for 序列值 in &序列集 {
             let 头部 = &序列值[0];
-            let in_tail = seqs.iter().any(|s| {
+            let in_tail = 序列集.iter().any(|s| {
                 s[1..]
                     .iter()
                     .any(|t| Rc::ptr_eq(t, 头部))
@@ -273,7 +273,7 @@ pub fn 线性化合并(seqs: Vec<Vec<Rc<类型对象>>>) -> Option<Vec<Rc<类型
         }
         let c = candidate?;
         结果.push(c.clone());
-        for 序列值 in seqs.iter_mut() {
+        for 序列值 in 序列集.iter_mut() {
             if Rc::ptr_eq(&序列值[0], &c) {
                 序列值.remove(0);
             }
@@ -303,20 +303,20 @@ pub fn 新建类型(
     });
 
     // MRO = [自身] + C3(bases 的 MRO 序列)
-    let mut seqs: Vec<Vec<Rc<类型对象>>> = Vec::new();
+    let mut 序列集: Vec<Vec<Rc<类型对象>>> = Vec::new();
     for b in 基类表 {
-        seqs.push(b.方法解析顺序.borrow().clone());
+        序列集.push(b.方法解析顺序.borrow().clone());
     }
-    seqs.push(基类表.to_vec());
-    let mro = 线性化合并(seqs).ok_or_else(|| {
+    序列集.push(基类表.to_vec());
+    let 方法序 = 线性化合并(序列集).ok_or_else(|| {
         crate::错误::运行时错误::新建(
             "TypeError",
             format!("无法为类 “{}” 计算方法解析顺序：基类顺序不一致", 名称),
         )
     })?;
-    let mut full = vec![t.clone()];
-    full.extend(mro);
-    *t.方法解析顺序.borrow_mut() = full;
+    let mut 完整值 = vec![t.clone()];
+    完整值.extend(方法序);
+    *t.方法解析顺序.borrow_mut() = 完整值;
 
     t.槽位表.borrow_mut().填充(&t);
     Ok(t)

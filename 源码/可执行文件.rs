@@ -105,8 +105,8 @@ pub fn 解析为(字节: &[u8]) -> Result<可执行文件布局, String> {
     for i in 0..节数 as usize {
         let 位置 = 节区表 + i * 40;
         let raw_name = 字节.get(位置..位置 + 8).ok_or_else(|| "节表越界".to_string())?;
-        let end = raw_name.iter().position(|&c| c == 0).unwrap_or(8);
-        let 名称 = String::from_utf8_lossy(&raw_name[..end]).to_string();
+        let 结束 = raw_name.iter().position(|&c| c == 0).unwrap_or(8);
+        let 名称 = String::from_utf8_lossy(&raw_name[..结束]).to_string();
         区段.push(节区 {
             名称: 名称,
             虚拟大小: 读32(字节, 位置 + 8)?,
@@ -137,8 +137,8 @@ pub fn 节区字节<'a>(字节: &'a [u8], s: &节区) -> &'a [u8] {
     if 起点 >= 字节.len() {
         return &[];
     }
-    let end = (起点 + len).min(字节.len());
-    &字节[起点..end]
+    let 结束 = (起点 + len).min(字节.len());
+    &字节[起点..结束]
 }
 
 /// 按名字找一个节区。
@@ -255,11 +255,11 @@ pub fn 强制固定基址(字节: &mut [u8]) -> Result<(), String> {
 }
 
 /// 把 VA 换成 RVA（我们保持 ImageBase 不变，所以就是减一下）。
-pub fn 虚拟地址转相对地址(可执行头: &可执行文件布局, va: u64) -> Option<u32> {
-    if va < 可执行头.映像基址 {
+pub fn 虚拟地址转相对地址(可执行头: &可执行文件布局, 可变参数: u64) -> Option<u32> {
+    if 可变参数 < 可执行头.映像基址 {
         return None;
     }
-    let rva = va - 可执行头.映像基址;
+    let rva = 可变参数 - 可执行头.映像基址;
     if rva > u32::MAX as u64 {
         return None;
     }
@@ -295,8 +295,8 @@ mod tests {
                 assert_eq!(数据.len() % 40, 0, ".zhsym 长度不是 40 的倍数");
                 assert!(s.特性 & IMAGE_SCN_MEM_READ != 0);
                 let 原文 = &数据[0..32];
-                let end = 原文.iter().position(|&c| c == 0).unwrap_or(32);
-                let 名称 = String::from_utf8_lossy(&原文[..end]).to_string();
+                let 结束 = 原文.iter().position(|&c| c == 0).unwrap_or(32);
+                let 名称 = String::from_utf8_lossy(&原文[..结束]).to_string();
                 assert!(名称.starts_with("源语言_"), "第一个符号名不对：{:?}", 名称);
             }
         }

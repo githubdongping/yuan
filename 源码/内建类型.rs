@@ -68,8 +68,8 @@ pub struct 内建类型表 {
 // 小工具
 // ———————————————————————————————————————————————————————————
 
-fn 类型错误(en: &str, msg: impl Into<String>) -> 运行时错误 {
-    运行时错误::新建("TypeError", format!("{}：{}", en, msg.into()))
+fn 类型错误(en: &str, 消息: impl Into<String>) -> 运行时错误 {
+    运行时错误::新建("TypeError", format!("{}：{}", en, 消息.into()))
 }
 
 /// 取第 `i` 个实参。
@@ -136,11 +136,11 @@ fn 创建(
     字典: HashMap<String, 值>,
     kind: 类型种类,
 ) -> Result<Rc<类型对象>, 运行时错误> {
-    let bases: Vec<Rc<类型对象>> = match 基准 {
+    let 基类集: Vec<Rc<类型对象>> = match 基准 {
         Some(b) => vec![b],
         None => Vec::new(),
     };
-    新建类型(名称, &bases, 字典, kind, false)
+    新建类型(名称, &基类集, 字典, kind, false)
 }
 
 /// 把「中文名 / 英文名 / 函数」三元组同时注册进类型字典。
@@ -544,8 +544,8 @@ fn 文本_标题化(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<�
 fn 文本_去空白(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let s = 取文本(&实参, 0, "strip")?;
     if 实参.len() > 1 {
-        let cs = 取文本(&实参, 1, "strip")?;
-        Ok(文本值(s.trim_matches(|c| cs.contains(c)).to_string()))
+        let 字符集 = 取文本(&实参, 1, "strip")?;
+        Ok(文本值(s.trim_matches(|c| 字符集.contains(c)).to_string()))
     } else {
         Ok(文本值(s.trim().to_string()))
     }
@@ -553,8 +553,8 @@ fn 文本_去空白(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<�
 fn 文本_去左空白(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let s = 取文本(&实参, 0, "lstrip")?;
     if 实参.len() > 1 {
-        let cs = 取文本(&实参, 1, "lstrip")?;
-        Ok(文本值(s.trim_start_matches(|c| cs.contains(c)).to_string()))
+        let 字符集 = 取文本(&实参, 1, "lstrip")?;
+        Ok(文本值(s.trim_start_matches(|c| 字符集.contains(c)).to_string()))
     } else {
         Ok(文本值(s.trim_start().to_string()))
     }
@@ -562,8 +562,8 @@ fn 文本_去左空白(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec
 fn 文本_去右空白(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let s = 取文本(&实参, 0, "rstrip")?;
     if 实参.len() > 1 {
-        let cs = 取文本(&实参, 1, "rstrip")?;
-        Ok(文本值(s.trim_end_matches(|c| cs.contains(c)).to_string()))
+        let 字符集 = 取文本(&实参, 1, "rstrip")?;
+        Ok(文本值(s.trim_end_matches(|c| 字符集.contains(c)).to_string()))
     } else {
         Ok(文本值(s.trim_end().to_string()))
     }
@@ -606,11 +606,11 @@ fn 文本_右分割(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<�
         if maxs < 0 {
             片段集
         } else {
-            let keep = (maxs + 1) as usize;
-            if 片段集.len() <= keep {
+            let 保留值 = (maxs + 1) as usize;
+            if 片段集.len() <= 保留值 {
                 片段集
             } else {
-                let cut = 片段集.len() - keep;
+                let cut = 片段集.len() - 保留值;
                 let 头部 = 片段集[..=cut].join(分隔符.as_str());
                 let mut 输出 = vec![头部];
                 输出.extend(片段集[cut + 1..].iter().cloned());
@@ -622,11 +622,11 @@ fn 文本_右分割(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<�
         if maxs < 0 {
             片段集
         } else {
-            let keep = (maxs + 1) as usize;
-            if 片段集.len() <= keep {
+            let 保留值 = (maxs + 1) as usize;
+            if 片段集.len() <= 保留值 {
                 片段集
             } else {
-                let cut = 片段集.len() - keep;
+                let cut = 片段集.len() - 保留值;
                 let 头部 = 片段集[..=cut].join(" ");
                 let mut 输出 = vec![头部];
                 输出.extend(片段集[cut + 1..].iter().cloned());
@@ -747,19 +747,19 @@ fn 文本_格式化(虚机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) 
                 字段.push(chars[j]);
                 j += 1;
             }
-            let mut conv: Option<char> = None;
+            let mut 转换: Option<char> = None;
             if j < chars.len() && chars[j] == '!' {
                 j += 1;
                 if j < chars.len() {
-                    conv = Some(chars[j]);
+                    转换 = Some(chars[j]);
                     j += 1;
                 }
             }
-            let mut spec = String::new();
+            let mut 说明 = String::new();
             if j < chars.len() && chars[j] == ':' {
                 j += 1;
                 while j < chars.len() && chars[j] != '}' {
-                    spec.push(chars[j]);
+                    说明.push(chars[j]);
                     j += 1;
                 }
             }
@@ -797,18 +797,18 @@ fn 文本_格式化(虚机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) 
                         v = 虚机.取属性(&v, &名称)?;
                     } else if rc[k] == '[' {
                         k += 1;
-                        let mut key = String::new();
+                        let mut 键值 = String::new();
                         while k < rc.len() && rc[k] != ']' {
-                            key.push(rc[k]);
+                            键值.push(rc[k]);
                             k += 1;
                         }
                         if k < rc.len() {
                             k += 1;
                         }
-                        let 下标 = if let Ok(n) = key.parse::<i64>() {
+                        let 下标 = if let Ok(n) = 键值.parse::<i64>() {
                             值::整数(n)
                         } else {
-                            值::文本(Rc::from(key.as_str()))
+                            值::文本(Rc::from(键值.as_str()))
                         };
                         v = 虚机.取项(&v, &下标)?;
                     } else {
@@ -816,8 +816,8 @@ fn 文本_格式化(虚机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) 
                     }
                 }
             }
-            if let Some(cv) = conv {
-                let text = match cv {
+            if let Some(cv) = 转换 {
+                let 文本2 = match cv {
                     'r' => 虚机.表示(&v)?,
                     's' => 虚机.转文本(&v)?,
                     'a' => 虚机.表示(&v)?,
@@ -828,9 +828,9 @@ fn 文本_格式化(虚机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) 
                         ))
                     }
                 };
-                v = 值::文本(Rc::from(text.as_str()));
+                v = 值::文本(Rc::from(文本2.as_str()));
             }
-            输出.push_str(&应用格式说明(虚机, &v, &spec)?);
+            输出.push_str(&应用格式说明(虚机, &v, &说明)?);
             i = j + 1;
         } else if c == '}' {
             if i + 1 < chars.len() && chars[i + 1] == '}' {
@@ -853,64 +853,64 @@ fn 文本_格式化(虚机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) 
 pub fn 应用格式说明(
     虚机: &mut crate::虚拟机::虚拟机,
     v: &值,
-    spec: &str,
+    说明: &str,
 ) -> Result<String, 运行时错误> {
-    if spec.is_empty() {
+    if 说明.is_empty() {
         return 虚机.转文本(v);
     }
-    let cs: Vec<char> = spec.chars().collect();
+    let 字符集: Vec<char> = 说明.chars().collect();
     let mut 下标 = 0usize;
-    let mut fill = ' ';
+    let mut 填充字符 = ' ';
     let mut align: Option<char> = None;
-    if cs.len() - 下标 >= 2 && matches!(cs[下标 + 1], '<' | '>' | '^' | '=') {
-        fill = cs[下标];
-        align = Some(cs[下标 + 1]);
+    if 字符集.len() - 下标 >= 2 && matches!(字符集[下标 + 1], '<' | '>' | '^' | '=') {
+        填充字符 = 字符集[下标];
+        align = Some(字符集[下标 + 1]);
         下标 += 2;
-    } else if cs.len() - 下标 >= 1 && matches!(cs[下标], '<' | '>' | '^' | '=') {
-        align = Some(cs[下标]);
+    } else if 字符集.len() - 下标 >= 1 && matches!(字符集[下标], '<' | '>' | '^' | '=') {
+        align = Some(字符集[下标]);
         下标 += 1;
     }
-    let mut sign: Option<char> = None;
-    if cs.len() - 下标 >= 1 && matches!(cs[下标], '+' | '-' | ' ') {
-        sign = Some(cs[下标]);
+    let mut 符号值: Option<char> = None;
+    if 字符集.len() - 下标 >= 1 && matches!(字符集[下标], '+' | '-' | ' ') {
+        符号值 = Some(字符集[下标]);
         下标 += 1;
     }
     let mut alt = false;
-    if cs.len() - 下标 >= 1 && cs[下标] == '#' {
+    if 字符集.len() - 下标 >= 1 && 字符集[下标] == '#' {
         alt = true;
         下标 += 1;
     }
     let mut 零值 = false;
-    if cs.len() - 下标 >= 1 && cs[下标] == '0' {
+    if 字符集.len() - 下标 >= 1 && 字符集[下标] == '0' {
         零值 = true;
         下标 += 1;
     }
     let mut 宽度 = 0usize;
-    while cs.len() - 下标 >= 1 && cs[下标].is_ascii_digit() {
-        宽度 = 宽度 * 10 + (cs[下标] as usize - '0' as usize);
+    while 字符集.len() - 下标 >= 1 && 字符集[下标].is_ascii_digit() {
+        宽度 = 宽度 * 10 + (字符集[下标] as usize - '0' as usize);
         下标 += 1;
     }
     let mut comma = false;
-    if cs.len() - 下标 >= 1 && cs[下标] == ',' {
+    if 字符集.len() - 下标 >= 1 && 字符集[下标] == ',' {
         comma = true;
         下标 += 1;
     }
     let mut prec: Option<usize> = None;
-    if cs.len() - 下标 >= 1 && cs[下标] == '.' {
+    if 字符集.len() - 下标 >= 1 && 字符集[下标] == '.' {
         下标 += 1;
         let mut p = 0usize;
-        while cs.len() - 下标 >= 1 && cs[下标].is_ascii_digit() {
-            p = p * 10 + (cs[下标] as usize - '0' as usize);
+        while 字符集.len() - 下标 >= 1 && 字符集[下标].is_ascii_digit() {
+            p = p * 10 + (字符集[下标] as usize - '0' as usize);
             下标 += 1;
         }
         prec = Some(p);
     }
-    let ty = if cs.len() - 下标 >= 1 { cs[下标] } else { '\0' };
+    let 类型值 = if 字符集.len() - 下标 >= 1 { 字符集[下标] } else { '\0' };
 
     let numeric = v.取数值();
-    let mut body: String;
+    let mut 主体: String;
     let mut negative = false;
-    match ty {
+    match 类型值 {
         'd' | 'b' | 'o' | 'x' | 'X' => {
             let n = match numeric {
                 Some(n) => n.取整数(),
@@ -923,7 +923,7 @@ pub fn 应用格式说明(
             };
             negative = n < 0;
             let a = n.unsigned_abs();
-            body = match ty {
+            主体 = match 类型值 {
                 'b' => format!("{:b}", a),
                 'o' => format!("{:o}", a),
                 'x' => format!("{:x}", a),
@@ -931,16 +931,16 @@ pub fn 应用格式说明(
                 _ => a.to_string(),
             };
             if alt {
-                body = match ty {
-                    'b' => format!("0b{}", body),
-                    'o' => format!("0o{}", body),
-                    'x' => format!("0x{}", body),
-                    'X' => format!("0X{}", body),
-                    _ => body,
+                主体 = match 类型值 {
+                    'b' => format!("0b{}", 主体),
+                    'o' => format!("0o{}", 主体),
+                    'x' => format!("0x{}", 主体),
+                    'X' => format!("0X{}", 主体),
+                    _ => 主体,
                 };
             }
             if comma {
-                body = 分组数字(&body, ',');
+                主体 = 分组数字(&主体, ',');
             }
         }
         'f' | 'F' | 'e' | 'E' | 'g' | 'G' | '%' => {
@@ -948,7 +948,7 @@ pub fn 应用格式说明(
             negative = x.is_sign_negative() && x != 0.0;
             let ax = x.abs();
             let p = prec.unwrap_or(6);
-            body = match ty {
+            主体 = match 类型值 {
                 'f' | 'F' => format!("{:.*}", p, ax),
                 'e' => format!("{:.*e}", p, ax),
                 'E' => format!("{:.*E}", p, ax),
@@ -963,26 +963,26 @@ pub fn 应用格式说明(
                 }
             };
             if comma {
-                body = 分组数字(&body, ',');
+                主体 = 分组数字(&主体, ',');
             }
         }
         'c' => {
             let n = numeric.map(|n| n.取整数()).unwrap_or(0);
-            body = char::from_u32(n as u32).map(|c| c.to_string()).unwrap_or_default();
+            主体 = char::from_u32(n as u32).map(|c| c.to_string()).unwrap_or_default();
         }
         's' | '\0' => {
             if comma && numeric.is_some() {
                 // `{1234567:,}` 这类写法：按千分位分组。
                 let n = numeric.as_ref().map(|x| x.取整数()).unwrap_or(0);
                 negative = n < 0;
-                body = 分组数字(&n.unsigned_abs().to_string(), ',');
+                主体 = 分组数字(&n.unsigned_abs().to_string(), ',');
                 if let Some(p) = prec {
-                    body = format!("{:.*}", p, n.unsigned_abs() as f64);
+                    主体 = format!("{:.*}", p, n.unsigned_abs() as f64);
                 }
             } else {
-                body = 虚机.转文本(v)?;
+                主体 = 虚机.转文本(v)?;
                 if let Some(p) = prec {
-                    body = body.chars().take(p).collect();
+                    主体 = 主体.chars().take(p).collect();
                 }
             }
         }
@@ -996,7 +996,7 @@ pub fn 应用格式说明(
     let sign_prefix = if negative {
         "-".to_string()
     } else if numeric.is_some() {
-        match sign {
+        match 符号值 {
             Some('+') => "+".to_string(),
             Some(' ') => " ".to_string(),
             _ => String::new(),
@@ -1004,17 +1004,17 @@ pub fn 应用格式说明(
     } else {
         String::new()
     };
-    body = format!("{}{}", sign_prefix, body);
-    let len = body.chars().count();
+    主体 = format!("{}{}", sign_prefix, 主体);
+    let len = 主体.chars().count();
     if len >= 宽度 {
-        return Ok(body);
+        return Ok(主体);
     }
-    let pad = 宽度 - len;
+    let 填充值 = 宽度 - len;
     let fillc = if 零值 && numeric.is_some() && align.is_none() {
         align = Some('=');
         '0'
     } else {
-        fill
+        填充字符
     };
     let al = align.unwrap_or_else(|| {
         if numeric.is_some() {
@@ -1024,27 +1024,27 @@ pub fn 应用格式说明(
         }
     });
     let padded = match al {
-        '<' => format!("{}{}", body, fillc.to_string().repeat(pad)),
+        '<' => format!("{}{}", 主体, fillc.to_string().repeat(填充值)),
         '^' => {
-            let left = pad / 2;
-            let right = pad - left;
+            let 左侧值 = 填充值 / 2;
+            let 右侧值 = 填充值 - 左侧值;
             format!(
                 "{}{}{}",
-                fillc.to_string().repeat(left),
-                body,
-                fillc.to_string().repeat(right)
+                fillc.to_string().repeat(左侧值),
+                主体,
+                fillc.to_string().repeat(右侧值)
             )
         }
         '=' => {
             // 符号后面补零。
-            if let Some(其余) = body.strip_prefix('-').or_else(|| body.strip_prefix('+')) {
-                let s = body.chars().next().unwrap();
-                format!("{}{}{}", s, fillc.to_string().repeat(pad), 其余)
+            if let Some(其余) = 主体.strip_prefix('-').or_else(|| 主体.strip_prefix('+')) {
+                let s = 主体.chars().next().unwrap();
+                format!("{}{}{}", s, fillc.to_string().repeat(填充值), 其余)
             } else {
-                format!("{}{}", fillc.to_string().repeat(pad), body)
+                format!("{}{}", fillc.to_string().repeat(填充值), 主体)
             }
         }
-        _ => format!("{}{}", fillc.to_string().repeat(pad), body),
+        _ => format!("{}{}", fillc.to_string().repeat(填充值), 主体),
     };
     Ok(padded)
 }
@@ -1063,10 +1063,10 @@ fn 分组数字(s: &str, 分隔符: char) -> String {
         Some(k) => (&s[..k], &s[k..]),
         None => (s, ""),
     };
-    let digits: Vec<char> = int_part.chars().filter(|c| c.is_ascii_digit()).collect();
+    let 数字集: Vec<char> = int_part.chars().filter(|c| c.is_ascii_digit()).collect();
     let mut 输出 = String::new();
-    let n = digits.len();
-    for (i, c) in digits.iter().enumerate() {
+    let n = 数字集.len();
+    for (i, c) in 数字集.iter().enumerate() {
         if i > 0 && (n - i) % 3 == 0 {
             输出.push(分隔符);
         }
@@ -1094,7 +1094,7 @@ fn 文本_交换大小写(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: 
 fn 文本_居中(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let s = 取文本(&实参, 0, "center")?;
     let w = 取整数(&实参, 1, "center")?.max(0) as usize;
-    let fill = if 实参.len() > 2 {
+    let 填充字符 = if 实参.len() > 2 {
         取文本(&实参, 2, "center")?
     } else {
         " ".to_string()
@@ -1104,15 +1104,15 @@ fn 文本_居中(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>)
         return Ok(文本值(s));
     }
     let 合计 = w - 当前;
-    let left = 合计 / 2;
-    let right = 合计 - left;
-    let fc: String = fill.chars().take(1).collect();
+    let 左侧值 = 合计 / 2;
+    let 右侧值 = 合计 - 左侧值;
+    let fc: String = 填充字符.chars().take(1).collect();
     let fc = if fc.is_empty() { " ".to_string() } else { fc };
     Ok(文本值(format!(
         "{}{}{}",
-        fc.repeat(left),
+        fc.repeat(左侧值),
         s,
-        fc.repeat(right)
+        fc.repeat(右侧值)
     )))
 }
 fn 文本_左对齐(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
@@ -1140,11 +1140,11 @@ fn 文本_补零(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>)
     if 当前 >= w {
         return Ok(文本值(s));
     }
-    let (sign, body) = match s.chars().next() {
+    let (符号值, 主体) = match s.chars().next() {
         Some(c) if c == '+' || c == '-' => (c.to_string(), s[c.len_utf8()..].to_string()),
         _ => (String::new(), s.clone()),
     };
-    Ok(文本值(format!("{}{}{}", sign, "0".repeat(w - 当前), body)))
+    Ok(文本值(format!("{}{}{}", 符号值, "0".repeat(w - 当前), 主体)))
 }
 fn 文本_展开制表(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let s = 取文本(&实参, 0, "expandtabs")?;
@@ -1157,9 +1157,9 @@ fn 文本_展开制表(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec
     let mut 列 = 0usize;
     for c in s.chars() {
         if c == '\t' {
-            let pad = n - (列 % n);
-            输出.push_str(&" ".repeat(pad));
-            列 += pad;
+            let 填充值 = n - (列 % n);
+            输出.push_str(&" ".repeat(填充值));
+            列 += 填充值;
         } else if c == '\n' || c == '\r' {
             输出.push(c);
             列 = 0;
@@ -1239,13 +1239,13 @@ fn 文本_可打印(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<�
 fn 文本_是标识符(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let s = 取文本(&实参, 0, "isidentifier")?;
     let mut 迭代项 = s.chars();
-    let ok = match 迭代项.next() {
+    let 成功值 = match 迭代项.next() {
         Some(c) => (c.is_alphabetic() || c == '_')
             && 迭代项.all(|c| c.is_alphanumeric() || c == '_')
             && crate::语法规范::关键字自(&s).is_none(),
         None => false,
     };
-    Ok(值::布尔(ok))
+    Ok(值::布尔(成功值))
 }
 fn 文本_仅ascii(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let s = 取文本(&实参, 0, "isascii")?;
@@ -1256,9 +1256,9 @@ fn 文本_翻译(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>)
     let 表 = 取实参(&实参, 1, "translate")?;
     let mut 输出 = String::new();
     for c in s.chars() {
-        let key = 值::整数(c as i64);
+        let 键值 = 值::整数(c as i64);
         let mapped = match 表 {
-            值::字典(d) => d.borrow().取(&key).cloned(),
+            值::字典(d) => d.borrow().取(&键值).cloned(),
             _ => None,
         };
         match mapped {
@@ -1367,19 +1367,19 @@ fn 文本_映射格式化(虚机: &mut crate::虚拟机::虚拟机, 实参: Vec<
                 字段.push(chars[j]);
                 j += 1;
             }
-            let mut conv = 's';
+            let mut 转换 = 's';
             if j < chars.len() && chars[j] == '!' {
                 j += 1;
                 if j < chars.len() {
-                    conv = chars[j];
+                    转换 = chars[j];
                     j += 1;
                 }
             }
-            let mut spec = String::new();
+            let mut 说明 = String::new();
             if j < chars.len() && chars[j] == ':' {
                 j += 1;
                 while j < chars.len() && chars[j] != '}' {
-                    spec.push(chars[j]);
+                    说明.push(chars[j]);
                     j += 1;
                 }
             }
@@ -1392,22 +1392,22 @@ fn 文本_映射格式化(虚机: &mut crate::虚拟机::虚拟机, 实参: Vec<
                     "映射格式化不支持位置参数，请写字段名",
                 ));
             }
-            let key = 值::文本(std::rc::Rc::from(字段.as_str()));
-            let v = match mapping.borrow().取(&key) {
+            let 键值 = 值::文本(std::rc::Rc::from(字段.as_str()));
+            let v = match mapping.borrow().取(&键值) {
                 Some(v) => v.clone(),
                 None => {
                     return Err(运行时错误::新建("KeyError", format!("键 “{}” 不存在", 字段)))
                 }
             };
-            let v = match conv {
+            let v = match 转换 {
                 'r' => 文本值(虚机.表示(&v)?),
                 'a' => 文本值(虚机.表示(&v)?),
                 _ => v,
             };
-            if spec.is_empty() {
+            if 说明.is_empty() {
                 输出.push_str(&虚机.转文本(&v)?);
             } else {
-                输出.push_str(&crate::内建类型::应用格式说明(虚机, &v, &spec)?);
+                输出.push_str(&crate::内建类型::应用格式说明(虚机, &v, &说明)?);
             }
             i = j + 1;
         } else if c == '}' {
@@ -1553,19 +1553,19 @@ fn 列表_排序(虚机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> 
     // 待排序的 (键值, 原值) 对；键函数只调用一次，与 CPython 一致。
     let mut 对组: Vec<(值, 值)> = Vec::with_capacity(n);
     for 迭代项 in 项目.iter() {
-        let key = match &key_fn {
+        let 键值 = match &key_fn {
             Some(f) => 虚机.调用值(f, vec![迭代项.clone()], vec![])?,
             None => 迭代项.clone(),
         };
-        对组.push((key, 迭代项.clone()));
+        对组.push((键值, 迭代项.clone()));
     }
     // 插入排序（错误无法从闭包里传播，所以手写）。
     for i in 1..n {
         let mut j = i;
         while j > 0 {
             let less = 虚机.比较(crate::语法树::比较运算::小于, &对组[j].0, &对组[j - 1].0)?;
-            let lt = less.为真();
-            let swap = if reverse { !lt } else { lt };
+            let 小于值 = less.为真();
+            let swap = if reverse { !小于值 } else { 小于值 };
             if swap {
                 对组.swap(j, j - 1);
                 j -= 1;
@@ -1933,10 +1933,10 @@ fn 取可选整数(实参: &[值], i: usize) -> Option<i64> {
 }
 
 /// 把可能为负的起止下标规整到 `[0, len]` 区间。
-fn 限制范围(len: usize, 起点: Option<i64>, end: Option<i64>) -> (usize, usize) {
+fn 限制范围(len: usize, 起点: Option<i64>, 结束: Option<i64>) -> (usize, usize) {
     let n = len as i64;
     let mut s = 起点.unwrap_or(0);
-    let mut e = end.unwrap_or(n);
+    let mut e = 结束.unwrap_or(n);
     if s < 0 {
         s += n;
     }
@@ -1949,11 +1949,11 @@ fn 限制范围(len: usize, 起点: Option<i64>, end: Option<i64>) -> (usize, us
 }
 
 /// 在 `hay[start..end]` 里找 `needle`，返回相对 `hay` 的绝对下标。
-fn 在范围内查找(hay: &[u8], needle: &[u8], 起点: usize, end: usize, rev: bool) -> Option<usize> {
-    if 起点 > end || end > hay.len() {
+fn 在范围内查找(hay: &[u8], needle: &[u8], 起点: usize, 结束: usize, rev: bool) -> Option<usize> {
+    if 起点 > 结束 || 结束 > hay.len() {
         return None;
     }
-    let window = &hay[起点..end];
+    let window = &hay[起点..结束];
     let 位置 = if rev {
         if needle.is_empty() {
             Some(window.len())
@@ -1988,10 +1988,10 @@ fn 字节串_十六进制(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: 
     }
     Ok(文本值(s))
 }
-fn 按空白分割(b: &[u8], maxsplit: i64) -> Vec<Vec<u8>> {
+fn 按空白分割(b: &[u8], 最大分割数: i64) -> Vec<Vec<u8>> {
     let mut 输出: Vec<Vec<u8>> = Vec::new();
     let mut i = 0usize;
-    if maxsplit < 0 {
+    if 最大分割数 < 0 {
         while i < b.len() {
             while i < b.len() && b[i].is_ascii_whitespace() {
                 i += 1;
@@ -2007,7 +2007,7 @@ fn 按空白分割(b: &[u8], maxsplit: i64) -> Vec<Vec<u8>> {
         }
         return 输出;
     }
-    while i < b.len() && 输出.len() < maxsplit as usize {
+    while i < b.len() && 输出.len() < 最大分割数 as usize {
         while i < b.len() && b[i].is_ascii_whitespace() {
             i += 1;
         }
@@ -2021,16 +2021,16 @@ fn 按空白分割(b: &[u8], maxsplit: i64) -> Vec<Vec<u8>> {
         输出.push(b[起点..i].to_vec());
     }
     let 其余 = 去空白边界(&b[i..], &None, true, false);
-    let tail = &b[i + 其余.0..];
-    if !tail.is_empty() {
-        输出.push(tail.to_vec());
+    let 尾部值 = &b[i + 其余.0..];
+    if !尾部值.is_empty() {
+        输出.push(尾部值.to_vec());
     }
     输出
 }
 
-fn 分割片段(b: &[u8], 分隔符: &Option<Vec<u8>>, maxsplit: i64) -> Result<Vec<Vec<u8>>, 运行时错误> {
+fn 分割片段(b: &[u8], 分隔符: &Option<Vec<u8>>, 最大分割数: i64) -> Result<Vec<Vec<u8>>, 运行时错误> {
     let 片段集 = match 分隔符 {
-        None => 按空白分割(b, maxsplit),
+        None => 按空白分割(b, 最大分割数),
         Some(分隔符) => {
             if 分隔符.is_empty() {
                 return Err(运行时错误::新建("ValueError", "分割：分隔符不能为空"));
@@ -2040,8 +2040,8 @@ fn 分割片段(b: &[u8], 分隔符: &Option<Vec<u8>>, maxsplit: i64) -> Result<
             let mut i = 0usize;
             let mut splits = 0i64;
             while i < b.len() {
-                if maxsplit >= 0
-                    && splits >= maxsplit
+                if 最大分割数 >= 0
+                    && splits >= 最大分割数
                     && i + 分隔符.len() <= b.len()
                     && &b[i..i + 分隔符.len()] == 分隔符.as_slice()
                 {
@@ -2068,8 +2068,8 @@ fn 分割片段(b: &[u8], 分隔符: &Option<Vec<u8>>, maxsplit: i64) -> Result<
 fn 字节串_分割(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let b = 取字节串(&实参, 0, "split")?;
     let 分隔符 = 取可选字节串(&实参, 1, "split")?;
-    let maxsplit = 取可选整数(&实参, 2).unwrap_or(-1);
-    let 片段集 = 分割片段(&b, &分隔符, maxsplit)?;
+    let 最大分割数 = 取可选整数(&实参, 2).unwrap_or(-1);
+    let 片段集 = 分割片段(&b, &分隔符, 最大分割数)?;
     let 列表项: Vec<值> = 片段集.into_iter().map(|p| 值::字节串(Rc::new(p))).collect();
     Ok(值::列表(Rc::new(std::cell::RefCell::new(列表项))))
 }
@@ -2083,14 +2083,14 @@ fn 字节串_替换(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<�
     }
     let mut 输出: Vec<u8> = Vec::new();
     let mut i = 0usize;
-    let mut done = 0i64;
+    let mut 完成值 = 0i64;
     while i < b.len() {
-        if (计数 < 0 || done < 计数)
+        if (计数 < 0 || 完成值 < 计数)
             && i + from.len() <= b.len()
             && &b[i..i + from.len()] == from.as_slice()
         {
             输出.extend_from_slice(&终点);
-            done += 1;
+            完成值 += 1;
             i += from.len();
         } else {
             输出.push(b[i]);
@@ -2099,43 +2099,43 @@ fn 字节串_替换(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<�
     }
     Ok(值::字节串(Rc::new(输出)))
 }
-fn 去空白字节(c: u8, set: &Option<Vec<u8>>) -> bool {
-    match set {
+fn 去空白字节(c: u8, 集合值2: &Option<Vec<u8>>) -> bool {
+    match 集合值2 {
         Some(s) => s.contains(&c),
         None => c.is_ascii_whitespace(),
     }
 }
-fn 去空白边界(b: &[u8], set: &Option<Vec<u8>>, left: bool, right: bool) -> (usize, usize) {
+fn 去空白边界(b: &[u8], 集合值2: &Option<Vec<u8>>, 左侧值: bool, 右侧值: bool) -> (usize, usize) {
     let mut 起点 = 0usize;
-    let mut end = b.len();
-    if left {
-        while 起点 < end && 去空白字节(b[起点], set) {
+    let mut 结束 = b.len();
+    if 左侧值 {
+        while 起点 < 结束 && 去空白字节(b[起点], 集合值2) {
             起点 += 1;
         }
     }
-    if right {
-        while end > 起点 && 去空白字节(b[end - 1], set) {
-            end -= 1;
+    if 右侧值 {
+        while 结束 > 起点 && 去空白字节(b[结束 - 1], 集合值2) {
+            结束 -= 1;
         }
     }
-    (起点, end)
+    (起点, 结束)
 }
 fn 字节串_去空白(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let b = 取字节串(&实参, 0, "strip")?;
-    let set = 取可选字节串(&实参, 1, "strip")?;
-    let (s, e) = 去空白边界(&b, &set, true, true);
+    let 集合值2 = 取可选字节串(&实参, 1, "strip")?;
+    let (s, e) = 去空白边界(&b, &集合值2, true, true);
     Ok(值::字节串(Rc::new(b[s..e].to_vec())))
 }
 fn 字节串_去左空白(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let b = 取字节串(&实参, 0, "lstrip")?;
-    let set = 取可选字节串(&实参, 1, "lstrip")?;
-    let (s, _) = 去空白边界(&b, &set, true, false);
+    let 集合值2 = 取可选字节串(&实参, 1, "lstrip")?;
+    let (s, _) = 去空白边界(&b, &集合值2, true, false);
     Ok(值::字节串(Rc::new(b[s..].to_vec())))
 }
 fn 字节串_去右空白(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let b = 取字节串(&实参, 0, "rstrip")?;
-    let set = 取可选字节串(&实参, 1, "rstrip")?;
-    let (_, e) = 去空白边界(&b, &set, false, true);
+    let 集合值2 = 取可选字节串(&实参, 1, "rstrip")?;
+    let (_, e) = 去空白边界(&b, &集合值2, false, true);
     Ok(值::字节串(Rc::new(b[..e].to_vec())))
 }
 fn 字节串_开始于(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
@@ -2240,11 +2240,11 @@ fn 字节串_连接(虚机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) 
     Ok(值::字节串(Rc::new(输出)))
 }
 
-fn 合并前段(mut 片段集: Vec<Vec<u8>>, keep: usize, 分隔符: &[u8]) -> Vec<Vec<u8>> {
-    if 片段集.len() <= keep {
+fn 合并前段(mut 片段集: Vec<Vec<u8>>, 保留值: usize, 分隔符: &[u8]) -> Vec<Vec<u8>> {
+    if 片段集.len() <= 保留值 {
         return 片段集;
     }
-    let n = 片段集.len() - keep + 1;
+    let n = 片段集.len() - 保留值 + 1;
     let mut 头部: Vec<u8> = Vec::new();
     for (i, p) in 片段集.drain(..n).enumerate() {
         if i > 0 {
@@ -2260,7 +2260,7 @@ fn 合并前段(mut 片段集: Vec<Vec<u8>>, keep: usize, 分隔符: &[u8]) -> V
 fn 字节串_右分割(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let b = 取字节串(&实参, 0, "rsplit")?;
     let sep_opt = 取可选字节串(&实参, 1, "rsplit")?;
-    let maxsplit = 取可选整数(&实参, 2).unwrap_or(-1);
+    let 最大分割数 = 取可选整数(&实参, 2).unwrap_or(-1);
     let 片段集 = match &sep_opt {
         None => 按空白分割(&b, -1),
         Some(分隔符) => {
@@ -2283,11 +2283,11 @@ fn 字节串_右分割(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec
             输出
         }
     };
-    let merged = if maxsplit < 0 {
+    let merged = if 最大分割数 < 0 {
         片段集
     } else {
         let 分隔符: &[u8] = sep_opt.as_deref().unwrap_or(b" ");
-        合并前段(片段集, (maxsplit + 1) as usize, 分隔符)
+        合并前段(片段集, (最大分割数 + 1) as usize, 分隔符)
     };
     let 列表项: Vec<值> = merged.into_iter().map(|p| 值::字节串(Rc::new(p))).collect();
     Ok(值::列表(Rc::new(std::cell::RefCell::new(列表项))))
@@ -2387,7 +2387,7 @@ fn 字节串_移除后缀(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: 
 
 fn 填充(实参: &[值], en: &str) -> Result<(usize, u8), 运行时错误> {
     let 宽度 = 取整数(实参, 1, en)?;
-    let fill = match 实参.get(2) {
+    let 填充字符 = match 实参.get(2) {
         None => b' ',
         Some(值::字节串(f)) => {
             if f.len() != 1 {
@@ -2399,39 +2399,39 @@ fn 填充(实参: &[值], en: &str) -> Result<(usize, u8), 运行时错误> {
             return Err(类型错误(en, format!("填充物应当是字节串，而得到「{}」", 其他.类型名())))
         }
     };
-    Ok((宽度.max(0) as usize, fill))
+    Ok((宽度.max(0) as usize, 填充字符))
 }
 fn 字节串_居中(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let b = 取字节串(&实参, 0, "center")?;
-    let (w, fill) = 填充(&实参, "center")?;
+    let (w, 填充字符) = 填充(&实参, "center")?;
     let n = b.len();
     if w <= n {
         return Ok(值::字节串(b));
     }
-    let left = (w - n) / 2;
-    let right = w - n - left;
-    let mut 输出 = vec![fill; left];
+    let 左侧值 = (w - n) / 2;
+    let 右侧值 = w - n - 左侧值;
+    let mut 输出 = vec![填充字符; 左侧值];
     输出.extend_from_slice(&b);
-    输出.extend(std::iter::repeat(fill).take(right));
+    输出.extend(std::iter::repeat(填充字符).take(右侧值));
     Ok(值::字节串(Rc::new(输出)))
 }
 fn 字节串_左对齐(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let b = 取字节串(&实参, 0, "ljust")?;
-    let (w, fill) = 填充(&实参, "ljust")?;
+    let (w, 填充字符) = 填充(&实参, "ljust")?;
     if w <= b.len() {
         return Ok(值::字节串(b));
     }
     let mut 输出 = b.as_ref().clone();
-    输出.extend(std::iter::repeat(fill).take(w - b.len()));
+    输出.extend(std::iter::repeat(填充字符).take(w - b.len()));
     Ok(值::字节串(Rc::new(输出)))
 }
 fn 字节串_右对齐(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let b = 取字节串(&实参, 0, "rjust")?;
-    let (w, fill) = 填充(&实参, "rjust")?;
+    let (w, 填充字符) = 填充(&实参, "rjust")?;
     if w <= b.len() {
         return Ok(值::字节串(b));
     }
-    let mut 输出 = vec![fill; w - b.len()];
+    let mut 输出 = vec![填充字符; w - b.len()];
     输出.extend_from_slice(&b);
     Ok(值::字节串(Rc::new(输出)))
 }
@@ -2441,14 +2441,14 @@ fn 字节串_补零(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<�
     if w <= b.len() {
         return Ok(值::字节串(b));
     }
-    let pad = w - b.len();
-    let (sign, body) = match b.first() {
+    let 填充值 = w - b.len();
+    let (符号值, 主体) = match b.first() {
         Some(&c) if c == b'+' || c == b'-' => (vec![c], b[1..].to_vec()),
         _ => (Vec::new(), b.as_ref().clone()),
     };
-    let mut 输出 = sign;
-    输出.extend(std::iter::repeat(b'0').take(pad));
-    输出.extend_from_slice(&body);
+    let mut 输出 = 符号值;
+    输出.extend(std::iter::repeat(b'0').take(填充值));
+    输出.extend_from_slice(&主体);
     Ok(值::字节串(Rc::new(输出)))
 }
 fn 字节串_展开制表(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
@@ -2533,8 +2533,8 @@ fn 字节数组_插入(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec
     let x = 取字节数组字节(&实参, 2, "insert")?;
     let mut v = b.borrow_mut();
     let n = v.len() as i64;
-    let at = if 下标 < 0 { (下标 + n).max(0) } else { 下标.min(n) };
-    v.insert(at as usize, x);
+    let 位置值 = if 下标 < 0 { (下标 + n).max(0) } else { 下标.min(n) };
+    v.insert(位置值 as usize, x);
     Ok(值::空)
 }
 
@@ -2555,11 +2555,11 @@ fn 字节数组_弹出(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec
         }
         None => -1,
     };
-    let at = if 下标 < 0 { 下标 + n } else { 下标 };
-    if at < 0 || at >= n {
+    let 位置值 = if 下标 < 0 { 下标 + n } else { 下标 };
+    if 位置值 < 0 || 位置值 >= n {
         return Err(运行时错误::新建("IndexError", format!("pop 索引越界：{}", 下标)));
     }
-    let x = v.remove(at as usize);
+    let x = v.remove(位置值 as usize);
     Ok(值::整数(x as i64))
 }
 
@@ -2623,17 +2623,17 @@ fn 字节数组_索引(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec
     let v = b.borrow();
     let n = v.len() as i64;
     let mut 起点 = 实参.get(2).map(|_| 取整数(&实参, 2, "index")).transpose()?.unwrap_or(0);
-    let mut end = 实参.get(3).map(|_| 取整数(&实参, 3, "index")).transpose()?.unwrap_or(n);
+    let mut 结束 = 实参.get(3).map(|_| 取整数(&实参, 3, "index")).transpose()?.unwrap_or(n);
     if 起点 < 0 {
         起点 += n;
     }
-    if end < 0 {
-        end += n;
+    if 结束 < 0 {
+        结束 += n;
     }
     let 起点 = 起点.max(0) as usize;
-    let end = (end.max(0) as usize).min(v.len());
-    if 起点 < end {
-        if let Some(i) = v[起点..end].iter().position(|&c| c == x) {
+    let 结束 = (结束.max(0) as usize).min(v.len());
+    if 起点 < 结束 {
+        if let Some(i) = v[起点..结束].iter().position(|&c| c == x) {
             return Ok(值::整数((起点 + i) as i64));
         }
     }
@@ -2668,8 +2668,8 @@ fn 字节数组_包装(v: Vec<u8>) -> 值 {
 fn 字节数组_分割(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 字节值 = 取字节数组(&实参, "split")?.borrow().clone();
     let 分隔符 = 取可选字节串(&实参, 1, "split")?;
-    let maxsplit = 取可选整数(&实参, 2).unwrap_or(-1);
-    let 片段集 = 分割片段(&字节值, &分隔符, maxsplit)?;
+    let 最大分割数 = 取可选整数(&实参, 2).unwrap_or(-1);
+    let 片段集 = 分割片段(&字节值, &分隔符, 最大分割数)?;
     let 列表项: Vec<值> = 片段集.into_iter().map(字节数组_包装).collect();
     Ok(值::列表(Rc::new(std::cell::RefCell::new(列表项))))
 }
@@ -2677,12 +2677,12 @@ fn 字节数组_分割(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec
 fn 字节数组_右分割(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 字节值 = 取字节数组(&实参, "rsplit")?.borrow().clone();
     let sep_opt = 取可选字节串(&实参, 1, "rsplit")?;
-    let maxsplit = 取可选整数(&实参, 2).unwrap_or(-1);
+    let 最大分割数 = 取可选整数(&实参, 2).unwrap_or(-1);
     let 片段集 = 分割片段(&字节值, &sep_opt, -1)?;
-    let merged = if maxsplit < 0 {
+    let merged = if 最大分割数 < 0 {
         片段集
     } else {
-        合并前段(片段集, (maxsplit + 1) as usize, sep_opt.as_deref().unwrap_or(b" "))
+        合并前段(片段集, (最大分割数 + 1) as usize, sep_opt.as_deref().unwrap_or(b" "))
     };
     let 列表项: Vec<值> = merged.into_iter().map(字节数组_包装).collect();
     Ok(值::列表(Rc::new(std::cell::RefCell::new(列表项))))
@@ -2741,8 +2741,8 @@ fn 字节数组_分割行(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: 
 
 fn 字节数组_去空白(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 字节值 = 取字节数组(&实参, "strip")?.borrow().clone();
-    let set = 取可选字节串(&实参, 1, "strip")?;
-    let (s, e) = 去空白边界(&字节值, &set, true, true);
+    let 集合值2 = 取可选字节串(&实参, 1, "strip")?;
+    let (s, e) = 去空白边界(&字节值, &集合值2, true, true);
     Ok(字节数组_包装(字节值[s..e].to_vec()))
 }
 
@@ -2756,12 +2756,12 @@ fn 字节数组_替换(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec
     }
     let mut 输出: Vec<u8> = Vec::new();
     let mut i = 0usize;
-    let mut done = 0i64;
+    let mut 完成值 = 0i64;
     while i < 字节值.len() {
-        if (计数 < 0 || done < 计数) && i + from.len() <= 字节值.len() && &字节值[i..i + from.len()] == from.as_slice() {
+        if (计数 < 0 || 完成值 < 计数) && i + from.len() <= 字节值.len() && &字节值[i..i + from.len()] == from.as_slice() {
             输出.extend_from_slice(&终点);
             i += from.len();
-            done += 1;
+            完成值 += 1;
         } else {
             输出.push(字节值[i]);
             i += 1;
@@ -2985,12 +2985,12 @@ fn 整数_转字节(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<�
 
 fn 整数_从字节(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     // `整数.从字节(...)` 是类方法：第一个实参是类型，真正的数据在 args[1]。
-    let off = if matches!(实参.get(0), Some(值::字节串(_)) | Some(值::字节数组(_))) {
+    let 偏移2 = if matches!(实参.get(0), Some(值::字节串(_)) | Some(值::字节数组(_))) {
         0
     } else {
         1
     };
-    let bytes = match 实参.get(off) {
+    let bytes = match 实参.get(偏移2) {
         Some(值::字节串(b)) => b.clone(),
         Some(值::字节数组(b)) => std::rc::Rc::new(b.borrow().clone()),
         Some(_) => return Err(运行时错误::新建("TypeError", "从字节 需要一个字节串")),
@@ -2999,8 +2999,8 @@ fn 整数_从字节(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<�
     if bytes.len() > 8 {
         return Err(运行时错误::新建("OverflowError", "从字节 暂支持最多 8 字节"));
     }
-    let little = 字节序参数(&实参, off + 1)?;
-    let signed = matches!(实参.get(off + 2), Some(值::布尔(true)));
+    let little = 字节序参数(&实参, 偏移2 + 1)?;
+    let signed = matches!(实参.get(偏移2 + 2), Some(值::布尔(true)));
     let mut 原文: i128 = 0;
     for (k, b) in bytes.iter().enumerate() {
         let shift = if little { k * 8 } else { (bytes.len() - 1 - k) * 8 };
@@ -3044,12 +3044,12 @@ fn 浮点数_十六进制(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: 
         ));
     }
     // 与 CPython 的 float.hex 一致：0x1.<尾数>p±<指数>，尾数去掉末尾 0。
-    let sign = if f.is_sign_negative() { "-" } else { "" };
+    let 符号值 = if f.is_sign_negative() { "-" } else { "" };
     let 位集 = f.abs().to_bits();
     let exp = ((位集 >> 52) & 0x7ff) as i64;
     let mant = 位集 & ((1u64 << 52) - 1);
     if f == 0.0 {
-        return Ok(值::文本(format!("{}0x0.0p+0", sign).into()));
+        return Ok(值::文本(format!("{}0x0.0p+0", 符号值).into()));
     }
     let (lead, e) = if exp == 0 {
         (0u64, -1022i64)
@@ -3060,7 +3060,7 @@ fn 浮点数_十六进制(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: 
     if mant == 0 && lead == 0 {
         frac = "0".to_string();
     }
-    Ok(值::文本(format!("{}0x{}.{}p{}{}", sign, lead, frac, if e < 0 { "-" } else { "+" }, e.abs()).into()))
+    Ok(值::文本(format!("{}0x{}.{}p{}{}", 符号值, lead, frac, if e < 0 { "-" } else { "+" }, e.abs()).into()))
 }
 
 fn 浮点数_整数比(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
@@ -3125,11 +3125,11 @@ fn 生成器_发送(虚机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) 
 
 fn 生成器_抛出(虚机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let g = 取生成器(&实参, "throw")?;
-    let exc = match 实参.get(1).cloned().unwrap_or(值::空) {
+    let 异常 = match 实参.get(1).cloned().unwrap_or(值::空) {
         值::类型(t) if t.是异常 => 虚机.调用值(&值::类型(t), vec![], vec![])?,
         其他 => 其他,
     };
-    match 虚机.恢复生成器扩展(&g, None, Some(exc))? {
+    match 虚机.恢复生成器扩展(&g, None, Some(异常))? {
         Some(v) => Ok(v),
         None => Err(虚机.构造运行时错误("StopIteration", "生成器已经结束")),
     }
@@ -3140,8 +3140,8 @@ fn 生成器_关闭(虚机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) 
     if g.borrow().已完成 {
         return Ok(值::空);
     }
-    let exc = 虚机.异常项.创建实例("GeneratorExit", "")?;
-    match 虚机.恢复生成器扩展(&g, None, Some(exc)) {
+    let 异常 = 虚机.异常项.创建实例("GeneratorExit", "")?;
+    match 虚机.恢复生成器扩展(&g, None, Some(异常)) {
         // 生成器接住 GeneratorExit 之后还继续让出：CPython 报 运行时错误。
         Ok(Some(_)) => Err(虚机.构造运行时错误("RuntimeError", "生成器忽略了 GeneratorExit")),
         Ok(None) => Ok(值::空),
@@ -3365,7 +3365,7 @@ fn 内存视图_转换(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec
             "“转换”的字节长度不是元素大小的整数倍",
         ));
     }
-    let shape: Vec<usize> = match 实参.get(2) {
+    let 形状2: Vec<usize> = match 实参.get(2) {
         Some(值::列表(l)) => {
             let l = l.borrow();
             let mut dims = Vec::with_capacity(l.len());
@@ -3405,7 +3405,7 @@ fn 内存视图_转换(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec
             ))
         }
     };
-    let 合计: usize = shape.iter().product();
+    let 合计: usize = 形状2.iter().product();
     if 合计 * itemsize != m.字节数 {
         return Err(运行时错误::新建(
             "ValueError",
@@ -3417,7 +3417,7 @@ fn 内存视图_转换(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec
         m.偏移,
         format,
         itemsize,
-        shape,
+        形状2,
     ))))
 }
 
@@ -3433,12 +3433,12 @@ fn 内存视图_项目大小(_虚拟机: &mut crate::虚拟机::虚拟机, 实�
 
 fn 内存视图_形状(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let m = 内存视图_对象(&实参[0])?;
-    let shape: Vec<值> = if m.形状.is_empty() {
+    let 形状2: Vec<值> = if m.形状.is_empty() {
         vec![值::整数(m.长度() as i64)]
     } else {
         m.形状.iter().map(|d| 值::整数(*d as i64)).collect()
     };
-    Ok(值::列表(Rc::new(std::cell::RefCell::new(shape))))
+    Ok(值::列表(Rc::new(std::cell::RefCell::new(形状2))))
 }
 
 fn 内存视图_字节数(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {

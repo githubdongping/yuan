@@ -41,10 +41,10 @@ pub struct 内存视图对象 {
 
 impl 内存视图对象 {
     /// 字节视图（格式 `B`、一维、连续）。
-    pub fn 新建(buf: Rc<RefCell<Vec<u8>>>, off: usize, nbytes: usize) -> Self {
+    pub fn 新建(缓冲区: Rc<RefCell<Vec<u8>>>, 偏移2: usize, nbytes: usize) -> Self {
         内存视图对象 {
-            缓冲: buf,
-            偏移: off,
+            缓冲: 缓冲区,
+            偏移: 偏移2,
             字节数: nbytes,
             格式: Rc::from("B"),
             项大小: 1,
@@ -55,28 +55,28 @@ impl 内存视图对象 {
 
     /// 按 C 顺序排布的连续视图（`转换` 用）。
     pub fn 连续(
-        buf: Rc<RefCell<Vec<u8>>>,
-        off: usize,
+        缓冲区: Rc<RefCell<Vec<u8>>>,
+        偏移2: usize,
         format: Rc<str>,
         itemsize: usize,
-        shape: Vec<usize>,
+        形状2: Vec<usize>,
     ) -> Self {
-        let 合计: usize = shape.iter().product();
+        let 合计: usize = 形状2.iter().product();
         let nbytes = 合计 * itemsize;
-        let mut strides = vec![0isize; shape.len().max(1)];
+        let mut strides = vec![0isize; 形状2.len().max(1)];
         let mut 累加器 = itemsize as isize;
-        for i in (0..shape.len()).rev() {
+        for i in (0..形状2.len()).rev() {
             strides[i] = 累加器;
-            累加器 *= shape[i] as isize;
+            累加器 *= 形状2[i] as isize;
         }
-        let shape = if shape.is_empty() { vec![合计] } else { shape };
+        let 形状2 = if 形状2.is_empty() { vec![合计] } else { 形状2 };
         内存视图对象 {
-            缓冲: buf,
-            偏移: off,
+            缓冲: 缓冲区,
+            偏移: 偏移2,
             字节数: nbytes,
             格式: format,
             项大小: itemsize,
-            形状: shape,
+            形状: 形状2,
             步长: strides,
         }
     }
@@ -123,13 +123,13 @@ impl 内存视图对象 {
     }
 
     fn 在位置解码(&self, 起点: usize) -> Option<值> {
-        let end = 起点 + self.项大小;
-        if end > self.缓冲.borrow().len() {
+        let 结束 = 起点 + self.项大小;
+        if 结束 > self.缓冲.borrow().len() {
             return None;
         }
-        let buf = self.缓冲.borrow();
+        let 缓冲区 = self.缓冲.borrow();
         let le = self.小端();
-        let b = |k: usize| buf[起点 + k];
+        let b = |k: usize| 缓冲区[起点 + k];
         Some(match (self.格式字符(), self.项大小) {
             ('b', 1) => 值::整数(b(0) as i8 as i64),
             ('B', 1) | ('c', 1) => 值::整数(b(0) as i64),
@@ -186,8 +186,8 @@ impl 内存视图对象 {
     }
 
     fn 在位置编码(&self, 起点: usize, v: &值) -> bool {
-        let end = 起点 + self.项大小;
-        if end > self.缓冲.borrow().len() {
+        let 结束 = 起点 + self.项大小;
+        if 结束 > self.缓冲.borrow().len() {
             return false;
         }
         let le = self.小端();
@@ -195,12 +195,12 @@ impl 内存视图对象 {
             Some(n) => n,
             None => match v {
                 值::浮点(f) => {
-                    let mut buf = self.缓冲.borrow_mut();
+                    let mut 缓冲区 = self.缓冲.borrow_mut();
                     if self.格式字符() == 'f' && self.项大小 == 4 {
                         let b = (*f as f32).to_le_bytes();
-                        if le { buf[起点..end].copy_from_slice(&b[..4]); } else { buf[起点..end].copy_from_slice(&(*f as f32).to_be_bytes()[..4]); }
+                        if le { 缓冲区[起点..结束].copy_from_slice(&b[..4]); } else { 缓冲区[起点..结束].copy_from_slice(&(*f as f32).to_be_bytes()[..4]); }
                     } else if self.格式字符() == 'd' && self.项大小 == 8 {
-                        if le { buf[起点..end].copy_from_slice(&f.to_le_bytes()); } else { buf[起点..end].copy_from_slice(&f.to_be_bytes()); }
+                        if le { 缓冲区[起点..结束].copy_from_slice(&f.to_le_bytes()); } else { 缓冲区[起点..结束].copy_from_slice(&f.to_be_bytes()); }
                     } else {
                         return false;
                     }
@@ -209,15 +209,15 @@ impl 内存视图对象 {
                 _ => return false,
             },
         };
-        let mut buf = self.缓冲.borrow_mut();
+        let mut 缓冲区 = self.缓冲.borrow_mut();
         match (self.格式字符(), self.项大小) {
-            ('b', 1) | ('B', 1) | ('c', 1) => buf[起点] = n as u8,
-            ('h', 2) => { let b = (n as i16).to_le_bytes(); if le { buf[起点..end].copy_from_slice(&b); } else { buf[起点..end].copy_from_slice(&(n as i16).to_be_bytes()); } }
-            ('H', 2) => { if le { buf[起点..end].copy_from_slice(&(n as u16).to_le_bytes()); } else { buf[起点..end].copy_from_slice(&(n as u16).to_be_bytes()); } }
-            ('i' | 'l', 4) => { if le { buf[起点..end].copy_from_slice(&(n as i32).to_le_bytes()); } else { buf[起点..end].copy_from_slice(&(n as i32).to_be_bytes()); } }
-            ('I' | 'L', 4) => { if le { buf[起点..end].copy_from_slice(&(n as u32).to_le_bytes()); } else { buf[起点..end].copy_from_slice(&(n as u32).to_be_bytes()); } }
-            ('q', 8) => { if le { buf[起点..end].copy_from_slice(&n.to_le_bytes()); } else { buf[起点..end].copy_from_slice(&n.to_be_bytes()); } }
-            ('Q', 8) => { if le { buf[起点..end].copy_from_slice(&(n as u64).to_le_bytes()); } else { buf[起点..end].copy_from_slice(&(n as u64).to_be_bytes()); } }
+            ('b', 1) | ('B', 1) | ('c', 1) => 缓冲区[起点] = n as u8,
+            ('h', 2) => { let b = (n as i16).to_le_bytes(); if le { 缓冲区[起点..结束].copy_from_slice(&b); } else { 缓冲区[起点..结束].copy_from_slice(&(n as i16).to_be_bytes()); } }
+            ('H', 2) => { if le { 缓冲区[起点..结束].copy_from_slice(&(n as u16).to_le_bytes()); } else { 缓冲区[起点..结束].copy_from_slice(&(n as u16).to_be_bytes()); } }
+            ('i' | 'l', 4) => { if le { 缓冲区[起点..结束].copy_from_slice(&(n as i32).to_le_bytes()); } else { 缓冲区[起点..结束].copy_from_slice(&(n as i32).to_be_bytes()); } }
+            ('I' | 'L', 4) => { if le { 缓冲区[起点..结束].copy_from_slice(&(n as u32).to_le_bytes()); } else { 缓冲区[起点..结束].copy_from_slice(&(n as u32).to_be_bytes()); } }
+            ('q', 8) => { if le { 缓冲区[起点..结束].copy_from_slice(&n.to_le_bytes()); } else { 缓冲区[起点..结束].copy_from_slice(&n.to_be_bytes()); } }
+            ('Q', 8) => { if le { 缓冲区[起点..结束].copy_from_slice(&(n as u64).to_le_bytes()); } else { 缓冲区[起点..结束].copy_from_slice(&(n as u64).to_be_bytes()); } }
             _ => return false,
         }
         true
@@ -226,57 +226,57 @@ impl 内存视图对象 {
     /// 取第 `i` 个一维子视图（多维下标用）。
     pub fn 子视图(&self, i: usize) -> 内存视图对象 {
         let stride = self.步长.first().copied().unwrap_or(1);
-        let off = (self.偏移 as isize + i as isize * stride).max(0) as usize;
-        let shape = if self.形状.len() > 1 { self.形状[1..].to_vec() } else { vec![1] };
+        let 偏移2 = (self.偏移 as isize + i as isize * stride).max(0) as usize;
+        let 形状2 = if self.形状.len() > 1 { self.形状[1..].to_vec() } else { vec![1] };
         let strides = if self.步长.len() > 1 { self.步长[1..].to_vec() } else { vec![self.项大小 as isize] };
-        let nbytes = shape.iter().product::<usize>() * self.项大小;
+        let nbytes = 形状2.iter().product::<usize>() * self.项大小;
         内存视图对象 {
             缓冲: self.缓冲.clone(),
-            偏移: off,
+            偏移: 偏移2,
             字节数: nbytes,
             格式: self.格式.clone(),
             项大小: self.项大小,
-            形状: shape,
+            形状: 形状2,
             步长: strides,
         }
     }
 
     /// 对第一维做切片（`step` 可为负），产生带 stride 的新视图。
-    pub fn 首维切片(&self, 起点: usize, stop: isize, step: isize) -> 内存视图对象 {
+    pub fn 首维切片(&self, 起点: usize, 停止值: isize, step: isize) -> 内存视图对象 {
         let stride0 = self.步长.first().copied().unwrap_or(1);
-        let off = (self.偏移 as isize + 起点 as isize * stride0).max(0) as usize;
-        let mut shape = self.形状.clone();
-        if shape.is_empty() {
-            shape.push(0);
+        let 偏移2 = (self.偏移 as isize + 起点 as isize * stride0).max(0) as usize;
+        let mut 形状2 = self.形状.clone();
+        if 形状2.is_empty() {
+            形状2.push(0);
         }
         let mut 计数 = 0usize;
         if step > 0 {
             let mut i = 起点 as isize;
-            while i < stop {
+            while i < 停止值 {
                 计数 += 1;
                 i += step;
             }
         } else if step < 0 {
             let mut i = 起点 as isize;
-            while i > stop {
+            while i > 停止值 {
                 计数 += 1;
                 i += step;
             }
         }
-        shape[0] = 计数;
+        形状2[0] = 计数;
         let mut strides = self.步长.clone();
         if strides.is_empty() {
             strides.push(self.项大小 as isize);
         }
         strides[0] *= step;
-        let nbytes = shape.iter().product::<usize>() * self.项大小;
+        let nbytes = 形状2.iter().product::<usize>() * self.项大小;
         内存视图对象 {
             缓冲: self.缓冲.clone(),
-            偏移: off,
+            偏移: 偏移2,
             字节数: nbytes,
             格式: self.格式.clone(),
             项大小: self.项大小,
-            形状: shape,
+            形状: 形状2,
             步长: strides,
         }
     }
@@ -303,10 +303,10 @@ impl 内存视图对象 {
     pub fn 转字节串(&self) -> Vec<u8> {
         let mut 输出 = Vec::with_capacity(self.字节数);
         if self.形状.len() <= 1 {
-            let buf = self.缓冲.borrow();
+            let 缓冲区 = self.缓冲.borrow();
             for i in 0..self.长度() {
                 let s = self.字节位置(i);
-                输出.extend_from_slice(&buf[s..s + self.项大小]);
+                输出.extend_from_slice(&缓冲区[s..s + self.项大小]);
             }
         } else {
             for i in 0..self.形状[0] {
@@ -468,9 +468,9 @@ pub enum 值 {
     /// 切片（`a[1:2]` 的下标部分）。
     切片 {
         /// 下界。
-        lower: Option<Box<值>>,
+        下界: Option<Box<值>>,
         /// 上界。
-        upper: Option<Box<值>>,
+        上界: Option<Box<值>>,
         /// 步长。
         step: Option<Box<值>>,
     },
@@ -480,13 +480,13 @@ pub enum 值 {
 #[derive(Debug)]
 pub enum 迭代来源 {
     /// 序列：列表、元组等。
-    序列 { 项目: Vec<值>, index: usize },
+    序列 { 项目: Vec<值>, 下标2: usize },
     /// 整数区间。
-    范围 { current: i64, end: i64, step: i64 },
+    范围 { current: i64, 结束: i64, step: i64 },
     /// 字典：产出键。
-    字典 { 项目: Vec<值>, index: usize },
+    字典 { 项目: Vec<值>, 下标2: usize },
     /// 文本：产出字符。
-    文本 { chars: Vec<char>, index: usize },
+    文本 { chars: Vec<char>, 下标2: usize },
     /// 自定义：走对象的 `__下一个__`。
     自定义 { 对象: 值 },
     /// 生成器：每次迭代都恢复它的帧。
@@ -970,17 +970,17 @@ impl PartialEq for 值 {
                 if ka != kb {
                     return false;
                 }
-                let (va, vb) = (字典视图项目(a, *ka), 字典视图项目(b, *kb));
-                va.len() == vb.len() && va.iter().all(|x| vb.iter().any(|y| x == y))
+                let (可变参数, vb) = (字典视图项目(a, *ka), 字典视图项目(b, *kb));
+                可变参数.len() == vb.len() && 可变参数.iter().all(|x| vb.iter().any(|y| x == y))
             }
             (值::字典视图(a, 0), 值::集合(s)) | (值::集合(s), 值::字典视图(a, 0)) => {
-                let va = 字典视图项目(a, 0);
+                let 可变参数 = 字典视图项目(a, 0);
                 let vb = s.borrow();
-                va.len() == vb.长度() && va.iter().all(|x| vb.包含(x))
+                可变参数.len() == vb.长度() && 可变参数.iter().all(|x| vb.包含(x))
             }
             (值::字典视图(a, 0), 值::冻结集合(s)) | (值::冻结集合(s), 值::字典视图(a, 0)) => {
-                let va = 字典视图项目(a, 0);
-                va.len() == s.len() && va.iter().all(|x| s.contains(x))
+                let 可变参数 = 字典视图项目(a, 0);
+                可变参数.len() == s.len() && 可变参数.iter().all(|x| s.contains(x))
             }
             (值::冻结集合(a), 值::冻结集合(b)) => {
                 a.len() == b.len() && a.iter().all(|x| b.contains(x))
@@ -994,7 +994,7 @@ impl PartialEq for 值 {
             (值::迭代器(a), 值::迭代器(b)) => Rc::ptr_eq(a, b),
             (值::生成器(a), 值::生成器(b)) => Rc::ptr_eq(a, b),
             (值::未来(a), 值::未来(b)) => Rc::ptr_eq(a, b),
-            (值::切片 { lower: l1, upper: u1, step: s1 }, 值::切片 { lower: l2, upper: u2, step: s2 }) => {
+            (值::切片 { 下界: l1, 上界: u1, step: s1 }, 值::切片 { 下界: l2, 上界: u2, step: s2 }) => {
                 let opt_eq = |a: &Option<Box<值>>, b: &Option<Box<值>>| match (a, b) {
                     (None, None) => true,
                     (Some(x), Some(y)) => x == y,
@@ -1010,148 +1010,148 @@ impl PartialEq for 值 {
 impl Eq for 值 {}
 
 impl Hash for 值 {
-    fn hash<H: Hasher>(&self, state: &mut H) {
+    fn hash<H: Hasher>(&self, 状态值: &mut H) {
         // 数值统一：整数 1、浮点 1.0、布尔 真 必须得到相同的哈希。
         match self {
             值::布尔(b) => {
-                state.write_u8(0);
-                state.write_i64(*b as i64);
+                状态值.write_u8(0);
+                状态值.write_i64(*b as i64);
             }
             值::整数(i) => {
-                state.write_u8(0);
-                state.write_i64(*i);
+                状态值.write_u8(0);
+                状态值.write_i64(*i);
             }
             值::大整数(b) => {
                 // 标记 2 与整数的 0 区分开；因为超出 `i64` 的数永远不以 `Int` 存在，
                 // 两者不可能代表同一个值，也就不需要哈希一致。
-                state.write_u8(2);
-                state.write_u8(b.负 as u8);
+                状态值.write_u8(2);
+                状态值.write_u8(b.负 as u8);
                 for d in &b.位 {
-                    state.write_u32(*d);
+                    状态值.write_u32(*d);
                 }
             }
             值::浮点(f) => {
-                state.write_u8(0);
+                状态值.write_u8(0);
                 if f.fract() == 0.0 && f.is_finite() && *f >= i64::MIN as f64 && *f <= i64::MAX as f64
                 {
-                    state.write_i64(*f as i64);
+                    状态值.write_i64(*f as i64);
                 } else {
-                    state.write_u64(f.to_bits());
+                    状态值.write_u64(f.to_bits());
                 }
             }
             值::空 => {
-                state.write_u8(1);
+                状态值.write_u8(1);
             }
             值::未实现 => {
-                state.write_u8(2);
+                状态值.write_u8(2);
             }
             值::文本(s) => {
-                state.write_u8(3);
-                state.write(s.as_bytes());
+                状态值.write_u8(3);
+                状态值.write(s.as_bytes());
             }
             值::字节串(b) => {
-                state.write_u8(4);
-                state.write(b);
+                状态值.write_u8(4);
+                状态值.write(b);
             }
             值::字节数组(b) => {
-                state.write_u8(17);
-                state.write_usize(Rc::as_ptr(b) as usize);
+                状态值.write_u8(17);
+                状态值.write_usize(Rc::as_ptr(b) as usize);
             }
             值::复数(re, im) => {
-                state.write_u8(19);
-                state.write_u64(re.to_bits());
-                state.write_u64(im.to_bits());
+                状态值.write_u8(19);
+                状态值.write_u64(re.to_bits());
+                状态值.write_u64(im.to_bits());
             }
             值::分数(数值实参, den) => {
-                state.write_u8(20);
-                state.write_i64(*数值实参);
-                state.write_i64(*den);
+                状态值.write_u8(20);
+                状态值.write_i64(*数值实参);
+                状态值.write_i64(*den);
             }
             值::十进制(v, s) => {
-                state.write_u8(21);
+                状态值.write_u8(21);
                 let (v, s) = 十进制去尾零(*v, *s);
-                state.write_i128(v);
-                state.write_u32(s);
+                状态值.write_i128(v);
+                状态值.write_u32(s);
             }
             值::内存视图(m) => {
-                state.write_u8(22);
-                state.write_usize(Rc::as_ptr(&m.缓冲) as usize);
-                state.write_usize(m.偏移);
-                state.write_usize(m.字节数);
+                状态值.write_u8(22);
+                状态值.write_usize(Rc::as_ptr(&m.缓冲) as usize);
+                状态值.write_usize(m.偏移);
+                状态值.write_usize(m.字节数);
             }
             值::部分(p) => {
-                state.write_u8(23);
-                state.write_usize(Rc::as_ptr(p) as usize);
+                状态值.write_u8(23);
+                状态值.write_usize(Rc::as_ptr(p) as usize);
             }
             值::元组(t) => {
-                state.write_u8(5);
-                state.write_usize(t.len());
+                状态值.write_u8(5);
+                状态值.write_usize(t.len());
                 for v in t.iter() {
-                    v.hash(state);
+                    v.hash(状态值);
                 }
             }
             值::列表(l) => {
-                state.write_u8(6);
-                state.write_usize(l.borrow().len());
+                状态值.write_u8(6);
+                状态值.write_usize(l.borrow().len());
             }
             值::字典(d) => {
-                state.write_u8(7);
-                state.write_usize(d.borrow().长度());
+                状态值.write_u8(7);
+                状态值.write_usize(d.borrow().长度());
             }
             值::字典视图(d, k) => {
-                state.write_u8(24);
-                state.write_u8(*k);
-                state.write_usize(d.borrow().长度());
+                状态值.write_u8(24);
+                状态值.write_u8(*k);
+                状态值.write_usize(d.borrow().长度());
             }
             值::集合(s) => {
-                state.write_u8(8);
-                state.write_usize(s.borrow().长度());
+                状态值.write_u8(8);
+                状态值.write_usize(s.borrow().长度());
             }
             值::冻结集合(s) => {
-                state.write_u8(18);
-                state.write_usize(s.len());
+                状态值.write_u8(18);
+                状态值.write_usize(s.len());
                 for v in s.iter() {
-                    v.hash(state);
+                    v.hash(状态值);
                 }
             }
             值::实例(i) => {
-                state.write_u8(9);
-                state.write_usize(Rc::as_ptr(i) as usize);
+                状态值.write_u8(9);
+                状态值.write_usize(Rc::as_ptr(i) as usize);
             }
             值::类型(t) => {
-                state.write_u8(10);
-                state.write_usize(Rc::as_ptr(t) as usize);
+                状态值.write_u8(10);
+                状态值.write_usize(Rc::as_ptr(t) as usize);
             }
             值::函数(f) => {
-                state.write_u8(11);
-                state.write_usize(Rc::as_ptr(f) as usize);
+                状态值.write_u8(11);
+                状态值.write_usize(Rc::as_ptr(f) as usize);
             }
             值::内建(f) => {
-                state.write_u8(12);
-                state.write_usize(Rc::as_ptr(f) as usize);
+                状态值.write_u8(12);
+                状态值.write_usize(Rc::as_ptr(f) as usize);
             }
             值::绑定方法(m) => {
-                state.write_u8(13);
-                state.write_usize(Rc::as_ptr(m) as usize);
+                状态值.write_u8(13);
+                状态值.write_usize(Rc::as_ptr(m) as usize);
             }
             值::模块(m) => {
-                state.write_u8(14);
-                state.write_usize(Rc::as_ptr(m) as usize);
+                状态值.write_u8(14);
+                状态值.write_usize(Rc::as_ptr(m) as usize);
             }
             值::生成器(g) => {
-                std::ptr::hash(Rc::as_ptr(g), state);
+                std::ptr::hash(Rc::as_ptr(g), 状态值);
             }
             值::未来(f) => {
-                state.write_u8(16);
-                std::ptr::hash(Rc::as_ptr(f), state);
+                状态值.write_u8(16);
+                std::ptr::hash(Rc::as_ptr(f), 状态值);
             }
             值::迭代器(i) => {
-                state.write_u8(15);
-                state.write_usize(Rc::as_ptr(i) as usize);
+                状态值.write_u8(15);
+                状态值.write_usize(Rc::as_ptr(i) as usize);
             }
             值::切片 { .. } => {
-                state.write_u8(16);
-                state.write_u8(0);
+                状态值.write_u8(16);
+                状态值.write_u8(0);
             }
         }
     }
@@ -1206,11 +1206,11 @@ impl std::fmt::Debug for 值 {
                     write!(fmt, "<未来（已完成）>")
                 }
             }
-            值::切片 { lower, upper, step } => write!(
+            值::切片 { 下界, 上界, step } => write!(
                 fmt,
                 "切片({:?},{:?},{:?})",
-                lower.as_deref(),
-                upper.as_deref(),
+                下界.as_deref(),
+                上界.as_deref(),
                 step.as_deref()
             ),
         }
@@ -1268,31 +1268,31 @@ pub fn 十进制重标度(值: i128, scale: u32, 目标: u32) -> Option<i128> {
 /// 十进制数的文本形式（如 `1.5`、`-0.25`、`3`）。
 pub fn 十进制转文本(值: i128, scale: u32) -> String {
     let 负值 = 值 < 0;
-    let digits = 值.unsigned_abs().to_string();
+    let 数字集 = 值.unsigned_abs().to_string();
     let s = scale as usize;
-    let body = if s == 0 {
-        digits
-    } else if digits.len() <= s {
+    let 主体 = if s == 0 {
+        数字集
+    } else if 数字集.len() <= s {
         let mut 输出 = String::from("0.");
-        for _ in 0..(s - digits.len()) {
+        for _ in 0..(s - 数字集.len()) {
             输出.push('0');
         }
-        输出.push_str(&digits);
+        输出.push_str(&数字集);
         输出
     } else {
-        let split = digits.len() - s;
-        format!("{}.{}", &digits[..split], &digits[split..])
+        let split = 数字集.len() - s;
+        format!("{}.{}", &数字集[..split], &数字集[split..])
     };
     if 负值 {
-        format!("-{}", body)
+        format!("-{}", 主体)
     } else {
-        body
+        主体
     }
 }
 
 /// 解析十进制文本（支持 `1.5`、`-0.25`、`1e3`、`2.5E-2`）。
-pub fn 十进制解析(text: &str) -> Option<(i128, u32)> {
-    let t: String = text.trim().chars().filter(|c| !c.is_whitespace()).collect();
+pub fn 十进制解析(文本2: &str) -> Option<(i128, u32)> {
+    let t: String = 文本2.trim().chars().filter(|c| !c.is_whitespace()).collect();
     if t.is_empty() {
         return None;
     }
@@ -1304,13 +1304,13 @@ pub fn 十进制解析(text: &str) -> Option<(i128, u32)> {
         负值 = true;
         迭代项.next();
     }
-    let mut digits = String::new();
+    let mut 数字集 = String::new();
     let mut scale: i32 = 0;
     let mut seen_dot = false;
     let mut seen_digit = false;
     while let Some(&c) = 迭代项.peek() {
         if c.is_ascii_digit() {
-            digits.push(c);
+            数字集.push(c);
             seen_digit = true;
             if seen_dot {
                 scale += 1;
@@ -1355,7 +1355,7 @@ pub fn 十进制解析(text: &str) -> Option<(i128, u32)> {
         return None;
     }
     let mut coeff: i128 = 0;
-    for c in digits.chars() {
+    for c in 数字集.chars() {
         let d = c.to_digit(10)? as i128;
         coeff = coeff.checked_mul(10)?.checked_add(d)?;
     }

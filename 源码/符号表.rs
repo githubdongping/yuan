@@ -161,8 +161,8 @@ pub fn 构建(mod_ast: &模块节点) -> 符号表对象 {
         栈: vec![0],
         节点作用域: HashMap::new(),
     };
-    for stmt in &mod_ast.函数体 {
-        b.访问语句(stmt);
+    for 语句2 in &mod_ast.函数体 {
+        b.访问语句(语句2);
     }
     let mut 表 = 符号表对象 {
         作用域: b.作用域,
@@ -215,13 +215,13 @@ impl 构建器 {
 
     // —— 语句 ——
 
-    fn 访问语句(&mut self, stmt: &语句节点) {
-        let 键 = stmt as *const 语句节点 as usize;
-        match &stmt.节点 {
+    fn 访问语句(&mut self, 语句2: &语句节点) {
+        let 键 = 语句2 as *const 语句节点 as usize;
+        match &语句2.节点 {
             语句::表达式(e) => self.访问表达式(e),
-            语句::赋值 { targets, 值 } => {
+            语句::赋值 { 目标集, 值 } => {
                 self.访问表达式(值);
-                for t in targets {
+                for t in 目标集 {
                     self.访问目标(t);
                 }
             }
@@ -233,13 +233,13 @@ impl 构建器 {
             }
             语句::注解赋值 {
                 目标,
-                annotation,
+                注解,
                 值,
             } => {
                 if let Some(v) = 值 {
                     self.访问表达式(v);
                 }
-                self.访问表达式(annotation);
+                self.访问表达式(注解);
                 self.访问目标(目标);
             }
             语句::返回(值) => {
@@ -247,88 +247,88 @@ impl 构建器 {
                     self.访问表达式(v);
                 }
             }
-            语句::删除(targets) => {
-                for t in targets {
+            语句::删除(目标集) => {
+                for t in 目标集 {
                     self.访问读目标(t);
                 }
             }
             语句::空语句 | 语句::跳出 | 语句::继续 => {}
-            语句::如果 { test, body, orelse } => {
+            语句::如果 { test, 主体, 否则分支 } => {
                 self.访问表达式(test);
-                for s in body {
+                for s in 主体 {
                     self.访问语句(s);
                 }
-                for s in orelse {
+                for s in 否则分支 {
                     self.访问语句(s);
                 }
             }
-            语句::当 { test, body, orelse } => {
+            语句::当 { test, 主体, 否则分支 } => {
                 self.访问表达式(test);
-                for s in body {
+                for s in 主体 {
                     self.访问语句(s);
                 }
-                for s in orelse {
+                for s in 否则分支 {
                     self.访问语句(s);
                 }
             }
             语句::循环 {
                 目标,
                 迭代器,
-                body,
-                orelse,
+                主体,
+                否则分支,
                 ..
             } => {
                 self.访问表达式(迭代器);
                 self.访问目标(目标);
-                for s in body {
+                for s in 主体 {
                     self.访问语句(s);
                 }
-                for s in orelse {
+                for s in 否则分支 {
                     self.访问语句(s);
                 }
             }
             语句::函数定义(f) => self.访问函数定义(f, 键),
             语句::类定义(c) => self.访问类定义(c, 键),
-            语句::导入 { names } => {
-                for alias in names {
-                    let bind_name = alias.别名.clone().unwrap_or_else(|| {
-                        alias
+            语句::导入 { 名称集 } => {
+                for 别名值 in 名称集 {
+                    let bind_name = 别名值.别名.clone().unwrap_or_else(|| {
+                        别名值
                             .名称
                             .split('.')
                             .next()
-                            .unwrap_or(&alias.名称)
+                            .unwrap_or(&别名值.名称)
                             .to_string()
                     });
                     self.绑定(&bind_name);
                 }
             }
-            语句::从导入 { names, .. } => {
-                for alias in names {
-                    let bind_name = alias.别名.clone().unwrap_or_else(|| alias.名称.clone());
+            语句::从导入 { 名称集, .. } => {
+                for 别名值 in 名称集 {
+                    let bind_name = 别名值.别名.clone().unwrap_or_else(|| 别名值.名称.clone());
                     self.绑定(&bind_name);
                 }
             }
-            语句::全局(names) => {
+            语句::全局(名称集) => {
                 let c = self.当前();
-                for n in names {
+                for n in 名称集 {
                     self.作用域[c].全局变量表.insert(n.clone());
                     self.作用域[c].绑定.remove(n);
                 }
             }
-            语句::非局部(names) => {
+            语句::非局部(名称集) => {
                 let c = self.当前();
-                for n in names {
+                for n in 名称集 {
                     self.作用域[c].非局部.insert(n.clone());
                     self.作用域[c].绑定.remove(n);
                 }
             }
             语句::尝试 {
-                body,
+                主体,
                 处理器,
-                orelse,
-                finalbody,
+                否则分支,
+                最终主体,
             } => {
-                for s in body {
+                for s in 主体 {
                     self.访问语句(s);
                 }
                 for h in 处理器 {
@@ -342,41 +342,41 @@ impl 构建器 {
                         self.访问语句(s);
                     }
                 }
-                for s in orelse {
+                for s in 否则分支 {
                     self.访问语句(s);
                 }
-                for s in finalbody {
+                for s in 最终主体 {
                     self.访问语句(s);
                 }
             }
-            语句::抛出 { exc, 原因 } => {
-                if let Some(e) = exc {
+            语句::抛出 { 异常, 原因 } => {
+                if let Some(e) = 异常 {
                     self.访问表达式(e);
                 }
                 if let Some(c) = 原因 {
                     self.访问表达式(c);
                 }
             }
-            语句::断言 { test, msg } => {
+            语句::断言 { test, 消息 } => {
                 self.访问表达式(test);
-                if let Some(m) = msg {
+                if let Some(m) = 消息 {
                     self.访问表达式(m);
                 }
             }
-            语句::使用 { 项目, body, .. } => {
+            语句::使用 { 项目, 主体, .. } => {
                 for 条目 in 项目 {
                     self.访问表达式(&条目.上下文);
                     if let Some(v) = &条目.可选变量 {
                         self.访问目标(v);
                     }
                 }
-                for s in body {
+                for s in 主体 {
                     self.访问语句(s);
                 }
             }
-            语句::匹配 { subject, cases } => {
-                self.访问表达式(subject);
-                for case in cases {
+            语句::匹配 { 主体文本, 分支集 } => {
+                self.访问表达式(主体文本);
+                for case in 分支集 {
                     self.访问模式(&case.模式);
                     if let Some(g) = &case.守卫 {
                         self.访问表达式(g);
@@ -473,9 +473,9 @@ impl 构建器 {
             }
             表达式::名字(id) => self.使用名称(id),
             表达式::属性 { 值, .. } => self.访问表达式(值),
-            表达式::下标形式 { 值, index } => {
+            表达式::下标形式 { 值, 下标2 } => {
                 self.访问表达式(值);
-                self.访问表达式(index);
+                self.访问表达式(下标2);
             }
             表达式::调用 {
                 函数,
@@ -503,57 +503,57 @@ impl 构建器 {
                     self.访问表达式(v);
                 }
             }
-            表达式::切片 { lower, upper, step } => {
-                for x in [lower, upper, step].into_iter().flatten() {
+            表达式::切片 { 下界, 上界, step } => {
+                for x in [下界, 上界, step].into_iter().flatten() {
                     self.访问表达式(x);
                 }
             }
-            表达式::二元运算 { left, right, .. } => {
-                self.访问表达式(left);
-                self.访问表达式(right);
+            表达式::二元运算 { 左侧值, 右侧值, .. } => {
+                self.访问表达式(左侧值);
+                self.访问表达式(右侧值);
             }
-            表达式::一元运算 { operand, .. } => self.访问表达式(operand),
+            表达式::一元运算 { 操作数, .. } => self.访问表达式(操作数),
             表达式::布尔运算 { values, .. } => {
                 for v in values {
                     self.访问表达式(v);
                 }
             }
             表达式::比较 {
-                left, comparators, ..
+                左侧值, 比较器集, ..
             } => {
-                self.访问表达式(left);
-                for c in comparators {
+                self.访问表达式(左侧值);
+                for c in 比较器集 {
                     self.访问表达式(c);
                 }
             }
             表达式::条件表达式 {
                 test,
-                body,
-                orelse,
+                主体,
+                否则分支,
             } => {
                 self.访问表达式(test);
-                self.访问表达式(body);
-                self.访问表达式(orelse);
+                self.访问表达式(主体);
+                self.访问表达式(否则分支);
             }
-            表达式::匿名函数 { 实参, body } => {
+            表达式::匿名函数 { 实参, 主体 } => {
                 let 键 = e as *const 表达式 as usize;
                 let 下标 = self.压入作用域(作用域种类::匿名函数, "<匿名函数>".into());
                 self.节点作用域.insert(键, 下标);
                 self.绑定参数(实参);
-                self.访问表达式(body);
+                self.访问表达式(主体);
                 self.弹出作用域();
             }
             表达式::推导 {
                 种类: _,
-                elt,
+                元素,
                 值,
-                generators,
+                生成器集,
             } => {
                 let 键 = e as *const 表达式 as usize;
                 let 下标 = self.压入作用域(作用域种类::推导, "<推导式>".into());
                 self.节点作用域.insert(键, 下标);
-                self.访问生成器(generators);
-                self.访问表达式(elt);
+                self.访问生成器(生成器集);
+                self.访问表达式(元素);
                 if let Some(v) = 值 {
                     self.访问表达式(v);
                 }
@@ -578,15 +578,15 @@ impl 构建器 {
     ///
     /// 第一个可迭代对象在**外层**作用域求值（与 CPython 一致），
     /// 其余可迭代对象与过滤条件在推导式作用域内求值。
-    fn 访问生成器(&mut self, generators: &[推导]) {
-        for (i, g) in generators.iter().enumerate() {
+    fn 访问生成器(&mut self, 生成器集: &[推导]) {
+        for (i, g) in 生成器集.iter().enumerate() {
             if i == 0 {
                 let outer = self.作用域[self.当前()].父.unwrap();
-                let saved = self.栈.pop().unwrap();
+                let 已保存值 = self.栈.pop().unwrap();
                 self.栈.push(outer);
                 self.访问表达式(&g.迭代器);
                 self.栈.pop();
-                self.栈.push(saved);
+                self.栈.push(已保存值);
             } else {
                 self.访问表达式(&g.迭代器);
             }
@@ -607,9 +607,9 @@ impl 构建器 {
                 }
             }
             表达式::属性 { 值, .. } => self.访问读目标(值),
-            表达式::下标形式 { 值, index } => {
+            表达式::下标形式 { 值, 下标2 } => {
                 self.访问读目标(值);
-                self.访问表达式(index);
+                self.访问表达式(下标2);
             }
             表达式::切片 { .. } => self.访问读目标(e),
             表达式::星号(值) => self.访问目标(值),
@@ -622,12 +622,12 @@ impl 构建器 {
         match e {
             表达式::名字(id) => self.使用名称(id),
             表达式::属性 { 值, .. } => self.访问读目标(值),
-            表达式::下标形式 { 值, index } => {
+            表达式::下标形式 { 值, 下标2 } => {
                 self.访问读目标(值);
-                self.访问读目标(index);
+                self.访问读目标(下标2);
             }
-            表达式::切片 { lower, upper, step } => {
-                for x in [lower, upper, step].into_iter().flatten() {
+            表达式::切片 { 下界, 上界, step } => {
+                for x in [下界, 上界, step].into_iter().flatten() {
                     self.访问读目标(x);
                 }
             }
@@ -684,13 +684,13 @@ impl 构建器 {
 /// 模块作用域里的名字永远通过全局命名空间访问，不会变成自由变量；
 /// 类作用域同样不提供闭包。
 fn 找归属(作用域: &[作用域], from: usize, 名称: &str) -> Option<usize> {
-    let mut cur = 作用域[from].父;
-    while let Some(i) = cur {
+    let mut 当前2 = 作用域[from].父;
+    while let Some(i) = 当前2 {
         let s = &作用域[i];
         if s.种类.提供闭包() && s.绑定.contains(名称) && !s.全局变量表.contains(名称) {
             return Some(i);
         }
-        cur = s.父;
+        当前2 = s.父;
     }
     None
 }
@@ -706,18 +706,18 @@ fn 解析(表: &mut 符号表对象) {
 
     // —— 第一遍：判定归属 ——
     for i in 0..n {
-        let mut names: Vec<String> = 表.作用域[i]
+        let mut 名称集: Vec<String> = 表.作用域[i]
             .已使用
             .iter()
             .chain(表.作用域[i].绑定.iter())
             .chain(表.作用域[i].非局部.iter())
             .cloned()
             .collect();
-        names.sort();
-        names.dedup();
+        名称集.sort();
+        名称集.dedup();
 
         let mut kinds: HashMap<String, 符号种类> = HashMap::new();
-        for 名称 in names {
+        for 名称 in 名称集 {
             let s = &表.作用域[i];
             // 模块作用域：所有名字都走全局命名空间
             if s.种类 == 作用域种类::模块对象 {
@@ -788,8 +788,8 @@ fn 解析(表: &mut 符号表对象) {
 
     // —— 第三遍：被内层捕获的名字升级为闭包单元 ——
     for i in 0..n {
-        let names: Vec<String> = needed[i].iter().cloned().collect();
-        for 名称 in names {
+        let 名称集: Vec<String> = needed[i].iter().cloned().collect();
+        for 名称 in 名称集 {
             if 表.作用域[i].符号表.get(&名称) == Some(&符号种类::局部) {
                 表.作用域[i].符号表.insert(名称, 符号种类::单元);
             }
@@ -799,12 +799,12 @@ fn 解析(表: &mut 符号表对象) {
     // —— 第三遍：整理 varnames / cellvars / freevars ——
     for i in 0..n {
         let s = &表.作用域[i];
-        let mut names: Vec<&String> = s.符号表.keys().collect();
-        names.sort();
+        let mut 名称集: Vec<&String> = s.符号表.keys().collect();
+        名称集.sort();
         let mut varnames = Vec::new();
         let mut cellvars = Vec::new();
         let mut freevars = Vec::new();
-        for 名称 in names {
+        for 名称 in 名称集 {
             match s.符号表[名称] {
                 符号种类::局部 => varnames.push(名称.clone()),
                 符号种类::单元 => {

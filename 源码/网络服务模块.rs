@@ -25,15 +25,15 @@ fn 服务字典(对组: Vec<(&str, 值)>) -> 值 {
     值::新建字典(d)
 }
 
-fn 响应(stream: &mut TcpStream, 代码: u16, reason: &str, body: &[u8]) {
+fn 响应(stream: &mut TcpStream, 代码: u16, reason: &str, 主体: &[u8]) {
     let 头部 = format!(
         "HTTP/1.1 {} {}\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
         代码,
         reason,
-        body.len()
+        主体.len()
     );
     let _ = stream.write_all(头部.as_bytes());
-    let _ = stream.write_all(body);
+    let _ = stream.write_all(主体);
     let _ = stream.flush();
 }
 
@@ -53,13 +53,13 @@ fn 处理连接(stream: &mut TcpStream, 目录: &str) {
         return 响应(stream, 405, "Method Not Allowed", b"method not allowed");
     }
     let path_only = path.split('?').next().unwrap_or("/");
-    let rel = path_only.trim_start_matches('/');
-    let rel = if rel.is_empty() { "index.html" } else { rel };
-    if rel.contains("..") {
+    let 相对值 = path_only.trim_start_matches('/');
+    let 相对值 = if 相对值.is_empty() { "index.html" } else { 相对值 };
+    if 相对值.contains("..") {
         return 响应(stream, 404, "Not Found", b"not found");
     }
-    let full = std::path::Path::new(目录).join(rel);
-    match std::fs::read(&full) {
+    let 完整值 = std::path::Path::new(目录).join(相对值);
+    match std::fs::read(&完整值) {
         Ok(bytes) => 响应(stream, 200, "OK", &bytes),
         Err(_) => 响应(stream, 404, "Not Found", b"not found"),
     }
@@ -67,7 +67,7 @@ fn 处理连接(stream: &mut TcpStream, 目录: &str) {
 
 /// `静态服务器(目录, 端口?)` → `{地址, 端口, 目录}`。
 fn 服务启动(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let dir = 字符串(&实参, 0)?;
+    let 目录2 = 字符串(&实参, 0)?;
     let 端口2 = match 实参.get(1) {
         Some(值::整数(n)) => *n as u16,
         _ => 0u16,
@@ -84,7 +84,7 @@ fn 服务启动(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) 
     let real_port = listener.local_addr().map(|a| a.port()).unwrap_or(端口2);
     let 停止 = Arc::new(AtomicBool::new(false));
     let 停止2 = 停止.clone();
-    let dir2 = dir.clone();
+    let dir2 = 目录2.clone();
     std::thread::spawn(move || {
         let _ = listener.set_nonblocking(true);
         loop {
@@ -103,23 +103,23 @@ fn 服务启动(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) 
             }
         }
     });
-    let addr = format!("http://127.0.0.1:{}", real_port);
+    let 地址值 = format!("http://127.0.0.1:{}", real_port);
     let 句柄 = Rc::new(服务器句柄 {
         停止,
-        地址: addr.clone(),
+        地址: 地址值.clone(),
     });
-    let 名称 = addr.clone();
+    let 名称 = 地址值.clone();
     服务表.with(|t| t.borrow_mut().push((名称, 句柄.clone())));
     Ok(服务字典(vec![
-        ("地址", 值::文本(Rc::from(addr.as_str()))),
+        ("地址", 值::文本(Rc::from(地址值.as_str()))),
         ("端口", 值::整数(real_port as i64)),
-        ("目录", 值::文本(Rc::from(dir.as_str()))),
+        ("目录", 值::文本(Rc::from(目录2.as_str()))),
     ]))
 }
 
 /// `停止服务器(服务器对象或地址)`。
 fn 服务停止(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let addr = match 实参.first() {
+    let 地址值 = match 实参.first() {
         Some(值::字典(d)) => match d.borrow().取(&值::文本(Rc::from("地址"))) {
             Some(值::文本(s)) => s.to_string(),
             _ => String::new(),
@@ -131,17 +131,17 @@ fn 服务停止(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) 
     服务表.with(|t| {
         let mut t = t.borrow_mut();
         for (名称, h) in t.iter() {
-            if *名称 == addr {
+            if *名称 == 地址值 {
                 h.停止.store(true, Ordering::Relaxed);
                 stopped = true;
             }
         }
-        t.retain(|(名称, _)| *名称 != addr);
+        t.retain(|(名称, _)| *名称 != 地址值);
     });
     if !stopped {
         return Err(运行时错误::新建(
             "ValueError",
-            format!("没有正在运行的服务器 “{}”", addr),
+            format!("没有正在运行的服务器 “{}”", 地址值),
         ));
     }
     Ok(值::空)

@@ -67,9 +67,9 @@ pub enum 格式化段种类 {
         /// 表达式词法分析的结果，可直接交给语法分析器。
         记号表: Vec<记号>,
         /// 转换符：`r` / `s` / `a`。
-        conv: Option<char>,
+        转换: Option<char>,
         /// 格式规格 `{表达式:>10}`，同样按嵌套规则切分。
-        spec: Option<Vec<格式化段>>,
+        说明: Option<Vec<格式化段>>,
     },
 }
 
@@ -246,9 +246,9 @@ impl 词法分析器 {
     }
 
     /// 构造编译期错误。
-    fn 错误(&self, message: impl Into<String>) -> 编译错误 {
+    fn 错误(&self, 消息值: impl Into<String>) -> 编译错误 {
         编译错误 {
-            消息: message.into(),
+            消息: 消息值.into(),
             文件: self.文件名.clone(),
             行: self.行 + self.行基址 - 1,
             列: self.列,
@@ -260,12 +260,12 @@ impl 词法分析器 {
     /// 行列取**记号起点**（`tok_line` / `tok_col`），而不是扫描完之后的
     /// 游标位置——否则 `x` 这样的单字符记号会被记到第 2 列。
     fn 压入(&mut self, 种类2: 记号种类) {
-        let tok = 记号 {
+        let 记号值 = 记号 {
             种类: 种类2,
             行: self.记号行 + self.行基址 - 1,
             列: self.记号列,
         };
-        self.记号表.push(tok);
+        self.记号表.push(记号值);
     }
 
     // -- 主循环 ---------------------------------------------------------
@@ -328,8 +328,8 @@ impl 词法分析器 {
                 '\\' => self.行延续()?,
                 // 字符串（可能带前缀）
                 '\'' | '"' => {
-                    let tok = self.词法字符串(文本前缀::default())?;
-                    self.压入(tok.种类);
+                    let 记号值 = self.词法字符串(文本前缀::default())?;
+                    self.压入(记号值.种类);
                 }
                 // 数字
                 '0'..='9' => self.词法数字()?,
@@ -338,8 +338,8 @@ impl 词法分析器 {
                 // 标识符 / 关键字 / 带前缀的字符串
                 c if 是标识符开头(c) => {
                     if let Some((前缀, len)) = self.尝试字符串前缀() {
-                        let tok = self.带前缀词法字符串(前缀, len)?;
-                        self.压入(tok.种类);
+                        let 记号值 = self.带前缀词法字符串(前缀, len)?;
+                        self.压入(记号值.种类);
                     } else {
                         self.词法名字或关键字();
                     }
@@ -476,8 +476,8 @@ impl 词法分析器 {
     }
 
     /// 从当前位置开始是否匹配给定运算符。
-    fn 在位置匹配(&self, op: &str) -> bool {
-        for (i, oc) in op.chars().enumerate() {
+    fn 在位置匹配(&self, 操作: &str) -> bool {
+        for (i, oc) in 操作.chars().enumerate() {
             match self.在位置归一(i) {
                 Some(c) if c == oc => {}
                 _ => return false,
@@ -488,18 +488,18 @@ impl 词法分析器 {
 
     /// 扫描一个运算符或分隔符。
     fn 词法运算符(&mut self) -> Result<(), 编译错误> {
-        for op in 运算符 {
-            if self.在位置匹配(op) {
-                for _ in 0..op.chars().count() {
+        for 操作 in 运算符 {
+            if self.在位置匹配(操作) {
+                for _ in 0..操作.chars().count() {
                     self.前进();
                 }
                 // 括号深度：括号内的换行不产生 换行/缩进/取消缩进。
-                match *op {
+                match *操作 {
                     "(" | "[" | "{" => self.括号深度 += 1,
                     ")" | "]" | "}" => self.括号深度 = self.括号深度.saturating_sub(1),
                     _ => {}
                 }
-                self.压入(记号种类::操作((*op).to_string()));
+                self.压入(记号种类::操作((*操作).to_string()));
                 return Ok(());
             }
         }
@@ -537,18 +537,18 @@ impl 词法分析器 {
                         break;
                     }
                 }
-                let digits: String = self.chars[dstart..self.位置]
+                let 数字集: String = self.chars[dstart..self.位置]
                     .iter()
                     .copied()
                     .filter(|c| *c != '_')
                     .collect();
-                if digits.is_empty() {
+                if 数字集.is_empty() {
                     return Err(self.错误("数字字面量缺少有效数字"));
                 }
-                if !digits.chars().all(|c| c.is_digit(radix)) {
+                if !数字集.chars().all(|c| c.is_digit(radix)) {
                     return Err(self.错误("数字字面量的数字与进制不匹配"));
                 }
-                let 值 = i64::from_str_radix(&digits, radix)
+                let 值 = i64::from_str_radix(&数字集, radix)
                     .map_err(|_| self.错误("整数字面量超出 64 位有符号整数范围"))?;
                 self.压入(记号种类::整数(值));
                 return Ok(());
@@ -651,8 +651,8 @@ impl 词法分析器 {
 
     /// 扫描一个字符串（含前缀）。
     fn 带前缀词法字符串(&mut self, 前缀: 文本前缀, prefix_len: usize) -> Result<记号, 编译错误> {
-        let line = self.行;
-        let col = self.列;
+        let 行号 = self.行;
+        let 列2 = self.列;
         for _ in 0..prefix_len {
             self.前进();
         }
@@ -681,8 +681,8 @@ impl 词法分析器 {
         };
         Ok(记号 {
             种类: 种类2,
-            行: line + self.行基址 - 1,
-            列: col,
+            行: 行号 + self.行基址 - 1,
+            列: 列2,
         })
     }
 
@@ -879,9 +879,9 @@ impl 词法分析器 {
         self.前进(); // '{'
         let expr_start = self.位置;
         let mut expr_end: Option<usize> = None;
-        let mut depth: u32 = 0;
-        let mut conv: Option<char> = None;
-        let mut spec: Option<Vec<格式化段>> = None;
+        let mut 深度值: u32 = 0;
+        let mut 转换: Option<char> = None;
+        let mut 说明: Option<Vec<格式化段>> = None;
         // `f"{x=}"` 这种自文档化写法：等号前的内容要作为字面量输出。
         let mut self_doc = false;
 
@@ -894,26 +894,26 @@ impl 词法分析器 {
                 // 字段里可以出现字符串字面量，跳过它以免其中的符号被误判
                 '\'' | '"' => self.跳过嵌入字符串()?,
                 '(' | '[' | '{' => {
-                    depth += 1;
+                    深度值 += 1;
                     self.前进();
                 }
                 ')' | ']' => {
-                    depth = depth.saturating_sub(1);
+                    深度值 = 深度值.saturating_sub(1);
                     self.前进();
                 }
                 '}' => {
-                    if depth == 0 {
+                    if 深度值 == 0 {
                         if expr_end.is_none() {
                             expr_end = Some(self.位置);
                         }
                         self.前进();
                         break;
                     }
-                    depth -= 1;
+                    深度值 -= 1;
                     self.前进();
                 }
                 // 转换符 `!r` / `!s` / `!a`（`!=` 是比较运算符，不算转换符）
-                '!' if depth == 0 && self.在位置预看(1) != Some('=') => {
+                '!' if 深度值 == 0 && self.在位置预看(1) != Some('=') => {
                     if expr_end.is_none() {
                         expr_end = Some(self.位置);
                     }
@@ -924,7 +924,7 @@ impl 词法分析器 {
                     };
                     self.前进();
                     match cc {
-                        'r' | 's' | 'a' => conv = Some(cc),
+                        'r' | 's' | 'a' => 转换 = Some(cc),
                         _ => return Err(self.错误(format!("未知的 f-字符串 转换符 '{}'", cc))),
                     }
                     match self.当前() {
@@ -937,15 +937,15 @@ impl 词法分析器 {
                     }
                 }
                 // 格式规格
-                ':' if depth == 0 => {
+                ':' if 深度值 == 0 => {
                     if expr_end.is_none() {
                         expr_end = Some(self.位置);
                     }
-                    spec = Some(self.词法f字符串规格(原文)?);
+                    说明 = Some(self.词法f字符串规格(原文)?);
                     break;
                 }
                 // 自文档化等号 `f"{x=}"`
-                '=' if depth == 0 && matches!(self.在位置预看(1), Some('}') | Some('!') | Some(':')) => {
+                '=' if 深度值 == 0 && matches!(self.在位置预看(1), Some('}') | Some('!') | Some(':')) => {
                     if expr_end.is_none() {
                         expr_end = Some(self.位置);
                     }
@@ -975,8 +975,8 @@ impl 词法分析器 {
             格式化段 {
                 种类: 格式化段种类::表达式 {
                     记号表,
-                    conv,
-                    spec,
+                    转换,
+                    说明,
                 },
             },
             self_doc_prefix,

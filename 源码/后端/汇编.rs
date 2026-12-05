@@ -146,9 +146,9 @@ impl 汇编 {
     }
 
     /// REX 前缀：`0100WRXB`。三个扩展位和 W 位都为 0 时不输出。
-    fn REX前缀(&mut self, w: bool, reg: u8, index: u8, 基准: u8) {
-        let r = (reg & 8) >> 1;
-        let x = (index & 8) >> 2;
+    fn REX前缀(&mut self, w: bool, 寄存器2: u8, 下标2: u8, 基准: u8) {
+        let r = (寄存器2 & 8) >> 1;
+        let x = (下标2 & 8) >> 2;
         let b = (基准 & 8) >> 3;
         let 取字节 = 0x40 | ((w as u8) << 3) | r | x | b;
         if 取字节 != 0x40 {
@@ -157,13 +157,13 @@ impl 汇编 {
     }
 
     /// MOD=11（寄存器直接寻址）的 MOD/RM 字节。
-    fn 模组寄存器(reg: u8, rm: u8) -> u8 {
-        0xC0 | ((reg & 7) << 3) | (rm & 7)
+    fn 模组寄存器(寄存器2: u8, rm: u8) -> u8 {
+        0xC0 | ((寄存器2 & 7) << 3) | (rm & 7)
     }
 
     /// MOD=10（`[base + disp32]`）的 MOD/RM 字节。
-    fn 模组位移32(reg: u8, 基准: u8) -> u8 {
-        0x80 | ((reg & 7) << 3) | (基准 & 7)
+    fn 模组位移32(寄存器2: u8, 基准: u8) -> u8 {
+        0x80 | ((寄存器2 & 7) << 3) | (基准 & 7)
     }
 
     // ---- 数据搬运 ------------------------------------------------------
@@ -465,9 +465,9 @@ impl 汇编 {
 
     /// 把 `at` 处的 rel32 回填到 `target`。
     pub fn 补丁到(&mut self, 位置: usize, 目标: usize) {
-        let rel = 目标 as i64 - (位置 as i64 + 4);
-        debug_assert!(rel >= i32::MIN as i64 && rel <= i32::MAX as i64, "跳转距离超出 rel32");
-        let b = (rel as i32).to_le_bytes();
+        let 相对值 = 目标 as i64 - (位置 as i64 + 4);
+        debug_assert!(相对值 >= i32::MIN as i64 && 相对值 <= i32::MAX as i64, "跳转距离超出 rel32");
+        let b = (相对值 as i32).to_le_bytes();
         self.字节序列[位置..位置 + 4].copy_from_slice(&b);
     }
 
@@ -627,8 +627,8 @@ mod tests {
         a.取基址指针(寄存器::累加寄存器, -16);
         a.加立即(寄存器::累加寄存器, 1);
         a.存基址指针(-16, 寄存器::累加寄存器);
-        let back = a.跳转占位();
-        a.补丁到(back, 栈顶);
+        let 回退值 = a.跳转占位();
+        a.补丁到(回退值, 栈顶);
         a.补丁此处(exit);
         a.取基址指针(寄存器::累加寄存器, -8);
         尾声(&mut a);

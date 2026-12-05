@@ -37,8 +37,8 @@ fn 枚举名字(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运
         Some(v) => 枚举成员字典(&v)?,
         None => return Err(文本错误("枚举对象缺少「成员」")),
     };
-    let names: Vec<值> = 内部.borrow().键();
-    Ok(值::新建列表(names))
+    let 名称集: Vec<值> = 内部.borrow().键();
+    Ok(值::新建列表(名称集))
 }
 
 fn 枚举值(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {

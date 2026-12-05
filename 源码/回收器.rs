@@ -285,10 +285,10 @@ pub fn 回收(roots: &[值]) -> usize {
     });
 
     // 2. 建立「堆对象指针 → 序号」，只有登记过的容器才需要清扫。
-    let mut index: HashMap<(u8, usize), usize> = HashMap::new();
+    let mut 下标2: HashMap<(u8, usize), usize> = HashMap::new();
     let mut n = 0;
     for l in &列表集 {
-        index.insert(
+        下标2.insert(
             (0, Rc::as_ptr(l) as *const () as usize),
             {
                 let i = n;
@@ -298,7 +298,7 @@ pub fn 回收(roots: &[值]) -> usize {
         );
     }
     for d in &字典集 {
-        index.insert(
+        下标2.insert(
             (1, Rc::as_ptr(d) as *const () as usize),
             {
                 let i = n;
@@ -308,7 +308,7 @@ pub fn 回收(roots: &[值]) -> usize {
         );
     }
     for s in &集合集 {
-        index.insert(
+        下标2.insert(
             (2, Rc::as_ptr(s) as *const () as usize),
             {
                 let i = n;
@@ -318,7 +318,7 @@ pub fn 回收(roots: &[值]) -> usize {
         );
     }
     for 迭代项 in &insts {
-        index.insert(
+        下标2.insert(
             (3, Rc::as_ptr(迭代项) as *const () as usize),
             {
                 let i = n;
@@ -328,7 +328,7 @@ pub fn 回收(roots: &[值]) -> usize {
         );
     }
     for g in &gens {
-        index.insert(
+        下标2.insert(
             (9, Rc::as_ptr(g) as *const () as usize),
             {
                 let i = n;
@@ -350,14 +350,14 @@ pub fn 回收(roots: &[值]) -> usize {
             if !seen.insert(key) {
                 continue; // 已经处理过，不必再展开
             }
-            if let Some(&i) = index.get(&key) {
+            if let Some(&i) = 下标2.get(&key) {
                 marked[i] = true;
             }
         }
         缓冲.clear();
         子项(&v, &mut 缓冲);
-        for child in 缓冲.iter() {
-            栈.push(child.clone());
+        for 子节点值 in 缓冲.iter() {
+            栈.push(子节点值.clone());
         }
     }
 

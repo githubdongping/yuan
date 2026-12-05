@@ -60,8 +60,8 @@ pub struct 指令 {
 }
 
 impl 指令 {
-    pub fn 新建(op: 操作, line: u32, col: u32) -> Self {
-        指令 { 操作码: op, 行: line, 列: col }
+    pub fn 新建(操作: 操作, 行号: u32, 列2: u32) -> Self {
+        指令 { 操作码: 操作, 行: 行号, 列: 列2 }
     }
 }
 
@@ -195,7 +195,7 @@ pub enum 操作 {
     /// `from X import Y`：`ImportFrom { module: 常量下标, 名称: 常量下标, level }`。
     ///
     /// `level` 是相对导入的点数（`从 . 导入 x` 为 1），0 表示绝对导入。
-    从导入 { module: usize, 名称: usize, level: usize },
+    从导入 { 模块: usize, 名称: usize, 层级值: usize },
     /// `assert`：`Assert(消息常量下标)`。
     断言(Option<usize>),
     /// `assert` 失败且带自定义消息：栈顶是消息字符串。
@@ -254,7 +254,7 @@ pub enum 操作 {
         退出槽: usize,
     },
     /// `from X import *`：`导入星号 { module: 模块名常量下标, level }`。
-    导入星号 { module: usize, level: usize },
+    导入星号 { 模块: usize, 层级值: usize },
     /// 创建函数：`创建函数 { code, ndefaults, nkwdefaults, flags, 闭包 }`。
     创建函数 {
         /// 嵌套代码对象池下标。
@@ -438,14 +438,14 @@ impl 代码对象 {
 }
 
 /// 把操作码渲染成可读文本。
-pub fn 描述操作(op: &操作, consts: &[值], names: &[String]) -> String {
-    let name_of = |i: usize| names.get(i).cloned().unwrap_or_else(|| "?".into());
+pub fn 描述操作(操作: &操作, consts: &[值], 名称集: &[String]) -> String {
+    let name_of = |i: usize| 名称集.get(i).cloned().unwrap_or_else(|| "?".into());
     let const_of = |i: usize| match consts.get(i) {
         Some(值::文本(s)) => format!("{:?}", s),
         Some(v) => format!("{:?}", v),
         None => "?".into(),
     };
-    match op {
+    match 操作 {
         操作::装载常量(i) => format!("加载常量 {}", const_of(*i)),
         操作::装载名称(i) => format!("加载名字 {}", name_of(*i)),
         操作::存储名称(i) => format!("存储名字 {}", name_of(*i)),
@@ -508,9 +508,9 @@ pub fn 描述操作(op: &操作, consts: &[值], names: &[String]) -> String {
         操作::抛出 => "抛出".into(),
         操作::抛出源于 => "抛出（带原因）".into(),
         操作::导入(i) => format!("导入 {}", name_of(*i)),
-        操作::从导入 { module, 名称, level } => {
-            let dots = ".".repeat(*level);
-            format!("从 {}{} 导入 {}", dots, const_of(*module), const_of(*名称))
+        操作::从导入 { 模块, 名称, 层级值 } => {
+            let dots = ".".repeat(*层级值);
+            format!("从 {}{} 导入 {}", dots, const_of(*模块), const_of(*名称))
         }
         操作::断言(i) => match i {
             Some(i) => format!("断言 {}", const_of(*i)),
@@ -529,7 +529,7 @@ pub fn 描述操作(op: &操作, consts: &[值], names: &[String]) -> String {
         操作::结束使用 { 退出槽 } => format!("离开上下文 {}", 退出槽),
         操作::建立异步使用 => "进入异步上下文".into(),
         操作::结束异步使用 { 退出槽 } => format!("离开异步上下文 {}", 退出槽),
-        操作::导入星号 { module, level } => format!("导入全部 {}{}", ".".repeat(*level), const_of(*module)),
+        操作::导入星号 { 模块, 层级值 } => format!("导入全部 {}{}", ".".repeat(*层级值), const_of(*模块)),
         操作::创建函数 { 代码, 默认值个数, 标志, .. } => {
             format!("创建函数 代码={} 默认值={} 标志={}", 代码, 默认值个数, 标志)
         }

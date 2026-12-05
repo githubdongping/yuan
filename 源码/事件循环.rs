@@ -47,9 +47,9 @@ pub struct 未来对象 {
 }
 
 impl 未来对象 {
-    pub fn 待定(op: 待办操作) -> Rc<RefCell<未来对象>> {
+    pub fn 待定(操作: 待办操作) -> Rc<RefCell<未来对象>> {
         Rc::new(RefCell::new(未来对象 {
-            状态: 未来状态::待定(op),
+            状态: 未来状态::待定(操作),
             等待者: Vec::new(),
         }))
     }
@@ -141,16 +141,16 @@ impl 事件循环对象 {
         &mut self,
         coro: &Rc<RefCell<crate::虚拟机::生成器对象>>,
     ) -> Result<Rc<RefCell<未来对象>>, 运行时错误> {
-        let handle = 未来对象::待定(待办操作::手动);
-        self.接管(coro, handle.clone())?;
-        Ok(handle)
+        let 句柄2 = 未来对象::待定(待办操作::手动);
+        self.接管(coro, 句柄2.clone())?;
+        Ok(句柄2)
     }
 
     /// 同上，但用调用者给的「把手」（任务跑完时完成它）。
     pub fn 接管(
         &mut self,
         coro: &Rc<RefCell<crate::虚拟机::生成器对象>>,
-        handle: Rc<RefCell<未来对象>>,
+        句柄2: Rc<RefCell<未来对象>>,
     ) -> Result<(), 运行时错误> {
         let 帧 = {
             let mut b = coro.borrow_mut();
@@ -158,8 +158,8 @@ impl 事件循环对象 {
                 // 已经跑完了：把手就是它的结果。
                 let v = b.返回值.clone().unwrap_or(值::空);
                 drop(b);
-                let waiters = handle.borrow_mut().完成(v);
-                self.唤醒(waiters);
+                let 等待集 = 句柄2.borrow_mut().完成(v);
+                self.唤醒(等待集);
                 return Ok(());
             }
             match b.帧.take() {
@@ -180,7 +180,7 @@ impl 事件循环对象 {
         let 标识 = self.下一个编号;
         self.下一个编号 += 1;
         let 名称 = 帧.名称.clone();
-        if handle.borrow().是待定() {
+        if 句柄2.borrow().是待定() {
             // 交进来的把手还没完成，任务结束后由 loop 完成它。
         }
         self.任务表.insert(
@@ -192,7 +192,7 @@ impl 事件循环对象 {
                 等待中: None,
                 已完成: false,
                 结果值: None,
-                句柄: handle.clone(),
+                句柄: 句柄2.clone(),
             })),
         );
         self.就绪.push_back(标识);
@@ -200,8 +200,8 @@ impl 事件循环对象 {
     }
 
     /// 未来完成：把它名下的任务放回就绪队列。
-    pub fn 唤醒(&mut self, waiters: Vec<u64>) {
-        for 标识 in waiters {
+    pub fn 唤醒(&mut self, 等待集: Vec<u64>) {
+        for 标识 in 等待集 {
             self.就绪.push_back(标识);
         }
     }
@@ -226,8 +226,8 @@ impl 事件循环对象 {
         }
         if !虚机.待定提交.is_empty() {
             let submits: Vec<_> = 虚机.待定提交.drain(..).collect();
-            for (coro, handle) in submits {
-                self.接管(&coro, handle)?;
+            for (coro, 句柄2) in submits {
+                self.接管(&coro, 句柄2)?;
             }
             return Ok(true);
         }
@@ -252,8 +252,8 @@ impl 事件循环对象 {
         });
         if !fired.is_empty() {
             for f in fired {
-                let waiters = { f.borrow_mut().完成(值::空) };
-                self.唤醒(waiters);
+                let 等待集 = { f.borrow_mut().完成(值::空) };
+                self.唤醒(等待集);
             }
             return Ok(true);
         }
@@ -291,9 +291,9 @@ impl 事件循环对象 {
         if done {
             // 「把手」也是个未来：任务跑完后它变成就绪，
             // 于是 `等待 创建任务(...)` 能拿到任务的返回值。
-            let handle = task.borrow().句柄.clone();
-            let waiters = handle.borrow_mut().完成(result.unwrap_or(值::空));
-            self.唤醒(waiters);
+            let 句柄2 = task.borrow().句柄.clone();
+            let 等待集 = 句柄2.borrow_mut().完成(result.unwrap_or(值::空));
+            self.唤醒(等待集);
             return Ok(());
         }
         if let Some(f) = waiting {
@@ -317,14 +317,14 @@ impl 事件循环对象 {
             .map(|t| t.borrow().名称.clone())
             .collect();
         if !stuck.is_empty() {
-            let mut names = stuck.clone();
-            names.sort();
-            names.dedup();
+            let mut 名称集 = stuck.clone();
+            名称集.sort();
+            名称集.dedup();
             return Err(运行时错误::新建(
                 "RuntimeError",
                 format!(
                     "事件循环停下来了，但还有任务在等待永远不会完成的未来：{}",
-                    names.join("、")
+                    名称集.join("、")
                 ),
             ));
         }

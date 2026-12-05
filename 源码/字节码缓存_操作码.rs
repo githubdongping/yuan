@@ -312,11 +312,11 @@ impl 操作 {
                 w.写u16(50);
                 w.变量(*v0 as u64);
             }
-            操作::从导入 { module, 名称, level } => {
+            操作::从导入 { 模块, 名称, 层级值 } => {
                 w.写u16(51);
-                w.变量(*module as u64);
+                w.变量(*模块 as u64);
                 w.变量(*名称 as u64);
-                w.变量(*level as u64);
+                w.变量(*层级值 as u64);
             }
             操作::断言(v0) => {
                 w.写u16(52);
@@ -364,10 +364,10 @@ impl 操作 {
                 w.写u16(61);
                 w.变量(*退出槽 as u64);
             }
-            操作::导入星号 { module, level } => {
+            操作::导入星号 { 模块, 层级值 } => {
                 w.写u16(62);
-                w.变量(*module as u64);
-                w.变量(*level as u64);
+                w.变量(*模块 as u64);
+                w.变量(*层级值 as u64);
             }
             操作::创建函数 { 代码, 默认值个数, 仅关键字默认值个数, 标志, 闭包 } => {
                 w.写u16(63);
@@ -528,7 +528,7 @@ pub fn 操作_解码(r: &mut 读器<'_>) -> Result<操作, String> {
         48 => 操作::抛出,
         49 => 操作::抛出源于,
         50 => 操作::导入(r.变量()? as usize),
-        51 => 操作::从导入 { module: r.变量()? as usize, 名称: r.变量()? as usize, level: r.变量()? as usize },
+        51 => 操作::从导入 { 模块: r.变量()? as usize, 名称: r.变量()? as usize, 层级值: r.变量()? as usize },
         52 => 操作::断言((if r.读u8()? == 0 { None } else { Some(r.变量()? as usize) })),
         53 => 操作::断言失败,
         54 => 操作::检查异常 { 目标: r.变量()? as usize, 绑定: (if r.读u8()? == 0 { None } else { Some(r.变量()? as usize) }), 失败目标: r.变量()? as usize },
@@ -539,7 +539,7 @@ pub fn 操作_解码(r: &mut 读器<'_>) -> Result<操作, String> {
         59 => 操作::建立异步使用,
         60 => 操作::结束使用 { 退出槽: r.变量()? as usize },
         61 => 操作::结束异步使用 { 退出槽: r.变量()? as usize },
-        62 => 操作::导入星号 { module: r.变量()? as usize, level: r.变量()? as usize },
+        62 => 操作::导入星号 { 模块: r.变量()? as usize, 层级值: r.变量()? as usize },
         63 => 操作::创建函数 { 代码: r.变量()? as usize, 默认值个数: r.变量()? as usize, 仅关键字默认值个数: r.变量()? as usize, 标志: r.变量()? as u32, 闭包: { let n = r.变量()?; let mut v = Vec::new(); for _ in 0..n { v.push(r.变量()? as usize); } v } },
         64 => 操作::关键字调用 { 参数个数: r.变量()? as usize, 关键字个数: r.变量()? as usize, 关键字名: r.变量()? as usize },
         65 => 操作::解包调用,

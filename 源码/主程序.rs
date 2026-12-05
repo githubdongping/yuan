@@ -72,8 +72,8 @@ pub extern "C" fn yuanyu_print_i64(v: i64) {
 
 /// 结束进程，返回码来自 `rcx`。
 #[no_mangle]
-pub extern "C" fn yuanyu_exit(code: i32) -> ! {
-    std::process::exit(code)
+pub extern "C" fn yuanyu_exit(代码值: i32) -> ! {
+    std::process::exit(代码值)
 }
 
 /// 原生程序的跳板。
@@ -106,11 +106,11 @@ fn 读取符号(缓冲: &[u8], pel: &yuanyu::可执行文件::可执行文件布
     let mut i = 0;
     while i + 40 <= 数据.len() {
         let 原文 = &数据[i..i + 32];
-        let end = 原文.iter().position(|&c| c == 0).unwrap_or(32);
-        let 名称 = String::from_utf8_lossy(&原文[..end]).to_string();
-        let addr = u64::from_le_bytes(数据[i + 32..i + 40].try_into().unwrap());
+        let 结束 = 原文.iter().position(|&c| c == 0).unwrap_or(32);
+        let 名称 = String::from_utf8_lossy(&原文[..结束]).to_string();
+        let 地址值 = u64::from_le_bytes(数据[i + 32..i + 40].try_into().unwrap());
         if !名称.is_empty() {
-            输出.insert(名称, addr);
+            输出.insert(名称, 地址值);
         }
         i += 40;
     }
@@ -142,10 +142,10 @@ fn 调试断点表() -> &'static Mutex<Vec<String>> {
 }
 
 /// 把一行断点规格解析成 `(文件, 行)`；没有文件前缀时用主文件补上。
-fn 解析断点(spec: &str, main_file: &str) -> Option<(String, u32)> {
-    match spec.rsplit_once(':') {
+fn 解析断点(说明: &str, main_file: &str) -> Option<(String, u32)> {
+    match 说明.rsplit_once(':') {
         Some((f, l)) => l.trim().parse::<u32>().ok().map(|n| (f.trim().to_string(), n)),
-        None => spec.trim().parse::<u32>().ok().map(|n| (main_file.to_string(), n)),
+        None => 说明.trim().parse::<u32>().ok().map(|n| (main_file.to_string(), n)),
     }
 }
 
@@ -212,7 +212,7 @@ fn 运行源码参数(
         None
     };
     let src_bytes = 来源.as_bytes();
-    let code = match &cache_path {
+    let 代码值 = match &cache_path {
         Some(path) => match yuanyu::字节码缓存::读缓存(path, src_bytes) {
             Some(c) => c,
             None => match 编译源码(来源, filename) {
@@ -235,7 +235,7 @@ fn 运行源码参数(
         },
     };
     if dump {
-        println!("{}", code.反汇编文本());
+        println!("{}", 代码值.反汇编文本());
         return Ok(());
     }
     if 原生模式() {
@@ -299,15 +299,15 @@ fn 运行源码参数(
         g.insert("__包名__".to_string(), 值::文本(Rc::from("")));
     }
     // 脚本参数：`命令行参数` 是一个文本列表。
-    let argv: Vec<值> = script_args
+    let 参数集: Vec<值> = script_args
         .iter()
         .map(|s| 值::文本(Rc::from(s.as_str())))
         .collect();
     虚机.全局变量表.borrow_mut().insert(
         "命令行参数".to_string(),
-        值::新建列表(argv),
+        值::新建列表(参数集),
     );
-    match 虚机.运行代码(code) {
+    match 虚机.运行代码(代码值) {
         Ok(_) => Ok(()),
         Err(e) => {
             打印运行时错误(&e);
@@ -318,11 +318,11 @@ fn 运行源码参数(
 
 /// `--符号表`：列出宿主 exe 里 `.yysym` 节的内容。
 fn 输出符号表() -> Result<(), i32> {
-    let exe = std::env::current_exe().map_err(|e| {
+    let 可执行路径 = std::env::current_exe().map_err(|e| {
         eprintln!("取不到自身路径：{}", e);
         1
     })?;
-    let 缓冲 = std::fs::read(&exe).map_err(|e| {
+    let 缓冲 = std::fs::read(&可执行路径).map_err(|e| {
         eprintln!("读不到自身：{}", e);
         1
     })?;
@@ -334,14 +334,14 @@ fn 输出符号表() -> Result<(), i32> {
         eprintln!("{}", e);
         1
     })?;
-    println!("宿主：{}", exe.display());
+    println!("宿主：{}", 可执行路径.display());
     println!("ImageBase = {:#x}", pel.映像基址);
-    let mut names: Vec<_> = syms.keys().cloned().collect();
-    names.sort();
-    for n in names {
-        let va = syms[&n];
-        let rva = yuanyu::可执行文件::虚拟地址转相对地址(&pel, va).unwrap_or(0);
-        println!("  {}  VA={:#x}  RVA={:#x}", n, va, rva);
+    let mut 名称集: Vec<_> = syms.keys().cloned().collect();
+    名称集.sort();
+    for n in 名称集 {
+        let 可变参数 = syms[&n];
+        let rva = yuanyu::可执行文件::虚拟地址转相对地址(&pel, 可变参数).unwrap_or(0);
+        println!("  {}  VA={:#x}  RVA={:#x}", n, 可变参数, rva);
     }
     Ok(())
 }
@@ -380,14 +380,14 @@ fn 打包原生(src_path: &str, out_path: &str) -> Result<(), i32> {
             return Err(1);
         }
     };
-    let module = match yuanyu::解析器::解析_源码(&来源, src_path) {
+    let 模块 = match yuanyu::解析器::解析_源码(&来源, src_path) {
         Ok(m) => m,
         Err(e) => {
             eprintln!("{}", e);
             return Err(1);
         }
     };
-    let (native, skipped) = 编译模块(&module);
+    let (native, skipped) = 编译模块(&模块);
     for (名称, why) in &skipped {
         eprintln!("跳过 {}：{}", 名称, why);
     }
@@ -411,11 +411,11 @@ fn 打包原生(src_path: &str, out_path: &str) -> Result<(), i32> {
     };
 
     // 宿主：就是自己。
-    let exe = std::env::current_exe().map_err(|e| {
+    let 可执行路径 = std::env::current_exe().map_err(|e| {
         eprintln!("取不到自身路径：{}", e);
         1
     })?;
-    let 主机 = std::fs::read(&exe).map_err(|e| {
+    let 主机 = std::fs::read(&可执行路径).map_err(|e| {
         eprintln!("读不到自身：{}", e);
         1
     })?;
@@ -451,10 +451,10 @@ fn 打包原生(src_path: &str, out_path: &str) -> Result<(), i32> {
     a.补丁到(call_entry, stub_len + l.偏移[entry_idx]);
     let stub = a.转入字节();
 
-    let mut code = stub;
-    code.extend_from_slice(&l.数据块);
+    let mut 代码值 = stub;
+    代码值.extend_from_slice(&l.数据块);
 
-    let (mut 输出, rva) = match yuanyu::可执行文件::追加节区(&主机, &mut pel, ".yycod", &code, yuanyu::可执行文件::代码标志) {
+    let (mut 输出, rva) = match yuanyu::可执行文件::追加节区(&主机, &mut pel, ".yycod", &代码值, yuanyu::可执行文件::代码标志) {
         Ok(v) => v,
         Err(e) => {
             eprintln!("追加节区失败：{}", e);
@@ -467,23 +467,23 @@ fn 打包原生(src_path: &str, out_path: &str) -> Result<(), i32> {
 
     // 桩里两次 `call 宿主函数` 的绝对地址。
     for (位置, want) in [(imm_print, "源语言_打印整数"), (imm_exit, "源语言_退出")] {
-        let va = match syms.get(want) {
+        let 可变参数 = match syms.get(want) {
             Some(v) => *v,
             None => {
                 eprintln!("宿主的 .yysym 里找不到符号 `{}`", want);
                 return Err(1);
             }
         };
-        输出[data_off + 位置..data_off + 位置 + 8].copy_from_slice(&va.to_le_bytes());
+        输出[data_off + 位置..data_off + 位置 + 8].copy_from_slice(&可变参数.to_le_bytes());
     }
     // 模块内部跨函数调用的绝对地址。
     for &(位置, ti) in &l.修补 {
         // 注意 + stub_len：节区开头是入口桩，模块的机器码从它后面才开始。
         // 漏掉这一项的话，所有跨函数调用都会跳到节区开头（也就是桩自己），
         // 表现为「无限递归 → 栈溢出」。
-        let addr = 基准 + stub_len as u64 + l.偏移[ti] as u64;
-        let at = data_off + stub_len + 位置;
-        输出[at..at + 8].copy_from_slice(&addr.to_le_bytes());
+        let 地址值 = 基准 + stub_len as u64 + l.偏移[ti] as u64;
+        let 位置值 = data_off + stub_len + 位置;
+        输出[位置值..位置值 + 8].copy_from_slice(&地址值.to_le_bytes());
     }
     // 把生成代码的入口写进宿主的 `.yyslot`，不改 PE 入口点：
     // CRT 照常初始化，`main` 一进去就跳到生成代码。
@@ -511,7 +511,7 @@ fn 打包原生(src_path: &str, out_path: &str) -> Result<(), i32> {
 
     println!("已生成原生程序：{}", out_path);
     println!("  宿主 ImageBase = {:#x}", pel.映像基址);
-    println!("  新节区 .yycod  RVA = {:#x}  大小 = {} 字节", rva, code.len());
+    println!("  新节区 .yycod  RVA = {:#x}  大小 = {} 字节", rva, 代码值.len());
     println!("  跳板槽 .yyslot = {:#x}（CRT 初始化后从 main 转过去）", 基准);
     println!(
         "  原生函数 {} 个：{}",
@@ -529,14 +529,14 @@ fn 打包原生(src_path: &str, out_path: &str) -> Result<(), i32> {
 fn 运行原生(来源: &str, filename: &str) -> Result<(), i32> {
     use yuanyu::后端::代码生成::{编译模块, 即时编译模块};
 
-    let module = match yuanyu::解析器::解析_源码(来源, filename) {
+    let 模块 = match yuanyu::解析器::解析_源码(来源, filename) {
         Ok(m) => m,
         Err(e) => {
             eprintln!("{}", e);
             return Err(1);
         }
     };
-    let (native, skipped) = 编译模块(&module);
+    let (native, skipped) = 编译模块(&模块);
     println!("原生编译：成功 {} 个函数", native.函数.len());
     for f in &native.函数 {
         println!("  {}（{} 个参数，{} 字节机器码）", f.名称, f.元数, f.代码.len());
@@ -548,7 +548,7 @@ fn 运行原生(来源: &str, filename: &str) -> Result<(), i32> {
         }
     }
 
-    let jit = match 即时编译模块::加载(&native) {
+    let 即时值 = match 即时编译模块::加载(&native) {
         Ok(j) => j,
         Err(e) => {
             eprintln!("原生装载失败：{}", e);
@@ -564,7 +564,7 @@ fn 运行原生(来源: &str, filename: &str) -> Result<(), i32> {
     };
 
     let np = unsafe {
-        match jit.取调用(&条目, &[]) {
+        match 即时值.取调用(&条目, &[]) {
             Ok(v) => v,
             Err(e) => {
                 eprintln!("原生调用失败：{}", e);
@@ -575,7 +575,7 @@ fn 运行原生(来源: &str, filename: &str) -> Result<(), i32> {
     println!("原生执行 {}() = {}", 条目, np);
     let ip = match 运行解释(来源, filename, &条目) {
         Ok(v) => v,
-        Err(code) => return Err(code),
+        Err(代码值) => return Err(代码值),
     };
     println!("解释执行 {}() = {}", 条目, ip);
     if np == ip {
@@ -589,7 +589,7 @@ fn 运行原生(来源: &str, filename: &str) -> Result<(), i32> {
 
 /// 用解释器跑同一个模块并调用 `条目()`，作为对拍基准。
 fn 运行解释(来源: &str, filename: &str, 条目: &str) -> Result<i64, i32> {
-    let code = match 编译源码(来源, filename) {
+    let 代码值 = match 编译源码(来源, filename) {
         Ok(c) => c,
         Err(e) => {
             eprintln!("{}", e);
@@ -603,7 +603,7 @@ fn 运行解释(来源: &str, filename: &str, 条目: &str) -> Result<i64, i32> 
             return Err(1);
         }
     };
-    if let Err(e) = 虚机.运行代码(code) {
+    if let Err(e) = 虚机.运行代码(代码值) {
         打印运行时错误(&e);
         return Err(1);
     }
@@ -671,12 +671,12 @@ fn 编译源码(
     来源: &str,
     filename: &str,
 ) -> Result<std::rc::Rc<yuanyu::字节码::代码对象>, yuanyu::编译错误> {
-    let module = yuanyu::解析器::解析_源码(来源, filename)?;
+    let 模块 = yuanyu::解析器::解析_源码(来源, filename)?;
 
     // 类型检查在符号表之后、编译之前 —— 它需要的名字归属信息正是符号表算出来的。
     let 模式2 = 类型模式();
     if 模式2 != 模式::关闭 {
-        let diags = yuanyu::类型检查::检查(&module, filename);
+        let diags = yuanyu::类型检查::检查(&模块, filename);
         for d in &diags {
             match 模式2 {
                 模式::警告 => eprintln!("{}", d),
@@ -686,8 +686,8 @@ fn 编译源码(
         }
     }
 
-    let 表 = yuanyu::符号表::构建(&module);
-    yuanyu::编译器::编译器对象::新建(表, filename).编译源码(&module)
+    let 表 = yuanyu::符号表::构建(&模块);
+    yuanyu::编译器::编译器对象::新建(表, filename).编译源码(&模块)
 }
 
 /// 查询父进程名（用于判断「是不是从资源管理器双击打开的」）。
@@ -725,15 +725,15 @@ fn 父进程名() -> Option<String> {
         }
         let my = std::process::id();
         let mut 父 = 0u32;
-        let mut me = std::mem::zeroed::<进程项>();
-        me.dw_size = std::mem::size_of::<进程项>() as u32;
-        if Process32FirstW(快照, &mut me) != 0 {
+        let mut 自身值 = std::mem::zeroed::<进程项>();
+        自身值.dw_size = std::mem::size_of::<进程项>() as u32;
+        if Process32FirstW(快照, &mut 自身值) != 0 {
             loop {
-                if me.th32_process_id == my {
-                    父 = me.th32_parent_process_id;
+                if 自身值.th32_process_id == my {
+                    父 = 自身值.th32_parent_process_id;
                     break;
                 }
-                if Process32NextW(快照, &mut me) == 0 {
+                if Process32NextW(快照, &mut 自身值) == 0 {
                     break;
                 }
             }
@@ -790,17 +790,17 @@ fn 重新在终端里打开(实参: &[String]) -> bool {
         })
         .filter(|p| p.exists())
         .unwrap_or_else(|| std::path::PathBuf::from("wt.exe"));
-    let exe = match std::env::current_exe() {
+    let 可执行路径 = match std::env::current_exe() {
         Ok(e) => e,
         Err(_) => return false,
     };
     let cwd = std::env::current_dir().unwrap_or_else(|_| std::path::PathBuf::from("."));
-    let mut cmd = std::process::Command::new(&wt);
-    cmd.arg("-d").arg(&cwd).arg(&exe);
+    let mut 命令值 = std::process::Command::new(&wt);
+    命令值.arg("-d").arg(&cwd).arg(&可执行路径);
     for a in 实参 {
-        cmd.arg(a);
+        命令值.arg(a);
     }
-    cmd.spawn().is_ok()
+    命令值.spawn().is_ok()
 }
 
 #[cfg(not(windows))]
@@ -1098,19 +1098,19 @@ fn 定位模块(名称: &str) -> Option<std::path::PathBuf> {
 }
 
 /// 取出可执行文件尾部内嵌的源码（若本程序不是打包产物则返回 `None`）。
-fn 内嵌源码() -> Option<String> {    let exe = std::env::current_exe().ok()?;
-    let mut f = std::fs::File::open(&exe).ok()?;
+fn 内嵌源码() -> Option<String> {    let 可执行路径 = std::env::current_exe().ok()?;
+    let mut f = std::fs::File::open(&可执行路径).ok()?;
     let len = f.metadata().ok()?.len();
     if len < 打包尾长 {
         return None;
     }
     f.seek(SeekFrom::End(-(打包尾长 as i64))).ok()?;
-    let mut tail = [0u8; 24];
-    f.read_exact(&mut tail).ok()?;
-    if &tail[0..8] != 打包魔数 || &tail[16..24] != 打包魔数 {
+    let mut 尾部值 = [0u8; 24];
+    f.read_exact(&mut 尾部值).ok()?;
+    if &尾部值[0..8] != 打包魔数 || &尾部值[16..24] != 打包魔数 {
         return None;
     }
-    let n = u64::from_le_bytes(tail[8..16].try_into().ok()?) as usize;
+    let n = u64::from_le_bytes(尾部值[8..16].try_into().ok()?) as usize;
     let 起点 = len.checked_sub(打包尾长 + n as u64)?;
     f.seek(SeekFrom::Start(起点)).ok()?;
     let mut 缓冲 = vec![0u8; n];
@@ -1124,11 +1124,11 @@ fn 剥离载荷(数据: &mut Vec<u8>) {
     if len < 打包尾长 {
         return;
     }
-    let tail = &数据[(len - 打包尾长) as usize..];
-    if &tail[0..8] != 打包魔数 || &tail[16..24] != 打包魔数 {
+    let 尾部值 = &数据[(len - 打包尾长) as usize..];
+    if &尾部值[0..8] != 打包魔数 || &尾部值[16..24] != 打包魔数 {
         return;
     }
-    let n = u64::from_le_bytes(tail[8..16].try_into().unwrap()) as u64;
+    let n = u64::from_le_bytes(尾部值[8..16].try_into().unwrap()) as u64;
     if let Some(keep) = len.checked_sub(打包尾长 + n) {
         数据.truncate(keep as usize);
     }
@@ -1139,8 +1139,8 @@ fn 剥离载荷(数据: &mut Vec<u8>) {
 /// 做法：复制当前解释器 → 追加源码字节 → 追加尾部（魔数 + 长度 + 魔数）。
 /// 运行打包产物时，解释器启动先找自己的尾部，找到就直接执行内嵌源码。
 fn 打包可执行(src_path: &str, out_path: &str) -> Result<(), String> {
-    let exe = std::env::current_exe().map_err(|e| format!("找不到当前解释器：{}", e))?;
-    let mut 数据 = std::fs::read(&exe).map_err(|e| format!("读取解释器失败：{}", e))?;
+    let 可执行路径 = std::env::current_exe().map_err(|e| format!("找不到当前解释器：{}", e))?;
+    let mut 数据 = std::fs::read(&可执行路径).map_err(|e| format!("读取解释器失败：{}", e))?;
     剥离载荷(&mut 数据);
     let mut 来源 = std::fs::read(src_path).map_err(|e| format!("读取源码失败：{}", e))?;
     // 去掉 UTF-8 BOM，词法器不接受它。
@@ -1223,8 +1223,8 @@ fn 交互解释器() -> ExitCode {
             }
             let _ = io::stdout().flush();
         }
-        let mut line = String::new();
-        match io::stdin().read_line(&mut line) {
+        let mut 行号 = String::new();
+        match io::stdin().read_line(&mut 行号) {
             Ok(0) => {
                 // 输入结束：把剩下的内容当最后一段执行。
                 if !buffer.trim().is_empty() {
@@ -1236,7 +1236,7 @@ fn 交互解释器() -> ExitCode {
             Ok(_) => {}
             Err(_) => break,
         }
-        let blank = line.trim().is_empty();
+        let blank = 行号.trim().is_empty();
         if blank {
             if buffer.trim().is_empty() {
                 buffer.clear();
@@ -1244,10 +1244,10 @@ fn 交互解释器() -> ExitCode {
             }
             // 空行结束一个代码块。
         } else {
-            let trimmed = line.trim_end();
+            let trimmed = 行号.trim_end();
             let is_header = trimmed.ends_with(':') || trimmed.ends_with('：');
-            let is_continuation = line.starts_with(' ') || line.starts_with('\t');
-            buffer.push_str(&line);
+            let is_continuation = 行号.starts_with(' ') || 行号.starts_with('\t');
+            buffer.push_str(&行号);
             if is_header || (is_continuation && !buffer.trim().is_empty()) {
                 continue;
             }
@@ -1261,7 +1261,7 @@ fn 交互解释器() -> ExitCode {
 /// 交互式解释器里执行一段源码，并把结果打印出来。
 fn 运行交互片段(虚机: &mut yuanyu::虚拟机::虚拟机, 来源: &str) {
     match 编译源码(来源, "<交互>") {
-        Ok(code) => match 虚机.运行交互代码(code) {
+        Ok(代码值) => match 虚机.运行交互代码(代码值) {
             Ok(v) => {
                 if !matches!(v, 值::空) {
                     match 虚机.表示(&v) {

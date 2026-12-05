@@ -24,6 +24,28 @@ MAP = {
  'item': '条目', 'items': '条目集', 'limit': '限制', 'cond': '条件', 'ctx': '上下文', 'text': '文本',
  'msg': '消息', 'err': '错误', 'tmp': '临时', 'pos': '位置2',
  'n': '数量', 'size': '大小', 'off': '偏移', 'step': '步长',
+ 'body': '主体', 'orelse': '否则分支', 'op': '操作', 'lower': '下界', 'upper': '上界',
+ 'is_async': '是异步', 'names': '名称集', 'end': '结束', 'depth': '深度', 'conv': '转换',
+ 'spec': '说明', 'attr': '属性', 'operand': '操作数', 'comparators': '比较器集', 'elt': '元素',
+ 'generators': '生成器集', 'targets': '目标集', 'annotation': '注解', 'module': '模块',
+ 'level': '层级', 'finalbody': '最终主体', 'exc': '异常', 'msg': '消息', 'subject': '主体文本',
+ 'cases': '分支集', 'left': '左侧', 'right': '右侧', 'index': '下标',
+ 'key': '键值', 'pat': '模式值', 'code': '代码值', 'lst': '列表值2', 'src': '来源值',
+ 'line': '行号', 'result': '结果值', 'slot': '槽位值', 'addr': '地址值', 'at': '位置值',
+ 'buf': '缓冲区', 'digits': '数字集', 'keep': '保留值', 'bases': '基类集', 'dst': '目标缓冲',
+ 'order': '顺序值', 'factory': '工厂值', 'has': '已有值', 'sec': '秒值', 'err': '错误值',
+ 'exe': '可执行路径', 'handle': '句柄', 'shape': '形状', 'borrowed': '借用值', 'ok': '成功值',
+ 'sign': '符号值', 'ty': '类型值', 'pad': '填充值', 'done': '完成值', 'mro': '方法序',
+ 'hex': '十六进制值', 'rel': '相对值', 'elem': '元素值', 'full': '完整值', 'back': '回退值',
+ 'meta': '元信息', 'tok': '记号值', 'elts': '元素集', 'va': '可变参数', 'cmd': '命令值',
+ 'waiters': '等待集', 'state': '状态值', 'type_t': '类型标记', 'lt': '小于值', 'seqs': '序列集',
+ 'cs': '字符集', 'fill': '填充字符', 'maxsplit': '最大分割数', 'child': '子节点值',
+ 'message': '消息值', 'rem': '余数', 'part': '片段值', 'ch': '字符值', 'group': '分组值',
+ 'hi': '高位值', 'item': '条目值', 'same': '相同值', 'stop': '停止值', 'sel': '选择器值',
+ 'after': '之后值', 'width': '宽度值', 'gi': '分组索引', 'alias': '别名值', 'saved': '已保存值',
+ 'sig': '签名值', 'ctx': '上下文值', 'code_idx': '代码下标', 'fin': '最终值', 'code_obj': '代码对象',
+ 'expr': '表达式值', 'argv': '参数集', 'jit': '即时值', 'me': '自身值', 'tail': '尾部值',
+ 'f': '函数值', 'set': '集合值2',
  'first': '首项', 'last': '末项', 'next': '下一项', 'prev': '上一项',
  'top': '栈顶', 'bottom': '栈底', 'depth': '深度值', 'level': '层级值', 'index': '下标2',
  'found': '已找到', 'out': '输出', 'input': '输入', 'mode': '模式2', 'kind': '种类2',
@@ -64,6 +86,10 @@ RE_FOR = re.compile(r'\bfor\s+([a-z_][a-z0-9_]*)\s+in\b')
 RE_CLOSURE = re.compile(r'\|([a-z_][a-z0-9_]*)\|')
 RE_ARG = re.compile(r'\b([a-z_][a-z0-9_]*)\s*:\s*&?(?:mut\s+)?[A-Za-z_]')
 RE_MACRO = re.compile(r'\b([a-z_][a-z0-9_]*)!')
+ATTR = set('''cfg test allow warn deny forbid derive inline cold hot must_use deprecated repr
+link no_mangle export_name doc path should_panic ignore bench track_caller feature
+non_exhaustive crate'''.split())
+RE_ATTR = re.compile(r'#\[\s*([a-z_][a-z0-9_]*)')
 
 def scan(text):
     """一次扫描，标出注释 / 字符串 / 字符字面量 的区间（生命周期不算字面量）。"""
@@ -123,7 +149,7 @@ def mask_text(text):
             out[k] = ' '
     return ''.join(out)
 
-def apply_rename(text, old, new, skip_macro=True, skip_dot=False):
+def apply_rename(text, old, new, skip_macro=True, skip_dot=False, skip_method=False):
     spans = spans_of(text)
     def lit(pos):
         return any(a <= pos < b for a, b in spans)
@@ -138,6 +164,12 @@ def apply_rename(text, old, new, skip_macro=True, skip_dot=False):
             # 范围运算符 .. 里的名字要改；其余「.名字」多半是方法调用，跳过
             if not (m.start() >= 2 and text[m.start()-2] == '.'):
                 continue
+        if skip_method and m.start() >= 1 and text[m.start()-1] == '.' and text[m.end():m.end()+1] == '(':
+            continue
+        if m.start() >= 2 and text[m.start()-2:m.start()] == '::':
+            continue
+        if m.start() >= 1 and text[m.start()-1] == ':':
+            continue
         out.append(text[last:m.start()])
         out.append(m.group(0).replace(old, new))
         last = m.end()
@@ -186,10 +218,19 @@ if mode == 'local':
             for cap in re.finditer(r'\{([a-z_][a-z0-9_]*)\}', m.group(0)):
                 inline.add(cap.group(1))
         cand = [n for n in cand if n not in inline]
+        attrs = set(m.group(1) for m in RE_ATTR.finditer(plain))
+        cand = [n for n in cand if n not in attrs]
         ok = []
         for n in sorted(cand, key=lambda x: -len(x)):
-            zh = MAP[n]
-            if re.search(r'(?<![\w\u4e00-\u9fff])' + re.escape(zh) + r'(?![\w])', plain):
+            base = MAP[n]
+            zh = base
+            k = 2
+            while re.search(r'(?<![\w\u4e00-\u9fff])' + re.escape(zh) + r'(?![\w])', plain):
+                zh = base + str(k)
+                k += 1
+                if k > 99:
+                    break
+            if k > 99:
                 continue
             ok.append((n, zh))
         if not ok:
@@ -205,7 +246,7 @@ elif mode == 'field':
     zh = MAP[name]
     for p in files:
         raw = io.open(p, encoding='utf-8').read()
-        s = apply_rename(raw, name, zh, skip_macro=True)
+        s = apply_rename(raw, name, zh, skip_macro=True, skip_dot=False, skip_method=True)
         if s != raw:
             io.open(p, 'w', encoding='utf-8', newline='').write(s)
     print('field renamed', name, '->', zh)

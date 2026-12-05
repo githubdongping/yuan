@@ -141,25 +141,25 @@ fn 解压函数(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运
 
 fn 压缩文件(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 来源 = 字符串(&实参, 0)?;
-    let dst = 字符串(&实参, 1)?;
+    let 目标缓冲 = 字符串(&实参, 1)?;
     let 数据 = std::fs::read(&来源).map_err(|e| {
         运行时错误::新建("OSError", format!("无法读取文件 “{}”：{}", 来源, e.kind()))
     })?;
-    std::fs::write(&dst, 压缩数据(&数据)).map_err(|e| {
-        运行时错误::新建("OSError", format!("无法写入文件 “{}”：{}", dst, e.kind()))
+    std::fs::write(&目标缓冲, 压缩数据(&数据)).map_err(|e| {
+        运行时错误::新建("OSError", format!("无法写入文件 “{}”：{}", 目标缓冲, e.kind()))
     })?;
     Ok(值::空)
 }
 
 fn 解压文件(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 来源 = 字符串(&实参, 0)?;
-    let dst = 字符串(&实参, 1)?;
+    let 目标缓冲 = 字符串(&实参, 1)?;
     let 数据 = std::fs::read(&来源).map_err(|e| {
         运行时错误::新建("OSError", format!("无法读取文件 “{}”：{}", 来源, e.kind()))
     })?;
     let 原文 = 解压数据(&数据)?;
-    std::fs::write(&dst, 原文).map_err(|e| {
-        运行时错误::新建("OSError", format!("无法写入文件 “{}”：{}", dst, e.kind()))
+    std::fs::write(&目标缓冲, 原文).map_err(|e| {
+        运行时错误::新建("OSError", format!("无法写入文件 “{}”：{}", 目标缓冲, e.kind()))
     })?;
     Ok(值::空)
 }
@@ -280,12 +280,12 @@ fn 压缩包条目(数据: &[u8]) -> Result<Vec<(String, Vec<u8>)>, 运行时错
             return Err(运行时错误::新建("OSError", "zip 数据损坏"));
         }
         let 原文 = &数据[data_start..data_start + csize];
-        let body = if method == 0 {
+        let 主体 = if method == 0 {
             原文.to_vec()
         } else {
             return Err(运行时错误::新建("OSError", "暂不支持压缩的 zip 条目"));
         };
-        输出.push((名称, body));
+        输出.push((名称, 主体));
         位置 = name_end + extra_len + comment_len;
     }
     Ok(输出)
@@ -320,10 +320,10 @@ fn 压缩包列表(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 
     let entries = 压缩包条目(&数据)?;
     let 输出: Vec<值> = entries
         .into_iter()
-        .map(|(名称, body)| {
+        .map(|(名称, 主体)| {
             let mut d = crate::值模块::字典::新建();
             d.插入(文本值("名字"), 文本值(名称));
-            d.插入(文本值("大小"), 值::整数(body.len() as i64));
+            d.插入(文本值("大小"), 值::整数(主体.len() as i64));
             值::新建字典(d)
         })
         .collect();
@@ -334,9 +334,9 @@ fn 压缩包读(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运
     let 数据 = 字节值(&取实参(&实参, 0)?)?;
     let 名称 = 字符串(&实参, 1)?;
     let entries = 压缩包条目(&数据)?;
-    for (n, body) in entries {
+    for (n, 主体) in entries {
         if n == 名称 {
-            return Ok(值::字节串(Rc::new(body)));
+            return Ok(值::字节串(Rc::new(主体)));
         }
     }
     Err(运行时错误::新建(
@@ -391,11 +391,11 @@ fn 数据库分词(sql: &str) -> Vec<String> {
     输出
 }
 
-fn 数据库值(tok: &str) -> 值 {
-    if let Ok(i) = tok.parse::<i64>() {
+fn 数据库值(记号值: &str) -> 值 {
+    if let Ok(i) = 记号值.parse::<i64>() {
         值::整数(i)
     } else {
-        文本值(tok)
+        文本值(记号值)
     }
 }
 
@@ -406,7 +406,7 @@ fn 数据行相等(行项: &[值], 列数: &[String], cond_col: &str, cond_val: 
     }
 }
 
-fn 数据库执行语句(state: &mut 数据库状态, sql: &str) -> Result<值, 运行时错误> {
+fn 数据库执行语句(状态值: &mut 数据库状态, sql: &str) -> Result<值, 运行时错误> {
     let toks = 数据库分词(sql);
     if toks.is_empty() {
         return Ok(值::空);
@@ -418,8 +418,8 @@ fn 数据库执行语句(state: &mut 数据库状态, sql: &str) -> Result<值, 
             }
             let 名称 = toks[1].clone();
             let 列数: Vec<String> = toks[2..].to_vec();
-            state.表集.retain(|(n, _)| *n != 名称);
-            state.表集.push((
+            状态值.表集.retain(|(n, _)| *n != 名称);
+            状态值.表集.push((
                 名称,
                 数据库表 {
                     列数,
@@ -441,7 +441,7 @@ fn 数据库执行语句(state: &mut 数据库状态, sql: &str) -> Result<值, 
             }
             i += 1;
             let 值集: Vec<值> = toks[i..].iter().map(|t| 数据库值(t)).collect();
-            let 表 = state
+            let 表 = 状态值
                 .表集
                 .iter_mut()
                 .find(|(n, _)| *n == 名称)
@@ -456,7 +456,7 @@ fn 数据库执行语句(state: &mut 数据库状态, sql: &str) -> Result<值, 
                     }
                 }
             }
-            for (n, t) in state.表集.iter_mut() {
+            for (n, t) in 状态值.表集.iter_mut() {
                 if *n == 名称 {
                     t.行数.push(行项.clone());
                 }
@@ -480,7 +480,7 @@ fn 数据库执行语句(state: &mut 数据库状态, sql: &str) -> Result<值, 
             if i + 2 < toks.len() && toks[i + 1] == "=" {
                 条件 = Some((toks[i].clone(), 数据库值(&toks[i + 2])));
             }
-            let 表 = state
+            let 表 = 状态值
                 .表集
                 .iter()
                 .find(|(n, _)| *n == 名称)
@@ -489,11 +489,11 @@ fn 数据库执行语句(state: &mut 数据库状态, sql: &str) -> Result<值, 
                 .clone();
             let mut 行数: Vec<值> = Vec::new();
             for 行项 in &表.行数 {
-                let keep = match &条件 {
+                let 保留值 = match &条件 {
                     Some((c, v)) => 数据行相等(行项, &表.列数, c, v),
                     None => true,
                 };
-                if !keep {
+                if !保留值 {
                     continue;
                 }
                 if cols.len() == 1 && (cols[0] == "*" || cols[0] == "全部") {
@@ -535,14 +535,14 @@ fn 数据库执行语句(state: &mut 数据库状态, sql: &str) -> Result<值, 
                     i += 1;
                 }
             }
-            for (n, t) in state.表集.iter_mut() {
+            for (n, t) in 状态值.表集.iter_mut() {
                 if *n == 名称 {
                     for 行项 in t.行数.iter_mut() {
-                        let keep = match &条件 {
+                        let 保留值 = match &条件 {
                             Some((c, v)) => 数据行相等(行项, &t.列数, c, v),
                             None => true,
                         };
-                        if keep {
+                        if 保留值 {
                             for (c, v) in &assigns {
                                 if let Some(下标) = t.列数.iter().position(|x| x == c) {
                                     行项[下标] = v.clone();
@@ -555,17 +555,17 @@ fn 数据库执行语句(state: &mut 数据库状态, sql: &str) -> Result<值, 
             Ok(值::空)
         }
         "表名" | "TABLES" | "tables" => {
-            let names: Vec<值> = state
+            let 名称集: Vec<值> = 状态值
                 .表集
                 .iter()
                 .map(|(n, _)| 文本值(n.clone()))
                 .collect();
-            Ok(值::新建列表(names))
+            Ok(值::新建列表(名称集))
         }
         "清空" | "DROP" | "drop" => {
             if toks.len() >= 2 {
                 let 名称 = toks[1].clone();
-                state.表集.retain(|(n, _)| *n != 名称);
+                状态值.表集.retain(|(n, _)| *n != 名称);
             }
             Ok(值::空)
         }
@@ -589,8 +589,8 @@ fn 数据库连接(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 
         Some(值::文本(s)) => s.to_string(),
         _ => ":内存:".to_string(),
     };
-    let has = 数据库状态.with(|c| c.borrow().iter().any(|(n, _)| *n == 名称));
-    if !has {
+    let 已有值 = 数据库状态.with(|c| c.borrow().iter().any(|(n, _)| *n == 名称));
+    if !已有值 {
         数据库状态.with(|c| c.borrow_mut().push((名称.clone(), 数据库状态::default())));
     }
     let mut d = crate::值模块::字典::新建();
@@ -614,11 +614,11 @@ fn 数据库执行(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 
     let sql = 字符串(&实参, 1)?;
     数据库状态.with(|c| {
         let mut states = c.borrow_mut();
-        let state = states
+        let 状态值 = states
             .iter_mut()
             .find(|(n, _)| *n == 名称)
             .ok_or_else(|| 运行时错误::新建("DatabaseError", "连接已经失效"))?;
-        数据库执行语句(&mut state.1, &sql)
+        数据库执行语句(&mut 状态值.1, &sql)
     })
 }
 
@@ -626,17 +626,17 @@ fn 数据库表名(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 
     let 名称 = 数据库名字(&实参, 0)?;
     数据库状态.with(|c| {
         let states = c.borrow();
-        let state = states
+        let 状态值 = states
             .iter()
             .find(|(n, _)| *n == 名称)
             .ok_or_else(|| 运行时错误::新建("DatabaseError", "连接已经失效"))?;
-        let names: Vec<值> = state
+        let 名称集: Vec<值> = 状态值
             .1
             .表集
             .iter()
             .map(|(n, _)| 文本值(n.clone()))
             .collect();
-        Ok(值::新建列表(names))
+        Ok(值::新建列表(名称集))
     })
 }
 
@@ -716,23 +716,23 @@ fn 线程等待全部(虚机: &mut 虚拟机, _args: Vec<值>) -> Result<值, �
 }
 
 fn 线程待运行(_虚拟机: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行时错误> {
-    let names: Vec<值> = 线程任务.with(|c| {
+    let 名称集: Vec<值> = 线程任务.with(|c| {
         c.borrow()
             .iter()
             .map(|t| 文本值(t.名称.clone()))
             .collect()
     });
-    Ok(值::新建列表(names))
+    Ok(值::新建列表(名称集))
 }
 
 fn 线程已结束(_虚拟机: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行时错误> {
-    let names: Vec<值> = 线程已完成.with(|c| {
+    let 名称集: Vec<值> = 线程已完成.with(|c| {
         c.borrow()
             .iter()
             .map(|(n, _)| 文本值(n.clone()))
             .collect()
     });
-    Ok(值::新建列表(names))
+    Ok(值::新建列表(名称集))
 }
 
 fn 线程数(_虚拟机: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行时错误> {
@@ -770,10 +770,10 @@ thread_local! {
     static 套接字号: std::cell::Cell<usize> = std::cell::Cell::new(0);
 }
 
-fn 解析地址(addr: &str) -> (String, i64) {
-    match addr.rsplit_once(':') {
+fn 解析地址(地址值: &str) -> (String, i64) {
+    match 地址值.rsplit_once(':') {
         Some((host, 端口)) => (host.to_string(), 端口.parse::<i64>().unwrap_or(0)),
-        None => (addr.to_string(), 0),
+        None => (地址值.to_string(), 0),
     }
 }
 
@@ -837,23 +837,23 @@ fn 套接字新建(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 
 
 fn 套接字绑定(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 名称 = 套接字名字(&实参, 0)?;
-    let addr = 字符串(&实参, 1)?;
-    let (host, 端口) = 解析地址(&addr);
+    let 地址值 = 字符串(&实参, 1)?;
+    let (host, 端口) = 解析地址(&地址值);
     if let Some(s) = 套接字查找(&名称) {
         let mut 状态 = s.borrow_mut();
         状态.地址 = host;
         状态.端口 = 端口;
     }
-    Ok(文本值(addr))
+    Ok(文本值(地址值))
 }
 
 fn 套接字连接(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 名称 = 套接字名字(&实参, 0)?;
-    let addr = 字符串(&实参, 1)?;
+    let 地址值 = 字符串(&实参, 1)?;
     if let Some(s) = 套接字查找(&名称) {
-        s.borrow_mut().对端 = Some(addr.clone());
+        s.borrow_mut().对端 = Some(地址值.clone());
     }
-    Ok(文本值(addr))
+    Ok(文本值(地址值))
 }
 
 fn 套接字发送(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
@@ -921,9 +921,9 @@ fn 建子进程() -> 值 {
 }
 
 fn 子进程运行(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let cmd = 字符串(&实参, 0)?;
+    let 命令值 = 字符串(&实参, 0)?;
     let 输出 = Command::new("cmd")
-        .args(["/C", &cmd])
+        .args(["/C", &命令值])
         .output()
         .map_err(|e| 运行时错误::新建("OSError", format!("无法运行命令：{}", e)))?;
     let mut d = crate::值模块::字典::新建();
@@ -948,9 +948,9 @@ fn 子进程调用(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运�
 }
 
 fn 子进程启动(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let cmd = 字符串(&实参, 0)?;
+    let 命令值 = 字符串(&实参, 0)?;
     let 子项 = Command::new("cmd")
-        .args(["/C", &cmd])
+        .args(["/C", &命令值])
         .spawn()
         .map_err(|e| 运行时错误::新建("OSError", format!("无法启动命令：{}", e)))?;
     Ok(值::整数(子项.id() as i64))

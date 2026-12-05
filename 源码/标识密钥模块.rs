@@ -24,14 +24,14 @@ fn 生成唯一标识四(_虚拟机: &mut 虚拟机, _args: Vec<值>) -> Result<
     let mut b = 随机字节(16);
     b[6] = (b[6] & 0x0f) | 0x40;
     b[8] = (b[8] & 0x3f) | 0x80;
-    let hex: String = b.iter().map(|x| format!("{:02x}", x)).collect();
+    let 十六进制值: String = b.iter().map(|x| format!("{:02x}", x)).collect();
     Ok(文本值(format!(
         "{}-{}-{}-{}-{}",
-        &hex[0..8],
-        &hex[8..12],
-        &hex[12..16],
-        &hex[16..20],
-        &hex[20..32]
+        &十六进制值[0..8],
+        &十六进制值[8..12],
+        &十六进制值[12..16],
+        &十六进制值[16..20],
+        &十六进制值[20..32]
     )))
 }
 
@@ -42,8 +42,8 @@ fn 密钥令牌十六进制(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<
         _ => 32,
     };
     let bytes = 随机字节(n);
-    let hex: String = bytes.iter().map(|x| format!("{:02x}", x)).collect();
-    Ok(文本值(&hex))
+    let 十六进制值: String = bytes.iter().map(|x| format!("{:02x}", x)).collect();
+    Ok(文本值(&十六进制值))
 }
 
 fn 密钥令牌字节(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {

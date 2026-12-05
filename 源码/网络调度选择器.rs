@@ -98,7 +98,7 @@ fn 网络打开(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运
         .read_to_end(&mut 缓冲)
         .map_err(|e| 运行时错误::新建("OSError", format!("读取响应失败：{}", e)))?;
     let 文本错误 = String::from_utf8_lossy(&缓冲).to_string();
-    let (head, body) = match 文本错误.find("\r\n\r\n") {
+    let (head, 主体) = match 文本错误.find("\r\n\r\n") {
         Some(i) => (文本错误[..i].to_string(), 文本错误[i + 4..].to_string()),
         None => (文本错误.clone(), String::new()),
     };
@@ -111,7 +111,7 @@ fn 网络打开(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运
     Ok(网络字典(vec![
         ("状态", 值::整数(status)),
         ("头", 值::文本(Rc::from(head.as_str()))),
-        ("正文", 值::文本(Rc::from(body.as_str()))),
+        ("正文", 值::文本(Rc::from(主体.as_str()))),
     ]))
 }
 
@@ -235,8 +235,8 @@ fn 选择器新建(_虚拟机: &mut 虚拟机, _args: Vec<值>) -> Result<值, �
 }
 
 fn 选择器注册(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let sel = 取实参(&实参, 0)?;
-    let 项目 = 选择器项(&sel)?;
+    let 选择器值 = 取实参(&实参, 0)?;
+    let 项目 = 选择器项(&选择器值)?;
     let 对象 = 取实参(&实参, 1)?;
     let ev = 实参.get(2).cloned().unwrap_or(值::文本(Rc::from("读")));
     let 键 = 网络字典(vec![("对象", 对象), ("事件", ev)]);
@@ -245,15 +245,15 @@ fn 选择器注册(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 
 }
 
 fn 选择器选择(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let sel = 取实参(&实参, 0)?;
-    let 项目 = 选择器项(&sel)?;
+    let 选择器值 = 取实参(&实参, 0)?;
+    let 项目 = 选择器项(&选择器值)?;
     let 输出: Vec<值> = 项目.borrow().clone();
     Ok(值::新建列表(输出))
 }
 
 fn 选择器注销(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let sel = 取实参(&实参, 0)?;
-    let 项目 = 选择器项(&sel)?;
+    let 选择器值 = 取实参(&实参, 0)?;
+    let 项目 = 选择器项(&选择器值)?;
     let 对象 = 取实参(&实参, 1)?;
     let mut v = 项目.borrow_mut();
     v.retain(|k| match k {
