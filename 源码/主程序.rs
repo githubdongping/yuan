@@ -713,27 +713,27 @@ fn 父进程名() -> Option<String> {
     #[link(name = "kernel32")]
     extern "system" {
         fn CreateToolhelp32Snapshot(flags: u32, pid: u32) -> isize;
-        fn Process32FirstW(snap: isize, entry: *mut 进程项) -> i32;
-        fn Process32NextW(snap: isize, entry: *mut 进程项) -> i32;
+        fn Process32FirstW(快照: isize, entry: *mut 进程项) -> i32;
+        fn Process32NextW(快照: isize, entry: *mut 进程项) -> i32;
         fn CloseHandle(h: isize) -> i32;
     }
     unsafe {
         // TH32CS_SNAPPROCESS = 0x2
-        let snap = CreateToolhelp32Snapshot(2, 0);
-        if snap == -1 || snap == 0 {
+        let 快照 = CreateToolhelp32Snapshot(2, 0);
+        if 快照 == -1 || 快照 == 0 {
             return None;
         }
         let my = std::process::id();
         let mut parent = 0u32;
         let mut me = std::mem::zeroed::<进程项>();
         me.dw_size = std::mem::size_of::<进程项>() as u32;
-        if Process32FirstW(snap, &mut me) != 0 {
+        if Process32FirstW(快照, &mut me) != 0 {
             loop {
                 if me.th32_process_id == my {
                     parent = me.th32_parent_process_id;
                     break;
                 }
-                if Process32NextW(snap, &mut me) == 0 {
+                if Process32NextW(快照, &mut me) == 0 {
                     break;
                 }
             }
@@ -742,20 +742,20 @@ fn 父进程名() -> Option<String> {
         if parent != 0 {
             let mut ent = std::mem::zeroed::<进程项>();
             ent.dw_size = std::mem::size_of::<进程项>() as u32;
-            if Process32FirstW(snap, &mut ent) != 0 {
+            if Process32FirstW(快照, &mut ent) != 0 {
                 loop {
                     if ent.th32_process_id == parent {
                         let len = ent.sz_exe_file.iter().position(|&c| c == 0).unwrap_or(260);
                         name = Some(String::from_utf16_lossy(&ent.sz_exe_file[..len]));
                         break;
                     }
-                    if Process32NextW(snap, &mut ent) == 0 {
+                    if Process32NextW(快照, &mut ent) == 0 {
                         break;
                     }
                 }
             }
         }
-        CloseHandle(snap);
+        CloseHandle(快照);
         name
     }
 }

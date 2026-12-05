@@ -32,7 +32,7 @@ fn 建字典(项: &[(&str, Value)]) -> Value {
 
 // ---------------------------------------------------------------- html 转义
 
-fn mk_escape(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 标记转义(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let text = string(&args, 0)?;
     let mut out = String::new();
     for c in text.chars() {
@@ -48,7 +48,7 @@ fn mk_escape(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(Value::Str(out.into()))
 }
 
-fn mk_unescape(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 标记反转义(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let text = string(&args, 0)?;
     let mut out = String::new();
     let chars: Vec<char> = text.chars().collect();
@@ -230,7 +230,7 @@ fn 元素到值(e: &元素) -> Value {
     ])
 }
 
-fn mk_fromstring(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 标记解析(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let text = string(&args, 0)?;
     let ch: Vec<char> = text.chars().collect();
     let mut pos = 0;
@@ -273,13 +273,13 @@ fn 收集(v: &Value, name: &str, out: &mut Vec<Value>) {
     }
 }
 
-fn mk_find(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 标记查找(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let tree = args.get(0).cloned().ok_or_else(|| RuntimeError::new("TypeError", "查找 需要两个参数（元素, 标签）"))?;
     let name = string(&args, 1)?;
     Ok(查找(&tree, &name).unwrap_or(Value::None))
 }
 
-fn mk_findall(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 标记查找全部(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let tree = args.get(0).cloned().ok_or_else(|| RuntimeError::new("TypeError", "查找全部 需要两个参数（元素, 标签）"))?;
     let name = string(&args, 1)?;
     let mut out = Vec::new();
@@ -287,7 +287,7 @@ fn mk_findall(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(Value::List(std::rc::Rc::new(std::cell::RefCell::new(out))))
 }
 
-fn mk_get(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 标记取(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let elem = args.get(0).cloned().ok_or_else(|| RuntimeError::new("TypeError", "取属性 需要两个参数（元素, 属性名）"))?;
     let name = string(&args, 1)?;
     if let Some(attrs) = 取字段(&elem, "属性") {
@@ -304,7 +304,7 @@ fn mk_get(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Err(RuntimeError::new("KeyError", &format!("元素没有属性 “{}”", name)))
 }
 
-fn mk_findtext(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 标记找文本(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let tree = args
         .get(0)
         .cloned()
@@ -339,7 +339,7 @@ fn 收集文本(v: &Value, out: &mut Vec<Value>) {
     }
 }
 
-fn mk_itertext(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 标记遍历文本(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let tree = args
         .get(0)
         .cloned()
@@ -410,7 +410,7 @@ fn 序列化(e: &Value, out: &mut String) {
     out.push('>');
 }
 
-fn mk_tostring(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 标记转文本(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let tree = args
         .get(0)
         .cloned()
@@ -420,7 +420,7 @@ fn mk_tostring(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(Value::Str(out.into()))
 }
 
-fn mk_append(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 标记添加(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let parent = args
         .get(0)
         .cloned()
@@ -435,18 +435,18 @@ fn mk_append(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(parent)
 }
 
-pub fn build_markup() -> Value {
+pub fn 建标记() -> Value {
     let mut b = ModBuilder::new();
-    b.func("转义", "escape", mk_escape)
-        .func("反转义", "unescape", mk_unescape)
-        .func("解析树", "fromstring", mk_fromstring)
-        .func("查找", "find", mk_find)
-        .func("查找全部", "findall", mk_findall)
-        .func("取属性", "get", mk_get)
-        .func("找文本", "findtext", mk_findtext)
-        .func("遍历文本", "itertext", mk_itertext)
-        .func("转文本", "tostring", mk_tostring)
-        .func("添加子元素", "append", mk_append);
+    b.func("转义", "escape", 标记转义)
+        .func("反转义", "unescape", 标记反转义)
+        .func("解析树", "fromstring", 标记解析)
+        .func("查找", "find", 标记查找)
+        .func("查找全部", "findall", 标记查找全部)
+        .func("取属性", "get", 标记取)
+        .func("找文本", "findtext", 标记找文本)
+        .func("遍历文本", "itertext", 标记遍历文本)
+        .func("转文本", "tostring", 标记转文本)
+        .func("添加子元素", "append", 标记添加);
     b.finish("标记")
 }
 
@@ -460,7 +460,7 @@ fn 模板文本(v: &Value) -> Option<String> {
     }
 }
 
-fn mk_template(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 标记模板(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let text = string(&args, 0)?;
     Ok(建字典(&[("文本", Value::Str(text.into()))]))
 }
@@ -539,18 +539,18 @@ fn 替换核心(_vm: &mut Vm, args: Vec<Value>, safe: bool) -> Result<Value, Run
     Ok(Value::Str(out.into()))
 }
 
-fn mk_substitute(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 标记替换(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     替换核心(vm, args, false)
 }
 
-fn mk_safe_substitute(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 标记安全替换(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     替换核心(vm, args, true)
 }
 
-pub fn build_template() -> Value {
+pub fn 建文本模板() -> Value {
     let mut b = ModBuilder::new();
-    b.func("模板", "Template", mk_template)
-        .func("替换", "substitute", mk_substitute)
-        .func("安全替换", "safe_substitute", mk_safe_substitute);
+    b.func("模板", "Template", 标记模板)
+        .func("替换", "substitute", 标记替换)
+        .func("安全替换", "safe_substitute", 标记安全替换);
     b.finish("文本模板")
 }

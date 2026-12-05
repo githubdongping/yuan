@@ -20,7 +20,7 @@ fn 随机字节(n: usize) -> Vec<u8> {
     out
 }
 
-fn uuid_四(_vm: &mut Vm, _args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 生成唯一标识四(_vm: &mut Vm, _args: Vec<Value>) -> Result<Value, RuntimeError> {
     let mut b = 随机字节(16);
     b[6] = (b[6] & 0x0f) | 0x40;
     b[8] = (b[8] & 0x3f) | 0x80;
@@ -35,7 +35,7 @@ fn uuid_四(_vm: &mut Vm, _args: Vec<Value>) -> Result<Value, RuntimeError> {
     )))
 }
 
-fn sec_token_hex(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 密钥令牌十六进制(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let _ = vm;
     let n = match args.first() {
         Some(Value::Int(n)) => (*n).max(0) as usize,
@@ -46,7 +46,7 @@ fn sec_token_hex(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(text_value(&hex))
 }
 
-fn sec_token_bytes(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 密钥令牌字节(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let _ = vm;
     let n = match args.first() {
         Some(Value::Int(n)) => (*n).max(0) as usize,
@@ -55,7 +55,7 @@ fn sec_token_bytes(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError>
     Ok(Value::Bytes(std::rc::Rc::new(随机字节(n))))
 }
 
-fn sec_choice(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 密钥选择(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let items = match args.first() {
         Some(v) => vm.iterate_to_vec(v)?,
         None => return Err(RuntimeError::new("TypeError", "选择元素() 需要序列")),
@@ -71,16 +71,16 @@ fn sec_choice(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(items[(v % items.len() as u64) as usize].clone())
 }
 
-fn build_uuid() -> Value {
+fn 建唯一标识() -> Value {
     let mut b = ModBuilder::new();
-    b.func("四", "uuid4", uuid_四);
+    b.func("四", "uuid4", 生成唯一标识四);
     b.finish("唯一标识")
 }
 
-fn build_secrets() -> Value {
+fn 建密钥() -> Value {
     let mut b = ModBuilder::new();
-    b.func("令牌十六进制", "token_hex", sec_token_hex);
-    b.func("令牌字节", "token_bytes", sec_token_bytes);
-    b.func("选择元素", "choice", sec_choice);
+    b.func("令牌十六进制", "token_hex", 密钥令牌十六进制);
+    b.func("令牌字节", "token_bytes", 密钥令牌字节);
+    b.func("选择元素", "choice", 密钥选择);
     b.finish("密钥")
 }

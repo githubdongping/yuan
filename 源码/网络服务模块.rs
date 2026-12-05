@@ -17,7 +17,7 @@ use std::net::TcpListener;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
-fn hs_dict(pairs: Vec<(&str, Value)>) -> Value {
+fn 服务字典(pairs: Vec<(&str, Value)>) -> Value {
     let mut d = PyDict::new();
     for (k, v) in pairs {
         d.insert(Value::Str(Rc::from(k)), v);
@@ -66,7 +66,7 @@ fn 处理连接(stream: &mut TcpStream, 目录: &str) {
 }
 
 /// `静态服务器(目录, 端口?)` → `{地址, 端口, 目录}`。
-fn hs_start(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 服务启动(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let dir = string(&args, 0)?;
     let port = match args.get(1) {
         Some(Value::Int(n)) => *n as u16,
@@ -110,7 +110,7 @@ fn hs_start(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, R
     });
     let name = addr.clone();
     服务表.with(|t| t.borrow_mut().push((name, 句柄.clone())));
-    Ok(hs_dict(vec![
+    Ok(服务字典(vec![
         ("地址", Value::Str(Rc::from(addr.as_str()))),
         ("端口", Value::Int(real_port as i64)),
         ("目录", Value::Str(Rc::from(dir.as_str()))),
@@ -118,7 +118,7 @@ fn hs_start(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, R
 }
 
 /// `停止服务器(服务器对象或地址)`。
-fn hs_stop(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 服务停止(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let addr = match args.first() {
         Some(Value::Dict(d)) => match d.borrow().get(&Value::Str(Rc::from("地址"))) {
             Some(Value::Str(s)) => s.to_string(),
@@ -147,9 +147,9 @@ fn hs_stop(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, Ru
     Ok(Value::None)
 }
 
-fn build_http_server() -> Value {
+fn 建网络服务() -> Value {
     let mut b = ModBuilder::new();
-    b.func("静态服务器", "serve_static", hs_start)
-        .func("停止服务器", "stop", hs_stop);
+    b.func("静态服务器", "serve_static", 服务启动)
+        .func("停止服务器", "stop", 服务停止);
     b.finish("网络服务")
 }

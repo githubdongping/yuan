@@ -6,7 +6,7 @@
 use crate::虚拟机::{ProfileData, ProfileReport};
 
 /// 生成只读快照。
-fn snap(vm: &Vm) -> Option<ProfileReport> {
+fn 快照(vm: &Vm) -> Option<ProfileReport> {
     let p = vm.profile.as_ref()?;
     let total = p.started.map(|s| s.elapsed().as_nanos() as u64).unwrap_or(0);
     let mut entries: Vec<(String, u64, u64)> = p
@@ -18,7 +18,7 @@ fn snap(vm: &Vm) -> Option<ProfileReport> {
     Some(ProfileReport { entries, total_ns: total })
 }
 
-fn prof_start(vm: &mut Vm, _args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 性能分析开始(vm: &mut Vm, _args: Vec<Value>) -> Result<Value, RuntimeError> {
     vm.profile = Some(ProfileData {
         started: Some(std::time::Instant::now()),
         ..Default::default()
@@ -26,8 +26,8 @@ fn prof_start(vm: &mut Vm, _args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(Value::None)
 }
 
-fn prof_stop(vm: &mut Vm, _args: Vec<Value>) -> Result<Value, RuntimeError> {
-    let report = snap(vm);
+fn 性能分析停止(vm: &mut Vm, _args: Vec<Value>) -> Result<Value, RuntimeError> {
+    let report = 快照(vm);
     vm.profile = None;
     let Some(report) = report else {
         return Ok(Value::new_list(Vec::new()));
@@ -43,8 +43,8 @@ fn prof_stop(vm: &mut Vm, _args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(Value::new_list(out))
 }
 
-fn prof_report(vm: &mut Vm, _args: Vec<Value>) -> Result<Value, RuntimeError> {
-    let Some(report) = snap(vm) else {
+fn 性能分析报告(vm: &mut Vm, _args: Vec<Value>) -> Result<Value, RuntimeError> {
+    let Some(report) = 快照(vm) else {
         return Ok(Value::None);
     };
     let mut s = String::new();
@@ -59,11 +59,11 @@ fn prof_report(vm: &mut Vm, _args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(text_value(s))
 }
 
-fn prof_enabled(vm: &mut Vm, _args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 性能分析是否启用(vm: &mut Vm, _args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(Value::Bool(vm.profile.is_some()))
 }
 
-fn prof_reset(vm: &mut Vm, _args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 性能分析重置(vm: &mut Vm, _args: Vec<Value>) -> Result<Value, RuntimeError> {
     if let Some(p) = vm.profile.as_mut() {
         p.calls.clear();
         p.cumulative_ns.clear();
@@ -73,9 +73,9 @@ fn prof_reset(vm: &mut Vm, _args: Vec<Value>) -> Result<Value, RuntimeError> {
 }
 
 /// 报告里指定函数的调用次数（按键名后缀匹配，便于用例做确定性断言）。
-fn prof_calls(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 性能分析调用次数(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let name = string(&args, 0)?;
-    let Some(report) = snap(vm) else {
+    let Some(report) = 快照(vm) else {
         return Ok(Value::Int(0));
     };
     let suffix = format!(":{}", name);
@@ -88,13 +88,13 @@ fn prof_calls(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(Value::Int(n))
 }
 
-pub fn build_profile() -> Value {
+pub fn 建性能分析() -> Value {
     let mut b = ModBuilder::new();
-    b.func("开始", "enable", prof_start)
-        .func("停止", "disable", prof_stop)
-        .func("报告", "report", prof_report)
-        .func("调用次数", "calls", prof_calls)
-        .func("是否启用", "enabled", prof_enabled)
-        .func("重置", "reset", prof_reset);
+    b.func("开始", "enable", 性能分析开始)
+        .func("停止", "disable", 性能分析停止)
+        .func("报告", "report", 性能分析报告)
+        .func("调用次数", "calls", 性能分析调用次数)
+        .func("是否启用", "enabled", 性能分析是否启用)
+        .func("重置", "reset", 性能分析重置);
     b.finish("性能分析")
 }

@@ -3,7 +3,7 @@
 // 由 `源码/stdlib.rs` 末尾 include! 进来，直接用那里的辅助函数。
 // ———————————————————————————————————————————————————————————
 
-fn dis_text_of_source(src: &str) -> Result<Value, RuntimeError> {
+fn 反汇编源码文本(src: &str) -> Result<Value, RuntimeError> {
     let module = crate::解析器::parse_source(src, "<反汇编>")
         .map_err(|e| RuntimeError::new("SyntaxError", e.to_string()))?;
     let table = crate::符号表::build(&module);
@@ -14,10 +14,10 @@ fn dis_text_of_source(src: &str) -> Result<Value, RuntimeError> {
 }
 
 /// `反汇编(源码文本或函数)`：返回字节码清单。
-fn dis_module(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 反汇编模块(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let arg = want(&args, 0)?;
     match &arg {
-        Value::Str(src) => dis_text_of_source(src),
+        Value::Str(src) => 反汇编源码文本(src),
         Value::Function(f) => {
             let code = f.code.clone();
             Ok(text_value(code.dis()))
@@ -29,9 +29,9 @@ fn dis_module(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     }
 }
 
-fn build_dis() -> Value {
+fn 建反汇编() -> Value {
     let mut b = ModBuilder::new();
-    b.func("反汇编", "disassemble", dis_module);
-    b.func("文本", "text", dis_module);
+    b.func("反汇编", "disassemble", 反汇编模块);
+    b.func("文本", "text", 反汇编模块);
     b.finish("反汇编")
 }

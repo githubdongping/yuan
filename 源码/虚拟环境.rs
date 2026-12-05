@@ -4,7 +4,7 @@
 // ———————————————————————————————————————————————————————————
 
 /// `创建(目录)` → `{目录, 解释器}`；已存在则直接复用（存在 `Scripts\源语言.exe` 时）。
-fn venv_create(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 虚拟环境创建(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let dir = string(&args, 0)?;
     let root = std::path::PathBuf::from(&dir);
     let scripts = root.join("Scripts");
@@ -32,7 +32,7 @@ fn venv_create(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
         env!("CARGO_PKG_VERSION")
     );
     std::fs::write(&cfg, body).map_err(|e| text(format!("写配置文件失败：{}", e)))?;
-    let scripts_written = write_activation_scripts(&root, &scripts)?;
+    let scripts_written = 写激活脚本(&root, &scripts)?;
     let mut d = PyDict::new();
     d.insert(
         Value::Str(Rc::from("目录")),
@@ -55,7 +55,7 @@ fn venv_create(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
 }
 
 /// 写 `Scripts\激活.bat` 与 `Scripts\Activate.ps1`，返回两个路径。
-fn write_activation_scripts(
+fn 写激活脚本(
     root: &std::path::Path,
     scripts: &std::path::Path,
 ) -> Result<Vec<std::path::PathBuf>, RuntimeError> {
@@ -76,7 +76,7 @@ fn write_activation_scripts(
 }
 
 /// `激活脚本(目录)` → `[.bat, .ps1]` 路径列表；缺失则 `值错误`。
-fn venv_scripts(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 虚拟环境脚本(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let dir = string(&args, 0)?;
     let scripts = std::path::PathBuf::from(&dir).join("Scripts");
     let bat = scripts.join("激活.bat");
@@ -91,7 +91,7 @@ fn venv_scripts(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
 }
 
 /// `是虚拟环境(目录?)`：目录里有 `Scripts\源语言.exe` 就算。
-fn venv_is(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 虚拟环境是否(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let dir = match args.first() {
         Some(Value::Str(s)) => s.to_string(),
         _ => std::env::current_dir()
@@ -105,10 +105,10 @@ fn venv_is(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(Value::Bool(ok))
 }
 
-fn build_venv() -> Value {
+fn 建虚拟环境() -> Value {
     let mut b = ModBuilder::new();
-    b.func("创建", "create", venv_create);
-    b.func("是虚拟环境", "is_venv", venv_is);
-    b.func("激活脚本", "activation_scripts", venv_scripts);
+    b.func("创建", "create", 虚拟环境创建);
+    b.func("是虚拟环境", "is_venv", 虚拟环境是否);
+    b.func("激活脚本", "activation_scripts", 虚拟环境脚本);
     b.finish("虚拟环境")
 }

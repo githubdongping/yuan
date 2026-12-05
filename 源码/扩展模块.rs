@@ -2,7 +2,7 @@
 // 枚举 / 数据类（第 87 轮：恢复后的补回实现）
 // ———————————————————————————————————————————————————————————
 
-fn en_members_dict(v: &Value) -> Result<Rc<RefCell<PyDict>>, RuntimeError> {
+fn 枚举成员字典(v: &Value) -> Result<Rc<RefCell<PyDict>>, RuntimeError> {
     if let Value::Dict(d) = v {
         Ok(d.clone())
     } else {
@@ -14,7 +14,7 @@ fn en_members_dict(v: &Value) -> Result<Rc<RefCell<PyDict>>, RuntimeError> {
 ///
 /// 把成员平铺到外层字典里，这样 `颜色.红` 这种点号访问能直接命中
 /// （字典点号访问是源语言的语言扩展）。
-fn en_enum(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 枚举构造(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let name = string(&args, 0)?;
     let src = want(&args, 1)?;
     let items = match &src {
@@ -30,39 +30,39 @@ fn en_enum(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(Value::new_dict(d))
 }
 
-fn en_names(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
-    let d = en_members_dict(&want(&args, 0)?)?;
+fn 枚举名字(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+    let d = 枚举成员字典(&want(&args, 0)?)?;
     let inner = d.borrow().get(&Value::Str(Rc::from("成员"))).cloned();
     let inner = match inner {
-        Some(v) => en_members_dict(&v)?,
+        Some(v) => 枚举成员字典(&v)?,
         None => return Err(text("枚举对象缺少「成员」")),
     };
     let names: Vec<Value> = inner.borrow().keys();
     Ok(Value::new_list(names))
 }
 
-fn en_values(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
-    let d = en_members_dict(&want(&args, 0)?)?;
+fn 枚举值(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+    let d = 枚举成员字典(&want(&args, 0)?)?;
     let inner = d.borrow().get(&Value::Str(Rc::from("成员"))).cloned();
     let inner = match inner {
-        Some(v) => en_members_dict(&v)?,
+        Some(v) => 枚举成员字典(&v)?,
         None => return Err(text("枚举对象缺少「成员」")),
     };
     let values: Vec<Value> = inner.borrow().values();
     Ok(Value::new_list(values))
 }
 
-fn build_enum() -> Value {
+fn 建枚举() -> Value {
     let mut b = ModBuilder::new();
-    b.func("枚举", "Enum", en_enum)
-        .func("成员", "names", en_names)
-        .func("值", "values", en_values);
+    b.func("枚举", "Enum", 枚举构造)
+        .func("成员", "names", 枚举名字)
+        .func("值", "values", 枚举值);
     b.finish("枚举")
 }
 
 // —— 数据类 ——
 
-fn dc_field_names_of(t: &Rc<crate::类型对象::TypeObject>) -> Vec<String> {
+fn 字段名列表(t: &Rc<crate::类型对象::TypeObject>) -> Vec<String> {
     let d = t.dict.borrow();
     match d.get("__字段__") {
         Some(Value::List(l)) => l
@@ -74,16 +74,16 @@ fn dc_field_names_of(t: &Rc<crate::类型对象::TypeObject>) -> Vec<String> {
     }
 }
 
-fn dc_inst(args: &[Value]) -> Result<Rc<RefCell<crate::值::Instance>>, RuntimeError> {
+fn 数据类实例(args: &[Value]) -> Result<Rc<RefCell<crate::值::Instance>>, RuntimeError> {
     match want(args, 0)? {
         Value::Instance(i) => Ok(i),
         other => Err(text(format!("需要数据类实例，得到「{}」", other.type_name()))),
     }
 }
 
-fn dc_init(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
-    let inst = dc_inst(&args)?;
-    let fields = dc_field_names_of(&inst.borrow().class);
+fn 数据类初始化(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+    let inst = 数据类实例(&args)?;
+    let fields = 字段名列表(&inst.borrow().class);
     for (i, f) in fields.iter().enumerate() {
         let v = args.get(i + 1).cloned().unwrap_or(Value::None);
         inst.borrow_mut().dict.borrow_mut().insert(f.clone(), v);
@@ -91,10 +91,10 @@ fn dc_init(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(Value::None)
 }
 
-fn dc_repr(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
-    let inst = dc_inst(&args)?;
+fn 数据类表示(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+    let inst = 数据类实例(&args)?;
     let name = inst.borrow().class.name.borrow().clone();
-    let fields = dc_field_names_of(&inst.borrow().class);
+    let fields = 字段名列表(&inst.borrow().class);
     let mut parts: Vec<String> = Vec::new();
     for f in &fields {
         let v = inst
@@ -109,9 +109,9 @@ fn dc_repr(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(text_value(format!("{}({})", name, parts.join(", "))))
 }
 
-fn dc_fields(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
-    let inst = dc_inst(&args)?;
-    let fields = dc_field_names_of(&inst.borrow().class);
+fn 数据类字段(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+    let inst = 数据类实例(&args)?;
+    let fields = 字段名列表(&inst.borrow().class);
     let out: Vec<Value> = fields
         .iter()
         .map(|f| Value::Str(Rc::from(f.as_str())))
@@ -119,10 +119,10 @@ fn dc_fields(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(Value::new_list(out))
 }
 
-fn dc_replace(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
-    let inst = dc_inst(&args)?;
+fn 数据类替换(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+    let inst = 数据类实例(&args)?;
     let cls = inst.borrow().class.clone();
-    let fields = dc_field_names_of(&cls);
+    let fields = 字段名列表(&cls);
     let mut values: HashMap<String, Value> = inst.borrow().dict.borrow().clone();
     let kwargs = std::mem::take(&mut vm.pending_kwargs);
     for (k, v) in kwargs {
@@ -135,7 +135,7 @@ fn dc_replace(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(Value::new_instance_with(&cls, values))
 }
 
-fn dc_dataclass(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 数据类构造(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let name = string(&args, 0)?;
     let field_list = match want(&args, 1)? {
         Value::List(l) => l.borrow().clone(),
@@ -152,19 +152,19 @@ fn dc_dataclass(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     d.insert("__字段__".to_string(), Value::new_list(fields));
     d.insert(
         "__初始化__".to_string(),
-        Value::Builtin(BuiltinFunc::new("初始化", "init", dc_init, "")),
+        Value::Builtin(BuiltinFunc::new("初始化", "init", 数据类初始化, "")),
     );
     d.insert(
         "__表示__".to_string(),
-        Value::Builtin(BuiltinFunc::new("表示", "repr", dc_repr, "")),
+        Value::Builtin(BuiltinFunc::new("表示", "repr", 数据类表示, "")),
     );
     d.insert(
         "字段".to_string(),
-        Value::Builtin(BuiltinFunc::new("字段", "fields", dc_fields, "")),
+        Value::Builtin(BuiltinFunc::new("字段", "fields", 数据类字段, "")),
     );
     d.insert(
         "替换".to_string(),
-        Value::Builtin(BuiltinFunc::new("替换", "replace", dc_replace, "")),
+        Value::Builtin(BuiltinFunc::new("替换", "replace", 数据类替换, "")),
     );
     let t = crate::类型对象::type_new(
         &name,
@@ -176,10 +176,10 @@ fn dc_dataclass(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(Value::Type(t))
 }
 
-fn build_dataclasses() -> Value {
+fn 建数据类() -> Value {
     let mut b = ModBuilder::new();
-    b.func("数据类", "dataclass", dc_dataclass)
-        .func("字段", "fields", dc_fields)
-        .func("替换", "replace", dc_replace);
+    b.func("数据类", "dataclass", 数据类构造)
+        .func("字段", "fields", 数据类字段)
+        .func("替换", "replace", 数据类替换);
     b.finish("数据类")
 }
