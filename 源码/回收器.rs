@@ -22,10 +22,10 @@ use std::rc::{Rc, Weak};
 use crate::值模块::{实例, 字典, 值};
 
 /// 默认阈值：容器分配数超过它以后，在下一个安全点做一次收集。
-pub const DEFAULT_THRESHOLD: usize = 50_000;
+pub const 默认阈值: usize = 50_000;
 
 /// 少于这个数的分配不做清理登记表，省点开销。
-const PRUNE_INTERVAL: usize = 4096;
+const 清理间隔: usize = 4096;
 
 #[derive(Default)]
 struct 登记表 {
@@ -46,7 +46,7 @@ struct 登记表 {
 
 thread_local! {
     static REG: RefCell<登记表> = RefCell::new(登记表 {
-        threshold: DEFAULT_THRESHOLD,
+        threshold: 默认阈值,
         enabled: true,
         ..Default::default()
     });
@@ -58,7 +58,7 @@ pub fn register_list(rc: &Rc<RefCell<Vec<值>>>) {
         let mut r = reg.borrow_mut();
         r.lists.push(Rc::downgrade(rc));
         r.allocs += 1;
-        if r.allocs % PRUNE_INTERVAL == 0 {
+        if r.allocs % 清理间隔 == 0 {
             prune(&mut r);
         }
     });
@@ -70,7 +70,7 @@ pub fn register_dict(rc: &Rc<RefCell<字典>>) {
         let mut r = reg.borrow_mut();
         r.dicts.push(Rc::downgrade(rc));
         r.allocs += 1;
-        if r.allocs % PRUNE_INTERVAL == 0 {
+        if r.allocs % 清理间隔 == 0 {
             prune(&mut r);
         }
     });
@@ -82,7 +82,7 @@ pub fn register_set(rc: &Rc<RefCell<crate::值模块::集合值>>) {
         let mut r = reg.borrow_mut();
         r.sets.push(Rc::downgrade(rc));
         r.allocs += 1;
-        if r.allocs % PRUNE_INTERVAL == 0 {
+        if r.allocs % 清理间隔 == 0 {
             prune(&mut r);
         }
     });
@@ -94,7 +94,7 @@ pub fn register_generator(rc: &Rc<RefCell<crate::虚拟机::生成器对象>>) {
         let mut r = reg.borrow_mut();
         r.generators.push(Rc::downgrade(rc));
         r.allocs += 1;
-        if r.allocs % PRUNE_INTERVAL == 0 {
+        if r.allocs % 清理间隔 == 0 {
             prune(&mut r);
         }
     });
@@ -106,7 +106,7 @@ pub fn register_instance(rc: &Rc<RefCell<实例>>) {
         let mut r = reg.borrow_mut();
         r.instances.push(Rc::downgrade(rc));
         r.allocs += 1;
-        if r.allocs % PRUNE_INTERVAL == 0 {
+        if r.allocs % 清理间隔 == 0 {
             prune(&mut r);
         }
     });

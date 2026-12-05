@@ -264,7 +264,7 @@ impl 编译器对象 {
             kwdefault_names: u.kwdefault_names,
             varargname: u.varargname,
             kwargname: u.kwargname,
-            flags: if u.has_yield { u.flags | crate::字节码::flags::GENERATOR } else { u.flags },
+            flags: if u.has_yield { u.flags | crate::字节码::flags::生成器标志 } else { u.flags },
         });
         Ok(code)
     }
@@ -1204,10 +1204,10 @@ impl 编译器对象 {
         // 4. 创建函数。
         let mut fl = 0u32;
         if f.args.vararg.is_some() {
-            fl |= flags::VARARGS;
+            fl |= flags::可变参数标志;
         }
         if f.args.kwarg.is_some() {
-            fl |= flags::VARKEYWORDS;
+            fl |= flags::可变关键字参数标志;
         }
         self.emit(
             操作::MakeFunction {
@@ -1257,15 +1257,15 @@ impl 编译器对象 {
         let kwonlyargcount = kwonlynames.len();
         let mut fl = if f.is_async {
             // 协程在实现上就是生成器：既能被 等待 驱动，也能被 循环 迭代。
-            crate::字节码::flags::COROUTINE | crate::字节码::flags::GENERATOR
+            crate::字节码::flags::协程标志 | crate::字节码::flags::生成器标志
         } else {
             0u32
         };
         if varargname.is_some() {
-            fl |= flags::VARARGS;
+            fl |= flags::可变参数标志;
         }
         if kwargname.is_some() {
-            fl |= flags::VARKEYWORDS;
+            fl |= flags::可变关键字参数标志;
         }
         unit.argnames = argnames;
         unit.kwonlynames = kwonlynames;
@@ -2097,10 +2097,10 @@ impl 编译器对象 {
         let kwonlyargcount = kwonlynames.len();
         let mut fl = 0u32;
         if varargname.is_some() {
-            fl |= flags::VARARGS;
+            fl |= flags::可变参数标志;
         }
         if kwargname.is_some() {
-            fl |= flags::VARKEYWORDS;
+            fl |= flags::可变关键字参数标志;
         }
         unit.argnames = argnames;
         unit.kwonlynames = kwonlynames;
@@ -2213,7 +2213,7 @@ impl 编译器对象 {
                 code: code_idx,
                 ndefaults: 0,
                 nkwdefaults: 0,
-                flags: flags::GENERATOR,
+                flags: flags::生成器标志,
                 closure,
             },
             pos,

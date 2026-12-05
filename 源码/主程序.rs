@@ -18,9 +18,9 @@ use yuanyu::类型检查::模式;
 use yuanyu::值模块::值;
 
 /// 打包进可执行文件尾部的魔数。
-const PACK_MAGIC: &[u8; 8] = b"YYUEXE01";
+const 打包魔数: &[u8; 8] = b"YYUEXE01";
 /// 尾部结构：魔数(8) + 负载长度(8) + 魔数(8)。
-const PACK_TAIL: u64 = 24;
+const 打包尾长: u64 = 24;
 
 /// 类型检查模式：0 关闭 / 1 警告 / 2 错误。
 ///
@@ -49,7 +49,7 @@ pub struct 符号项 {
 // 裸指针不是 `Sync`，但这张表在运行时只读，打包器也只从文件里读字节。
 unsafe impl Sync for 符号项 {}
 
-const fn sym_name(s: &str) -> [u8; 32] {
+const fn 符号名(s: &str) -> [u8; 32] {
     let mut out = [0u8; 32];
     let b = s.as_bytes();
     let n = if b.len() < 32 { b.len() } else { 31 };
@@ -94,8 +94,8 @@ pub static yuanyu_native_entry: std::sync::atomic::AtomicU64 = std::sync::atomic
 #[no_mangle]
 #[link_section = ".yysym"]
 pub static yuanyu_symbols: [符号项; 2] = [
-    符号项 { name: sym_name("源语言_打印整数"), addr: yuanyu_print_i64 as *const () },
-    符号项 { name: sym_name("源语言_退出"), addr: yuanyu_exit as *const () },
+    符号项 { name: 符号名("源语言_打印整数"), addr: yuanyu_print_i64 as *const () },
+    符号项 { name: 符号名("源语言_退出"), addr: yuanyu_exit as *const () },
 ];
 
 /// 读宿主自己的 `.yysym`，得到「符号名 → 虚拟地址」。
@@ -118,27 +118,27 @@ fn 读取符号(buf: &[u8], pel: &yuanyu::可执行文件::可执行文件布局
 }
 
 /// `--原生` 开关：打开后不跑解释器，而是把可原生编译的函数编译成机器码。
-static NATIVE_MODE: AtomicBool = AtomicBool::new(false);
+static 原生模式开关: AtomicBool = AtomicBool::new(false);
 
 /// `--调试` 开关：打开后 VM 在主循环里挂上调试器钩子。
-static DEBUG_MODE: AtomicBool = AtomicBool::new(false);
+static 调试模式开关: AtomicBool = AtomicBool::new(false);
 
 fn 调试模式() -> bool {
-    DEBUG_MODE.load(Ordering::Relaxed)
+    调试模式开关.load(Ordering::Relaxed)
         || std::env::var("源语言调试")
             .map(|v| !v.is_empty() && v != "0")
             .unwrap_or(false)
 }
 
 fn 设置调试模式(v: bool) {
-    DEBUG_MODE.store(v, Ordering::Relaxed);
+    调试模式开关.store(v, Ordering::Relaxed);
 }
 
 /// 命令行给的初始断点（`--断点 12` 或 `--断点 文件:12`）。
-static BREAKPOINTS: OnceLock<Mutex<Vec<String>>> = OnceLock::new();
+static 断点表: OnceLock<Mutex<Vec<String>>> = OnceLock::new();
 
 fn 调试断点表() -> &'static Mutex<Vec<String>> {
-    BREAKPOINTS.get_or_init(|| Mutex::new(Vec::new()))
+    断点表.get_or_init(|| Mutex::new(Vec::new()))
 }
 
 /// 把一行断点规格解析成 `(文件, 行)`；没有文件前缀时用主文件补上。
@@ -150,17 +150,17 @@ fn 解析断点(spec: &str, main_file: &str) -> Option<(String, u32)> {
 }
 
 fn 原生模式() -> bool {
-    NATIVE_MODE.load(Ordering::Relaxed)
+    原生模式开关.load(Ordering::Relaxed)
 }
 
 fn 设置原生模式(v: bool) {
-    NATIVE_MODE.store(v, Ordering::Relaxed);
+    原生模式开关.store(v, Ordering::Relaxed);
 }
 
-static TYPE_MODE: AtomicU8 = AtomicU8::new(0);
+static 类型模式开关: AtomicU8 = AtomicU8::new(0);
 
 fn 类型模式() -> 模式 {
-    match TYPE_MODE.load(Ordering::Relaxed) {
+    match 类型模式开关.load(Ordering::Relaxed) {
         1 => 模式::Warn,
         2 => 模式::Error,
         _ => 模式::Off,
@@ -168,7 +168,7 @@ fn 类型模式() -> 模式 {
 }
 
 fn 设置类型模式(m: 模式) {
-    TYPE_MODE.store(
+    类型模式开关.store(
         match m {
             模式::Off => 0,
             模式::Warn => 1,
@@ -1101,17 +1101,17 @@ fn 定位模块(name: &str) -> Option<std::path::PathBuf> {
 fn 内嵌源码() -> Option<String> {    let exe = std::env::current_exe().ok()?;
     let mut f = std::fs::File::open(&exe).ok()?;
     let len = f.metadata().ok()?.len();
-    if len < PACK_TAIL {
+    if len < 打包尾长 {
         return None;
     }
-    f.seek(SeekFrom::End(-(PACK_TAIL as i64))).ok()?;
+    f.seek(SeekFrom::End(-(打包尾长 as i64))).ok()?;
     let mut tail = [0u8; 24];
     f.read_exact(&mut tail).ok()?;
-    if &tail[0..8] != PACK_MAGIC || &tail[16..24] != PACK_MAGIC {
+    if &tail[0..8] != 打包魔数 || &tail[16..24] != 打包魔数 {
         return None;
     }
     let n = u64::from_le_bytes(tail[8..16].try_into().ok()?) as usize;
-    let start = len.checked_sub(PACK_TAIL + n as u64)?;
+    let start = len.checked_sub(打包尾长 + n as u64)?;
     f.seek(SeekFrom::Start(start)).ok()?;
     let mut buf = vec![0u8; n];
     f.read_exact(&mut buf).ok()?;
@@ -1121,15 +1121,15 @@ fn 内嵌源码() -> Option<String> {    let exe = std::env::current_exe().ok()?
 /// 去掉可能已经存在的内嵌负载（避免打包一个「打包过的」解释器时叠加两层）。
 fn 剥离载荷(data: &mut Vec<u8>) {
     let len = data.len() as u64;
-    if len < PACK_TAIL {
+    if len < 打包尾长 {
         return;
     }
-    let tail = &data[(len - PACK_TAIL) as usize..];
-    if &tail[0..8] != PACK_MAGIC || &tail[16..24] != PACK_MAGIC {
+    let tail = &data[(len - 打包尾长) as usize..];
+    if &tail[0..8] != 打包魔数 || &tail[16..24] != 打包魔数 {
         return;
     }
     let n = u64::from_le_bytes(tail[8..16].try_into().unwrap()) as u64;
-    if let Some(keep) = len.checked_sub(PACK_TAIL + n) {
+    if let Some(keep) = len.checked_sub(打包尾长 + n) {
         data.truncate(keep as usize);
     }
 }
@@ -1149,9 +1149,9 @@ fn 打包可执行(src_path: &str, out_path: &str) -> Result<(), String> {
     }
     let n = src.len() as u64;
     data.extend_from_slice(&src);
-    data.extend_from_slice(PACK_MAGIC);
+    data.extend_from_slice(打包魔数);
     data.extend_from_slice(&n.to_le_bytes());
-    data.extend_from_slice(PACK_MAGIC);
+    data.extend_from_slice(打包魔数);
     std::fs::write(out_path, &data).map_err(|e| format!("写入失败：{}", e))?;
     Ok(())
 }
@@ -1190,10 +1190,10 @@ fn 设置控制台为UTF8() {
         fn SetConsoleOutputCP(cp: u32) -> i32;
         fn SetConsoleCP(cp: u32) -> i32;
     }
-    const CP_UTF8: u32 = 65001;
+    const 代码页_UTF8: u32 = 65001;
     unsafe {
-        SetConsoleOutputCP(CP_UTF8);
-        SetConsoleCP(CP_UTF8);
+        SetConsoleOutputCP(代码页_UTF8);
+        SetConsoleCP(代码页_UTF8);
     }
 }
 

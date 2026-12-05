@@ -15,13 +15,13 @@ use crate::值模块::值;
 /// 代码对象标志位 —— 对应 CPython 的 `CO_VARARGS` 等。
 pub mod flags {
     /// 含有 `*args`。
-    pub const VARARGS: u32 = 0x01;
+    pub const 可变参数标志: u32 = 0x01;
     /// 含有 `**kwargs`。
-    pub const VARKEYWORDS: u32 = 0x02;
+    pub const 可变关键字参数标志: u32 = 0x02;
     /// 生成器函数（含 `yield`）。
-    pub const GENERATOR: u32 = 0x04;
+    pub const 生成器标志: u32 = 0x04;
     /// 异步函数：调用它得到协程对象而不是直接执行。
-    pub const COROUTINE: u32 = 0x08;
+    pub const 协程标志: u32 = 0x08;
 }
 
 /// 处理器种类 —— 对应 CPython 的块类型。
@@ -396,17 +396,17 @@ pub struct 代码对象 {
 impl 代码对象 {
     /// 是否为生成器函数。
     pub fn is_generator(&self) -> bool {
-        self.flags & flags::GENERATOR != 0
+        self.flags & flags::生成器标志 != 0
     }
 
     /// 是否含 `**kwargs`。
     pub fn has_varkw(&self) -> bool {
-        self.flags & flags::VARKEYWORDS != 0
+        self.flags & flags::可变关键字参数标志 != 0
     }
 
     /// 是否含 `*args`。
     pub fn has_varargs(&self) -> bool {
-        self.flags & flags::VARARGS != 0
+        self.flags & flags::可变参数标志 != 0
     }
 
     /// 反汇编（用于调试与教学）。

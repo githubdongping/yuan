@@ -627,11 +627,11 @@ fn 建时间() -> 值 {
 
 thread_local! {
     /// xorshift64* 状态：种子来自系统时间，够用且零依赖。
-    static RNG_STATE: Cell<u64> = const { Cell::new(0) };
+    static 随机状态: Cell<u64> = const { Cell::new(0) };
 }
 
 fn 播种() -> u64 {
-    RNG_STATE.with(|c| {
+    随机状态.with(|c| {
         let mut s = c.get();
         if s == 0 {
             let nanos = std::time::SystemTime::now()
@@ -646,7 +646,7 @@ fn 播种() -> u64 {
 }
 
 fn 下一个随机数() -> u64 {
-    RNG_STATE.with(|c| {
+    随机状态.with(|c| {
         let mut x = c.get();
         if x == 0 {
             x = 播种() | 1;
@@ -781,7 +781,7 @@ fn 随机_抽样(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时�
 
 fn 随机_种子(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     let s = 整数实参(&args, 0)? as u64;
-    RNG_STATE.with(|c| c.set(s | 1));
+    随机状态.with(|c| c.set(s | 1));
     Ok(值::空)
 }
 

@@ -3835,7 +3835,7 @@ impl 虚拟机 {
             done: false,
             name: f.qualname.clone(),
             return_value: None,
-            is_coroutine: code.flags & crate::字节码::flags::COROUTINE != 0,
+            is_coroutine: code.flags & crate::字节码::flags::协程标志 != 0,
             started: false,
             delegate: None,
         }));
@@ -5082,7 +5082,7 @@ impl 虚拟机 {
         }
         match callable {
             值::函数(f) => {
-                if f.code.flags & crate::字节码::flags::GENERATOR != 0 {
+                if f.code.flags & crate::字节码::flags::生成器标志 != 0 {
                     self.make_generator(f, args, kwargs)
                 } else {
                     self.call_function(f, args, kwargs)

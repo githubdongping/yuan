@@ -4,7 +4,7 @@
 //! 每条记录给出**异常名**与**直接基类**。`PyErr_NewException` 依此建出
 //! 异常类型对象，`PyErr_ExceptionMatches` 则沿类型对象的 MRO 判断
 //! 「某异常是不是某类异常的子类」。本模块沿用那张表的写法搬到 Rust 侧：
-//! [`HIERARCHY`] 就是那张表（层级约定见其文档注释），
+//! [`异常层级`] 就是那张表（层级约定见其文档注释），
 //! 异常类型对象则由 [`异常登记表`] 统一建好。
 //!
 //! 与 CPython 最大的不同是**命名**：源语言 以中文为母语，
@@ -65,7 +65,7 @@ use crate::值模块::{实例, 值};
 /// 若将来要完全对齐 CPython 的中间层（例如把 `ModuleNotFoundError`
 /// 挂到 `ImportError` 下面、把各种 `*Warning` 挂到 `Warning` 下面），
 /// 只需改写这张表里的父名，其余代码无需改动。
-pub const HIERARCHY: &[(&str, &str)] = &[
+pub const 异常层级: &[(&str, &str)] = &[
     // —— 根与直接子类 ——
     ("BaseException", "BaseException"),
     ("Exception", "BaseException"),
@@ -147,7 +147,7 @@ pub const HIERARCHY: &[(&str, &str)] = &[
 /// 每个异常的文档字符串（英文名 -> 一句中文说明）。
 ///
 /// 缺省时回落到一句通用说明，保证 `__文档__` 一定有内容。
-const DOCS: &[(&str, &str)] = &[
+const 文档表: &[(&str, &str)] = &[
     ("BaseException", "基础异常：所有异常的根类"),
     ("Exception", "异常：普通异常的根类，不含系统退出等特殊异常"),
     ("SystemExit", "系统退出：请求终止解释器运行"),
@@ -247,7 +247,7 @@ fn install_names(t: &Rc<类型对象>, en: &str) {
 impl 异常登记表 {
     /// 构造全部异常类型。
     ///
-    /// 依照 [`HIERARCHY`] 的拓扑序逐个建立：基类先建，子类才能把它
+    /// 依照 [`异常层级`] 的拓扑序逐个建立：基类先建，子类才能把它
     /// 当作直接基类，MRO 也才算得出来。每个类型建好后再补上：
     ///
     /// - 英文名与中文名 → 类型自身（供 `LoadName` 找到异常类）；
@@ -260,7 +260,7 @@ impl 异常登记表 {
             en_of_chinese: HashMap::new(),
         };
 
-        for &(en, parent_en) in HIERARCHY {
+        for &(en, parent_en) in 异常层级 {
             // 根节点（BaseException）没有基类，其余取直接基类。
             let bases: Vec<Rc<类型对象>> = if parent_en == en {
                 Vec::new()
@@ -391,7 +391,7 @@ pub fn chinese_name(exc_type: &str) -> String {
 
 /// 查文档字符串。
 fn doc_of(en: &str) -> &'static str {
-    DOCS
+    文档表
         .iter()
         .find(|(e, _)| *e == en)
         .map(|(_, d)| *d)
@@ -468,7 +468,7 @@ mod tests {
         assert!(reg.get("BaseException").unwrap().bases.borrow().is_empty());
 
         // 表里的每一条都指向真实存在的基类。
-        for &(en, base) in HIERARCHY {
+        for &(en, base) in 异常层级 {
             if en == "BaseException" {
                 continue;
             }
