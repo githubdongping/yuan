@@ -4,7 +4,7 @@
 //!
 //! 虚拟机用**显式帧栈**（而不是 Rust 的递归调用）执行代码：
 //!
-//! ```text
+//! ```文本错误
 //! frames: [模块帧, 函数帧, 函数帧, …]
 //! ```
 //!
@@ -729,8 +729,8 @@ impl Vm {
                 }
                 "栈" | "bt" | "where" => self.调试打印栈(),
                 "局部" | "l" | "locals" => {
-                    let text = self.调试局部文本()?;
-                    print!("{}", text);
+                    let 文本错误 = self.调试局部文本()?;
+                    print!("{}", 文本错误);
                 }
                 "源码" | "行" | "src" => self.打印源码行(file, line),
                 "断点" | "b" | "break" => match parts.next().and_then(|s| s.parse::<u32>().ok()) {
@@ -743,16 +743,16 @@ impl Vm {
                         println!("已在 {}:{} 设断点", file, l);
                     }
                     None => {
-                        let mut list = String::new();
+                        let mut 列表值 = String::new();
                         if let Some(st) = self.调试.as_ref() {
                             for (f, l) in &st.断点 {
-                                list.push_str(&format!("  {}:{}\n", f, l));
+                                列表值.push_str(&format!("  {}:{}\n", f, l));
                             }
                         }
-                        if list.is_empty() {
+                        if 列表值.is_empty() {
                             println!("（没有断点）");
                         } else {
-                            print!("{}", list);
+                            print!("{}", 列表值);
                         }
                     }
                 },
@@ -775,8 +775,8 @@ impl Vm {
 
     /// 打印源码某一行（文件读不到就静默跳过）。
     fn 打印源码行(&self, file: &str, line: u32) {
-        if let Ok(text) = std::fs::read_to_string(file) {
-            if let Some(l) = text.lines().nth((line as usize).saturating_sub(1)) {
+        if let Ok(文本错误) = std::fs::read_to_string(file) {
+            if let Some(l) = 文本错误.lines().nth((line as usize).saturating_sub(1)) {
                 println!("  {:>4} | {}", line, l);
             }
         }
@@ -1326,11 +1326,11 @@ impl Vm {
                 };
                 let mut val = v;
                 if code != 0 {
-                    let text = match code {
+                    let 文本错误 = match code {
                         2 | 3 => self.repr_of(&val)?,
                         _ => self.to_str(&val)?,
                     };
-                    val = Value::Str(Rc::from(text.as_str()));
+                    val = Value::Str(Rc::from(文本错误.as_str()));
                 }
                 let rendered = crate::内建类型::apply_format_spec(self, &val, &spec_text)?;
                 frame!().stack.push(Value::Str(Rc::from(rendered.as_str())));
@@ -1673,25 +1673,25 @@ impl Vm {
             Op::Assert(msg) => {
                 let v = pop!();
                 if !self.is_truthy(&v)? {
-                    let text = match msg {
+                    let 文本错误 = match msg {
                         Some(i) => match frame!().code.consts.get(i) {
                             Some(Value::Str(s)) => s.to_string(),
                             _ => String::new(),
                         },
                         None => String::new(),
                     };
-                    let e = if text.is_empty() {
+                    let e = if 文本错误.is_empty() {
                         self.runtime_error("AssertionError", "断言失败")
                     } else {
-                        self.runtime_error("AssertionError", text)
+                        self.runtime_error("AssertionError", 文本错误)
                     };
                     return Err(e);
                 }
             }
             Op::AssertFail => {
                 let v = pop!();
-                let text = self.to_str(&v)?;
-                return Err(self.runtime_error("AssertionError", text));
+                let 文本错误 = self.to_str(&v)?;
+                return Err(self.runtime_error("AssertionError", 文本错误));
             }
             Op::CheckExcept { target, bind, fail } => {
                 let typ = pop!();
@@ -2549,8 +2549,8 @@ impl Vm {
                     ))
                 }
             },
-            Value::Fraction(num, den) => match name {
-                "分子" => Ok(Value::Int(*num)),
+            Value::Fraction(数值实参, den) => match name {
+                "分子" => Ok(Value::Int(*数值实参)),
                 "分母" => Ok(Value::Int(*den)),
                 _ => {
                     let t = self.type_of(obj);
@@ -2851,8 +2851,8 @@ impl Vm {
                             cur += step;
                         }
                         drop(borrowed);
-                        let list = Value::new_list(items);
-                        return self.get_item(&list, idx);
+                        let 列表值 = Value::new_list(items);
+                        return self.get_item(&列表值, idx);
                     }
                     let Value::Int(i) = idx else {
                         return Err(self.runtime_error("TypeError", "范围的索引必须是整数"));
@@ -4526,25 +4526,25 @@ impl Vm {
                     return Err(zero(self));
                 }
                 // 精确除法：尝试让结果为有限小数。
-                let mut num = x.0;
+                let mut 数值实参 = x.0;
                 let mut den = y.0;
                 let mut scale: i64 = x.1 as i64 - y.1 as i64;
                 let mut extra: u32 = 0;
                 loop {
-                    if den != 0 && num % den == 0 {
+                    if den != 0 && 数值实参 % den == 0 {
                         break;
                     }
                     if extra >= 24 {
                         break;
                     }
-                    match num.checked_mul(10) {
-                        Some(n) => num = n,
+                    match 数值实参.checked_mul(10) {
+                        Some(n) => 数值实参 = n,
                         None => return Err(overflow()),
                     }
                     scale += 1;
                     extra += 1;
                 }
-                let q = num / den;
+                let q = 数值实参 / den;
                 if scale < 0 {
                     let mut k = (-scale) as u32;
                     let mut coeff = q;
@@ -4644,17 +4644,17 @@ impl Vm {
         let overflow = || self.runtime_error("OverflowError", "分数运算结果超出 64 位整数范围");
         match op {
             Add => {
-                let num = x.0 as i128 * y.1 as i128 + y.0 as i128 * x.1 as i128;
+                let 数值实参 = x.0 as i128 * y.1 as i128 + y.0 as i128 * x.1 as i128;
                 let den = x.1 as i128 * y.1 as i128;
-                match reduce_fraction(num, den) {
+                match reduce_fraction(数值实参, den) {
                     Some(f) => Ok(f),
                     None => Err(overflow()),
                 }
             }
             Sub => {
-                let num = x.0 as i128 * y.1 as i128 - y.0 as i128 * x.1 as i128;
+                let 数值实参 = x.0 as i128 * y.1 as i128 - y.0 as i128 * x.1 as i128;
                 let den = x.1 as i128 * y.1 as i128;
-                match reduce_fraction(num, den) {
+                match reduce_fraction(数值实参, den) {
                     Some(f) => Ok(f),
                     None => Err(overflow()),
                 }
@@ -4677,10 +4677,10 @@ impl Vm {
                     return Err(self.runtime_error("ZeroDivisionError", "分数整除除数为零"));
                 }
                 // floor((xn/xd) / (yn/yd))
-                let num = x.0 as i128 * y.1 as i128;
+                let 数值实参 = x.0 as i128 * y.1 as i128;
                 let den = x.1 as i128 * y.0 as i128;
-                let mut q = num / den;
-                let r = num % den;
+                let mut q = 数值实参 / den;
+                let r = 数值实参 % den;
                 if r != 0 && (r < 0) != (den < 0) {
                     q -= 1;
                 }
@@ -4693,15 +4693,15 @@ impl Vm {
                 if y.0 == 0 {
                     return Err(self.runtime_error("ZeroDivisionError", "分数取模除数为零"));
                 }
-                let num = x.0 as i128 * y.1 as i128;
+                let 数值实参 = x.0 as i128 * y.1 as i128;
                 let den = x.1 as i128 * y.0 as i128;
-                let mut q = num / den;
-                let r = num % den;
+                let mut q = 数值实参 / den;
+                let r = 数值实参 % den;
                 if r != 0 && (r < 0) != (den < 0) {
                     q -= 1;
                 }
                 // x - floor(x/y) * y
-                let fnum = num - q * den;
+                let fnum = 数值实参 - q * den;
                 match reduce_fraction(fnum, x.1 as i128 * y.0 as i128) {
                     Some(f) => Ok(f),
                     None => Err(overflow()),
@@ -4831,8 +4831,8 @@ impl Vm {
                 if let Value::Decimal(v, s) = a {
                     return Ok(Value::Decimal(*v, *s));
                 }
-                if let Value::Fraction(num, den) = a {
-                    return Ok(Value::Fraction(*num, *den));
+                if let Value::Fraction(数值实参, den) = a {
+                    return Ok(Value::Fraction(*数值实参, *den));
                 }
                 if let Value::Complex(re, im) = a {
                     return Ok(Value::Complex(*re, *im));
@@ -4852,8 +4852,8 @@ impl Vm {
                 if let Value::Decimal(v, s) = a {
                     return Ok(Value::Decimal(-*v, *s));
                 }
-                if let Value::Fraction(num, den) = a {
-                    return Ok(Value::Fraction(-*num, *den));
+                if let Value::Fraction(数值实参, den) = a {
+                    return Ok(Value::Fraction(-*数值实参, *den));
                 }
                 if let Value::Complex(re, im) = a {
                     return Ok(Value::Complex(-*re, -*im));
@@ -5553,8 +5553,8 @@ impl Vm {
                     Value::Float(f) => {
                         // 用 f64 的最短往返文本作为十进制值（与 CPython 的二进制展开不同，
                         // 这是刻意的简化）。
-                        let text = f.to_string();
-                        match decimal_parse(&text) {
+                        let 文本错误 = f.to_string();
+                        match decimal_parse(&文本错误) {
                             Some((n, sc)) => Ok(Value::Decimal(n, sc)),
                             None => Err(self.runtime_error(
                                 "ValueError",
@@ -5572,7 +5572,7 @@ impl Vm {
                 // 分数(): 0/1；分数(整数|分数|浮点数|文本)；
                 // 分数(分子, 分母)。
                 if args.len() >= 2 {
-                    let num = match &args[0] {
+                    let 数值实参 = match &args[0] {
                         Value::Int(i) => *i,
                         Value::Bool(b) => *b as i64,
                         Value::Fraction(n, _) => *n,
@@ -5600,7 +5600,7 @@ impl Vm {
                             "分数的分母不能为零",
                         ));
                     }
-                    return match reduce_fraction(num as i128, den as i128) {
+                    return match reduce_fraction(数值实参 as i128, den as i128) {
                         Some(v) => Ok(v),
                         None => Err(self.runtime_error(
                             "OverflowError",
@@ -6269,10 +6269,10 @@ impl Vm {
     pub fn to_str(&mut self, v: &Value) -> Result<String, RuntimeError> {
         match v {
             Value::Str(s) => Ok(s.to_string()),
-            Value::Fraction(num, den) => Ok(if *den == 1 {
-                num.to_string()
+            Value::Fraction(数值实参, den) => Ok(if *den == 1 {
+                数值实参.to_string()
             } else {
-                format!("{}/{}", num, den)
+                format!("{}/{}", 数值实参, den)
             }),
             Value::Decimal(v, s) => Ok(decimal_to_string(*v, *s)),
             Value::Bytes(b) => Ok(bytes_repr(b)),
@@ -6348,7 +6348,7 @@ impl Vm {
             Value::Big(b) => Ok(b.到文本()),
             Value::Float(f) => Ok(float_repr(*f)),
             Value::Complex(re, im) => Ok(complex_repr(*re, *im)),
-            Value::Fraction(num, den) => Ok(fraction_repr(*num, *den)),
+            Value::Fraction(数值实参, den) => Ok(fraction_repr(*数值实参, *den)),
             Value::Decimal(v, s) => Ok(format!("十进制('{}')", decimal_to_string(*v, *s))),
             Value::MemoryView(m) => Ok(format!(
                 "<内存视图 格式={} 长度={} 偏移={}>",
@@ -7021,7 +7021,7 @@ fn slots_of(t: &Rc<crate::类型对象::TypeObject>) -> Option<Vec<String>> {
     if found { Some(out) } else { None }
 }
 
-/// `float` 的显示形式（与 CPython 一致：整数值带 `.0`，无穷/NaN 用
+/// `浮点值` 的显示形式（与 CPython 一致：整数值带 `.0`，无穷/NaN 用
 /// `inf`/`nan`）。
 fn float_repr(f: f64) -> String {
     if f.is_nan() {
@@ -7198,15 +7198,15 @@ fn as_fraction(v: &Value) -> Option<(i64, i64)> {
 }
 
 /// 约分并规范化（`den > 0`）；溢出或除零返回 `None`。
-fn reduce_fraction(num: i128, den: i128) -> Option<Value> {
+fn reduce_fraction(数值实参: i128, den: i128) -> Option<Value> {
     if den == 0 {
         return None;
     }
-    let (mut num, mut den) = if den < 0 { (-num, -den) } else { (num, den) };
-    if num == 0 {
+    let (mut 数值实参, mut den) = if den < 0 { (-数值实参, -den) } else { (数值实参, den) };
+    if 数值实参 == 0 {
         return Some(Value::Fraction(0, 1));
     }
-    let mut a = num.unsigned_abs();
+    let mut a = 数值实参.unsigned_abs();
     let mut b = den.unsigned_abs();
     while b != 0 {
         let t = a % b;
@@ -7214,28 +7214,28 @@ fn reduce_fraction(num: i128, den: i128) -> Option<Value> {
         b = t;
     }
     let g = a as i128;
-    num /= g;
+    数值实参 /= g;
     den /= g;
-    let n = i64::try_from(num).ok()?;
+    let n = i64::try_from(数值实参).ok()?;
     let d = i64::try_from(den).ok()?;
     Some(Value::Fraction(n, d))
 }
 
 /// 分数的 `repr`：`分数(3, 4)`。
-fn fraction_repr(num: i64, den: i64) -> String {
-    format!("分数({}, {})", num, den)
+fn fraction_repr(数值实参: i64, den: i64) -> String {
+    format!("分数({}, {})", 数值实参, den)
 }
 
 /// 解析 `"3/4"`、`"3"`、`"0.75"` 三种形式的分数文本。
 fn parse_fraction_text(s: &str) -> Option<(i64, i64)> {
     let t: String = s.trim().chars().filter(|c| !c.is_whitespace()).collect();
     if let Some((a, b)) = t.split_once('/') {
-        let num: i64 = a.parse().ok()?;
+        let 数值实参: i64 = a.parse().ok()?;
         let den: i64 = b.parse().ok()?;
         if den == 0 {
             return None;
         }
-        return Some((num, den));
+        return Some((数值实参, den));
     }
     if t.contains('.') {
         let f: f64 = t.parse().ok()?;
@@ -7301,8 +7301,8 @@ fn set_like_items(v: &Value) -> Option<Vec<Value>> {
 }
 
 /// 按进制解析整数文本；`base == 0` 时按 `0x/0o/0b` 前缀推断（默认十进制）。
-fn parse_int_text(text: &str, base: u32) -> Option<Value> {
-    let t = text.trim();
+fn parse_int_text(文本错误: &str, base: u32) -> Option<Value> {
+    let t = 文本错误.trim();
     let lower = t.to_ascii_lowercase();
     let (neg, rest) = if let Some(r) = lower.strip_prefix('-') {
         (true, r.to_string())

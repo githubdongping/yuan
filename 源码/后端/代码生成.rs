@@ -733,9 +733,9 @@ mod tests {
 
     fn 对拍(src: &str, name: &str, cases: &[&[i64]]) {
         for case in cases {
-            let want = 解释(src, name, case);
+            let 取实参 = 解释(src, name, case);
             let got = 原生(src, name, case);
-            assert_eq!(got, want, "`{}` 在实参 {:?} 上不一致", name, case);
+            assert_eq!(got, 取实参, "`{}` 在实参 {:?} 上不一致", name, case);
         }
     }
 

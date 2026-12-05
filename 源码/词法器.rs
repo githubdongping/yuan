@@ -461,10 +461,10 @@ impl Lexer {
                 break;
             }
         }
-        let text: String = self.chars[start..self.pos].iter().collect();
-        match 语法规范::kw_of(&text) {
+        let 文本错误: String = self.chars[start..self.pos].iter().collect();
+        match 语法规范::kw_of(&文本错误) {
             Some(kw) => self.push(TokKind::Keyword(kw)),
-            None => self.push(TokKind::Name(text)),
+            None => self.push(TokKind::Name(文本错误)),
         }
     }
 
@@ -594,19 +594,19 @@ impl Lexer {
             }
         }
 
-        let text: String = self.chars[start..self.pos]
+        let 文本错误: String = self.chars[start..self.pos]
             .iter()
             .copied()
             .filter(|c| *c != '_')
             .collect();
-        if text.is_empty() {
+        if 文本错误.is_empty() {
             return Err(self.err("数字字面量缺少有效数字"));
         }
         if is_float {
-            let value: f64 = text.parse().map_err(|_| self.err("浮点数字面量无效"))?;
+            let value: f64 = 文本错误.parse().map_err(|_| self.err("浮点数字面量无效"))?;
             self.push(TokKind::Float(value));
         } else {
-            let value: i64 = text.parse().map_err(|_| self.err("整数字面量超出 64 位有符号整数范围"))?;
+            let value: i64 = 文本错误.parse().map_err(|_| self.err("整数字面量超出 64 位有符号整数范围"))?;
             self.push(TokKind::Int(value));
         }
         Ok(())
@@ -620,28 +620,28 @@ impl Lexer {
         if !matches!(c0, 'r' | 'R' | 'b' | 'B' | 'u' | 'U' | 'f' | 'F') {
             return None;
         }
-        let mut text = String::new();
-        text.push(c0);
+        let mut 文本错误 = String::new();
+        文本错误.push(c0);
         if let Some(c1) = self.norm_at(1) {
             if matches!(c1, 'r' | 'R' | 'b' | 'B' | 'u' | 'U' | 'f' | 'F') {
-                text.push(c1);
+                文本错误.push(c1);
             }
         }
         // 非法组合（例如 `fb`）不当作前缀，退回标识符处理。
-        if !STR_PREFIXES.contains(&text.as_str()) {
+        if !STR_PREFIXES.contains(&文本错误.as_str()) {
             return None;
         }
         // 前缀必须紧跟引号。
-        match self.norm_at(text.chars().count()) {
+        match self.norm_at(文本错误.chars().count()) {
             Some(q) if q == '\'' || q == '"' => {}
             _ => return None,
         }
         let prefix = StrPrefix {
-            raw: text.contains('r') || text.contains('R'),
-            bytes: text.contains('b') || text.contains('B'),
-            fstring: text.contains('f') || text.contains('F'),
+            raw: 文本错误.contains('r') || 文本错误.contains('R'),
+            bytes: 文本错误.contains('b') || 文本错误.contains('B'),
+            fstring: 文本错误.contains('f') || 文本错误.contains('F'),
         };
-        Some((prefix, text.chars().count()))
+        Some((prefix, 文本错误.chars().count()))
     }
 
     /// 扫描一个不带前缀的字符串。
@@ -676,8 +676,8 @@ impl Lexer {
                 // TODO(bytes)：字节串字面量目前按普通字符串处理并解码成文本，
                 // 等 `Value::Bytes` 就绪后应改为保存原始字节。
             }
-            let text = self.lex_str_body(prefix.raw, triple, quote)?;
-            TokKind::Str(text)
+            let 文本错误 = self.lex_str_body(prefix.raw, triple, quote)?;
+            TokKind::Str(文本错误)
         };
         Ok(Token {
             kind,

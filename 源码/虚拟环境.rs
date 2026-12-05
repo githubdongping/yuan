@@ -9,9 +9,9 @@ fn 虚拟环境创建(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeEr
     let root = std::path::PathBuf::from(&dir);
     let scripts = root.join("Scripts");
     std::fs::create_dir_all(&scripts)
-        .map_err(|e| text(format!("创建虚拟环境目录失败：{}", e)))?;
+        .map_err(|e| 文本错误(format!("创建虚拟环境目录失败：{}", e)))?;
     let exe = std::env::current_exe()
-        .map_err(|e| text(format!("取不到解释器路径：{}", e)))?;
+        .map_err(|e| 文本错误(format!("取不到解释器路径：{}", e)))?;
     let target = scripts.join("源语言.exe");
     let copied = if target.exists() {
         true
@@ -19,7 +19,7 @@ fn 虚拟环境创建(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeEr
         std::fs::copy(&exe, &target).is_ok()
     };
     if !copied {
-        return Err(text(format!(
+        return Err(文本错误(format!(
             "复制解释器失败：{} → {}",
             exe.display(),
             target.display()
@@ -31,23 +31,23 @@ fn 虚拟环境创建(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeEr
         exe.parent().map(|p| p.display().to_string()).unwrap_or_default(),
         env!("CARGO_PKG_VERSION")
     );
-    std::fs::write(&cfg, body).map_err(|e| text(format!("写配置文件失败：{}", e)))?;
+    std::fs::write(&cfg, body).map_err(|e| 文本错误(format!("写配置文件失败：{}", e)))?;
     let scripts_written = 写激活脚本(&root, &scripts)?;
     let mut d = PyDict::new();
     d.insert(
         Value::Str(Rc::from("目录")),
-        text_value(root.display().to_string()),
+        文本值(root.display().to_string()),
     );
     d.insert(
         Value::Str(Rc::from("解释器")),
-        text_value(target.display().to_string()),
+        文本值(target.display().to_string()),
     );
     d.insert(
         Value::Str(Rc::from("激活脚本")),
         Value::new_list(
             scripts_written
                 .iter()
-                .map(|p| text_value(p.display().to_string()))
+                .map(|p| 文本值(p.display().to_string()))
                 .collect(),
         ),
     );
@@ -65,13 +65,13 @@ fn 写激活脚本(
         "@echo off\r\nrem 源语言虚拟环境激活脚本\r\nset \"VIRTUAL_ENV={}\"\r\nset \"PATH=%VIRTUAL_ENV%\\Scripts;%PATH%\"\r\nset \"PROMPT=(源语言) %PROMPT%\"\r\n",
         root_s
     );
-    std::fs::write(&bat, bat_body).map_err(|e| text(format!("写激活脚本失败：{}", e)))?;
+    std::fs::write(&bat, bat_body).map_err(|e| 文本错误(format!("写激活脚本失败：{}", e)))?;
     let ps1 = scripts.join("Activate.ps1");
     let ps1_body = format!(
         "# 源语言虚拟环境激活脚本\n$env:VIRTUAL_ENV = \"{}\"\n$env:PATH = \"$env:VIRTUAL_ENV\\Scripts;$env:PATH\"\n",
         root_s
     );
-    std::fs::write(&ps1, ps1_body).map_err(|e| text(format!("写激活脚本失败：{}", e)))?;
+    std::fs::write(&ps1, ps1_body).map_err(|e| 文本错误(format!("写激活脚本失败：{}", e)))?;
     Ok(vec![bat, ps1])
 }
 
@@ -82,11 +82,11 @@ fn 虚拟环境脚本(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeEr
     let bat = scripts.join("激活.bat");
     let ps1 = scripts.join("Activate.ps1");
     if !bat.is_file() || !ps1.is_file() {
-        return Err(text(format!("虚拟环境里没有激活脚本：{}", scripts.display())));
+        return Err(文本错误(format!("虚拟环境里没有激活脚本：{}", scripts.display())));
     }
     Ok(Value::new_list(vec![
-        text_value(bat.display().to_string()),
-        text_value(ps1.display().to_string()),
+        文本值(bat.display().to_string()),
+        文本值(ps1.display().to_string()),
     ]))
 }
 

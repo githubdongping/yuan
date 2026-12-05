@@ -791,31 +791,31 @@ fn build_re() -> Value {
 }
 
 fn rx_search(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
-    let pat = rx_str(&want(&args, 0)?, "搜索")?;
-    let text = rx_str(&want(&args, 1)?, "搜索")?;
+    let pat = rx_str(&取实参(&args, 0)?, "搜索")?;
+    let 文本错误 = rx_str(&取实参(&args, 1)?, "搜索")?;
     let c = rx_compile(&pat)?;
-    let t: Vec<char> = text.chars().collect();
+    let t: Vec<char> = 文本错误.chars().collect();
     match rx_find(&c, &t, 0) {
-        Some(h) => Ok(text_value(rx_text(&t, &h))),
+        Some(h) => Ok(文本值(rx_text(&t, &h))),
         None => Ok(Value::None),
     }
 }
 
 fn rx_findall(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
-    let pat = rx_str(&want(&args, 0)?, "全部匹配")?;
-    let text = rx_str(&want(&args, 1)?, "全部匹配")?;
+    let pat = rx_str(&取实参(&args, 0)?, "全部匹配")?;
+    let 文本错误 = rx_str(&取实参(&args, 1)?, "全部匹配")?;
     let c = rx_compile(&pat)?;
-    let t: Vec<char> = text.chars().collect();
+    let t: Vec<char> = 文本错误.chars().collect();
     let out: Vec<Value> = rx_find_all(&c, &t)
         .iter()
         .map(|h| {
             if c.groups == 0 {
-                text_value(rx_text(&t, h))
+                文本值(rx_text(&t, h))
             } else if c.groups == 1 {
-                text_value(caps_text(&t, h.caps.get(1).and_then(|x| *x)))
+                文本值(caps_text(&t, h.caps.get(1).and_then(|x| *x)))
             } else {
                 let items: Vec<Value> = (1..=c.groups)
-                    .map(|i| text_value(caps_text(&t, h.caps.get(i).and_then(|x| *x))))
+                    .map(|i| 文本值(caps_text(&t, h.caps.get(i).and_then(|x| *x))))
                     .collect();
                 Value::Tuple(std::rc::Rc::new(items))
             }
@@ -893,7 +893,7 @@ fn rx_replacement(
             Ok(out)
         }
         func => {
-            let m = text_value(rx_text(t, h));
+            let m = 文本值(rx_text(t, h));
             let r = vm.call_value(func, vec![m], vec![])?;
             Ok(rx_str(&r, "替换")?)
         }
@@ -905,12 +905,12 @@ fn rx_sub_impl(
     args: Vec<Value>,
     with_count: bool,
 ) -> Result<(String, usize), RuntimeError> {
-    let pat = rx_str(&want(&args, 0)?, "替换")?;
-    let repl = want(&args, 1)?;
-    let text = rx_str(&want(&args, 2)?, "替换")?;
+    let pat = rx_str(&取实参(&args, 0)?, "替换")?;
+    let repl = 取实参(&args, 1)?;
+    let 文本错误 = rx_str(&取实参(&args, 2)?, "替换")?;
     let limit = rx_count_arg(&args).unwrap_or(usize::MAX);
     let c = rx_compile(&pat)?;
-    let t: Vec<char> = text.chars().collect();
+    let t: Vec<char> = 文本错误.chars().collect();
     let mut out = String::new();
     let mut last = 0usize;
     let mut n = 0usize;
@@ -929,46 +929,46 @@ fn rx_sub_impl(
 
 fn rx_sub(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let (s, _) = rx_sub_impl(vm, args, false)?;
-    Ok(text_value(s))
+    Ok(文本值(s))
 }
 
 fn rx_subn(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let (s, n) = rx_sub_impl(vm, args, true)?;
-    Ok(Value::Tuple(std::rc::Rc::new(vec![text_value(s), Value::Int(n as i64)])))
+    Ok(Value::Tuple(std::rc::Rc::new(vec![文本值(s), Value::Int(n as i64)])))
 }
 
 fn rx_split(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
-    let pat = rx_str(&want(&args, 0)?, "分割")?;
-    let text = rx_str(&want(&args, 1)?, "分割")?;
+    let pat = rx_str(&取实参(&args, 0)?, "分割")?;
+    let 文本错误 = rx_str(&取实参(&args, 1)?, "分割")?;
     let c = rx_compile(&pat)?;
-    let t: Vec<char> = text.chars().collect();
+    let t: Vec<char> = 文本错误.chars().collect();
     let mut out: Vec<Value> = Vec::new();
     let mut last = 0usize;
     for h in rx_find_all(&c, &t) {
-        out.push(text_value(t[last..h.start].iter().collect::<String>()));
+        out.push(文本值(t[last..h.start].iter().collect::<String>()));
         // CPython 的 re.split 会把捕获组内容插进结果里。
         for gi in 1..=c.groups {
-            out.push(text_value(caps_text(&t, h.caps.get(gi).and_then(|x| *x))));
+            out.push(文本值(caps_text(&t, h.caps.get(gi).and_then(|x| *x))));
         }
         last = h.end;
     }
-    out.push(text_value(t[last..].iter().collect::<String>()));
+    out.push(文本值(t[last..].iter().collect::<String>()));
     Ok(Value::new_list(out))
 }
 
 fn rx_is_match(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
-    let pat = rx_str(&want(&args, 0)?, "是否匹配")?;
-    let text = rx_str(&want(&args, 1)?, "是否匹配")?;
+    let pat = rx_str(&取实参(&args, 0)?, "是否匹配")?;
+    let 文本错误 = rx_str(&取实参(&args, 1)?, "是否匹配")?;
     let c = rx_compile(&pat)?;
-    let t: Vec<char> = text.chars().collect();
+    let t: Vec<char> = 文本错误.chars().collect();
     Ok(Value::Bool(rx_find(&c, &t, 0).is_some()))
 }
 
 fn rx_fullmatch(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
-    let pat = rx_str(&want(&args, 0)?, "全匹配")?;
-    let text = rx_str(&want(&args, 1)?, "全匹配")?;
+    let pat = rx_str(&取实参(&args, 0)?, "全匹配")?;
+    let 文本错误 = rx_str(&取实参(&args, 1)?, "全匹配")?;
     let c = rx_compile(&pat)?;
-    let t: Vec<char> = text.chars().collect();
+    let t: Vec<char> = 文本错误.chars().collect();
     let caps: Caps = vec![None; c.groups + 1];
     let ok = rx_ends(&c.node, &t, 0, &caps)
         .iter()
@@ -977,41 +977,41 @@ fn rx_fullmatch(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
 }
 
 fn rx_finditer(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
-    let pat = rx_str(&want(&args, 0)?, "查找全部")?;
-    let text = rx_str(&want(&args, 1)?, "查找全部")?;
+    let pat = rx_str(&取实参(&args, 0)?, "查找全部")?;
+    let 文本错误 = rx_str(&取实参(&args, 1)?, "查找全部")?;
     let c = rx_compile(&pat)?;
-    let t: Vec<char> = text.chars().collect();
+    let t: Vec<char> = 文本错误.chars().collect();
     let out: Vec<Value> = rx_find_all(&c, &t)
         .iter()
-        .map(|h| text_value(rx_text(&t, h)))
+        .map(|h| 文本值(rx_text(&t, h)))
         .collect();
     Ok(Value::new_list(out))
 }
 
 fn rx_search_groups(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
-    let pat = rx_str(&want(&args, 0)?, "搜索组")?;
-    let text = rx_str(&want(&args, 1)?, "搜索组")?;
+    let pat = rx_str(&取实参(&args, 0)?, "搜索组")?;
+    let 文本错误 = rx_str(&取实参(&args, 1)?, "搜索组")?;
     let c = rx_compile(&pat)?;
-    let t: Vec<char> = text.chars().collect();
+    let t: Vec<char> = 文本错误.chars().collect();
     let h = rx_find(&c, &t, 0)
         .ok_or_else(|| RuntimeError::new("RegexError", "没有匹配"))?;
-    let mut out: Vec<Value> = vec![text_value(rx_text(&t, &h))];
+    let mut out: Vec<Value> = vec![文本值(rx_text(&t, &h))];
     for gi in 1..=c.groups {
-        out.push(text_value(caps_text(&t, h.caps.get(gi).copied().flatten())));
+        out.push(文本值(caps_text(&t, h.caps.get(gi).copied().flatten())));
     }
     Ok(Value::new_list(out))
 }
 
 fn rx_findall_groups(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
-    let pat = rx_str(&want(&args, 0)?, "全部匹配组")?;
-    let text = rx_str(&want(&args, 1)?, "全部匹配组")?;
+    let pat = rx_str(&取实参(&args, 0)?, "全部匹配组")?;
+    let 文本错误 = rx_str(&取实参(&args, 1)?, "全部匹配组")?;
     let c = rx_compile(&pat)?;
-    let t: Vec<char> = text.chars().collect();
+    let t: Vec<char> = 文本错误.chars().collect();
     let mut out: Vec<Value> = Vec::new();
     for h in rx_find_all(&c, &t) {
         let mut groups: Vec<Value> = Vec::new();
         for gi in 1..=c.groups {
-            groups.push(text_value(caps_text(&t, h.caps.get(gi).copied().flatten())));
+            groups.push(文本值(caps_text(&t, h.caps.get(gi).copied().flatten())));
         }
         out.push(Value::new_list(groups));
     }
@@ -1019,16 +1019,16 @@ fn rx_findall_groups(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeErr
 }
 
 fn rx_groupdict(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
-    let pat = rx_str(&want(&args, 0)?, "分组字典")?;
-    let text = rx_str(&want(&args, 1)?, "分组字典")?;
+    let pat = rx_str(&取实参(&args, 0)?, "分组字典")?;
+    let 文本错误 = rx_str(&取实参(&args, 1)?, "分组字典")?;
     let c = rx_compile(&pat)?;
-    let t: Vec<char> = text.chars().collect();
+    let t: Vec<char> = 文本错误.chars().collect();
     let mut d = crate::值::PyDict::new();
     if let Some(h) = rx_find(&c, &t, 0) {
         for (name, idx) in &c.names {
             d.insert(
-                text_value(name.clone()),
-                text_value(caps_text(&t, h.caps.get(*idx).copied().flatten())),
+                文本值(name.clone()),
+                文本值(caps_text(&t, h.caps.get(*idx).copied().flatten())),
             );
         }
     }
@@ -1036,33 +1036,33 @@ fn rx_groupdict(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
 }
 
 fn rx_search_object(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
-    let pat = rx_str(&want(&args, 0)?, "搜索对象")?;
-    let text = rx_str(&want(&args, 1)?, "搜索对象")?;
+    let pat = rx_str(&取实参(&args, 0)?, "搜索对象")?;
+    let 文本错误 = rx_str(&取实参(&args, 1)?, "搜索对象")?;
     let c = rx_compile(&pat)?;
-    let t: Vec<char> = text.chars().collect();
+    let t: Vec<char> = 文本错误.chars().collect();
     let Some(h) = rx_find(&c, &t, 0) else {
         return Ok(Value::None);
     };
     let mut d = crate::值::PyDict::new();
-    d.insert(text_value("文本"), text_value(rx_text(&t, &h)));
-    d.insert(text_value("起始"), Value::Int(h.start as i64));
-    d.insert(text_value("结束"), Value::Int(h.end as i64));
+    d.insert(文本值("文本"), 文本值(rx_text(&t, &h)));
+    d.insert(文本值("起始"), Value::Int(h.start as i64));
+    d.insert(文本值("结束"), Value::Int(h.end as i64));
     let mut groups: Vec<Value> = Vec::new();
     for gi in 1..=c.groups {
-        groups.push(text_value(caps_text(&t, h.caps.get(gi).copied().flatten())));
+        groups.push(文本值(caps_text(&t, h.caps.get(gi).copied().flatten())));
     }
-    d.insert(text_value("分组"), Value::new_list(groups));
+    d.insert(文本值("分组"), Value::new_list(groups));
     Ok(Value::new_dict(d))
 }
 
 fn rx_escape(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
-    let text = rx_str(&want(&args, 0)?, "转义")?;
+    let 文本错误 = rx_str(&取实参(&args, 0)?, "转义")?;
     let mut out = String::new();
-    for ch in text.chars() {
+    for ch in 文本错误.chars() {
         if "\\^$.|?*+()[]{}".contains(ch) {
             out.push('\\');
         }
         out.push(ch);
     }
-    Ok(text_value(out))
+    Ok(文本值(out))
 }

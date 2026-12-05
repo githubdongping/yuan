@@ -43,7 +43,7 @@ pub enum Reg {
 
 impl Reg {
     /// 编码用的 0~15 编号。
-    pub fn num(self) -> u8 {
+    pub fn 数值实参(self) -> u8 {
         self as u8
     }
 
@@ -170,7 +170,7 @@ impl Asm {
 
     /// `mov dst, imm64`
     pub fn mov_imm64(&mut self, dst: Reg, v: i64) {
-        let d = dst.num();
+        let d = dst.数值实参();
         self.rex(true, 0, 0, d);
         self.byte(0xB8 + (d & 7));
         self.i64(v);
@@ -178,7 +178,7 @@ impl Asm {
 
     /// `mov dst, imm32`（符号扩展；比 `mov_imm64` 短 4 字节）。
     pub fn mov_imm32(&mut self, dst: Reg, v: i32) {
-        let d = dst.num();
+        let d = dst.数值实参();
         self.rex(true, 0, 0, d);
         self.byte(0xC7);
         self.byte(Self::modrm_reg(0, d));
@@ -190,7 +190,7 @@ impl Asm {
     /// `8B /r` 是 `MOV r64, r/m64`：**目的**在 reg 字段，**源**在 r/m 字段。
     /// 反过来写就变成把 dst 搬进 src，寄存器级的错误极难察觉。
     pub fn mov_reg(&mut self, dst: Reg, src: Reg) {
-        let (d, s) = (dst.num(), src.num());
+        let (d, s) = (dst.数值实参(), src.数值实参());
         self.rex(true, d, 0, s);
         self.byte(0x8B);
         self.byte(Self::modrm_reg(d, s));
@@ -198,7 +198,7 @@ impl Asm {
 
     /// `mov [rbp + disp], src`
     pub fn store_rbp(&mut self, disp: i32, src: Reg) {
-        let s = src.num();
+        let s = src.数值实参();
         self.rex(true, s, 0, 5);
         self.byte(0x89);
         self.byte(Self::modrm_disp32(s, 5));
@@ -207,7 +207,7 @@ impl Asm {
 
     /// `mov dst, [rbp + disp]`
     pub fn load_rbp(&mut self, dst: Reg, disp: i32) {
-        let d = dst.num();
+        let d = dst.数值实参();
         self.rex(true, d, 0, 5);
         self.byte(0x8B);
         self.byte(Self::modrm_disp32(d, 5));
@@ -216,7 +216,7 @@ impl Asm {
 
     /// `mov [base + disp], src`
     pub fn store_base(&mut self, base: Reg, disp: i32, src: Reg) {
-        let (s, b) = (src.num(), base.num());
+        let (s, b) = (src.数值实参(), base.数值实参());
         self.rex(true, s, 0, b);
         self.byte(0x89);
         self.byte(Self::modrm_disp32(s, b));
@@ -225,7 +225,7 @@ impl Asm {
 
     /// `mov dst, [base + disp]`
     pub fn load_base(&mut self, dst: Reg, base: Reg, disp: i32) {
-        let (d, b) = (dst.num(), base.num());
+        let (d, b) = (dst.数值实参(), base.数值实参());
         self.rex(true, d, 0, b);
         self.byte(0x8B);
         self.byte(Self::modrm_disp32(d, b));
@@ -234,7 +234,7 @@ impl Asm {
 
     /// `lea dst, [base + disp]`
     pub fn lea(&mut self, dst: Reg, base: Reg, disp: i32) {
-        let (d, b) = (dst.num(), base.num());
+        let (d, b) = (dst.数值实参(), base.数值实参());
         self.rex(true, d, 0, b);
         self.byte(0x8D);
         self.byte(Self::modrm_disp32(d, b));
@@ -243,14 +243,14 @@ impl Asm {
 
     /// `push reg`
     pub fn push(&mut self, r: Reg) {
-        let d = r.num();
+        let d = r.数值实参();
         self.rex(false, 0, 0, d);
         self.byte(0x50 + (d & 7));
     }
 
     /// `pop reg`
     pub fn pop(&mut self, r: Reg) {
-        let d = r.num();
+        let d = r.数值实参();
         self.rex(false, 0, 0, d);
         self.byte(0x58 + (d & 7));
     }
@@ -259,7 +259,7 @@ impl Asm {
 
     /// `add dst, src`
     pub fn add(&mut self, dst: Reg, src: Reg) {
-        let (d, s) = (dst.num(), src.num());
+        let (d, s) = (dst.数值实参(), src.数值实参());
         self.rex(true, d, 0, s);
         self.byte(0x03);
         self.byte(Self::modrm_reg(d, s));
@@ -267,7 +267,7 @@ impl Asm {
 
     /// `sub dst, src`
     pub fn sub(&mut self, dst: Reg, src: Reg) {
-        let (d, s) = (dst.num(), src.num());
+        let (d, s) = (dst.数值实参(), src.数值实参());
         self.rex(true, d, 0, s);
         self.byte(0x2B);
         self.byte(Self::modrm_reg(d, s));
@@ -275,7 +275,7 @@ impl Asm {
 
     /// `imul dst, src`
     pub fn imul(&mut self, dst: Reg, src: Reg) {
-        let (d, s) = (dst.num(), src.num());
+        let (d, s) = (dst.数值实参(), src.数值实参());
         self.rex(true, d, 0, s);
         self.byte(0x0F);
         self.byte(0xAF);
@@ -284,7 +284,7 @@ impl Asm {
 
     /// `and dst, src`
     pub fn and(&mut self, dst: Reg, src: Reg) {
-        let (d, s) = (dst.num(), src.num());
+        let (d, s) = (dst.数值实参(), src.数值实参());
         self.rex(true, d, 0, s);
         self.byte(0x23);
         self.byte(Self::modrm_reg(d, s));
@@ -292,7 +292,7 @@ impl Asm {
 
     /// `or dst, src`
     pub fn or(&mut self, dst: Reg, src: Reg) {
-        let (d, s) = (dst.num(), src.num());
+        let (d, s) = (dst.数值实参(), src.数值实参());
         self.rex(true, d, 0, s);
         self.byte(0x0B);
         self.byte(Self::modrm_reg(d, s));
@@ -300,7 +300,7 @@ impl Asm {
 
     /// `xor dst, src`
     pub fn xor(&mut self, dst: Reg, src: Reg) {
-        let (d, s) = (dst.num(), src.num());
+        let (d, s) = (dst.数值实参(), src.数值实参());
         self.rex(true, d, 0, s);
         self.byte(0x33);
         self.byte(Self::modrm_reg(d, s));
@@ -308,7 +308,7 @@ impl Asm {
 
     /// `xor r, r`（32 位形式顺便清零高 32 位，常用来把寄存器置 0）。
     pub fn zero(&mut self, r: Reg) {
-        let d = r.num();
+        let d = r.数值实参();
         self.rex(false, d, 0, d);
         self.byte(0x33);
         self.byte(Self::modrm_reg(d, d));
@@ -316,7 +316,7 @@ impl Asm {
 
     /// `neg r`
     pub fn neg(&mut self, r: Reg) {
-        let d = r.num();
+        let d = r.数值实参();
         self.rex(true, 0, 0, d);
         self.byte(0xF7);
         self.byte(Self::modrm_reg(3, d));
@@ -324,7 +324,7 @@ impl Asm {
 
     /// `not r`
     pub fn not(&mut self, r: Reg) {
-        let d = r.num();
+        let d = r.数值实参();
         self.rex(true, 0, 0, d);
         self.byte(0xF7);
         self.byte(Self::modrm_reg(2, d));
@@ -332,7 +332,7 @@ impl Asm {
 
     /// `shl r, cl`（移位量必须在 `CL` 里）。
     pub fn shl_cl(&mut self, r: Reg) {
-        let d = r.num();
+        let d = r.数值实参();
         self.rex(true, 0, 0, d);
         self.byte(0xD3);
         self.byte(Self::modrm_reg(4, d));
@@ -340,7 +340,7 @@ impl Asm {
 
     /// `sar r, cl`（算术右移，保留符号）。
     pub fn sar_cl(&mut self, r: Reg) {
-        let d = r.num();
+        let d = r.数值实参();
         self.rex(true, 0, 0, d);
         self.byte(0xD3);
         self.byte(Self::modrm_reg(7, d));
@@ -362,7 +362,7 @@ impl Asm {
     }
 
     fn alu_imm(&mut self, digit: u8, r: Reg, v: i32) {
-        let d = r.num();
+        let d = r.数值实参();
         self.rex(true, 0, 0, d);
         self.byte(0x81);
         self.byte(Self::modrm_reg(digit, d));
@@ -373,7 +373,7 @@ impl Asm {
 
     /// `cmp a, b` —— 按 `a - b` 置标志位。
     pub fn cmp(&mut self, a: Reg, b: Reg) {
-        let (x, y) = (a.num(), b.num());
+        let (x, y) = (a.数值实参(), b.数值实参());
         self.rex(true, x, 0, y);
         self.byte(0x3B);
         self.byte(Self::modrm_reg(x, y));
@@ -381,7 +381,7 @@ impl Asm {
 
     /// `test a, b` —— 按 `a & b` 置标志位（判零用）。
     pub fn test(&mut self, a: Reg, b: Reg) {
-        let (x, y) = (a.num(), b.num());
+        let (x, y) = (a.数值实参(), b.数值实参());
         self.rex(true, y, 0, x);
         self.byte(0x85);
         self.byte(Self::modrm_reg(y, x));
@@ -389,7 +389,7 @@ impl Asm {
 
     /// `setcc r8`（只写低 8 位，调用方负责先清零）。
     pub fn setcc(&mut self, cond: Cond, r: Reg) {
-        let d = r.num();
+        let d = r.数值实参();
         self.rex(false, 0, 0, d);
         self.byte(0x0F);
         self.byte(0x90 + cond as u8);
@@ -410,7 +410,7 @@ impl Asm {
 
     /// `call reg`
     pub fn call_reg(&mut self, r: Reg) {
-        let d = r.num();
+        let d = r.数值实参();
         self.rex(false, 0, 0, d);
         self.byte(0xFF);
         self.byte(0xD0 | (d & 7));
@@ -427,7 +427,7 @@ impl Asm {
     /// 注意它**向零取整**，而 Python 的 `//` 是向下取整 —— 负数上两者不同，
     /// 所以 [`crate::后端::codegen`] 里还要补一条修正。
     pub fn idiv(&mut self, r: Reg) {
-        let d = r.num();
+        let d = r.数值实参();
         self.rex(true, 0, 0, d);
         self.byte(0xF7);
         self.byte(Self::modrm_reg(7, d));

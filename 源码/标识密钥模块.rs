@@ -25,7 +25,7 @@ fn 生成唯一标识四(_vm: &mut Vm, _args: Vec<Value>) -> Result<Value, Runti
     b[6] = (b[6] & 0x0f) | 0x40;
     b[8] = (b[8] & 0x3f) | 0x80;
     let hex: String = b.iter().map(|x| format!("{:02x}", x)).collect();
-    Ok(text_value(format!(
+    Ok(文本值(format!(
         "{}-{}-{}-{}-{}",
         &hex[0..8],
         &hex[8..12],
@@ -43,7 +43,7 @@ fn 密钥令牌十六进制(vm: &mut Vm, args: Vec<Value>) -> Result<Value, Runt
     };
     let bytes = 随机字节(n);
     let hex: String = bytes.iter().map(|x| format!("{:02x}", x)).collect();
-    Ok(text_value(&hex))
+    Ok(文本值(&hex))
 }
 
 fn 密钥令牌字节(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {

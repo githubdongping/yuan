@@ -130,12 +130,12 @@ fn 建压缩() -> Value {
 }
 
 fn 压缩函数(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
-    let data = 字节值(&want(&args, 0)?)?;
+    let data = 字节值(&取实参(&args, 0)?)?;
     Ok(Value::Bytes(Rc::new(压缩数据(&data))))
 }
 
 fn 解压函数(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
-    let data = 字节值(&want(&args, 0)?)?;
+    let data = 字节值(&取实参(&args, 0)?)?;
     Ok(Value::Bytes(Rc::new(解压数据(&data)?)))
 }
 
@@ -316,14 +316,14 @@ fn 压缩包打包到(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeEr
 }
 
 fn 压缩包列表(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
-    let data = 字节值(&want(&args, 0)?)?;
+    let data = 字节值(&取实参(&args, 0)?)?;
     let entries = 压缩包条目(&data)?;
     let out: Vec<Value> = entries
         .into_iter()
         .map(|(name, body)| {
             let mut d = crate::值::PyDict::new();
-            d.insert(text_value("名字"), text_value(name));
-            d.insert(text_value("大小"), Value::Int(body.len() as i64));
+            d.insert(文本值("名字"), 文本值(name));
+            d.insert(文本值("大小"), Value::Int(body.len() as i64));
             Value::new_dict(d)
         })
         .collect();
@@ -331,7 +331,7 @@ fn 压缩包列表(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError
 }
 
 fn 压缩包读(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
-    let data = 字节值(&want(&args, 0)?)?;
+    let data = 字节值(&取实参(&args, 0)?)?;
     let name = string(&args, 1)?;
     let entries = 压缩包条目(&data)?;
     for (n, body) in entries {
@@ -346,7 +346,7 @@ fn 压缩包读(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
 }
 
 fn 压缩包写文件(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
-    let data = 字节值(&want(&args, 0)?)?;
+    let data = 字节值(&取实参(&args, 0)?)?;
     let path = string(&args, 1)?;
     std::fs::write(&path, data).map_err(|e| {
         RuntimeError::new("OSError", format!("无法写入文件 “{}”：{}", path, e.kind()))
@@ -395,7 +395,7 @@ fn 数据库值(tok: &str) -> Value {
     if let Ok(i) = tok.parse::<i64>() {
         Value::Int(i)
     } else {
-        text_value(tok)
+        文本值(tok)
     }
 }
 
@@ -558,7 +558,7 @@ fn 数据库执行语句(state: &mut DbState, sql: &str) -> Result<Value, Runtim
             let names: Vec<Value> = state
                 .tables
                 .iter()
-                .map(|(n, _)| text_value(n.clone()))
+                .map(|(n, _)| 文本值(n.clone()))
                 .collect();
             Ok(Value::new_list(names))
         }
@@ -594,13 +594,13 @@ fn 数据库连接(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError
         DB_STATES.with(|c| c.borrow_mut().push((name.clone(), DbState::default())));
     }
     let mut d = crate::值::PyDict::new();
-    d.insert(text_value("名字"), text_value(name));
+    d.insert(文本值("名字"), 文本值(name));
     Ok(Value::new_dict(d))
 }
 
 fn 数据库名字(args: &[Value], i: usize) -> Result<String, RuntimeError> {
-    match want(args, i)? {
-        Value::Dict(d) => match d.borrow().get(&text_value("名字")) {
+    match 取实参(args, i)? {
+        Value::Dict(d) => match d.borrow().get(&文本值("名字")) {
             Some(Value::Str(s)) => Ok(s.to_string()),
             _ => Err(RuntimeError::new("TypeError", "数据库连接缺少名字")),
         },
@@ -634,7 +634,7 @@ fn 数据库表名(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError
             .1
             .tables
             .iter()
-            .map(|(n, _)| text_value(n.clone()))
+            .map(|(n, _)| 文本值(n.clone()))
             .collect();
         Ok(Value::new_list(names))
     })
@@ -669,7 +669,7 @@ fn 建线程() -> Value {
 }
 
 fn 线程启动(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
-    let func = want(&args, 0)?;
+    let func = 取实参(&args, 0)?;
     let name = match args.get(1) {
         Some(Value::Str(s)) => s.to_string(),
         _ => format!("线程{}", THREAD_TASKS.with(|c| c.borrow().len() + 1)),
@@ -682,7 +682,7 @@ fn 线程启动(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
             args: call_args,
         })
     });
-    Ok(text_value(name))
+    Ok(文本值(name))
 }
 
 fn 线程运行一个(vm: &mut Vm, idx: usize) -> Result<(String, Value), RuntimeError> {
@@ -719,7 +719,7 @@ fn 线程待运行(_vm: &mut Vm, _args: Vec<Value>) -> Result<Value, RuntimeErro
     let names: Vec<Value> = THREAD_TASKS.with(|c| {
         c.borrow()
             .iter()
-            .map(|t| text_value(t.name.clone()))
+            .map(|t| 文本值(t.name.clone()))
             .collect()
     });
     Ok(Value::new_list(names))
@@ -729,7 +729,7 @@ fn 线程已结束(_vm: &mut Vm, _args: Vec<Value>) -> Result<Value, RuntimeErro
     let names: Vec<Value> = THREAD_DONE.with(|c| {
         c.borrow()
             .iter()
-            .map(|(n, _)| text_value(n.clone()))
+            .map(|(n, _)| 文本值(n.clone()))
             .collect()
     });
     Ok(Value::new_list(names))
@@ -750,7 +750,7 @@ fn 线程睡眠(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
 
 fn 线程加锁(_vm: &mut Vm, _args: Vec<Value>) -> Result<Value, RuntimeError> {
     let mut d = crate::值::PyDict::new();
-    d.insert(text_value("种类"), text_value("锁"));
+    d.insert(文本值("种类"), 文本值("锁"));
     Ok(Value::new_dict(d))
 }
 
@@ -778,9 +778,9 @@ fn 解析地址(addr: &str) -> (String, i64) {
 }
 
 fn 套接字名字(args: &[Value], i: usize) -> Result<String, RuntimeError> {
-    match want(args, i)? {
+    match 取实参(args, i)? {
         Value::Str(s) => Ok(s.to_string()),
-        Value::Dict(d) => match d.borrow().get(&text_value("名字")) {
+        Value::Dict(d) => match d.borrow().get(&文本值("名字")) {
             Some(Value::Str(s)) => Ok(s.to_string()),
             _ => Err(RuntimeError::new("TypeError", "套接字对象缺少名字")),
         },
@@ -830,8 +830,8 @@ fn 套接字新建(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError
         })))
     });
     let mut d = crate::值::PyDict::new();
-    d.insert(text_value("名字"), text_value(name));
-    d.insert(text_value("种类"), text_value(kind));
+    d.insert(文本值("名字"), 文本值(name));
+    d.insert(文本值("种类"), 文本值(kind));
     Ok(Value::new_dict(d))
 }
 
@@ -844,7 +844,7 @@ fn 套接字绑定(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError
         st.addr = host;
         st.port = port;
     }
-    Ok(text_value(addr))
+    Ok(文本值(addr))
 }
 
 fn 套接字连接(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
@@ -853,12 +853,12 @@ fn 套接字连接(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError
     if let Some(s) = 套接字查找(&name) {
         s.borrow_mut().peer = Some(addr.clone());
     }
-    Ok(text_value(addr))
+    Ok(文本值(addr))
 }
 
 fn 套接字发送(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let name = 套接字名字(&args, 0)?;
-    let data = 字节值(&want(&args, 1)?)?;
+    let data = 字节值(&取实参(&args, 1)?)?;
     let peer = 套接字查找(&name).and_then(|s| s.borrow().peer.clone());
     let n = data.len() as i64;
     if let Some(peer_addr) = peer {
@@ -899,8 +899,8 @@ fn 套接字取地址(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeEr
         (st.addr.clone(), st.port)
     };
     let mut d = crate::值::PyDict::new();
-    d.insert(text_value("地址"), text_value(format!("{}:{}", host, port)));
-    d.insert(text_value("端口"), Value::Int(port));
+    d.insert(文本值("地址"), 文本值(format!("{}:{}", host, port)));
+    d.insert(文本值("端口"), Value::Int(port));
     Ok(Value::new_dict(d))
 }
 
@@ -927,14 +927,14 @@ fn 子进程运行(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError
         .output()
         .map_err(|e| RuntimeError::new("OSError", format!("无法运行命令：{}", e)))?;
     let mut d = crate::值::PyDict::new();
-    d.insert(text_value("返回码"), Value::Int(out.status.code().unwrap_or(-1) as i64));
+    d.insert(文本值("返回码"), Value::Int(out.status.code().unwrap_or(-1) as i64));
     d.insert(
-        text_value("输出"),
-        text_value(String::from_utf8_lossy(&out.stdout).trim_end().to_string()),
+        文本值("输出"),
+        文本值(String::from_utf8_lossy(&out.stdout).trim_end().to_string()),
     );
     d.insert(
-        text_value("错误输出"),
-        text_value(String::from_utf8_lossy(&out.stderr).trim_end().to_string()),
+        文本值("错误输出"),
+        文本值(String::from_utf8_lossy(&out.stderr).trim_end().to_string()),
     );
     Ok(Value::new_dict(d))
 }
@@ -942,7 +942,7 @@ fn 子进程运行(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError
 fn 子进程调用(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let r = 子进程运行(vm, args)?;
     if let Value::Dict(d) = &r {
-        return Ok(d.borrow().get(&text_value("返回码")).cloned().unwrap_or(Value::Int(-1)));
+        return Ok(d.borrow().get(&文本值("返回码")).cloned().unwrap_or(Value::Int(-1)));
     }
     Ok(Value::Int(-1))
 }

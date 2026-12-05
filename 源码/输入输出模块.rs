@@ -2,22 +2,22 @@
 
 fn 输入输出新建(kind: &str) -> Value {
     let mut d = PyDict::new();
-    d.insert(text_value(kind), Value::Bool(true));
-    d.insert(text_value("数据"), text_value(""));
-    d.insert(text_value("字节数据"), Value::Bytes(std::rc::Rc::new(Vec::new())));
-    d.insert(text_value("位置"), Value::Int(0));
-    d.insert(text_value("关闭"), Value::Bool(false));
+    d.insert(文本值(kind), Value::Bool(true));
+    d.insert(文本值("数据"), 文本值(""));
+    d.insert(文本值("字节数据"), Value::Bytes(std::rc::Rc::new(Vec::new())));
+    d.insert(文本值("位置"), Value::Int(0));
+    d.insert(文本值("关闭"), Value::Bool(false));
     Value::new_dict(d)
 }
 
 /// 取出字典字段。
 fn 输入输出取(d: &std::rc::Rc<std::cell::RefCell<PyDict>>, key: &str) -> Option<Value> {
-    d.borrow().get(&text_value(key)).cloned()
+    d.borrow().get(&文本值(key)).cloned()
 }
 
 /// 写入字典字段。
 fn 输入输出写入(d: &std::rc::Rc<std::cell::RefCell<PyDict>>, key: &str, v: Value) {
-    d.borrow_mut().insert(text_value(key), v);
+    d.borrow_mut().insert(文本值(key), v);
 }
 
 fn 输入输出缓冲(args: &[Value], en: &str) -> Result<std::rc::Rc<std::cell::RefCell<PyDict>>, RuntimeError> {
@@ -79,7 +79,7 @@ fn 输入输出写(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError>
         let cnt = s.chars().count() as i64;
         let mut buf = 输入输出取文本(&d);
         buf.push_str(&s);
-        输入输出写入(&d, "数据", text_value(&buf));
+        输入输出写入(&d, "数据", 文本值(&buf));
         cnt
     } else {
         let b = match &v {
@@ -109,7 +109,7 @@ fn 输入输出取值(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeErr
     let d = 输入输出缓冲(&args, "getvalue")?;
     let _ = vm;
     if matches!(输入输出取(&d, "文本"), Some(Value::Bool(true))) {
-        Ok(text_value(&输入输出取文本(&d)))
+        Ok(文本值(&输入输出取文本(&d)))
     } else {
         Ok(Value::Bytes(std::rc::Rc::new(输入输出取字节(&d))))
     }
@@ -154,7 +154,7 @@ fn 输入输出读(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError>
         };
         let out: String = buf[start.min(buf.len())..end].iter().collect();
         输入输出写入(&d, "位置", Value::Int(end as i64));
-        Ok(text_value(&out))
+        Ok(文本值(&out))
     } else {
         let buf = 输入输出取字节(&d);
         let end = match limit {
@@ -187,7 +187,7 @@ fn 输入输出读行(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeErr
         }
         let out: String = buf[s..i].iter().collect();
         输入输出写入(&d, "位置", Value::Int(i as i64));
-        Ok(text_value(&out))
+        Ok(文本值(&out))
     } else {
         let buf = 输入输出取字节(&d);
         let s = start.min(buf.len());

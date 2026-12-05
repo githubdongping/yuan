@@ -1062,9 +1062,9 @@ impl Hash for Value {
                 state.write_u64(re.to_bits());
                 state.write_u64(im.to_bits());
             }
-            Value::Fraction(num, den) => {
+            Value::Fraction(数值实参, den) => {
                 state.write_u8(20);
-                state.write_i64(*num);
+                state.write_i64(*数值实参);
                 state.write_i64(*den);
             }
             Value::Decimal(v, s) => {

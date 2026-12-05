@@ -194,7 +194,7 @@ pub const METHODS_STR: &[&str] = &[
     "移除后缀",
 ];
 
-/// `list` 的中文方法名
+/// `列表值` 的中文方法名
 pub const METHODS_LIST: &[&str] = &[
     "添加",
     "扩展",

@@ -33,9 +33,9 @@ fn 建字典(项: &[(&str, Value)]) -> Value {
 // ---------------------------------------------------------------- html 转义
 
 fn 标记转义(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
-    let text = string(&args, 0)?;
+    let 文本错误 = string(&args, 0)?;
     let mut out = String::new();
-    for c in text.chars() {
+    for c in 文本错误.chars() {
         match c {
             '&' => out.push_str("&amp;"),
             '<' => out.push_str("&lt;"),
@@ -49,9 +49,9 @@ fn 标记转义(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
 }
 
 fn 标记反转义(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
-    let text = string(&args, 0)?;
+    let 文本错误 = string(&args, 0)?;
     let mut out = String::new();
-    let chars: Vec<char> = text.chars().collect();
+    let chars: Vec<char> = 文本错误.chars().collect();
     let mut i = 0;
     while i < chars.len() {
         if chars[i] == '&' {
@@ -68,10 +68,10 @@ fn 标记反转义(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError
                     "quot" => Some('"'),
                     "apos" => Some('\''),
                     _ => {
-                        if let Some(num) = ent.strip_prefix("#x").and_then(|h| u32::from_str_radix(h, 16).ok()) {
-                            char::from_u32(num)
-                        } else if let Some(num) = ent.strip_prefix('#').and_then(|h| h.parse::<u32>().ok()) {
-                            char::from_u32(num)
+                        if let Some(数值实参) = ent.strip_prefix("#x").and_then(|h| u32::from_str_radix(h, 16).ok()) {
+                            char::from_u32(数值实参)
+                        } else if let Some(数值实参) = ent.strip_prefix('#').and_then(|h| h.parse::<u32>().ok()) {
+                            char::from_u32(数值实参)
                         } else {
                             None
                         }
@@ -231,8 +231,8 @@ fn 元素到值(e: &元素) -> Value {
 }
 
 fn 标记解析(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
-    let text = string(&args, 0)?;
-    let ch: Vec<char> = text.chars().collect();
+    let 文本错误 = string(&args, 0)?;
+    let ch: Vec<char> = 文本错误.chars().collect();
     let mut pos = 0;
     while pos < ch.len() && ch[pos] != '<' {
         pos += 1;
@@ -250,8 +250,8 @@ fn 查找(v: &Value, name: &str) -> Option<Value> {
         return Some(v.clone());
     }
     if let Some(Value::List(kids)) = 取字段(v, "子元素") {
-        let list = kids.borrow().clone();
-        for k in &list {
+        let 列表值 = kids.borrow().clone();
+        for k in &列表值 {
             if let Some(x) = 查找(k, name) {
                 return Some(x);
             }
@@ -266,8 +266,8 @@ fn 收集(v: &Value, name: &str, out: &mut Vec<Value>) {
         out.push(v.clone());
     }
     if let Some(Value::List(kids)) = 取字段(v, "子元素") {
-        let list = kids.borrow().clone();
-        for k in &list {
+        let 列表值 = kids.borrow().clone();
+        for k in &列表值 {
             收集(k, name, out);
         }
     }
@@ -332,8 +332,8 @@ fn 收集文本(v: &Value, out: &mut Vec<Value>) {
         }
     }
     if let Some(Value::List(kids)) = 取字段(v, "子元素") {
-        let list = kids.borrow().clone();
-        for k in &list {
+        let 列表值 = kids.borrow().clone();
+        for k in &列表值 {
             收集文本(k, out);
         }
     }
@@ -461,16 +461,16 @@ fn 模板文本(v: &Value) -> Option<String> {
 }
 
 fn 标记模板(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
-    let text = string(&args, 0)?;
-    Ok(建字典(&[("文本", Value::Str(text.into()))]))
+    let 文本错误 = string(&args, 0)?;
+    Ok(建字典(&[("文本", Value::Str(文本错误.into()))]))
 }
 
 fn 替换核心(_vm: &mut Vm, args: Vec<Value>, safe: bool) -> Result<Value, RuntimeError> {
     let tmpl = args.get(0).cloned().ok_or_else(|| RuntimeError::new("TypeError", "替换 需要两个参数（模板, 映射）"))?;
-    let text = 模板文本(&tmpl).or_else(|| match &tmpl { Value::Str(s) => Some(s.to_string()), _ => None })
+    let 文本错误 = 模板文本(&tmpl).or_else(|| match &tmpl { Value::Str(s) => Some(s.to_string()), _ => None })
         .ok_or_else(|| RuntimeError::new("TypeError", "替换 的第一个参数必须是模板或文本"))?;
     let mapping = args.get(1).cloned().ok_or_else(|| RuntimeError::new("TypeError", "替换 需要映射"))?;
-    let chars: Vec<char> = text.chars().collect();
+    let chars: Vec<char> = 文本错误.chars().collect();
     let mut out = String::new();
     let mut i = 0;
     while i < chars.len() {

@@ -10,21 +10,21 @@ fn 反汇编源码文本(src: &str) -> Result<Value, RuntimeError> {
     let code = crate::编译器::Compiler::new(table, "<反汇编>")
         .compile(&module)
         .map_err(|e| RuntimeError::new("SyntaxError", e.to_string()))?;
-    Ok(text_value(code.dis()))
+    Ok(文本值(code.dis()))
 }
 
 /// `反汇编(源码文本或函数)`：返回字节码清单。
 fn 反汇编模块(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
-    let arg = want(&args, 0)?;
+    let arg = 取实参(&args, 0)?;
     match &arg {
         Value::Str(src) => 反汇编源码文本(src),
         Value::Function(f) => {
             let code = f.code.clone();
-            Ok(text_value(code.dis()))
+            Ok(文本值(code.dis()))
         }
         other => {
             let shown = vm.repr_of(other)?;
-            Err(text(format!("反汇编 只接受源码文本或函数，得到的是 {}", shown)))
+            Err(文本错误(format!("反汇编 只接受源码文本或函数，得到的是 {}", shown)))
         }
     }
 }

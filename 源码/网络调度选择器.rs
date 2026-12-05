@@ -17,7 +17,7 @@ fn 网络字典(pairs: Vec<(&str, Value)>) -> Value {
 fn 网络文本(v: &Value) -> Result<String, RuntimeError> {
     match v {
         Value::Str(s) => Ok(s.to_string()),
-        other => Err(text(format!("需要文本，得到「{}」", other.type_name()))),
+        other => Err(文本错误(format!("需要文本，得到「{}」", other.type_name()))),
     }
 }
 
@@ -97,10 +97,10 @@ fn 网络打开(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     stream
         .read_to_end(&mut buf)
         .map_err(|e| RuntimeError::new("OSError", format!("读取响应失败：{}", e)))?;
-    let text = String::from_utf8_lossy(&buf).to_string();
-    let (head, body) = match text.find("\r\n\r\n") {
-        Some(i) => (text[..i].to_string(), text[i + 4..].to_string()),
-        None => (text.clone(), String::new()),
+    let 文本错误 = String::from_utf8_lossy(&buf).to_string();
+    let (head, body) = match 文本错误.find("\r\n\r\n") {
+        Some(i) => (文本错误[..i].to_string(), 文本错误[i + 4..].to_string()),
+        None => (文本错误.clone(), String::new()),
     };
     let status: i64 = head
         .lines()
@@ -141,7 +141,7 @@ fn 调度项(v: &Value) -> Result<Rc<RefCell<Vec<Value>>>, RuntimeError> {
             return Ok(l.clone());
         }
     }
-    Err(text("调度器对象不合法"))
+    Err(文本错误("调度器对象不合法"))
 }
 
 fn 调度新建(_vm: &mut Vm, _args: Vec<Value>) -> Result<Value, RuntimeError> {
@@ -151,14 +151,14 @@ fn 调度新建(_vm: &mut Vm, _args: Vec<Value>) -> Result<Value, RuntimeError> 
 }
 
 fn 调度进入(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
-    let sched = want(&args, 0)?;
+    let sched = 取实参(&args, 0)?;
     let items = 调度项(&sched)?;
-    let delay = match want(&args, 1)? {
+    let delay = match 取实参(&args, 1)? {
         Value::Int(n) => n,
         Value::Float(f) => f as i64,
-        other => return Err(text(format!("延迟必须是数字，得到「{}」", other.type_name()))),
+        other => return Err(文本错误(format!("延迟必须是数字，得到「{}」", other.type_name()))),
     };
-    let func = want(&args, 2)?;
+    let func = 取实参(&args, 2)?;
     let mut params = Vec::new();
     for a in args.iter().skip(3) {
         params.push(a.clone());
@@ -172,7 +172,7 @@ fn 调度进入(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
 }
 
 fn 调度运行(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
-    let sched = want(&args, 0)?;
+    let sched = 取实参(&args, 0)?;
     let items = 调度项(&sched)?;
     let mut tasks: Vec<Value> = items.borrow().clone();
     items.borrow_mut().clear();
@@ -202,7 +202,7 @@ fn 调度运行(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
 }
 
 fn 调度空(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
-    let sched = want(&args, 0)?;
+    let sched = 取实参(&args, 0)?;
     let items = 调度项(&sched)?;
     let empty = items.borrow().is_empty();
     Ok(Value::Bool(empty))
@@ -225,7 +225,7 @@ fn 选择器项(v: &Value) -> Result<Rc<RefCell<Vec<Value>>>, RuntimeError> {
             return Ok(l.clone());
         }
     }
-    Err(text("选择器对象不合法"))
+    Err(文本错误("选择器对象不合法"))
 }
 
 fn 选择器新建(_vm: &mut Vm, _args: Vec<Value>) -> Result<Value, RuntimeError> {
@@ -235,9 +235,9 @@ fn 选择器新建(_vm: &mut Vm, _args: Vec<Value>) -> Result<Value, RuntimeErro
 }
 
 fn 选择器注册(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
-    let sel = want(&args, 0)?;
+    let sel = 取实参(&args, 0)?;
     let items = 选择器项(&sel)?;
-    let obj = want(&args, 1)?;
+    let obj = 取实参(&args, 1)?;
     let ev = args.get(2).cloned().unwrap_or(Value::Str(Rc::from("读")));
     let key = 网络字典(vec![("对象", obj), ("事件", ev)]);
     items.borrow_mut().push(key.clone());
@@ -245,16 +245,16 @@ fn 选择器注册(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError
 }
 
 fn 选择器选择(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
-    let sel = want(&args, 0)?;
+    let sel = 取实参(&args, 0)?;
     let items = 选择器项(&sel)?;
     let out: Vec<Value> = items.borrow().clone();
     Ok(Value::new_list(out))
 }
 
 fn 选择器注销(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
-    let sel = want(&args, 0)?;
+    let sel = 取实参(&args, 0)?;
     let items = 选择器项(&sel)?;
-    let obj = want(&args, 1)?;
+    let obj = 取实参(&args, 1)?;
     let mut v = items.borrow_mut();
     v.retain(|k| match k {
         Value::Dict(d) => d.borrow().get(&Value::Str(Rc::from("对象"))) != Some(&obj),

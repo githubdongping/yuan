@@ -35,9 +35,9 @@ fn 性能分析停止(vm: &mut Vm, _args: Vec<Value>) -> Result<Value, RuntimeEr
     let mut out = Vec::new();
     for (name, calls, ns) in report.entries {
         let mut d = crate::值::PyDict::new();
-        d.insert(text_value("函数"), text_value(name));
-        d.insert(text_value("调用次数"), Value::Int(calls as i64));
-        d.insert(text_value("累计毫秒"), Value::Float(ns as f64 / 1_000_000.0));
+        d.insert(文本值("函数"), 文本值(name));
+        d.insert(文本值("调用次数"), Value::Int(calls as i64));
+        d.insert(文本值("累计毫秒"), Value::Float(ns as f64 / 1_000_000.0));
         out.push(Value::new_dict(d));
     }
     Ok(Value::new_list(out))
@@ -56,7 +56,7 @@ fn 性能分析报告(vm: &mut Vm, _args: Vec<Value>) -> Result<Value, RuntimeEr
     for (name, calls, ns) in report.entries.iter().take(20) {
         s.push_str(&format!("{}\t{}\t{:.2}\n", name, calls, *ns as f64 / 1_000_000.0));
     }
-    Ok(text_value(s))
+    Ok(文本值(s))
 }
 
 fn 性能分析是否启用(vm: &mut Vm, _args: Vec<Value>) -> Result<Value, RuntimeError> {

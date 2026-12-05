@@ -6,7 +6,7 @@ fn 枚举成员字典(v: &Value) -> Result<Rc<RefCell<PyDict>>, RuntimeError> {
     if let Value::Dict(d) = v {
         Ok(d.clone())
     } else {
-        Err(text("枚举对象的「成员」必须是字典"))
+        Err(文本错误("枚举对象的「成员」必须是字典"))
     }
 }
 
@@ -16,10 +16,10 @@ fn 枚举成员字典(v: &Value) -> Result<Rc<RefCell<PyDict>>, RuntimeError> {
 /// （字典点号访问是源语言的语言扩展）。
 fn 枚举构造(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let name = string(&args, 0)?;
-    let src = want(&args, 1)?;
+    let src = 取实参(&args, 1)?;
     let items = match &src {
         Value::Dict(d) => d.borrow().items(),
-        _ => return Err(text("枚举() 的成员必须是字典")),
+        _ => return Err(文本错误("枚举() 的成员必须是字典")),
     };
     let mut d = PyDict::new();
     for (k, v) in items {
@@ -31,22 +31,22 @@ fn 枚举构造(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
 }
 
 fn 枚举名字(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
-    let d = 枚举成员字典(&want(&args, 0)?)?;
+    let d = 枚举成员字典(&取实参(&args, 0)?)?;
     let inner = d.borrow().get(&Value::Str(Rc::from("成员"))).cloned();
     let inner = match inner {
         Some(v) => 枚举成员字典(&v)?,
-        None => return Err(text("枚举对象缺少「成员」")),
+        None => return Err(文本错误("枚举对象缺少「成员」")),
     };
     let names: Vec<Value> = inner.borrow().keys();
     Ok(Value::new_list(names))
 }
 
 fn 枚举值(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
-    let d = 枚举成员字典(&want(&args, 0)?)?;
+    let d = 枚举成员字典(&取实参(&args, 0)?)?;
     let inner = d.borrow().get(&Value::Str(Rc::from("成员"))).cloned();
     let inner = match inner {
         Some(v) => 枚举成员字典(&v)?,
-        None => return Err(text("枚举对象缺少「成员」")),
+        None => return Err(文本错误("枚举对象缺少「成员」")),
     };
     let values: Vec<Value> = inner.borrow().values();
     Ok(Value::new_list(values))
@@ -75,9 +75,9 @@ fn 字段名列表(t: &Rc<crate::类型对象::TypeObject>) -> Vec<String> {
 }
 
 fn 数据类实例(args: &[Value]) -> Result<Rc<RefCell<crate::值::Instance>>, RuntimeError> {
-    match want(args, 0)? {
+    match 取实参(args, 0)? {
         Value::Instance(i) => Ok(i),
-        other => Err(text(format!("需要数据类实例，得到「{}」", other.type_name()))),
+        other => Err(文本错误(format!("需要数据类实例，得到「{}」", other.type_name()))),
     }
 }
 
@@ -106,7 +106,7 @@ fn 数据类表示(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError>
             .unwrap_or(Value::None);
         parts.push(format!("{}={}", f, vm.repr_of(&v)?));
     }
-    Ok(text_value(format!("{}({})", name, parts.join(", "))))
+    Ok(文本值(format!("{}({})", name, parts.join(", "))))
 }
 
 fn 数据类字段(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
@@ -129,7 +129,7 @@ fn 数据类替换(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError>
         if fields.contains(&k) {
             values.insert(k, v);
         } else {
-            return Err(text(format!("{} 没有字段 “{}”", cls.name.borrow(), k)));
+            return Err(文本错误(format!("{} 没有字段 “{}”", cls.name.borrow(), k)));
         }
     }
     Ok(Value::new_instance_with(&cls, values))
@@ -137,15 +137,15 @@ fn 数据类替换(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError>
 
 fn 数据类构造(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let name = string(&args, 0)?;
-    let field_list = match want(&args, 1)? {
+    let field_list = match 取实参(&args, 1)? {
         Value::List(l) => l.borrow().clone(),
-        _ => return Err(text("数据类() 的字段必须是列表")),
+        _ => return Err(文本错误("数据类() 的字段必须是列表")),
     };
     let fields: Vec<Value> = field_list
         .iter()
         .map(|x| match x {
             Value::Str(s) => Ok(Value::Str(s.clone())),
-            _ => Err(text("数据类() 的字段名必须是文本")),
+            _ => Err(文本错误("数据类() 的字段名必须是文本")),
         })
         .collect::<Result<_, _>>()?;
     let mut d: HashMap<String, Value> = HashMap::new();
