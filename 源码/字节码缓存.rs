@@ -81,7 +81,7 @@ impl 写器 {
         self.缓冲.extend_from_slice(b);
     }
 
-    pub fn finish(self) -> Vec<u8> {
+    pub fn 完成(self) -> Vec<u8> {
         self.缓冲
     }
 }
@@ -427,14 +427,14 @@ pub fn 写缓存(path: &Path, src: &[u8], code: &代码对象) {
     if 写代码对象(&mut body, code).is_err() {
         return;
     }
-    let payload = body.finish();
+    let payload = body.完成();
     let mut 输出 = 写器::新建();
     输出.bytes(魔数);
     输出.u64(src.len() as u64);
     输出.u64(源哈希(src));
     输出.u32(格式版本);
     输出.u64(payload.len() as u64);
-    let mut all = 输出.finish();
+    let mut all = 输出.完成();
     all.extend_from_slice(&payload);
     let _ = std::fs::write(path, all);
 }

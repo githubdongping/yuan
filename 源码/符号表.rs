@@ -180,12 +180,12 @@ struct 构建器 {
 }
 
 impl 构建器 {
-    fn cur(&self) -> usize {
+    fn 当前(&self) -> usize {
         *self.stack.last().unwrap()
     }
 
     fn push_scope(&mut self, kind: 作用域种类, 名称: String) -> usize {
-        let parent = self.cur();
+        let parent = self.当前();
         let idx = self.scopes.len();
         self.scopes.push(作用域::新建(kind, 名称, Some(parent)));
         self.scopes[parent].children.push(idx);
@@ -201,7 +201,7 @@ impl 构建器 {
     ///
     /// 若该名字已被 `global` / `nonlocal` 声明，则不再算作本作用域的局部名。
     fn bind(&mut self, 名称: &str) {
-        let c = self.cur();
+        let c = self.当前();
         if self.scopes[c].全局变量表.contains(名称) || self.scopes[c].nonlocals.contains(名称) {
             return;
         }
@@ -209,7 +209,7 @@ impl 构建器 {
     }
 
     fn use_name(&mut self, 名称: &str) {
-        let c = self.cur();
+        let c = self.当前();
         self.scopes[c].used.insert(名称.to_string());
     }
 
@@ -309,14 +309,14 @@ impl 构建器 {
                 }
             }
             语句::全局(names) => {
-                let c = self.cur();
+                let c = self.当前();
                 for n in names {
                     self.scopes[c].全局变量表.insert(n.clone());
                     self.scopes[c].bound.remove(n);
                 }
             }
             语句::非局部(names) => {
-                let c = self.cur();
+                let c = self.当前();
                 for n in names {
                     self.scopes[c].nonlocals.insert(n.clone());
                     self.scopes[c].bound.remove(n);
@@ -581,7 +581,7 @@ impl 构建器 {
     fn visit_generators(&mut self, generators: &[推导]) {
         for (i, g) in generators.iter().enumerate() {
             if i == 0 {
-                let outer = self.scopes[self.cur()].parent.unwrap();
+                let outer = self.scopes[self.当前()].parent.unwrap();
                 let saved = self.stack.pop().unwrap();
                 self.stack.push(outer);
                 self.visit_expr(&g.iter);

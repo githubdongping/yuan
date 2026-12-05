@@ -444,13 +444,13 @@ impl 虚拟机 {
         let frame = 帧::新建(code, self.全局变量表.clone(), Vec::new());
         let base = self.帧列表.len();
         self.帧列表.push(frame);
-        let r = self.run(base);
+        let r = self.运行(base);
         self.帧列表.truncate(base);
         r
     }
 
     /// 主循环：一直执行，直到帧栈深度回到 `base`。
-    fn run(&mut self, base: usize) -> Result<值, 运行时错误> {
+    fn 运行(&mut self, base: usize) -> Result<值, 运行时错误> {
         let mut result = 值::空;
         loop {
             if self.帧列表.len() <= base {
@@ -3725,7 +3725,7 @@ impl 虚拟机 {
                     None => return Err(err),
                 }
             }
-            self.run(base)?;
+            self.运行(base)?;
             Ok(())
         })();
         self.gen_stack.pop();
@@ -3767,7 +3767,7 @@ impl 虚拟机 {
         }
         self.task_mode = true;
         self.pending_future = None;
-        let r = self.run(0);
+        let r = self.运行(0);
         self.task_mode = false;
         let inner = std::mem::replace(&mut self.帧列表, outer);
         let suspended = self.pending_future.take();
@@ -5172,7 +5172,7 @@ impl 虚拟机 {
             let nm = code.名称.clone();
             self.调试会话(&host, ln, &nm, base)?;
         }
-        let r = self.run(base);
+        let r = self.运行(base);
         if let (Some(t0), Some(p)) = (profile_started, self.profile.as_mut()) {
             *p.calls.entry(profile_key.clone()).or_insert(0) += 1;
             *p.cumulative_ns.entry(profile_key).or_insert(0) += t0.elapsed().as_nanos() as u64;
@@ -6024,7 +6024,7 @@ impl 虚拟机 {
         self.帧列表.push(frame);
         let keep_before = self.keep_finished;
         self.keep_finished = true;
-        let r = self.run(base);
+        let r = self.运行(base);
         self.keep_finished = keep_before;
         self.帧列表.truncate(base);
         r?;

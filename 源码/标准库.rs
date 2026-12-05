@@ -105,7 +105,7 @@ impl 模块构建器 {
         self
     }
 
-    fn finish(self, 名称: &str) -> 值 {
+    fn 完成(self, 名称: &str) -> 值 {
         值::模块(Rc::new(std::cell::RefCell::new(模块对象 {
             名称: 名称.to_string(),
             字典字段: std::cell::RefCell::new(self.字典字段),
@@ -352,7 +352,7 @@ fn 建数学() -> 值 {
         .函数("指数", "exp", 数学_指数)
         .函数("伽马", "gamma", 数学_伽马)
         .函数("精确求和", "fsum", 数学_精确求和);
-    b.finish("数学")
+    b.完成("数学")
 }
 
 // -- 时间 ---------------------------------------------------------------
@@ -620,7 +620,7 @@ fn 建时间() -> 值 {
         .函数("性能计数纳秒", "perf_counter_ns", 时间_性能计数纳秒)
         .函数("解析时间", "strptime", 时间_解析时间)
         .函数("时间文本", "ctime", 时间_时间文本);
-    b.finish("时间")
+    b.完成("时间")
 }
 
 // -- 随机 ---------------------------------------------------------------
@@ -795,7 +795,7 @@ fn 建随机() -> 值 {
         .函数("打乱", "shuffle", 随机_打乱)
         .函数("抽样", "sample", 随机_抽样)
         .函数("种子", "seed", 随机_种子);
-    b.finish("随机")
+    b.完成("随机")
 }
 
 // -- 文件 ---------------------------------------------------------------
@@ -1000,7 +1000,7 @@ fn 建文件() -> 值 {
         .函数("遍历", "walk", 文件_遍历)
         .函数("读取字节", "read_bytes", 文件_读取字节)
         .函数("写入字节", "write_bytes", 文件_写入字节);
-    b.finish("文件")
+    b.完成("文件")
 }
 
 
@@ -1155,7 +1155,7 @@ fn 建路径() -> 值 {
         .函数("是绝对", "isabs", 路径_是否绝对)
         .函数("绝对路径", "abspath", 路径_绝对路径)
         .函数("规范化", "normpath", 路径_规范化);
-    b.finish("路径")
+    b.完成("路径")
 }
 
 // -- 路径库（pathlib 轻量） ----------------------------------------------
@@ -1243,7 +1243,7 @@ fn 建路径库() -> 值 {
         .函数("是否存在", "exists", 路径库_存在)
         .函数("是文件", "is_file", 路径库_是文件)
         .函数("是目录", "is_dir", 路径库_是目录);
-    b.finish("路径库")
+    b.完成("路径库")
 }
 
 
@@ -1406,7 +1406,7 @@ fn 建文件工具() -> 值 {
         .函数("存在", "exists", 文件工具_存在)
         .函数("是目录", "isdir", 文件工具_是目录)
         .函数("是文件", "isfile", 文件工具_是文件);
-    b.finish("文件工具")
+    b.完成("文件工具")
 }
 
 // -- 临时文件（tempfile 轻量） --------------------------------------------
@@ -1460,7 +1460,7 @@ fn 建临时文件() -> 值 {
     b.函数("建临时目录", "mkdtemp", 临时文件_建临时目录)
         .函数("建临时文件", "NamedTemporaryFile", 临时文件_命名临时文件)
         .函数("临时目录", "gettempdir", 临时文件_临时目录);
-    b.finish("临时文件")
+    b.完成("临时文件")
 }
 
 // -- 通配符（glob 轻量） -------------------------------------------------
@@ -1609,7 +1609,7 @@ fn 建通配符() -> 值 {
     b.函数("通配", "glob", 通配符_匹配)
         .函数("递归通配", "rglob", 通配符_递归匹配)
         .函数("匹配", "fnmatch", 通配符_文件名匹配);
-    b.finish("通配符")
+    b.完成("通配符")
 }
 
 // -- CSV ----------------------------------------------------------------
@@ -1698,7 +1698,7 @@ fn 建表格() -> 值 {
     let mut b = 模块构建器::新建();
     b.函数("解析", "解析为", 表格_解析);
     b.函数("生成", "format", 表格_格式化);
-    b.finish("表格")
+    b.完成("表格")
 }
 
 // -- 系统 ---------------------------------------------------------------
@@ -1841,7 +1841,7 @@ fn 建系统() -> 值 {
         )
         .函数("路径列表", "path", 系统_路径列表)
         .函数("列表目录", "listdir", 系统_列目录);
-    b.finish("系统")
+    b.完成("系统")
 }
 
 
@@ -1956,7 +1956,7 @@ fn 建哈希() -> 值 {
     let mut b = 模块构建器::新建();
     b.函数("摘要", "sha256", 哈希_摘要);
     b.函数("摘要字节", "digest", 哈希_摘要字节);
-    b.finish("哈希")
+    b.完成("哈希")
 }
 
 
@@ -2080,7 +2080,7 @@ fn 建编码() -> 值 {
     b.函数("从十六进制", "unhexlify", 编码_从十六进制);
     b.函数("Base64编码", "b64encode", 编码_Base64编码);
     b.函数("Base64解码", "b64decode", 编码_Base64解码);
-    b.finish("编码")
+    b.完成("编码")
 }
 
 
@@ -2202,7 +2202,7 @@ fn 建统计() -> 值 {
     b.函数("总体方差", "pvariance", 统计_总体方差);
     b.函数("标准差", "stdev", 统计_标准差);
     b.函数("总体标准差", "pstdev", 统计_总体标准差);
-    b.finish("统计")
+    b.完成("统计")
 }
 
 
@@ -2386,7 +2386,7 @@ fn 建日历() -> 值 {
     b.函数("星期几", "weekday", 日历_星期几);
     b.函数("月历文本", "month_text", 日历_月历文本);
     b.函数("年历文本", "year_text", 日历_年历文本);
-    b.finish("日历")
+    b.完成("日历")
 }
 
 // —— 结构化（struct 子集：打包 / 解包） ——
@@ -2635,7 +2635,7 @@ fn 建结构化() -> 值 {
     let mut b = 模块构建器::新建();
     b.函数("打包", "打包可执行", 结构化_打包);
     b.函数("解包", "unpack", 结构化_解包);
-    b.finish("结构化")
+    b.完成("结构化")
 }
 
 // —— 复制 ——
@@ -2693,7 +2693,7 @@ fn 建复制() -> 值 {
     let mut b = 模块构建器::新建();
     b.函数("深拷贝", "deepcopy", 复制_深拷贝执行);
     b.函数("浅拷贝", "copy", 复制_浅拷贝执行);
-    b.finish("复制")
+    b.完成("复制")
 }
 
 // —— 序列化（Python 字面量文本） ——
@@ -2760,15 +2760,15 @@ impl 字面量解析器 {
     fn ws(&mut self) {
         while self.位置 < self.chars.len() && self.chars[self.位置].is_whitespace() { self.位置 += 1; }
     }
-    fn peek(&mut self) -> Option<char> {
+    fn 预看(&mut self) -> Option<char> {
         self.ws();
         self.chars.get(self.位置).copied()
     }
     fn 吃掉(&mut self, c: char) -> bool {
-        if self.peek() == Some(c) { self.位置 += 1; true } else { false }
+        if self.预看() == Some(c) { self.位置 += 1; true } else { false }
     }
     fn 解析为(&mut self) -> Result<值, 运行时错误> {
-        let c = self.peek().ok_or_else(|| 运行时错误::新建("ValueError", "从文本: 意外的结尾"))?;
+        let c = self.预看().ok_or_else(|| 运行时错误::新建("ValueError", "从文本: 意外的结尾"))?;
         if c == '[' {
             self.位置 += 1;
             let mut 项目 = Vec::new();
@@ -2926,7 +2926,7 @@ fn 建序列化() -> 值 {
     let mut b = 模块构建器::新建();
     b.函数("转文本", "dumps", ser_dumps);
     b.函数("从文本", "loads", ser_loads);
-    b.finish("序列化")
+    b.完成("序列化")
 }
 
 
@@ -2977,7 +2977,7 @@ fn 建日志() -> 值 {
         .函数("级别名", "getLevelName", 日志_级别名)
         .函数("取记录器", "getLogger", 日志_取记录器)
         .函数("配置", "basicConfig", 日志_基础配置);
-    b.finish("日志")
+    b.完成("日志")
 }
 
 /// 日志配置：设定级别。
@@ -3228,7 +3228,7 @@ fn 建命令行参数() -> 值 {
     b.函数("解析器", "ArgumentParser", 命令行解析_构造)
         .函数("解析", "parse_known_args", 命令行解析_已知参数)
         .函数("解析全部", "parse_args", 命令行解析_已知参数);
-    b.finish("命令行参数")
+    b.完成("命令行参数")
 }
 
 // -- 单元测试（unittest 的轻量子集） ------------------------------------
@@ -3364,7 +3364,7 @@ fn 建单元测试() -> 值 {
         .函数("测试集", "TestSuite", 单元测试_套件)
         .函数("统计", "count", 单元测试_结果计数)
         .函数("重置", "reset", 单元测试_重置);
-    b.finish("单元测试")
+    b.完成("单元测试")
 }
 
 
@@ -3489,7 +3489,7 @@ fn 建数据交换() -> 值 {
     b.函数("转文本", "dumps", 数据交换_转文本)
         .函数("解析", "loads", 数据交换_从文本)
         .函数("美化", "pretty", 数据交换_美化);
-    b.finish("数据交换")
+    b.完成("数据交换")
 }
 
 fn 数据交换_可选关键字(vm: &mut 虚拟机, cn: &str, en: &str) -> Option<值> {
@@ -3690,11 +3690,11 @@ impl 数据交换解析器 {
         }
     }
 
-    fn peek(&self) -> Option<char> {
+    fn 预看(&self) -> Option<char> {
         self.chars.get(self.位置).copied()
     }
 
-    fn err(&self, what: &str) -> 运行时错误 {
+    fn 错误(&self, what: &str) -> 运行时错误 {
         运行时错误::新建(
             "ValueError",
             format!("JSON 解析失败：第 {} 个字符处 {}", self.位置, what),
@@ -3703,7 +3703,7 @@ impl 数据交换解析器 {
 
     fn 值(&mut self) -> Result<值, 运行时错误> {
         self.skip_ws();
-        match self.peek() {
+        match self.预看() {
             Some('n') => {
                 self.期待词("null")?;
                 Ok(值::空)
@@ -3720,15 +3720,15 @@ impl 数据交换解析器 {
             Some('[') => self.array(),
             Some('{') => self.object(),
             Some(c) if c == '-' || c.is_ascii_digit() => self.number(),
-            Some(c) => Err(self.err(&format!("遇到意外字符「{}」", c))),
-            None => Err(self.err("意外结束")),
+            Some(c) => Err(self.错误(&format!("遇到意外字符「{}」", c))),
+            None => Err(self.错误("意外结束")),
         }
     }
 
     fn 期待词(&mut self, w: &str) -> Result<(), 运行时错误> {
         for ch in w.chars() {
-            if self.peek() != Some(ch) {
-                return Err(self.err(&format!("期望「{}」", w)));
+            if self.预看() != Some(ch) {
+                return Err(self.错误(&format!("期望「{}」", w)));
             }
             self.位置 += 1;
         }
@@ -3736,21 +3736,21 @@ impl 数据交换解析器 {
     }
 
     fn string(&mut self) -> Result<Rc<str>, 运行时错误> {
-        if self.peek() != Some('"') {
-            return Err(self.err("期望字符串"));
+        if self.预看() != Some('"') {
+            return Err(self.错误("期望字符串"));
         }
         self.位置 += 1;
         let mut 输出 = String::new();
         loop {
-            let c = match self.peek() {
+            let c = match self.预看() {
                 Some(c) => c,
-                None => return Err(self.err("字符串未结束")),
+                None => return Err(self.错误("字符串未结束")),
             };
             self.位置 += 1;
             match c {
                 '"' => break,
                 '\\' => {
-                    let e = self.peek().ok_or_else(|| self.err("转义未结束"))?;
+                    let e = self.预看().ok_or_else(|| self.错误("转义未结束"))?;
                     self.位置 += 1;
                     match e {
                         '"' => 输出.push('"'),
@@ -3764,27 +3764,27 @@ impl 数据交换解析器 {
                         'u' => {
                             let mut code = 0u32;
                             for _ in 0..4 {
-                                let h = self.peek().ok_or_else(|| self.err("\\u 未结束"))?;
+                                let h = self.预看().ok_or_else(|| self.错误("\\u 未结束"))?;
                                 self.位置 += 1;
                                 let d = h
                                     .to_digit(16)
-                                    .ok_or_else(|| self.err("\\u 后面不是十六进制"))?;
+                                    .ok_or_else(|| self.错误("\\u 后面不是十六进制"))?;
                                 code = code * 16 + d;
                             }
                             // 代理对：高代理后面必须跟 \uDC00..DFFF。
                             if (0xD800..0xDC00).contains(&code) {
-                                if self.peek() == Some('\\') {
+                                if self.预看() == Some('\\') {
                                     self.位置 += 1;
-                                    if self.peek() == Some('u') {
+                                    if self.预看() == Some('u') {
                                         self.位置 += 1;
                                         let mut low = 0u32;
                                         for _ in 0..4 {
                                             let h = self
-                                                .peek()
-                                                .ok_or_else(|| self.err("\\u 未结束"))?;
+                                                .预看()
+                                                .ok_or_else(|| self.错误("\\u 未结束"))?;
                                             self.位置 += 1;
                                             let d = h.to_digit(16).ok_or_else(|| {
-                                                self.err("\\u 后面不是十六进制")
+                                                self.错误("\\u 后面不是十六进制")
                                             })?;
                                             low = low * 16 + d;
                                         }
@@ -3799,7 +3799,7 @@ impl 数据交换解析器 {
                                 输出.push(char::from_u32(code).unwrap_or('\u{fffd}'));
                             }
                         }
-                        其他 => return Err(self.err(&format!("未知转义「\\{}」", 其他))),
+                        其他 => return Err(self.错误(&format!("未知转义「\\{}」", 其他))),
                     }
                 }
                 c => 输出.push(c),
@@ -3810,11 +3810,11 @@ impl 数据交换解析器 {
 
     fn number(&mut self) -> Result<值, 运行时错误> {
         let start = self.位置;
-        if self.peek() == Some('-') {
+        if self.预看() == Some('-') {
             self.位置 += 1;
         }
         let mut is_float = false;
-        while let Some(c) = self.peek() {
+        while let Some(c) = self.预看() {
             if c.is_ascii_digit() {
                 self.位置 += 1;
             } else if c == '.' || c == 'e' || c == 'E' || c == '+' || c == '-' {
@@ -3830,11 +3830,11 @@ impl 数据交换解析器 {
         if is_float {
             文本错误.parse::<f64>()
                 .map(值::浮点)
-                .map_err(|_| self.err(&format!("不是合法数字「{}」", 文本错误)))
+                .map_err(|_| self.错误(&format!("不是合法数字「{}」", 文本错误)))
         } else {
             文本错误.parse::<i64>()
                 .map(值::整数)
-                .map_err(|_| self.err(&format!("不是合法数字「{}」", 文本错误)))
+                .map_err(|_| self.错误(&format!("不是合法数字「{}」", 文本错误)))
         }
     }
 
@@ -3842,14 +3842,14 @@ impl 数据交换解析器 {
         self.位置 += 1; // [
         let mut 项目: Vec<值> = Vec::new();
         self.skip_ws();
-        if self.peek() == Some(']') {
+        if self.预看() == Some(']') {
             self.位置 += 1;
             return Ok(值::列表(Rc::new(std::cell::RefCell::new(项目))));
         }
         loop {
             项目.push(self.值()?);
             self.skip_ws();
-            match self.peek() {
+            match self.预看() {
                 Some(',') => {
                     self.位置 += 1;
                 }
@@ -3857,7 +3857,7 @@ impl 数据交换解析器 {
                     self.位置 += 1;
                     break;
                 }
-                _ => return Err(self.err("数组里期望「,」或「]」")),
+                _ => return Err(self.错误("数组里期望「,」或「]」")),
             }
         }
         Ok(值::列表(Rc::new(std::cell::RefCell::new(项目))))
@@ -3867,7 +3867,7 @@ impl 数据交换解析器 {
         self.位置 += 1; // {
         let mut d = crate::值模块::字典::新建();
         self.skip_ws();
-        if self.peek() == Some('}') {
+        if self.预看() == Some('}') {
             self.位置 += 1;
             return Ok(值::字典(Rc::new(std::cell::RefCell::new(d))));
         }
@@ -3875,14 +3875,14 @@ impl 数据交换解析器 {
             self.skip_ws();
             let k = self.string()?;
             self.skip_ws();
-            if self.peek() != Some(':') {
-                return Err(self.err("对象里期望「:」"));
+            if self.预看() != Some(':') {
+                return Err(self.错误("对象里期望「:」"));
             }
             self.位置 += 1;
             let v = self.值()?;
             d.插入(值::文本(k), v);
             self.skip_ws();
-            match self.peek() {
+            match self.预看() {
                 Some(',') => {
                     self.位置 += 1;
                 }
@@ -3890,7 +3890,7 @@ impl 数据交换解析器 {
                     self.位置 += 1;
                     break;
                 }
-                _ => return Err(self.err("对象里期望「,」或「}」")),
+                _ => return Err(self.错误("对象里期望「,」或「}」")),
             }
         }
         Ok(值::字典(Rc::new(std::cell::RefCell::new(d))))
@@ -3920,7 +3920,7 @@ fn 建日期() -> 值 {
         .函数("加天", "add_days", 日期_加天)
         .函数("加秒", "add_seconds", 日期_加秒)
         .函数("是闰年", "is_leap", 日期_是否闰年);
-    b.finish("日期")
+    b.完成("日期")
 }
 
 fn 日期_差(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
@@ -4468,7 +4468,7 @@ fn 迭代工具_分组连续(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值
     let mut 输出: Vec<值> = Vec::new();
     let mut key: Option<值> = None;
     let mut group: Vec<值> = Vec::new();
-    fn finish(key: 值, group: &mut Vec<值>, 输出: &mut Vec<值>) {
+    fn 完成(key: 值, group: &mut Vec<值>, 输出: &mut Vec<值>) {
         let 项目 = 值::元组(Rc::new(std::mem::take(group)));
         输出.push(值::元组(Rc::new(vec![key, 项目])));
     }
@@ -4485,7 +4485,7 @@ fn 迭代工具_分组连续(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值
             group.push(item);
         } else {
             if let Some(cur) = key.take() {
-                finish(cur, &mut group, &mut 输出);
+                完成(cur, &mut group, &mut 输出);
             }
             key = Some(k);
             group.clear();
@@ -4493,7 +4493,7 @@ fn 迭代工具_分组连续(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值
         }
     }
     if let Some(cur) = key {
-        finish(cur, &mut group, &mut 输出);
+        完成(cur, &mut group, &mut 输出);
     }
     Ok(seq_iter(输出))
 }
@@ -4606,7 +4606,7 @@ fn 建迭代工具() -> 值 {
     b.函数("分叉", "tee", 迭代工具_分叉);
     b.函数("过滤假", "filterfalse", 迭代工具_过滤假);
     b.函数("压缩选择", "compress", 迭代工具_压缩选择);
-    b.finish("迭代工具")
+    b.完成("迭代工具")
 }
 
 // —— 集合工具（collections 的核心部分） ——
@@ -5251,7 +5251,7 @@ fn 建集合工具() -> 值 {
     b.函数("队列移除", "deque_remove", 双端队列移除);
     b.函数("队列左扩展", "deque_extendleft", 双端队列左扩展);
     b.函数("队列右扩展", "deque_extend", 双端队列扩展);
-    b.finish("集合工具")
+    b.完成("集合工具")
 }
 
 // —— 数学补齐（math 的其余常用函数） ——
@@ -5433,12 +5433,12 @@ struct 正则解析器 {
 }
 
 impl 正则解析器 {
-    fn peek(&self) -> Option<char> {
+    fn 预看(&self) -> Option<char> {
         self.chars.get(self.位置).copied()
     }
 
     fn 下一个字符(&mut self) -> Result<char, 运行时错误> {
-        match self.peek() {
+        match self.预看() {
             Some(c) => {
                 self.位置 += 1;
                 Ok(c)
@@ -5453,7 +5453,7 @@ impl 正则解析器 {
 
     fn 解析备选(&mut self) -> Result<正则节点, 运行时错误> {
         let mut alts = vec![self.解析连接()?];
-        while self.peek() == Some('|') {
+        while self.预看() == Some('|') {
             self.位置 += 1;
             alts.push(self.解析连接()?);
         }
@@ -5466,7 +5466,7 @@ impl 正则解析器 {
 
     fn 解析连接(&mut self) -> Result<正则节点, 运行时错误> {
         let mut parts = Vec::new();
-        while let Some(c) = self.peek() {
+        while let Some(c) = self.预看() {
             if c == '|' || c == ')' {
                 break;
             }
@@ -5481,7 +5481,7 @@ impl 正则解析器 {
 
     fn 解析重复(&mut self) -> Result<正则节点, 运行时错误> {
         let atom = self.解析原子()?;
-        let (min, max) = match self.peek() {
+        let (min, max) = match self.预看() {
             Some('*') => {
                 self.位置 += 1;
                 (0, None)
@@ -5497,9 +5497,9 @@ impl 正则解析器 {
             Some('{') => {
                 self.位置 += 1;
                 let min = self.解析数字()?;
-                let max = if self.peek() == Some(',') {
+                let max = if self.预看() == Some(',') {
                     self.位置 += 1;
-                    if self.peek() == Some('}') {
+                    if self.预看() == Some('}') {
                         None
                     } else {
                         Some(self.解析数字()?)
@@ -5520,7 +5520,7 @@ impl 正则解析器 {
     fn 解析数字(&mut self) -> Result<usize, 运行时错误> {
         let mut n: usize = 0;
         let mut any = false;
-        while let Some(c) = self.peek() {
+        while let Some(c) = self.预看() {
             if c.is_ascii_digit() {
                 self.位置 += 1;
                 any = true;
@@ -5582,7 +5582,7 @@ impl 正则解析器 {
 
     fn 解析字符类(&mut self) -> Result<正则节点, 运行时错误> {
         let mut neg = false;
-        if self.peek() == Some('^') {
+        if self.预看() == Some('^') {
             self.位置 += 1;
             neg = true;
         }
@@ -5617,7 +5617,7 @@ impl 正则解析器 {
                 }
                 continue;
             }
-            if self.peek() == Some('-') && self.chars.get(self.位置 + 1).copied() != Some(']') {
+            if self.预看() == Some('-') && self.chars.get(self.位置 + 1).copied() != Some(']') {
                 self.位置 += 1;
                 let hi = self.下一个字符()?;
                 ranges.push((c, hi));
@@ -5961,7 +5961,7 @@ fn 建正则_旧() -> 值 {
     b.函数("全匹配", "fullmatch", 正则_全匹配);
     b.函数("替换计数", "subn", 正则_替换计数);
     b.函数("查找全部", "finditer", 正则_查找全部);
-    b.finish("正则")
+    b.完成("正则")
 }
 
 // —— 函数工具（functools 的核心部分） ——
@@ -6111,7 +6111,7 @@ fn 建函数工具() -> 值 {
     b.函数("部分", "partial", 函数工具_部分);
     b.函数("缓存", "cache", 函数工具_缓存);
     b.函数("最近最少使用", "lru_cache", 函数工具_最近最少使用);
-    b.finish("函数工具")
+    b.完成("函数工具")
 }
 
 // ———————————————————————————————————————————————————————————
@@ -6146,7 +6146,7 @@ fn 建类型注解() -> 值 {
         .值("类型", "Type", mk("类型"))
         .函数("类型变量", "TypeVar", ty_typevar)
         .函数("泛型", "Generic", ty_generic);
-    b.finish("类型注解")
+    b.完成("类型注解")
 }
 
 fn ty_typevar(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
@@ -6176,7 +6176,7 @@ fn 建调试() -> 值 {
         .函数("加断点", "set_breakpoint", 调试_设置断点)
         .函数("加函数断点", "break_on", 调试_断点函数)
         .函数("清除断点", "clear_breakpoints", 调试_清除);
-    b.finish("调试")
+    b.完成("调试")
 }
 
 fn 调试_断点(vm: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行时错误> {
@@ -6249,7 +6249,7 @@ fn 建配置() -> 值 {
         .函数("项", "项目", 配置_项)
         .函数("有", "has_option", 配置_有)
         .函数("有段", "has_section", 配置_有段);
-    b.finish("配置")
+    b.完成("配置")
 }
 
 fn 配置_新建(_虚拟机: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行时错误> {
@@ -6432,7 +6432,7 @@ fn 建文本包装() -> 值 {
         .函数("缩进", "indent", 文本包装_缩进函数)
         .函数("去缩进", "dedent", 文本包装_去缩进函数)
         .函数("截断", "shorten", 文本包装_缩短);
-    b.finish("文本包装")
+    b.完成("文本包装")
 }
 
 fn 文本包装_宽度(实参: &[值], i: usize, default: usize) -> usize {
@@ -6593,7 +6593,7 @@ fn 建美化打印() -> 值 {
     let mut b = 模块构建器::新建();
     b.函数("格式", "pformat", 美化打印_格式)
         .函数("美化", "pprint", 美化打印_美化);
-    b.finish("美化打印")
+    b.完成("美化打印")
 }
 
 fn 美化打印_格式(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
@@ -6739,7 +6739,7 @@ fn 建字符串常量() -> 值 {
         .值("空白", "whitespace", 文本值(whitespace))
         .值("可打印", "printable", 文本值(printable))
         .函数("首字母大写", "capwords", sw_capwords);
-    b.finish("字符串常量")
+    b.完成("字符串常量")
 }
 
 fn sw_capwords(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
@@ -6779,7 +6779,7 @@ fn 建队列() -> 值 {
         .函数("空", "empty", 队列_空)
         .函数("大小", "qsize", 队列_大小)
         .函数("清空", "clear", 队列_清空);
-    b.finish("队列")
+    b.完成("队列")
 }
 
 fn 队列_新建(_虚拟机: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行时错误> {

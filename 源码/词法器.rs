@@ -223,17 +223,17 @@ impl 词法分析器 {
     // -- 基础游标操作 ---------------------------------------------------
 
     /// 当前字符。
-    fn cur(&self) -> Option<char> {
+    fn 当前(&self) -> Option<char> {
         self.chars.get(self.位置).copied()
     }
 
     /// 从当前位置往后第 `n` 个字符。
-    fn peek_at(&self, n: usize) -> Option<char> {
+    fn 在位置预看(&self, n: usize) -> Option<char> {
         self.chars.get(self.位置 + n).copied()
     }
 
     /// 前进一个字符并更新行列。
-    fn bump(&mut self) -> Option<char> {
+    fn 前进(&mut self) -> Option<char> {
         let c = self.chars.get(self.位置).copied()?;
         self.位置 += 1;
         if c == '\n' {
@@ -246,7 +246,7 @@ impl 词法分析器 {
     }
 
     /// 构造编译期错误。
-    fn err(&self, message: impl Into<String>) -> 编译错误 {
+    fn 错误(&self, message: impl Into<String>) -> 编译错误 {
         编译错误 {
             消息: message.into(),
             文件: self.文件名.clone(),
@@ -271,30 +271,30 @@ impl 词法分析器 {
     // -- 主循环 ---------------------------------------------------------
 
     /// 执行完整的词法分析。
-    fn run(&mut self) -> Result<(), 编译错误> {
+    fn 运行(&mut self) -> Result<(), 编译错误> {
         loop {
             // 物理行首：先算缩进，再决定这一行是否真的开始一条语句。
             if self.paren_depth == 0 && self.at_line_start {
-                let width = self.measure_indent();
-                match self.cur() {
+                let width = self.测量缩进();
+                match self.当前() {
                     // 文件结束
                     None => break,
                     // 纯注释行：整行忽略
                     Some('#') => {
-                        self.skip_comment();
-                        self.skip_eol();
+                        self.跳过注释();
+                        self.跳过行尾();
                         continue;
                     }
                     // 空行：整行忽略
                     Some('\n') => {
-                        self.bump();
+                        self.前进();
                         continue;
                     }
                     _ => {}
                 }
                 self.tok_line = self.行;
                 self.tok_col = self.列;
-                self.apply_indent(width)?;
+                self.处理缩进(width)?;
                 self.at_line_start = false;
             }
 
@@ -302,7 +302,7 @@ impl 词法分析器 {
             self.tok_line = self.行;
             self.tok_col = self.列;
 
-            let c = match self.cur() {
+            let c = match self.当前() {
                 None => break,
                 Some(c) => c,
             };
@@ -310,11 +310,11 @@ impl 词法分析器 {
             match c {
                 // 行内空白
                 ' ' | '\t' | '\x0c' => {
-                    self.bump();
+                    self.前进();
                 }
                 // 换行
                 '\n' => {
-                    self.bump();
+                    self.前进();
                     if self.paren_depth > 0 {
                         // 括号内的隐式续行：不产生任何记号
                     } else {
@@ -323,37 +323,37 @@ impl 词法分析器 {
                     }
                 }
                 // 注释
-                '#' => self.skip_comment(),
+                '#' => self.跳过注释(),
                 // 显式续行
-                '\\' => self.line_continuation()?,
+                '\\' => self.行延续()?,
                 // 字符串（可能带前缀）
                 '\'' | '"' => {
-                    let tok = self.lex_string(文本前缀::default())?;
+                    let tok = self.词法字符串(文本前缀::default())?;
                     self.压入(tok.种类);
                 }
                 // 数字
-                '0'..='9' => self.lex_number()?,
+                '0'..='9' => self.词法数字()?,
                 // 前导小数点，例如 `.5`
-                '.' if matches!(self.peek_at(1), Some(c) if c.is_ascii_digit()) => self.lex_number()?,
+                '.' if matches!(self.在位置预看(1), Some(c) if c.is_ascii_digit()) => self.词法数字()?,
                 // 标识符 / 关键字 / 带前缀的字符串
-                c if is_ident_start(c) => {
-                    if let Some((prefix, len)) = self.try_str_prefix() {
-                        let tok = self.lex_string_with_prefix(prefix, len)?;
+                c if 是标识符开头(c) => {
+                    if let Some((prefix, len)) = self.尝试字符串前缀() {
+                        let tok = self.带前缀词法字符串(prefix, len)?;
                         self.压入(tok.种类);
                     } else {
-                        self.lex_name_or_keyword();
+                        self.词法名字或关键字();
                     }
                 }
                 // 运算符
-                _ => self.lex_operator()?,
+                _ => self.词法运算符()?,
             }
         }
-        self.finish();
+        self.完成();
         Ok(())
     }
 
     /// 收尾：补 换行、补齐 取消缩进、压入 结束标记。
-    fn finish(&mut self) {
+    fn 完成(&mut self) {
         let ends_with_newline = matches!(self.tokens.last().map(|t| &t.种类), Some(记号种类::换行));
         // 只有注释或空白的文件不产生任何语句行，也就不能有换行记号，
         // 否则解析器会把它当成一条空语句。
@@ -371,22 +371,22 @@ impl 词法分析器 {
     // -- 缩进 -----------------------------------------------------------
 
     /// 计算当前物理行的缩进宽度（以空格为单位，Tab 展开为 8）。
-    fn measure_indent(&mut self) -> u32 {
+    fn 测量缩进(&mut self) -> u32 {
         let mut width = 0u32;
-        while let Some(c) = self.cur() {
+        while let Some(c) = self.当前() {
             match c {
                 ' ' => {
                     width += 1;
-                    self.bump();
+                    self.前进();
                 }
                 '\t' => {
                     width = (width / TAB_WIDTH + 1) * TAB_WIDTH;
-                    self.bump();
+                    self.前进();
                 }
                 // 换页符按 CPython 规则重置列计数
                 '\x0c' => {
                     width = 0;
-                    self.bump();
+                    self.前进();
                 }
                 _ => break,
             }
@@ -395,7 +395,7 @@ impl 词法分析器 {
     }
 
     /// 根据缩进宽度发出 缩进 / 取消缩进。
-    fn apply_indent(&mut self, width: u32) -> Result<(), 编译错误> {
+    fn 处理缩进(&mut self, width: u32) -> Result<(), 编译错误> {
         let top = self.indents.last().copied().unwrap_or(0);
         if width > top {
             self.indents.push(width);
@@ -406,7 +406,7 @@ impl 词法分析器 {
                 self.压入(记号种类::取消缩进);
             }
             if self.indents.last().copied().unwrap_or(0) != width {
-                return Err(self.err(format!(
+                return Err(self.错误(format!(
                     "缩进不一致：第 {} 列的缩进与任何外层缩进层级都不匹配",
                     width + 1
                 )));
@@ -416,47 +416,47 @@ impl 词法分析器 {
     }
 
     /// 跳过注释（不吞掉行尾换行）。
-    fn skip_comment(&mut self) {
-        while let Some(c) = self.cur() {
+    fn 跳过注释(&mut self) {
+        while let Some(c) = self.当前() {
             if c == '\n' {
                 break;
             }
-            self.bump();
+            self.前进();
         }
     }
 
     /// 跳过行尾换行（如果有）。
-    fn skip_eol(&mut self) {
-        if self.cur() == Some('\n') {
-            self.bump();
+    fn 跳过行尾(&mut self) {
+        if self.当前() == Some('\n') {
+            self.前进();
         }
     }
 
     /// 处理反斜杠续行。
-    fn line_continuation(&mut self) -> Result<(), 编译错误> {
-        self.bump(); // 反斜杠
+    fn 行延续(&mut self) -> Result<(), 编译错误> {
+        self.前进(); // 反斜杠
         // 允许换行前有尾随空白
-        while matches!(self.cur(), Some(' ') | Some('\t')) {
-            self.bump();
+        while matches!(self.当前(), Some(' ') | Some('\t')) {
+            self.前进();
         }
-        match self.cur() {
+        match self.当前() {
             Some('\n') => {
-                self.bump();
+                self.前进();
                 Ok(())
             }
-            None => Err(self.err("反斜杠续行之后缺少换行")),
-            Some(c) => Err(self.err(format!("反斜杠之后必须是换行，却遇到 '{}'", c))),
+            None => Err(self.错误("反斜杠续行之后缺少换行")),
+            Some(c) => Err(self.错误(format!("反斜杠之后必须是换行，却遇到 '{}'", c))),
         }
     }
 
     // -- 标识符与关键字 -------------------------------------------------
 
     /// 扫描标识符；恰好是中文关键字则产出 `关键字实参`（英文关键字已移除）。
-    fn lex_name_or_keyword(&mut self) {
+    fn 词法名字或关键字(&mut self) {
         let start = self.位置;
-        while let Some(c) = self.cur() {
-            if is_ident_continue(c) {
-                self.bump();
+        while let Some(c) = self.当前() {
+            if 是标识符延续(c) {
+                self.前进();
             } else {
                 break;
             }
@@ -471,14 +471,14 @@ impl 词法分析器 {
     // -- 运算符 ---------------------------------------------------------
 
     /// 第 `n` 个字符（不做任何归一化：符号必须是半角）。
-    fn norm_at(&self, n: usize) -> Option<char> {
+    fn 在位置归一(&self, n: usize) -> Option<char> {
         self.chars.get(self.位置 + n).copied()
     }
 
     /// 从当前位置开始是否匹配给定运算符。
-    fn matches_at(&self, op: &str) -> bool {
+    fn 在位置匹配(&self, op: &str) -> bool {
         for (i, oc) in op.chars().enumerate() {
-            match self.norm_at(i) {
+            match self.在位置归一(i) {
                 Some(c) if c == oc => {}
                 _ => return false,
             }
@@ -487,11 +487,11 @@ impl 词法分析器 {
     }
 
     /// 扫描一个运算符或分隔符。
-    fn lex_operator(&mut self) -> Result<(), 编译错误> {
+    fn 词法运算符(&mut self) -> Result<(), 编译错误> {
         for op in OPERATORS {
-            if self.matches_at(op) {
+            if self.在位置匹配(op) {
                 for _ in 0..op.chars().count() {
-                    self.bump();
+                    self.前进();
                 }
                 // 括号深度：括号内的换行不产生 换行/缩进/取消缩进。
                 match *op {
@@ -503,36 +503,36 @@ impl 词法分析器 {
                 return Ok(());
             }
         }
-        let c = self.cur().unwrap_or('?');
-        if let Some(half) = fullwidth_half(c) {
-            return Err(self.err(format!(
+        let c = self.当前().unwrap_or('?');
+        if let Some(half) = 全角转半角(c) {
+            return Err(self.错误(format!(
                 "非法的全角符号 '{}'，请改用半角符号 '{}'",
                 c, half
             )));
         }
-        Err(self.err(format!("非法字符 '{}'", c)))
+        Err(self.错误(format!("非法字符 '{}'", c)))
     }
 
     // -- 数字 -----------------------------------------------------------
 
     /// 扫描数字字面量。
-    fn lex_number(&mut self) -> Result<(), 编译错误> {
+    fn 词法数字(&mut self) -> Result<(), 编译错误> {
         let start = self.位置;
         // 0x / 0o / 0b 前缀
-        if self.cur() == Some('0') {
-            let radix = match self.peek_at(1) {
+        if self.当前() == Some('0') {
+            let radix = match self.在位置预看(1) {
                 Some('x') | Some('X') => Some(16),
                 Some('o') | Some('O') => Some(8),
                 Some('b') | Some('B') => Some(2),
                 _ => None,
             };
             if let Some(radix) = radix {
-                self.bump();
-                self.bump();
+                self.前进();
+                self.前进();
                 let dstart = self.位置;
-                while let Some(c) = self.cur() {
+                while let Some(c) = self.当前() {
                     if c == '_' || c.is_ascii_alphanumeric() {
-                        self.bump();
+                        self.前进();
                     } else {
                         break;
                     }
@@ -543,54 +543,54 @@ impl 词法分析器 {
                     .filter(|c| *c != '_')
                     .collect();
                 if digits.is_empty() {
-                    return Err(self.err("数字字面量缺少有效数字"));
+                    return Err(self.错误("数字字面量缺少有效数字"));
                 }
                 if !digits.chars().all(|c| c.is_digit(radix)) {
-                    return Err(self.err("数字字面量的数字与进制不匹配"));
+                    return Err(self.错误("数字字面量的数字与进制不匹配"));
                 }
                 let 值 = i64::from_str_radix(&digits, radix)
-                    .map_err(|_| self.err("整数字面量超出 64 位有符号整数范围"))?;
+                    .map_err(|_| self.错误("整数字面量超出 64 位有符号整数范围"))?;
                 self.压入(记号种类::整数(值));
                 return Ok(());
             }
         }
 
         let mut is_float = false;
-        while let Some(c) = self.cur() {
+        while let Some(c) = self.当前() {
             if c.is_ascii_digit() || c == '_' {
-                self.bump();
+                self.前进();
             } else {
                 break;
             }
         }
-        if self.cur() == Some('.') {
+        if self.当前() == Some('.') {
             is_float = true;
-            self.bump();
-            while let Some(c) = self.cur() {
+            self.前进();
+            while let Some(c) = self.当前() {
                 if c.is_ascii_digit() || c == '_' {
-                    self.bump();
+                    self.前进();
                 } else {
                     break;
                 }
             }
         }
-        if matches!(self.cur(), Some('e') | Some('E')) {
+        if matches!(self.当前(), Some('e') | Some('E')) {
             is_float = true;
-            self.bump();
-            if matches!(self.cur(), Some('+') | Some('-')) {
-                self.bump();
+            self.前进();
+            if matches!(self.当前(), Some('+') | Some('-')) {
+                self.前进();
             }
             let mut any = false;
-            while let Some(c) = self.cur() {
+            while let Some(c) = self.当前() {
                 if c.is_ascii_digit() || c == '_' {
                     any = true;
-                    self.bump();
+                    self.前进();
                 } else {
                     break;
                 }
             }
             if !any {
-                return Err(self.err("浮点数指数部分缺少数字"));
+                return Err(self.错误("浮点数指数部分缺少数字"));
             }
         }
 
@@ -600,13 +600,13 @@ impl 词法分析器 {
             .filter(|c| *c != '_')
             .collect();
         if 文本错误.is_empty() {
-            return Err(self.err("数字字面量缺少有效数字"));
+            return Err(self.错误("数字字面量缺少有效数字"));
         }
         if is_float {
-            let 值: f64 = 文本错误.parse().map_err(|_| self.err("浮点数字面量无效"))?;
+            let 值: f64 = 文本错误.parse().map_err(|_| self.错误("浮点数字面量无效"))?;
             self.压入(记号种类::浮点(值));
         } else {
-            let 值: i64 = 文本错误.parse().map_err(|_| self.err("整数字面量超出 64 位有符号整数范围"))?;
+            let 值: i64 = 文本错误.parse().map_err(|_| self.错误("整数字面量超出 64 位有符号整数范围"))?;
             self.压入(记号种类::整数(值));
         }
         Ok(())
@@ -615,14 +615,14 @@ impl 词法分析器 {
     // -- 字符串 ---------------------------------------------------------
 
     /// 判断当前位置是否是字符串前缀，返回前缀与它占用的字符数。
-    fn try_str_prefix(&self) -> Option<(文本前缀, usize)> {
-        let c0 = self.norm_at(0)?;
+    fn 尝试字符串前缀(&self) -> Option<(文本前缀, usize)> {
+        let c0 = self.在位置归一(0)?;
         if !matches!(c0, 'r' | 'R' | 'b' | 'B' | 'u' | 'U' | 'f' | 'F') {
             return None;
         }
         let mut 文本错误 = String::new();
         文本错误.push(c0);
-        if let Some(c1) = self.norm_at(1) {
+        if let Some(c1) = self.在位置归一(1) {
             if matches!(c1, 'r' | 'R' | 'b' | 'B' | 'u' | 'U' | 'f' | 'F') {
                 文本错误.push(c1);
             }
@@ -632,7 +632,7 @@ impl 词法分析器 {
             return None;
         }
         // 前缀必须紧跟引号。
-        match self.norm_at(文本错误.chars().count()) {
+        match self.在位置归一(文本错误.chars().count()) {
             Some(q) if q == '\'' || q == '"' => {}
             _ => return None,
         }
@@ -645,38 +645,38 @@ impl 词法分析器 {
     }
 
     /// 扫描一个不带前缀的字符串。
-    fn lex_string(&mut self, prefix: 文本前缀) -> Result<记号, 编译错误> {
-        self.lex_string_with_prefix(prefix, 0)
+    fn 词法字符串(&mut self, prefix: 文本前缀) -> Result<记号, 编译错误> {
+        self.带前缀词法字符串(prefix, 0)
     }
 
     /// 扫描一个字符串（含前缀）。
-    fn lex_string_with_prefix(&mut self, prefix: 文本前缀, prefix_len: usize) -> Result<记号, 编译错误> {
+    fn 带前缀词法字符串(&mut self, prefix: 文本前缀, prefix_len: usize) -> Result<记号, 编译错误> {
         let line = self.行;
         let col = self.列;
         for _ in 0..prefix_len {
-            self.bump();
+            self.前进();
         }
-        let quote = match self.cur() {
+        let quote = match self.当前() {
             Some(q) => q,
-            None => return Err(self.err("未闭合的字符串字面量")),
+            None => return Err(self.错误("未闭合的字符串字面量")),
         };
-        self.bump();
+        self.前进();
         // 三引号
-        let triple = self.cur() == Some(quote) && self.peek_at(1) == Some(quote);
+        let triple = self.当前() == Some(quote) && self.在位置预看(1) == Some(quote);
         if triple {
-            self.bump();
-            self.bump();
+            self.前进();
+            self.前进();
         }
 
         let kind = if prefix.fstring {
-            let segs = self.lex_fstring_body(prefix.raw, triple, quote)?;
+            let segs = self.词法f字符串主体(prefix.raw, triple, quote)?;
             记号种类::格式文本(segs)
         } else {
             if prefix.bytes {
                 // TODO(bytes)：字节串字面量目前按普通字符串处理并解码成文本，
                 // 等 `值::字节串` 就绪后应改为保存原始字节。
             }
-            let 文本错误 = self.lex_str_body(prefix.raw, triple, quote)?;
+            let 文本错误 = self.词法字符串主体(prefix.raw, triple, quote)?;
             记号种类::文本(文本错误)
         };
         Ok(记号 {
@@ -687,19 +687,19 @@ impl 词法分析器 {
     }
 
     /// 读取固定位数的十六进制数字（用于 `\xNN`、`\uNNNN`）。
-    fn read_hex(&mut self, n: usize) -> Result<char, 编译错误> {
+    fn 读十六进制(&mut self, n: usize) -> Result<char, 编译错误> {
         let mut 值: u32 = 0;
         for _ in 0..n {
-            let c = match self.cur() {
-                None => return Err(self.err("未闭合的字符串字面量")),
+            let c = match self.当前() {
+                None => return Err(self.错误("未闭合的字符串字面量")),
                 Some(c) => c,
             };
             let digit = match c.to_digit(16) {
                 Some(d) => d,
-                None => return Err(self.err("无效的十六进制转义序列")),
+                None => return Err(self.错误("无效的十六进制转义序列")),
             };
             值 = 值 * 16 + digit;
-            self.bump();
+            self.前进();
         }
         Ok(char::from_u32(值).unwrap_or('\u{fffd}'))
     }
@@ -707,13 +707,13 @@ impl 词法分析器 {
     /// 处理一个转义序列并追加到 `out`。
     ///
     /// 调用时当前字符是反斜杠；返回 `false` 表示这是一个续行转义（不产生字符）。
-    fn push_escape(&mut self, 输出: &mut String) -> Result<bool, 编译错误> {
-        self.bump(); // 反斜杠
-        let e = match self.cur() {
-            None => return Err(self.err("未闭合的字符串字面量")),
+    fn 推入转义(&mut self, 输出: &mut String) -> Result<bool, 编译错误> {
+        self.前进(); // 反斜杠
+        let e = match self.当前() {
+            None => return Err(self.错误("未闭合的字符串字面量")),
             Some(e) => e,
         };
-        self.bump();
+        self.前进();
         match e {
             'n' => 输出.push('\n'),
             't' => 输出.push('\t'),
@@ -727,9 +727,9 @@ impl 词法分析器 {
             'f' => 输出.push('\x0c'),
             'v' => 输出.push('\x0b'),
             '\n' => return Ok(false), // 续行
-            'x' => 输出.push(self.read_hex(2)?),
-            'u' => 输出.push(self.read_hex(4)?),
-            'U' => 输出.push(self.read_hex(8)?),
+            'x' => 输出.push(self.读十六进制(2)?),
+            'u' => 输出.push(self.读十六进制(4)?),
+            'U' => 输出.push(self.读十六进制(8)?),
             其他 => {
                 // 未知转义：与 CPython 一致，原样保留反斜杠
                 输出.push('\\');
@@ -740,77 +740,77 @@ impl 词法分析器 {
     }
 
     /// 扫描普通字符串的正文（不含引号）。
-    fn lex_str_body(&mut self, raw: bool, triple: bool, quote: char) -> Result<String, 编译错误> {
+    fn 词法字符串主体(&mut self, raw: bool, triple: bool, quote: char) -> Result<String, 编译错误> {
         let mut 输出 = String::new();
         loop {
-            let c = match self.cur() {
-                None => return Err(self.err("未闭合的字符串字面量")),
+            let c = match self.当前() {
+                None => return Err(self.错误("未闭合的字符串字面量")),
                 Some(c) => c,
             };
             if c == quote {
                 if triple {
-                    if self.cur() == Some(quote) && self.peek_at(1) == Some(quote) {
-                        self.bump();
-                        self.bump();
-                        self.bump();
+                    if self.当前() == Some(quote) && self.在位置预看(1) == Some(quote) {
+                        self.前进();
+                        self.前进();
+                        self.前进();
                         return Ok(输出);
                     }
                     // 三引号内部的单个引号只是内容
                     输出.push(quote);
-                    self.bump();
+                    self.前进();
                     continue;
                 }
-                self.bump();
+                self.前进();
                 return Ok(输出);
             }
             if c == '\\' {
                 if raw {
                     // 原始字符串：反斜杠与其后的字符都原样保留
                     输出.push('\\');
-                    self.bump();
-                    if let Some(c2) = self.cur() {
+                    self.前进();
+                    if let Some(c2) = self.当前() {
                         输出.push(c2);
-                        self.bump();
+                        self.前进();
                     }
                     continue;
                 }
-                self.push_escape(&mut 输出)?;
+                self.推入转义(&mut 输出)?;
                 continue;
             }
             if c == '\n' && !triple {
-                return Err(self.err("未闭合的字符串字面量"));
+                return Err(self.错误("未闭合的字符串字面量"));
             }
             输出.push(c);
-            self.bump();
+            self.前进();
         }
     }
 
     // -- f-string --------------------------------------------------------
 
     /// 扫描 f-string 正文，返回片段序列。
-    fn lex_fstring_body(&mut self, raw: bool, triple: bool, quote: char) -> Result<Vec<格式化段>, 编译错误> {
+    fn 词法f字符串主体(&mut self, raw: bool, triple: bool, quote: char) -> Result<Vec<格式化段>, 编译错误> {
         let mut segs: Vec<格式化段> = Vec::new();
         let mut lit = String::new();
         loop {
-            let c = match self.cur() {
-                None => return Err(self.err("未闭合的 f-string 字面量")),
+            let c = match self.当前() {
+                None => return Err(self.错误("未闭合的 f-string 字面量")),
                 Some(c) => c,
             };
             // 结束引号
             if c == quote {
                 if triple {
-                    if self.cur() == Some(quote) && self.peek_at(1) == Some(quote) {
-                        self.bump();
-                        self.bump();
-                        self.bump();
+                    if self.当前() == Some(quote) && self.在位置预看(1) == Some(quote) {
+                        self.前进();
+                        self.前进();
+                        self.前进();
                         break;
                     }
                     // 三引号内部的单个引号只是内容
                     lit.push(quote);
-                    self.bump();
+                    self.前进();
                     continue;
                 }
-                self.bump();
+                self.前进();
                 break;
             }
             match c {
@@ -818,29 +818,29 @@ impl 词法分析器 {
                 '\\' => {
                     if raw {
                         lit.push('\\');
-                        self.bump();
-                        if let Some(c2) = self.cur() {
+                        self.前进();
+                        if let Some(c2) = self.当前() {
                             lit.push(c2);
-                            self.bump();
+                            self.前进();
                         }
                     } else {
-                        self.push_escape(&mut lit)?;
+                        self.推入转义(&mut lit)?;
                     }
                 }
                 // 转义大括号
-                '{' if self.peek_at(1) == Some('{') => {
+                '{' if self.在位置预看(1) == Some('{') => {
                     lit.push('{');
-                    self.bump();
-                    self.bump();
+                    self.前进();
+                    self.前进();
                 }
-                '}' if self.peek_at(1) == Some('}') => {
+                '}' if self.在位置预看(1) == Some('}') => {
                     lit.push('}');
-                    self.bump();
-                    self.bump();
+                    self.前进();
+                    self.前进();
                 }
                 // 替换字段
                 '{' => {
-                    let (seg, self_doc) = self.lex_fstring_field(raw)?;
+                    let (seg, self_doc) = self.词法f字符串字段(raw)?;
                     if !lit.is_empty() {
                         segs.push(格式化段 {
                             种类: 格式化段种类::字面(std::mem::take(&mut lit)),
@@ -854,11 +854,11 @@ impl 词法分析器 {
                     segs.push(seg);
                 }
                 // 单独的右大括号是语法错误
-                '}' => return Err(self.err("f-string 中出现多余的 '}'")),
-                '\n' if !triple => return Err(self.err("未闭合的 f-string 字面量")),
+                '}' => return Err(self.错误("f-string 中出现多余的 '}'")),
+                '\n' if !triple => return Err(self.错误("未闭合的 f-string 字面量")),
                 _ => {
                     lit.push(c);
-                    self.bump();
+                    self.前进();
                 }
             }
         }
@@ -874,9 +874,9 @@ impl 词法分析器 {
     ///
     /// 返回 `(字段, 自文档化前缀)`：后者只在 `f"{x=}"` 这种写法下非空，
     /// 此时 `x=` 这段字面量需要插到表达式结果之前。
-    fn lex_fstring_field(&mut self, raw: bool) -> Result<(格式化段, Option<String>), 编译错误> {
+    fn 词法f字符串字段(&mut self, raw: bool) -> Result<(格式化段, Option<String>), 编译错误> {
         let field_line = self.行;
-        self.bump(); // '{'
+        self.前进(); // '{'
         let expr_start = self.位置;
         let mut expr_end: Option<usize> = None;
         let mut depth: u32 = 0;
@@ -886,54 +886,54 @@ impl 词法分析器 {
         let mut self_doc = false;
 
         loop {
-            let c = match self.cur() {
-                None => return Err(self.err("未闭合的 f-string 替换字段")),
+            let c = match self.当前() {
+                None => return Err(self.错误("未闭合的 f-string 替换字段")),
                 Some(c) => c,
             };
             match c {
                 // 字段里可以出现字符串字面量，跳过它以免其中的符号被误判
-                '\'' | '"' => self.skip_embedded_string()?,
+                '\'' | '"' => self.跳过嵌入字符串()?,
                 '(' | '[' | '{' => {
                     depth += 1;
-                    self.bump();
+                    self.前进();
                 }
                 ')' | ']' => {
                     depth = depth.saturating_sub(1);
-                    self.bump();
+                    self.前进();
                 }
                 '}' => {
                     if depth == 0 {
                         if expr_end.is_none() {
                             expr_end = Some(self.位置);
                         }
-                        self.bump();
+                        self.前进();
                         break;
                     }
                     depth -= 1;
-                    self.bump();
+                    self.前进();
                 }
                 // 转换符 `!r` / `!s` / `!a`（`!=` 是比较运算符，不算转换符）
-                '!' if depth == 0 && self.peek_at(1) != Some('=') => {
+                '!' if depth == 0 && self.在位置预看(1) != Some('=') => {
                     if expr_end.is_none() {
                         expr_end = Some(self.位置);
                     }
-                    self.bump(); // '!'
-                    let cc = match self.cur() {
-                        None => return Err(self.err("未闭合的 f-string 替换字段")),
+                    self.前进(); // '!'
+                    let cc = match self.当前() {
+                        None => return Err(self.错误("未闭合的 f-string 替换字段")),
                         Some(c) => c,
                     };
-                    self.bump();
+                    self.前进();
                     match cc {
                         'r' | 's' | 'a' => conv = Some(cc),
-                        _ => return Err(self.err(format!("未知的 f-string 转换符 '{}'", cc))),
+                        _ => return Err(self.错误(format!("未知的 f-string 转换符 '{}'", cc))),
                     }
-                    match self.cur() {
+                    match self.当前() {
                         Some('}') => {
-                            self.bump();
+                            self.前进();
                             break;
                         }
                         Some(':') => {} // 交给下面的 ':' 分支
-                        _ => return Err(self.err("f-string 转换符之后只允许 ':' 或 '}'")),
+                        _ => return Err(self.错误("f-string 转换符之后只允许 ':' 或 '}'")),
                     }
                 }
                 // 格式规格
@@ -941,19 +941,19 @@ impl 词法分析器 {
                     if expr_end.is_none() {
                         expr_end = Some(self.位置);
                     }
-                    spec = Some(self.lex_fstring_spec(raw)?);
+                    spec = Some(self.词法f字符串规格(raw)?);
                     break;
                 }
                 // 自文档化等号 `f"{x=}"`
-                '=' if depth == 0 && matches!(self.peek_at(1), Some('}') | Some('!') | Some(':')) => {
+                '=' if depth == 0 && matches!(self.在位置预看(1), Some('}') | Some('!') | Some(':')) => {
                     if expr_end.is_none() {
                         expr_end = Some(self.位置);
                     }
                     self_doc = true;
-                    self.bump();
+                    self.前进();
                 }
                 _ => {
-                    self.bump();
+                    self.前进();
                 }
             }
         }
@@ -961,7 +961,7 @@ impl 词法分析器 {
         let expr_end = expr_end.unwrap_or(self.位置);
         let expr_src: String = self.chars[expr_start..expr_end].iter().collect();
         // 递归调用同一个词法器：字段内部因此支持中文关键字与嵌套 f-string。
-        let mut tokens = lex_at(&expr_src, &self.文件名, field_line + self.line_base - 1)?;
+        let mut tokens = 在位置词法分析(&expr_src, &self.文件名, field_line + self.line_base - 1)?;
         if matches!(tokens.last().map(|t| &t.种类), Some(记号种类::结束标记)) {
             tokens.pop();
         }
@@ -984,30 +984,30 @@ impl 词法分析器 {
     }
 
     /// 解析格式规格 `{表达式:>10}` 中的 `:...` 部分。
-    fn lex_fstring_spec(&mut self, raw: bool) -> Result<Vec<格式化段>, 编译错误> {
-        self.bump(); // ':'
+    fn 词法f字符串规格(&mut self, raw: bool) -> Result<Vec<格式化段>, 编译错误> {
+        self.前进(); // ':'
         let mut segs: Vec<格式化段> = Vec::new();
         let mut lit = String::new();
         loop {
-            let c = match self.cur() {
-                None => return Err(self.err("未闭合的 f-string 格式规格")),
+            let c = match self.当前() {
+                None => return Err(self.错误("未闭合的 f-string 格式规格")),
                 Some(c) => c,
             };
             match c {
                 // 规格里的 `{{` / `}}` 是字面大括号
-                '{' if self.peek_at(1) == Some('{') => {
+                '{' if self.在位置预看(1) == Some('{') => {
                     lit.push('{');
-                    self.bump();
-                    self.bump();
+                    self.前进();
+                    self.前进();
                 }
-                '}' if self.peek_at(1) == Some('}') => {
+                '}' if self.在位置预看(1) == Some('}') => {
                     lit.push('}');
-                    self.bump();
-                    self.bump();
+                    self.前进();
+                    self.前进();
                 }
                 // 嵌套字段，例如 `f"{x:{宽度}}"`
                 '{' => {
-                    let (seg, self_doc) = self.lex_fstring_field(raw)?;
+                    let (seg, self_doc) = self.词法f字符串字段(raw)?;
                     if !lit.is_empty() {
                         segs.push(格式化段 {
                             种类: 格式化段种类::字面(std::mem::take(&mut lit)),
@@ -1022,7 +1022,7 @@ impl 词法分析器 {
                 }
                 // 规格结束
                 '}' => {
-                    self.bump();
+                    self.前进();
                     if !lit.is_empty() {
                         segs.push(格式化段 {
                             种类: 格式化段种类::字面(lit),
@@ -1033,44 +1033,44 @@ impl 词法分析器 {
                 '\\' => {
                     if raw {
                         lit.push('\\');
-                        self.bump();
-                        if let Some(c2) = self.cur() {
+                        self.前进();
+                        if let Some(c2) = self.当前() {
                             lit.push(c2);
-                            self.bump();
+                            self.前进();
                         }
                     } else {
-                        self.push_escape(&mut lit)?;
+                        self.推入转义(&mut lit)?;
                     }
                 }
                 _ => {
                     lit.push(c);
-                    self.bump();
+                    self.前进();
                 }
             }
         }
     }
 
     /// 跳过 f-string 表达式内部的一段字符串字面量。
-    fn skip_embedded_string(&mut self) -> Result<(), 编译错误> {
-        let quote = match self.cur() {
-            None => return Err(self.err("未闭合的字符串字面量")),
+    fn 跳过嵌入字符串(&mut self) -> Result<(), 编译错误> {
+        let quote = match self.当前() {
+            None => return Err(self.错误("未闭合的字符串字面量")),
             Some(q) => q,
         };
-        self.bump();
+        self.前进();
         loop {
-            match self.cur() {
-                None => return Err(self.err("未闭合的字符串字面量")),
+            match self.当前() {
+                None => return Err(self.错误("未闭合的字符串字面量")),
                 Some('\\') => {
-                    self.bump();
-                    self.bump();
+                    self.前进();
+                    self.前进();
                 }
                 Some(c) if c == quote => {
-                    self.bump();
+                    self.前进();
                     return Ok(());
                 }
-                Some('\n') => return Err(self.err("未闭合的字符串字面量")),
+                Some('\n') => return Err(self.错误("未闭合的字符串字面量")),
                 Some(_) => {
-                    self.bump();
+                    self.前进();
                 }
             }
         }
@@ -1082,16 +1082,16 @@ impl 词法分析器 {
 // ---------------------------------------------------------------------------
 
 /// 对整段源码做词法分析。文件名用于错误信息。
-pub fn lex(src: &str, filename: &str) -> Result<Vec<记号>, 编译错误> {
+pub fn 词法分析(src: &str, filename: &str) -> Result<Vec<记号>, 编译错误> {
     // 容忍文件开头的 UTF-8 BOM（Windows 记事本/PowerShell 常见）。
-    lex_at(src.strip_prefix('\u{feff}').unwrap_or(src), filename, 1)
+    在位置词法分析(src.strip_prefix('\u{feff}').unwrap_or(src), filename, 1)
 }
 
 /// 词法分析，并指定源码首行对应的原始行号（f-string 嵌套时用）。
-fn lex_at(src: &str, filename: &str, line_base: u32) -> Result<Vec<记号>, 编译错误> {
+fn 在位置词法分析(src: &str, filename: &str, line_base: u32) -> Result<Vec<记号>, 编译错误> {
     let mut lx = 词法分析器::新建(src, filename);
     lx.line_base = line_base;
-    lx.run()?;
+    lx.运行()?;
     Ok(lx.tokens)
 }
 
@@ -1099,16 +1099,16 @@ fn lex_at(src: &str, filename: &str, line_base: u32) -> Result<Vec<记号>, 编�
 ///
 /// 用 `is_alphabetic` 而不是 `is_alphanumeric`，是为了排除以数字开头的
 /// 标识符；汉字属于 Unicode 的 `Alphabetic`，因此天然可用。
-fn is_ident_start(c: char) -> bool {
+fn 是标识符开头(c: char) -> bool {
     c.is_alphabetic() || c == '_'
 }
 
 /// 标识符后续字符：Unicode 字母、数字或下划线。
-fn is_ident_continue(c: char) -> bool {
+fn 是标识符延续(c: char) -> bool {
     c.is_alphanumeric() || c == '_'
 }
 
 /// 全角标点折叠成 ASCII。
-fn fullwidth_half(c: char) -> Option<char> {
+fn 全角转半角(c: char) -> Option<char> {
     FULLWIDTH_HINTS.iter().find(|(from, _)| *from == c).map(|(_, to)| *to)
 }

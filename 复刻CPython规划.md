@@ -1227,3 +1227,9 @@ P4「内建类型清点」收尾完成：`字节数组`、`冻结集合`、`字�
 - `未来对象`：`pending→待定、ready→就绪、is_pending→是待定、result→结果、complete→完成`；`事件循环对象`：`add_timer→加定时器、task_count→任务数、submit→提交、adopt→接管、wake→唤醒、step→步进、resume→恢复、run→运行`。
 - 调用点（`源码/内建函数.rs` 等 21 处）批量修正；`未来对象::待定` 的关联函数调用单独修复。
 
+
+## 第 181 轮：词法器/解析器方法中文化
+- `词法器`：`lex→词法分析、lex_at→在位置词法分析、lex_number/lex_operator/lex_string/lex_name_or_keyword→词法*`、`peek_at→在位置预看、bump→前进、cur→当前、err→错误、finish→完成、run→运行`、`is_ident_start/continue→是标识符开头/延续、fullwidth_half→全角转半角、skip_comment/skip_eol/skip_embedded_string→跳过*` 等 31 个。
+- `解析器`：`peek→预看、peek_at→在位置预看、peek_pos→预看位置、peek_is_kw→预看是关键字、at_*→在*、eat_*→吃*、expect_*→期待*、bump→前进、err→错误、stmt→语句、split_doc→拆分文档` 等。
+- 共享辅助：`DefaultHasher::finish`、`Peekable::peek` 等 Rust 标准库 API 保持英文（脚本误改后按编译错误精确还原）。
+

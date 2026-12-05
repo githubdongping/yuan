@@ -243,7 +243,7 @@ struct 检查器 {
 impl 检查器 {
     // ---- 诊断 ----------------------------------------------------------
 
-    fn err(&mut self, 位置: 语法树::位置, msg: impl Into<String>) {
+    fn 错误(&mut self, 位置: 语法树::位置, msg: impl Into<String>) {
         self.diags.push(诊断 {
             文件名: self.文件名.clone(),
             位置: 位置,
@@ -252,7 +252,7 @@ impl 检查器 {
     }
 
     fn err_at(&mut self, 位置: 语法树::位置, expected: &类型项, actual: &类型项) {
-        self.err(位置, format!("期望 {}，得到 {}", expected, actual));
+        self.错误(位置, format!("期望 {}，得到 {}", expected, actual));
     }
 
     fn 位置(&self) -> 语法树::位置 {
@@ -381,7 +381,7 @@ impl 检查器 {
                 let lt = self.expr(目标);
                 let rt = self.expr(值);
                 if let Err(msg) = binop_ty(op, &lt, &rt) {
-                    self.err(位置, msg);
+                    self.错误(位置, msg);
                 }
                 // `x += 1` 之后 `x` 的类型可能变宽（整数 → 浮点数）。
                 if let 表达式::名字(n) = 目标 {
@@ -417,7 +417,7 @@ impl 检查器 {
                     }
                     None => {
                         if !accepts(&expect, &类型项::空值) && !expect.is_any() {
-                            self.err(位置, format!("函数声明返回 {}，却直接返回空", expect));
+                            self.错误(位置, format!("函数声明返回 {}，却直接返回空", expect));
                         }
                     }
                 }
@@ -430,7 +430,7 @@ impl 检查器 {
             语句::空语句 => {}
             语句::跳出 | 语句::继续 => {
                 if self.loops == 0 {
-                    self.err(位置, "「跳出」/「继续」只能出现在循环里");
+                    self.错误(位置, "「跳出」/「继续」只能出现在循环里");
                 }
             }
             语句::如果 { test, body, orelse } => {
@@ -582,10 +582,10 @@ impl 检查器 {
                 match &vt {
                     类型项::列表(elem) => {
                         if !accepts(&类型项::整数, &it) && !it.is_any() {
-                            self.err(self.位置(), format!("列表下标必须是 整数，得到 {}", it));
+                            self.错误(self.位置(), format!("列表下标必须是 整数，得到 {}", it));
                         }
                         if !accepts(elem, ty) && !elem.is_any() {
-                            self.err(self.位置(), format!("列表元素应是 {}，得到 {}", elem, ty));
+                            self.错误(self.位置(), format!("列表元素应是 {}，得到 {}", elem, ty));
                         }
                     }
                     类型项::字典(k, v) => {
@@ -594,7 +594,7 @@ impl 检查器 {
                             self.err_at(p, k, &it);
                         }
                         if !accepts(v, ty) && !v.is_any() {
-                            self.err(self.位置(), format!("字典值应是 {}，得到 {}", v, ty));
+                            self.错误(self.位置(), format!("字典值应是 {}，得到 {}", v, ty));
                         }
                     }
                     _ => {}
@@ -704,7 +704,7 @@ impl 检查器 {
                 match binop_ty(op, &lt, &rt) {
                     Ok(t) => t,
                     Err(msg) => {
-                        self.err(self.位置(), msg);
+                        self.错误(self.位置(), msg);
                         类型项::任意
                     }
                 }
@@ -716,7 +716,7 @@ impl 检查器 {
                     一元运算::正 | 一元运算::负 => {
                         let w = t.widen_numeric();
                         if !w.is_numeric() && !w.is_any() {
-                            self.err(self.位置(), format!("不能对 {} 取正负号", w));
+                            self.错误(self.位置(), format!("不能对 {} 取正负号", w));
                             类型项::任意
                         } else {
                             w
@@ -725,7 +725,7 @@ impl 检查器 {
                     一元运算::按位取反 => {
                         let w = t.widen_numeric();
                         if !w.is_numeric() && !w.is_any() {
-                            self.err(self.位置(), format!("不能对 {} 取反", w));
+                            self.错误(self.位置(), format!("不能对 {} 取反", w));
                             类型项::任意
                         } else {
                             类型项::整数
@@ -749,7 +749,7 @@ impl 检查器 {
                         let a = prev.clone();
                         if !comparable(&a, &ct) {
                             let p = self.位置();
-                            self.err(p, format!("不能比较 {} 和 {}", a, ct));
+                            self.错误(p, format!("不能比较 {} 和 {}", a, ct));
                         }
                     }
                     prev = ct;
@@ -959,7 +959,7 @@ impl 检查器 {
         let named: Vec<&String> = keywords.iter().map(|k| &k.名称).collect();
         if !sig.vararg && positional > sig.params.len() {
             let p = arg_tys.first().map(|(_, _, p)| *p).unwrap_or(语法树::位置 { 行: 1, 列: 1 });
-            self.err(
+            self.错误(
                 p,
                 format!(
                     "函数最多接受 {} 个位置参数，却给了 {} 个",
@@ -971,7 +971,7 @@ impl 检查器 {
             let required = sig.params.len().saturating_sub(sig.默认值);
             if positional + named.len() < required && !sig.vararg && !sig.kwarg {
                 let p = arg_tys.first().map(|(_, _, p)| *p).unwrap_or(语法树::位置 { 行: 1, 列: 1 });
-                self.err(
+                self.错误(
                     p,
                     format!("函数至少需要 {} 个参数，却只给了 {}", required, positional + named.len()),
                 );

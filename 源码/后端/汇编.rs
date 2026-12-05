@@ -506,7 +506,7 @@ mod tests {
     ///
     /// 这里刻意 `mem::forget` 掉缓冲区：函数指针活的比 `可执行缓冲`
     /// 的局部作用域长，一旦它被释放，后续调用就是在已释放内存上跑。
-    fn run<F: Copy>(code: &汇编) -> F {
+    fn 运行<F: Copy>(code: &汇编) -> F {
         let buf = Box::leak(Box::new(
             可执行缓冲::新建(code.bytes()).expect("申请可执行内存失败"),
         ));
@@ -518,7 +518,7 @@ mod tests {
         let mut a = 汇编::新建();
         a.mov_imm64(寄存器::累加寄存器, 42);
         a.ret();
-        let f: extern "system" fn() -> i64 = run(&a);
+        let f: extern "system" fn() -> i64 = 运行(&a);
         assert_eq!(f(), 42);
     }
 
@@ -528,7 +528,7 @@ mod tests {
         a.mov_imm32(寄存器::累加寄存器, 100);
         a.add_imm(寄存器::累加寄存器, 23);
         a.ret();
-        let f: extern "system" fn() -> i64 = run(&a);
+        let f: extern "system" fn() -> i64 = 运行(&a);
         assert_eq!(f(), 123);
     }
 
@@ -539,7 +539,7 @@ mod tests {
         a.mov_reg(寄存器::累加寄存器, 寄存器::计数寄存器);
         a.add(寄存器::累加寄存器, 寄存器::数据寄存器);
         a.ret();
-        let f: extern "system" fn(i64, i64) -> i64 = run(&a);
+        let f: extern "system" fn(i64, i64) -> i64 = 运行(&a);
         assert_eq!(f(3, 4), 7);
         assert_eq!(f(-10, 3), -7);
     }
@@ -552,7 +552,7 @@ mod tests {
         a.sub(寄存器::累加寄存器, 寄存器::寄存器八); // - r8
         a.imul(寄存器::累加寄存器, 寄存器::寄存器九); // * r9
         a.ret();
-        let f: extern "system" fn(i64, i64, i64, i64) -> i64 = run(&a);
+        let f: extern "system" fn(i64, i64, i64, i64) -> i64 = 运行(&a);
         assert_eq!(f(1, 2, 3, 4), 0); // (1+2-3)*4
         assert_eq!(f(10, 5, 3, 2), 24); // (10+5-3)*2
     }
@@ -566,7 +566,7 @@ mod tests {
             a.cmp(寄存器::计数寄存器, 寄存器::数据寄存器);
             a.setcc(条件::大于, 寄存器::累加寄存器);
             a.ret();
-            let f: extern "system" fn(i64, i64) -> i64 = run(&a);
+            let f: extern "system" fn(i64, i64) -> i64 = 运行(&a);
             let expect = if a_v > b_v { 1 } else { 0 };
             assert_eq!(f(a_v, b_v), expect, "{} > {}", a_v, b_v);
         }
@@ -582,7 +582,7 @@ mod tests {
         a.neg(寄存器::累加寄存器);
         a.patch_here(j);
         a.ret();
-        let f: extern "system" fn(i64) -> i64 = run(&a);
+        let f: extern "system" fn(i64) -> i64 = 运行(&a);
         assert_eq!(f(-7), 7);
         assert_eq!(f(7), 7);
         assert_eq!(f(0), 0);
@@ -603,7 +603,7 @@ mod tests {
         a.load_rbp(寄存器::数据寄存器, -16);
         a.add(寄存器::累加寄存器, 寄存器::数据寄存器);
         epilogue(&mut a);
-        let f: extern "system" fn(i64, i64) -> i64 = run(&a);
+        let f: extern "system" fn(i64, i64) -> i64 = 运行(&a);
         assert_eq!(f(3, 4), 21); // s=7, t=14, s+t=21
     }
 
@@ -632,7 +632,7 @@ mod tests {
         a.patch_here(exit);
         a.load_rbp(寄存器::累加寄存器, -8);
         epilogue(&mut a);
-        let f: extern "system" fn(i64) -> i64 = run(&a);
+        let f: extern "system" fn(i64) -> i64 = 运行(&a);
         assert_eq!(f(10), 55);
         assert_eq!(f(100), 5050);
     }

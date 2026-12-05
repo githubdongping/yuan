@@ -111,7 +111,7 @@ fn compile_function(f: &函数定义) -> Result<原生函数, String> {
 
     let mut c = 函数编译器::新建(f);
     c.emit_frame()?;
-    Ok(c.finish())
+    Ok(c.完成())
 }
 
 struct 循环上下文 {
@@ -177,7 +177,7 @@ impl<'a> 函数编译器<'a> {
         Ok(())
     }
 
-    fn finish(mut self) -> 原生函数 {
+    fn 完成(mut self) -> 原生函数 {
         let epilogue = self.a.here();
         for at in std::mem::take(&mut self.epilogue_jumps) {
             self.a.patch_to(at, epilogue);
