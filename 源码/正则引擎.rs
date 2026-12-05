@@ -19,6 +19,8 @@ enum Rx {
     Repeat(Box<Rx>, usize, Option<usize>, bool),
     Ahead(Box<Rx>, bool),
     Behind(Box<Rx>, bool),
+    BackRef(usize),
+    Cond(usize, Box<Rx>, Box<Rx>),
 }
 
 struct RxParser {
@@ -218,6 +220,91 @@ impl RxParser {
                                 }
                             }
                         }
+                        Some('P') => {
+                            self.pos += 1;
+                            match self.peek() {
+                                Some('<') => {
+                                    self.pos += 1;
+                                    let mut name = String::new();
+                                    loop {
+                                        let ch = self.next_char()?;
+                                        if ch == '>' {
+                                            break;
+                                        }
+                                        name.push(ch);
+                                    }
+                                    self.groups += 1;
+                                    let idx = self.groups;
+                                    self.names.push((name, idx));
+                                    let inner = self.parse_alt()?;
+                                    self.expect(')')?;
+                                    return Ok(Rx::Group(idx, Box::new(inner)));
+                                }
+                                Some('=') => {
+                                    self.pos += 1;
+                                    let mut name = String::new();
+                                    loop {
+                                        let ch = self.next_char()?;
+                                        if ch == ')' {
+                                            break;
+                                        }
+                                        name.push(ch);
+                                    }
+                                    let idx = self
+                                        .names
+                                        .iter()
+                                        .rev()
+                                        .find(|(n, _)| *n == name)
+                                        .map(|(_, i)| *i)
+                                        .ok_or_else(|| {
+                                            RuntimeError::new("RegexError", "未知的命名分组")
+                                        })?;
+                                    return Ok(Rx::BackRef(idx));
+                                }
+                                _ => {
+                                    return Err(RuntimeError::new(
+                                        "RegexError",
+                                        "不支持的正则分组语法",
+                                    ))
+                                }
+                            }
+                        }
+                        Some('(') => {
+                            self.pos += 1;
+                            let mut token = String::new();
+                            loop {
+                                let ch = self.next_char()?;
+                                if ch == ')' {
+                                    break;
+                                }
+                                token.push(ch);
+                            }
+                            let idx = if let Ok(n) = token.parse::<usize>() {
+                                n
+                            } else {
+                                self.names
+                                    .iter()
+                                    .rev()
+                                    .find(|(n, _)| *n == token)
+                                    .map(|(_, i)| *i)
+                                    .ok_or_else(|| {
+                                        RuntimeError::new("RegexError", "未知的命名分组")
+                                    })?
+                            };
+                            let yes = self.parse_concat()?;
+                            let no = if self.peek() == Some('|') {
+                                self.pos += 1;
+                                Some(self.parse_concat()?)
+                            } else {
+                                None
+                            };
+                            self.expect(')')?;
+                            return Ok(Rx::Cond(
+                                idx,
+                                Box::new(yes),
+                                Box::new(no.unwrap_or(Rx::Empty)),
+                            ));
+                        }
                         _ => {
                             return Err(RuntimeError::new("RegexError", "不支持的正则分组语法"));
                         }
@@ -274,6 +361,19 @@ impl RxParser {
             'n' => self.lit('\n'),
             't' => self.lit('\t'),
             'r' => self.lit('\r'),
+            '0' if !in_class => self.lit('\0'),
+            d if !in_class && d.is_ascii_digit() => {
+                let mut n = d.to_digit(10).unwrap() as usize;
+                while let Some(ch) = self.peek() {
+                    if ch.is_ascii_digit() {
+                        n = n * 10 + ch.to_digit(10).unwrap() as usize;
+                        self.pos += 1;
+                    } else {
+                        break;
+                    }
+                }
+                Rx::BackRef(n)
+            }
             'b' if !in_class => Rx::WordBoundary(true),
             'B' if !in_class => Rx::WordBoundary(false),
             'A' => Rx::Start(false),
@@ -455,6 +555,25 @@ fn rx_ends(node: &Rx, t: &[char], pos: usize, caps: &Caps) -> Vec<(usize, Caps)>
                 out.extend(rx_ends(a, t, pos, caps));
             }
             out
+        }
+        Rx::BackRef(idx) => match caps.get(*idx).and_then(|c| *c) {
+            Some((s, e)) => {
+                let len = e.saturating_sub(s);
+                if pos + len <= t.len() && t[pos..pos + len] == t[s..e] {
+                    vec![(pos + len, caps.clone())]
+                } else {
+                    Vec::new()
+                }
+            }
+            None => Vec::new(),
+        },
+        Rx::Cond(idx, yes, no) => {
+            let taken = caps.get(*idx).map(|c| c.is_some()).unwrap_or(false);
+            if taken {
+                rx_ends(yes, t, pos, caps)
+            } else {
+                rx_ends(no, t, pos, caps)
+            }
         }
         Rx::Concat(parts) => {
             let mut cur = vec![(pos, caps.clone())];
@@ -659,7 +778,18 @@ fn rx_findall(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let t: Vec<char> = text.chars().collect();
     let out: Vec<Value> = rx_find_all(&c, &t)
         .iter()
-        .map(|h| text_value(rx_text(&t, h)))
+        .map(|h| {
+            if c.groups == 0 {
+                text_value(rx_text(&t, h))
+            } else if c.groups == 1 {
+                text_value(caps_text(&t, h.caps.get(1).and_then(|x| *x)))
+            } else {
+                let items: Vec<Value> = (1..=c.groups)
+                    .map(|i| text_value(caps_text(&t, h.caps.get(i).and_then(|x| *x))))
+                    .collect();
+                Value::Tuple(std::rc::Rc::new(items))
+            }
+        })
         .collect();
     Ok(Value::new_list(out))
 }

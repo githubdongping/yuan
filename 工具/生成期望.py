@@ -1656,6 +1656,15 @@ print(s.empty())
 sel = selectors.DefaultSelector()
 print(2, "甲", "乙")'''
 
+CASES['84_正则反向引用'] = r'''import re
+for p, s in [(r'(\w+) \1', 'hello hello world'), (r'(\w+) \1', 'hello world'),
+             (r'(?P<词>\w+) \1', 'abc abc x'), (r'(?P<词>\w+) (?P=词)', 'xyz xyz'),
+             (r'^(a)?(?(1)b|c)$', 'ab'), (r'^(a)?(?(1)b|c)$', 'c'), (r'^(a)?(?(1)b|c)$', 'ac')]:
+    m = re.search(p, s)
+    print(m.group(0) if m else None)
+print(re.findall(r'(\d)\1', '11 22 33 44'))'''
+
+
 for name, code in CASES.items():
     src = os.path.join(tmp, name + '.py')
     io.open(src, 'w', encoding='utf-8', newline='').write(code)
