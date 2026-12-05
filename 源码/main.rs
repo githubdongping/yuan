@@ -255,13 +255,26 @@ fn run_source_args(
             .map(|b| b.clone())
             .unwrap_or_default();
         let mut 断点 = Vec::new();
+        let mut 函数断点 = Vec::new();
         for s in &specs {
-            if let Some((f, l)) = 解析断点(s, filename) {
-                断点.push((f, l));
+            // 不在末尾的「整数或 文件:行」就当成函数名断点。
+            let looks_line = s
+                .rsplit_once(':')
+                .map(|(_, l)| l.parse::<u32>().is_ok())
+                .unwrap_or_else(|| s.parse::<u32>().is_ok());
+            if looks_line {
+                if let Some((f, l)) = 解析断点(s, filename) {
+                    断点.push((f, l));
+                }
+            } else {
+                函数断点.push(s.clone());
             }
         }
         vm.启用调试(断点);
-        println!("（调试器已开启：--断点 行号 / 文件:行；程序里可用 调试.断点()）");
+        for name in 函数断点 {
+            vm.加函数断点(name);
+        }
+        println!("（调试器已开启：--断点 行号 / 文件:行 / 函数名；程序里可用 调试.断点()）");
     }
     if let Some(dir) = std::path::Path::new(filename).parent() {
         if !dir.as_os_str().is_empty() {
@@ -1128,7 +1141,8 @@ fn print_usage() {
     println!("  源语言 -c <代码>         执行一段代码");
     println!("  源语言                   进入交互式解释器");
     println!("  源语言 --反汇编 <文件>    打印字节码");
-    println!("  源语言 --调试 <文件>      打开调试器（断点/单步/查看栈）");
+    println!("  源语言 --调试 <文件>      打开调试器（断点/单步/步出/查看栈）");
+    println!("  源语言 --断点 12 <文件>   行断点；--断点 函数名 进入函数时停下");
     println!("  源语言 --原生 <文件>      把整数函数编译成机器码并与解释器对拍");
     println!("  源语言 --原生exe <源> <输出.exe>  生成独立的原生可执行文件");
     println!("  源语言 --符号表           列出宿主 .yysym 里的可调用符号");

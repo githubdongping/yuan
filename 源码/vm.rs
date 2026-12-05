@@ -165,6 +165,8 @@ pub struct 调试状态 {
     pub 步出深度: Option<usize>,
     /// 上一次停下的位置，用于判断「是否换行」。
     pub 上次位置: Option<(String, u32)>,
+    /// 函数断点：进入这些函数时立刻停下（按函数名匹配）。
+    pub 断点函数: Vec<String>,
 }
 
 impl 调试状态 {
@@ -175,6 +177,7 @@ impl 调试状态 {
             步过深度: None,
             步出深度: None,
             上次位置: None,
+            断点函数: Vec::new(),
         }
     }
 }
@@ -582,6 +585,26 @@ impl Vm {
     // —— 调试器 ——
 
     /// 开启调试器（可带初始断点）。
+    /// 追加一个函数断点：进入名字匹配的函数时停下。
+    pub fn 加函数断点(&mut self, 名: String) {
+        if self.调试.is_none() {
+            self.调试 = Some(调试状态::new());
+        }
+        if let Some(st) = self.调试.as_mut() {
+            if !st.断点函数.iter().any(|n| n == &名) {
+                st.断点函数.push(名);
+            }
+        }
+    }
+
+    /// 清掉所有断点（行断点与函数断点），保留调试会话本身。
+    pub fn 清除断点(&mut self) {
+        if let Some(st) = self.调试.as_mut() {
+            st.断点.clear();
+            st.断点函数.clear();
+        }
+    }
+
     pub fn 启用调试(&mut self, 断点: Vec<(String, u32)>) {
         let mut st = 调试状态::new();
         st.断点 = 断点;
@@ -5137,6 +5160,18 @@ impl Vm {
         let profile_key = format!("{}:{}", code.filename, code.name);
         let base = self.frames.len();
         self.frames.push(frame);
+        // 函数断点：进入该函数时立刻停下（在跑第一行之前）。
+        let hit_func = self
+            .调试
+            .as_ref()
+            .map(|st| st.断点函数.iter().any(|n| n == &code.name))
+            .unwrap_or(false);
+        if hit_func {
+            let host = code.filename.clone();
+            let ln = code.firstlineno;
+            let nm = code.name.clone();
+            self.调试会话(&host, ln, &nm, base)?;
+        }
         let r = self.run(base);
         if let (Some(t0), Some(p)) = (profile_started, self.profile.as_mut()) {
             *p.calls.entry(profile_key.clone()).or_insert(0) += 1;

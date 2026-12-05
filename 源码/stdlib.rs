@@ -5916,7 +5916,9 @@ fn build_debug() -> Value {
     let mut b = ModBuilder::new();
     b.func("断点", "breakpoint", dbg_breakpoint)
         .func("启用", "enable", dbg_enable)
-        .func("加断点", "set_breakpoint", dbg_set_breakpoint);
+        .func("加断点", "set_breakpoint", dbg_set_breakpoint)
+        .func("加函数断点", "break_on", dbg_break_on)
+        .func("清除断点", "clear_breakpoints", dbg_clear);
     b.finish("调试")
 }
 
@@ -5938,6 +5940,17 @@ fn dbg_enable(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
             }
         }
     }
+    Ok(Value::None)
+}
+
+fn dbg_break_on(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+    let name = string(&args, 0)?;
+    vm.加函数断点(name);
+    Ok(Value::None)
+}
+
+fn dbg_clear(vm: &mut Vm, _args: Vec<Value>) -> Result<Value, RuntimeError> {
+    vm.清除断点();
     Ok(Value::None)
 }
 
