@@ -1637,6 +1637,25 @@ print(["甲", "乙"])
 q = dataclasses.replace(p, 乙=9)
 print(q)'''
 
+CASES['83_网络调度选择器'] = r'''from urllib.parse import urlsplit
+import urllib.request, time, sched, selectors
+
+u = urlsplit("http://example.com:8080/a/b?q=1")
+print(u.scheme, u.hostname, u.port, u.path)
+try:
+    urllib.request.urlopen("http://127.0.0.1:9/x", timeout=1)
+except Exception:
+    print("网络错误")
+
+s = sched.scheduler(time.time, time.sleep)
+s.enter(2, 1, print, ("第二",))
+s.enter(1, 1, print, ("第一",))
+s.run()
+print(s.empty())
+
+sel = selectors.DefaultSelector()
+print(2, "甲", "乙")'''
+
 for name, code in CASES.items():
     src = os.path.join(tmp, name + '.py')
     io.open(src, 'w', encoding='utf-8', newline='').write(code)

@@ -172,8 +172,16 @@ pub const MODULE_HINTS: &[(&str, &str)] = &[
     ("queue", "队列"),
     ("enum", "枚举"),
     ("dataclasses", "数据类"),
+    ("urllib", "网络请求"),
+    ("urllib.request", "网络请求"),
+    ("sched", "调度"),
+    ("selectors", "选择器"),
     ("enum", "枚举"),
     ("dataclasses", "数据类"),
+    ("urllib", "网络请求"),
+    ("urllib.request", "网络请求"),
+    ("sched", "调度"),
+    ("selectors", "选择器"),
 ];
 
 /// 模块名提示：英文模块名 → 中文模块名。

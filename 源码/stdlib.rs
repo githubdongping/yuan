@@ -3170,7 +3170,7 @@ fn build_unittest() -> Value {
 
 /// 把全部内建模块注册进 `Vm`。由 `Vm::new` 调用。
 pub fn install(vm: &mut Vm) -> Result<(), RuntimeError> {
-    let modules: [(&str, fn() -> Value); 41] = [
+    let modules: [(&str, fn() -> Value); 44] = [
         ("数学", build_math),
         ("时间", build_time),
         ("随机", build_random),
@@ -3212,6 +3212,9 @@ pub fn install(vm: &mut Vm) -> Result<(), RuntimeError> {
         ("子进程", build_subprocess),
         ("枚举", build_enum),
         ("数据类", build_dataclasses),
+        ("网络请求", build_urllib),
+        ("调度", build_sched),
+        ("选择器", build_selectors),
     ];
     for (name, build) in modules {
         let m = build();
@@ -3310,7 +3313,7 @@ pub fn is_builtin_module(name: &str) -> bool {
             | "threading"
             | "网络套接字"
             | "socket"
-            | "子进程" | "枚举" | "数据类"
+            | "子进程" | "枚举" | "数据类" | "网络请求" | "调度" | "选择器"
             | "subprocess"
             | "JSON"
             | "json"
@@ -6672,3 +6675,5 @@ include!("标准库补充.rs");
 include!("正则引擎.rs");
 
 include!("扩展模块.rs");
+
+include!("网络调度选择器.rs");
