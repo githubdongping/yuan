@@ -20,11 +20,11 @@ fn 输入输出写入(d: &std::rc::Rc<std::cell::RefCell<PyDict>>, key: &str, v:
     d.borrow_mut().insert(文本值(key), v);
 }
 
-fn 输入输出缓冲(args: &[Value], en: &str) -> Result<std::rc::Rc<std::cell::RefCell<PyDict>>, RuntimeError> {
+fn 输入输出缓冲(args: &[Value], en: &str) -> Result<std::rc::Rc<std::cell::RefCell<PyDict>>, 运行时错误> {
     match args.first() {
         Some(Value::Dict(d)) => Ok(d.clone()),
-        None => Err(RuntimeError::new("TypeError", format!("{}() 缺少缓冲对象", en))),
-        Some(other) => Err(RuntimeError::new(
+        None => Err(运行时错误::new("TypeError", format!("{}() 缺少缓冲对象", en))),
+        Some(other) => Err(运行时错误::new(
             "TypeError",
             format!("{}() 的第一个参数必须是缓冲对象，收到「{}」", en, other.type_name()),
         )),
@@ -49,28 +49,28 @@ fn 输入输出是否关闭(d: &std::rc::Rc<std::cell::RefCell<PyDict>>) -> bool
     matches!(输入输出取(d, "关闭"), Some(Value::Bool(true)))
 }
 
-fn 输入输出检查(d: &std::rc::Rc<std::cell::RefCell<PyDict>>) -> Result<(), RuntimeError> {
+fn 输入输出检查(d: &std::rc::Rc<std::cell::RefCell<PyDict>>) -> Result<(), 运行时错误> {
     if 输入输出是否关闭(d) {
-        return Err(RuntimeError::new("ValueError", "对已关闭的缓冲进行读写"));
+        return Err(运行时错误::new("ValueError", "对已关闭的缓冲进行读写"));
     }
     Ok(())
 }
 
-fn 字符串缓冲构造(_vm: &mut Vm, _args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 字符串缓冲构造(_vm: &mut Vm, _args: Vec<Value>) -> Result<Value, 运行时错误> {
     Ok(输入输出新建("文本"))
 }
 
-fn 字节缓冲构造(_vm: &mut Vm, _args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 字节缓冲构造(_vm: &mut Vm, _args: Vec<Value>) -> Result<Value, 运行时错误> {
     Ok(输入输出新建("字节"))
 }
 
-fn 输入输出写(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 输入输出写(vm: &mut Vm, args: Vec<Value>) -> Result<Value, 运行时错误> {
     let d = 输入输出缓冲(&args, "write")?;
     输入输出检查(&d)?;
     let v = args
         .get(1)
         .cloned()
-        .ok_or_else(|| RuntimeError::new("TypeError", "write() 缺少内容"))?;
+        .ok_or_else(|| 运行时错误::new("TypeError", "write() 缺少内容"))?;
     let n: i64 = if matches!(输入输出取(&d, "文本"), Some(Value::Bool(true))) {
         let s = match &v {
             Value::Str(s) => s.to_string(),
@@ -86,7 +86,7 @@ fn 输入输出写(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError>
             Value::Bytes(b) => b.as_ref().clone(),
             Value::ByteArray(b) => b.borrow().clone(),
             other => {
-                return Err(RuntimeError::new(
+                return Err(运行时错误::new(
                     "TypeError",
                     format!("字节缓冲只能写字节，收到「{}」", other.type_name()),
                 ))
@@ -105,7 +105,7 @@ fn 输入输出写(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError>
     Ok(Value::Int(n))
 }
 
-fn 输入输出取值(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 输入输出取值(vm: &mut Vm, args: Vec<Value>) -> Result<Value, 运行时错误> {
     let d = 输入输出缓冲(&args, "getvalue")?;
     let _ = vm;
     if matches!(输入输出取(&d, "文本"), Some(Value::Bool(true))) {
@@ -115,7 +115,7 @@ fn 输入输出取值(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeErr
     }
 }
 
-fn 输入输出位置(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 输入输出位置(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, 运行时错误> {
     let d = 输入输出缓冲(&args, "tell")?;
     match 输入输出取(&d, "位置") {
         Some(Value::Int(n)) => Ok(Value::Int(n)),
@@ -123,18 +123,18 @@ fn 输入输出位置(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeEr
     }
 }
 
-fn 输入输出查找(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 输入输出查找(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, 运行时错误> {
     let d = 输入输出缓冲(&args, "seek")?;
     输入输出检查(&d)?;
     let pos = match args.get(1) {
         Some(Value::Int(n)) => *n,
-        _ => return Err(RuntimeError::new("TypeError", "seek() 需要整数位置")),
+        _ => return Err(运行时错误::new("TypeError", "seek() 需要整数位置")),
     };
     输入输出写入(&d, "位置", Value::Int(pos));
     Ok(Value::Int(pos))
 }
 
-fn 输入输出读(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 输入输出读(vm: &mut Vm, args: Vec<Value>) -> Result<Value, 运行时错误> {
     let d = 输入输出缓冲(&args, "read")?;
     输入输出检查(&d)?;
     let _ = vm;
@@ -167,7 +167,7 @@ fn 输入输出读(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError>
     }
 }
 
-fn 输入输出读行(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 输入输出读行(vm: &mut Vm, args: Vec<Value>) -> Result<Value, 运行时错误> {
     let d = 输入输出缓冲(&args, "readline")?;
     输入输出检查(&d)?;
     let _ = vm;
@@ -204,14 +204,14 @@ fn 输入输出读行(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeErr
     }
 }
 
-fn 输入输出关闭(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 输入输出关闭(vm: &mut Vm, args: Vec<Value>) -> Result<Value, 运行时错误> {
     let d = 输入输出缓冲(&args, "close")?;
     let _ = vm;
     输入输出写入(&d, "关闭", Value::Bool(true));
     Ok(Value::None)
 }
 
-fn 输入输出已关闭(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 输入输出已关闭(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, 运行时错误> {
     let d = 输入输出缓冲(&args, "closed")?;
     Ok(Value::Bool(输入输出是否关闭(&d)))
 }

@@ -66,7 +66,7 @@ fn 处理连接(stream: &mut TcpStream, 目录: &str) {
 }
 
 /// `静态服务器(目录, 端口?)` → `{地址, 端口, 目录}`。
-fn 服务启动(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 服务启动(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, 运行时错误> {
     let dir = string(&args, 0)?;
     let port = match args.get(1) {
         Some(Value::Int(n)) => *n as u16,
@@ -75,7 +75,7 @@ fn 服务启动(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Valu
     let listener = match TcpListener::bind(("127.0.0.1", port)) {
         Ok(l) => l,
         Err(e) => {
-            return Err(RuntimeError::new(
+            return Err(运行时错误::new(
                 "OSError",
                 format!("无法监听 127.0.0.1:{}：{}", port, e),
             ))
@@ -118,7 +118,7 @@ fn 服务启动(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Valu
 }
 
 /// `停止服务器(服务器对象或地址)`。
-fn 服务停止(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 服务停止(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, 运行时错误> {
     let addr = match args.first() {
         Some(Value::Dict(d)) => match d.borrow().get(&Value::Str(Rc::from("地址"))) {
             Some(Value::Str(s)) => s.to_string(),
@@ -139,7 +139,7 @@ fn 服务停止(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Valu
         t.retain(|(name, _)| *name != addr);
     });
     if !stopped {
-        return Err(RuntimeError::new(
+        return Err(运行时错误::new(
             "ValueError",
             format!("没有正在运行的服务器 “{}”", addr),
         ));

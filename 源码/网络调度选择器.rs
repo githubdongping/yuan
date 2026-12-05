@@ -14,7 +14,7 @@ fn 网络字典(pairs: Vec<(&str, Value)>) -> Value {
     Value::new_dict(d)
 }
 
-fn 网络文本(v: &Value) -> Result<String, RuntimeError> {
+fn 网络文本(v: &Value) -> Result<String, 运行时错误> {
     match v {
         Value::Str(s) => Ok(s.to_string()),
         other => Err(文本错误(format!("需要文本，得到「{}」", other.type_name()))),
@@ -22,7 +22,7 @@ fn 网络文本(v: &Value) -> Result<String, RuntimeError> {
 }
 
 /// `解析网址("http://example.com:8080/a/b?q=1")` → `{方案, 主机, 端口, 路径, 查询}`。
-fn 网络解析网址(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 网络解析网址(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, 运行时错误> {
     let url = string(&args, 0)?;
     let (scheme, rest) = match url.find("://") {
         Some(i) => (url[..i].to_string(), url[i + 3..].to_string()),
@@ -60,14 +60,14 @@ fn 网络解析网址(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeEr
     ]))
 }
 
-fn 网络打开(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 网络打开(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, 运行时错误> {
     let url = string(&args, 0)?;
     let timeout_ms = match args.get(1) {
         Some(Value::Int(n)) => *n,
         _ => 5000,
     };
     if !url.starts_with("http://") {
-        return Err(RuntimeError::new(
+        return Err(运行时错误::new(
             "OSError",
             format!("只支持 http:// 网址：{}", url),
         ));
@@ -83,7 +83,7 @@ fn 网络打开(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     };
     let addr = format!("{}:{}", host, port);
     let mut stream = TcpStream::connect(&addr)
-        .map_err(|e| RuntimeError::new("OSError", format!("连接 {} 失败：{}", addr, e)))?;
+        .map_err(|e| 运行时错误::new("OSError", format!("连接 {} 失败：{}", addr, e)))?;
     let _ = stream.set_read_timeout(Some(Duration::from_millis(timeout_ms as u64)));
     let _ = stream.set_write_timeout(Some(Duration::from_millis(timeout_ms as u64)));
     let req = format!(
@@ -92,11 +92,11 @@ fn 网络打开(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     );
     stream
         .write_all(req.as_bytes())
-        .map_err(|e| RuntimeError::new("OSError", format!("发送请求失败：{}", e)))?;
+        .map_err(|e| 运行时错误::new("OSError", format!("发送请求失败：{}", e)))?;
     let mut buf: Vec<u8> = Vec::new();
     stream
         .read_to_end(&mut buf)
-        .map_err(|e| RuntimeError::new("OSError", format!("读取响应失败：{}", e)))?;
+        .map_err(|e| 运行时错误::new("OSError", format!("读取响应失败：{}", e)))?;
     let 文本错误 = String::from_utf8_lossy(&buf).to_string();
     let (head, body) = match 文本错误.find("\r\n\r\n") {
         Some(i) => (文本错误[..i].to_string(), 文本错误[i + 4..].to_string()),
@@ -115,7 +115,7 @@ fn 网络打开(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     ]))
 }
 
-fn 网络获取(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 网络获取(vm: &mut Vm, args: Vec<Value>) -> Result<Value, 运行时错误> {
     let r = 网络打开(vm, args)?;
     if let Value::Dict(d) = &r {
         if let Some(v) = d.borrow().get(&Value::Str(Rc::from("正文"))) {
@@ -135,7 +135,7 @@ fn 建网络请求() -> Value {
 
 // —— 调度 ——
 
-fn 调度项(v: &Value) -> Result<Rc<RefCell<Vec<Value>>>, RuntimeError> {
+fn 调度项(v: &Value) -> Result<Rc<RefCell<Vec<Value>>>, 运行时错误> {
     if let Value::Dict(d) = v {
         if let Some(Value::List(l)) = d.borrow().get(&Value::Str(Rc::from("任务"))) {
             return Ok(l.clone());
@@ -144,13 +144,13 @@ fn 调度项(v: &Value) -> Result<Rc<RefCell<Vec<Value>>>, RuntimeError> {
     Err(文本错误("调度器对象不合法"))
 }
 
-fn 调度新建(_vm: &mut Vm, _args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 调度新建(_vm: &mut Vm, _args: Vec<Value>) -> Result<Value, 运行时错误> {
     let mut d = PyDict::new();
     d.insert(Value::Str(Rc::from("任务")), Value::new_list(Vec::new()));
     Ok(Value::new_dict(d))
 }
 
-fn 调度进入(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 调度进入(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, 运行时错误> {
     let sched = 取实参(&args, 0)?;
     let items = 调度项(&sched)?;
     let delay = match 取实参(&args, 1)? {
@@ -171,7 +171,7 @@ fn 调度进入(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(Value::None)
 }
 
-fn 调度运行(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 调度运行(vm: &mut Vm, args: Vec<Value>) -> Result<Value, 运行时错误> {
     let sched = 取实参(&args, 0)?;
     let items = 调度项(&sched)?;
     let mut tasks: Vec<Value> = items.borrow().clone();
@@ -201,7 +201,7 @@ fn 调度运行(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(Value::None)
 }
 
-fn 调度空(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 调度空(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, 运行时错误> {
     let sched = 取实参(&args, 0)?;
     let items = 调度项(&sched)?;
     let empty = items.borrow().is_empty();
@@ -219,7 +219,7 @@ fn 建调度() -> Value {
 
 // —— 选择器 ——
 
-fn 选择器项(v: &Value) -> Result<Rc<RefCell<Vec<Value>>>, RuntimeError> {
+fn 选择器项(v: &Value) -> Result<Rc<RefCell<Vec<Value>>>, 运行时错误> {
     if let Value::Dict(d) = v {
         if let Some(Value::List(l)) = d.borrow().get(&Value::Str(Rc::from("项"))) {
             return Ok(l.clone());
@@ -228,13 +228,13 @@ fn 选择器项(v: &Value) -> Result<Rc<RefCell<Vec<Value>>>, RuntimeError> {
     Err(文本错误("选择器对象不合法"))
 }
 
-fn 选择器新建(_vm: &mut Vm, _args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 选择器新建(_vm: &mut Vm, _args: Vec<Value>) -> Result<Value, 运行时错误> {
     let mut d = PyDict::new();
     d.insert(Value::Str(Rc::from("项")), Value::new_list(Vec::new()));
     Ok(Value::new_dict(d))
 }
 
-fn 选择器注册(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 选择器注册(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, 运行时错误> {
     let sel = 取实参(&args, 0)?;
     let items = 选择器项(&sel)?;
     let obj = 取实参(&args, 1)?;
@@ -244,14 +244,14 @@ fn 选择器注册(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError
     Ok(key)
 }
 
-fn 选择器选择(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 选择器选择(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, 运行时错误> {
     let sel = 取实参(&args, 0)?;
     let items = 选择器项(&sel)?;
     let out: Vec<Value> = items.borrow().clone();
     Ok(Value::new_list(out))
 }
 
-fn 选择器注销(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 选择器注销(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, 运行时错误> {
     let sel = 取实参(&args, 0)?;
     let items = 选择器项(&sel)?;
     let obj = 取实参(&args, 1)?;

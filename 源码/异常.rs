@@ -9,7 +9,7 @@
 //!
 //! 与 CPython 最大的不同是**命名**：源语言 以中文为母语，
 //! 于是每个异常都有两个等价的名字——
-//! 英文名（`ValueError`）用于内部表示，好让 `RuntimeError::exc_type`
+//! 英文名（`ValueError`）用于内部表示，好让 `运行时错误::exc_type`
 //! 里的字符串与 CPython 的错误信息逐字对齐；
 //! 中文名（`值错误`）用于书写与阅读。
 //! 两个名字指向**同一个**类型对象：
@@ -20,14 +20,14 @@
 //!   于是 `捕获 值错误:` 与 `捕获 ValueError:` 走同一条 `LoadName` 路径，
 //!   捕到的也是同一个类型对象。
 //!
-//! 错误信息的呈现也统一用中文类名：`RuntimeError::Display` 输出
-//! 「中文类名: 消息」，与 `RuntimeError::display_name` 一致。
+//! 错误信息的呈现也统一用中文类名：`运行时错误::Display` 输出
+//! 「中文类名: 消息」，与 `运行时错误::display_name` 一致。
 
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
 
-use crate::错误::RuntimeError;
+use crate::错误::运行时错误;
 use crate::语法规范;
 use crate::类型对象::{type_new, TypeKind, TypeObject};
 use crate::值::{Instance, Value};
@@ -351,9 +351,9 @@ impl ExceptionRegistry {
     ///
     /// 异常类型不存在时返回 `NameError`，因为「用到一个不存在的名字」
     /// 在 CPython 里正是 `NameError`。
-    pub fn make_instance(&self, exc_type: &str, message: &str) -> Result<Value, RuntimeError> {
+    pub fn make_instance(&self, exc_type: &str, message: &str) -> Result<Value, 运行时错误> {
         let t = self.get(exc_type).ok_or_else(|| {
-            RuntimeError::new("NameError", format!("未知的异常类型：{}", exc_type))
+            运行时错误::new("NameError", format!("未知的异常类型：{}", exc_type))
         })?;
 
         let mut dict: HashMap<String, Value> = HashMap::new();
@@ -378,8 +378,8 @@ impl Default for ExceptionRegistry {
 }
 
 /// 构造一个运行时错误（不注册到任何 VM）。
-pub fn error(exc_type: &str, message: impl Into<String>) -> RuntimeError {
-    RuntimeError::new(exc_type, message)
+pub fn error(exc_type: &str, message: impl Into<String>) -> 运行时错误 {
+    运行时错误::new(exc_type, message)
 }
 
 /// 中文异常名（未知则回退英文名）。

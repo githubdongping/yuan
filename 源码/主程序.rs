@@ -637,7 +637,7 @@ fn run_interpreted(src: &str, filename: &str, entry: &str) -> Result<i64, i32> {
 ///   文件 "示例.y", 第 5 行, 在 乙
 /// 除零错误: 除以零
 /// ```
-fn print_runtime_error(e: &yuanyu::RuntimeError) {
+fn print_runtime_error(e: &yuanyu::运行时错误) {
     if e.exc_type.as_ref() == "SystemExit" {
         // `退出()` 不是错误，静默结束。
         return;
@@ -646,7 +646,7 @@ fn print_runtime_error(e: &yuanyu::RuntimeError) {
 }
 
 /// 递归渲染异常链：先打印更早的异常，再打分隔说明，最后打印本异常。
-fn render_failure(e: &yuanyu::RuntimeError) {
+fn render_failure(e: &yuanyu::运行时错误) {
     if let Some(cause) = &e.cause {
         render_failure(cause);
         eprintln!("\n以上异常是以下异常的直接原因：\n");

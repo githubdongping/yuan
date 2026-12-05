@@ -50,26 +50,26 @@ impl RxParser {
         self.chars.get(self.pos).copied()
     }
 
-    fn 下一个字符(&mut self) -> Result<char, RuntimeError> {
+    fn 下一个字符(&mut self) -> Result<char, 运行时错误> {
         let c = self
             .peek()
-            .ok_or_else(|| RuntimeError::new("RegexError", "正则表达式意外结束"))?;
+            .ok_or_else(|| 运行时错误::new("RegexError", "正则表达式意外结束"))?;
         self.pos += 1;
         Ok(c)
     }
 
-    fn parse(mut self) -> Result<(Rx, usize, Vec<(String, usize)>), RuntimeError> {
+    fn parse(mut self) -> Result<(Rx, usize, Vec<(String, usize)>), 运行时错误> {
         if self.peek() == Some('^') {
             // 保留 `^` 作为锚点，不当作前缀。
         }
         let node = self.解析备选()?;
         if self.pos < self.chars.len() {
-            return Err(RuntimeError::new("RegexError", "正则表达式有多余的字符"));
+            return Err(运行时错误::new("RegexError", "正则表达式有多余的字符"));
         }
         Ok((node, self.groups, self.names))
     }
 
-    fn 解析备选(&mut self) -> Result<Rx, RuntimeError> {
+    fn 解析备选(&mut self) -> Result<Rx, 运行时错误> {
         let mut alts = vec![self.解析连接()?];
         while self.peek() == Some('|') {
             self.pos += 1;
@@ -82,7 +82,7 @@ impl RxParser {
         }
     }
 
-    fn 解析连接(&mut self) -> Result<Rx, RuntimeError> {
+    fn 解析连接(&mut self) -> Result<Rx, 运行时错误> {
         let mut parts: Vec<Rx> = Vec::new();
         loop {
             match self.peek() {
@@ -102,7 +102,7 @@ impl RxParser {
         }
     }
 
-    fn 解析重复(&mut self, atom: Rx) -> Result<Rx, RuntimeError> {
+    fn 解析重复(&mut self, atom: Rx) -> Result<Rx, 运行时错误> {
         let (min, max) = match self.peek() {
             Some('*') => {
                 self.pos += 1;
@@ -169,7 +169,7 @@ impl RxParser {
         Ok(node)
     }
 
-    fn 解析原子(&mut self) -> Result<Rx, RuntimeError> {
+    fn 解析原子(&mut self) -> Result<Rx, 运行时错误> {
         let c = self.下一个字符()?;
         match c {
             '(' => {
@@ -270,12 +270,12 @@ impl RxParser {
                                         .find(|(n, _)| *n == name)
                                         .map(|(_, i)| *i)
                                         .ok_or_else(|| {
-                                            RuntimeError::new("RegexError", "未知的命名分组")
+                                            运行时错误::new("RegexError", "未知的命名分组")
                                         })?;
                                     return Ok(Rx::BackRef(idx));
                                 }
                                 _ => {
-                                    return Err(RuntimeError::new(
+                                    return Err(运行时错误::new(
                                         "RegexError",
                                         "不支持的正则分组语法",
                                     ))
@@ -301,7 +301,7 @@ impl RxParser {
                                     .find(|(n, _)| *n == token)
                                     .map(|(_, i)| *i)
                                     .ok_or_else(|| {
-                                        RuntimeError::new("RegexError", "未知的命名分组")
+                                        运行时错误::new("RegexError", "未知的命名分组")
                                     })?
                             };
                             let yes = self.解析连接()?;
@@ -319,7 +319,7 @@ impl RxParser {
                             ));
                         }
                         _ => {
-                            return Err(RuntimeError::new("RegexError", "不支持的正则分组语法"));
+                            return Err(运行时错误::new("RegexError", "不支持的正则分组语法"));
                         }
                     }
                 }
@@ -346,15 +346,15 @@ impl RxParser {
         }
     }
 
-    fn expect(&mut self, c: char) -> Result<(), RuntimeError> {
+    fn expect(&mut self, c: char) -> Result<(), 运行时错误> {
         if self.下一个字符()? == c {
             Ok(())
         } else {
-            Err(RuntimeError::new("RegexError", "正则表达式括号不匹配"))
+            Err(运行时错误::new("RegexError", "正则表达式括号不匹配"))
         }
     }
 
-    fn 解析转义(&mut self, in_class: bool) -> Result<Rx, RuntimeError> {
+    fn 解析转义(&mut self, in_class: bool) -> Result<Rx, 运行时错误> {
         let c = self.下一个字符()?;
         Ok(match c {
             'd' => Rx::Class(vec![('0', '9')], false, self.icase),
@@ -395,7 +395,7 @@ impl RxParser {
         })
     }
 
-    fn skip_escape(&mut self) -> Result<char, RuntimeError> {
+    fn skip_escape(&mut self) -> Result<char, 运行时错误> {
         let c = self.下一个字符()?;
         Ok(match c {
             'n' => '\n',
@@ -405,7 +405,7 @@ impl RxParser {
         })
     }
 
-    fn 正则_类转义(&mut self, ranges: &mut Vec<(char, char)>) -> Result<(), RuntimeError> {
+    fn 正则_类转义(&mut self, ranges: &mut Vec<(char, char)>) -> Result<(), 运行时错误> {
         let c = self.下一个字符()?;
         match c {
             'd' => ranges.push(('0', '9')),
@@ -433,7 +433,7 @@ impl RxParser {
         Ok(())
     }
 
-    fn 解析字符类(&mut self) -> Result<Rx, RuntimeError> {
+    fn 解析字符类(&mut self) -> Result<Rx, 运行时错误> {
         let mut neg = false;
         if self.peek() == Some('^') {
             self.pos += 1;
@@ -693,7 +693,7 @@ struct RxHit {
     caps: Caps,
 }
 
-fn 新正则_编译(pattern: &str) -> Result<RxCompiled, RuntimeError> {
+fn 新正则_编译(pattern: &str) -> Result<RxCompiled, 运行时错误> {
     let mut pat = pattern.to_string();
     let mut icase = false;
     let mut multiline = false;
@@ -758,10 +758,10 @@ fn rx_text(t: &[char], h: &RxHit) -> String {
     t[h.start..h.end].iter().collect()
 }
 
-fn rx_str(v: &Value, en: &str) -> Result<String, RuntimeError> {
+fn rx_str(v: &Value, en: &str) -> Result<String, 运行时错误> {
     match v {
         Value::Str(s) => Ok(s.to_string()),
-        _ => Err(RuntimeError::new("TypeError", format!("{} 需要文本", en))),
+        _ => Err(运行时错误::new("TypeError", format!("{} 需要文本", en))),
     }
 }
 
@@ -790,7 +790,7 @@ fn build_re() -> Value {
     b.finish("正则")
 }
 
-fn 新正则_搜索(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 新正则_搜索(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, 运行时错误> {
     let pat = rx_str(&取实参(&args, 0)?, "搜索")?;
     let 文本错误 = rx_str(&取实参(&args, 1)?, "搜索")?;
     let c = 新正则_编译(&pat)?;
@@ -801,7 +801,7 @@ fn 新正则_搜索(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeErro
     }
 }
 
-fn 新正则_全部匹配(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 新正则_全部匹配(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, 运行时错误> {
     let pat = rx_str(&取实参(&args, 0)?, "全部匹配")?;
     let 文本错误 = rx_str(&取实参(&args, 1)?, "全部匹配")?;
     let c = 新正则_编译(&pat)?;
@@ -830,7 +830,7 @@ fn rx_replacement(
     repl: &Value,
     t: &[char],
     h: &RxHit,
-) -> Result<String, RuntimeError> {
+) -> Result<String, 运行时错误> {
     match repl {
         Value::Str(s) => {
             let mut out = String::new();
@@ -904,7 +904,7 @@ fn rx_sub_impl(
     vm: &mut Vm,
     args: Vec<Value>,
     with_count: bool,
-) -> Result<(String, usize), RuntimeError> {
+) -> Result<(String, usize), 运行时错误> {
     let pat = rx_str(&取实参(&args, 0)?, "替换")?;
     let repl = 取实参(&args, 1)?;
     let 文本错误 = rx_str(&取实参(&args, 2)?, "替换")?;
@@ -927,17 +927,17 @@ fn rx_sub_impl(
     Ok((out, n))
 }
 
-fn rx_sub(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn rx_sub(vm: &mut Vm, args: Vec<Value>) -> Result<Value, 运行时错误> {
     let (s, _) = rx_sub_impl(vm, args, false)?;
     Ok(文本值(s))
 }
 
-fn rx_subn(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn rx_subn(vm: &mut Vm, args: Vec<Value>) -> Result<Value, 运行时错误> {
     let (s, n) = rx_sub_impl(vm, args, true)?;
     Ok(Value::Tuple(std::rc::Rc::new(vec![文本值(s), Value::Int(n as i64)])))
 }
 
-fn rx_split(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn rx_split(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, 运行时错误> {
     let pat = rx_str(&取实参(&args, 0)?, "分割")?;
     let 文本错误 = rx_str(&取实参(&args, 1)?, "分割")?;
     let c = 新正则_编译(&pat)?;
@@ -956,7 +956,7 @@ fn rx_split(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(Value::new_list(out))
 }
 
-fn rx_is_match(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn rx_is_match(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, 运行时错误> {
     let pat = rx_str(&取实参(&args, 0)?, "是否匹配")?;
     let 文本错误 = rx_str(&取实参(&args, 1)?, "是否匹配")?;
     let c = 新正则_编译(&pat)?;
@@ -964,7 +964,7 @@ fn rx_is_match(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(Value::Bool(新正则_查找(&c, &t, 0).is_some()))
 }
 
-fn 新正则_全匹配(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 新正则_全匹配(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, 运行时错误> {
     let pat = rx_str(&取实参(&args, 0)?, "全匹配")?;
     let 文本错误 = rx_str(&取实参(&args, 1)?, "全匹配")?;
     let c = 新正则_编译(&pat)?;
@@ -976,7 +976,7 @@ fn 新正则_全匹配(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeE
     Ok(Value::Bool(ok))
 }
 
-fn 新正则_查找全部(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 新正则_查找全部(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, 运行时错误> {
     let pat = rx_str(&取实参(&args, 0)?, "查找全部")?;
     let 文本错误 = rx_str(&取实参(&args, 1)?, "查找全部")?;
     let c = 新正则_编译(&pat)?;
@@ -988,13 +988,13 @@ fn 新正则_查找全部(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, Runti
     Ok(Value::new_list(out))
 }
 
-fn 新正则_搜索组(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 新正则_搜索组(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, 运行时错误> {
     let pat = rx_str(&取实参(&args, 0)?, "搜索组")?;
     let 文本错误 = rx_str(&取实参(&args, 1)?, "搜索组")?;
     let c = 新正则_编译(&pat)?;
     let t: Vec<char> = 文本错误.chars().collect();
     let h = 新正则_查找(&c, &t, 0)
-        .ok_or_else(|| RuntimeError::new("RegexError", "没有匹配"))?;
+        .ok_or_else(|| 运行时错误::new("RegexError", "没有匹配"))?;
     let mut out: Vec<Value> = vec![文本值(rx_text(&t, &h))];
     for gi in 1..=c.groups {
         out.push(文本值(捕获组文本(&t, h.caps.get(gi).copied().flatten())));
@@ -1002,7 +1002,7 @@ fn 新正则_搜索组(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeE
     Ok(Value::new_list(out))
 }
 
-fn 新正则_全部匹配组(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 新正则_全部匹配组(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, 运行时错误> {
     let pat = rx_str(&取实参(&args, 0)?, "全部匹配组")?;
     let 文本错误 = rx_str(&取实参(&args, 1)?, "全部匹配组")?;
     let c = 新正则_编译(&pat)?;
@@ -1018,7 +1018,7 @@ fn 新正则_全部匹配组(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, Ru
     Ok(Value::new_list(out))
 }
 
-fn 新正则_分组字典(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 新正则_分组字典(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, 运行时错误> {
     let pat = rx_str(&取实参(&args, 0)?, "分组字典")?;
     let 文本错误 = rx_str(&取实参(&args, 1)?, "分组字典")?;
     let c = 新正则_编译(&pat)?;
@@ -1035,7 +1035,7 @@ fn 新正则_分组字典(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, Runti
     Ok(Value::new_dict(d))
 }
 
-fn 新正则_搜索对象(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 新正则_搜索对象(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, 运行时错误> {
     let pat = rx_str(&取实参(&args, 0)?, "搜索对象")?;
     let 文本错误 = rx_str(&取实参(&args, 1)?, "搜索对象")?;
     let c = 新正则_编译(&pat)?;
@@ -1055,7 +1055,7 @@ fn 新正则_搜索对象(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, Runti
     Ok(Value::new_dict(d))
 }
 
-fn 新正则_转义(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 新正则_转义(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, 运行时错误> {
     let 文本错误 = rx_str(&取实参(&args, 0)?, "转义")?;
     let mut out = String::new();
     for ch in 文本错误.chars() {

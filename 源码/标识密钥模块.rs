@@ -20,7 +20,7 @@ fn 随机字节(n: usize) -> Vec<u8> {
     out
 }
 
-fn 生成唯一标识四(_vm: &mut Vm, _args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 生成唯一标识四(_vm: &mut Vm, _args: Vec<Value>) -> Result<Value, 运行时错误> {
     let mut b = 随机字节(16);
     b[6] = (b[6] & 0x0f) | 0x40;
     b[8] = (b[8] & 0x3f) | 0x80;
@@ -35,7 +35,7 @@ fn 生成唯一标识四(_vm: &mut Vm, _args: Vec<Value>) -> Result<Value, Runti
     )))
 }
 
-fn 密钥令牌十六进制(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 密钥令牌十六进制(vm: &mut Vm, args: Vec<Value>) -> Result<Value, 运行时错误> {
     let _ = vm;
     let n = match args.first() {
         Some(Value::Int(n)) => (*n).max(0) as usize,
@@ -46,7 +46,7 @@ fn 密钥令牌十六进制(vm: &mut Vm, args: Vec<Value>) -> Result<Value, Runt
     Ok(文本值(&hex))
 }
 
-fn 密钥令牌字节(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 密钥令牌字节(vm: &mut Vm, args: Vec<Value>) -> Result<Value, 运行时错误> {
     let _ = vm;
     let n = match args.first() {
         Some(Value::Int(n)) => (*n).max(0) as usize,
@@ -55,13 +55,13 @@ fn 密钥令牌字节(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeErr
     Ok(Value::Bytes(std::rc::Rc::new(随机字节(n))))
 }
 
-fn 密钥选择(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 密钥选择(vm: &mut Vm, args: Vec<Value>) -> Result<Value, 运行时错误> {
     let items = match args.first() {
         Some(v) => vm.iterate_to_vec(v)?,
-        None => return Err(RuntimeError::new("TypeError", "选择元素() 需要序列")),
+        None => return Err(运行时错误::new("TypeError", "选择元素() 需要序列")),
     };
     if items.is_empty() {
-        return Err(RuntimeError::new("IndexError", "从空序列里选择元素"));
+        return Err(运行时错误::new("IndexError", "从空序列里选择元素"));
     }
     let r = 随机字节(8);
     let mut v: u64 = 0;

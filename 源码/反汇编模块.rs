@@ -3,18 +3,18 @@
 // 由 `源码/stdlib.rs` 末尾 include! 进来，直接用那里的辅助函数。
 // ———————————————————————————————————————————————————————————
 
-fn 反汇编源码文本(src: &str) -> Result<Value, RuntimeError> {
+fn 反汇编源码文本(src: &str) -> Result<Value, 运行时错误> {
     let module = crate::解析器::parse_source(src, "<反汇编>")
-        .map_err(|e| RuntimeError::new("SyntaxError", e.to_string()))?;
+        .map_err(|e| 运行时错误::new("SyntaxError", e.to_string()))?;
     let table = crate::符号表::build(&module);
     let code = crate::编译器::Compiler::new(table, "<反汇编>")
         .compile(&module)
-        .map_err(|e| RuntimeError::new("SyntaxError", e.to_string()))?;
+        .map_err(|e| 运行时错误::new("SyntaxError", e.to_string()))?;
     Ok(文本值(code.dis()))
 }
 
 /// `反汇编(源码文本或函数)`：返回字节码清单。
-fn 反汇编模块(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 反汇编模块(vm: &mut Vm, args: Vec<Value>) -> Result<Value, 运行时错误> {
     let arg = 取实参(&args, 0)?;
     match &arg {
         Value::Str(src) => 反汇编源码文本(src),

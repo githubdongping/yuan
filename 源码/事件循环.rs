@@ -18,7 +18,7 @@ use std::collections::{HashMap, VecDeque};
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
-use crate::错误::RuntimeError;
+use crate::错误::运行时错误;
 use crate::值::Value;
 use crate::虚拟机::{Frame, Vm};
 
@@ -140,7 +140,7 @@ impl EventLoop {
     pub fn submit(
         &mut self,
         coro: &Rc<RefCell<crate::虚拟机::Generator>>,
-    ) -> Result<Rc<RefCell<Future>>, RuntimeError> {
+    ) -> Result<Rc<RefCell<Future>>, 运行时错误> {
         let handle = Future::pending(PendingOp::Manual);
         self.adopt(coro, handle.clone())?;
         Ok(handle)
@@ -151,7 +151,7 @@ impl EventLoop {
         &mut self,
         coro: &Rc<RefCell<crate::虚拟机::Generator>>,
         handle: Rc<RefCell<Future>>,
-    ) -> Result<(), RuntimeError> {
+    ) -> Result<(), 运行时错误> {
         let frame = {
             let mut b = coro.borrow_mut();
             if b.done {
@@ -170,7 +170,7 @@ impl EventLoop {
                     f
                 }
                 None => {
-                    return Err(RuntimeError::new(
+                    return Err(运行时错误::new(
                         "RuntimeError",
                         "这个协程已经在运行了，不能重复提交",
                     ))
@@ -207,10 +207,10 @@ impl EventLoop {
     }
 
     /// 走一步。返回 `false` 表示既没有可跑的任务，也没有还没到点的定时器。
-    fn step(&mut self, vm: &mut Vm) -> Result<bool, RuntimeError> {
+    fn step(&mut self, vm: &mut Vm) -> Result<bool, 运行时错误> {
         self.steps += 1;
         if self.steps > self.step_limit {
-            return Err(RuntimeError::new(
+            return Err(运行时错误::new(
                 "RuntimeError",
                 "事件循环空转超过上限（可能有任务在死循环）",
             ));
@@ -275,7 +275,7 @@ impl EventLoop {
         Ok(false)
     }
 
-    fn resume(&mut self, vm: &mut Vm, id: u64) -> Result<(), RuntimeError> {
+    fn resume(&mut self, vm: &mut Vm, id: u64) -> Result<(), 运行时错误> {
         let task = match self.tasks.get(&id) {
             Some(t) => t.clone(),
             None => return Ok(()),
@@ -307,7 +307,7 @@ impl EventLoop {
     }
 
     /// 跑到所有任务结束、所有定时器到点为止。
-    pub fn run(&mut self, vm: &mut Vm) -> Result<(), RuntimeError> {
+    pub fn run(&mut self, vm: &mut Vm) -> Result<(), 运行时错误> {
         while self.step(vm)? {}
         // 剩下的都是「等一个永远不会被完成的未来」。
         let stuck: Vec<String> = self
@@ -320,7 +320,7 @@ impl EventLoop {
             let mut names = stuck.clone();
             names.sort();
             names.dedup();
-            return Err(RuntimeError::new(
+            return Err(运行时错误::new(
                 "RuntimeError",
                 format!(
                     "事件循环停下来了，但还有任务在等待永远不会完成的未来：{}",

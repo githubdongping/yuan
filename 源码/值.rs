@@ -13,14 +13,14 @@ use std::hash::{Hash, Hasher};
 use std::rc::Rc;
 
 use crate::字节码::代码对象;
-use crate::错误::RuntimeError;
+use crate::错误::运行时错误;
 use crate::类型对象::TypeObject;
 
 /// 内建函数与内建方法的统一调用约定：**第一个实参是 `self`**。
 ///
 /// 这与 Python 层 `__初始化__(self, ...)` 的约定一致，因此槽表里的
 /// 每一项——无论是 C 层实现还是 Python 层重写——都能用同一条路径调用。
-pub type 原生函数 = fn(&mut crate::虚拟机::Vm, Vec<Value>) -> Result<Value, RuntimeError>;
+pub type 原生函数 = fn(&mut crate::虚拟机::Vm, Vec<Value>) -> Result<Value, 运行时错误>;
 
 /// 内存视图对象：共享字节缓冲 + 可见区间 + 格式 + 形状。
 ///

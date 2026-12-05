@@ -18,7 +18,7 @@ fn 快照(vm: &Vm) -> Option<ProfileReport> {
     Some(ProfileReport { entries, total_ns: total })
 }
 
-fn 性能分析开始(vm: &mut Vm, _args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 性能分析开始(vm: &mut Vm, _args: Vec<Value>) -> Result<Value, 运行时错误> {
     vm.profile = Some(ProfileData {
         started: Some(std::time::Instant::now()),
         ..Default::default()
@@ -26,7 +26,7 @@ fn 性能分析开始(vm: &mut Vm, _args: Vec<Value>) -> Result<Value, RuntimeEr
     Ok(Value::None)
 }
 
-fn 性能分析停止(vm: &mut Vm, _args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 性能分析停止(vm: &mut Vm, _args: Vec<Value>) -> Result<Value, 运行时错误> {
     let report = 快照(vm);
     vm.profile = None;
     let Some(report) = report else {
@@ -43,7 +43,7 @@ fn 性能分析停止(vm: &mut Vm, _args: Vec<Value>) -> Result<Value, RuntimeEr
     Ok(Value::new_list(out))
 }
 
-fn 性能分析报告(vm: &mut Vm, _args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 性能分析报告(vm: &mut Vm, _args: Vec<Value>) -> Result<Value, 运行时错误> {
     let Some(report) = 快照(vm) else {
         return Ok(Value::None);
     };
@@ -59,11 +59,11 @@ fn 性能分析报告(vm: &mut Vm, _args: Vec<Value>) -> Result<Value, RuntimeEr
     Ok(文本值(s))
 }
 
-fn 性能分析是否启用(vm: &mut Vm, _args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 性能分析是否启用(vm: &mut Vm, _args: Vec<Value>) -> Result<Value, 运行时错误> {
     Ok(Value::Bool(vm.profile.is_some()))
 }
 
-fn 性能分析重置(vm: &mut Vm, _args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 性能分析重置(vm: &mut Vm, _args: Vec<Value>) -> Result<Value, 运行时错误> {
     if let Some(p) = vm.profile.as_mut() {
         p.calls.clear();
         p.cumulative_ns.clear();
@@ -73,7 +73,7 @@ fn 性能分析重置(vm: &mut Vm, _args: Vec<Value>) -> Result<Value, RuntimeEr
 }
 
 /// 报告里指定函数的调用次数（按键名后缀匹配，便于用例做确定性断言）。
-fn 性能分析调用次数(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 性能分析调用次数(vm: &mut Vm, args: Vec<Value>) -> Result<Value, 运行时错误> {
     let name = string(&args, 0)?;
     let Some(report) = 快照(vm) else {
         return Ok(Value::Int(0));

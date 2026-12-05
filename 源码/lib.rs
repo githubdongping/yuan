@@ -68,5 +68,5 @@ pub mod 虚拟机;
 #[path = "回收器.rs"]
 pub mod 回收器;
 
-pub use 错误::{CompileError, RuntimeError, TraceEntry};
+pub use 错误::{CompileError, 运行时错误, TraceEntry};
 pub use 值::Value;

@@ -28,7 +28,7 @@ use std::rc::Rc;
 use crate::语法树::{BinOp, CmpOp, UnOp};
 use crate::内建类型::BuiltinTypes;
 use crate::字节码::{代码对象, Handler, HandlerKind, 指令, Op};
-use crate::错误::{RuntimeError, TraceEntry};
+use crate::错误::{运行时错误, TraceEntry};
 use crate::异常::ExceptionRegistry;
 use crate::值::{
     decimal_align, decimal_cmp_parts, decimal_parse, decimal_to_string, BoundMethod, Function,
@@ -213,7 +213,7 @@ pub struct Vm {
     /// 最大调用深度。
     pub max_depth: usize,
     /// 最近一次未处理的异常。
-    pub last_error: Option<RuntimeError>,
+    pub last_error: Option<运行时错误>,
     /// 最近一个执行完毕的帧（`exec_class_body` 用它取类命名空间）。
     pub finished: Option<Frame>,
     /// 交互模式：记录模块层最后一个被丢弃的表达式值，供 REPL 回显。
@@ -263,7 +263,7 @@ pub struct Vm {
 
 impl Vm {
     /// 新建虚拟机。
-    pub fn new() -> Result<Vm, RuntimeError> {
+    pub fn new() -> Result<Vm, 运行时错误> {
         let btypes = BuiltinTypes::new()?;
         let mut vm = Vm {
             globals: Rc::new(RefCell::new(HashMap::new())),
@@ -314,7 +314,7 @@ impl Vm {
     }
 
     /// 真值判定（会查自定义对象的 `__布尔__` 槽）。
-    pub fn is_truthy(&mut self, v: &Value) -> Result<bool, RuntimeError> {
+    pub fn is_truthy(&mut self, v: &Value) -> Result<bool, 运行时错误> {
         match v {
             Value::Instance(i) => {
                 let t = i.borrow().class.clone();
@@ -330,7 +330,7 @@ impl Vm {
 
     /// 把一个值当字节（0..=255）取出来。
     /// 取浮点值（整数/布尔/大整数/文本都可转换）。
-    pub fn float_from_value(&mut self, v: &Value) -> Result<f64, RuntimeError> {
+    pub fn float_from_value(&mut self, v: &Value) -> Result<f64, 运行时错误> {
         match v {
             Value::Float(f) => Ok(*f),
             Value::Int(i) => Ok(*i as f64),
@@ -346,7 +346,7 @@ impl Vm {
         }
     }
 
-    pub fn byte_from_value(&mut self, v: &Value) -> Result<u8, RuntimeError> {
+    pub fn byte_from_value(&mut self, v: &Value) -> Result<u8, 运行时错误> {
         match v {
             Value::Int(n) => {
                 if *n < 0 || *n > 255 {
@@ -428,7 +428,7 @@ impl Vm {
 
     /// 执行一段代码（模块）。
     /// 交互模式执行：返回模块层最后一个表达式语句的值。
-    pub fn run_repl_code(&mut self, code: Rc<代码对象>) -> Result<Value, RuntimeError> {
+    pub fn run_repl_code(&mut self, code: Rc<代码对象>) -> Result<Value, 运行时错误> {
         self.last_popped = None;
         self.repl_echo = true;
         let result = self.run_code(code);
@@ -440,7 +440,7 @@ impl Vm {
         }
     }
 
-    pub fn run_code(&mut self, code: Rc<代码对象>) -> Result<Value, RuntimeError> {
+    pub fn run_code(&mut self, code: Rc<代码对象>) -> Result<Value, 运行时错误> {
         let frame = Frame::new(code, self.globals.clone(), Vec::new());
         let base = self.frames.len();
         self.frames.push(frame);
@@ -450,7 +450,7 @@ impl Vm {
     }
 
     /// 主循环：一直执行，直到帧栈深度回到 `base`。
-    fn run(&mut self, base: usize) -> Result<Value, RuntimeError> {
+    fn run(&mut self, base: usize) -> Result<Value, 运行时错误> {
         let mut result = Value::None;
         loop {
             if self.frames.len() <= base {
@@ -574,7 +574,7 @@ impl Vm {
                             return Err(self
                                 .last_error
                                 .clone()
-                                .unwrap_or_else(|| RuntimeError::new("RuntimeError", "未知错误")));
+                                .unwrap_or_else(|| 运行时错误::new("RuntimeError", "未知错误")));
                         }
                     }
                 }
@@ -612,7 +612,7 @@ impl Vm {
     }
 
     /// 主循环里每条指令调用一次：只在换行时判断要不要停下。
-    fn 调试检查(&mut self, instr: &指令) -> Result<(), RuntimeError> {
+    fn 调试检查(&mut self, instr: &指令) -> Result<(), 运行时错误> {
         let (file, line, func, depth) = {
             let f = self.frames.last().unwrap();
             (
@@ -652,7 +652,7 @@ impl Vm {
     }
 
     /// 程序里调用 `调试.断点()`：在当前位置停下（没有调试状态就临时开一个）。
-    pub fn 调试断点(&mut self) -> Result<(), RuntimeError> {
+    pub fn 调试断点(&mut self) -> Result<(), 运行时错误> {
         if self.调试.is_none() {
             self.调试 = Some(调试状态::new());
         }
@@ -681,7 +681,7 @@ impl Vm {
         line: u32,
         func: &str,
         depth: usize,
-    ) -> Result<(), RuntimeError> {
+    ) -> Result<(), 运行时错误> {
         println!();
         println!("-- 调试：停在 {}:{}（{}）", file, line, func);
         self.打印源码行(file, line);
@@ -766,7 +766,7 @@ impl Vm {
                     );
                 }
                 "退出" | "q" | "quit" => {
-                    return Err(RuntimeError::new("SystemExit", "调试器退出"));
+                    return Err(运行时错误::new("SystemExit", "调试器退出"));
                 }
                 _ => println!("未知命令：{}（输入 帮助 查看命令）", head),
             }
@@ -797,7 +797,7 @@ impl Vm {
     }
 
     /// 当前帧的局部变量文本。
-    fn 调试局部文本(&mut self) -> Result<String, RuntimeError> {
+    fn 调试局部文本(&mut self) -> Result<String, 运行时错误> {
         let (names, vals) = match self.frames.last() {
             Some(f) => (f.code.varnames.clone(), f.locals.clone()),
             None => return Ok("（没有帧）\n".into()),
@@ -814,7 +814,7 @@ impl Vm {
     }
 
     /// 按名字查值：从最内层帧的局部变量往外找，再找全局。
-    fn 调试查名字(&mut self, name: &str) -> Result<String, RuntimeError> {
+    fn 调试查名字(&mut self, name: &str) -> Result<String, 运行时错误> {
         for i in (0..self.frames.len()).rev() {
             let v = {
                 let f = &self.frames[i];
@@ -835,8 +835,8 @@ impl Vm {
     }
 
     /// 构造运行时错误（附带当前帧的行号）。
-    pub fn runtime_error(&self, exc_type: &str, message: impl Into<String>) -> RuntimeError {
-        let mut e = RuntimeError::new(exc_type, message);
+    pub fn runtime_error(&self, exc_type: &str, message: impl Into<String>) -> 运行时错误 {
+        let mut e = 运行时错误::new(exc_type, message);
         if let Some(f) = self.frames.last() {
             let line = f
                 .code
@@ -854,7 +854,7 @@ impl Vm {
     }
 
     /// 把当前帧记进错误的回溯里（`抛出` 时调用；同一帧重复记录会去重）。
-    fn push_trace_frame(&self, e: &mut RuntimeError) {
+    fn push_trace_frame(&self, e: &mut 运行时错误) {
         if let Some(f) = self.frames.last() {
             let line = f
                 .code
@@ -911,7 +911,7 @@ impl Vm {
     }
 
     /// 在当前帧寻找处理器。返回 `None` 表示没有处理器，异常继续向上传播。
-    fn handle_exception(&mut self, err: RuntimeError) -> Result<Option<()>, RuntimeError> {
+    fn handle_exception(&mut self, err: 运行时错误) -> Result<Option<()>, 运行时错误> {
         self.last_error = Some(err.clone());
         let exc_value = match err.payload.clone() {
             Some(v) => v,
@@ -1023,7 +1023,7 @@ impl Vm {
     }
 
     /// 执行一条指令。
-    fn exec(&mut self, instr: crate::字节码::指令) -> Result<Flow, RuntimeError> {        let op = instr.op;
+    fn exec(&mut self, instr: crate::字节码::指令) -> Result<Flow, 运行时错误> {        let op = instr.op;
         let line = instr.line;
         let _ = line;
         macro_rules! frame {
@@ -2268,7 +2268,7 @@ impl Vm {
         &mut self,
         globals: &Rc<RefCell<HashMap<String, Value>>>,
         name: &str,
-    ) -> Result<Value, RuntimeError> {
+    ) -> Result<Value, 运行时错误> {
         if let Some(v) = globals.borrow().get(name) {
             return Ok(v.clone());
         }
@@ -2289,7 +2289,7 @@ impl Vm {
 
     /// 从类命名空间映射里读一个名字。映射可以是字典，也可以是带
     /// `__获取项__` 的实例（`__准备__` 返回的自定义映射）。
-    fn ns_lookup(&mut self, ns: &Value, name: &str) -> Result<Option<Value>, RuntimeError> {
+    fn ns_lookup(&mut self, ns: &Value, name: &str) -> Result<Option<Value>, 运行时错误> {
         match ns {
             Value::Dict(d) => {
                 let key = Value::Str(Rc::from(name));
@@ -2313,7 +2313,7 @@ impl Vm {
     }
 
     /// 往类命名空间映射里写一个名字。
-    fn ns_set(&mut self, ns: &Value, name: &str, value: &Value) -> Result<(), RuntimeError> {
+    fn ns_set(&mut self, ns: &Value, name: &str, value: &Value) -> Result<(), 运行时错误> {
         match ns {
             Value::Dict(d) => {
                 let key = Value::Str(Rc::from(name));
@@ -2341,7 +2341,7 @@ impl Vm {
     }
 
     /// 从类命名空间映射里删一个名字。
-    fn ns_delete(&mut self, ns: &Value, name: &str) -> Result<(), RuntimeError> {
+    fn ns_delete(&mut self, ns: &Value, name: &str) -> Result<(), 运行时错误> {
         match ns {
             Value::Dict(d) => {
                 let key = Value::Str(Rc::from(name));
@@ -2364,7 +2364,7 @@ impl Vm {
     // —— 属性 ——
 
     /// 取属性。
-    pub fn get_attr(&mut self, obj: &Value, name: &str) -> Result<Value, RuntimeError> {
+    pub fn get_attr(&mut self, obj: &Value, name: &str) -> Result<Value, 运行时错误> {
         match obj {
             Value::Instance(inst) => {
                 let t = inst.borrow().class.clone();
@@ -2620,7 +2620,7 @@ impl Vm {
     }
 
     /// 设属性。
-    pub fn set_attr(&mut self, obj: &Value, name: &str, value: Value) -> Result<(), RuntimeError> {
+    pub fn set_attr(&mut self, obj: &Value, name: &str, value: Value) -> Result<(), 运行时错误> {
         match obj {
             Value::Instance(inst) => {
                 let t = inst.borrow().class.clone();
@@ -2680,7 +2680,7 @@ impl Vm {
     }
 
     /// 删属性。
-    pub fn del_attr(&mut self, obj: &Value, name: &str) -> Result<(), RuntimeError> {
+    pub fn del_attr(&mut self, obj: &Value, name: &str) -> Result<(), 运行时错误> {
         match obj {
             Value::Instance(inst) => {
                 inst.borrow_mut().dict.borrow_mut().remove(name);
@@ -2698,7 +2698,7 @@ impl Vm {
     }
 
     /// 把描述符绑定到实例。
-    pub fn bind_descriptor(&mut self, desc: &Value, obj: &Value) -> Result<Value, RuntimeError> {
+    pub fn bind_descriptor(&mut self, desc: &Value, obj: &Value) -> Result<Value, 运行时错误> {
         match desc {
             Value::Function(_) | Value::Builtin(_) => Ok(Value::BoundMethod(Rc::new(BoundMethod {
                 func: desc.clone(),
@@ -2726,7 +2726,7 @@ impl Vm {
         &mut self,
         inst: &Rc<RefCell<crate::值::Instance>>,
         name: &str,
-    ) -> Result<Value, RuntimeError> {
+    ) -> Result<Value, 运行时错误> {
         let (cls, obj) = {
             let i = inst.borrow();
             let d = i.dict.borrow();
@@ -2784,7 +2784,7 @@ impl Vm {
         &self,
         code: &Rc<代码对象>,
         name: &str,
-    ) -> Result<Value, RuntimeError> {
+    ) -> Result<Value, 运行时错误> {
         let f = match self.frames.last() {
             Some(f) => f,
             None => return Err(self.runtime_error("RuntimeError", "当前没有正在执行的帧")),
@@ -2803,7 +2803,7 @@ impl Vm {
     }
 
     /// 查找特殊方法（中文名优先）。
-    pub fn special(&self, obj: &Value, cn: &str, en: &str) -> Result<Option<Value>, RuntimeError> {
+    pub fn special(&self, obj: &Value, cn: &str, en: &str) -> Result<Option<Value>, 运行时错误> {
         let t = self.type_of(obj);
         Ok(t.lookup_special(cn, en))
     }
@@ -2811,7 +2811,7 @@ impl Vm {
     // —— 下标 ——
 
     /// 把索引值归一成整数：`真`/`假` 当 0/1，自定义对象走 `__索引__` 槽。
-    pub fn normalize_index(&mut self, idx: &Value) -> Result<Value, RuntimeError> {
+    pub fn normalize_index(&mut self, idx: &Value) -> Result<Value, 运行时错误> {
         match idx {
             Value::Int(_) => Ok(idx.clone()),
             Value::Bool(b) => Ok(Value::Int(*b as i64)),
@@ -2827,7 +2827,7 @@ impl Vm {
         }
     }
 
-    pub fn get_item(&mut self, obj: &Value, idx: &Value) -> Result<Value, RuntimeError> {
+    pub fn get_item(&mut self, obj: &Value, idx: &Value) -> Result<Value, 运行时错误> {
         let idx = &self.normalize_index(idx)?;
         match obj {
             // 惰性范围按下标取值：先算长度、再算偏移，不materialize。
@@ -3093,7 +3093,7 @@ impl Vm {
         }
     }
 
-    pub fn set_item(&mut self, obj: &Value, idx: &Value, value: Value) -> Result<(), RuntimeError> {
+    pub fn set_item(&mut self, obj: &Value, idx: &Value, value: Value) -> Result<(), 运行时错误> {
         let idx = &self.normalize_index(idx)?;
         match obj {
             Value::List(l) => {
@@ -3232,7 +3232,7 @@ impl Vm {
         }
     }
 
-    pub fn del_item(&mut self, obj: &Value, idx: &Value) -> Result<(), RuntimeError> {
+    pub fn del_item(&mut self, obj: &Value, idx: &Value) -> Result<(), 运行时错误> {
         let idx = &self.normalize_index(idx)?;
         match obj {
             Value::List(l) => {
@@ -3282,7 +3282,7 @@ impl Vm {
     }
 
     /// 计算切片边界：返回 `(起始, 结束, 步长)`，结束为开区间。
-    fn slice_bounds(&self, len: usize, idx: &Value) -> Result<(i64, i64, i64), RuntimeError> {
+    fn slice_bounds(&self, len: usize, idx: &Value) -> Result<(i64, i64, i64), 运行时错误> {
         let (lower, upper, step) = match idx {
             Value::Slice { lower, upper, step } => (lower, upper, step),
             _ => return Ok((0, len as i64, 1)),
@@ -3348,7 +3348,7 @@ impl Vm {
     }
 
     /// 按切片取出元素。
-    fn slice_items<T: Clone>(&self, items: &[T], idx: &Value) -> Result<Vec<T>, RuntimeError> {
+    fn slice_items<T: Clone>(&self, items: &[T], idx: &Value) -> Result<Vec<T>, 运行时错误> {
         let (start, stop, st) = self.slice_bounds(items.len(), idx)?;
         let n = items.len() as i64;
         let mut out = Vec::new();
@@ -3374,7 +3374,7 @@ impl Vm {
     // —— 迭代 ——
 
     /// 取迭代器。
-    pub fn get_iter(&mut self, v: &Value) -> Result<Value, RuntimeError> {
+    pub fn get_iter(&mut self, v: &Value) -> Result<Value, 运行时错误> {
         let it = match v {
             Value::Iterator(_) => v.clone(),
             Value::Generator(g) => Value::Iterator(Rc::new(RefCell::new(PyIterator {
@@ -3490,7 +3490,7 @@ impl Vm {
     }
 
     /// 取下一个值。返回 `None` 表示迭代结束。
-    pub fn iter_next(&mut self, it: &Value) -> Result<Option<Value>, RuntimeError> {
+    pub fn iter_next(&mut self, it: &Value) -> Result<Option<Value>, 运行时错误> {
         let iter = match it {
             Value::Iterator(i) => i.clone(),
             _ => return Ok(None),
@@ -3580,7 +3580,7 @@ impl Vm {
     pub fn resume_generator(
         &mut self,
         g: &Rc<RefCell<Generator>>,
-    ) -> Result<Option<Value>, RuntimeError> {
+    ) -> Result<Option<Value>, 运行时错误> {
         self.resume_generator_ex(g, None, None)
     }
 
@@ -3591,7 +3591,7 @@ impl Vm {
     fn drive_delegate(
         &mut self,
         g: &Rc<RefCell<Generator>>,
-    ) -> Result<Option<Value>, RuntimeError> {
+    ) -> Result<Option<Value>, 运行时错误> {
         let d = g.borrow().delegate.clone();
         match d {
             Some(Delegate::Gen(child)) => match self.resume_generator_ex(&child, None, None)? {
@@ -3628,7 +3628,7 @@ impl Vm {
         g: &Rc<RefCell<Generator>>,
         sent: Option<Value>,
         thrown: Option<Value>,
-    ) -> Result<Option<Value>, RuntimeError> {
+    ) -> Result<Option<Value>, 运行时错误> {
         let d = g.borrow().delegate.clone();
         match d {
             Some(Delegate::Gen(child)) => match self.resume_generator_ex(&child, sent, thrown)? {
@@ -3665,7 +3665,7 @@ impl Vm {
         g: &Rc<RefCell<Generator>>,
         sent: Option<Value>,
         thrown: Option<Value>,
-    ) -> Result<Option<Value>, RuntimeError> {
+    ) -> Result<Option<Value>, 运行时错误> {
         let mut thrown = thrown;
         let mut pushed = false;
         // 挂在 `让出自` 上：先把动作转发给委托目标。
@@ -3716,7 +3716,7 @@ impl Vm {
         self.gen_stack.push(g.clone());
         self.last_yield = None;
         self.gen_finished = false;
-        let result = (|| -> Result<(), RuntimeError> {
+        let result = (|| -> Result<(), 运行时错误> {
             if let Some(exc) = thrown {
                 // 注入异常：生成器内部有处理器就跳进去，否则异常从这里出去。
                 let err = self.exception_value_to_error(&exc)?;
@@ -3750,7 +3750,7 @@ impl Vm {
     pub fn resume_task(
         &mut self,
         task: &Rc<RefCell<crate::事件循环::Task>>,
-    ) -> Result<(), RuntimeError> {
+    ) -> Result<(), 运行时错误> {
         let (outer, waiting) = {
             let mut t = task.borrow_mut();
             let frames = std::mem::take(&mut t.frames);
@@ -3793,7 +3793,7 @@ impl Vm {
     }
 
     /// 驱动一个等待对象（`等待` 的值）：协程跑到结束返回结果，其他值原样返回。
-    pub fn await_value(&mut self, v: Value) -> Result<Value, RuntimeError> {
+    pub fn await_value(&mut self, v: Value) -> Result<Value, 运行时错误> {
         match v {
             Value::Generator(g) => self.drive_coroutine(&g),
             other => Ok(other),
@@ -3805,7 +3805,7 @@ impl Vm {
     /// 这是本实现的「事件循环」：没有真正的 I/O 调度，`等待` 就是把子协程
     /// 一路推到结束（子协程里再 `等待` 会递归驱动），语义与 CPython 一致，
     /// 只是没有并发。
-    pub fn drive_coroutine(&mut self, g: &Rc<RefCell<Generator>>) -> Result<Value, RuntimeError> {
+    pub fn drive_coroutine(&mut self, g: &Rc<RefCell<Generator>>) -> Result<Value, 运行时错误> {
         loop {
             if g.borrow().done {
                 break;
@@ -3825,7 +3825,7 @@ impl Vm {
         f: &Rc<Function>,
         args: Vec<Value>,
         kwargs: Vec<(String, Value)>,
-    ) -> Result<Value, RuntimeError> {
+    ) -> Result<Value, 运行时错误> {
         let code = f.code.clone();
         let mut frame = Frame::new(code.clone(), f.globals.clone(), f.closure.clone());
         self.bind_arguments(&code, &f.defaults, args, kwargs, &mut frame)?;
@@ -3843,7 +3843,7 @@ impl Vm {
         Ok(Value::Generator(g))
     }
 
-    pub fn iterate_to_vec(&mut self, v: &Value) -> Result<Vec<Value>, RuntimeError> {
+    pub fn iterate_to_vec(&mut self, v: &Value) -> Result<Vec<Value>, 运行时错误> {
         match v {
             Value::List(l) => Ok(l.borrow().clone()),
             Value::Tuple(t) => Ok(t.as_ref().clone()),
@@ -3871,7 +3871,7 @@ impl Vm {
     // —— 运算 ——
 
     /// 任意精度整数的二元运算。
-    fn big_binary(&mut self, op: BinOp, a: &Value, b: &Value) -> Result<Value, RuntimeError> {
+    fn big_binary(&mut self, op: BinOp, a: &Value, b: &Value) -> Result<Value, 运行时错误> {
         use BinOp::*;
         let (x, y) = match (a.大整数值(), b.大整数值()) {
             (Some(x), Some(y)) => (x, y),
@@ -3933,7 +3933,7 @@ impl Vm {
         &mut self,
         x: &crate::大整数::大整数,
         y: &crate::大整数::大整数,
-    ) -> Result<(crate::大整数::大整数, crate::大整数::大整数), RuntimeError> {
+    ) -> Result<(crate::大整数::大整数, crate::大整数::大整数), 运行时错误> {
         if y.是否为零() {
             return Err(self.runtime_error("ZeroDivisionError", "整数除零"));
         }
@@ -3948,7 +3948,7 @@ impl Vm {
     }
 
     /// 大整数幂：指数必须是非负且不大，结果位数也设上限。
-    fn big_pow(&mut self, a: &Value, b: &Value) -> Result<Value, RuntimeError> {
+    fn big_pow(&mut self, a: &Value, b: &Value) -> Result<Value, 运行时错误> {
         let (x, y) = match (a.大整数值(), b.大整数值()) {
             (Some(x), Some(y)) => (x, y),
             _ => return Err(self.runtime_error("TypeError", "乘方的操作数不是整数")),
@@ -3970,7 +3970,7 @@ impl Vm {
         Ok(Value::整数(x.幂(n)))
     }
 
-    pub fn binary_op(&mut self, op: BinOp, a: &Value, b: &Value) -> Result<Value, RuntimeError> {
+    pub fn binary_op(&mut self, op: BinOp, a: &Value, b: &Value) -> Result<Value, 运行时错误> {
         use BinOp::*;
         // 任意精度整数：只要有一边是大整数，整体走高精度路径。
         if matches!(a, Value::Big(_)) || matches!(b, Value::Big(_)) {
@@ -4197,7 +4197,7 @@ impl Vm {
     }
 
     /// `%` 字符串格式化（CPython 风格）。
-    fn percent_format(&mut self, fmt: &str, arg: &Value) -> Result<Value, RuntimeError> {
+    fn percent_format(&mut self, fmt: &str, arg: &Value) -> Result<Value, 运行时错误> {
         let mut used = 0usize;
         let (items, named) = match arg {
             Value::Tuple(t) => (t.as_ref().clone(), None),
@@ -4307,7 +4307,7 @@ impl Vm {
         conv: char,
         v: &Value,
         prec: Option<usize>,
-    ) -> Result<String, RuntimeError> {
+    ) -> Result<String, 运行时错误> {
         let as_float = |v: &Value| -> Option<f64> { v.as_number().map(|n| n.as_f64()) };
         let as_int = |v: &Value| -> Option<i128> {
             match v {
@@ -4401,7 +4401,7 @@ impl Vm {
         }
     }
 
-    fn number_op(&mut self, op: BinOp, x: crate::值::Number, y: crate::值::Number) -> Result<Value, RuntimeError> {
+    fn number_op(&mut self, op: BinOp, x: crate::值::Number, y: crate::值::Number) -> Result<Value, 运行时错误> {
         use crate::值::Number;
         use BinOp::*;
         let both_int = x.is_int() && y.is_int();
@@ -4496,7 +4496,7 @@ impl Vm {
         op: BinOp,
         x: (i128, u32),
         y: (i128, u32),
-    ) -> Result<Value, RuntimeError> {
+    ) -> Result<Value, 运行时错误> {
         use BinOp::*;
         let overflow = || self.runtime_error("OverflowError", "十进制运算结果超出范围");
         let zero = |me: &mut Self| me.runtime_error("ZeroDivisionError", "十进制除以零");
@@ -4639,7 +4639,7 @@ impl Vm {
         op: BinOp,
         x: (i64, i64),
         y: (i64, i64),
-    ) -> Result<Value, RuntimeError> {
+    ) -> Result<Value, 运行时错误> {
         use BinOp::*;
         let overflow = || self.runtime_error("OverflowError", "分数运算结果超出 64 位整数范围");
         match op {
@@ -4757,7 +4757,7 @@ impl Vm {
         op: BinOp,
         x: (f64, f64),
         y: (f64, f64),
-    ) -> Result<Value, RuntimeError> {
+    ) -> Result<Value, 运行时错误> {
         use BinOp::*;
         let make = |re: f64, im: f64| Value::Complex(re, im);
         match op {
@@ -4824,7 +4824,7 @@ impl Vm {
         }
     }
 
-    pub fn unary_op(&mut self, op: UnOp, a: &Value) -> Result<Value, RuntimeError> {
+    pub fn unary_op(&mut self, op: UnOp, a: &Value) -> Result<Value, 运行时错误> {
         match op {
             UnOp::Not => Ok(Value::Bool(!self.is_truthy(a)?)),
             UnOp::UAdd => {
@@ -4883,7 +4883,7 @@ impl Vm {
         }
     }
 
-    fn slot_unary(&mut self, a: &Value, cn: &str, en: &str) -> Result<Value, RuntimeError> {
+    fn slot_unary(&mut self, a: &Value, cn: &str, en: &str) -> Result<Value, 运行时错误> {
         let t = self.type_of(a);
         if let Some(f) = t.lookup_special(cn, en) {
             return self.call_value(&f, vec![a.clone()], vec![]);
@@ -4894,7 +4894,7 @@ impl Vm {
         ))
     }
 
-    pub fn compare(&mut self, op: CmpOp, a: &Value, b: &Value) -> Result<Value, RuntimeError> {
+    pub fn compare(&mut self, op: CmpOp, a: &Value, b: &Value) -> Result<Value, 运行时错误> {
         use CmpOp::*;
         match op {
             Is => return Ok(Value::Bool(value_identical(a, b))),
@@ -4938,7 +4938,7 @@ impl Vm {
         &self,
         a: &Value,
         b: &Value,
-    ) -> Result<Option<std::cmp::Ordering>, RuntimeError> {
+    ) -> Result<Option<std::cmp::Ordering>, 运行时错误> {
         if matches!(a, Value::Big(_)) || matches!(b, Value::Big(_)) {
             if let (Some(x), Some(y)) = (a.大整数值(), b.大整数值()) {
                 return Ok(Some(x.cmp(&y)));
@@ -5018,7 +5018,7 @@ impl Vm {
     }
 
     /// `b` 是否包含 `a`。
-    fn contains(&mut self, container: &Value, item: &Value) -> Result<bool, RuntimeError> {
+    fn contains(&mut self, container: &Value, item: &Value) -> Result<bool, 运行时错误> {
         match container {
             // 惰性范围的成员判断用算术，不materialize。
             Value::Iterator(it) => {
@@ -5073,7 +5073,7 @@ impl Vm {
         callable: &Value,
         args: Vec<Value>,
         kwargs: Vec<(String, Value)>,
-    ) -> Result<Value, RuntimeError> {
+    ) -> Result<Value, 运行时错误> {
         if self.frames.len() > self.max_depth {
             return Err(self.runtime_error(
                 "RecursionError",
@@ -5152,7 +5152,7 @@ impl Vm {
         f: &Rc<Function>,
         args: Vec<Value>,
         kwargs: Vec<(String, Value)>,
-    ) -> Result<Value, RuntimeError> {
+    ) -> Result<Value, 运行时错误> {
         let code = f.code.clone();
         let mut frame = Frame::new(code.clone(), f.globals.clone(), f.closure.clone());
         self.bind_arguments(&code, &f.defaults, args, kwargs, &mut frame)?;
@@ -5213,7 +5213,7 @@ impl Vm {
         args: Vec<Value>,
         kwargs: Vec<(String, Value)>,
         frame: &mut Frame,
-    ) -> Result<(), RuntimeError> {
+    ) -> Result<(), 运行时错误> {
         // 形参不一定落在局部槽里：被内层函数捕获的形参会被符号表升级成闭包单元，
         // 那时它只出现在 `cellvars` 里，必须写进单元而不是 `locals`。
         enum Slot {
@@ -5353,7 +5353,7 @@ impl Vm {
         t: &Rc<crate::类型对象::TypeObject>,
         args: Vec<Value>,
         kwargs: Vec<(String, Value)>,
-    ) -> Result<Value, RuntimeError> {
+    ) -> Result<Value, 运行时错误> {
         // `类型(x)` 的单参数形式：返回 `x` 的类型。
         if Rc::ptr_eq(t, &self.btypes.type_type) && args.len() == 1 && kwargs.is_empty() {
             return Ok(Value::Type(self.type_of(&args[0])));
@@ -5887,7 +5887,7 @@ impl Vm {
         meta: &Rc<crate::类型对象::TypeObject>,
         args: &[Value],
         kwargs: &[(String, Value)],
-    ) -> Result<Value, RuntimeError> {
+    ) -> Result<Value, 运行时错误> {
         if args.len() != 3 {
             return Err(self.runtime_error(
                 "TypeError",
@@ -6012,7 +6012,7 @@ impl Vm {
         &mut self,
         code: &Rc<代码对象>,
         ns: Value,
-    ) -> Result<(Value, Vec<(String, Value)>), RuntimeError> {
+    ) -> Result<(Value, Vec<(String, Value)>), 运行时错误> {
         let globals = self
             .frames
             .last()
@@ -6041,7 +6041,7 @@ impl Vm {
     // —— 异常辅助 ——
 
     /// 把异常值转成运行时错误。
-    fn exception_value_to_error(&mut self, v: &Value) -> Result<RuntimeError, RuntimeError> {
+    fn exception_value_to_error(&mut self, v: &Value) -> Result<运行时错误, 运行时错误> {
         match v {
             Value::Instance(inst) => {
                 let t = inst.borrow().class.clone();
@@ -6053,7 +6053,7 @@ impl Vm {
                     .get("__消息__")
                     .map(|m| self.to_str(m).unwrap_or_default())
                     .unwrap_or_default();
-                let mut e = RuntimeError::new(&exc_type, message);
+                let mut e = 运行时错误::new(&exc_type, message);
                 e.payload = Some(v.clone());
                 // 异常链与回溯对象：从实例的 `__原因__`/`__上下文__`/`__回溯__` 转成 Rust 结构。
                 let (cause, context, suppress, tb) = {
@@ -6096,13 +6096,13 @@ impl Vm {
         }
     }
 
-    /// 把异常实例转成 `RuntimeError`（含原因/上下文/回溯），递归深度设上限。
-    fn instance_failure(&mut self, v: &Value, depth: usize) -> RuntimeError {
+    /// 把异常实例转成 `运行时错误`（含原因/上下文/回溯），递归深度设上限。
+    fn instance_failure(&mut self, v: &Value, depth: usize) -> 运行时错误 {
         if depth > 32 {
-            return RuntimeError::new("RecursionError", "异常链过深");
+            return 运行时错误::new("RecursionError", "异常链过深");
         }
         let Value::Instance(inst) = v else {
-            return RuntimeError::new("Exception", self.to_str(v).unwrap_or_default());
+            return 运行时错误::new("Exception", self.to_str(v).unwrap_or_default());
         };
         let t = inst.borrow().class.clone();
         let name = t.name.borrow().clone();
@@ -6113,7 +6113,7 @@ impl Vm {
         }
         .map(|m| self.to_str(&m).unwrap_or_default())
         .unwrap_or_default();
-        let mut e = RuntimeError::new(&name, message);
+        let mut e = 运行时错误::new(&name, message);
         e.payload = Some(v.clone());
         let (cause, context, suppress, tb) = {
             let i = inst.borrow();
@@ -6140,8 +6140,8 @@ impl Vm {
         e
     }
 
-    /// 把实例上已有的 `__原因__`/`__上下文__` 同步进 `RuntimeError`（抛出时补挂后调用）。
-    fn sync_chain_from_instance(&mut self, err: &mut RuntimeError, exc: &Value) {
+    /// 把实例上已有的 `__原因__`/`__上下文__` 同步进 `运行时错误`（抛出时补挂后调用）。
+    fn sync_chain_from_instance(&mut self, err: &mut 运行时错误, exc: &Value) {
         let Value::Instance(i) = exc else {
             return;
         };
@@ -6211,7 +6211,7 @@ impl Vm {
 
     /// 给异常实例挂上隐式上下文（`__上下文__`）：正在处理别的异常时又抛出新的，
     /// CPython 会记住前一个。显式的 `从` 原因由 `RaiseFrom` 另写入 `__原因__`。
-    fn attach_implicit_context(&mut self, err: &mut RuntimeError) {
+    fn attach_implicit_context(&mut self, err: &mut 运行时错误) {
         let victim = match err.payload.as_ref() {
             Some(v @ Value::Instance(_)) => v.clone(),
             _ => return,
@@ -6238,7 +6238,7 @@ impl Vm {
     }
 
     /// 异常实例是否匹配给定的类型。
-    fn exception_matches(&mut self, exc: &Value, typ: &Value) -> Result<bool, RuntimeError> {
+    fn exception_matches(&mut self, exc: &Value, typ: &Value) -> Result<bool, 运行时错误> {
         match typ {
             Value::Type(t) => {
                 if let Value::Instance(i) = exc {
@@ -6266,7 +6266,7 @@ impl Vm {
     // —— 文本化 ——
 
     /// `str(x)` 的结果。
-    pub fn to_str(&mut self, v: &Value) -> Result<String, RuntimeError> {
+    pub fn to_str(&mut self, v: &Value) -> Result<String, 运行时错误> {
         match v {
             Value::Str(s) => Ok(s.to_string()),
             Value::Fraction(数值实参, den) => Ok(if *den == 1 {
@@ -6312,7 +6312,7 @@ impl Vm {
     }
 
     /// 异常实例携带的消息文本。
-    pub fn exception_message(&mut self, v: &Value) -> Result<Value, RuntimeError> {
+    pub fn exception_message(&mut self, v: &Value) -> Result<Value, 运行时错误> {
         if let Value::Instance(i) = v {
             let stored = i.borrow().dict.borrow().get("__消息__").cloned();
             if let Some(m) = stored {
@@ -6334,7 +6334,7 @@ impl Vm {
     }
 
     /// `repr(x)` 的结果。
-    pub fn repr_of(&mut self, v: &Value) -> Result<String, RuntimeError> {
+    pub fn repr_of(&mut self, v: &Value) -> Result<String, 运行时错误> {
         match v {
             Value::Future(f) => Ok(if f.borrow().is_pending() {
                 "<未来（等待中）>".to_string()
@@ -6490,7 +6490,7 @@ impl Vm {
     ///    于是循环导入拿到的是「跑到一半的模块」，而不是无限递归。
     /// 2. **导入子模块会先导入父包**，并把子模块挂成父包的属性。
     /// 3. 模块自己的命名空间里放 `__名称__` / `__文件__` / `__包名__`。
-    pub fn import_module(&mut self, name: &str) -> Result<Value, RuntimeError> {
+    pub fn import_module(&mut self, name: &str) -> Result<Value, 运行时错误> {
         let name = name.trim_end_matches('.').to_string();
         if name.is_empty() {
             return Err(self.runtime_error("ImportError", "导入的模块名是空的"));
@@ -6596,7 +6596,7 @@ impl Vm {
     ///
     /// 与 [`Vm::import_module`] 的区别：源码已经嵌在可执行文件里（`include_str!`），
     /// 不落磁盘；模块在独立的全局命名空间里执行，执行完把名字收进模块字典。
-    pub fn install_source_module(&mut self, name: &str, src: &str) -> Result<(), RuntimeError> {
+    pub fn install_source_module(&mut self, name: &str, src: &str) -> Result<(), 运行时错误> {
         let shown = format!("<内置模块 {}>", name);
         let ast = crate::解析器::parse_source(src, &shown).map_err(|e| {
             self.runtime_error("SyntaxError", format!("内置模块 “{}” 有语法错误：{}", name, e))
@@ -6638,7 +6638,7 @@ impl Vm {
     ///
     /// `捕获*` 的拆分逻辑用源语言写在 `src/异常组.y` 里，启动时执行成
     /// 模块对象；虚拟机按名字取函数调用，避免在 Rust 侧重复实现一遍。
-    fn excgroup_call(&mut self, name: &str, args: Vec<Value>) -> Result<Value, RuntimeError> {
+    fn excgroup_call(&mut self, name: &str, args: Vec<Value>) -> Result<Value, 运行时错误> {
         let module = self.modules.borrow().get("异常组").cloned();
         let func = match module {
             Some(Value::Module(m)) => m.borrow().dict.borrow().get(name).cloned(),
@@ -6660,7 +6660,7 @@ impl Vm {
         &self,
         module: &str,
         level: usize,
-    ) -> Result<String, RuntimeError> {
+    ) -> Result<String, 运行时错误> {
         if level == 0 {
             return Ok(module.to_string());
         }
@@ -6674,7 +6674,7 @@ impl Vm {
             climbed += 1;
         }
         if base.is_empty() {
-            return Err(RuntimeError::new(
+            return Err(运行时错误::new(
                 "ImportError",
                 format!(
                     "相对导入（{} 个点）超出了顶层包：最多只能上溯到顶层",
@@ -6706,7 +6706,7 @@ impl Vm {
         &mut self,
         module: &str,
         attr: &str,
-    ) -> Result<Value, RuntimeError> {
+    ) -> Result<Value, 运行时错误> {
         let m = self.import_module(module)?;
         if let Value::Module(mm) = &m {
             if let Some(v) = mm.borrow().dict.borrow().get(attr).cloned() {
@@ -6721,7 +6721,7 @@ impl Vm {
         };
         match self.import_module(&full) {
             Ok(v) => Ok(v),
-            Err(_) => Err(RuntimeError::new(
+            Err(_) => Err(运行时错误::new(
                 "ImportError",
                 format!(
                 "模块 “{}” 既没有属性 “{}”，也不是它的子模块{}",
@@ -6928,7 +6928,7 @@ pub fn call_callable(
     callable: &Value,
     args: Vec<Value>,
     kwargs: Vec<(String, Value)>,
-) -> Result<Value, RuntimeError> {
+) -> Result<Value, 运行时错误> {
     match callable {
         Value::Builtin(b) => {
             let func = b.func;
@@ -6939,7 +6939,7 @@ pub fn call_callable(
             let mut vm = Vm::new()?;
             vm.call_function(f, args, kwargs)
         }
-        other => Err(RuntimeError::new(
+        other => Err(运行时错误::new(
             "TypeError",
             format!("{} 不是可调用对象", other.type_name()),
         )),

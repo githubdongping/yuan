@@ -27,7 +27,7 @@ impl fmt::Display for TraceEntry {
 
 /// 运行时错误。
 #[derive(Clone, Debug)]
-pub struct RuntimeError {
+pub struct 运行时错误 {
     /// 异常类（类型对象）。
     pub exc_type: Rc<str>,
     /// 异常消息（不含类名）。
@@ -39,16 +39,16 @@ pub struct RuntimeError {
     /// 这样 `捕获 值错误:` 才能按**类型对象**匹配，而不是只按名字。
     pub payload: Option<Value>,
     /// 显式原因（`抛出 X 从 原因`）。
-    pub cause: Option<Box<RuntimeError>>,
+    pub cause: Option<Box<运行时错误>>,
     /// 隐式上下文（处理异常时又抛出新的异常）。
-    pub context: Option<Box<RuntimeError>>,
+    pub context: Option<Box<运行时错误>>,
     /// `从 空` 时抑制上下文显示。
     pub suppress_context: bool,
 }
 
-impl RuntimeError {
+impl 运行时错误 {
     pub fn new(exc_type: &str, message: impl Into<String>) -> Self {
-        RuntimeError {
+        运行时错误 {
             exc_type: Rc::from(exc_type),
             message: message.into(),
             traceback: Vec::new(),
@@ -76,7 +76,7 @@ impl RuntimeError {
     }
 }
 
-impl fmt::Display for RuntimeError {
+impl fmt::Display for 运行时错误 {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "{}: {}", self.display_name(), self.message)
     }
@@ -102,4 +102,4 @@ impl fmt::Display for CompileError {
 }
 
 /// 求值器的通用错误信封：要么拿到值，要么拿到错误。
-pub type EvalResult<T> = Result<T, RuntimeError>;
+pub type EvalResult<T> = Result<T, 运行时错误>;

@@ -18,8 +18,8 @@ fn 取字节值(v: &Value) -> Option<Vec<u8>> {
     }
 }
 
-fn 字节值(v: &Value) -> Result<Vec<u8>, RuntimeError> {
-    取字节值(v).ok_or_else(|| RuntimeError::new("TypeError", "需要字节串或文本"))
+fn 字节值(v: &Value) -> Result<Vec<u8>, 运行时错误> {
+    取字节值(v).ok_or_else(|| 运行时错误::new("TypeError", "需要字节串或文本"))
 }
 
 fn 校验和字节(data: &[u8]) -> u32 {
@@ -63,15 +63,15 @@ fn 压缩数据(data: &[u8]) -> Vec<u8> {
     out
 }
 
-fn 解压数据(data: &[u8]) -> Result<Vec<u8>, RuntimeError> {
+fn 解压数据(data: &[u8]) -> Result<Vec<u8>, 运行时错误> {
     if data.len() < 18 || data[0] != 0x1f || data[1] != 0x8b || data[2] != 0x08 {
-        return Err(RuntimeError::new("OSError", "不是有效的 gzip 数据"));
+        return Err(运行时错误::new("OSError", "不是有效的 gzip 数据"));
     }
     let flg = data[3];
     let mut pos = 10usize;
     if flg & 0x04 != 0 {
         if pos + 2 > data.len() {
-            return Err(RuntimeError::new("OSError", "gzip 头部损坏"));
+            return Err(运行时错误::new("OSError", "gzip 头部损坏"));
         }
         let xlen = u16::from_le_bytes([data[pos], data[pos + 1]]) as usize;
         pos += 2 + xlen;
@@ -94,22 +94,22 @@ fn 解压数据(data: &[u8]) -> Result<Vec<u8>, RuntimeError> {
     let mut out: Vec<u8> = Vec::new();
     loop {
         if pos >= data.len() {
-            return Err(RuntimeError::new("OSError", "gzip 数据被截断"));
+            return Err(运行时错误::new("OSError", "gzip 数据被截断"));
         }
         let hdr = data[pos];
         pos += 1;
         let final_block = hdr & 1 != 0;
         let btype = (hdr >> 1) & 0x03;
         if btype != 0 {
-            return Err(RuntimeError::new("OSError", "暂不支持压缩的 gzip 块"));
+            return Err(运行时错误::new("OSError", "暂不支持压缩的 gzip 块"));
         }
         if pos + 4 > data.len() {
-            return Err(RuntimeError::new("OSError", "gzip 数据被截断"));
+            return Err(运行时错误::new("OSError", "gzip 数据被截断"));
         }
         let len = u16::from_le_bytes([data[pos], data[pos + 1]]) as usize;
         pos += 4;
         if pos + len > data.len() {
-            return Err(RuntimeError::new("OSError", "gzip 数据被截断"));
+            return Err(运行时错误::new("OSError", "gzip 数据被截断"));
         }
         out.extend_from_slice(&data[pos..pos + len]);
         pos += len;
@@ -129,37 +129,37 @@ fn 建压缩() -> Value {
     b.finish("压缩")
 }
 
-fn 压缩函数(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 压缩函数(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, 运行时错误> {
     let data = 字节值(&取实参(&args, 0)?)?;
     Ok(Value::Bytes(Rc::new(压缩数据(&data))))
 }
 
-fn 解压函数(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 解压函数(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, 运行时错误> {
     let data = 字节值(&取实参(&args, 0)?)?;
     Ok(Value::Bytes(Rc::new(解压数据(&data)?)))
 }
 
-fn 压缩文件(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 压缩文件(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, 运行时错误> {
     let src = string(&args, 0)?;
     let dst = string(&args, 1)?;
     let data = std::fs::read(&src).map_err(|e| {
-        RuntimeError::new("OSError", format!("无法读取文件 “{}”：{}", src, e.kind()))
+        运行时错误::new("OSError", format!("无法读取文件 “{}”：{}", src, e.kind()))
     })?;
     std::fs::write(&dst, 压缩数据(&data)).map_err(|e| {
-        RuntimeError::new("OSError", format!("无法写入文件 “{}”：{}", dst, e.kind()))
+        运行时错误::new("OSError", format!("无法写入文件 “{}”：{}", dst, e.kind()))
     })?;
     Ok(Value::None)
 }
 
-fn 解压文件(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 解压文件(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, 运行时错误> {
     let src = string(&args, 0)?;
     let dst = string(&args, 1)?;
     let data = std::fs::read(&src).map_err(|e| {
-        RuntimeError::new("OSError", format!("无法读取文件 “{}”：{}", src, e.kind()))
+        运行时错误::new("OSError", format!("无法读取文件 “{}”：{}", src, e.kind()))
     })?;
     let raw = 解压数据(&data)?;
     std::fs::write(&dst, raw).map_err(|e| {
-        RuntimeError::new("OSError", format!("无法写入文件 “{}”：{}", dst, e.kind()))
+        运行时错误::new("OSError", format!("无法写入文件 “{}”：{}", dst, e.kind()))
     })?;
     Ok(Value::None)
 }
@@ -238,7 +238,7 @@ fn 取32位(data: &[u8], pos: usize) -> Option<u32> {
     ]))
 }
 
-fn 压缩包条目(data: &[u8]) -> Result<Vec<(String, Vec<u8>)>, RuntimeError> {
+fn 压缩包条目(data: &[u8]) -> Result<Vec<(String, Vec<u8>)>, 运行时错误> {
     // 从目录末尾往前找 EOCD。
     let mut eocd = None;
     let mut i = data.len().saturating_sub(22);
@@ -252,14 +252,14 @@ fn 压缩包条目(data: &[u8]) -> Result<Vec<(String, Vec<u8>)>, RuntimeError> 
         }
         i -= 1;
     }
-    let eocd = eocd.ok_or_else(|| RuntimeError::new("OSError", "不是有效的 zip 数据"))?;
+    let eocd = eocd.ok_or_else(|| 运行时错误::new("OSError", "不是有效的 zip 数据"))?;
     let count = 取16位(data, eocd + 10).unwrap_or(0) as usize;
     let cd_offset = 取32位(data, eocd + 16).unwrap_or(0) as usize;
     let mut pos = cd_offset;
     let mut out: Vec<(String, Vec<u8>)> = Vec::new();
     for _ in 0..count {
         if 取32位(data, pos) != Some(0x0201_4b50) {
-            return Err(RuntimeError::new("OSError", "zip 目录损坏"));
+            return Err(运行时错误::new("OSError", "zip 目录损坏"));
         }
         let method = 取16位(data, pos + 10).unwrap_or(0);
         let csize = 取32位(data, pos + 20).unwrap_or(0) as usize;
@@ -270,20 +270,20 @@ fn 压缩包条目(data: &[u8]) -> Result<Vec<(String, Vec<u8>)>, RuntimeError> 
         let name_start = pos + 46;
         let name_end = name_start + name_len;
         if name_end > data.len() {
-            return Err(RuntimeError::new("OSError", "zip 目录损坏"));
+            return Err(运行时错误::new("OSError", "zip 目录损坏"));
         }
         let name = String::from_utf8_lossy(&data[name_start..name_end]).to_string();
         let lname_len = 取16位(data, local_off + 26).unwrap_or(0) as usize;
         let lextra_len = 取16位(data, local_off + 28).unwrap_or(0) as usize;
         let data_start = local_off + 30 + lname_len + lextra_len;
         if data_start + csize > data.len() {
-            return Err(RuntimeError::new("OSError", "zip 数据损坏"));
+            return Err(运行时错误::new("OSError", "zip 数据损坏"));
         }
         let raw = &data[data_start..data_start + csize];
         let body = if method == 0 {
             raw.to_vec()
         } else {
-            return Err(RuntimeError::new("OSError", "暂不支持压缩的 zip 条目"));
+            return Err(运行时错误::new("OSError", "暂不支持压缩的 zip 条目"));
         };
         out.push((name, body));
         pos = name_end + extra_len + comment_len;
@@ -300,14 +300,14 @@ fn 建压缩包() -> Value {
     b.finish("压缩包")
 }
 
-fn 压缩包打包到(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 压缩包打包到(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, 运行时错误> {
     let mut entries: Vec<(String, Vec<u8>)> = Vec::new();
     let mut i = 0usize;
     while i + 1 < args.len() {
         let data = 字节值(&args[i])?;
         let name = match &args[i + 1] {
             Value::Str(s) => s.to_string(),
-            _ => return Err(RuntimeError::new("TypeError", "打包 需要 (内容, 名字) 成对出现")),
+            _ => return Err(运行时错误::new("TypeError", "打包 需要 (内容, 名字) 成对出现")),
         };
         entries.push((name, data));
         i += 2;
@@ -315,7 +315,7 @@ fn 压缩包打包到(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeEr
     Ok(Value::Bytes(Rc::new(压缩包打包(&entries))))
 }
 
-fn 压缩包列表(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 压缩包列表(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, 运行时错误> {
     let data = 字节值(&取实参(&args, 0)?)?;
     let entries = 压缩包条目(&data)?;
     let out: Vec<Value> = entries
@@ -330,7 +330,7 @@ fn 压缩包列表(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError
     Ok(Value::new_list(out))
 }
 
-fn 压缩包读(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 压缩包读(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, 运行时错误> {
     let data = 字节值(&取实参(&args, 0)?)?;
     let name = string(&args, 1)?;
     let entries = 压缩包条目(&data)?;
@@ -339,17 +339,17 @@ fn 压缩包读(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
             return Ok(Value::Bytes(Rc::new(body)));
         }
     }
-    Err(RuntimeError::new(
+    Err(运行时错误::new(
         "KeyError",
         format!("压缩包里没有条目 “{}”", name),
     ))
 }
 
-fn 压缩包写文件(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 压缩包写文件(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, 运行时错误> {
     let data = 字节值(&取实参(&args, 0)?)?;
     let path = string(&args, 1)?;
     std::fs::write(&path, data).map_err(|e| {
-        RuntimeError::new("OSError", format!("无法写入文件 “{}”：{}", path, e.kind()))
+        运行时错误::new("OSError", format!("无法写入文件 “{}”：{}", path, e.kind()))
     })?;
     Ok(Value::None)
 }
@@ -406,7 +406,7 @@ fn 数据行相等(row: &[Value], columns: &[String], cond_col: &str, cond_val: 
     }
 }
 
-fn 数据库执行语句(state: &mut DbState, sql: &str) -> Result<Value, RuntimeError> {
+fn 数据库执行语句(state: &mut DbState, sql: &str) -> Result<Value, 运行时错误> {
     let toks = 数据库分词(sql);
     if toks.is_empty() {
         return Ok(Value::None);
@@ -414,7 +414,7 @@ fn 数据库执行语句(state: &mut DbState, sql: &str) -> Result<Value, Runtim
     match toks[0].as_str() {
         "建表" | "CREATE" => {
             if toks.len() < 3 {
-                return Err(RuntimeError::new("DatabaseError", "建表 语法：建表 表名 (列1, 列2, ...)"));
+                return Err(运行时错误::new("DatabaseError", "建表 语法：建表 表名 (列1, 列2, ...)"));
             }
             let name = toks[1].clone();
             let columns: Vec<String> = toks[2..].to_vec();
@@ -430,7 +430,7 @@ fn 数据库执行语句(state: &mut DbState, sql: &str) -> Result<Value, Runtim
         }
         "插入" | "INSERT" => {
             if toks.len() < 4 {
-                return Err(RuntimeError::new("DatabaseError", "插入 语法：插入 表名 (列1, 列2) 值 (v1, v2)"));
+                return Err(运行时错误::new("DatabaseError", "插入 语法：插入 表名 (列1, 列2) 值 (v1, v2)"));
             }
             let name = toks[1].clone();
             let mut cols: Vec<String> = Vec::new();
@@ -445,7 +445,7 @@ fn 数据库执行语句(state: &mut DbState, sql: &str) -> Result<Value, Runtim
                 .tables
                 .iter_mut()
                 .find(|(n, _)| *n == name)
-                .ok_or_else(|| RuntimeError::new("DatabaseError", format!("没有表 “{}”", name)))?
+                .ok_or_else(|| 运行时错误::new("DatabaseError", format!("没有表 “{}”", name)))?
                 .1
                 .clone();
             let mut row: Vec<Value> = vec![Value::None; table.columns.len()];
@@ -472,7 +472,7 @@ fn 数据库执行语句(state: &mut DbState, sql: &str) -> Result<Value, Runtim
             }
             i += 1;
             if i >= toks.len() {
-                return Err(RuntimeError::new("DatabaseError", "查询 缺少表名"));
+                return Err(运行时错误::new("DatabaseError", "查询 缺少表名"));
             }
             let name = toks[i].clone();
             i += 1;
@@ -484,7 +484,7 @@ fn 数据库执行语句(state: &mut DbState, sql: &str) -> Result<Value, Runtim
                 .tables
                 .iter()
                 .find(|(n, _)| *n == name)
-                .ok_or_else(|| RuntimeError::new("DatabaseError", format!("没有表 “{}”", name)))?
+                .ok_or_else(|| 运行时错误::new("DatabaseError", format!("没有表 “{}”", name)))?
                 .1
                 .clone();
             let mut rows: Vec<Value> = Vec::new();
@@ -512,7 +512,7 @@ fn 数据库执行语句(state: &mut DbState, sql: &str) -> Result<Value, Runtim
         }
         "更新" | "UPDATE" => {
             if toks.len() < 4 {
-                return Err(RuntimeError::new("DatabaseError", "更新 语法：更新 表名 设 列 = 值 ..."));
+                return Err(运行时错误::new("DatabaseError", "更新 语法：更新 表名 设 列 = 值 ..."));
             }
             let name = toks[1].clone();
             let mut i = 2usize;
@@ -569,7 +569,7 @@ fn 数据库执行语句(state: &mut DbState, sql: &str) -> Result<Value, Runtim
             }
             Ok(Value::None)
         }
-        other => Err(RuntimeError::new(
+        other => Err(运行时错误::new(
             "DatabaseError",
             format!("不支持的 SQL 语句 “{}”", other),
         )),
@@ -584,7 +584,7 @@ fn 建数据库() -> Value {
     b.finish("数据库")
 }
 
-fn 数据库连接(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 数据库连接(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, 运行时错误> {
     let name = match args.first() {
         Some(Value::Str(s)) => s.to_string(),
         _ => ":内存:".to_string(),
@@ -598,18 +598,18 @@ fn 数据库连接(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError
     Ok(Value::new_dict(d))
 }
 
-fn 数据库名字(args: &[Value], i: usize) -> Result<String, RuntimeError> {
+fn 数据库名字(args: &[Value], i: usize) -> Result<String, 运行时错误> {
     match 取实参(args, i)? {
         Value::Dict(d) => match d.borrow().get(&文本值("名字")) {
             Some(Value::Str(s)) => Ok(s.to_string()),
-            _ => Err(RuntimeError::new("TypeError", "数据库连接缺少名字")),
+            _ => Err(运行时错误::new("TypeError", "数据库连接缺少名字")),
         },
         Value::Str(s) => Ok(s.to_string()),
-        _ => Err(RuntimeError::new("TypeError", "需要一个数据库连接")),
+        _ => Err(运行时错误::new("TypeError", "需要一个数据库连接")),
     }
 }
 
-fn 数据库执行(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 数据库执行(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, 运行时错误> {
     let name = 数据库名字(&args, 0)?;
     let sql = string(&args, 1)?;
     DB_STATES.with(|c| {
@@ -617,19 +617,19 @@ fn 数据库执行(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError
         let state = states
             .iter_mut()
             .find(|(n, _)| *n == name)
-            .ok_or_else(|| RuntimeError::new("DatabaseError", "连接已经失效"))?;
+            .ok_or_else(|| 运行时错误::new("DatabaseError", "连接已经失效"))?;
         数据库执行语句(&mut state.1, &sql)
     })
 }
 
-fn 数据库表名(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 数据库表名(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, 运行时错误> {
     let name = 数据库名字(&args, 0)?;
     DB_STATES.with(|c| {
         let states = c.borrow();
         let state = states
             .iter()
             .find(|(n, _)| *n == name)
-            .ok_or_else(|| RuntimeError::new("DatabaseError", "连接已经失效"))?;
+            .ok_or_else(|| 运行时错误::new("DatabaseError", "连接已经失效"))?;
         let names: Vec<Value> = state
             .1
             .tables
@@ -668,7 +668,7 @@ fn 建线程() -> Value {
     b.finish("线程")
 }
 
-fn 线程启动(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 线程启动(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, 运行时错误> {
     let func = 取实参(&args, 0)?;
     let name = match args.get(1) {
         Some(Value::Str(s)) => s.to_string(),
@@ -685,14 +685,14 @@ fn 线程启动(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(文本值(name))
 }
 
-fn 线程运行一个(vm: &mut Vm, idx: usize) -> Result<(String, Value), RuntimeError> {
+fn 线程运行一个(vm: &mut Vm, idx: usize) -> Result<(String, Value), 运行时错误> {
     let task = THREAD_TASKS.with(|c| c.borrow_mut().remove(idx));
     let r = vm.call_value(&task.func, task.args, vec![])?;
     THREAD_DONE.with(|c| c.borrow_mut().push((task.name.clone(), r.clone())));
     Ok((task.name, r))
 }
 
-fn 线程等待(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 线程等待(vm: &mut Vm, args: Vec<Value>) -> Result<Value, 运行时错误> {
     let name = string(&args, 0)?;
     if let Some(v) = THREAD_DONE.with(|c| {
         c.borrow()
@@ -703,19 +703,19 @@ fn 线程等待(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
         return Ok(v);
     }
     let idx = THREAD_TASKS.with(|c| c.borrow().iter().position(|t| t.name == name));
-    let idx = idx.ok_or_else(|| RuntimeError::new("RuntimeError", format!("没有线程 “{}”", name)))?;
+    let idx = idx.ok_or_else(|| 运行时错误::new("RuntimeError", format!("没有线程 “{}”", name)))?;
     let (_, v) = 线程运行一个(vm, idx)?;
     Ok(v)
 }
 
-fn 线程等待全部(vm: &mut Vm, _args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 线程等待全部(vm: &mut Vm, _args: Vec<Value>) -> Result<Value, 运行时错误> {
     while THREAD_TASKS.with(|c| !c.borrow().is_empty()) {
         线程运行一个(vm, 0)?;
     }
     Ok(Value::None)
 }
 
-fn 线程待运行(_vm: &mut Vm, _args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 线程待运行(_vm: &mut Vm, _args: Vec<Value>) -> Result<Value, 运行时错误> {
     let names: Vec<Value> = THREAD_TASKS.with(|c| {
         c.borrow()
             .iter()
@@ -725,7 +725,7 @@ fn 线程待运行(_vm: &mut Vm, _args: Vec<Value>) -> Result<Value, RuntimeErro
     Ok(Value::new_list(names))
 }
 
-fn 线程已结束(_vm: &mut Vm, _args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 线程已结束(_vm: &mut Vm, _args: Vec<Value>) -> Result<Value, 运行时错误> {
     let names: Vec<Value> = THREAD_DONE.with(|c| {
         c.borrow()
             .iter()
@@ -735,12 +735,12 @@ fn 线程已结束(_vm: &mut Vm, _args: Vec<Value>) -> Result<Value, RuntimeErro
     Ok(Value::new_list(names))
 }
 
-fn 线程数(_vm: &mut Vm, _args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 线程数(_vm: &mut Vm, _args: Vec<Value>) -> Result<Value, 运行时错误> {
     let n = THREAD_TASKS.with(|c| c.borrow().len()) + THREAD_DONE.with(|c| c.borrow().len());
     Ok(Value::Int(n as i64))
 }
 
-fn 线程睡眠(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 线程睡眠(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, 运行时错误> {
     if let Some(Value::Float(secs)) = args.first() {
         let ms = (*secs * 1000.0) as u64;
         std::thread::sleep(std::time::Duration::from_millis(ms.min(5000)));
@@ -748,7 +748,7 @@ fn 线程睡眠(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(Value::None)
 }
 
-fn 线程加锁(_vm: &mut Vm, _args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 线程加锁(_vm: &mut Vm, _args: Vec<Value>) -> Result<Value, 运行时错误> {
     let mut d = crate::值::PyDict::new();
     d.insert(文本值("种类"), 文本值("锁"));
     Ok(Value::new_dict(d))
@@ -777,14 +777,14 @@ fn 解析地址(addr: &str) -> (String, i64) {
     }
 }
 
-fn 套接字名字(args: &[Value], i: usize) -> Result<String, RuntimeError> {
+fn 套接字名字(args: &[Value], i: usize) -> Result<String, 运行时错误> {
     match 取实参(args, i)? {
         Value::Str(s) => Ok(s.to_string()),
         Value::Dict(d) => match d.borrow().get(&文本值("名字")) {
             Some(Value::Str(s)) => Ok(s.to_string()),
-            _ => Err(RuntimeError::new("TypeError", "套接字对象缺少名字")),
+            _ => Err(运行时错误::new("TypeError", "套接字对象缺少名字")),
         },
-        _ => Err(RuntimeError::new("TypeError", "需要一个套接字")),
+        _ => Err(运行时错误::new("TypeError", "需要一个套接字")),
     }
 }
 
@@ -809,7 +809,7 @@ fn 建套接字() -> Value {
     b.finish("网络套接字")
 }
 
-fn 套接字新建(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 套接字新建(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, 运行时错误> {
     let kind = match args.first() {
         Some(Value::Str(s)) => s.to_string(),
         _ => "tcp".to_string(),
@@ -835,7 +835,7 @@ fn 套接字新建(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError
     Ok(Value::new_dict(d))
 }
 
-fn 套接字绑定(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 套接字绑定(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, 运行时错误> {
     let name = 套接字名字(&args, 0)?;
     let addr = string(&args, 1)?;
     let (host, port) = 解析地址(&addr);
@@ -847,7 +847,7 @@ fn 套接字绑定(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError
     Ok(文本值(addr))
 }
 
-fn 套接字连接(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 套接字连接(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, 运行时错误> {
     let name = 套接字名字(&args, 0)?;
     let addr = string(&args, 1)?;
     if let Some(s) = 套接字查找(&name) {
@@ -856,7 +856,7 @@ fn 套接字连接(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError
     Ok(文本值(addr))
 }
 
-fn 套接字发送(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 套接字发送(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, 运行时错误> {
     let name = 套接字名字(&args, 0)?;
     let data = 字节值(&取实参(&args, 1)?)?;
     let peer = 套接字查找(&name).and_then(|s| s.borrow().peer.clone());
@@ -878,22 +878,22 @@ fn 套接字发送(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError
     Ok(Value::Int(n))
 }
 
-fn 套接字接收(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 套接字接收(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, 运行时错误> {
     let name = 套接字名字(&args, 0)?;
-    let s = 套接字查找(&name).ok_or_else(|| RuntimeError::new("OSError", "套接字已关闭"))?;
+    let s = 套接字查找(&name).ok_or_else(|| 运行时错误::new("OSError", "套接字已关闭"))?;
     let data = {
         let mut st = s.borrow_mut();
         if st.inbox.is_empty() {
-            return Err(RuntimeError::new("OSError", "套接字没有可接收的数据"));
+            return Err(运行时错误::new("OSError", "套接字没有可接收的数据"));
         }
         st.inbox.remove(0)
     };
     Ok(Value::Bytes(Rc::new(data)))
 }
 
-fn 套接字取地址(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 套接字取地址(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, 运行时错误> {
     let name = 套接字名字(&args, 0)?;
-    let s = 套接字查找(&name).ok_or_else(|| RuntimeError::new("OSError", "套接字已关闭"))?;
+    let s = 套接字查找(&name).ok_or_else(|| 运行时错误::new("OSError", "套接字已关闭"))?;
     let (host, port) = {
         let st = s.borrow();
         (st.addr.clone(), st.port)
@@ -904,7 +904,7 @@ fn 套接字取地址(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeEr
     Ok(Value::new_dict(d))
 }
 
-fn 套接字关闭(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 套接字关闭(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, 运行时错误> {
     let name = 套接字名字(&args, 0)?;
     SOCKS.with(|c| c.borrow_mut().retain(|s| s.borrow().name != name));
     Ok(Value::None)
@@ -920,12 +920,12 @@ fn 建子进程() -> Value {
     b.finish("子进程")
 }
 
-fn 子进程运行(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 子进程运行(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, 运行时错误> {
     let cmd = string(&args, 0)?;
     let out = Command::new("cmd")
         .args(["/C", &cmd])
         .output()
-        .map_err(|e| RuntimeError::new("OSError", format!("无法运行命令：{}", e)))?;
+        .map_err(|e| 运行时错误::new("OSError", format!("无法运行命令：{}", e)))?;
     let mut d = crate::值::PyDict::new();
     d.insert(文本值("返回码"), Value::Int(out.status.code().unwrap_or(-1) as i64));
     d.insert(
@@ -939,7 +939,7 @@ fn 子进程运行(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError
     Ok(Value::new_dict(d))
 }
 
-fn 子进程调用(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 子进程调用(vm: &mut Vm, args: Vec<Value>) -> Result<Value, 运行时错误> {
     let r = 子进程运行(vm, args)?;
     if let Value::Dict(d) = &r {
         return Ok(d.borrow().get(&文本值("返回码")).cloned().unwrap_or(Value::Int(-1)));
@@ -947,11 +947,11 @@ fn 子进程调用(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError>
     Ok(Value::Int(-1))
 }
 
-fn 子进程启动(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 子进程启动(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, 运行时错误> {
     let cmd = string(&args, 0)?;
     let child = Command::new("cmd")
         .args(["/C", &cmd])
         .spawn()
-        .map_err(|e| RuntimeError::new("OSError", format!("无法启动命令：{}", e)))?;
+        .map_err(|e| 运行时错误::new("OSError", format!("无法启动命令：{}", e)))?;
     Ok(Value::Int(child.id() as i64))
 }
