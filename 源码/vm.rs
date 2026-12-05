@@ -455,6 +455,73 @@ impl Vm {
             if self.调试.is_some() {
                 self.调试检查(&instr)?;
             }
+            // 快路径：最常见的几条指令直接在这里处理，省掉一次函数调用与完整分发。
+            let fast_done = {
+                let f = self.frames.last_mut().unwrap();
+                match &instr.op {
+                    crate::code::Op::LoadFast(i) => {
+                        let v = f.locals.get(*i).cloned().unwrap_or(Value::None);
+                        f.stack.push(v);
+                        true
+                    }
+                    crate::code::Op::StoreFast(i) => {
+                        let v = f.stack.pop().unwrap_or(Value::None);
+                        if *i < f.locals.len() {
+                            f.locals[*i] = v;
+                        }
+                        true
+                    }
+                    crate::code::Op::LoadConst(i) => {
+                        let v = f.code.consts.get(*i).cloned().unwrap_or(Value::None);
+                        f.stack.push(v);
+                        true
+                    }
+                    crate::code::Op::Jump(t) => {
+                        f.pc = *t;
+                        true
+                    }
+                    crate::code::Op::PopJumpIfFalse(t) => {
+                        let v = f.stack.pop().unwrap_or(Value::None);
+                        match v {
+                            Value::Bool(false) => {
+                                f.pc = *t;
+                                true
+                            }
+                            Value::Bool(true) => true,
+                            other => {
+                                f.stack.push(other);
+                                false
+                            }
+                        }
+                    }
+                    crate::code::Op::BinaryOp(op) => {
+                        let b = f.stack.pop().unwrap_or(Value::None);
+                        let a = f.stack.pop().unwrap_or(Value::None);
+                        let mut handled = false;
+                        if let (Value::Int(x), Value::Int(y)) = (&a, &b) {
+                            let r = match op {
+                                crate::ast::BinOp::Add => x.checked_add(*y),
+                                crate::ast::BinOp::Sub => x.checked_sub(*y),
+                                crate::ast::BinOp::Mul => x.checked_mul(*y),
+                                _ => None,
+                            };
+                            if let Some(z) = r {
+                                f.stack.push(Value::Int(z));
+                                handled = true;
+                            }
+                        }
+                        if !handled {
+                            f.stack.push(a);
+                            f.stack.push(b);
+                        }
+                        handled
+                    }
+                    _ => false,
+                }
+            };
+            if fast_done {
+                continue;
+            }
             match self.exec(instr) {
                 Ok(Flow::Continue) => {}
                 Ok(Flow::Await) => {
