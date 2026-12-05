@@ -1990,6 +1990,14 @@ print(根.find('子').text)
 print(ET.tostring(根, encoding='unicode'))
 '''
 
+CASES['123_时间扩展'] = r'''
+import time
+print(time.strftime("%Y-%m-%d %j %w %I %p", time.gmtime(1700000000)))
+print(time.strptime("2024-02-29", "%Y-%m-%d").tm_yday)
+print(time.strptime("2024-02-29 12:30:05", "%Y-%m-%d %H:%M:%S").tm_hour)
+print(time.strftime("%y/%m/%d", time.gmtime(0)))
+'''
+
 for name, code in CASES.items():
     src = os.path.join(tmp, name + '.py')
     io.open(src, 'w', encoding='utf-8', newline='').write(code)

@@ -382,6 +382,18 @@ fn format_epoch(secs: f64, fmt: &str) -> String {
             Some('H') => out.push_str(&format!("{:02}", hour)),
             Some('M') => out.push_str(&format!("{:02}", mi)),
             Some('S') => out.push_str(&format!("{:02}", sec)),
+            Some('y') => out.push_str(&format!("{:02}", year.rem_euclid(100))),
+            Some('j') => {
+                let yday = days - days_from_civil(year, 1, 1) + 1;
+                out.push_str(&format!("{:03}", yday));
+            }
+            Some('w') => out.push_str(&((days + 4).rem_euclid(7)).to_string()), // %w 星期日=0
+            Some('I') => {
+                let h12 = if hour % 12 == 0 { 12 } else { hour % 12 };
+                out.push_str(&format!("{:02}", h12));
+            }
+            Some('p') => out.push_str(if hour < 12 { "AM" } else { "PM" }),
+            Some('e') => out.push_str(&format!("{:2}", day)),
             Some('%') => out.push('%'),
             Some(other) => {
                 out.push('%');
@@ -407,6 +419,130 @@ fn civil_from_days(z: i64) -> (i64, u32, u32) {
     (if m <= 2 { y + 1 } else { y }, m, d)
 }
 
+
+fn t_time_ns(_vm: &mut Vm, _args: Vec<Value>) -> Result<Value, RuntimeError> {
+    Ok(Value::Int((now_secs() * 1_000_000_000.0) as i64))
+}
+
+fn 单调纳秒() -> i64 {
+    use std::time::Instant;
+    thread_local! {
+        static START: Cell<Option<Instant>> = const { Cell::new(None) };
+    }
+    START.with(|c| match c.get() {
+        Some(t) => t.elapsed().as_nanos() as i64,
+        None => {
+            c.set(Some(Instant::now()));
+            0
+        }
+    })
+}
+
+fn t_monotonic_ns(_vm: &mut Vm, _args: Vec<Value>) -> Result<Value, RuntimeError> {
+    Ok(Value::Int(单调纳秒()))
+}
+
+fn t_perf_counter_ns(_vm: &mut Vm, _args: Vec<Value>) -> Result<Value, RuntimeError> {
+    Ok(Value::Int(单调纳秒()))
+}
+
+fn t_ctime(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+    let secs = num(&args, 0)?;
+    let total = secs.floor() as i64;
+    let days = total.div_euclid(86_400);
+    let rem = total.rem_euclid(86_400);
+    let (hour, mi, sec) = (rem / 3600, (rem % 3600) / 60, rem % 60);
+    let (year, month, day) = civil_from_days(days);
+    let 星期 = ["一", "二", "三", "四", "五", "六", "日"];
+    let w = (days + 3).rem_euclid(7) as usize;
+    Ok(text_value(format!(
+        "{} 月 {:02} {:02} {:02}:{:02}:{:02} {}",
+        星期[w], month, day, hour, mi, sec, year
+    )))
+}
+
+/// `strptime` 的最小子集：`%Y %m %d %H %M %S %j`，返回与世界时同形的字典。
+fn t_strptime(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+    let fmt = string(&args, 0)?;
+    let text = string(&args, 1)?;
+    let fc: Vec<char> = fmt.chars().collect();
+    let tc: Vec<char> = text.chars().collect();
+    let mut fi = 0usize;
+    let mut ti = 0usize;
+    let mut 年 = 1970i64;
+    let mut 月 = 1i64;
+    let mut 日 = 1i64;
+    let mut 时 = 0i64;
+    let mut 分 = 0i64;
+    let mut 秒 = 0i64;
+    fn 读数(tc: &[char], ti: &mut usize, 位数: usize) -> Option<i64> {
+        let mut s = String::new();
+        while *ti < tc.len() && s.len() < 位数 && tc[*ti].is_ascii_digit() {
+            s.push(tc[*ti]);
+            *ti += 1;
+        }
+        s.parse::<i64>().ok()
+    }
+    while fi < fc.len() {
+        if fc[fi] != '%' {
+            if ti < tc.len() && tc[ti] == fc[fi] {
+                fi += 1;
+                ti += 1;
+                continue;
+            }
+            return Err(RuntimeError::new("ValueError", "解析时间：文本与格式不匹配"));
+        }
+        fi += 1;
+        if fi >= fc.len() {
+            break;
+        }
+        let c = fc[fi];
+        fi += 1;
+        match c {
+            'Y' => {
+                年 = 读数(&tc, &mut ti, 4).ok_or_else(|| RuntimeError::new("ValueError", "解析时间：缺少年"))?
+            }
+            'm' => {
+                月 = 读数(&tc, &mut ti, 2).ok_or_else(|| RuntimeError::new("ValueError", "解析时间：缺少月"))?
+            }
+            'd' => {
+                日 = 读数(&tc, &mut ti, 2).ok_or_else(|| RuntimeError::new("ValueError", "解析时间：缺少日"))?
+            }
+            'H' => {
+                时 = 读数(&tc, &mut ti, 2).ok_or_else(|| RuntimeError::new("ValueError", "解析时间：缺少时"))?
+            }
+            'M' => {
+                分 = 读数(&tc, &mut ti, 2).ok_or_else(|| RuntimeError::new("ValueError", "解析时间：缺少分"))?
+            }
+            'S' => {
+                秒 = 读数(&tc, &mut ti, 2).ok_or_else(|| RuntimeError::new("ValueError", "解析时间：缺少秒"))?
+            }
+            'j' => {
+                let _ = 读数(&tc, &mut ti, 3);
+            }
+            '%' => {
+                if ti < tc.len() && tc[ti] == '%' {
+                    ti += 1;
+                }
+            }
+            _ => return Err(RuntimeError::new("ValueError", "解析时间：不支持的转换符")),
+        }
+    }
+    let days = days_from_civil(年, 月 as u32, 日 as u32);
+    let yday = days - days_from_civil(年, 1, 1) + 1;
+    let wday = (days + 3).rem_euclid(7);
+    let mut dict: crate::value::PyDict = Default::default();
+    dict.insert(text_value("年"), Value::Int(年));
+    dict.insert(text_value("月"), Value::Int(月));
+    dict.insert(text_value("日"), Value::Int(日));
+    dict.insert(text_value("时"), Value::Int(时));
+    dict.insert(text_value("分"), Value::Int(分));
+    dict.insert(text_value("秒"), Value::Int(秒));
+    dict.insert(text_value("星期"), Value::Int(wday));
+    dict.insert(text_value("一年第几天"), Value::Int(yday));
+    Ok(Value::Dict(Rc::new(RefCell::new(dict))))
+}
+
 fn build_time() -> Value {
     let mut b = ModBuilder::new();
     b.func("时间戳", "time", t_time)
@@ -414,7 +550,12 @@ fn build_time() -> Value {
         .func("性能计数", "perf_counter", t_perf_counter)
         .func("睡眠", "sleep", t_sleep)
         .func("格式化时间", "strftime", t_strftime)
-        .func("世界时", "gmtime", t_gmtime);
+        .func("世界时", "gmtime", t_gmtime)
+        .func("纳秒时间戳", "time_ns", t_time_ns)
+        .func("单调纳秒", "monotonic_ns", t_monotonic_ns)
+        .func("性能计数纳秒", "perf_counter_ns", t_perf_counter_ns)
+        .func("解析时间", "strptime", t_strptime)
+        .func("时间文本", "ctime", t_ctime);
     b.finish("时间")
 }
 
