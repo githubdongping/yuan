@@ -225,14 +225,14 @@ impl 构建器 {
                     self.visit_target(t);
                 }
             }
-            语句::AugAssign { target, value, .. } => {
+            语句::AugAssign { 目标, value, .. } => {
                 // `x += v` 先读 x 再写 x
                 self.visit_expr(value);
-                self.visit_read_target(target);
-                self.visit_target(target);
+                self.visit_read_target(目标);
+                self.visit_target(目标);
             }
             语句::AnnAssign {
-                target,
+                目标,
                 annotation,
                 value,
             } => {
@@ -240,7 +240,7 @@ impl 构建器 {
                     self.visit_expr(v);
                 }
                 self.visit_expr(annotation);
-                self.visit_target(target);
+                self.visit_target(目标);
             }
             语句::Return(value) => {
                 if let Some(v) = value {
@@ -272,14 +272,14 @@ impl 构建器 {
                 }
             }
             语句::For {
-                target,
+                目标,
                 iter,
                 body,
                 orelse,
                 ..
             } => {
                 self.visit_expr(iter);
-                self.visit_target(target);
+                self.visit_target(目标);
                 for s in body {
                     self.visit_stmt(s);
                 }
@@ -544,7 +544,7 @@ impl 构建器 {
                 self.pop_scope();
             }
             表达式::推导 {
-                kind: _,
+                种类: _,
                 elt,
                 value,
                 generators,
@@ -567,9 +567,9 @@ impl 构建器 {
                 }
             }
             表达式::Await(value) => self.visit_expr(value),
-            表达式::NamedExpr { target, value } => {
+            表达式::NamedExpr { 目标, value } => {
                 self.visit_expr(value);
-                self.visit_target(target);
+                self.visit_target(目标);
             }
         }
     }

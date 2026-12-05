@@ -292,7 +292,7 @@ pub enum 表达式 {
         body: Box<表达式>,
     },
     推导 {
-        kind: 推导种类,
+        种类: 推导种类,
         elt: Box<表达式>,
         value: Option<Box<表达式>>,
         generators: Vec<推导>,
@@ -305,7 +305,7 @@ pub enum 表达式 {
     Await(Box<表达式>),
     /// `名字 := 值`。
     NamedExpr {
-        target: Box<表达式>,
+        目标: Box<表达式>,
         value: Box<表达式>,
     },
 }
@@ -412,12 +412,12 @@ pub enum 语句 {
         value: 表达式,
     },
     AugAssign {
-        target: 表达式,
+        目标: 表达式,
         op: 二元运算,
         value: 表达式,
     },
     AnnAssign {
-        target: 表达式,
+        目标: 表达式,
         annotation: 表达式,
         value: Option<表达式>,
     },
@@ -437,7 +437,7 @@ pub enum 语句 {
         orelse: Vec<Stmt>,
     },
     For {
-        target: 表达式,
+        目标: 表达式,
         iter: 表达式,
         body: Vec<Stmt>,
         orelse: Vec<Stmt>,

@@ -164,9 +164,9 @@ pub enum 操作 {
     /// 压入处理器。
     /// `slot` 仅对 `处理器种类::With` 有意义：保存「退出可调用对象」的隐藏局部变量下标。
     PushHandler {
-        target: usize,
-        kind: 处理器种类,
-        slot: Option<usize>,
+        目标: usize,
+        种类: 处理器种类,
+        槽位: Option<usize>,
     },
     /// 弹出处理器。
     PopHandler,
@@ -175,13 +175,13 @@ pub enum 操作 {
     /// `finally` 块结束点：若有待返回值则返回，若有待传播异常则继续传播。
     FinallyEnd {
         /// 「待返回值」隐藏局部变量的下标。
-        pending_ret: usize,
+        待返回值: usize,
         /// 「有待返回值」标志隐藏局部变量的下标。
-        pending_has_ret: usize,
+        有待返回值: usize,
         /// 「待跳转目标」隐藏局部变量的下标（0 表示无）。
-        pending_jump: usize,
+        待跳转目标: usize,
         /// 外层 `finally` 块的地址；`None` 表示已是最外层。
-        next_finally: Option<usize>,
+        下一个最终块: Option<usize>,
     },
     /// 抛出栈顶的异常值。
     Raise,
@@ -205,18 +205,18 @@ pub enum 操作 {
     /// `fail`（下一个 `except` 的类型判断，全部不匹配时是 `Raise`）。
     CheckExcept {
         /// 匹配后的跳转目标。
-        target: usize,
+        目标: usize,
         /// 绑定到的局部变量下标。
-        bind: Option<usize>,
+        绑定: Option<usize>,
         /// 不匹配时的跳转目标。
-        fail: usize,
+        失败目标: usize,
     },
     /// 裸 `except`：无条件匹配栈顶异常。
     CatchAll {
         /// 匹配后的跳转目标。
-        target: usize,
+        目标: usize,
         /// 绑定到的局部变量下标。
-        bind: Option<usize>,
+        绑定: Option<usize>,
     },
     /// `捕获*` 的匹配：弹出类型，按异常组拆分栈顶异常值。
     ///
@@ -225,18 +225,18 @@ pub enum 操作 {
     /// 异常值本身留在栈上，后续分支还要继续拆。
     CheckStar {
         /// 匹配后的跳转目标（分支体）。
-        target: usize,
+        目标: usize,
         /// 不匹配时的跳转目标（下一个分支的类型判断）。
-        fail: usize,
+        失败目标: usize,
         /// 本分支绑定值的局部变量下标。
-        bind: usize,
+        绑定: usize,
         /// 剩余子异常列表的局部变量下标（`空` 表示还没初始化）。
-        rest: usize,
+        剩余: usize,
     },
     /// `捕获*` 收尾：弹出异常值；`rest` 里还有没人认领的子异常就重新抛出。
     StarEnd {
         /// 剩余子异常列表的局部变量下标。
-        rest: usize,
+        剩余: usize,
     },
     /// 进入 `with` 上下文：栈顶是上下文管理器，替换为 `__进入__` 的结果。
     SetupWith,
@@ -245,39 +245,39 @@ pub enum 操作 {
     /// 离开 `with` 上下文（正常路径）：调用 `__退出__(None, None, None)`。
     EndWith {
         /// 保存「退出可调用对象」的隐藏局部变量下标。
-        exit_slot: usize,
+        退出槽: usize,
     },
     /// 离开 `async with` 上下文（正常路径）：调用 `__退出异步__(None, None, None)`
     /// 并驱动它返回的等待对象。
     EndWithAsync {
         /// 保存「退出可调用对象」的隐藏局部变量下标。
-        exit_slot: usize,
+        退出槽: usize,
     },
     /// `from X import *`：`ImportStar { module: 模块名常量下标, level }`。
     ImportStar { module: usize, level: usize },
     /// 创建函数：`MakeFunction { code, ndefaults, nkwdefaults, flags, closure }`。
     MakeFunction {
         /// 嵌套代码对象池下标。
-        code: usize,
+        代码: usize,
         /// 位置参数默认值个数（默认值在栈上）。
-        ndefaults: usize,
+        默认值个数: usize,
         /// 仅关键字参数默认值个数（默认值在栈上）。
-        nkwdefaults: usize,
+        仅关键字默认值个数: usize,
         /// 标志位。
-        flags: u32,
+        标志: u32,
         /// 捕获的单元下标列表（相对于**外层帧**的单元数组）。
-        closure: Vec<usize>,
+        闭包: Vec<usize>,
     },
     /// 调用：栈 `[可调用, *位置参数, *关键字值]` → `[结果]`。
     ///
     /// 关键字值的顺序由 `names` 池里的元组常量给出。
     CallKw {
         /// 位置参数个数。
-        nargs: usize,
+        参数个数: usize,
         /// 关键字参数个数。
-        nkw: usize,
+        关键字个数: usize,
         /// 关键字名元组在常量池里的下标。
-        kwnames: usize,
+        关键字名: usize,
     },
     /// 带 `*` / `**` 展开的调用：栈 `[可调用, 位置参数元组, 关键字参数字典]` → `[结果]`。
     CallArgs,
@@ -294,7 +294,7 @@ pub enum 操作 {
     /// 把栈顶 `count` 个元组拼接成一个元组。
     ConcatTuples {
         /// 元组个数。
-        count: usize,
+        个数: usize,
     },
     /// 交换栈顶两个值。
     Swap,
@@ -306,18 +306,18 @@ pub enum 操作 {
     /// 星号位置得到一个列表，其余位置按位置对应。
     Unpack {
         /// 期望的元素个数。
-        count: usize,
+        个数: usize,
         /// 星号目标的位置。
-        star: Option<usize>,
+        星号位置: Option<usize>,
     },
     /// 创建类：`MakeClass(代码常量下标, 基类数量, 名字常量下标)`。
     ///
     /// 栈布局：`[基类..., 关键字值...]`；`kwnames` 是关键字名在名字池里的下标。
     MakeClass {
-        code: usize,
-        nbases: usize,
-        name: usize,
-        kwnames: Vec<usize>,
+        代码: usize,
+        基类个数: usize,
+        名称: usize,
+        关键字名: Vec<usize>,
     },
     /// 推导式专用：压入推导结果。
     ListCompPush,
@@ -467,7 +467,7 @@ pub fn describe_op(op: &操作, consts: &[值], names: &[String]) -> String {
         操作::StoreAttr(i) => format!("存储属性 {}", name_of(*i)),
         操作::DeleteAttr(i) => format!("删除属性 {}", name_of(*i)),
         操作::Call(n) => format!("调用 {}", n),
-        操作::CallKw { nargs, nkw, .. } => format!("调用 位置{}个 关键字{}个", nargs, nkw),
+        操作::CallKw { 参数个数, 关键字个数, .. } => format!("调用 位置{}个 关键字{}个", 参数个数, 关键字个数),
         操作::CallMethod(n, a) => format!("调用方法 {} {}", name_of(*n), a),
         操作::CallMethodKw(n, a, _) => format!("调用方法关键字 {} {}", name_of(*n), a),
         操作::BinaryOp(o) => format!("二元运算 {}", o.symbol()),
@@ -496,13 +496,13 @@ pub fn describe_op(op: &操作, consts: &[值], names: &[String]) -> String {
         操作::Yield => "让出".into(),
         操作::YieldFrom => "委托让出".into(),
         操作::AwaitValue => "等待".into(),
-        操作::PushHandler { target, kind, .. } => format!("压入处理器 {:?} -> {}", kind, target),
+        操作::PushHandler { 目标, 种类, .. } => format!("压入处理器 {:?} -> {}", 种类, 目标),
         操作::PopHandler => "弹出处理器".into(),
         操作::PopException => "弹出异常".into(),
-        操作::FinallyEnd { pending_ret, pending_jump, next_finally, .. } => {
+        操作::FinallyEnd { 待返回值, 待跳转目标, 下一个最终块, .. } => {
             format!(
                 "结束 finally 待返回={} 待跳转={} 外层finally={:?}",
-                pending_ret, pending_jump, next_finally
+                待返回值, 待跳转目标, 下一个最终块
             )
         }
         操作::Raise => "抛出".into(),
@@ -517,29 +517,29 @@ pub fn describe_op(op: &操作, consts: &[值], names: &[String]) -> String {
             None => "断言".into(),
         },
         操作::AssertFail => "断言失败".into(),
-        操作::CheckExcept { target, fail, .. } => {
-            format!("匹配异常 -> {} 否则 -> {}", target, fail)
+        操作::CheckExcept { 目标, 失败目标, .. } => {
+            format!("匹配异常 -> {} 否则 -> {}", 目标, 失败目标)
         }
-        操作::CatchAll { target, .. } => format!("捕获所有异常 -> {}", target),
-        操作::CheckStar { target, fail, .. } => {
-            format!("匹配异常组 -> {} 否则 -> {}", target, fail)
+        操作::CatchAll { 目标, .. } => format!("捕获所有异常 -> {}", 目标),
+        操作::CheckStar { 目标, 失败目标, .. } => {
+            format!("匹配异常组 -> {} 否则 -> {}", 目标, 失败目标)
         }
-        操作::StarEnd { rest } => format!("异常组收尾 {}", rest),
+        操作::StarEnd { 剩余 } => format!("异常组收尾 {}", 剩余),
         操作::SetupWith => "进入上下文".into(),
-        操作::EndWith { exit_slot } => format!("离开上下文 {}", exit_slot),
+        操作::EndWith { 退出槽 } => format!("离开上下文 {}", 退出槽),
         操作::SetupWithAsync => "进入异步上下文".into(),
-        操作::EndWithAsync { exit_slot } => format!("离开异步上下文 {}", exit_slot),
+        操作::EndWithAsync { 退出槽 } => format!("离开异步上下文 {}", 退出槽),
         操作::ImportStar { module, level } => format!("导入全部 {}{}", ".".repeat(*level), const_of(*module)),
-        操作::MakeFunction { code, ndefaults, flags, .. } => {
-            format!("创建函数 代码={} 默认值={} 标志={}", code, ndefaults, flags)
+        操作::MakeFunction { 代码, 默认值个数, 标志, .. } => {
+            format!("创建函数 代码={} 默认值={} 标志={}", 代码, 默认值个数, 标志)
         }
-        操作::MakeClass { code, nbases, name, kwnames } => {
+        操作::MakeClass { 代码, 基类个数, 名称, 关键字名 } => {
             format!(
                 "创建类 代码={} 基类数={} 名字={} 关键字={}",
-                code,
-                nbases,
-                const_of(*name),
-                kwnames.len()
+                代码,
+                基类个数,
+                const_of(*名称),
+                关键字名.len()
             )
         }
         操作::ListAppend(_) => "追加列表".into(),

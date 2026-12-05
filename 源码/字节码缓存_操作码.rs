@@ -281,12 +281,12 @@ impl 操作 {
             操作::YieldFrom => {
                 w.u16(43);
             }
-            操作::PushHandler { target, kind, slot } => {
+            操作::PushHandler { 目标, 种类, 槽位 } => {
                 w.u16(44);
-                w.var(*target as u64);
-                w.u8(handlerkind_id(kind));
-                w.u8(if slot.is_some() { 1 } else { 0 });
-                if let Some(x) = slot { w.var(*x as u64); }
+                w.var(*目标 as u64);
+                w.u8(handlerkind_id(种类));
+                w.u8(if 槽位.is_some() { 1 } else { 0 });
+                if let Some(x) = 槽位 { w.var(*x as u64); }
             }
             操作::PopHandler => {
                 w.u16(45);
@@ -294,13 +294,13 @@ impl 操作 {
             操作::PopException => {
                 w.u16(46);
             }
-            操作::FinallyEnd { pending_ret, pending_has_ret, pending_jump, next_finally } => {
+            操作::FinallyEnd { 待返回值, 有待返回值, 待跳转目标, 下一个最终块 } => {
                 w.u16(47);
-                w.var(*pending_ret as u64);
-                w.var(*pending_has_ret as u64);
-                w.var(*pending_jump as u64);
-                w.u8(if next_finally.is_some() { 1 } else { 0 });
-                if let Some(x) = next_finally { w.var(*x as u64); }
+                w.var(*待返回值 as u64);
+                w.var(*有待返回值 as u64);
+                w.var(*待跳转目标 as u64);
+                w.u8(if 下一个最终块.is_some() { 1 } else { 0 });
+                if let Some(x) = 下一个最终块 { w.var(*x as u64); }
             }
             操作::Raise => {
                 w.u16(48);
@@ -326,29 +326,29 @@ impl 操作 {
             操作::AssertFail => {
                 w.u16(53);
             }
-            操作::CheckExcept { target, bind, fail } => {
+            操作::CheckExcept { 目标, 绑定, 失败目标 } => {
                 w.u16(54);
-                w.var(*target as u64);
-                w.u8(if bind.is_some() { 1 } else { 0 });
-                if let Some(x) = bind { w.var(*x as u64); }
-                w.var(*fail as u64);
+                w.var(*目标 as u64);
+                w.u8(if 绑定.is_some() { 1 } else { 0 });
+                if let Some(x) = 绑定 { w.var(*x as u64); }
+                w.var(*失败目标 as u64);
             }
-            操作::CatchAll { target, bind } => {
+            操作::CatchAll { 目标, 绑定 } => {
                 w.u16(55);
-                w.var(*target as u64);
-                w.u8(if bind.is_some() { 1 } else { 0 });
-                if let Some(x) = bind { w.var(*x as u64); }
+                w.var(*目标 as u64);
+                w.u8(if 绑定.is_some() { 1 } else { 0 });
+                if let Some(x) = 绑定 { w.var(*x as u64); }
             }
-            操作::CheckStar { target, fail, bind, rest } => {
+            操作::CheckStar { 目标, 失败目标, 绑定, 剩余 } => {
                 w.u16(56);
-                w.var(*target as u64);
-                w.var(*fail as u64);
-                w.var(*bind as u64);
-                w.var(*rest as u64);
+                w.var(*目标 as u64);
+                w.var(*失败目标 as u64);
+                w.var(*绑定 as u64);
+                w.var(*剩余 as u64);
             }
-            操作::StarEnd { rest } => {
+            操作::StarEnd { 剩余 } => {
                 w.u16(57);
-                w.var(*rest as u64);
+                w.var(*剩余 as u64);
             }
             操作::SetupWith => {
                 w.u16(58);
@@ -356,33 +356,33 @@ impl 操作 {
             操作::SetupWithAsync => {
                 w.u16(59);
             }
-            操作::EndWith { exit_slot } => {
+            操作::EndWith { 退出槽 } => {
                 w.u16(60);
-                w.var(*exit_slot as u64);
+                w.var(*退出槽 as u64);
             }
-            操作::EndWithAsync { exit_slot } => {
+            操作::EndWithAsync { 退出槽 } => {
                 w.u16(61);
-                w.var(*exit_slot as u64);
+                w.var(*退出槽 as u64);
             }
             操作::ImportStar { module, level } => {
                 w.u16(62);
                 w.var(*module as u64);
                 w.var(*level as u64);
             }
-            操作::MakeFunction { code, ndefaults, nkwdefaults, flags, closure } => {
+            操作::MakeFunction { 代码, 默认值个数, 仅关键字默认值个数, 标志, 闭包 } => {
                 w.u16(63);
-                w.var(*code as u64);
-                w.var(*ndefaults as u64);
-                w.var(*nkwdefaults as u64);
-                w.var(*flags as u64);
-                w.var(closure.len() as u64);
-                for x in closure { w.var(*x as u64); }
+                w.var(*代码 as u64);
+                w.var(*默认值个数 as u64);
+                w.var(*仅关键字默认值个数 as u64);
+                w.var(*标志 as u64);
+                w.var(闭包.len() as u64);
+                for x in 闭包 { w.var(*x as u64); }
             }
-            操作::CallKw { nargs, nkw, kwnames } => {
+            操作::CallKw { 参数个数, 关键字个数, 关键字名 } => {
                 w.u16(64);
-                w.var(*nargs as u64);
-                w.var(*nkw as u64);
-                w.var(*kwnames as u64);
+                w.var(*参数个数 as u64);
+                w.var(*关键字个数 as u64);
+                w.var(*关键字名 as u64);
             }
             操作::CallArgs => {
                 w.u16(65);
@@ -402,9 +402,9 @@ impl 操作 {
             操作::DictMerge => {
                 w.u16(70);
             }
-            操作::ConcatTuples { count } => {
+            操作::ConcatTuples { 个数 } => {
                 w.u16(71);
-                w.var(*count as u64);
+                w.var(*个数 as u64);
             }
             操作::Swap => {
                 w.u16(72);
@@ -412,19 +412,19 @@ impl 操作 {
             操作::Rotate3 => {
                 w.u16(73);
             }
-            操作::Unpack { count, star } => {
+            操作::Unpack { 个数, 星号位置 } => {
                 w.u16(74);
-                w.var(*count as u64);
-                w.u8(if star.is_some() { 1 } else { 0 });
-                if let Some(x) = star { w.var(*x as u64); }
+                w.var(*个数 as u64);
+                w.u8(if 星号位置.is_some() { 1 } else { 0 });
+                if let Some(x) = 星号位置 { w.var(*x as u64); }
             }
-            操作::MakeClass { code, nbases, name, kwnames } => {
+            操作::MakeClass { 代码, 基类个数, 名称, 关键字名 } => {
                 w.u16(75);
-                w.var(*code as u64);
-                w.var(*nbases as u64);
-                w.var(*name as u64);
-                w.var(kwnames.len() as u64);
-                for x in kwnames { w.var(*x as u64); }
+                w.var(*代码 as u64);
+                w.var(*基类个数 as u64);
+                w.var(*名称 as u64);
+                w.var(关键字名.len() as u64);
+                for x in 关键字名 { w.var(*x as u64); }
             }
             操作::ListCompPush => {
                 w.u16(76);
@@ -521,38 +521,38 @@ pub fn op_解码(r: &mut 读器<'_>) -> Result<操作, String> {
         41 => 操作::AwaitValue,
         42 => 操作::Yield,
         43 => 操作::YieldFrom,
-        44 => 操作::PushHandler { target: r.var()? as usize, kind: handlerkind_from(r.u8()?).ok_or_else(|| format!("未知 处理器种类 编号"))?, slot: (if r.u8()? == 0 { None } else { Some(r.var()? as usize) }) },
+        44 => 操作::PushHandler { 目标: r.var()? as usize, 种类: handlerkind_from(r.u8()?).ok_or_else(|| format!("未知 处理器种类 编号"))?, 槽位: (if r.u8()? == 0 { None } else { Some(r.var()? as usize) }) },
         45 => 操作::PopHandler,
         46 => 操作::PopException,
-        47 => 操作::FinallyEnd { pending_ret: r.var()? as usize, pending_has_ret: r.var()? as usize, pending_jump: r.var()? as usize, next_finally: (if r.u8()? == 0 { None } else { Some(r.var()? as usize) }) },
+        47 => 操作::FinallyEnd { 待返回值: r.var()? as usize, 有待返回值: r.var()? as usize, 待跳转目标: r.var()? as usize, 下一个最终块: (if r.u8()? == 0 { None } else { Some(r.var()? as usize) }) },
         48 => 操作::Raise,
         49 => 操作::RaiseFrom,
         50 => 操作::Import(r.var()? as usize),
         51 => 操作::ImportFrom { module: r.var()? as usize, name: r.var()? as usize, level: r.var()? as usize },
         52 => 操作::Assert((if r.u8()? == 0 { None } else { Some(r.var()? as usize) })),
         53 => 操作::AssertFail,
-        54 => 操作::CheckExcept { target: r.var()? as usize, bind: (if r.u8()? == 0 { None } else { Some(r.var()? as usize) }), fail: r.var()? as usize },
-        55 => 操作::CatchAll { target: r.var()? as usize, bind: (if r.u8()? == 0 { None } else { Some(r.var()? as usize) }) },
-        56 => 操作::CheckStar { target: r.var()? as usize, fail: r.var()? as usize, bind: r.var()? as usize, rest: r.var()? as usize },
-        57 => 操作::StarEnd { rest: r.var()? as usize },
+        54 => 操作::CheckExcept { 目标: r.var()? as usize, 绑定: (if r.u8()? == 0 { None } else { Some(r.var()? as usize) }), 失败目标: r.var()? as usize },
+        55 => 操作::CatchAll { 目标: r.var()? as usize, 绑定: (if r.u8()? == 0 { None } else { Some(r.var()? as usize) }) },
+        56 => 操作::CheckStar { 目标: r.var()? as usize, 失败目标: r.var()? as usize, 绑定: r.var()? as usize, 剩余: r.var()? as usize },
+        57 => 操作::StarEnd { 剩余: r.var()? as usize },
         58 => 操作::SetupWith,
         59 => 操作::SetupWithAsync,
-        60 => 操作::EndWith { exit_slot: r.var()? as usize },
-        61 => 操作::EndWithAsync { exit_slot: r.var()? as usize },
+        60 => 操作::EndWith { 退出槽: r.var()? as usize },
+        61 => 操作::EndWithAsync { 退出槽: r.var()? as usize },
         62 => 操作::ImportStar { module: r.var()? as usize, level: r.var()? as usize },
-        63 => 操作::MakeFunction { code: r.var()? as usize, ndefaults: r.var()? as usize, nkwdefaults: r.var()? as usize, flags: r.var()? as u32, closure: { let n = r.var()?; let mut v = Vec::new(); for _ in 0..n { v.push(r.var()? as usize); } v } },
-        64 => 操作::CallKw { nargs: r.var()? as usize, nkw: r.var()? as usize, kwnames: r.var()? as usize },
+        63 => 操作::MakeFunction { 代码: r.var()? as usize, 默认值个数: r.var()? as usize, 仅关键字默认值个数: r.var()? as usize, 标志: r.var()? as u32, 闭包: { let n = r.var()?; let mut v = Vec::new(); for _ in 0..n { v.push(r.var()? as usize); } v } },
+        64 => 操作::CallKw { 参数个数: r.var()? as usize, 关键字个数: r.var()? as usize, 关键字名: r.var()? as usize },
         65 => 操作::CallArgs,
         66 => 操作::IterToTuple,
         67 => 操作::TupleToList,
         68 => 操作::TupleToSet,
         69 => 操作::ToDict,
         70 => 操作::DictMerge,
-        71 => 操作::ConcatTuples { count: r.var()? as usize },
+        71 => 操作::ConcatTuples { 个数: r.var()? as usize },
         72 => 操作::Swap,
         73 => 操作::Rotate3,
-        74 => 操作::Unpack { count: r.var()? as usize, star: (if r.u8()? == 0 { None } else { Some(r.var()? as usize) }) },
-        75 => 操作::MakeClass { code: r.var()? as usize, nbases: r.var()? as usize, name: r.var()? as usize, kwnames: { let n = r.var()?; let mut v = Vec::new(); for _ in 0..n { v.push(r.var()? as usize); } v } },
+        74 => 操作::Unpack { 个数: r.var()? as usize, 星号位置: (if r.u8()? == 0 { None } else { Some(r.var()? as usize) }) },
+        75 => 操作::MakeClass { 代码: r.var()? as usize, 基类个数: r.var()? as usize, 名称: r.var()? as usize, 关键字名: { let n = r.var()?; let mut v = Vec::new(); for _ in 0..n { v.push(r.var()? as usize); } v } },
         76 => 操作::ListCompPush,
         77 => 操作::GetItem,
         78 => 操作::Len,

@@ -289,14 +289,14 @@ impl<'a> 函数编译器<'a> {
                 self.store_target(&targets[0])?;
                 Ok(())
             }
-            语句::AnnAssign { target, value, .. } => {
+            语句::AnnAssign { 目标, value, .. } => {
                 let v = value.as_ref().ok_or_else(|| "只有注解没有值的赋值".to_string())?;
                 self.expr(v)?;
-                self.store_target(target)?;
+                self.store_target(目标)?;
                 Ok(())
             }
-            语句::AugAssign { target, op, value } => {
-                let name = match target {
+            语句::AugAssign { 目标, op, value } => {
+                let name = match 目标 {
                     表达式::Name(n) => n.clone(),
                     _ => return Err("增强赋值的目标必须是变量".to_string()),
                 };

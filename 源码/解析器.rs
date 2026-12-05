@@ -543,7 +543,7 @@ impl 解析器对象 {
             };
             return Ok(stmt(
                 语法树::语句::AnnAssign {
-                    target: first,
+                    目标: first,
                     annotation,
                     value,
                 },
@@ -577,7 +577,7 @@ impl 解析器对象 {
             let value = self.解析_表达式列表()?;
             return Ok(stmt(
                 语法树::语句::AugAssign {
-                    target: first,
+                    目标: first,
                     op,
                     value,
                 },
@@ -724,7 +724,7 @@ impl 解析器对象 {
         };
         Ok(stmt(
             语法树::语句::For {
-                target,
+                目标: target,
                 iter,
                 body,
                 orelse,
@@ -1170,7 +1170,7 @@ impl 解析器对象 {
             let value = self.解析_表达式()?;
             return match body {
                 语法树::表达式::Name(name) => Ok(语法树::表达式::NamedExpr {
-                    target: Box::new(语法树::表达式::Name(name)),
+                    目标: Box::new(语法树::表达式::Name(name)),
                     value: Box::new(value),
                 }),
                 _ => Err(self.err("语法错误：海象表达式的左侧必须是变量名")),
@@ -1781,7 +1781,7 @@ impl 解析器对象 {
             let generators = self.解析_推导子句()?;
             self.expect_op(")")?;
             return Ok(语法树::表达式::推导 {
-                kind: 语法树::推导种类::生成器对象,
+                种类: 语法树::推导种类::生成器对象,
                 elt: Box::new(first),
                 value: None,
                 generators,
@@ -1813,7 +1813,7 @@ impl 解析器对象 {
             let generators = self.解析_推导子句()?;
             self.expect_op("]")?;
             return Ok(语法树::表达式::推导 {
-                kind: 语法树::推导种类::List,
+                种类: 语法树::推导种类::List,
                 elt: Box::new(first),
                 value: None,
                 generators,
@@ -1867,7 +1867,7 @@ impl 解析器对象 {
                 let generators = self.解析_推导子句()?;
                 self.expect_op("}")?;
                 return Ok(语法树::表达式::推导 {
-                    kind: 语法树::推导种类::Dict,
+                    种类: 语法树::推导种类::Dict,
                     elt: Box::new(first),
                     value: Some(Box::new(value)),
                     generators,
@@ -1896,7 +1896,7 @@ impl 解析器对象 {
             let generators = self.解析_推导子句()?;
             self.expect_op("}")?;
             return Ok(语法树::表达式::推导 {
-                kind: 语法树::推导种类::Set,
+                种类: 语法树::推导种类::Set,
                 elt: Box::new(first),
                 value: None,
                 generators,

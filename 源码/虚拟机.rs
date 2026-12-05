@@ -1212,14 +1212,14 @@ impl 虚拟机 {
                 let v = self.调用值(&callee, args, vec![])?;
                 帧!().stack.push(v);
             }
-            操作::CallKw { nargs, nkw, kwnames } => {
-                let kwnames_v = 帧!().代码.常量表.get(kwnames).cloned();
+            操作::CallKw { 参数个数, 关键字个数, 关键字名 } => {
+                let kwnames_v = 帧!().代码.常量表.get(关键字名).cloned();
                 let names: Vec<String> = match kwnames_v {
                     Some(值::元组(t)) => t.iter().filter_map(|v| v.as_str().map(|s| s.to_string())).collect(),
                     _ => Vec::new(),
                 };
-                let vals = 弹出多个!(nkw);
-                let args = 弹出多个!(nargs);
+                let vals = 弹出多个!(关键字个数);
+                let args = 弹出多个!(参数个数);
                 let callee = 弹出!();
                 let kwargs: Vec<(String, 值)> = names
                     .into_iter()
@@ -1564,14 +1564,14 @@ impl 虚拟机 {
                     }
                 }
             }
-            操作::PushHandler { target, kind, slot } => {
-                let data = match slot {
+            操作::PushHandler { 目标, 种类, 槽位 } => {
+                let data = match 槽位 {
                     Some(s) => 帧!().locals.get(s).cloned(),
                     None => None,
                 };
                 帧!().handlers.push(处理器 {
-                    目标: target,
-                    种类: kind,
+                    目标: 目标,
+                    种类: 种类,
                     数据: data,
                 });
             }
@@ -1693,28 +1693,28 @@ impl 虚拟机 {
                 let 文本错误 = self.转文本(&v)?;
                 return Err(self.构造运行时错误("AssertionError", 文本错误));
             }
-            操作::CheckExcept { target, bind, fail } => {
+            操作::CheckExcept { 目标, 绑定, 失败目标 } => {
                 let typ = 弹出!();
                 let exc = 帧!().stack.last().cloned().unwrap_or(值::空);
                 if self.exception_matches(&exc, &typ)? {
-                    if let Some(slot) = bind {
+                    if let Some(slot) = 绑定 {
                         let f = 帧!();
                         if slot < f.locals.len() {
                             f.locals[slot] = exc;
                         }
                     }
-                    帧!().pc = target;
+                    帧!().pc = 目标;
                 } else {
                     // 不匹配：跳到下一个 `except` 的类型判断（或最后抛出）。
-                    帧!().pc = fail;
+                    帧!().pc = 失败目标;
                 }
             }
-            操作::CheckStar { target, fail, bind, rest } => {
+            操作::CheckStar { 目标, 失败目标, 绑定, 剩余 } => {
                 let typ = 弹出!();
                 let exc = 帧!().stack.last().cloned().unwrap_or(值::空);
                 // 首次进入分派块时把异常组拆成子异常列表，之后每个分支
                 // 都在这份「剩余」列表上继续拆。
-                let current = 帧!().locals.get(rest).cloned().unwrap_or(值::空);
+                let current = 帧!().locals.get(剩余).cloned().unwrap_or(值::空);
                 let rest_list = match current {
                     值::列表(l) => l,
                     _ => {
@@ -1723,8 +1723,8 @@ impl 虚拟机 {
                             值::列表(l) => l,
                             other => Rc::new(RefCell::new(self.迭代为列表(&other)?)),
                         };
-                        if rest < 帧!().locals.len() {
-                            帧!().locals[rest] = 值::列表(l.clone());
+                        if 剩余 < 帧!().locals.len() {
+                            帧!().locals[剩余] = 值::列表(l.clone());
                         }
                         l
                     }
@@ -1748,22 +1748,22 @@ impl 虚拟机 {
                     _ => Vec::new(),
                 };
                 if matched_items.is_empty() {
-                    帧!().pc = fail;
+                    帧!().pc = 失败目标;
                 } else {
                     let group = self.excgroup_call("成组", vec![matched.clone(), exc.clone()])?;
                     let f = 帧!();
-                    if bind < f.locals.len() {
-                        f.locals[bind] = group;
+                    if 绑定 < f.locals.len() {
+                        f.locals[绑定] = group;
                     }
-                    if rest < f.locals.len() {
-                        f.locals[rest] = remains.clone();
+                    if 剩余 < f.locals.len() {
+                        f.locals[剩余] = remains.clone();
                     }
-                    帧!().pc = target;
+                    帧!().pc = 目标;
                 }
             }
-            操作::StarEnd { rest } => {
+            操作::StarEnd { 剩余 } => {
                 let exc = 弹出!();
-                let remains = 帧!().locals.get(rest).cloned().unwrap_or(值::空);
+                let remains = 帧!().locals.get(剩余).cloned().unwrap_or(值::空);
                 let count = match &remains {
                     值::列表(l) => l.borrow().len(),
                     _ => 0,
@@ -1777,15 +1777,15 @@ impl 虚拟机 {
                     return Err(err);
                 }
             }
-            操作::CatchAll { target, bind } => {
+            操作::CatchAll { 目标, 绑定 } => {
                 let exc = 帧!().stack.last().cloned().unwrap_or(值::空);
-                if let Some(slot) = bind {
+                if let Some(slot) = 绑定 {
                     let f = 帧!();
                     if slot < f.locals.len() {
                         f.locals[slot] = exc;
                     }
                 }
-                帧!().pc = target;
+                帧!().pc = 目标;
             }
             操作::SetupWith => {
                 let ctx = 弹出!();
@@ -1814,27 +1814,27 @@ impl 虚拟机 {
                 帧!().stack.push(result);
                 帧!().stack.push(exit);
             }
-            操作::EndWithAsync { exit_slot } => {
-                let exit = 帧!().locals.get(exit_slot).cloned().unwrap_or(值::空);
+            操作::EndWithAsync { 退出槽 } => {
+                let exit = 帧!().locals.get(退出槽).cloned().unwrap_or(值::空);
                 let r = self.调用值(&exit, vec![值::空, 值::空, 值::空], vec![])?;
                 self.await_value(r)?;
             }
-            操作::EndWith { exit_slot } => {
-                let exit = 帧!().locals.get(exit_slot).cloned().unwrap_or(值::空);
+            操作::EndWith { 退出槽 } => {
+                let exit = 帧!().locals.get(退出槽).cloned().unwrap_or(值::空);
                 self.调用值(&exit, vec![值::空, 值::空, 值::空], vec![])?;
             }
             操作::MakeFunction {
-                code,
-                ndefaults,
-                nkwdefaults,
-                closure,
+                代码,
+                默认值个数,
+                仅关键字默认值个数,
+                闭包,
                 ..
             } => {
-                let kwdefaults_v = 弹出多个!(nkwdefaults);
-                let defaults_v = 弹出多个!(ndefaults);
+                let kwdefaults_v = 弹出多个!(仅关键字默认值个数);
+                let defaults_v = 弹出多个!(默认值个数);
                 let code_obj = {
                     let f = 帧!();
-                    f.代码.codes.get(code).cloned()
+                    f.代码.codes.get(代码).cloned()
                 };
                 let code_obj = match code_obj {
                     Some(c) => c,
@@ -1844,7 +1844,7 @@ impl 虚拟机 {
                 };
                 let cells: Vec<Rc<RefCell<值>>> = {
                     let f = 帧!();
-                    closure
+                    闭包
                         .iter()
                         .filter_map(|i| f.cells.get(*i).cloned())
                         .collect()
@@ -1868,12 +1868,12 @@ impl 虚拟机 {
                 };
                 帧!().stack.push(值::函数(Rc::new(f)));
             }
-            操作::MakeClass { code, nbases, name, kwnames } => {
-                let kwvals = 弹出多个!(kwnames.len());
-                let bases = 弹出多个!(nbases);
+            操作::MakeClass { 代码, 基类个数, 名称, 关键字名 } => {
+                let kwvals = 弹出多个!(关键字名.len());
+                let bases = 弹出多个!(基类个数);
                 let code_obj = {
                     let f = 帧!();
-                    f.代码.codes.get(code).cloned()
+                    f.代码.codes.get(代码).cloned()
                 };
                 let code_obj = match code_obj {
                     Some(c) => c,
@@ -1883,11 +1883,11 @@ impl 虚拟机 {
                 };
                 let (cname, kw_names) = {
                     let f = 帧!();
-                    let cname = match f.代码.常量表.get(name) {
+                    let cname = match f.代码.常量表.get(名称) {
                         Some(值::文本(s)) => s.to_string(),
                         _ => code_obj.名称.clone(),
                     };
-                    let kws: Vec<String> = kwnames
+                    let kws: Vec<String> = 关键字名
                         .iter()
                         .map(|i| f.代码.名称表[*i].clone())
                         .collect();
@@ -2079,8 +2079,8 @@ impl 虚拟机 {
                 }
                 帧!().stack.push(值::new_dict(d));
             }
-            操作::ConcatTuples { count } => {
-                let items = 弹出多个!(count);
+            操作::ConcatTuples { 个数 } => {
+                let items = 弹出多个!(个数);
                 let mut out = Vec::new();
                 for it in items {
                     match it {
@@ -2090,19 +2090,19 @@ impl 虚拟机 {
                 }
                 帧!().stack.push(值::元组(Rc::new(out)));
             }
-            操作::Unpack { count, star } => {
+            操作::Unpack { 个数, 星号位置 } => {
                 let v = 弹出!();
                 let src = self.迭代为列表(&v)?;
                 let mut vals: Vec<值> = Vec::new();
-                match star {
+                match 星号位置 {
                     None => {
-                        for x in src.into_iter().take(count) {
+                        for x in src.into_iter().take(个数) {
                             vals.push(x);
                         }
                     }
                     Some(s) => {
                         // `a, *b, c = …`：星号吃掉中间的一段。
-                        let n = count;
+                        let n = 个数;
                         let tail_len = n.saturating_sub(s + 1);
                         if src.len() + 1 < n {
                             return Err(self.构造运行时错误(

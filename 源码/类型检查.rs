@@ -310,8 +310,8 @@ impl 检查器 {
                     let mut info = 类信息::default();
                     for s in &cd.body {
                         match &s.node {
-                            语句::AnnAssign { target, annotation, .. } => {
-                                if let 表达式::Name(n) = target {
+                            语句::AnnAssign { 目标, annotation, .. } => {
+                                if let 表达式::Name(n) = 目标 {
                                     info.members.insert(n.clone(), 解析_类型(annotation));
                                 }
                             }
@@ -337,9 +337,9 @@ impl 检查器 {
                         }
                     }
                 }
-                语句::AnnAssign { target, annotation, value } => {
+                语句::AnnAssign { 目标, annotation, value } => {
                     let ty = 解析_类型(annotation);
-                    if let 表达式::Name(n) = target {
+                    if let 表达式::Name(n) = 目标 {
                         self.declare(n, ty);
                     }
                     if let Some(v) = value {
@@ -377,20 +377,20 @@ impl 检查器 {
                     self.assign_target(t, &vt);
                 }
             }
-            语句::AugAssign { target, op, value } => {
-                let lt = self.expr(target);
+            语句::AugAssign { 目标, op, value } => {
+                let lt = self.expr(目标);
                 let rt = self.expr(value);
                 if let Err(msg) = binop_ty(op, &lt, &rt) {
                     self.err(pos, msg);
                 }
                 // `x += 1` 之后 `x` 的类型可能变宽（整数 → 浮点数）。
-                if let 表达式::Name(n) = target {
+                if let 表达式::Name(n) = 目标 {
                     if let Ok(t) = binop_ty(op, &lt, &rt) {
                         self.rebind(n, t);
                     }
                 }
             }
-            语句::AnnAssign { target, annotation, value } => {
+            语句::AnnAssign { 目标, annotation, value } => {
                 let declared = 解析_类型(annotation);
                 if let Some(v) = value {
                     let vt = self.expr(v);
@@ -399,10 +399,10 @@ impl 检查器 {
                         self.err_at(p, &declared, &vt);
                     }
                 }
-                if let 表达式::Name(n) = target {
+                if let 表达式::Name(n) = 目标 {
                     self.rebind(n, declared);
                 } else {
-                    self.assign_target(target, &declared);
+                    self.assign_target(目标, &declared);
                 }
             }
             语句::Return(value) => {
@@ -453,10 +453,10 @@ impl 检查器 {
                 self.body(orelse);
                 self.pop_scope();
             }
-            语句::For { target, iter, body, orelse, .. } => {
+            语句::For { 目标, iter, body, orelse, .. } => {
                 let it = self.expr(iter);
                 let elem = element_ty(&it);
-                self.assign_target(target, &elem);
+                self.assign_target(目标, &elem);
                 self.loops += 1;
                 self.push_scope();
                 self.body(body);
@@ -782,7 +782,7 @@ impl 检查器 {
                 self.pop_scope();
                 类型项::Func(ps, Box::new(r))
             }
-            表达式::推导 { kind, elt, value, generators } => {
+            表达式::推导 { 种类, elt, value, generators } => {
                 self.push_scope();
                 for g in generators {
                     let it = self.expr(&g.iter);
@@ -797,7 +797,7 @@ impl 检查器 {
                     self.expr(v);
                 }
                 self.pop_scope();
-                match kind {
+                match 种类 {
                     推导种类::List => 类型项::List(Box::new(et)),
                     推导种类::Set => 类型项::Set(Box::new(et)),
                     推导种类::Dict => 类型项::Dict(Box::new(et), Box::new(类型项::Any)),
@@ -829,9 +829,9 @@ impl 检查器 {
                     _ => 类型项::Any,
                 }
             }
-            表达式::NamedExpr { target, value } => {
+            表达式::NamedExpr { 目标, value } => {
                 let vt = self.expr(value);
-                self.assign_target(target, &vt);
+                self.assign_target(目标, &vt);
                 vt
             }
             表达式::Tuple(items) => 类型项::Tuple(items.iter().map(|x| self.expr(x)).collect()),

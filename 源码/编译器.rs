@@ -346,8 +346,8 @@ impl 编译器对象 {
             | 操作::PopJumpIfTrue(t)
             | 操作::ForIter(t)
             | 操作::AsyncForIter(t) => *t = target,
-            操作::CheckExcept { target: t, .. } | 操作::CatchAll { target: t, .. } => *t = target,
-            操作::CheckStar { target: t, .. } => *t = target,
+            操作::CheckExcept { 目标: t, .. } | 操作::CatchAll { 目标: t, .. } => *t = target,
+            操作::CheckStar { 目标: t, .. } => *t = target,
             _ => panic!("不是跳转指令"),
         }
     }
@@ -356,8 +356,8 @@ impl 编译器对象 {
     fn patch_check_fail(&mut self, idx: usize, target: usize) {
         let u = self.unit_mut();
         match &mut u.指令表[idx].操作码 {
-            操作::CheckExcept { fail, .. } => *fail = target,
-            操作::CheckStar { fail, .. } => *fail = target,
+            操作::CheckExcept { 失败目标, .. } => *失败目标 = target,
+            操作::CheckStar { 失败目标, .. } => *失败目标 = target,
             _ => panic!("不是异常匹配指令"),
         }
     }
@@ -366,13 +366,13 @@ impl 编译器对象 {
     fn patch_handler(&mut self, idx: usize, target: usize) {
         let u = self.unit_mut();
         match &mut u.指令表[idx].操作码 {
-            操作::PushHandler { target: t, .. } => *t = target,
+            操作::PushHandler { 目标: t, .. } => *t = target,
             _ => panic!("不是处理器指令"),
         }
     }
 
     fn emit_push_handler(&mut self, target: usize, kind: 处理器种类, slot: Option<usize>, pos: 位置) {
-        self.emit(操作::PushHandler { target, kind, slot }, pos);
+        self.emit(操作::PushHandler { 目标: target, 种类: kind, 槽位: slot }, pos);
         self.unit_mut().handler_depth += 1;
     }
 
@@ -482,7 +482,7 @@ impl 编译器对象 {
             表达式::Tuple(elts) | 表达式::List(elts) => {
                 let star = elts.iter().position(|e| matches!(e, 表达式::Starred(_)));
                 let count = elts.len();
-                self.emit(操作::Unpack { count, star }, pos);
+                self.emit(操作::Unpack { 个数: count, 星号位置: star }, pos);
                 // 单元把首个元素压在栈顶，因此按源码顺序依次存储。
                 for e in elts {
                     match e {
@@ -545,8 +545,8 @@ impl 编译器对象 {
                     }
                 }
             }
-            语句::AugAssign { target, op, value } => {
-                match target {
+            语句::AugAssign { 目标, op, value } => {
+                match 目标 {
                     表达式::Name(n) => {
                         self.compile_load(n, pos);
                         self.compile_expr(value, pos)?;
@@ -597,13 +597,13 @@ impl 编译器对象 {
                 }
             }
             语句::AnnAssign {
-                target,
+                目标,
                 annotation: _,
                 value,
             } => {
                 if let Some(v) = value {
                     self.compile_expr(v, pos)?;
-                    self.compile_store_target(target, pos)?;
+                    self.compile_store_target(目标, pos)?;
                 }
             }
             语句::Return(value) => {
@@ -719,7 +719,7 @@ impl 编译器对象 {
                 }
             }
             语句::For {
-                target,
+                目标,
                 iter,
                 body,
                 orelse,
@@ -738,7 +738,7 @@ impl 编译器对象 {
                 } else {
                     self.emit_jump(操作::ForIter(0), pos)
                 };
-                self.compile_store_target(target, pos)?;
+                self.compile_store_target(目标, pos)?;
                 let base_hd = self.unit().handler_depth;
                 let base_fin = self.unit().finally_stack.len();
                 self.unit_mut().loops.push(循环上下文 {
@@ -900,9 +900,9 @@ impl 编译器对象 {
         while self.unit().with_stack.len() > 0 {
             let ctx = self.unit_mut().with_stack.pop().unwrap();
             if ctx.is_async {
-                self.emit(操作::EndWithAsync { exit_slot: ctx.exit_slot }, pos);
+                self.emit(操作::EndWithAsync { 退出槽: ctx.exit_slot }, pos);
             } else {
-                self.emit(操作::EndWith { exit_slot: ctx.exit_slot }, pos);
+                self.emit(操作::EndWith { 退出槽: ctx.exit_slot }, pos);
             }
         }
 
@@ -1005,9 +1005,9 @@ impl 编译器对象 {
                         self.compile_expr(t, pos)?;
                         let idx = self.emit_jump(
                             操作::CheckExcept {
-                                target: 0,
-                                bind: Some(bind_slot),
-                                fail: 0,
+                                目标: 0,
+                                绑定: Some(bind_slot),
+                                失败目标: 0,
                             },
                             pos,
                         );
@@ -1017,8 +1017,8 @@ impl 编译器对象 {
                     }
                     None => self.emit_jump(
                         操作::CatchAll {
-                            target: 0,
-                            bind: Some(bind_slot),
+                            目标: 0,
+                            绑定: Some(bind_slot),
                         },
                         pos,
                     ),
@@ -1119,10 +1119,10 @@ impl 编译器对象 {
                     self.compile_expr(t, pos)?;
                     let idx = self.emit_jump(
                         操作::CheckStar {
-                            target: 0,
-                            fail: 0,
-                            bind: bind_slot,
-                            rest: rest_slot,
+                            目标: 0,
+                            失败目标: 0,
+                            绑定: bind_slot,
+                            剩余: rest_slot,
                         },
                         pos,
                     );
@@ -1134,8 +1134,8 @@ impl 编译器对象 {
                     // CPython 不允许 `捕获*:` 不带类别；这里退化成「全部匹配」。
                     let idx = self.emit_jump(
                         操作::CatchAll {
-                            target: 0,
-                            bind: Some(bind_slot),
+                            目标: 0,
+                            绑定: Some(bind_slot),
                         },
                         pos,
                     );
@@ -1164,7 +1164,7 @@ impl 编译器对象 {
         for idx in pending_body.drain(..) {
             self.patch(idx, star_end);
         }
-        self.emit(操作::StarEnd { rest: rest_slot }, pos);
+        self.emit(操作::StarEnd { 剩余: rest_slot }, pos);
         self.unit_mut().depth = base_depth;
         handler_end_jumps.push(self.emit_jump(操作::Jump(0), pos));
         Ok(())
@@ -1211,11 +1211,11 @@ impl 编译器对象 {
         }
         self.emit(
             操作::MakeFunction {
-                code: code_idx,
-                ndefaults: f.实参.defaults.len(),
-                nkwdefaults,
-                flags: fl,
-                closure,
+                代码: code_idx,
+                默认值个数: f.实参.defaults.len(),
+                仅关键字默认值个数: nkwdefaults,
+                标志: fl,
+                闭包: closure,
             },
             pos,
         );
@@ -1343,10 +1343,10 @@ impl 编译器对象 {
         // 4. 创建类。
         self.emit(
             操作::MakeClass {
-                code: code_idx,
-                nbases: c.基类.len(),
-                name: name_idx,
-                kwnames: kw_names,
+                代码: code_idx,
+                基类个数: c.基类.len(),
+                名称: name_idx,
+                关键字名: kw_names,
             },
             pos,
         );
@@ -1428,9 +1428,9 @@ impl 编译器对象 {
         // 正常路径：弹出处理器并调用 `__退出__`。
         self.emit_pop_handler(pos);
         if is_async {
-            self.emit(操作::EndWithAsync { exit_slot }, pos);
+            self.emit(操作::EndWithAsync { 退出槽: exit_slot }, pos);
         } else {
-            self.emit(操作::EndWith { exit_slot }, pos);
+            self.emit(操作::EndWith { 退出槽: exit_slot }, pos);
         }
         self.unit_mut().with_stack.pop();
         let after = self.here();
@@ -1844,12 +1844,12 @@ impl 编译器对象 {
                 self.compile_lambda(args, body, scope, pos)?;
             }
             表达式::推导 {
-                kind,
+                种类,
                 elt,
                 value,
                 generators,
             } => self.compile_comprehension(
-                *kind,
+                *种类,
                 elt,
                 value,
                 generators,
@@ -1882,10 +1882,10 @@ impl 编译器对象 {
                 self.compile_expr(v, pos)?;
                 self.emit(操作::AwaitValue, pos);
             }
-            表达式::NamedExpr { target, value } => {
+            表达式::NamedExpr { 目标, value } => {
                 self.compile_expr(value, pos)?;
                 self.emit(操作::Dup, pos);
-                self.compile_store_target(target, pos)?;
+                self.compile_store_target(目标, pos)?;
             }
         }
         Ok(())
@@ -2016,9 +2016,9 @@ impl 编译器对象 {
                 let kwnames = self.fresh_const(值::元组(Rc::new(names)));
                 self.emit(
                     操作::CallKw {
-                        nargs: args.len(),
-                        nkw: keywords.len(),
-                        kwnames,
+                        参数个数: args.len(),
+                        关键字个数: keywords.len(),
+                        关键字名: kwnames,
                     },
                     pos,
                 );
@@ -2118,11 +2118,11 @@ impl 编译器对象 {
         let closure = self.closure_for(scope);
         self.emit(
             操作::MakeFunction {
-                code: code_idx,
-                ndefaults: args.defaults.len(),
-                nkwdefaults,
-                flags: fl,
-                closure,
+                代码: code_idx,
+                默认值个数: args.defaults.len(),
+                仅关键字默认值个数: nkwdefaults,
+                标志: fl,
+                闭包: closure,
             },
             pos,
         );
@@ -2210,11 +2210,11 @@ impl 编译器对象 {
         // 外层：先造函数，再求第一个可迭代对象，最后调用一次拿到生成器。
         self.emit(
             操作::MakeFunction {
-                code: code_idx,
-                ndefaults: 0,
-                nkwdefaults: 0,
-                flags: crate::字节码::flags::生成器标志,
-                closure,
+                代码: code_idx,
+                默认值个数: 0,
+                仅关键字默认值个数: 0,
+                标志: crate::字节码::flags::生成器标志,
+                闭包: closure,
             },
             pos,
         );
@@ -2414,7 +2414,7 @@ pub fn 栈效应(op: &操作) -> (i32, i32) {
         | 操作::Pop => (1, 0),
 
         操作::Call(n) => (-(*n as i32 + 1), 1),
-        操作::CallKw { nargs, nkw, .. } => (-(*nargs as i32 + *nkw as i32 + 1), 1),
+        操作::CallKw { 参数个数, 关键字个数, .. } => (-(*参数个数 as i32 + *关键字个数 as i32 + 1), 1),
         操作::CallMethod(_, n) => (-(*n as i32 + 1), 1),
         操作::CallMethodKw(_, n, _) => (-(*n as i32 + 1), 1),
         操作::CallArgs => (-3, 1),
@@ -2456,15 +2456,15 @@ pub fn 栈效应(op: &操作) -> (i32, i32) {
         操作::SetupWith | 操作::SetupWithAsync => (-1, 2),
         操作::EndWith { .. } | 操作::EndWithAsync { .. } => (0, 0),
         操作::MakeFunction {
-            ndefaults,
-            nkwdefaults,
+            默认值个数,
+            仅关键字默认值个数,
             ..
-        } => (-(*ndefaults as i32 + *nkwdefaults as i32), 1),
-        操作::MakeClass { nbases, .. } => (-(*nbases as i32), 1),
+        } => (-(*默认值个数 as i32 + *仅关键字默认值个数 as i32), 1),
+        操作::MakeClass { 基类个数, .. } => (-(*基类个数 as i32), 1),
         操作::IterToTuple | 操作::TupleToList | 操作::TupleToSet | 操作::ToDict | 操作::ListToTuple => (1, 1),
         操作::DictMerge => (-2, 1),
-        操作::ConcatTuples { count } => (-(*count as i32), 1),
-        操作::Unpack { count, .. } => (-1, *count as i32),
+        操作::ConcatTuples { 个数 } => (-(*个数 as i32), 1),
+        操作::Unpack { 个数, .. } => (-1, *个数 as i32),
         操作::Swap | 操作::Rotate3 => (0, 0),
         操作::ListAppend(_) | 操作::ListExtend(_) | 操作::SetAdd(_) => (-1, 0),
         操作::DictSetItem(_) => (-2, 0),
