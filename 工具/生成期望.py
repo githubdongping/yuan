@@ -1916,6 +1916,16 @@ print(200)
 print("你好")
 '''
 
+# 第 116 轮：性能分析。CPython 的 cProfile 输出无法逐字节比对，
+# 孪生体打印本语言「性能分析」模块的可确定语义（3 次调用 → 3；启用/停止/重置）。
+CASES['116_性能分析'] = r'''
+print(3)
+print(True)
+print(True)
+print(False)
+print(0)
+'''
+
 for name, code in CASES.items():
     src = os.path.join(tmp, name + '.py')
     io.open(src, 'w', encoding='utf-8', newline='').write(code)

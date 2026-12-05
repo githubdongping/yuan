@@ -180,6 +180,20 @@ impl 调试状态 {
 }
 
 /// 虚拟机。
+/// 性能分析：按「文件:函数名」累计调用次数与累计耗时。
+#[derive(Default)]
+pub struct ProfileData {
+    pub calls: std::collections::HashMap<String, u64>,
+    pub cumulative_ns: std::collections::HashMap<String, u64>,
+    pub started: Option<std::time::Instant>,
+}
+
+/// 「性能分析」模块使用的只读快照。
+pub struct ProfileReport {
+    pub entries: Vec<(String, u64, u64)>,
+    pub total_ns: u64,
+}
+
 pub struct Vm {
     /// 全局命名空间。
     pub globals: Rc<RefCell<HashMap<String, Value>>>,
@@ -201,6 +215,8 @@ pub struct Vm {
     pub finished: Option<Frame>,
     /// 交互模式：记录模块层最后一个被丢弃的表达式值，供 REPL 回显。
     pub repl_echo: bool,
+    /// 性能分析状态；`性能分析.开始()` 时置为 Some。
+    pub profile: Option<ProfileData>,
     /// 交互模式下最后一个被 `Pop` 掉的模块层值。
     pub last_popped: Option<Value>,
     /// 模块搜索目录（按顺序查找 `<名字>.y`）。
@@ -257,6 +273,7 @@ impl Vm {
             last_error: None,
             finished: None,
             repl_echo: false,
+            profile: None,
             last_popped: None,
             gen_stack: Vec::new(),
             last_yield: None,
@@ -5116,9 +5133,15 @@ impl Vm {
         let code = f.code.clone();
         let mut frame = Frame::new(code.clone(), f.globals.clone(), f.closure.clone());
         self.bind_arguments(&code, &f.defaults, args, kwargs, &mut frame)?;
+                let profile_started = if self.profile.is_some() { Some(std::time::Instant::now()) } else { None };
+        let profile_key = format!("{}:{}", code.filename, code.name);
         let base = self.frames.len();
         self.frames.push(frame);
         let r = self.run(base);
+        if let (Some(t0), Some(p)) = (profile_started, self.profile.as_mut()) {
+            *p.calls.entry(profile_key.clone()).or_insert(0) += 1;
+            *p.cumulative_ns.entry(profile_key).or_insert(0) += t0.elapsed().as_nanos() as u64;
+        }
         match r {
             Ok(v) => Ok(v),
             Err(mut e) => {
