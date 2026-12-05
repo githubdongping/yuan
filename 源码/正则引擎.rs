@@ -796,6 +796,7 @@ fn rx_findall(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
 
 fn rx_replacement(
     vm: &mut Vm,
+    c: &RxCompiled,
     repl: &Value,
     t: &[char],
     h: &RxHit,
@@ -808,9 +809,46 @@ fn rx_replacement(
                 if ch == '\\' {
                     match chars.next() {
                         Some(d) if d.is_ascii_digit() => {
-                            let idx = d.to_digit(10).unwrap() as usize;
-                            if let Some(Some(span)) = h.caps.get(idx) {
+                            let mut n = d.to_digit(10).unwrap() as usize;
+                            while let Some(next) = chars.peek().copied() {
+                                if next.is_ascii_digit() {
+                                    n = n * 10 + (next as u8 - b'0') as usize;
+                                    chars.next();
+                                } else {
+                                    break;
+                                }
+                            }
+                            if n == 0 {
+                                out.push_str(&rx_text(t, h));
+                            } else if let Some(Some(span)) = h.caps.get(n) {
                                 out.push_str(&caps_text(t, Some(*span)));
+                            }
+                        }
+                        Some('g') => {
+                            let mut token = String::new();
+                            if chars.next() == Some('<') {
+                                loop {
+                                    match chars.next() {
+                                        Some('>') | None => break,
+                                        Some(x) => token.push(x),
+                                    }
+                                }
+                                let idx = if let Ok(n) = token.parse::<usize>() {
+                                    Some(n)
+                                } else {
+                                    c.names
+                                        .iter()
+                                        .rev()
+                                        .find(|(n, _)| *n == token)
+                                        .map(|(_, i)| *i)
+                                };
+                                if let Some(idx) = idx {
+                                    if idx == 0 {
+                                        out.push_str(&rx_text(t, h));
+                                    } else if let Some(Some(span)) = h.caps.get(idx) {
+                                        out.push_str(&caps_text(t, Some(*span)));
+                                    }
+                                }
                             }
                         }
                         Some('n') => out.push('\n'),
@@ -851,7 +889,7 @@ fn rx_sub_impl(
             break;
         }
         out.extend(&t[last..h.start]);
-        out.push_str(&rx_replacement(vm, &repl, &t, &h)?);
+        out.push_str(&rx_replacement(vm, &c, &repl, &t, &h)?);
         last = h.end;
         n += 1;
     }

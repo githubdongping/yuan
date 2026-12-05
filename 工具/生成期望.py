@@ -1662,7 +1662,11 @@ for p, s in [(r'(\w+) \1', 'hello hello world'), (r'(\w+) \1', 'hello world'),
              (r'^(a)?(?(1)b|c)$', 'ab'), (r'^(a)?(?(1)b|c)$', 'c'), (r'^(a)?(?(1)b|c)$', 'ac')]:
     m = re.search(p, s)
     print(m.group(0) if m else None)
-print(re.findall(r'(\d)\1', '11 22 33 44'))'''
+print(re.findall(r'(\d)\1', '11 22 33 44'))
+print(re.sub(r'(?P<词>\w+)', r'[\g<词>]', 'hi there'))
+print(re.sub(r'(\w+)', r'<\1>', 'hi there'))
+print(re.sub(r'(\w+) (\w+)', r'\2-\1', 'a b'))'''
+
 
 
 for name, code in CASES.items():
