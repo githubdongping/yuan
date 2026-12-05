@@ -239,7 +239,7 @@ pub enum 表达式 {
     格式文本(Vec<格式化部分>),
     名字(String),
     属性 {
-        value: Box<表达式>,
+        值: Box<表达式>,
         attr: String,
     },
     调用 {
@@ -250,7 +250,7 @@ pub enum 表达式 {
     /// 下标访问 `a[b]`。
     下标形式 {
         /// 被下标的对象。
-        value: Box<表达式>,
+        值: Box<表达式>,
         /// 下标表达式。
         index: Box<表达式>,
     },
@@ -266,15 +266,15 @@ pub enum 表达式 {
     },
     二元运算 {
         left: Box<表达式>,
-        op: 二元运算,
+        运算: 二元运算,
         right: Box<表达式>,
     },
     一元运算 {
-        op: 一元运算,
+        运算: 一元运算,
         operand: Box<表达式>,
     },
     布尔运算 {
-        op: 布尔运算,
+        运算: 布尔运算,
         values: Vec<表达式>,
     },
     比较 {
@@ -283,18 +283,18 @@ pub enum 表达式 {
         comparators: Vec<表达式>,
     },
     条件表达式 {
-        test: Box<表达式>,
-        body: Box<表达式>,
-        orelse: Box<表达式>,
+        条件: Box<表达式>,
+        体: Box<表达式>,
+        否则体: Box<表达式>,
     },
     匿名函数 {
         args: Box<形参表>,
-        body: Box<表达式>,
+        体: Box<表达式>,
     },
     推导 {
         种类: 推导种类,
         elt: Box<表达式>,
-        value: Option<Box<表达式>>,
+        值: Option<Box<表达式>>,
         generators: Vec<推导>,
     },
     /// `*expr`（仅在调用与容器字面量中出现）。
@@ -306,7 +306,7 @@ pub enum 表达式 {
     /// `名字 := 值`。
     命名表达式 {
         目标: Box<表达式>,
-        value: Box<表达式>,
+        值: Box<表达式>,
     },
 }
 
@@ -408,18 +408,18 @@ pub enum 模式节点 {
 pub enum 语句 {
     表达式(表达式),
     赋值 {
-        targets: Vec<表达式>,
-        value: 表达式,
+        目标列表: Vec<表达式>,
+        值: 表达式,
     },
     增强赋值 {
         目标: 表达式,
-        op: 二元运算,
-        value: 表达式,
+        运算: 二元运算,
+        值: 表达式,
     },
     注解赋值 {
         目标: 表达式,
-        annotation: 表达式,
-        value: Option<表达式>,
+        注解: 表达式,
+        值: Option<表达式>,
     },
     返回(Option<表达式>),
     删除(Vec<表达式>),
@@ -427,58 +427,58 @@ pub enum 语句 {
     跳出,
     继续,
     如果 {
-        test: 表达式,
-        body: Vec<Stmt>,
-        orelse: Vec<Stmt>,
+        条件: 表达式,
+        体: Vec<Stmt>,
+        否则体: Vec<Stmt>,
     },
     当 {
-        test: 表达式,
-        body: Vec<Stmt>,
-        orelse: Vec<Stmt>,
+        条件: 表达式,
+        体: Vec<Stmt>,
+        否则体: Vec<Stmt>,
     },
     循环 {
         目标: 表达式,
         iter: 表达式,
-        body: Vec<Stmt>,
-        orelse: Vec<Stmt>,
+        体: Vec<Stmt>,
+        否则体: Vec<Stmt>,
         /// 异步 循环：走 __异步迭代器__ / __等待下一个__ 协议。
         is_async: bool,
     },
     函数定义(函数定义),
     类定义(类定义),
     导入 {
-        names: Vec<别名>,
+        名字列表: Vec<别名>,
     },
     从导入 {
         module: String,
-        names: Vec<别名>,
+        名字列表: Vec<别名>,
         level: usize,
     },
     全局(Vec<String>),
     非局部(Vec<String>),
     尝试 {
-        body: Vec<Stmt>,
-        handlers: Vec<捕获处理器>,
-        orelse: Vec<Stmt>,
-        finalbody: Vec<Stmt>,
+        体: Vec<Stmt>,
+        处理器列表: Vec<捕获处理器>,
+        否则体: Vec<Stmt>,
+        最终体: Vec<Stmt>,
     },
     抛出 {
         exc: Option<表达式>,
-        cause: Option<表达式>,
+        原因: Option<表达式>,
     },
     断言 {
-        test: 表达式,
-        msg: Option<表达式>,
+        条件: 表达式,
+        消息: Option<表达式>,
     },
     使用 {
-        items: Vec<使用项>,
-        body: Vec<Stmt>,
+        条目: Vec<使用项>,
+        体: Vec<Stmt>,
         /// 异步 使用：走 __进入异步__ / __退出异步__ 协议。
         is_async: bool,
     },
     匹配 {
-        subject: 表达式,
-        cases: Vec<匹配分支>,
+        主语: 表达式,
+        分支: Vec<匹配分支>,
     },
 }
 
