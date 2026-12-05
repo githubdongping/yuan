@@ -14,7 +14,7 @@
 use std::collections::{HashMap, HashSet};
 
 use crate::语法树::{
-    类定义, 推导, 表达式, 格式化部分, 函数定义, 模块节点, 模式节点, Stmt, 语句,
+    类定义, 推导, 表达式, 格式化部分, 函数定义, 模块节点, 模式节点, 语句节点, 语句,
 };
 
 /// 作用域种类。
@@ -215,8 +215,8 @@ impl 构建器 {
 
     // —— 语句 ——
 
-    fn 访问语句(&mut self, stmt: &Stmt) {
-        let key = stmt as *const Stmt as usize;
+    fn 访问语句(&mut self, stmt: &语句节点) {
+        let key = stmt as *const 语句节点 as usize;
         match &stmt.节点 {
             语句::表达式(e) => self.访问表达式(e),
             语句::赋值 { targets, 值 } => {

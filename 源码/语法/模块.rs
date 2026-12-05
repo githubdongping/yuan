@@ -8,7 +8,7 @@
 #[path = "表.rs"]
 pub mod 表;
 
-pub use 表::{DUNDER, 异常表, 关键字表};
+pub use 表::{双下划线表, 异常表, 关键字表};
 
 /// 关键字枚举。中文与英文各占一个 `关键字种类`，二者语义完全等价。
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
@@ -90,12 +90,12 @@ pub fn kw_of(s: &str) -> Option<关键字种类> {
 
 /// 中文魔术方法 → 英文魔术方法。
 pub fn dunder_english(zh: &str) -> Option<&'static str> {
-    DUNDER.iter().find(|(z, _)| *z == zh).map(|(_, e)| *e)
+    双下划线表.iter().find(|(z, _)| *z == zh).map(|(_, e)| *e)
 }
 
 /// 英文魔术方法 → 中文魔术方法。
 pub fn dunder_chinese(en: &str) -> Option<&'static str> {
-    DUNDER.iter().find(|(_, e)| *e == en).map(|(z, _)| *z)
+    双下划线表.iter().find(|(_, e)| *e == en).map(|(z, _)| *z)
 }
 
 /// 异常类英文名 → 中文名。
@@ -207,7 +207,7 @@ pub fn seed_chinese_aliases() {
     for (en, cn) in 异常表 {
         register_chinese_alias(en, cn);
     }
-    for (cn, en) in DUNDER {
+    for (cn, en) in 双下划线表 {
         register_chinese_alias(en, cn);
     }
     for (en, cn) in 模块提示 {

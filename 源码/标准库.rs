@@ -268,8 +268,8 @@ fn 数学_伽马(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, �
 }
 
 fn 伽马近似(x: f64) -> f64 {
-    const G: f64 = 7.0;
-    const C: [f64; 9] = [
+    const 哈希G表: f64 = 7.0;
+    const 哈希常量表: [f64; 9] = [
         0.999_999_999_999_809_93,
         676.520_368_121_885_1,
         -1_259.139_216_722_402_8,
@@ -284,9 +284,9 @@ fn 伽马近似(x: f64) -> f64 {
         return std::f64::consts::PI / ((std::f64::consts::PI * x).sin() * 伽马近似(1.0 - x));
     }
     let x = x - 1.0;
-    let mut a = C[0];
-    let t = x + G + 0.5;
-    for (i, c) in C.iter().enumerate().skip(1) {
+    let mut a = 哈希常量表[0];
+    let t = x + 哈希G表 + 0.5;
+    for (i, c) in 哈希常量表.iter().enumerate().skip(1) {
         a += c / (x + i as f64);
     }
     std::f64::consts::TAU.sqrt() * t.powf(x + 0.5) * (-t).exp() * a

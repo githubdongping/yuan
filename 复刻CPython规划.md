@@ -1282,3 +1282,10 @@ P4「内建类型清点」收尾完成：`字节数组`、`冻结集合`、`字�
 - 第 191 轮：`iter→迭代器`（表达式::生成器/语句::循环/推导 的字段，含模式简写与 `std::iter` 调用修复）。
 - 结果：`源码/` 中已无英文 `pub` 字段；`cargo test` 44 + 1（114 用例）全绿。
 
+
+## 第 192–193 轮：常量与类型别名中文化（40 个）
+- 第 192 轮（`bd120f7`）：`KEYWORDS→关键字表`、`EXCEPTIONS→异常表`、`MODULE_HINTS→模块提示`、`OPERATORS→运算符`、`SHA256_K→sha256常量表`、`METHODS_STR/DICT/LIST/SET/TUPLE/BYTES→方法表_文本/字典/列表/集合/元组/字节串`、`LOG_LEVEL/LOG_RECORDS→日志等级/日志记录`、`THREAD_TASKS/THREAD_DONE→线程任务/线程已完成`、`TEMP_DIRS→临时目录`、`REG→寄存器表`、`NAMES→名称表`、`PARSE_STACK_SIZE→解析栈大小`、`SOCKS→套接字表`、`SOCK_SEQ→套接字号`、`STRING_PUNCTUATION→字符串标点`、`STR_PREFIXES→文本前缀`、`TAB_WIDTH→制表符宽度`、`UT_STATE→单元测试状态`、`DB_STATES→数据库状态`、`coll_defaultdict_type_cache→默认字典类型缓存`、`FULLWIDTH_HINTS→全角提示`、`CODE_FLAGS→代码标志`、`eval→求值` 等 36 个。
+- 第 193 轮：`DUNDER→双下划线表`、`Stmt→语句节点`（类型别名）、SHA-256 常量 `G→哈希G表`、`C→哈希常量表`。
+- 保留（操作系统/格式 API 与 C ABI 必需 ASCII）：`IMAGE_SCN_*`、`MEM_*`、`PAGE_*`、`c_void`、`yuanyu_native_entry/yuanyu_symbols`、`Mutex`（类型）。
+- 验收：`cargo build --all-targets` 通过；`cargo test` 44 + 1（114 用例）全绿。
+

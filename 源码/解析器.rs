@@ -383,7 +383,7 @@ impl 解析器对象 {
     }
 
     /// 解析一个语句块（`:` 之后的部分）。
-    fn 解析_块(&mut self) -> Result<Vec<语法树::Stmt>, 编译错误> {
+    fn 解析_块(&mut self) -> Result<Vec<语法树::语句节点>, 编译错误> {
         self.expect_op(":")?;
         self.depth += 1;
         if self.depth > 最大深度 {
@@ -396,7 +396,7 @@ impl 解析器对象 {
     }
 
     /// 语句块的实际内容。
-    fn 解析_块体(&mut self) -> Result<Vec<语法树::Stmt>, 编译错误> {
+    fn 解析_块体(&mut self) -> Result<Vec<语法树::语句节点>, 编译错误> {
         if self.at_newline() {
             self.前进();
             if !self.at_indent() {
@@ -430,7 +430,7 @@ impl 解析器对象 {
     }
 
     /// 解析一行里的若干简单语句（以 `;` 分隔）。
-    fn 解析_简单语句行(&mut self) -> Result<Vec<语法树::Stmt>, 编译错误> {
+    fn 解析_简单语句行(&mut self) -> Result<Vec<语法树::语句节点>, 编译错误> {
         let mut stmts = Vec::new();
         loop {
             stmts.push(self.解析_简单语句()?);
@@ -448,7 +448,7 @@ impl 解析器对象 {
     }
 
     /// 解析一条简单语句（不含换行消费）。
-    fn 解析_简单语句(&mut self) -> Result<语法树::Stmt, 编译错误> {
+    fn 解析_简单语句(&mut self) -> Result<语法树::语句节点, 编译错误> {
         // 语句的起始位置：第一个记号的行列。
         let 位置 = self.预看位置();
         match self.预看().种类.clone() {
@@ -525,7 +525,7 @@ impl 解析器对象 {
     }
 
     /// 解析赋值语句或表达式语句。
-    fn 解析_赋值或表达式(&mut self) -> Result<语法树::Stmt, 编译错误> {
+    fn 解析_赋值或表达式(&mut self) -> Result<语法树::语句节点, 编译错误> {
         let 位置 = self.预看位置();
         // 这里用**完整表达式文法**：语句既可能是赋值，也可能是光秃秃的
         // 表达式（`a 与 b 或 c` 这种）。赋值目标是否合法，交给后面的
@@ -634,7 +634,7 @@ impl 解析器对象 {
     // -- 复合语句 -------------------------------------------------------
 
     /// 解析一条复合语句（含装饰器）。
-    fn 解析_复合语句(&mut self) -> Result<语法树::Stmt, 编译错误> {
+    fn 解析_复合语句(&mut self) -> Result<语法树::语句节点, 编译错误> {
         // 装饰器
         if self.at_op("@") {
             // 装饰器属于同一条语句，位置取第一个记号 `@`。
@@ -667,7 +667,7 @@ impl 解析器对象 {
     }
 
     /// `如果` / `或如` / `否则`
-    fn 解析_如果语句(&mut self) -> Result<语法树::Stmt, 编译错误> {
+    fn 解析_如果语句(&mut self) -> Result<语法树::语句节点, 编译错误> {
         let 位置 = self.预看位置();
         self.前进(); // 如果
         if !self.at_expr_start() {
@@ -680,7 +680,7 @@ impl 解析器对象 {
     }
 
     /// `或如` / `否则` 分支。
-    fn 解析_或如否则(&mut self) -> Result<Vec<语法树::Stmt>, 编译错误> {
+    fn 解析_或如否则(&mut self) -> Result<Vec<语法树::语句节点>, 编译错误> {
         if self.at_kw(关键字种类::Elif) {
             let 位置 = self.预看位置();
             self.前进(); // 或如
@@ -696,7 +696,7 @@ impl 解析器对象 {
     }
 
     /// `当`（while）
-    fn 解析_当语句(&mut self) -> Result<语法树::Stmt, 编译错误> {
+    fn 解析_当语句(&mut self) -> Result<语法树::语句节点, 编译错误> {
         let 位置 = self.预看位置();
         self.前进(); // 当
         let test = self.解析_表达式()?;
@@ -710,7 +710,7 @@ impl 解析器对象 {
     }
 
     /// `循环`（for）
-    fn 解析_循环语句(&mut self, is_async: bool) -> Result<语法树::Stmt, 编译错误> {
+    fn 解析_循环语句(&mut self, is_async: bool) -> Result<语法树::语句节点, 编译错误> {
         let 位置 = self.预看位置();
         self.前进(); // 循环
         let target = self.解析_目标列表()?;
@@ -742,7 +742,7 @@ impl 解析器对象 {
         decorators: Vec<语法树::表达式>,
         at: Option<语法树::位置>,
         is_async: bool,
-    ) -> Result<语法树::Stmt, 编译错误> {
+    ) -> Result<语法树::语句节点, 编译错误> {
         let 位置 = at.unwrap_or_else(|| self.预看位置());
         self.前进(); // 定义
         let 名称 = self.解析_标识符()?;
@@ -856,7 +856,7 @@ impl 解析器对象 {
         &mut self,
         decorators: Vec<语法树::表达式>,
         at: Option<语法树::位置>,
-    ) -> Result<语法树::Stmt, 编译错误> {
+    ) -> Result<语法树::语句节点, 编译错误> {
         let 位置 = at.unwrap_or_else(|| self.预看位置());
         self.前进(); // 类
         let 名称 = self.解析_标识符()?;
@@ -902,7 +902,7 @@ impl 解析器对象 {
     }
 
     /// `尝试` / `捕获` / `否则` / `最终`
-    fn 解析_尝试语句(&mut self) -> Result<语法树::Stmt, 编译错误> {
+    fn 解析_尝试语句(&mut self) -> Result<语法树::语句节点, 编译错误> {
         let 位置 = self.预看位置();
         self.前进(); // 尝试
         let body = self.解析_块()?;
@@ -951,7 +951,7 @@ impl 解析器对象 {
     }
 
     /// `使用`（with）
-    fn 解析_使用语句(&mut self, is_async: bool) -> Result<语法树::Stmt, 编译错误> {
+    fn 解析_使用语句(&mut self, is_async: bool) -> Result<语法树::语句节点, 编译错误> {
         let 位置 = self.预看位置();
         self.前进(); // 使用
         let mut 项目 = Vec::new();
@@ -976,7 +976,7 @@ impl 解析器对象 {
     }
 
     /// `异步`：`异步 定义` / `异步 循环` / `异步 使用`
-    fn 解析_异步语句(&mut self) -> Result<语法树::Stmt, 编译错误> {
+    fn 解析_异步语句(&mut self) -> Result<语法树::语句节点, 编译错误> {
         self.前进(); // 异步
         if self.at_kw(关键字种类::Def) {
             return self.解析_函数定义(Vec::new(), None, true);
@@ -994,7 +994,7 @@ impl 解析器对象 {
     }
 
     /// `匹配` / `为`（match / case）
-    fn 解析_匹配语句(&mut self) -> Result<语法树::Stmt, 编译错误> {
+    fn 解析_匹配语句(&mut self) -> Result<语法树::语句节点, 编译错误> {
         let 位置 = self.预看位置();
         self.前进(); // 匹配
         let subject = self.解析_表达式列表()?;
@@ -1031,7 +1031,7 @@ impl 解析器对象 {
     // -- 导入与作用域 ----------------------------------------------------
 
     /// `导入`（import）
-    fn 解析_导入语句(&mut self) -> Result<语法树::Stmt, 编译错误> {
+    fn 解析_导入语句(&mut self) -> Result<语法树::语句节点, 编译错误> {
         let 位置 = self.预看位置();
         self.前进(); // 导入
         let mut names = Vec::new();
@@ -1056,7 +1056,7 @@ impl 解析器对象 {
     }
 
     /// `从 ... 导入 ...`
-    fn 解析_从导入(&mut self) -> Result<语法树::Stmt, 编译错误> {
+    fn 解析_从导入(&mut self) -> Result<语法树::语句节点, 编译错误> {
         let 位置 = self.预看位置();
         self.前进(); // 从
         let mut level = 0usize;
@@ -1105,7 +1105,7 @@ impl 解析器对象 {
     }
 
     /// `全局`（global）
-    fn 解析_全局声明(&mut self) -> Result<语法树::Stmt, 编译错误> {
+    fn 解析_全局声明(&mut self) -> Result<语法树::语句节点, 编译错误> {
         let 位置 = self.预看位置();
         self.前进();
         let mut names = Vec::new();
@@ -1119,7 +1119,7 @@ impl 解析器对象 {
     }
 
     /// `外层`（nonlocal）
-    fn 解析_非局部声明(&mut self) -> Result<语法树::Stmt, 编译错误> {
+    fn 解析_非局部声明(&mut self) -> Result<语法树::语句节点, 编译错误> {
         let 位置 = self.预看位置();
         self.前进();
         let mut names = Vec::new();
@@ -2242,8 +2242,8 @@ impl 解析器对象 {
 /// 模块级文档字符串仍留在语句体里。
 ///
 /// 返回 `(剩余语句体, 文档字符串)`。
-fn split_doc(body: Vec<语法树::Stmt>) -> (Vec<语法树::Stmt>, Option<String>) {
-    if let Some(语法树::Stmt {
+fn split_doc(body: Vec<语法树::语句节点>) -> (Vec<语法树::语句节点>, Option<String>) {
+    if let Some(语法树::语句节点 {
         节点: 语法树::语句::表达式(语法树::表达式::文本(s)),
         ..
     }) = body.first()
@@ -2255,8 +2255,8 @@ fn split_doc(body: Vec<语法树::Stmt>) -> (Vec<语法树::Stmt>, Option<String
 }
 
 /// 造一条带位置信息的语句。
-fn stmt(节点: 语法树::语句, 位置: 语法树::位置) -> 语法树::Stmt {
-    语法树::Stmt { 节点, 位置: 位置 }
+fn stmt(节点: 语法树::语句, 位置: 语法树::位置) -> 语法树::语句节点 {
+    语法树::语句节点 { 节点, 位置: 位置 }
 }
 
 /// 把格式规格片段还原成一段文本。

@@ -315,7 +315,7 @@ impl<'a> 函数编译器<'a> {
     }
 
     /// 循环体/分支体：体内可以再嵌套分支，所以直接复用 `stmt`。
-    fn loop_body(&mut self, body: &[crate::语法树::Stmt]) -> Result<(), String> {
+    fn loop_body(&mut self, body: &[crate::语法树::语句节点]) -> Result<(), String> {
         for s in body {
             self.stmt(&s.节点)?;
         }

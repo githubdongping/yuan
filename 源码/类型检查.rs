@@ -14,7 +14,7 @@
 use std::collections::HashMap;
 use std::fmt;
 
-use crate::语法树::{self, 二元运算, 推导种类, 表达式, 模块节点, Stmt, 语句, 一元运算};
+use crate::语法树::{self, 二元运算, 推导种类, 表达式, 模块节点, 语句节点, 语句, 一元运算};
 use crate::错误::编译错误;
 
 /// 类型检查的三种模式。
@@ -358,13 +358,13 @@ impl 检查器 {
 
     // ---- 语句 ----------------------------------------------------------
 
-    fn body(&mut self, stmts: &[Stmt]) {
+    fn body(&mut self, stmts: &[语句节点]) {
         for s in stmts {
             self.语句(s);
         }
     }
 
-    fn 语句(&mut self, stmt: &Stmt) {
+    fn 语句(&mut self, stmt: &语句节点) {
         let 位置 = stmt.位置;
         self.cur_pos = 位置;
         match &stmt.节点 {

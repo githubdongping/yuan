@@ -51,7 +51,7 @@ enum 名字位置 {
 #[derive(Clone)]
 struct 最终信息 {
     /// `finally` 子句的语句列表（要复制多份：正常副本、异常副本、内联副本）。
-    函数体: Vec<Stmt>,
+    函数体: Vec<语句节点>,
 }
 
 /// 一个 `with` 块的上下文。
@@ -517,14 +517,14 @@ impl 编译器对象 {
 
     // —— 语句 ——
 
-    fn 编译语句列表(&mut self, stmts: &[Stmt]) -> Result<(), 编译错误> {
+    fn 编译语句列表(&mut self, stmts: &[语句节点]) -> Result<(), 编译错误> {
         for s in stmts {
             self.编译语句(s)?;
         }
         Ok(())
     }
 
-    fn 编译语句(&mut self, stmt: &Stmt) -> Result<(), 编译错误> {
+    fn 编译语句(&mut self, stmt: &语句节点) -> Result<(), 编译错误> {
         let 位置 = stmt.位置;
         match &stmt.节点 {
             语句::表达式(e) => {
@@ -767,14 +767,14 @@ impl 编译器对象 {
             语句::函数定义(f) => {
                 let child = self
                     .sym
-                    .节点作用域(stmt as *const Stmt as *const ())
+                    .节点作用域(stmt as *const 语句节点 as *const ())
                     .ok_or_else(|| self.在位置错误(位置, "找不到函数体的作用域".into()))?;
                 self.编译函数定义(f, child, 位置)?;
             }
             语句::类定义(c) => {
                 let child = self
                     .sym
-                    .节点作用域(stmt as *const Stmt as *const ())
+                    .节点作用域(stmt as *const 语句节点 as *const ())
                     .ok_or_else(|| self.在位置错误(位置, "找不到类体的作用域".into()))?;
                 self.编译类定义(c, child, 位置)?;
             }
@@ -922,10 +922,10 @@ impl 编译器对象 {
 
     fn 编译尝试(
         &mut self,
-        body: &[Stmt],
+        body: &[语句节点],
         处理器: &[捕获处理器],
-        orelse: &[Stmt],
-        finalbody: &[Stmt],
+        orelse: &[语句节点],
+        finalbody: &[语句节点],
         位置: 位置,
     ) -> Result<(), 编译错误> {
         let has_finally = !finalbody.is_empty();
@@ -1382,7 +1382,7 @@ impl 编译器对象 {
     fn 编译使用(
         &mut self,
         项目: &[使用项],
-        body: &[Stmt],
+        body: &[语句节点],
         位置: 位置,
         is_async: bool,
     ) -> Result<(), 编译错误> {

@@ -342,7 +342,7 @@ pub struct 函数定义 {
     pub 是异步: bool,
     pub 名称: String,
     pub 实参: 形参表,
-    pub 函数体: Vec<Stmt>,
+    pub 函数体: Vec<语句节点>,
     pub 装饰器: Vec<表达式>,
     pub 返回表: Option<表达式>,
     pub 文档: Option<String>,
@@ -354,7 +354,7 @@ pub struct 类定义 {
     pub 名称: String,
     pub 基类: Vec<表达式>,
     pub 关键字表: Vec<关键字实参>,
-    pub 函数体: Vec<Stmt>,
+    pub 函数体: Vec<语句节点>,
     pub 装饰器: Vec<表达式>,
     pub 文档: Option<String>,
 }
@@ -364,7 +364,7 @@ pub struct 类定义 {
 pub struct 捕获处理器 {
     pub 类型: Option<表达式>,
     pub 名称: Option<String>,
-    pub 函数体: Vec<Stmt>,
+    pub 函数体: Vec<语句节点>,
     /// `捕获*`：按异常组拆分处理（`except*`）。
     pub 是组: bool,
 }
@@ -381,7 +381,7 @@ pub struct 使用项 {
 pub struct 匹配分支 {
     pub 模式: 模式节点,
     pub 守卫: Option<表达式>,
-    pub 函数体: Vec<Stmt>,
+    pub 函数体: Vec<语句节点>,
 }
 
 /// `match` 模式。
@@ -428,19 +428,19 @@ pub enum 语句 {
     继续,
     如果 {
         test: 表达式,
-        body: Vec<Stmt>,
-        orelse: Vec<Stmt>,
+        body: Vec<语句节点>,
+        orelse: Vec<语句节点>,
     },
     当 {
         test: 表达式,
-        body: Vec<Stmt>,
-        orelse: Vec<Stmt>,
+        body: Vec<语句节点>,
+        orelse: Vec<语句节点>,
     },
     循环 {
         目标: 表达式,
         迭代器: 表达式,
-        body: Vec<Stmt>,
-        orelse: Vec<Stmt>,
+        body: Vec<语句节点>,
+        orelse: Vec<语句节点>,
         /// 异步 循环：走 __异步迭代器__ / __等待下一个__ 协议。
         is_async: bool,
     },
@@ -457,10 +457,10 @@ pub enum 语句 {
     全局(Vec<String>),
     非局部(Vec<String>),
     尝试 {
-        body: Vec<Stmt>,
+        body: Vec<语句节点>,
         处理器: Vec<捕获处理器>,
-        orelse: Vec<Stmt>,
-        finalbody: Vec<Stmt>,
+        orelse: Vec<语句节点>,
+        finalbody: Vec<语句节点>,
     },
     抛出 {
         exc: Option<表达式>,
@@ -472,7 +472,7 @@ pub enum 语句 {
     },
     使用 {
         项目: Vec<使用项>,
-        body: Vec<Stmt>,
+        body: Vec<语句节点>,
         /// 异步 使用：走 __进入异步__ / __退出异步__ 协议。
         is_async: bool,
     },
@@ -489,10 +489,10 @@ pub enum 语句 {
 /// 位置挂在语句节点上，编译器在生成指令时直接取用。
 ///
 /// 嵌套语句（`如果` / `当` / `循环` / `尝试` 的语句体）各自带自己的位置。
-pub type Stmt = 带位置<语句>;
+pub type 语句节点 = 带位置<语句>;
 
 /// 一个可执行单元：模块（顶层）或函数体。
 #[derive(Clone, Debug)]
 pub struct 模块节点 {
-    pub 函数体: Vec<Stmt>,
+    pub 函数体: Vec<语句节点>,
 }
