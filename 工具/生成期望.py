@@ -2008,6 +2008,15 @@ print(math.fsum([0.1, 0.2, 0.3]))
 print(sum([0.1, 0.2, 0.3]))
 '''
 
+CASES['125_迭代工具补充'] = r'''
+import itertools
+print(list(itertools.pairwise([1, 2, 3, 4])))
+a, b = itertools.tee([1, 2, 3])
+print(list(a), list(b))
+print(list(itertools.filterfalse(lambda x: x % 2, [1, 2, 3, 4])))
+print(list(itertools.compress("ABCDEF", [1, 0, 1, 0, 1, 1])))
+'''
+
 for name, code in CASES.items():
     src = os.path.join(tmp, name + '.py')
     io.open(src, 'w', encoding='utf-8', newline='').write(code)

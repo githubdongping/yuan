@@ -4539,6 +4539,54 @@ fn it_dropwhile(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(seq_iter(out))
 }
 
+fn it_pairwise(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+    let src = vm.iterate_to_vec(&want(&args, 0)?)?;
+    let mut out: Vec<Value> = Vec::new();
+    for w in src.windows(2) {
+        out.push(Value::Tuple(std::rc::Rc::new(vec![w[0].clone(), w[1].clone()])));
+    }
+    Ok(seq_iter(out))
+}
+
+fn it_tee(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+    let src = vm.iterate_to_vec(&want(&args, 0)?)?;
+    let n = match args.get(1) {
+        Some(Value::None) | None => 2i64,
+        Some(v) => v.as_int().unwrap_or(2),
+    }
+    .max(0);
+    let mut out: Vec<Value> = Vec::new();
+    for _ in 0..n {
+        out.push(seq_iter(src.clone()));
+    }
+    Ok(Value::List(std::rc::Rc::new(std::cell::RefCell::new(out))))
+}
+
+fn it_filterfalse(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+    let pred = want(&args, 0)?;
+    let src = vm.iterate_to_vec(&want(&args, 1)?)?;
+    let mut out: Vec<Value> = Vec::new();
+    for v in src {
+        let t = vm.call_value(&pred, vec![v.clone()], vec![])?;
+        if !t.is_truthy() {
+            out.push(v);
+        }
+    }
+    Ok(seq_iter(out))
+}
+
+fn it_compress(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+    let data = vm.iterate_to_vec(&want(&args, 0)?)?;
+    let sel = vm.iterate_to_vec(&want(&args, 1)?)?;
+    let mut out: Vec<Value> = Vec::new();
+    for (d, s) in data.into_iter().zip(sel.into_iter()) {
+        if s.is_truthy() {
+            out.push(d);
+        }
+    }
+    Ok(seq_iter(out))
+}
+
 fn build_itertools() -> Value {
     let mut b = ModBuilder::new();
     b.func("链", "chain", it_chain);
@@ -4554,6 +4602,10 @@ fn build_itertools() -> Value {
     b.func("取到", "takewhile", it_takewhile);
     b.func("丢弃到", "dropwhile", it_dropwhile);
     b.func("分组连续", "groupby", it_groupby);
+    b.func("配对", "pairwise", it_pairwise);
+    b.func("分叉", "tee", it_tee);
+    b.func("过滤假", "filterfalse", it_filterfalse);
+    b.func("压缩选择", "compress", it_compress);
     b.finish("迭代工具")
 }
 
