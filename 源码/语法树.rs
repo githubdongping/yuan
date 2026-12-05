@@ -400,7 +400,7 @@ pub enum 模式节点 {
     /// 或模式。
     或(Vec<模式节点>),
     /// 类模式。
-    类 { cls: 表达式, 实参: Vec<模式节点>, kwd_attrs: Vec<(String, 模式节点)> },
+    类 { 类: 表达式, 实参: Vec<模式节点>, kwd_attrs: Vec<(String, 模式节点)> },
 }
 
 /// 语句节点种类。对应 CPython 的 `ast_stmt`。

@@ -665,8 +665,8 @@ impl 构建器 {
                     self.visit_pattern(p);
                 }
             }
-            模式节点::类 { cls, 实参, kwd_attrs } => {
-                self.visit_expr(cls);
+            模式节点::类 { 类, 实参, kwd_attrs } => {
+                self.visit_expr(类);
                 for a in 实参 {
                     self.visit_pattern(a);
                 }

@@ -870,8 +870,8 @@ impl 检查器 {
     /// `值.属性` 的类型。
     fn member_ty(&mut self, recv: &类型项, attr: &str) -> 类型项 {
         match recv {
-            类型项::实例(cls) => {
-                if let Some(info) = self.classes.get(cls) {
+            类型项::实例(类) => {
+                if let Some(info) = self.classes.get(类) {
                     if let Some(t) = info.members.get(attr) {
                         return t.clone();
                     }
@@ -928,9 +928,9 @@ impl 检查器 {
             表达式::属性 { 值, attr } => {
                 let recv = self.expr(值);
                 match &recv {
-                    类型项::实例(cls) => self
+                    类型项::实例(类) => self
                         .classes
-                        .get(cls)
+                        .get(类)
                         .and_then(|i| i.methods.get(attr))
                         .cloned(),
                     _ => None,
@@ -1247,7 +1247,7 @@ pub fn 解析_类型(e: &表达式) -> 类型项 {
                 "可空" | "可选" | "optional" => 类型项::可选(Box::new(解析_类型(index))),
                 "生成器" | "生成器对象" => 类型项::生成器(Box::new(解析_类型(index))),
                 "协程" | "Coroutine" => 类型项::协程(Box::new(解析_类型(index))),
-                "字典" | "dict" | "Dict" => match &**index {
+                "字典" | "字典" | "Dict" => match &**index {
                     表达式::元组(ts) if ts.len() == 2 => {
                         类型项::字典(Box::new(解析_类型(&ts[0])), Box::new(解析_类型(&ts[1])))
                     }

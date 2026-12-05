@@ -1455,7 +1455,7 @@ impl 解析器对象 {
             if self.at_op(".") {
                 self.bump();
                 // 点号后面允许直接写关键字：`文件.删除(...)`、`对象.全局`。
-                // CPython 不允许 `obj.class`，但中文关键字里恰好有 `删除`/`空`/`真` 这些
+                // CPython 不允许 `对象.class`，但中文关键字里恰好有 `删除`/`空`/`真` 这些
                 // 很自然的方法名；点在前面已无歧义，这里放宽。
                 let attr = match self.peek().种类.clone() {
                     记号种类::关键字实参(k) => {
@@ -2174,7 +2174,7 @@ impl 解析器对象 {
             }
             // 类模式 `名字(...)`
             if matches!(&self.peek_at(1).种类, 记号种类::操作(o) if o == "(") {
-                let cls = self.解析_点分名()?;
+                let 类 = self.解析_点分名()?;
                 self.expect_op("(")?;
                 let mut 实参 = Vec::new();
                 let mut kwd_attrs = Vec::new();
@@ -2198,7 +2198,7 @@ impl 解析器对象 {
                 }
                 self.expect_op(")")?;
                 return Ok(语法树::模式节点::类 {
-                    cls,
+                    类,
                     实参,
                     kwd_attrs,
                 });

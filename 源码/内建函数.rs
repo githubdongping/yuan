@@ -74,7 +74,7 @@ pub fn install(vm: &mut 虚拟机) -> Result<(), 运行时错误> {
     reg_func(&mut b, "输入", "input", bi_input);
     reg_func(&mut b, "列表", "list", bi_list);
     reg_func(&mut b, "元组", "tuple", bi_tuple);
-    reg_func(&mut b, "字典", "dict", bi_dict);
+    reg_func(&mut b, "字典", "字典", bi_dict);
     reg_func(&mut b, "集合", "set", bi_set);
     reg_func(&mut b, "是否实例", "isinstance", bi_isinstance);
     reg_func(&mut b, "属性", "property", bi_property);
@@ -143,7 +143,7 @@ pub fn install(vm: &mut 虚拟机) -> Result<(), 运行时错误> {
     reg_type(&mut b, "字节数组", "bytearray", &bt.字节数组类型);
     reg_type(&mut b, "列表", "list", &bt.列表类型);
     reg_type(&mut b, "元组", "tuple", &bt.元组类型);
-    reg_type(&mut b, "字典", "dict", &bt.字典类型);
+    reg_type(&mut b, "字典", "字典", &bt.字典类型);
     reg_type(&mut b, "集合", "set", &bt.集合类型);
     reg_type(&mut b, "冻结集合", "frozenset", &bt.冻结集合类型);
     reg_type(&mut b, "类型", "type", &bt.类型类型);
@@ -557,7 +557,7 @@ pub(crate) fn bi_type_new(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, �
     if 实参.len() == 2 {
         return Ok(值::类型(vm.类型(&实参[1])));
     }
-    let (cls, rest) = match 实参.len() {
+    let (类, rest) = match 实参.len() {
         4 => (实参[0].clone(), &实参[1..]),
         5 => (实参[1].clone(), &实参[2..]),
         _ => {
@@ -566,12 +566,12 @@ pub(crate) fn bi_type_new(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, �
             ))
         }
     };
-    let cls = match cls {
+    let 类 = match 类 {
         值::类型(t) => t,
         _ => return Err(typo("类型.__新建__() 的第一个参数必须是类型")),
     };
     let kwargs = std::mem::take(&mut vm.pending_kwargs);
-    vm.create_class_value(&cls, rest, &kwargs)
+    vm.create_class_value(&类, rest, &kwargs)
 }
 
 /// `类型.__初始化__`：类创建完成后什么也不做（占位，供元类 `超级()` 链使用）。
@@ -591,12 +591,12 @@ fn bi_object_init_subclass(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 
 
 /// `对象.__新建__`：造一个空实例。
 fn bi_object_new(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let cls = match 实参.first() {
+    let 类 = match 实参.first() {
         Some(值::类型(t)) => t.clone(),
         _ => return Err(typo("对象.__新建__() 的第一个参数必须是类型")),
     };
     Ok(值::new_instance(crate::值模块::实例 {
-        所属类: cls,
+        所属类: 类,
         字典字段: RefCell::new(HashMap::new()),
         载荷: RefCell::new(None),
     }))
@@ -610,16 +610,16 @@ fn 取类型(v: &值) -> Option<Rc<crate::类型对象::类型对象>> {
 }
 
 fn bi_isinstance(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let obj = arg(&实参, 0, "isinstance")?;
-    let cls = arg(&实参, 1, "isinstance")?;
-    let targets: Vec<Rc<crate::类型对象::类型对象>> = match cls {
+    let 对象 = arg(&实参, 0, "isinstance")?;
+    let 类 = arg(&实参, 1, "isinstance")?;
+    let targets: Vec<Rc<crate::类型对象::类型对象>> = match 类 {
         值::元组(t) => t.iter().filter_map(取类型).collect(),
         其他 => match 取类型(其他) {
             Some(t) => vec![t],
             None => return Err(typo("isinstance()：第二个参数必须是类型或类型元组")),
         },
     };
-    let actual = vm.类型(obj);
+    let actual = vm.类型(对象);
     for t in &targets {
         if Rc::ptr_eq(&actual, t)
             || actual
@@ -1065,9 +1065,9 @@ fn bi_vars(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误>
     match 实参.first() {
         None => bi_locals(vm, 实参),
         Some(值::字典(d)) => Ok(值::字典(d.clone())),
-        Some(值::实例(inst)) => {
+        Some(值::实例(实例)) => {
             let mut 输出 = 字典::新建();
-            let pairs: Vec<(String, 值)> = inst
+            let pairs: Vec<(String, 值)> = 实例
                 .borrow()
                 .字典字段
                 .borrow()
@@ -1190,22 +1190,22 @@ fn bi_locals(vm: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行时错误
     Ok(值::字典(Rc::new(RefCell::new(d))))
 }
 
-fn 收集类名(cls: &Rc<crate::类型对象::类型对象>, 输出: &mut Vec<String>) {
-    for t in cls.方法解析顺序.borrow().iter() {
+fn 收集类名(类: &Rc<crate::类型对象::类型对象>, 输出: &mut Vec<String>) {
+    for t in 类.方法解析顺序.borrow().iter() {
         输出.extend(t.字典字段.borrow().keys().cloned());
     }
 }
 
 fn 目录项(对象: &值) -> Vec<String> {
     match 对象 {
-        值::实例(inst) => {
-            let (cls, keys) = {
-                let i = inst.borrow();
+        值::实例(实例) => {
+            let (类, keys) = {
+                let i = 实例.borrow();
                 let keys: Vec<String> = i.字典字段.borrow().keys().cloned().collect();
                 (i.所属类.clone(), keys)
             };
             let mut 输出 = keys;
-            收集类名(&cls, &mut 输出);
+            收集类名(&类, &mut 输出);
             输出
         }
         值::类型(t) => {
@@ -1279,12 +1279,12 @@ fn bi_repr(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误>
 }
 
 fn bi_getattr(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let obj = arg(&实参, 0, "getattr")?;
+    let 对象 = arg(&实参, 0, "getattr")?;
     let 名称 = match arg(&实参, 1, "getattr")? {
         值::文本(s) => s.to_string(),
         其他 => return Err(typo(format!("获取属性()：属性名必须是文本，不是「{}」", 其他.类型名()))),
     };
-    match vm.取属性(obj, &名称) {
+    match vm.取属性(对象, &名称) {
         Ok(v) => Ok(v),
         Err(e) => {
             if 实参.len() >= 3 {
@@ -1297,23 +1297,23 @@ fn bi_getattr(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错�
 }
 
 fn bi_setattr(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let obj = arg(&实参, 0, "setattr")?;
+    let 对象 = arg(&实参, 0, "setattr")?;
     let 名称 = match arg(&实参, 1, "setattr")? {
         值::文本(s) => s.to_string(),
         其他 => return Err(typo(format!("设置属性()：属性名必须是文本，不是「{}」", 其他.类型名()))),
     };
     let 值 = arg(&实参, 2, "setattr")?.clone();
-    vm.设属性(obj, &名称, 值)?;
+    vm.设属性(对象, &名称, 值)?;
     Ok(值::空)
 }
 
 fn bi_hasattr(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let obj = arg(&实参, 0, "hasattr")?;
+    let 对象 = arg(&实参, 0, "hasattr")?;
     let 名称 = match arg(&实参, 1, "hasattr")? {
         值::文本(s) => s.to_string(),
         其他 => return Err(typo(format!("有属性()：属性名必须是文本，不是「{}」", 其他.类型名()))),
     };
-    Ok(值::布尔(vm.取属性(obj, &名称).is_ok()))
+    Ok(值::布尔(vm.取属性(对象, &名称).is_ok()))
 }
 
 fn to_radix(mut n: u64, base: u32) -> String {
@@ -1460,38 +1460,38 @@ fn prop_with(v: &值, key: &str, val: 值) -> 值 {
 
 fn prop_get(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let this = 实参.first().cloned().unwrap_or(值::空);
-    let obj = 实参.get(1).cloned().unwrap_or(值::空);
+    let 对象 = 实参.get(1).cloned().unwrap_or(值::空);
     // 类上访问（`类.属性`）返回属性对象本身，与 Python 一致。
-    if matches!(obj, 值::空) {
+    if matches!(对象, 值::空) {
         return Ok(this);
     }
     let getter = prop_field(&this, "取");
     if matches!(getter, 值::空) {
         return Err(vm.构造运行时错误("AttributeError", "属性不可读"));
     }
-    vm.调用值(&getter, vec![obj], vec![])
+    vm.调用值(&getter, vec![对象], vec![])
 }
 
 fn prop_set(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let this = 实参.first().cloned().unwrap_or(值::空);
-    let obj = 实参.get(1).cloned().unwrap_or(值::空);
+    let 对象 = 实参.get(1).cloned().unwrap_or(值::空);
     let val = 实参.get(2).cloned().unwrap_or(值::空);
     let setter = prop_field(&this, "设");
     if matches!(setter, 值::空) {
         return Err(vm.构造运行时错误("AttributeError", "属性没有设置器，不能赋值"));
     }
-    vm.调用值(&setter, vec![obj, val], vec![])?;
+    vm.调用值(&setter, vec![对象, val], vec![])?;
     Ok(值::空)
 }
 
 fn prop_del(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let this = 实参.first().cloned().unwrap_or(值::空);
-    let obj = 实参.get(1).cloned().unwrap_or(值::空);
+    let 对象 = 实参.get(1).cloned().unwrap_or(值::空);
     let deleter = prop_field(&this, "删");
     if matches!(deleter, 值::空) {
         return Err(vm.构造运行时错误("AttributeError", "属性没有删除器，不能删除"));
     }
-    vm.调用值(&deleter, vec![obj], vec![])?;
+    vm.调用值(&deleter, vec![对象], vec![])?;
     Ok(值::空)
 }
 
@@ -1530,7 +1530,7 @@ fn sm_get(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时
 
 /// `超级()`（零参，从当前帧推）与 `超级(类, 对象)`。
 fn bi_super(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let (cls, obj) = match 实参.len() {
+    let (类, 对象) = match 实参.len() {
         0 => {
             let (code, first_name) = {
                 let f = match vm.帧列表.last() {
@@ -1555,8 +1555,8 @@ fn bi_super(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误
                     )
                 }
             };
-            let obj = vm.frame_local(&code, &first_name)?;
-            (值::类型(t), obj)
+            let 对象 = vm.frame_local(&code, &first_name)?;
+            (值::类型(t), 对象)
         }
         2 => (实参[0].clone(), 实参[1].clone()),
         _ => {
@@ -1566,10 +1566,10 @@ fn bi_super(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误
             ))
         }
     };
-    if !matches!(&cls, 值::类型(_)) {
+    if !matches!(&类, 值::类型(_)) {
         return Err(vm.构造运行时错误(
             "TypeError",
-            format!("超级 的第一个参数必须是类，得到的是{}", cls.类型名()),
+            format!("超级 的第一个参数必须是类，得到的是{}", 类.类型名()),
         ));
     }
     // 实例的类是「超级」类型，而不是传进来的那个类（传进来的类只是查找起点）。
@@ -1578,8 +1578,8 @@ fn bi_super(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误
         _ => return Err(vm.构造运行时错误("SystemError", "找不到 超级 类型")),
     };
     let mut d = HashMap::new();
-    d.insert("类".to_string(), cls);
-    d.insert("对象".to_string(), obj);
+    d.insert("类".to_string(), 类);
+    d.insert("对象".to_string(), 对象);
     Ok(值::new_instance_with(&超级类型, d))
 }
 
@@ -1589,15 +1589,15 @@ fn bi_property(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错
         return Err(typo("属性() 至少需要一个获取器"));
     }
     let pt = vm.btypes.属性类型.clone();
-    let mut dict = HashMap::new();
-    dict.insert("获取器".to_string(), 实参[0].clone());
-    dict.insert(
+    let mut 字典 = HashMap::new();
+    字典.insert("获取器".to_string(), 实参[0].clone());
+    字典.insert(
         "设置器".to_string(),
         实参.get(1).cloned().unwrap_or(值::空),
     );
     Ok(值::new_instance(实例 {
         所属类: pt,
-        字典字段: RefCell::new(dict),
+        字典字段: RefCell::new(字典),
         载荷: RefCell::new(None),
     }))
 }
@@ -1606,11 +1606,11 @@ fn bi_property(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错
 fn bi_classmethod(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let f = 实参.first().cloned().ok_or_else(|| typo("类方法() 需要一个函数"))?;
     let t = vm.btypes.classmethod_type.clone();
-    let mut dict = HashMap::new();
-    dict.insert("函数".to_string(), f);
+    let mut 字典 = HashMap::new();
+    字典.insert("函数".to_string(), f);
     Ok(值::new_instance(实例 {
         所属类: t,
-        字典字段: RefCell::new(dict),
+        字典字段: RefCell::new(字典),
         载荷: RefCell::new(None),
     }))
 }
@@ -1622,11 +1622,11 @@ fn bi_staticmethod(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行�
         .cloned()
         .ok_or_else(|| typo("静态方法() 需要一个函数"))?;
     let t = vm.btypes.staticmethod_type.clone();
-    let mut dict = HashMap::new();
-    dict.insert("函数".to_string(), f);
+    let mut 字典 = HashMap::new();
+    字典.insert("函数".to_string(), f);
     Ok(值::new_instance(实例 {
         所属类: t,
-        字典字段: RefCell::new(dict),
+        字典字段: RefCell::new(字典),
         载荷: RefCell::new(None),
     }))
 }

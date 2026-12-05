@@ -82,22 +82,22 @@ fn 数据类实例(实参: &[值]) -> Result<Rc<RefCell<crate::值模块::实例
 }
 
 fn 数据类初始化(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let inst = 数据类实例(&实参)?;
-    let fields = 字段名列表(&inst.borrow().所属类);
+    let 实例 = 数据类实例(&实参)?;
+    let fields = 字段名列表(&实例.borrow().所属类);
     for (i, f) in fields.iter().enumerate() {
         let v = 实参.get(i + 1).cloned().unwrap_or(值::空);
-        inst.borrow_mut().字典字段.borrow_mut().insert(f.clone(), v);
+        实例.borrow_mut().字典字段.borrow_mut().insert(f.clone(), v);
     }
     Ok(值::空)
 }
 
 fn 数据类表示(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let inst = 数据类实例(&实参)?;
-    let 名称 = inst.borrow().所属类.名称.borrow().clone();
-    let fields = 字段名列表(&inst.borrow().所属类);
+    let 实例 = 数据类实例(&实参)?;
+    let 名称 = 实例.borrow().所属类.名称.borrow().clone();
+    let fields = 字段名列表(&实例.borrow().所属类);
     let mut parts: Vec<String> = Vec::new();
     for f in &fields {
-        let v = inst
+        let v = 实例
             .borrow()
             .字典字段
             .borrow()
@@ -110,8 +110,8 @@ fn 数据类表示(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行�
 }
 
 fn 数据类字段(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let inst = 数据类实例(&实参)?;
-    let fields = 字段名列表(&inst.borrow().所属类);
+    let 实例 = 数据类实例(&实参)?;
+    let fields = 字段名列表(&实例.borrow().所属类);
     let 输出: Vec<值> = fields
         .iter()
         .map(|f| 值::文本(Rc::from(f.as_str())))
@@ -120,19 +120,19 @@ fn 数据类字段(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 
 }
 
 fn 数据类替换(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let inst = 数据类实例(&实参)?;
-    let cls = inst.borrow().所属类.clone();
-    let fields = 字段名列表(&cls);
-    let mut values: HashMap<String, 值> = inst.borrow().字典字段.borrow().clone();
+    let 实例 = 数据类实例(&实参)?;
+    let 类 = 实例.borrow().所属类.clone();
+    let fields = 字段名列表(&类);
+    let mut values: HashMap<String, 值> = 实例.borrow().字典字段.borrow().clone();
     let kwargs = std::mem::take(&mut vm.pending_kwargs);
     for (k, v) in kwargs {
         if fields.contains(&k) {
             values.insert(k, v);
         } else {
-            return Err(文本错误(format!("{} 没有字段 “{}”", cls.名称.borrow(), k)));
+            return Err(文本错误(format!("{} 没有字段 “{}”", 类.名称.borrow(), k)));
         }
     }
-    Ok(值::new_instance_with(&cls, values))
+    Ok(值::new_instance_with(&类, values))
 }
 
 fn 数据类构造(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {

@@ -237,9 +237,9 @@ fn 选择器新建(_虚拟机: &mut 虚拟机, _args: Vec<值>) -> Result<值, �
 fn 选择器注册(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let sel = 取实参(&实参, 0)?;
     let 项目 = 选择器项(&sel)?;
-    let obj = 取实参(&实参, 1)?;
+    let 对象 = 取实参(&实参, 1)?;
     let ev = 实参.get(2).cloned().unwrap_or(值::文本(Rc::from("读")));
-    let key = 网络字典(vec![("对象", obj), ("事件", ev)]);
+    let key = 网络字典(vec![("对象", 对象), ("事件", ev)]);
     项目.borrow_mut().push(key.clone());
     Ok(key)
 }
@@ -254,10 +254,10 @@ fn 选择器选择(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 
 fn 选择器注销(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let sel = 取实参(&实参, 0)?;
     let 项目 = 选择器项(&sel)?;
-    let obj = 取实参(&实参, 1)?;
+    let 对象 = 取实参(&实参, 1)?;
     let mut v = 项目.borrow_mut();
     v.retain(|k| match k {
-        值::字典(d) => d.borrow().取(&值::文本(Rc::from("对象"))) != Some(&obj),
+        值::字典(d) => d.borrow().取(&值::文本(Rc::from("对象"))) != Some(&对象),
         _ => true,
     });
     Ok(值::空)

@@ -403,16 +403,16 @@ fn 时间_世界时(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值,
     let (y, mo, d, h, mi, se, days) = 数据类_字段(secs);
     let yday = days - 日期转天数(y, 1, 1) + 1;
     let wday = (days + 3).rem_euclid(7);
-    let mut dict: crate::值模块::字典 = Default::default();
-    dict.插入(文本值("年"), 值::整数(y));
-    dict.插入(文本值("月"), 值::整数(mo as i64));
-    dict.插入(文本值("日"), 值::整数(d as i64));
-    dict.插入(文本值("时"), 值::整数(h as i64));
-    dict.插入(文本值("分"), 值::整数(mi as i64));
-    dict.插入(文本值("秒"), 值::整数(se as i64));
-    dict.插入(文本值("星期"), 值::整数(wday));
-    dict.插入(文本值("一年第几天"), 值::整数(yday));
-    Ok(值::字典(Rc::new(RefCell::new(dict))))
+    let mut 字典: crate::值模块::字典 = Default::default();
+    字典.插入(文本值("年"), 值::整数(y));
+    字典.插入(文本值("月"), 值::整数(mo as i64));
+    字典.插入(文本值("日"), 值::整数(d as i64));
+    字典.插入(文本值("时"), 值::整数(h as i64));
+    字典.插入(文本值("分"), 值::整数(mi as i64));
+    字典.插入(文本值("秒"), 值::整数(se as i64));
+    字典.插入(文本值("星期"), 值::整数(wday));
+    字典.插入(文本值("一年第几天"), 值::整数(yday));
+    Ok(值::字典(Rc::new(RefCell::new(字典))))
 }
 
 fn 时间_格式化时间(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
@@ -595,16 +595,16 @@ fn 时间_解析时间(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<�
     let days = 日期转天数(年, 月 as u32, 日 as u32);
     let yday = days - 日期转天数(年, 1, 1) + 1;
     let wday = (days + 3).rem_euclid(7);
-    let mut dict: crate::值模块::字典 = Default::default();
-    dict.插入(文本值("年"), 值::整数(年));
-    dict.插入(文本值("月"), 值::整数(月));
-    dict.插入(文本值("日"), 值::整数(日));
-    dict.插入(文本值("时"), 值::整数(时));
-    dict.插入(文本值("分"), 值::整数(分));
-    dict.插入(文本值("秒"), 值::整数(秒));
-    dict.插入(文本值("星期"), 值::整数(wday));
-    dict.插入(文本值("一年第几天"), 值::整数(yday));
-    Ok(值::字典(Rc::new(RefCell::new(dict))))
+    let mut 字典: crate::值模块::字典 = Default::default();
+    字典.插入(文本值("年"), 值::整数(年));
+    字典.插入(文本值("月"), 值::整数(月));
+    字典.插入(文本值("日"), 值::整数(日));
+    字典.插入(文本值("时"), 值::整数(时));
+    字典.插入(文本值("分"), 值::整数(分));
+    字典.插入(文本值("秒"), 值::整数(秒));
+    字典.插入(文本值("星期"), 值::整数(wday));
+    字典.插入(文本值("一年第几天"), 值::整数(yday));
+    Ok(值::字典(Rc::new(RefCell::new(字典))))
 }
 
 fn 建时间() -> 值 {
@@ -4322,25 +4322,25 @@ fn 默认字典_键(实参: &[值]) -> Result<String, 运行时错误> {
     }
 }
 
-fn 默认字典_工厂(vm: &mut 虚拟机, inst: &Rc<RefCell<crate::值模块::实例>>, key: &str) -> Result<值, 运行时错误> {
-    let factory = inst.borrow().字典字段.borrow().get("工厂").cloned();
+fn 默认字典_工厂(vm: &mut 虚拟机, 实例: &Rc<RefCell<crate::值模块::实例>>, key: &str) -> Result<值, 运行时错误> {
+    let factory = 实例.borrow().字典字段.borrow().get("工厂").cloned();
     let factory = match factory {
         Some(f) => f,
         None => return Err(文本错误("默认字典 缺少「工厂」")),
     };
     let made = vm.调用值(&factory, vec![], vec![])?;
-    inst.borrow_mut()
+    实例.borrow_mut()
         .字典字段
         .borrow_mut()
         .insert(key.to_string(), made.clone());
-    默认字典_标记(inst, key);
+    默认字典_标记(实例, key);
     Ok(made)
 }
 
-fn 默认字典_顺序(inst: &Rc<RefCell<crate::值模块::实例>>) -> Vec<String> {
-    let d = inst.borrow();
-    let dict = d.字典字段.borrow();
-    match dict.get("键序") {
+fn 默认字典_顺序(实例: &Rc<RefCell<crate::值模块::实例>>) -> Vec<String> {
+    let d = 实例.borrow();
+    let 字典 = d.字典字段.borrow();
+    match 字典.get("键序") {
         Some(值::列表(项目)) => 项目
             .borrow()
             .iter()
@@ -4350,8 +4350,8 @@ fn 默认字典_顺序(inst: &Rc<RefCell<crate::值模块::实例>>) -> Vec<Stri
     }
 }
 
-fn 默认字典_标记(inst: &Rc<RefCell<crate::值模块::实例>>, key: &str) {
-    let mut order = 默认字典_顺序(inst);
+fn 默认字典_标记(实例: &Rc<RefCell<crate::值模块::实例>>, key: &str) {
+    let mut order = 默认字典_顺序(实例);
     if !order.iter().any(|k| k == key) {
         order.push(key.to_string());
     }
@@ -4359,44 +4359,44 @@ fn 默认字典_标记(inst: &Rc<RefCell<crate::值模块::实例>>, key: &str) 
         .iter()
         .map(|k| 值::文本(Rc::from(k.clone())))
         .collect();
-    inst.borrow_mut()
+    实例.borrow_mut()
         .字典字段
         .borrow_mut()
         .insert("键序".to_string(), 值::new_list(vals));
 }
 
 fn 默认字典取项(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let inst = 默认字典_实例(&实参)?;
+    let 实例 = 默认字典_实例(&实参)?;
     let key = 默认字典_键(&实参)?;
-    if let Some(v) = inst.borrow().字典字段.borrow().get(&key).cloned() {
+    if let Some(v) = 实例.borrow().字典字段.borrow().get(&key).cloned() {
         return Ok(v);
     }
-    默认字典_工厂(vm, &inst, &key)
+    默认字典_工厂(vm, &实例, &key)
 }
 
 fn 默认字典设项(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let inst = 默认字典_实例(&实参)?;
+    let 实例 = 默认字典_实例(&实参)?;
     let key = 默认字典_键(&实参)?;
     let 值 = 取实参(&实参, 2)?;
-    inst.borrow_mut()
+    实例.borrow_mut()
         .字典字段
         .borrow_mut()
         .insert(key.clone(), 值);
-    默认字典_标记(&inst, &key);
+    默认字典_标记(&实例, &key);
     Ok(值::空)
 }
 
 fn 默认字典删项(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let inst = 默认字典_实例(&实参)?;
+    let 实例 = 默认字典_实例(&实参)?;
     let key = 默认字典_键(&实参)?;
-    inst.borrow_mut().字典字段.borrow_mut().remove(&key);
-    let order = 默认字典_顺序(&inst);
+    实例.borrow_mut().字典字段.borrow_mut().remove(&key);
+    let order = 默认字典_顺序(&实例);
     let vals: Vec<值> = order
         .iter()
         .filter(|k| **k != key)
         .map(|k| 值::文本(Rc::from(k.clone())))
         .collect();
-    inst.borrow_mut()
+    实例.borrow_mut()
         .字典字段
         .borrow_mut()
         .insert("键序".to_string(), 值::new_list(vals));
@@ -4404,20 +4404,20 @@ fn 默认字典删项(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<�
 }
 
 fn 默认字典包含(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let inst = 默认字典_实例(&实参)?;
+    let 实例 = 默认字典_实例(&实参)?;
     let key = 默认字典_键(&实参)?;
-    let has = inst.borrow().字典字段.borrow().contains_key(&key);
+    let has = 实例.borrow().字典字段.borrow().contains_key(&key);
     Ok(值::布尔(has))
 }
 
 fn 默认字典长度(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let inst = 默认字典_实例(&实参)?;
-    Ok(值::整数(默认字典_顺序(&inst).len() as i64))
+    let 实例 = 默认字典_实例(&实参)?;
+    Ok(值::整数(默认字典_顺序(&实例).len() as i64))
 }
 
 fn 默认字典迭代(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let inst = 默认字典_实例(&实参)?;
-    let 输出: Vec<值> = 默认字典_顺序(&inst)
+    let 实例 = 默认字典_实例(&实参)?;
+    let 输出: Vec<值> = 默认字典_顺序(&实例)
         .iter()
         .map(|k| 值::文本(Rc::from(k.clone())))
         .collect();
@@ -4425,20 +4425,20 @@ fn 默认字典迭代(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<�
 }
 
 fn 默认字典表示(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let inst = 默认字典_实例(&实参)?;
-    let factory = inst.borrow().字典字段.borrow().get("工厂").cloned();
+    let 实例 = 默认字典_实例(&实参)?;
+    let factory = 实例.borrow().字典字段.borrow().get("工厂").cloned();
     let fname = match factory {
         Some(值::内建(f)) => f.名称.clone(),
         Some(其他) => vm.表示(&其他)?,
         None => "空".to_string(),
     };
-    let order = 默认字典_顺序(&inst);
+    let order = 默认字典_顺序(&实例);
     let entries: Vec<(String, 值)> = {
-        let d = inst.borrow();
-        let dict = d.字典字段.borrow();
+        let d = 实例.borrow();
+        let 字典 = d.字典字段.borrow();
         order
             .iter()
-            .filter_map(|k| dict.get(k).map(|v| (k.clone(), v.clone())))
+            .filter_map(|k| 字典.get(k).map(|v| (k.clone(), v.clone())))
             .collect()
     };
     let mut parts: Vec<String> = Vec::new();
@@ -4748,7 +4748,7 @@ fn 默认字典缺失(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运�
             let _ = t;
             d.borrow().取(&文本值("工厂")).cloned()
         }
-        值::实例(inst) => inst.borrow().字典字段.borrow().get("工厂").cloned(),
+        值::实例(实例) => 实例.borrow().字典字段.borrow().get("工厂").cloned(),
         _ => None,
     };
     let factory = match factory {
@@ -4762,8 +4762,8 @@ fn 默认字典缺失(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运�
         值::字典(d) => {
             d.borrow_mut().插入(key, made.clone());
         }
-        值::实例(inst) => {
-            inst.borrow_mut().字典字段.borrow_mut().insert("工厂".to_string(), factory);
+        值::实例(实例) => {
+            实例.borrow_mut().字典字段.borrow_mut().insert("工厂".to_string(), factory);
         }
         _ => {}
     }
@@ -4888,7 +4888,7 @@ fn 命名元组新建(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运�
     // 第一个实参是类型本身（`__新建__` 的调用约定）。
     let t = 取实参(&实参, 0)?;
     let rest: Vec<值> = 实参[1..].to_vec();
-    let cls = match &t {
+    let 类 = match &t {
         值::类型(tt) => tt.clone(),
         其他 => {
             return Err(文本错误(format!(
@@ -4897,11 +4897,11 @@ fn 命名元组新建(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运�
             )))
         }
     };
-    let names = 命名元组字段名(&cls);
+    let names = 命名元组字段名(&类);
     if rest.len() != names.len() {
         return Err(文本错误(format!(
             "{} 需要 {} 个字段，却给了 {} 个",
-            cls.名称.borrow(),
+            类.名称.borrow(),
             names.len(),
             rest.len()
         )));
@@ -4911,7 +4911,7 @@ fn 命名元组新建(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运�
         fields.insert(n.clone(), rest[i].clone());
     }
     let _ = vm;
-    Ok(值::new_instance_with(&cls, fields))
+    Ok(值::new_instance_with(&类, fields))
 }
 
 /// 取命名元组的字段名列表。
@@ -4927,14 +4927,14 @@ fn 命名元组字段名(t: &Rc<crate::类型对象::类型对象>) -> Vec<Strin
 }
 
 /// 取命名元组实例的字段值（按字段顺序）。
-fn 命名元组值(obj: &值) -> Vec<值> {
-    match obj {
-        值::实例(inst) => {
+fn 命名元组值(对象: &值) -> Vec<值> {
+    match 对象 {
+        值::实例(实例) => {
             let names: Vec<String> = {
-                let cls = inst.borrow().所属类.clone();
-                命名元组字段名(&cls)
+                let 类 = 实例.borrow().所属类.clone();
+                命名元组字段名(&类)
             };
-            let fields = inst.borrow().字典字段.borrow().clone();
+            let fields = 实例.borrow().字典字段.borrow().clone();
             names
                 .iter()
                 .map(|n| fields.get(n).cloned().unwrap_or(值::空))
@@ -4947,9 +4947,9 @@ fn 命名元组值(obj: &值) -> Vec<值> {
 
 /// 命名元组的 `__获取项__`：整数下标取字段值，文本下标取字段名。
 fn 命名元组取项(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let obj = 取实参(&实参, 0)?;
+    let 对象 = 取实参(&实参, 0)?;
     let idx = 取实参(&实参, 1)?;
-    let values = 命名元组值(&obj);
+    let values = 命名元组值(&对象);
     match &idx {
         值::整数(i) => {
             let n = values.len() as i64;
@@ -4961,10 +4961,10 @@ fn 命名元组取项(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<�
         }
         值::文本(s) => {
             // `点["字段名"]` 也允许。
-            let names: Vec<String> = match &obj {
-                值::实例(inst) => {
-                    let cls = inst.borrow().所属类.clone();
-                    命名元组字段名(&cls)
+            let names: Vec<String> = match &对象 {
+                值::实例(实例) => {
+                    let 类 = 实例.borrow().所属类.clone();
+                    命名元组字段名(&类)
                 }
                 _ => Vec::new(),
             };
@@ -4984,28 +4984,28 @@ fn 命名元组取项(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<�
 
 /// 命名元组的 `__长度__`。
 fn 命名元组长度(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let obj = 取实参(&实参, 0)?;
-    Ok(值::整数(命名元组值(&obj).len() as i64))
+    let 对象 = 取实参(&实参, 0)?;
+    Ok(值::整数(命名元组值(&对象).len() as i64))
 }
 
 /// 命名元组的 `__迭代器__`。
 fn 命名元组迭代(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let obj = 取实参(&实参, 0)?;
-    Ok(seq_iter(命名元组值(&obj)))
+    let 对象 = 取实参(&实参, 0)?;
+    Ok(seq_iter(命名元组值(&对象)))
 }
 
 /// 命名元组的 `__表示__`：显示成 `名称(甲=1, 乙=2)`（与 CPython 一致）。
 fn 命名元组表示(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let obj = 取实参(&实参, 0)?;
-    let (名称, names) = match &obj {
-        值::实例(inst) => {
-            let cls = inst.borrow().所属类.clone();
-            let nm = cls.名称.borrow().clone();
-            (nm, 命名元组字段名(&cls))
+    let 对象 = 取实参(&实参, 0)?;
+    let (名称, names) = match &对象 {
+        值::实例(实例) => {
+            let 类 = 实例.borrow().所属类.clone();
+            let nm = 类.名称.borrow().clone();
+            (nm, 命名元组字段名(&类))
         }
         _ => ("命名元组".to_string(), Vec::new()),
     };
-    let values = 命名元组值(&obj);
+    let values = 命名元组值(&对象);
     let mut parts: Vec<String> = Vec::new();
     for (i, v) in values.iter().enumerate() {
         let vs = vm.表示(v)?;
@@ -5020,11 +5020,11 @@ fn 命名元组表示(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运�
 
 /// 命名元组的「字段」属性：返回字段名元组。
 fn 命名元组字段(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let obj = 取实参(&实参, 0)?;
-    let names = match &obj {
-        值::实例(inst) => {
-            let cls = inst.borrow().所属类.clone();
-            命名元组字段名(&cls)
+    let 对象 = 取实参(&实参, 0)?;
+    let names = match &对象 {
+        值::实例(实例) => {
+            let 类 = 实例.borrow().所属类.clone();
+            命名元组字段名(&类)
         }
         _ => Vec::new(),
     };
@@ -5035,15 +5035,15 @@ fn 命名元组字段(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<�
 
 /// 命名元组的「转字典」：返回字段名字典。
 fn 命名元组转字典(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let obj = 取实参(&实参, 0)?;
-    let names = match &obj {
-        值::实例(inst) => {
-            let cls = inst.borrow().所属类.clone();
-            命名元组字段名(&cls)
+    let 对象 = 取实参(&实参, 0)?;
+    let names = match &对象 {
+        值::实例(实例) => {
+            let 类 = 实例.borrow().所属类.clone();
+            命名元组字段名(&类)
         }
         _ => Vec::new(),
     };
-    let values = 命名元组值(&obj);
+    let values = 命名元组值(&对象);
     let mut d = 字典::新建();
     for (i, n) in names.iter().enumerate() {
         d.插入(文本值(n.clone()), values.get(i).cloned().unwrap_or(值::空));
@@ -5053,18 +5053,18 @@ fn 命名元组转字典(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result
 
 /// 命名元组的「替换」：返回改了指定字段的新实例。
 fn 命名元组替换(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let obj = 取实参(&实参, 0)?;
+    let 对象 = 取实参(&实参, 0)?;
     let changes = 取实参(&实参, 1)?;
-    let names = match &obj {
-        值::实例(inst) => {
-            let cls = inst.borrow().所属类.clone();
-            命名元组字段名(&cls)
+    let names = match &对象 {
+        值::实例(实例) => {
+            let 类 = 实例.borrow().所属类.clone();
+            命名元组字段名(&类)
         }
         _ => Vec::new(),
     };
-    let mut values = 命名元组值(&obj);
-    let cls = match &obj {
-        值::实例(inst) => inst.borrow().所属类.clone(),
+    let mut values = 命名元组值(&对象);
+    let 类 = match &对象 {
+        值::实例(实例) => 实例.borrow().所属类.clone(),
         _ => return Err(文本错误("替换 只能用在命名元组上")),
     };
     if let 值::字典(d) = &changes {
@@ -5075,7 +5075,7 @@ fn 命名元组替换(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运�
                 None => {
                     return Err(文本错误(format!(
                         "命名元组 {} 没有字段 “{}”",
-                        cls.名称.borrow(),
+                        类.名称.borrow(),
                         名称
                     )))
                 }
@@ -5087,7 +5087,7 @@ fn 命名元组替换(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运�
     for (i, n) in names.iter().enumerate() {
         fields.insert(n.clone(), values.get(i).cloned().unwrap_or(值::空));
     }
-    Ok(值::new_instance_with(&cls, fields))
+    Ok(值::new_instance_with(&类, fields))
 }
 
 
@@ -6045,8 +6045,8 @@ fn 函数工具_最近最少使用(vm: &mut 虚拟机, 实参: Vec<值>) -> Resu
         Some(值::整数(i)) => *i,
         _ => -1,
     };
-    if let 值::实例(inst) = &v {
-        inst.borrow_mut()
+    if let 值::实例(实例) = &v {
+        实例.borrow_mut()
             .字典字段
             .borrow_mut()
             .insert("上限".to_string(), 值::整数(n));
@@ -6055,14 +6055,14 @@ fn 函数工具_最近最少使用(vm: &mut 虚拟机, 实参: Vec<值>) -> Resu
 }
 
 fn 函数工具_缓存调用(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let inst = match 取实参(&实参, 0)? {
+    let 实例 = match 取实参(&实参, 0)? {
         值::实例(i) => i,
         _ => return Err(文本错误("缓存函数调用需要实例")),
     };
     let call_args = 实参[1..].to_vec();
     let key = format!("{:?}", call_args);
     let (cache, order, limit, wrapped) = {
-        let i = inst.borrow();
+        let i = 实例.borrow();
         let d = i.字典字段.borrow();
         let cache = match d.get("缓存") {
             Some(值::字典(v)) => Some(v.clone()),
@@ -6822,10 +6822,10 @@ fn 队列_类型(v: &值) -> String {
 }
 
 fn 队列_入队(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let obj = 取实参(&实参, 0)?;
-    let q = 队列_数据(&obj).ok_or_else(|| 文本错误("队列.入队 的第一个参数必须是队列对象"))?;
+    let 对象 = 取实参(&实参, 0)?;
+    let q = 队列_数据(&对象).ok_or_else(|| 文本错误("队列.入队 的第一个参数必须是队列对象"))?;
     let v = 取实参(&实参, 1)?;
-    if 队列_类型(&obj) == "优先" {
+    if 队列_类型(&对象) == "优先" {
         // 优先队列：按数值升序插入（相等时保持入队顺序）。
         let mut q = q.borrow_mut();
         let n = v.as_number().map(|n| n.取浮点()).unwrap_or(f64::INFINITY);
@@ -6845,13 +6845,13 @@ fn 队列_入队(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, �
 }
 
 fn 队列_出队(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let obj = 取实参(&实参, 0)?;
-    let q = 队列_数据(&obj).ok_or_else(|| 文本错误("队列.出队 的第一个参数必须是队列对象"))?;
+    let 对象 = 取实参(&实参, 0)?;
+    let q = 队列_数据(&对象).ok_or_else(|| 文本错误("队列.出队 的第一个参数必须是队列对象"))?;
     let mut q = q.borrow_mut();
     if q.is_empty() {
         return Err(运行时错误::新建("队列为空", "队列为空"));
     }
-    if 队列_类型(&obj) == "后进先出" {
+    if 队列_类型(&对象) == "后进先出" {
         Ok(q.pop().unwrap())
     } else {
         Ok(q.remove(0))
@@ -6859,22 +6859,22 @@ fn 队列_出队(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, �
 }
 
 fn 队列_空(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let obj = 取实参(&实参, 0)?;
-    let q = 队列_数据(&obj).ok_or_else(|| 文本错误("队列.空 的第一个参数必须是队列对象"))?;
+    let 对象 = 取实参(&实参, 0)?;
+    let q = 队列_数据(&对象).ok_or_else(|| 文本错误("队列.空 的第一个参数必须是队列对象"))?;
     let empty = q.borrow().is_empty();
     Ok(值::布尔(empty))
 }
 
 fn 队列_大小(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let obj = 取实参(&实参, 0)?;
-    let q = 队列_数据(&obj).ok_or_else(|| 文本错误("队列.大小 的第一个参数必须是队列对象"))?;
+    let 对象 = 取实参(&实参, 0)?;
+    let q = 队列_数据(&对象).ok_or_else(|| 文本错误("队列.大小 的第一个参数必须是队列对象"))?;
     let n = q.borrow().len() as i64;
     Ok(值::整数(n))
 }
 
 fn 队列_清空(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let obj = 取实参(&实参, 0)?;
-    let q = 队列_数据(&obj).ok_or_else(|| 文本错误("队列.清空 的第一个参数必须是队列对象"))?;
+    let 对象 = 取实参(&实参, 0)?;
+    let q = 队列_数据(&对象).ok_or_else(|| 文本错误("队列.清空 的第一个参数必须是队列对象"))?;
     q.borrow_mut().clear();
     Ok(值::空)
 }

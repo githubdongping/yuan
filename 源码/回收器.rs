@@ -249,7 +249,7 @@ fn children_of(v: &值, 输出: &mut Vec<值>) {
                     crate::值模块::迭代来源::字典 { 项目, .. } => {
                         输出.extend(项目.iter().cloned());
                     }
-                    crate::值模块::迭代来源::自定义 { obj } => 输出.push(obj.clone()),
+                    crate::值模块::迭代来源::自定义 { 对象 } => 输出.push(对象.clone()),
                     crate::值模块::迭代来源::生成器 { 值 } => 输出.push(值.clone()),
                     _ => {}
                 }

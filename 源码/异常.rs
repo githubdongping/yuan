@@ -356,16 +356,16 @@ impl 异常登记表 {
             运行时错误::新建("NameError", format!("未知的异常类型：{}", exc_type))
         })?;
 
-        let mut dict: HashMap<String, 值> = HashMap::new();
-        dict.insert("__消息__".to_string(), 值::文本(Rc::from(message)));
-        dict.insert(
+        let mut 字典: HashMap<String, 值> = HashMap::new();
+        字典.insert("__消息__".to_string(), 值::文本(Rc::from(message)));
+        字典.insert(
             "实参".to_string(),
             值::元组(Rc::new(vec![值::文本(Rc::from(message))])),
         );
 
         Ok(值::new_instance(实例 {
             所属类: t.clone(),
-            字典字段: RefCell::new(dict),
+            字典字段: RefCell::new(字典),
             载荷: RefCell::new(None),
         }))
     }
@@ -500,13 +500,13 @@ mod tests {
         let v = reg.make_instance("ValueError", "值不合适").unwrap();
         let (class_name, message, 实参) = match &v {
             值::实例(i) => {
-                let inst = i.borrow();
-                let class_name = inst.所属类.名称.borrow().clone();
-                let message = match inst.字典字段.borrow().get("__消息__") {
+                let 实例 = i.borrow();
+                let class_name = 实例.所属类.名称.borrow().clone();
+                let message = match 实例.字典字段.borrow().get("__消息__") {
                     Some(值::文本(s)) => Some(s.to_string()),
                     _ => None,
                 };
-                let 实参 = match inst.字典字段.borrow().get("实参") {
+                let 实参 = match 实例.字典字段.borrow().get("实参") {
                     Some(值::元组(项目)) => {
                         let mut v = Vec::new();
                         for item in 项目.iter() {

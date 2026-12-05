@@ -209,7 +209,7 @@ pub const METHODS_LIST: &[&str] = &[
     "复制",
 ];
 
-/// `dict` 的中文方法名
+/// `字典` 的中文方法名
 pub const METHODS_DICT: &[&str] = &[
     "获取",
     "更新",

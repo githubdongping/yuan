@@ -488,7 +488,7 @@ pub enum 迭代来源 {
     /// 文本：产出字符。
     文本 { chars: Vec<char>, index: usize },
     /// 自定义：走对象的 `__下一个__`。
-    自定义 { obj: 值 },
+    自定义 { 对象: 值 },
     /// 生成器：每次迭代都恢复它的帧。
     生成器 { 值: 值 },
 }
@@ -689,11 +689,11 @@ impl 值 {
     /// 造一个实例并直接带上初始字段（描述符、super 这类内建对象用）。
     pub fn new_instance_with(
         class: &Rc<类型对象>,
-        dict: std::collections::HashMap<String, 值>,
+        字典: std::collections::HashMap<String, 值>,
     ) -> 值 {
         值::new_instance(实例 {
             所属类: class.clone(),
-            字典字段: std::cell::RefCell::new(dict),
+            字典字段: std::cell::RefCell::new(字典),
             载荷: std::cell::RefCell::new(None),
         })
     }

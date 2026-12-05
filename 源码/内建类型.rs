@@ -1,6 +1,6 @@
 //! 内建类型与中文方法表 —— 对应 CPython 的 `Objects/*.c` 里的 `Py类型对象`。
 //!
-//! 每个类型都向自己的 `dict` 里注册**中英双名**的方法：
+//! 每个类型都向自己的 `字典` 里注册**中英双名**的方法：
 //! `"大写" -> unicode_upper` 与 `"upper" -> unicode_upper` 指向同一个
 //! `值::内建`。这样 `"abc".大写()` 与 `"abc".upper()` 完全等价，
 //! 而中文名只活在类型字典里，**永远不会与用户属性名冲突**。
@@ -133,24 +133,24 @@ pub fn fmt_float(f: f64) -> String {
 fn make(
     名称: &str,
     base: Option<Rc<类型对象>>,
-    dict: HashMap<String, 值>,
+    字典: HashMap<String, 值>,
     kind: 类型种类,
 ) -> Result<Rc<类型对象>, 运行时错误> {
     let bases: Vec<Rc<类型对象>> = match base {
         Some(b) => vec![b],
         None => Vec::new(),
     };
-    type_new(名称, &bases, dict, kind, false)
+    type_new(名称, &bases, 字典, kind, false)
 }
 
 /// 把「中文名 / 英文名 / 函数」三元组同时注册进类型字典。
 macro_rules! 方法表 {
-    ($dict:ident, [ $( ($cn:literal, $en:literal, $f:path) ),* $(,)? ]) => {
+    ($字典:ident, [ $( ($cn:literal, $en:literal, $f:path) ),* $(,)? ]) => {
         $(
             {
                 crate::语法规范::register_chinese_alias($en, $cn);
                 let f = 值::内建(内建函数对象::新建($cn, $en, $f as 原生函数, ""));
-                $dict.entry($cn.to_string()).or_insert(f);
+                $字典.entry($cn.to_string()).or_insert(f);
             }
         )*
     };
@@ -3462,13 +3462,13 @@ fn memoryview_hex(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>
 /// `属性.__获取描述器__(自身, 实例, 所有者)`：调用 `获取器(实例)`。
 pub fn prop_get(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let this = 实参.first().cloned().unwrap_or(值::空);
-    let inst = 实参.get(1).cloned().unwrap_or(值::空);
+    let 实例 = 实参.get(1).cloned().unwrap_or(值::空);
     let getter = match &this {
         值::实例(i) => i.borrow().字典字段.borrow().get("获取器").cloned(),
         _ => None,
     };
     match getter {
-        Some(g) if !matches!(g, 值::空) => vm.调用值(&g, vec![inst], vec![]),
+        Some(g) if !matches!(g, 值::空) => vm.调用值(&g, vec![实例], vec![]),
         _ => Err(运行时错误::新建("AttributeError", "属性没有获取器".to_string())),
     }
 }
@@ -3476,7 +3476,7 @@ pub fn prop_get(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时�
 /// `属性.__设置描述器__(自身, 实例, 值)`：调用 `设置器(实例, 值)`。
 pub fn prop_set(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let this = 实参.first().cloned().unwrap_or(值::空);
-    let inst = 实参.get(1).cloned().unwrap_or(值::空);
+    let 实例 = 实参.get(1).cloned().unwrap_or(值::空);
     let 值 = 实参.get(2).cloned().unwrap_or(值::空);
     let setter = match &this {
         值::实例(i) => i.borrow().字典字段.borrow().get("设置器").cloned(),
@@ -3484,7 +3484,7 @@ pub fn prop_set(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时�
     };
     match setter {
         Some(s) if !matches!(s, 值::空) => {
-            vm.调用值(&s, vec![inst, 值], vec![])
+            vm.调用值(&s, vec![实例, 值], vec![])
         }
         _ => Err(运行时错误::新建(
             "AttributeError",

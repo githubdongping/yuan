@@ -187,7 +187,7 @@ macro_rules! 定义槽位 {
     名称          => ("__名称__", "__name__"),
     qualname      => ("__限定名__", "__qualname__"),
     doc           => ("__文档__", "__doc__"),
-    dict          => ("__字典__", "__dict__"),
+    字典          => ("__字典__", "__dict__"),
     module        => ("__模块__", "__module__"),
     // —— 异步协议 ——
     await_        => ("__等待__", "__await__"),
@@ -286,7 +286,7 @@ pub fn c3_merge(seqs: Vec<Vec<Rc<类型对象>>>) -> Option<Vec<Rc<类型对象>
 pub fn type_new(
     名称: &str,
     bases: &[Rc<类型对象>],
-    dict: HashMap<String, 值>,
+    字典: HashMap<String, 值>,
     kind: 类型种类,
     is_user_defined: bool,
 ) -> Result<Rc<类型对象>, 运行时错误> {
@@ -294,7 +294,7 @@ pub fn type_new(
         名称: RefCell::new(名称.to_string()),
         基类: RefCell::new(bases.to_vec()),
         方法解析顺序: RefCell::new(Vec::new()),
-        字典字段: RefCell::new(dict),
+        字典字段: RefCell::new(字典),
         槽位表: RefCell::new(槽位表::default()),
         种类: kind,
         metaclass: RefCell::new(None),
@@ -326,8 +326,8 @@ pub fn type_new(
 ///
 /// 对应 CPython 的 `_PyObject_HasLen` 判定与 `tp_descr_set` 存在性检查。
 pub fn is_data_descriptor(v: &值) -> bool {
-    if let 值::实例(inst) = v {
-        let t = &inst.borrow().所属类;
+    if let 值::实例(实例) = v {
+        let t = &实例.borrow().所属类;
         return t.查特殊方法("__设置描述器__", "__set__").is_some()
             || t.查特殊方法("__删除描述器__", "__delete__").is_some();
     }

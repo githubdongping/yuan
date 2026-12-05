@@ -58,7 +58,7 @@ impl 写器 {
     }
 
     /// 无符号变长整数（LEB128）。
-    pub fn var(&mut self, mut v: u64) {
+    pub fn 变量(&mut self, mut v: u64) {
         loop {
             let b = (v & 0x7f) as u8;
             v >>= 7;
@@ -72,12 +72,12 @@ impl 写器 {
 
     /// 长度前缀 + UTF-8 字节。
     pub fn str(&mut self, s: &str) {
-        self.var(s.len() as u64);
+        self.变量(s.len() as u64);
         self.缓冲.extend_from_slice(s.as_bytes());
     }
 
     pub fn bytes(&mut self, b: &[u8]) {
-        self.var(b.len() as u64);
+        self.变量(b.len() as u64);
         self.缓冲.extend_from_slice(b);
     }
 
@@ -130,7 +130,7 @@ impl<'a> 读器<'a> {
         Ok(f64::from_bits(self.u64()?))
     }
 
-    pub fn var(&mut self) -> Result<u64, String> {
+    pub fn 变量(&mut self) -> Result<u64, String> {
         let mut v = 0u64;
         let mut shift = 0;
         loop {
@@ -147,7 +147,7 @@ impl<'a> 读器<'a> {
     }
 
     pub fn str(&mut self) -> Result<String, String> {
-        let n = self.var()? as usize;
+        let n = self.变量()? as usize;
         if self.位置 + n > self.缓冲.len() {
             return Err("缓存意外结束".to_string());
         }
@@ -158,7 +158,7 @@ impl<'a> 读器<'a> {
     }
 
     pub fn bytes(&mut self) -> Result<Vec<u8>, String> {
-        let n = self.var()? as usize;
+        let n = self.变量()? as usize;
         if self.位置 + n > self.缓冲.len() {
             return Err("缓存意外结束".to_string());
         }
@@ -195,7 +195,7 @@ fn 写值(w: &mut 写器, v: &值) -> Result<(), String> {
         }
         值::元组(项目) => {
             w.u8(7);
-            w.var(项目.len() as u64);
+            w.变量(项目.len() as u64);
             for x in 项目.iter() {
                 写值(w, x)?;
             }
@@ -213,7 +213,7 @@ fn 写值(w: &mut 写器, v: &值) -> Result<(), String> {
         值::十进制(c, s) => {
             w.u8(10);
             w.i64(*c as i64);
-            w.var(*s as u64);
+            w.变量(*s as u64);
         }
         _ => return Err(format!("常量 {} 暂不支持写进缓存", v.类型名())),
     }
@@ -230,7 +230,7 @@ fn 读值(r: &mut 读器<'_>) -> Result<值, String> {
         5 => Ok(值::文本(Rc::from(r.str()?))),
         6 => Ok(值::字节串(Rc::new(r.bytes()?))),
         7 => {
-            let n = r.var()? as usize;
+            let n = r.变量()? as usize;
             let mut 项目 = Vec::with_capacity(n);
             for _ in 0..n {
                 项目.push(读值(r)?);
@@ -239,7 +239,7 @@ fn 读值(r: &mut 读器<'_>) -> Result<值, String> {
         }
         8 => Ok(值::复数(r.f64()?, r.f64()?)),
         9 => Ok(值::分数(r.i64()?, r.i64()?)),
-        10 => Ok(值::十进制(r.i64()? as i128, r.var()? as u32)),
+        10 => Ok(值::十进制(r.i64()? as i128, r.变量()? as u32)),
         t => Err(format!("未知常量标记：{}", t)),
     }
 }
@@ -249,14 +249,14 @@ fn 读值(r: &mut 读器<'_>) -> Result<值, String> {
 // ---------------------------------------------------------------------------
 
 fn 写列表(w: &mut 写器, 项目: &[String]) {
-    w.var(项目.len() as u64);
+    w.变量(项目.len() as u64);
     for s in 项目 {
         w.str(s);
     }
 }
 
 fn 读列表(r: &mut 读器<'_>) -> Result<Vec<String>, String> {
-    let n = r.var()? as usize;
+    let n = r.变量()? as usize;
     let mut 输出 = Vec::with_capacity(n);
     for _ in 0..n {
         输出.push(r.str()?);
@@ -268,12 +268,12 @@ fn 写代码对象(w: &mut 写器, c: &代码对象) -> Result<(), String> {
     w.str(&c.名称);
     w.str(&c.限定名);
     w.str(&c.文件名);
-    w.var(c.首行号 as u64);
-    w.var(c.常量表.len() as u64);
+    w.变量(c.首行号 as u64);
+    w.变量(c.常量表.len() as u64);
     for v in &c.常量表 {
         写值(w, v)?;
     }
-    w.var(c.codes.len() as u64);
+    w.变量(c.codes.len() as u64);
     for sub in &c.codes {
         写代码对象(w, sub)?;
     }
@@ -281,15 +281,15 @@ fn 写代码对象(w: &mut 写器, c: &代码对象) -> Result<(), String> {
     写列表(w, &c.变量名表);
     写列表(w, &c.单元变量表);
     写列表(w, &c.自由变量表);
-    w.var(c.指令表.len() as u64);
+    w.变量(c.指令表.len() as u64);
     for ins in &c.指令表 {
         ins.操作码.编码(w);
-        w.var(ins.行 as u64);
-        w.var(ins.列 as u64);
+        w.变量(ins.行 as u64);
+        w.变量(ins.列 as u64);
     }
-    w.var(c.参数个数 as u64);
-    w.var(c.位置参数个数 as u64);
-    w.var(c.仅关键字参数个数 as u64);
+    w.变量(c.参数个数 as u64);
+    w.变量(c.位置参数个数 as u64);
+    w.变量(c.仅关键字参数个数 as u64);
     写列表(w, &c.参数名表);
     写列表(w, &c.仅关键字参数名表);
     写列表(w, &c.关键字默认名表);
@@ -307,7 +307,7 @@ fn 写代码对象(w: &mut 写器, c: &代码对象) -> Result<(), String> {
         }
         None => w.u8(0),
     }
-    w.var(c.标志 as u64);
+    w.变量(c.标志 as u64);
     Ok(())
 }
 
@@ -315,13 +315,13 @@ fn 读代码对象(r: &mut 读器<'_>) -> Result<Rc<代码对象>, String> {
     let 名称 = r.str()?;
     let qualname = r.str()?;
     let filename = r.str()?;
-    let firstlineno = r.var()? as u32;
-    let nconsts = r.var()? as usize;
+    let firstlineno = r.变量()? as u32;
+    let nconsts = r.变量()? as usize;
     let mut consts = Vec::with_capacity(nconsts);
     for _ in 0..nconsts {
         consts.push(读值(r)?);
     }
-    let ncodes = r.var()? as usize;
+    let ncodes = r.变量()? as usize;
     let mut codes = Vec::with_capacity(ncodes);
     for _ in 0..ncodes {
         codes.push(读代码对象(r)?);
@@ -330,23 +330,23 @@ fn 读代码对象(r: &mut 读器<'_>) -> Result<Rc<代码对象>, String> {
     let varnames = 读列表(r)?;
     let cellvars = 读列表(r)?;
     let freevars = 读列表(r)?;
-    let ninstrs = r.var()? as usize;
+    let ninstrs = r.变量()? as usize;
     let mut instrs = Vec::with_capacity(ninstrs);
     for _ in 0..ninstrs {
         let op = op_解码(r)?;
-        let line = r.var()? as u32;
-        let col = r.var()? as u32;
+        let line = r.变量()? as u32;
+        let col = r.变量()? as u32;
         instrs.push(指令::新建(op, line, col));
     }
-    let argcount = r.var()? as usize;
-    let posonlyargcount = r.var()? as usize;
-    let kwonlyargcount = r.var()? as usize;
+    let argcount = r.变量()? as usize;
+    let posonlyargcount = r.变量()? as usize;
+    let kwonlyargcount = r.变量()? as usize;
     let argnames = 读列表(r)?;
     let kwonlynames = 读列表(r)?;
     let kwdefault_names = 读列表(r)?;
     let varargname = if r.u8()? == 0 { None } else { Some(r.str()?) };
     let kwargname = if r.u8()? == 0 { None } else { Some(r.str()?) };
-    let flags = r.var()? as u32;
+    let flags = r.变量()? as u32;
     Ok(Rc::new(代码对象 {
         名称: 名称,
         限定名: qualname,

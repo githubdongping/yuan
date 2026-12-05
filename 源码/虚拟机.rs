@@ -924,8 +924,8 @@ impl 虚拟机 {
         if !err.traceback.is_empty() {
             if let 值::实例(i) = &exc_value {
                 let tb = self.traceback_chain(&err.traceback);
-                let inst = i.borrow();
-                let mut d = inst.字典字段.borrow_mut();
+                let 实例 = i.borrow();
+                let mut d = 实例.字典字段.borrow_mut();
                 d.insert("__回溯__".to_string(), tb.clone());
                 d.insert("__traceback__".to_string(), tb);
             }
@@ -964,9 +964,9 @@ impl 虚拟机 {
                     f.stack.push(exc_value.clone());
                     // 同一帧内抛出并捕获时没有跨帧条目，就用当前帧补一层。
                     if let 值::实例(i) = &exc_value {
-                        let inst = i.borrow();
-                        if !inst.字典字段.borrow().contains_key("__回溯__") {
-                            let mut d = inst.字典字段.borrow_mut();
+                        let 实例 = i.borrow();
+                        if !实例.字典字段.borrow().contains_key("__回溯__") {
+                            let mut d = 实例.字典字段.borrow_mut();
                             d.insert("__回溯__".to_string(), tb.clone());
                             d.insert("__traceback__".to_string(), tb);
                         }
@@ -1191,20 +1191,20 @@ impl 虚拟机 {
             }
             操作::装载属性(i) => {
                 let 名称 = 帧!().代码.名称表[i].clone();
-                let obj = 弹出!();
-                let v = self.取属性(&obj, &名称)?;
+                let 对象 = 弹出!();
+                let v = self.取属性(&对象, &名称)?;
                 帧!().stack.push(v);
             }
             操作::存储属性(i) => {
                 let 名称 = 帧!().代码.名称表[i].clone();
                 let 值 = 弹出!();
-                let obj = 弹出!();
-                self.设属性(&obj, &名称, 值)?;
+                let 对象 = 弹出!();
+                self.设属性(&对象, &名称, 值)?;
             }
             操作::删除属性(i) => {
                 let 名称 = 帧!().代码.名称表[i].clone();
-                let obj = 弹出!();
-                self.del_attr(&obj, &名称)?;
+                let 对象 = 弹出!();
+                self.del_attr(&对象, &名称)?;
             }
             操作::调用(n) => {
                 let 实参 = 弹出多个!(n);
@@ -1251,8 +1251,8 @@ impl 虚拟机 {
             操作::调用方法(name_i, n) => {
                 let 名称 = 帧!().代码.名称表[name_i].clone();
                 let 实参 = 弹出多个!(n);
-                let obj = 弹出!();
-                let m = self.取属性(&obj, &名称)?;
+                let 对象 = 弹出!();
+                let m = self.取属性(&对象, &名称)?;
                 let v = self.调用值(&m, 实参, vec![])?;
                 帧!().stack.push(v);
             }
@@ -1266,8 +1266,8 @@ impl 虚拟机 {
                 let nkw = names.len();
                 let vals = 弹出多个!(nkw);
                 let 实参 = 弹出多个!(n);
-                let obj = 弹出!();
-                let m = self.取属性(&obj, &名称)?;
+                let 对象 = 弹出!();
+                let m = self.取属性(&对象, &名称)?;
                 let kwargs: Vec<(String, 值)> = names.into_iter().zip(vals).collect();
                 let v = self.调用值(&m, 实参, kwargs)?;
                 帧!().stack.push(v);
@@ -1602,8 +1602,8 @@ impl 虚拟机 {
                 // 显式原因：写入 `__原因__`，并标记「抑制上下文」——
                 // 对应 CPython 的 `raise ... from ...`（含 `from None`）。
                 if let 值::实例(i) = &exc {
-                    let inst = i.borrow();
-                    let mut d = inst.字典字段.borrow_mut();
+                    let 实例 = i.borrow();
+                    let mut d = 实例.字典字段.borrow_mut();
                     d.insert("__原因__".to_string(), cause.clone());
                     d.insert("__cause__".to_string(), cause);
                     d.insert("__抑制上下文__".to_string(), 值::布尔(true));
@@ -2129,25 +2129,25 @@ impl 虚拟机 {
             }
             操作::取项 => {
                 let idx = 弹出!();
-                let obj = 弹出!();
-                let v = self.取项(&obj, &idx)?;
+                let 对象 = 弹出!();
+                let v = self.取项(&对象, &idx)?;
                 帧!().stack.push(v);
             }
             操作::取长度 => {
-                let obj = 弹出!();
-                let n = self.迭代为列表(&obj)?.len();
+                let 对象 = 弹出!();
+                let n = self.迭代为列表(&对象)?.len();
                 帧!().stack.push(值::整数(n as i64));
             }
             操作::设项 => {
                 let 值 = 弹出!();
                 let idx = 弹出!();
-                let obj = 弹出!();
-                self.设项(&obj, &idx, 值)?;
+                let 对象 = 弹出!();
+                self.设项(&对象, &idx, 值)?;
             }
             操作::删除项 => {
                 let idx = 弹出!();
-                let obj = 弹出!();
-                self.del_item(&obj, &idx)?;
+                let 对象 = 弹出!();
+                self.del_item(&对象, &idx)?;
             }
             操作::列表添加(slot) => {
                 let v = 弹出!();
@@ -2295,8 +2295,8 @@ impl 虚拟机 {
                 let key = 值::文本(Rc::from(名称));
                 Ok(d.borrow().取(&key).cloned())
             }
-            值::实例(inst) => {
-                let t = inst.borrow().所属类.clone();
+            值::实例(实例) => {
+                let t = 实例.borrow().所属类.clone();
                 if let Some(f) = t.查特殊方法("__获取项__", "__getitem__") {
                     let key = 值::文本(Rc::from(名称));
                     // 缺键通常抛 `键错误`，类体的名字查找要退回全局命名空间。
@@ -2320,8 +2320,8 @@ impl 虚拟机 {
                 d.borrow_mut().插入(key, 值.clone());
                 Ok(())
             }
-            值::实例(inst) => {
-                let t = inst.borrow().所属类.clone();
+            值::实例(实例) => {
+                let t = 实例.borrow().所属类.clone();
                 if let Some(f) = t.查特殊方法("__设置项__", "__setitem__") {
                     let key = 值::文本(Rc::from(名称));
                     self.调用值(&f, vec![ns.clone(), key, 值.clone()], vec![])?;
@@ -2348,8 +2348,8 @@ impl 虚拟机 {
                 d.borrow_mut().移除(&key);
                 Ok(())
             }
-            值::实例(inst) => {
-                let t = inst.borrow().所属类.clone();
+            值::实例(实例) => {
+                let t = 实例.borrow().所属类.clone();
                 if let Some(f) = t.查特殊方法("__删除项__", "__delitem__") {
                     let key = 值::文本(Rc::from(名称));
                     // 删除不存在的键时忽略（`删除 名字` 的语义由调用方决定）。
@@ -2364,18 +2364,18 @@ impl 虚拟机 {
     // —— 属性 ——
 
     /// 取属性。
-    pub fn 取属性(&mut self, obj: &值, 名称: &str) -> Result<值, 运行时错误> {
-        match obj {
-            值::实例(inst) => {
-                let t = inst.borrow().所属类.clone();
+    pub fn 取属性(&mut self, 对象: &值, 名称: &str) -> Result<值, 运行时错误> {
+        match 对象 {
+            值::实例(实例) => {
+                let t = 实例.borrow().所属类.clone();
                 if t.名称.borrow().as_str() == "超级" {
-                    return self.super_attr(inst, 名称);
+                    return self.super_attr(实例, 名称);
                 }
                 match 名称 {
                     "__类__" => return Ok(值::类型(t.clone())),
                     "__字典__" => {
                         let mut d = 字典::新建();
-                        for (k, v) in inst.borrow().字典字段.borrow().iter() {
+                        for (k, v) in 实例.borrow().字典字段.borrow().iter() {
                             d.插入(值::文本(Rc::from(k.as_str())), v.clone());
                         }
                         return Ok(值::new_dict(d));
@@ -2384,7 +2384,7 @@ impl 虚拟机 {
                     "__原因__" | "__上下文__"
                         if t.是异常 =>
                     {
-                        return Ok(inst
+                        return Ok(实例
                             .borrow()
                             .字典字段
                             .borrow()
@@ -2393,7 +2393,7 @@ impl 虚拟机 {
                             .unwrap_or(值::空))
                     }
                     "__抑制上下文__" | "__suppress_context__" if t.是异常 => {
-                        return Ok(inst
+                        return Ok(实例
                             .borrow()
                             .字典字段
                             .borrow()
@@ -2406,22 +2406,22 @@ impl 虚拟机 {
                 // 1. 数据描述符优先。
                 if let Some(desc) = t.在继承链查找(名称) {
                     if crate::类型对象::is_data_descriptor(&desc) {
-                        return self.bind_descriptor(&desc, obj);
+                        return self.bind_descriptor(&desc, 对象);
                     }
                 }
                 // 2. 实例字典。
-                if let Some(v) = inst.borrow().字典字段.borrow().get(名称) {
+                if let Some(v) = 实例.borrow().字典字段.borrow().get(名称) {
                     return Ok(v.clone());
                 }
                 // 3. 类型 MRO（普通方法要绑定）。
                 if let Some(v) = t.在继承链查找(名称) {
-                    return self.bind_descriptor(&v, obj);
+                    return self.bind_descriptor(&v, 对象);
                 }
                 // 4. `__获取属性__` 兜底。
                 if let Some(f) = t.查特殊方法("__获取属性__", "__getattr__") {
                     return self.调用值(
                         &f,
-                        vec![obj.clone(), 值::文本(Rc::from(名称))],
+                        vec![对象.clone(), 值::文本(Rc::from(名称))],
                         vec![],
                     );
                 }
@@ -2429,7 +2429,7 @@ impl 虚拟机 {
                     "AttributeError",
                     format!(
                 "{} 没有属性 “{}”{}",
-                obj.类型名(),
+                对象.类型名(),
                 名称,
                 crate::语法规范::hint_suffix(名称)
             ),
@@ -2476,15 +2476,15 @@ impl 虚拟机 {
                         return Ok(值::元组(Rc::new(mro)));
                     }
                     "__类__" => {
-                        return Ok(值::类型(self.类型(obj)));
+                        return Ok(值::类型(self.类型(对象)));
                     }
                     _ => {}
                 }
                 // 元类的数据描述符优先于类自己的字典（CPython 的查找顺序）。
-                let meta = self.类型(obj);
+                let meta = self.类型(对象);
                 if let Some(desc) = meta.在继承链查找(名称) {
                     if crate::类型对象::is_data_descriptor(&desc) {
-                        return self.bind_descriptor(&desc, obj);
+                        return self.bind_descriptor(&desc, 对象);
                     }
                 }
                 if let Some(v) = t.在继承链查找(名称) {
@@ -2504,7 +2504,7 @@ impl 虚拟机 {
                 }
                 // 类自己的字典里没有：看元类（元类方法会绑定到类对象）。
                 if let Some(v) = meta.在继承链查找(名称) {
-                    return self.bind_descriptor(&v, obj);
+                    return self.bind_descriptor(&v, 对象);
                 }
                 Err(self.构造运行时错误(
                     "AttributeError",
@@ -2535,9 +2535,9 @@ impl 虚拟机 {
                 "虚部" => Ok(值::浮点(*im)),
                 "模" => Ok(值::浮点(re.hypot(*im))),
                 _ => {
-                    let t = self.类型(obj);
+                    let t = self.类型(对象);
                     if let Some(v) = t.在继承链查找(名称) {
-                        return self.bind_descriptor(&v, obj);
+                        return self.bind_descriptor(&v, 对象);
                     }
                     Err(self.构造运行时错误(
                         "AttributeError",
@@ -2553,9 +2553,9 @@ impl 虚拟机 {
                 "分子" => Ok(值::整数(*数值实参)),
                 "分母" => Ok(值::整数(*den)),
                 _ => {
-                    let t = self.类型(obj);
+                    let t = self.类型(对象);
                     if let Some(v) = t.在继承链查找(名称) {
-                        return self.bind_descriptor(&v, obj);
+                        return self.bind_descriptor(&v, 对象);
                     }
                     Err(self.构造运行时错误(
                         "AttributeError",
@@ -2575,9 +2575,9 @@ impl 虚拟机 {
                     return Ok(v.clone());
                 }
                 // 字典自己的方法（`键`/`值`/`项目` 等）走类型字典。
-                let t = self.类型(obj);
+                let t = self.类型(对象);
                 if let Some(v) = t.在继承链查找(名称) {
-                    return self.bind_descriptor(&v, obj);
+                    return self.bind_descriptor(&v, 对象);
                 }
                 Err(self.构造运行时错误(
                     "AttributeError",
@@ -2593,15 +2593,15 @@ impl 虚拟机 {
             | 值::十进制(_, _) | 值::内存视图(_) | 值::整数(_) | 值::浮点(_)
             | 值::布尔(_) => {
                 // 内建类型的方法直接挂在自己的类型字典里。
-                let t = self.类型(obj);
+                let t = self.类型(对象);
                 if let Some(v) = t.在继承链查找(名称) {
-                    return self.bind_descriptor(&v, obj);
+                    return self.bind_descriptor(&v, 对象);
                 }
                 Err(self.构造运行时错误(
                     "AttributeError",
                     format!(
                 "{} 没有属性 “{}”{}",
-                obj.类型名(),
+                对象.类型名(),
                 名称,
                 crate::语法规范::hint_suffix(名称)
             ),
@@ -2620,17 +2620,17 @@ impl 虚拟机 {
     }
 
     /// 设属性。
-    pub fn 设属性(&mut self, obj: &值, 名称: &str, 值: 值) -> Result<(), 运行时错误> {
-        match obj {
-            值::实例(inst) => {
-                let t = inst.borrow().所属类.clone();
+    pub fn 设属性(&mut self, 对象: &值, 名称: &str, 值: 值) -> Result<(), 运行时错误> {
+        match 对象 {
+            值::实例(实例) => {
+                let t = 实例.borrow().所属类.clone();
                 // 数据描述符优先。
                 if let Some(desc) = t.在继承链查找(名称) {
                     if crate::类型对象::is_data_descriptor(&desc) {
                         // 注意：`__设置描述器__` 在**描述符自己的类型**上，不在实例的类型上。
                         let dt = self.类型(&desc);
                         if let Some(s) = dt.查特殊方法("__设置描述器__", "__set__") {
-                            self.调用值(&s, vec![desc.clone(), obj.clone(), 值], vec![])?;
+                            self.调用值(&s, vec![desc.clone(), 对象.clone(), 值], vec![])?;
                             return Ok(());
                         }
                     }
@@ -2638,7 +2638,7 @@ impl 虚拟机 {
                 if let Some(f) = t.查特殊方法("__设置属性__", "__setattr__") {
                     self.调用值(
                         &f,
-                        vec![obj.clone(), 值::文本(Rc::from(名称)), 值],
+                        vec![对象.clone(), 值::文本(Rc::from(名称)), 值],
                         vec![],
                     )?;
                     return Ok(());
@@ -2657,7 +2657,7 @@ impl 虚拟机 {
                         ));
                     }
                 }
-                inst.borrow_mut().字典字段.borrow_mut().insert(名称.to_string(), 值);
+                实例.borrow_mut().字典字段.borrow_mut().insert(名称.to_string(), 值);
                 Ok(())
             }
             值::模块(m) => {
@@ -2680,10 +2680,10 @@ impl 虚拟机 {
     }
 
     /// 删属性。
-    pub fn del_attr(&mut self, obj: &值, 名称: &str) -> Result<(), 运行时错误> {
-        match obj {
-            值::实例(inst) => {
-                inst.borrow_mut().字典字段.borrow_mut().remove(名称);
+    pub fn del_attr(&mut self, 对象: &值, 名称: &str) -> Result<(), 运行时错误> {
+        match 对象 {
+            值::实例(实例) => {
+                实例.borrow_mut().字典字段.borrow_mut().remove(名称);
                 Ok(())
             }
             值::模块(m) => {
@@ -2698,20 +2698,20 @@ impl 虚拟机 {
     }
 
     /// 把描述符绑定到实例。
-    pub fn bind_descriptor(&mut self, desc: &值, obj: &值) -> Result<值, 运行时错误> {
+    pub fn bind_descriptor(&mut self, desc: &值, 对象: &值) -> Result<值, 运行时错误> {
         match desc {
             值::函数(_) | 值::内建(_) => Ok(值::绑定方法(Rc::new(绑定方法对象 {
                 函数值: desc.clone(),
-                自身对象: obj.clone(),
+                自身对象: 对象.clone(),
             }))),
             值::实例(i) => {
                 let t = i.borrow().所属类.clone();
                 if let Some(getter) = t.查特殊方法("__获取描述器__", "__get__") {
                     // 槽的第一个参数恒是「描述符自己」，之后才是 (对象, 属主)。
-                    let owner = self.类型(obj);
+                    let owner = self.类型(对象);
                     return self.调用值(
                         &getter,
-                        vec![desc.clone(), obj.clone(), 值::类型(owner)],
+                        vec![desc.clone(), 对象.clone(), 值::类型(owner)],
                         vec![],
                     );
                 }
@@ -2724,40 +2724,40 @@ impl 虚拟机 {
     /// `超级` 对象的属性访问：从指定类的**下一个**类型开始沿 MRO 找。
     fn super_attr(
         &mut self,
-        inst: &Rc<RefCell<crate::值模块::实例>>,
+        实例: &Rc<RefCell<crate::值模块::实例>>,
         名称: &str,
     ) -> Result<值, 运行时错误> {
-        let (cls, obj) = {
-            let i = inst.borrow();
+        let (类, 对象) = {
+            let i = 实例.borrow();
             let d = i.字典字段.borrow();
             (d.get("类").cloned(), d.get("对象").cloned())
         };
-        let cls = match cls {
+        let 类 = match 类 {
             Some(值::类型(t)) => t,
             _ => return Err(self.构造运行时错误("TypeError", "超级：第一个参数必须是类")),
         };
-        let obj = match obj {
+        let 对象 = match 对象 {
             Some(v) => v,
             None => return Err(self.构造运行时错误("TypeError", "超级：缺少对象")),
         };
-        // 选 MRO：与 CPython 的 `super(type, obj)` 一致——类对象先用它
+        // 选 MRO：与 CPython 的 `super(type, 对象)` 一致——类对象先用它
         // **自己的** MRO（`__初始化子类__` 里的 `超级()`、元类 `__新建__`
-        // 里的 `超级()` 都属于这种），自己的 MRO 里找不到 `cls` 时再退回
-        // 元类的 MRO（元类 `__初始化__(cls, ...)` 里 `obj` 是刚建的类）。
-        let meta = self.类型(&obj);
-        let start = match &obj {
-            值::类型(tt) if tt.方法解析顺序.borrow().iter().any(|t| Rc::ptr_eq(t, &cls)) => tt.clone(),
+        // 里的 `超级()` 都属于这种），自己的 MRO 里找不到 `类` 时再退回
+        // 元类的 MRO（元类 `__初始化__(类, ...)` 里 `对象` 是刚建的类）。
+        let meta = self.类型(&对象);
+        let start = match &对象 {
+            值::类型(tt) if tt.方法解析顺序.borrow().iter().any(|t| Rc::ptr_eq(t, &类)) => tt.clone(),
             _ => meta,
         };
         let mro = start.方法解析顺序.borrow().clone();
-        let 位置 = match mro.iter().position(|t| Rc::ptr_eq(t, &cls)) {
+        let 位置 = match mro.iter().position(|t| Rc::ptr_eq(t, &类)) {
             Some(p) => p,
             None => {
                 return Err(self.构造运行时错误(
                     "TypeError",
                     format!(
                         "超级：{} 不是 {} 的基类",
-                        cls.名称.borrow(),
+                        类.名称.borrow(),
                         start.名称.borrow()
                     ),
                 ))
@@ -2765,14 +2765,14 @@ impl 虚拟机 {
         };
         for ty in mro.iter().skip(位置 + 1) {
             if let Some(v) = ty.字典字段.borrow().get(名称).cloned() {
-                return self.bind_descriptor(&v, &obj);
+                return self.bind_descriptor(&v, &对象);
             }
         }
         Err(self.构造运行时错误(
             "AttributeError",
             format!(
                 "超级({}) 没有属性 “{}”{}",
-                cls.名称.borrow(),
+                类.名称.borrow(),
                 名称,
                 crate::语法规范::hint_suffix(名称)
             ),
@@ -2803,8 +2803,8 @@ impl 虚拟机 {
     }
 
     /// 查找特殊方法（中文名优先）。
-    pub fn special(&self, obj: &值, cn: &str, en: &str) -> Result<Option<值>, 运行时错误> {
-        let t = self.类型(obj);
+    pub fn special(&self, 对象: &值, cn: &str, en: &str) -> Result<Option<值>, 运行时错误> {
+        let t = self.类型(对象);
         Ok(t.查特殊方法(cn, en))
     }
 
@@ -2827,9 +2827,9 @@ impl 虚拟机 {
         }
     }
 
-    pub fn 取项(&mut self, obj: &值, idx: &值) -> Result<值, 运行时错误> {
+    pub fn 取项(&mut self, 对象: &值, idx: &值) -> Result<值, 运行时错误> {
         let idx = &self.normalize_index(idx)?;
-        match obj {
+        match 对象 {
             // 惰性范围按下标取值：先算长度、再算偏移，不materialize。
             值::迭代器(it) => {
                 let borrowed = it.borrow();
@@ -3068,7 +3068,7 @@ impl 虚拟机 {
                 // `__缺失__` 钩子。
                 let t = self.btypes.字典类型.clone();
                 if let Some(missing) = t.查特殊方法("__缺失__", "__missing__") {
-                    let dict_value = obj.clone();
+                    let dict_value = 对象.clone();
                     return self.调用值(&missing, vec![dict_value, idx.clone()], vec![]);
                 }
                 {
@@ -3076,14 +3076,14 @@ impl 虚拟机 {
                     Err(self.构造运行时错误("KeyError", format!("字典里没有键 {}", shown)))
                 }
             }
-            值::实例(inst) => {
-                let t = inst.borrow().所属类.clone();
+            值::实例(实例) => {
+                let t = 实例.borrow().所属类.clone();
                 if let Some(f) = t.查特殊方法("__获取项__", "__getitem__") {
-                    return self.调用值(&f, vec![obj.clone(), idx.clone()], vec![]);
+                    return self.调用值(&f, vec![对象.clone(), idx.clone()], vec![]);
                 }
                 Err(self.构造运行时错误(
                     "TypeError",
-                    format!("{} 不支持下标访问", obj.类型名()),
+                    format!("{} 不支持下标访问", 对象.类型名()),
                 ))
             }
             其他 => Err(self.构造运行时错误(
@@ -3093,9 +3093,9 @@ impl 虚拟机 {
         }
     }
 
-    pub fn 设项(&mut self, obj: &值, idx: &值, 值: 值) -> Result<(), 运行时错误> {
+    pub fn 设项(&mut self, 对象: &值, idx: &值, 值: 值) -> Result<(), 运行时错误> {
         let idx = &self.normalize_index(idx)?;
-        match obj {
+        match 对象 {
             值::列表(l) => {
                 let mut 项目 = l.borrow_mut();
                 match idx {
@@ -3214,15 +3214,15 @@ impl 虚拟机 {
                 d.borrow_mut().插入(idx.clone(), 值);
                 Ok(())
             }
-            值::实例(inst) => {
-                let t = inst.borrow().所属类.clone();
+            值::实例(实例) => {
+                let t = 实例.borrow().所属类.clone();
                 if let Some(f) = t.查特殊方法("__设置项__", "__setitem__") {
-                    self.调用值(&f, vec![obj.clone(), idx.clone(), 值], vec![])?;
+                    self.调用值(&f, vec![对象.clone(), idx.clone(), 值], vec![])?;
                     return Ok(());
                 }
                 Err(self.构造运行时错误(
                     "TypeError",
-                    format!("{} 不支持下标赋值", obj.类型名()),
+                    format!("{} 不支持下标赋值", 对象.类型名()),
                 ))
             }
             其他 => Err(self.构造运行时错误(
@@ -3232,9 +3232,9 @@ impl 虚拟机 {
         }
     }
 
-    pub fn del_item(&mut self, obj: &值, idx: &值) -> Result<(), 运行时错误> {
+    pub fn del_item(&mut self, 对象: &值, idx: &值) -> Result<(), 运行时错误> {
         let idx = &self.normalize_index(idx)?;
-        match obj {
+        match 对象 {
             值::列表(l) => {
                 let mut 项目 = l.borrow_mut();
                 match idx {
@@ -3263,15 +3263,15 @@ impl 虚拟机 {
                 }
                 Ok(())
             }
-            值::实例(inst) => {
-                let t = inst.borrow().所属类.clone();
+            值::实例(实例) => {
+                let t = 实例.borrow().所属类.clone();
                 if let Some(f) = t.查特殊方法("__删除项__", "__delitem__") {
-                    self.调用值(&f, vec![obj.clone(), idx.clone()], vec![])?;
+                    self.调用值(&f, vec![对象.clone(), idx.clone()], vec![])?;
                     return Ok(());
                 }
                 Err(self.构造运行时错误(
                     "TypeError",
-                    format!("{} 不支持下标删除", obj.类型名()),
+                    format!("{} 不支持下标删除", 对象.类型名()),
                 ))
             }
             其他 => Err(self.构造运行时错误(
@@ -3454,8 +3454,8 @@ impl 虚拟机 {
                     index: 0,
                 },
             }))),
-            值::实例(inst) => {
-                let t = inst.borrow().所属类.clone();
+            值::实例(实例) => {
+                let t = 实例.borrow().所属类.clone();
                 // 优先用 `__迭代器__`。
                 if let Some(f) = t.查特殊方法("__迭代器__", "__iter__") {
                     let r = self.调用值(&f, vec![v.clone()], vec![])?;
@@ -3464,11 +3464,11 @@ impl 虚拟机 {
                 // 其次用 `__下一个__`。
                 if t.查特殊方法("__下一个__", "__next__").is_some() {
                     return Ok(值::迭代器(Rc::new(RefCell::new(迭代器对象 {
-                        来源: 迭代来源::自定义 { obj: v.clone() },
+                        来源: 迭代来源::自定义 { 对象: v.clone() },
                     }))));
                 }
                 // 否则按序列处理。
-                if let Some(值::列表(l)) = inst.borrow().载荷.borrow().as_ref() {
+                if let Some(值::列表(l)) = 实例.borrow().载荷.borrow().as_ref() {
                     let 项目 = l.borrow().clone();
                     return Ok(值::迭代器(Rc::new(RefCell::new(迭代器对象 {
                         来源: 迭代来源::序列 { 项目, index: 0 },
@@ -3556,12 +3556,12 @@ impl 虚拟机 {
                 // 上面已经处理过（生成器要先放掉借用再恢复帧）。
                 Ok(None)
             }
-            迭代来源::自定义 { obj } => {
-                let obj = obj.clone();
+            迭代来源::自定义 { 对象 } => {
+                let 对象 = 对象.clone();
                 drop(borrowed);
-                let t = self.类型(&obj);
+                let t = self.类型(&对象);
                 if let Some(f) = t.查特殊方法("__下一个__", "__next__") {
-                    match self.调用值(&f, vec![obj], vec![]) {
+                    match self.调用值(&f, vec![对象], vec![]) {
                         Ok(v) => Ok(Some(v)),
                         Err(e) if e.exc_type.as_ref() == "StopIteration" => Ok(None),
                         Err(e) => Err(e),
@@ -5053,8 +5053,8 @@ impl 虚拟机 {
                     .any(|v| v.as_int() == Some(x))),
                 None => Ok(false),
             },
-            值::实例(inst) => {
-                let t = inst.borrow().所属类.clone();
+            值::实例(实例) => {
+                let t = 实例.borrow().所属类.clone();
                 if let Some(f) = t.查特殊方法("__包含__", "__contains__") {
                     let r = self.调用值(&f, vec![container.clone(), item.clone()], vec![])?;
                     return Ok(r.为真());
@@ -5123,8 +5123,8 @@ impl 虚拟机 {
                 }
                 self.instantiate(t, 实参, kwargs)
             }
-            值::实例(inst) => {
-                let t = inst.borrow().所属类.clone();
+            值::实例(实例) => {
+                let t = 实例.borrow().所属类.clone();
                 let f = t.查特殊方法("__调用__", "__call__");
                 match f {
                     Some(f) => {
@@ -5755,9 +5755,9 @@ impl 虚拟机 {
                     值::文本(Rc::from(format!("({})", parts.join(", ")).as_str()))
                 }
             };
-            let mut dict = HashMap::new();
-            dict.insert("__消息__".to_string(), message);
-            dict.insert("实参".to_string(), argv);
+            let mut 字典 = HashMap::new();
+            字典.insert("__消息__".to_string(), message);
+            字典.insert("实参".to_string(), argv);
             // 异常组：`异常组("消息", [子异常, ...])` 的第二个参数就是子异常列表。
             // CPython 里这是 `ExceptionGroup.__new__` 的语义，这里按形状识别。
             if 实参.len() == 2 && t.名称.borrow().as_str() == "异常组" {
@@ -5773,16 +5773,16 @@ impl 虚拟机 {
                             "second argument (exceptions) must be a non-empty sequence",
                         ));
                     }
-                    dict.insert("异常".to_string(), 值::new_list(项目));
+                    字典.insert("异常".to_string(), 值::new_list(项目));
                     // CPython 的 `ExceptionGroup.message` 是原始消息文本。
-                    if let Some(值::文本(_)) = dict.get("__消息__") {
-                        dict.insert("消息".to_string(), 实参[0].clone());
+                    if let Some(值::文本(_)) = 字典.get("__消息__") {
+                        字典.insert("消息".to_string(), 实参[0].clone());
                     }
                 }
             }
             return Ok(值::new_instance(实例 {
                 所属类: t.clone(),
-                字典字段: RefCell::new(dict),
+                字典字段: RefCell::new(字典),
                 载荷: RefCell::new(None),
             }));
         }
@@ -5934,7 +5934,7 @@ impl 虚拟机 {
             base_types.push(self.btypes.对象类型.clone());
         }
         // 命名空间：字典直接取；自定义映射用类体执行时记录下来的有序表。
-        let (mut dict, entries) = match &实参[2] {
+        let (mut 字典, entries) = match &实参[2] {
             值::字典(d) => {
                 let mut map = HashMap::new();
                 let mut entries = Vec::new();
@@ -5952,7 +5952,7 @@ impl 虚拟机 {
         // 自定义映射（`__准备__` 返回的实例）没法直接读出键值，用类体执行时
         // 记下的有序表补进类字典。
         for (k, v) in &entries {
-            dict.insert(k.clone(), v.clone());
+            字典.insert(k.clone(), v.clone());
         }
         let module = self
             .全局变量表
@@ -5960,13 +5960,13 @@ impl 虚拟机 {
             .get("__名称__")
             .cloned()
             .unwrap_or_else(|| 值::文本(Rc::from("内建")));
-        dict.insert("__名称__".to_string(), 值::文本(Rc::from(cname.as_str())));
-        dict.insert("__限定名__".to_string(), 值::文本(Rc::from(cname.as_str())));
-        dict.entry("__模块__".to_string()).or_insert(module);
+        字典.insert("__名称__".to_string(), 值::文本(Rc::from(cname.as_str())));
+        字典.insert("__限定名__".to_string(), 值::文本(Rc::from(cname.as_str())));
+        字典.entry("__模块__".to_string()).or_insert(module);
         let t = crate::类型对象::type_new(
             &cname,
             &base_types,
-            dict,
+            字典,
             crate::类型对象::类型种类::对象,
             true,
         )?;
@@ -6043,10 +6043,10 @@ impl 虚拟机 {
     /// 把异常值转成运行时错误。
     fn exception_value_to_error(&mut self, v: &值) -> Result<运行时错误, 运行时错误> {
         match v {
-            值::实例(inst) => {
-                let t = inst.borrow().所属类.clone();
+            值::实例(实例) => {
+                let t = 实例.borrow().所属类.clone();
                 let exc_type = self.exceptions.english_name(&t.名称.borrow());
-                let message = inst
+                let message = 实例
                     .borrow()
                     .字典字段
                     .borrow()
@@ -6057,7 +6057,7 @@ impl 虚拟机 {
                 e.载荷 = Some(v.clone());
                 // 异常链与回溯对象：从实例的 `__原因__`/`__上下文__`/`__回溯__` 转成 Rust 结构。
                 let (cause, context, suppress, tb) = {
-                    let i = inst.borrow();
+                    let i = 实例.borrow();
                     let d = i.字典字段.borrow();
                     (
                         d.get("__原因__").cloned(),
@@ -6101,13 +6101,13 @@ impl 虚拟机 {
         if depth > 32 {
             return 运行时错误::新建("RecursionError", "异常链过深");
         }
-        let 值::实例(inst) = v else {
+        let 值::实例(实例) = v else {
             return 运行时错误::新建("Exception", self.转文本(v).unwrap_or_default());
         };
-        let t = inst.borrow().所属类.clone();
+        let t = 实例.borrow().所属类.clone();
         let 名称 = t.名称.borrow().clone();
         let message = {
-            let i = inst.borrow();
+            let i = 实例.borrow();
             let d = i.字典字段.borrow();
             d.get("__消息__").cloned()
         }
@@ -6116,7 +6116,7 @@ impl 虚拟机 {
         let mut e = 运行时错误::新建(&名称, message);
         e.载荷 = Some(v.clone());
         let (cause, context, suppress, tb) = {
-            let i = inst.borrow();
+            let i = 实例.borrow();
             let d = i.字典字段.borrow();
             (
                 d.get("__原因__").cloned(),
@@ -6146,8 +6146,8 @@ impl 虚拟机 {
             return;
         };
         let (cause, context, suppress) = {
-            let inst = i.borrow();
-            let d = inst.字典字段.borrow();
+            let 实例 = i.borrow();
+            let d = 实例.字典字段.borrow();
             (
                 d.get("__原因__").cloned(),
                 d.get("__上下文__").cloned(),
@@ -6181,8 +6181,8 @@ impl 虚拟机 {
                 break;
             }
             let (file, line, 函数, next) = {
-                let inst = i.borrow();
-                let d = inst.字典字段.borrow();
+                let 实例 = i.borrow();
+                let d = 实例.字典字段.borrow();
                 (
                     d.get("文件名").cloned(),
                     d.get("行号").cloned(),
@@ -6228,8 +6228,8 @@ impl 虚拟机 {
             return;
         }
         if let 值::实例(i) = &victim {
-            let inst = i.borrow();
-            let mut d = inst.字典字段.borrow_mut();
+            let 实例 = i.borrow();
+            let mut d = 实例.字典字段.borrow_mut();
             if !d.contains_key("__上下文__") && !d.contains_key("__context__") {
                 d.insert("__上下文__".to_string(), cur.clone());
                 d.insert("__context__".to_string(), cur);
@@ -6242,8 +6242,8 @@ impl 虚拟机 {
         match typ {
             值::类型(t) => {
                 if let 值::实例(i) = exc {
-                    let cls = i.borrow().所属类.clone();
-                    for m in cls.方法解析顺序.borrow().iter() {
+                    let 类 = i.borrow().所属类.clone();
+                    for m in 类.方法解析顺序.borrow().iter() {
                         if Rc::ptr_eq(m, t) {
                             return Ok(true);
                         }
@@ -6754,10 +6754,10 @@ impl 虚拟机 {
     }
 
     /// 注册一个模块。
-    pub fn add_module(&mut self, 名称: &str, dict: HashMap<String, 值>) {
+    pub fn add_module(&mut self, 名称: &str, 字典: HashMap<String, 值>) {
         let m = 模块对象 {
             名称: 名称.to_string(),
-            字典字段: RefCell::new(dict),
+            字典字段: RefCell::new(字典),
         };
         self.modules
             .borrow_mut()

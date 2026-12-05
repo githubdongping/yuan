@@ -553,10 +553,10 @@ impl 编译器对象 {
                         self.发射(操作::二元运算(*op), 位置);
                         self.compile_store(n, 位置);
                     }
-                    表达式::属性 { 值: obj, attr } => {
+                    表达式::属性 { 值: 对象, attr } => {
                         let o = self.new_hidden("对象");
                         let t = self.new_hidden("结果");
-                        self.compile_expr(obj, 位置)?;
+                        self.compile_expr(对象, 位置)?;
                         self.发射(操作::存储局部(o), 位置);
                         self.发射(操作::装载局部(o), 位置);
                         self.发射(操作::装载局部(o), 位置);
@@ -569,11 +569,11 @@ impl 编译器对象 {
                         self.发射(操作::装载局部(t), 位置);
                         self.发射(操作::存储属性(n), 位置);
                     }
-                    表达式::下标形式 { 值: obj, index } => {
+                    表达式::下标形式 { 值: 对象, index } => {
                         let o = self.new_hidden("对象");
                         let i = self.new_hidden("下标");
                         let t = self.new_hidden("结果");
-                        self.compile_expr(obj, 位置)?;
+                        self.compile_expr(对象, 位置)?;
                         self.发射(操作::存储局部(o), 位置);
                         self.compile_expr(index, 位置)?;
                         self.发射(操作::存储局部(i), 位置);
@@ -1633,7 +1633,7 @@ impl 编译器对象 {
                 let fin = self.here();
                 self.patch(ok_end, fin);
             }
-            模式节点::类 { cls, 实参, kwd_attrs } => {
+            模式节点::类 { 类, 实参, kwd_attrs } => {
                 if !实参.is_empty() {
                     return Err(self.err_at(
                         位置,
@@ -1645,7 +1645,7 @@ impl 编译器对象 {
                 let isinst = 表达式::名字("是否实例".to_string());
                 self.compile_expr(&isinst, 位置)?;
                 self.发射(操作::装载局部(subj_slot), 位置);
-                self.compile_expr(cls, 位置)?;
+                self.compile_expr(类, 位置)?;
                 self.发射(操作::调用(2), 位置);
                 fails.push(self.emit_jump(操作::弹出并假跳转(0), 位置));
                 let tmp = self.new_hidden("属性");
