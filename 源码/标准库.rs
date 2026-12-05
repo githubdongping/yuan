@@ -365,11 +365,11 @@ fn now_secs() -> f64 {
         .unwrap_or(0.0)
 }
 
-fn t_time(_vm: &mut Vm, _args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 时间_当前时间(_vm: &mut Vm, _args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(float(now_secs()))
 }
 
-fn t_monotonic(_vm: &mut Vm, _args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 时间_单调(_vm: &mut Vm, _args: Vec<Value>) -> Result<Value, RuntimeError> {
     use std::time::Instant;
     // 进程级单调时钟，报告自首次调用以来经过的秒数。
     thread_local! {
@@ -385,11 +385,11 @@ fn t_monotonic(_vm: &mut Vm, _args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(float(elapsed))
 }
 
-fn t_perf_counter(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
-    t_monotonic(_vm, args)
+fn 时间_性能计数(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+    时间_单调(_vm, args)
 }
 
-fn t_sleep(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 时间_睡眠(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let secs = num(&args, 0)?;
     if secs < 0.0 {
         return Err(RuntimeError::new("ValueError", "睡眠：秒数不能为负数"));
@@ -398,7 +398,7 @@ fn t_sleep(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(Value::None)
 }
 
-fn t_gmtime(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 时间_世界时(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let secs = num(&args, 0)?;
     let (y, mo, d, h, mi, se, days) = fields_of(secs);
     let yday = days - days_from_civil(y, 1, 1) + 1;
@@ -415,7 +415,7 @@ fn t_gmtime(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(Value::Dict(Rc::new(RefCell::new(dict))))
 }
 
-fn t_strftime(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 时间_格式化时间(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let secs = num(&args, 0)?;
     let fmt = if args.len() > 1 {
         string(&args, 1)?
@@ -484,7 +484,7 @@ fn civil_from_days(z: i64) -> (i64, u32, u32) {
 }
 
 
-fn t_time_ns(_vm: &mut Vm, _args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 时间_纳秒时间戳(_vm: &mut Vm, _args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(Value::Int((now_secs() * 1_000_000_000.0) as i64))
 }
 
@@ -502,15 +502,15 @@ fn 单调纳秒() -> i64 {
     })
 }
 
-fn t_monotonic_ns(_vm: &mut Vm, _args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 时间_单调纳秒(_vm: &mut Vm, _args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(Value::Int(单调纳秒()))
 }
 
-fn t_perf_counter_ns(_vm: &mut Vm, _args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 时间_性能计数纳秒(_vm: &mut Vm, _args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(Value::Int(单调纳秒()))
 }
 
-fn t_ctime(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 时间_时间文本(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let secs = num(&args, 0)?;
     let total = secs.floor() as i64;
     let days = total.div_euclid(86_400);
@@ -526,7 +526,7 @@ fn t_ctime(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
 }
 
 /// `strptime` 的最小子集：`%Y %m %d %H %M %S %j`，返回与世界时同形的字典。
-fn t_strptime(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 时间_解析时间(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let fmt = string(&args, 0)?;
     let text = string(&args, 1)?;
     let fc: Vec<char> = fmt.chars().collect();
@@ -609,17 +609,17 @@ fn t_strptime(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
 
 fn 建时间() -> Value {
     let mut b = ModBuilder::new();
-    b.func("时间戳", "time", t_time)
-        .func("单调时钟", "monotonic", t_monotonic)
-        .func("性能计数", "perf_counter", t_perf_counter)
-        .func("睡眠", "sleep", t_sleep)
-        .func("格式化时间", "strftime", t_strftime)
-        .func("世界时", "gmtime", t_gmtime)
-        .func("纳秒时间戳", "time_ns", t_time_ns)
-        .func("单调纳秒", "monotonic_ns", t_monotonic_ns)
-        .func("性能计数纳秒", "perf_counter_ns", t_perf_counter_ns)
-        .func("解析时间", "strptime", t_strptime)
-        .func("时间文本", "ctime", t_ctime);
+    b.func("时间戳", "time", 时间_当前时间)
+        .func("单调时钟", "monotonic", 时间_单调)
+        .func("性能计数", "perf_counter", 时间_性能计数)
+        .func("睡眠", "sleep", 时间_睡眠)
+        .func("格式化时间", "strftime", 时间_格式化时间)
+        .func("世界时", "gmtime", 时间_世界时)
+        .func("纳秒时间戳", "time_ns", 时间_纳秒时间戳)
+        .func("单调纳秒", "monotonic_ns", 时间_单调纳秒)
+        .func("性能计数纳秒", "perf_counter_ns", 时间_性能计数纳秒)
+        .func("解析时间", "strptime", 时间_解析时间)
+        .func("时间文本", "ctime", 时间_时间文本);
     b.finish("时间")
 }
 
@@ -812,12 +812,12 @@ pub fn read_text_file(path: &str) -> Result<String, RuntimeError> {
     Ok(text.strip_prefix('\u{feff}').unwrap_or(&text).to_string())
 }
 
-fn f_read(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 文件_读文件(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let path = string(&args, 0)?;
     Ok(text_value(read_text_file(&path)?))
 }
 
-fn f_write(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 文件_写文件(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let path = string(&args, 0)?;
     let data = file_data(&args, 1)?;
     std::fs::write(&path, data).map_err(|e| {
@@ -826,7 +826,7 @@ fn f_write(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(Value::None)
 }
 
-fn f_append(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 文件_追加(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     use std::io::Write;
     let path = string(&args, 0)?;
     let data = file_data(&args, 1)?;
@@ -855,12 +855,12 @@ fn file_data(args: &[Value], i: usize) -> Result<Vec<u8>, RuntimeError> {
     }
 }
 
-fn f_exists(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 文件_存在(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let p = string(&args, 0)?;
     Ok(Value::Bool(std::path::Path::new(&p).exists()))
 }
 
-fn f_copy(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 文件_复制(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let from = string(&args, 0)?;
     let to = string(&args, 1)?;
     std::fs::copy(&from, &to).map_err(|e| {
@@ -869,7 +869,7 @@ fn f_copy(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(Value::None)
 }
 
-fn f_rename(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 文件_重命名(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let from = string(&args, 0)?;
     let to = string(&args, 1)?;
     std::fs::rename(&from, &to).map_err(|e| {
@@ -878,17 +878,17 @@ fn f_rename(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(Value::None)
 }
 
-fn f_is_file(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 文件_是文件(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let p = string(&args, 0)?;
     Ok(Value::Bool(std::path::Path::new(&p).is_file()))
 }
 
-fn f_is_dir(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 文件_是目录(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let p = string(&args, 0)?;
     Ok(Value::Bool(std::path::Path::new(&p).is_dir()))
 }
 
-fn f_list_dir(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 文件_列目录(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let p = string(&args, 0)?;
     let rd = std::fs::read_dir(&p).map_err(|e| {
         RuntimeError::new("OSError", format!("无法列出目录 “{}”：{}", p, e.kind()))
@@ -900,7 +900,7 @@ fn f_list_dir(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(list(items))
 }
 
-fn f_remove(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 文件_删除(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let p = string(&args, 0)?;
     std::fs::remove_file(&p).map_err(|e| {
         RuntimeError::new("OSError", format!("无法删除文件 “{}”：{}", p, e.kind()))
@@ -908,7 +908,7 @@ fn f_remove(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(Value::None)
 }
 
-fn f_mkdir(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 文件_建目录(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let p = string(&args, 0)?;
     std::fs::create_dir_all(&p).map_err(|e| {
         RuntimeError::new("OSError", format!("无法创建目录 “{}”：{}", p, e.kind()))
@@ -916,14 +916,14 @@ fn f_mkdir(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(Value::None)
 }
 
-fn f_current_dir(_vm: &mut Vm, _args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 文件_当前目录(_vm: &mut Vm, _args: Vec<Value>) -> Result<Value, RuntimeError> {
     match std::env::current_dir() {
         Ok(p) => Ok(text_value(p.to_string_lossy().into_owned())),
         Err(e) => Err(RuntimeError::new("OSError", format!("无法读取当前目录：{}", e.kind()))),
     }
 }
 
-fn f_file_size(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 文件_文件大小(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let p = string(&args, 0)?;
     let md = std::fs::metadata(&p).map_err(|e| {
         RuntimeError::new("OSError", format!("无法读取文件信息 “{}”：{}", p, e.kind()))
@@ -931,7 +931,7 @@ fn f_file_size(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(Value::Int(md.len() as i64))
 }
 
-fn f_line_split(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 文件_按行拆分(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let p = string(&args, 0)?;
     let text = read_text_file(&p)?;
     let items: Vec<Value> = text
@@ -943,7 +943,7 @@ fn f_line_split(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(list(items))
 }
 
-fn f_rmdir(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 文件_删目录(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let path = string(&args, 0)?;
     match std::fs::remove_dir_all(&path) {
         Ok(()) => Ok(Value::None),
@@ -955,7 +955,7 @@ fn f_rmdir(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     }
 }
 
-fn f_walk(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 文件_遍历(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let root = string(&args, 0)?;
     fn rec(base: &std::path::Path, dir: &std::path::Path, out: &mut Vec<String>) {
         let mut entries: Vec<std::path::PathBuf> = match std::fs::read_dir(dir) {
@@ -982,29 +982,29 @@ fn f_walk(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
 
 fn 建文件() -> Value {
     let mut b = ModBuilder::new();
-    b.func("读文件", "read", f_read)
-        .func("写文件", "write", f_write)
-        .func("追加文件", "append", f_append)
-        .func("存在", "exists", f_exists)
-        .func("是文件", "isfile", f_is_file)
-        .func("是目录", "isdir", f_is_dir)
-        .func("列表目录", "listdir", f_list_dir)
-        .func("删除", "remove", f_remove)
-        .func("建目录", "mkdir", f_mkdir)
-        .func("当前目录", "getcwd", f_current_dir)
-        .func("文件大小", "size", f_file_size)
-        .func("按行读", "readlines", f_line_split)
-        .func("复制", "copy", f_copy)
-        .func("重命名", "rename", f_rename)
-        .func("删除目录", "rmdir", f_rmdir)
-        .func("遍历", "walk", f_walk)
-        .func("读取字节", "read_bytes", f_read_bytes)
-        .func("写入字节", "write_bytes", f_write_bytes);
+    b.func("读文件", "read", 文件_读文件)
+        .func("写文件", "write", 文件_写文件)
+        .func("追加文件", "append", 文件_追加)
+        .func("存在", "exists", 文件_存在)
+        .func("是文件", "isfile", 文件_是文件)
+        .func("是目录", "isdir", 文件_是目录)
+        .func("列表目录", "listdir", 文件_列目录)
+        .func("删除", "remove", 文件_删除)
+        .func("建目录", "mkdir", 文件_建目录)
+        .func("当前目录", "getcwd", 文件_当前目录)
+        .func("文件大小", "size", 文件_文件大小)
+        .func("按行读", "readlines", 文件_按行拆分)
+        .func("复制", "copy", 文件_复制)
+        .func("重命名", "rename", 文件_重命名)
+        .func("删除目录", "rmdir", 文件_删目录)
+        .func("遍历", "walk", 文件_遍历)
+        .func("读取字节", "read_bytes", 文件_读取字节)
+        .func("写入字节", "write_bytes", 文件_写入字节);
     b.finish("文件")
 }
 
 
-fn f_read_bytes(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 文件_读取字节(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let p = string(&args, 0)?;
     let data = std::fs::read(&p).map_err(|e| {
         RuntimeError::new("OSError", format!("无法读取文件 “{}”：{}", p, e.kind()))
@@ -1012,7 +1012,7 @@ fn f_read_bytes(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(Value::Bytes(std::rc::Rc::new(data)))
 }
 
-fn f_write_bytes(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 文件_写入字节(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let p = string(&args, 0)?;
     let data = match want(&args, 1)? {
         Value::Bytes(b) => (*b).clone(),
@@ -1161,36 +1161,36 @@ fn 建路径() -> Value {
 // -- 路径库（pathlib 轻量） ----------------------------------------------
 
 /// `路径库` 的文本参数。
-fn pb_text(v: &Value) -> Result<String, RuntimeError> {
+fn 路径库_转文本(v: &Value) -> Result<String, RuntimeError> {
     match v {
         Value::Str(s) => Ok(s.to_string()),
         _ => Err(text("路径库的参数必须是文本")),
     }
 }
 
-fn pb_current_dir(_vm: &mut Vm, _args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 路径库_当前目录(_vm: &mut Vm, _args: Vec<Value>) -> Result<Value, RuntimeError> {
     match std::env::current_dir() {
         Ok(d) => Ok(text_value(d.to_string_lossy().to_string())),
         Err(e) => Err(RuntimeError::new("OSError", format!("取当前目录失败：{}", e))),
     }
 }
 
-fn pb_home(_vm: &mut Vm, _args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 路径库_主目录(_vm: &mut Vm, _args: Vec<Value>) -> Result<Value, RuntimeError> {
     match std::env::var("HOME").or_else(|_| std::env::var("USERPROFILE")) {
         Ok(h) => Ok(text_value(h)),
         Err(_) => Err(RuntimeError::new("OSError", "找不到家目录".to_string())),
     }
 }
 
-fn pb_join(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 路径库_拼接(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let mut buf = std::path::PathBuf::new();
     for a in &args {
-        buf.push(pb_text(a)?);
+        buf.push(路径库_转文本(a)?);
     }
     Ok(text_value(buf.to_string_lossy().to_string()))
 }
 
-fn pb_name(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 路径库_名字(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let s = string(&args, 0)?;
     let name = std::path::Path::new(&s)
         .file_name()
@@ -1199,7 +1199,7 @@ fn pb_name(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(text_value(name))
 }
 
-fn pb_parent(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 路径库_父目录(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let s = string(&args, 0)?;
     let parent = std::path::Path::new(&s)
         .parent()
@@ -1208,7 +1208,7 @@ fn pb_parent(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(text_value(parent))
 }
 
-fn pb_suffix(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 路径库_后缀(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let s = string(&args, 0)?;
     let ext = std::path::Path::new(&s)
         .extension()
@@ -1217,32 +1217,32 @@ fn pb_suffix(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(text_value(ext))
 }
 
-fn pb_exists(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 路径库_存在(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let s = string(&args, 0)?;
     Ok(Value::Bool(std::path::Path::new(&s).exists()))
 }
 
-fn pb_is_file(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 路径库_是文件(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let s = string(&args, 0)?;
     Ok(Value::Bool(std::path::Path::new(&s).is_file()))
 }
 
-fn pb_is_dir(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 路径库_是目录(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let s = string(&args, 0)?;
     Ok(Value::Bool(std::path::Path::new(&s).is_dir()))
 }
 
 fn 建路径库() -> Value {
     let mut b = ModBuilder::new();
-    b.func("当前目录", "cwd", pb_current_dir)
-        .func("家目录", "home", pb_home)
-        .func("连接", "join", pb_join)
-        .func("名字", "name", pb_name)
-        .func("父目录", "parent", pb_parent)
-        .func("后缀", "suffix", pb_suffix)
-        .func("是否存在", "exists", pb_exists)
-        .func("是文件", "is_file", pb_is_file)
-        .func("是目录", "is_dir", pb_is_dir);
+    b.func("当前目录", "cwd", 路径库_当前目录)
+        .func("家目录", "home", 路径库_主目录)
+        .func("连接", "join", 路径库_拼接)
+        .func("名字", "name", 路径库_名字)
+        .func("父目录", "parent", 路径库_父目录)
+        .func("后缀", "suffix", 路径库_后缀)
+        .func("是否存在", "exists", 路径库_存在)
+        .func("是文件", "is_file", 路径库_是文件)
+        .func("是目录", "is_dir", 路径库_是目录);
     b.finish("路径库")
 }
 
@@ -1927,7 +1927,7 @@ fn sha256_digest(data: &[u8]) -> [u8; 32] {
     out
 }
 
-fn hash_input_bytes(args: &[Value]) -> Result<Vec<u8>, RuntimeError> {
+fn 哈希_输入字节(args: &[Value]) -> Result<Vec<u8>, RuntimeError> {
     let v = want(args, 0)?;
     match &v {
         Value::Str(s) => Ok(s.as_bytes().to_vec()),
@@ -1941,14 +1941,14 @@ fn hash_input_bytes(args: &[Value]) -> Result<Vec<u8>, RuntimeError> {
 }
 
 fn h_sha256_hex(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
-    let data = hash_input_bytes(&args)?;
+    let data = 哈希_输入字节(&args)?;
     let digest = sha256_digest(&data);
     let hex: String = digest.iter().map(|b| format!("{:02x}", b)).collect();
     Ok(text_value(hex))
 }
 
 fn h_sha256_bytes(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
-    let data = hash_input_bytes(&args)?;
+    let data = 哈希_输入字节(&args)?;
     Ok(Value::Bytes(std::rc::Rc::new(sha256_digest(&data).to_vec())))
 }
 
@@ -1977,7 +1977,7 @@ fn enc_input_bytes(args: &[Value]) -> Result<Vec<u8>, RuntimeError> {
 
 const B64_ALPHABET: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
-fn base64_encode(data: &[u8]) -> String {
+fn 编码_Base64编码(data: &[u8]) -> String {
     let mut out = String::new();
     for chunk in data.chunks(3) {
         let b0 = chunk[0] as u32;
@@ -2000,7 +2000,7 @@ fn base64_encode(data: &[u8]) -> String {
     out
 }
 
-fn base64_decode(text: &str) -> Result<Vec<u8>, RuntimeError> {
+fn 编码_Base64解码(text: &str) -> Result<Vec<u8>, RuntimeError> {
     let mut vals: Vec<u8> = Vec::new();
     let mut pad = 0usize;
     for c in text.chars() {
@@ -2066,12 +2066,12 @@ fn e_unhexlify(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
 
 fn e_b64encode(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let data = enc_input_bytes(&args)?;
-    Ok(text_value(base64_encode(&data)))
+    Ok(text_value(编码_Base64编码(&data)))
 }
 
 fn e_b64decode(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let text = string(&args, 0)?;
-    Ok(Value::Bytes(std::rc::Rc::new(base64_decode(&text)?)))
+    Ok(Value::Bytes(std::rc::Rc::new(编码_Base64解码(&text)?)))
 }
 
 fn 建编码() -> Value {
@@ -2120,7 +2120,7 @@ fn stat_num(x: f64) -> Value {
     }
 }
 
-fn st_mean(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 统计_平均值(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let vals = stat_values(vm, &want(&args, 0)?)?;
     if vals.is_empty() {
         return Err(RuntimeError::new("StatisticsError", "空序列没有平均值"));
@@ -2128,7 +2128,7 @@ fn st_mean(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(stat_num(vals.iter().sum::<f64>() / vals.len() as f64))
 }
 
-fn st_median(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 统计_中位数(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let mut vals = stat_values(vm, &want(&args, 0)?)?;
     if vals.is_empty() {
         return Err(RuntimeError::new("StatisticsError", "空序列没有中位数"));
@@ -2142,7 +2142,7 @@ fn st_median(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     }
 }
 
-fn st_variance(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 统计_方差(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let vals = stat_values(vm, &want(&args, 0)?)?;
     if vals.len() < 2 {
         return Err(RuntimeError::new("StatisticsError", "方差至少需要两个数据"));
@@ -2152,7 +2152,7 @@ fn st_variance(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(stat_num(ss / (vals.len() - 1) as f64))
 }
 
-fn st_pvariance(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 统计_总体方差(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let vals = stat_values(vm, &want(&args, 0)?)?;
     if vals.is_empty() {
         return Err(RuntimeError::new("StatisticsError", "总体方差至少需要一个数据"));
@@ -2162,23 +2162,23 @@ fn st_pvariance(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(stat_num(ss / vals.len() as f64))
 }
 
-fn st_stdev(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
-    match st_variance(vm, args)? {
+fn 统计_标准差(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+    match 统计_方差(vm, args)? {
         Value::Float(f) => Ok(Value::Float(f.sqrt())),
         Value::Int(i) => Ok(Value::Float((i as f64).sqrt())),
         _ => Err(RuntimeError::new("StatisticsError", "标准差计算失败")),
     }
 }
 
-fn st_pstdev(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
-    match st_pvariance(vm, args)? {
+fn 统计_总体标准差(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+    match 统计_总体方差(vm, args)? {
         Value::Float(f) => Ok(Value::Float(f.sqrt())),
         Value::Int(i) => Ok(Value::Float((i as f64).sqrt())),
         _ => Err(RuntimeError::new("StatisticsError", "总体标准差计算失败")),
     }
 }
 
-fn st_mode(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 统计_众数(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let items: Vec<Value> = vm.iterate_to_vec(&want(&args, 0)?)?;
     if items.is_empty() {
         return Err(RuntimeError::new("StatisticsError", "空序列没有众数"));
@@ -2195,13 +2195,13 @@ fn st_mode(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
 
 fn 建统计() -> Value {
     let mut b = ModBuilder::new();
-    b.func("平均值", "mean", st_mean);
-    b.func("中位数", "median", st_median);
-    b.func("众数", "mode", st_mode);
-    b.func("方差", "variance", st_variance);
-    b.func("总体方差", "pvariance", st_pvariance);
-    b.func("标准差", "stdev", st_stdev);
-    b.func("总体标准差", "pstdev", st_pstdev);
+    b.func("平均值", "mean", 统计_平均值);
+    b.func("中位数", "median", 统计_中位数);
+    b.func("众数", "mode", 统计_众数);
+    b.func("方差", "variance", 统计_方差);
+    b.func("总体方差", "pvariance", 统计_总体方差);
+    b.func("标准差", "stdev", 统计_标准差);
+    b.func("总体标准差", "pstdev", 统计_总体标准差);
     b.finish("统计")
 }
 
@@ -2505,7 +2505,7 @@ fn struct_bytes_of(v: &Value) -> Option<Vec<u8>> {
     }
 }
 
-fn st_pack(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 结构化_打包(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let fmt = string(&args, 0)?;
     let (order, items) = struct_format(&fmt)?;
     let mut out = Vec::new();
@@ -2542,7 +2542,7 @@ fn st_pack(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(Value::Bytes(std::rc::Rc::new(out)))
 }
 
-fn st_unpack(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 结构化_解包(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let fmt = string(&args, 0)?;
     let (order, items) = struct_format(&fmt)?;
     let data = match want(&args, 1)? {
@@ -2633,8 +2633,8 @@ fn st_unpack(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
 
 fn 建结构化() -> Value {
     let mut b = ModBuilder::new();
-    b.func("打包", "pack", st_pack);
-    b.func("解包", "unpack", st_unpack);
+    b.func("打包", "pack", 结构化_打包);
+    b.func("解包", "unpack", 结构化_解包);
     b.finish("结构化")
 }
 
@@ -3486,38 +3486,38 @@ pub fn is_builtin_module(name: &str) -> bool {
 
 fn 建数据交换() -> Value {
     let mut b = ModBuilder::new();
-    b.func("转文本", "dumps", j_dumps)
-        .func("解析", "loads", j_loads)
-        .func("美化", "pretty", j_pretty);
+    b.func("转文本", "dumps", 数据交换_转文本)
+        .func("解析", "loads", 数据交换_从文本)
+        .func("美化", "pretty", 数据交换_美化);
     b.finish("数据交换")
 }
 
-fn j_opt_kw(vm: &mut Vm, cn: &str, en: &str) -> Option<Value> {
+fn 数据交换_可选关键字(vm: &mut Vm, cn: &str, en: &str) -> Option<Value> {
     vm.pending_kwargs
         .iter()
         .find(|(k, _)| k == cn || k == en)
         .map(|(_, v)| v.clone())
 }
 
-fn j_ascii_only(vm: &mut Vm) -> bool {
-    match j_opt_kw(vm, "保证ASCII", "ensure_ascii") {
+fn 数据交换_仅ASCII(vm: &mut Vm) -> bool {
+    match 数据交换_可选关键字(vm, "保证ASCII", "ensure_ascii") {
         Some(v) => v.is_truthy(),
         None => true,
     }
 }
 
-fn j_indent_width(vm: &mut Vm) -> Option<usize> {
-    match j_opt_kw(vm, "缩进", "indent") {
+fn 数据交换_缩进宽度(vm: &mut Vm) -> Option<usize> {
+    match 数据交换_可选关键字(vm, "缩进", "indent") {
         Some(Value::None) => None,
         Some(v) => v.as_int().map(|n| n.max(0) as usize),
         None => None,
     }
 }
 
-fn j_dumps(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 数据交换_转文本(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let v = args.first().cloned().unwrap_or(Value::None);
-    let ascii = j_ascii_only(vm);
-    let indent = j_indent_width(vm).unwrap_or(0);
+    let ascii = 数据交换_仅ASCII(vm);
+    let indent = 数据交换_缩进宽度(vm).unwrap_or(0);
     JSON_ASCII.with(|c| c.set(ascii));
     JSON_INDENT_W.with(|c| c.set(indent));
     let r = json_encode(&v, 0, indent > 0);
@@ -3525,7 +3525,7 @@ fn j_dumps(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(text_value(r?))
 }
 
-fn j_pretty(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 数据交换_美化(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let v = args.first().cloned().unwrap_or(Value::None);
     JSON_ASCII.with(|c| c.set(true));
     JSON_INDENT_W.with(|c| c.set(2));
@@ -3534,7 +3534,7 @@ fn j_pretty(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(text_value(r?))
 }
 
-fn j_loads(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 数据交换_从文本(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let src = match args.first() {
         Some(Value::Str(s)) => s.to_string(),
         _ => return Err(RuntimeError::new("TypeError", "JSON.解析 需要一个文本参数")),
@@ -3903,48 +3903,48 @@ impl JsonParser {
 
 fn 建日期() -> Value {
     let mut b = ModBuilder::new();
-    b.func("现在", "now", d_now)
-        .func("今天", "today", d_today)
-        .func("构造", "make", d_make)
-        .func("格式化", "format", d_format)
-        .func("解析", "parse", d_parse)
-        .func("年", "year", d_year)
-        .func("月", "month", d_month)
-        .func("日", "day", d_day)
-        .func("时", "hour", d_hour)
-        .func("分", "minute", d_minute)
-        .func("秒", "second", d_second)
-        .func("星期", "weekday", d_weekday)
-        .func("星期名", "weekday_name", d_weekday_name)
-        .func("相差", "diff", d_diff)
-        .func("加天", "add_days", d_add_days)
-        .func("加秒", "add_seconds", d_add_seconds)
-        .func("是闰年", "is_leap", d_is_leap);
+    b.func("现在", "now", 日期_现在)
+        .func("今天", "today", 日期_今天)
+        .func("构造", "make", 日期_构造)
+        .func("格式化", "format", 日期_格式化)
+        .func("解析", "parse", 日期_解析)
+        .func("年", "year", 日期_年)
+        .func("月", "month", 日期_月)
+        .func("日", "day", 日期_日)
+        .func("时", "hour", 日期_时)
+        .func("分", "minute", 日期_分)
+        .func("秒", "second", 日期_秒)
+        .func("星期", "weekday", 日期_星期)
+        .func("星期名", "weekday_name", 日期_星期名)
+        .func("相差", "diff", 日期_差)
+        .func("加天", "add_days", 日期_加天)
+        .func("加秒", "add_seconds", 日期_加秒)
+        .func("是闰年", "is_leap", 日期_是否闰年);
     b.finish("日期")
 }
 
-fn d_diff(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 日期_差(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(float(num(&args, 1)? - num(&args, 0)?))
 }
 
-fn d_add_days(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 日期_加天(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(float(num(&args, 0)? + num(&args, 1)? * 86_400.0))
 }
 
-fn d_add_seconds(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 日期_加秒(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(float(num(&args, 0)? + num(&args, 1)?))
 }
 
-fn d_is_leap(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 日期_是否闰年(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let y = num(&args, 0)? as i64;
     Ok(Value::Bool((y % 4 == 0 && y % 100 != 0) || y % 400 == 0))
 }
 
-fn d_now(_vm: &mut Vm, _args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 日期_现在(_vm: &mut Vm, _args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(float(now_secs()))
 }
 
-fn d_today(_vm: &mut Vm, _args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 日期_今天(_vm: &mut Vm, _args: Vec<Value>) -> Result<Value, RuntimeError> {
     let secs = now_secs().floor() as i64;
     Ok(float((secs.div_euclid(86_400) * 86_400) as f64))
 }
@@ -3965,7 +3965,7 @@ fn fields_of(secs: f64) -> (i64, u32, u32, u32, u32, u32, i64) {
     )
 }
 
-fn d_make(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 日期_构造(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let y = num(&args, 0)? as i64;
     let mo = num(&args, 1)? as u32;
     let d = num(&args, 2)? as u32;
@@ -3982,7 +3982,7 @@ fn d_make(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(float((days * 86_400 + h * 3600 + mi * 60 + se) as f64))
 }
 
-fn d_format(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 日期_格式化(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let secs = num(&args, 0)?;
     let fmt = match args.get(1) {
         Some(Value::Str(s)) => s.to_string(),
@@ -3991,7 +3991,7 @@ fn d_format(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(text_value(format_epoch(secs, &fmt)))
 }
 
-fn d_parse(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 日期_解析(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let text = match args.first() {
         Some(Value::Str(s)) => s.to_string(),
         _ => return Err(RuntimeError::new("TypeError", "日期.解析 需要一个文本参数")),
@@ -4006,37 +4006,37 @@ fn d_parse(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     unreachable!()
 }
 
-fn d_year(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 日期_年(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(Value::Int(fields_of(num(&args, 0)?).0))
 }
 
-fn d_month(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 日期_月(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(Value::Int(fields_of(num(&args, 0)?).1 as i64))
 }
 
-fn d_day(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 日期_日(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(Value::Int(fields_of(num(&args, 0)?).2 as i64))
 }
 
-fn d_hour(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 日期_时(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(Value::Int(fields_of(num(&args, 0)?).3 as i64))
 }
 
-fn d_minute(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 日期_分(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(Value::Int(fields_of(num(&args, 0)?).4 as i64))
 }
 
-fn d_second(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 日期_秒(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(Value::Int(fields_of(num(&args, 0)?).5 as i64))
 }
 
-fn d_weekday(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 日期_星期(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let days = fields_of(num(&args, 0)?).6;
     // 1970-01-01 是星期四；以周一为 0。
     Ok(Value::Int((days + 3).rem_euclid(7)))
 }
 
-fn d_weekday_name(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 日期_星期名(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let days = fields_of(num(&args, 0)?).6;
     let idx = (days + 3).rem_euclid(7) as usize;
     const NAMES: [&str; 7] = ["星期一", "星期二", "星期三", "星期四", "星期五", "星期六", "星期日"];
@@ -6427,15 +6427,15 @@ fn 配置_有段(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> 
 
 fn 建文本包装() -> Value {
     let mut b = ModBuilder::new();
-    b.func("换行", "wrap", tw_wrap)
-        .func("填充", "fill", tw_fill)
-        .func("缩进", "indent", tw_indent_fn)
-        .func("去缩进", "dedent", tw_dedent_fn)
-        .func("截断", "shorten", tw_shorten);
+    b.func("换行", "wrap", 文本包装_换行)
+        .func("填充", "fill", 文本包装_填充)
+        .func("缩进", "indent", 文本包装_缩进函数)
+        .func("去缩进", "dedent", 文本包装_去缩进函数)
+        .func("截断", "shorten", 文本包装_缩短);
     b.finish("文本包装")
 }
 
-fn tw_width(args: &[Value], i: usize, default: usize) -> usize {
+fn 文本包装_宽度(args: &[Value], i: usize, default: usize) -> usize {
     match args.get(i) {
         Some(Value::Int(n)) => (*n).max(1) as usize,
         Some(Value::Bool(b)) => (if *b { 1 } else { 1 }) as usize,
@@ -6443,7 +6443,7 @@ fn tw_width(args: &[Value], i: usize, default: usize) -> usize {
     }
 }
 
-fn tw_wrap_words(text: &str, width: usize) -> Vec<String> {
+fn 文本包装_断词(text: &str, width: usize) -> Vec<String> {
     let width = width.max(1);
     let mut out: Vec<String> = Vec::new();
     let mut line = String::new();
@@ -6489,20 +6489,20 @@ fn tw_wrap_words(text: &str, width: usize) -> Vec<String> {
     out
 }
 
-fn tw_wrap(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 文本包装_换行(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let text = string(&args, 0)?;
-    let width = tw_width(&args, 1, 70);
-    let lines = tw_wrap_words(&text, width);
+    let width = 文本包装_宽度(&args, 1, 70);
+    let lines = 文本包装_断词(&text, width);
     Ok(Value::new_list(lines.into_iter().map(text_value).collect()))
 }
 
-fn tw_fill(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 文本包装_填充(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let text = string(&args, 0)?;
-    let width = tw_width(&args, 1, 70);
-    Ok(text_value(tw_wrap_words(&text, width).join("\n")))
+    let width = 文本包装_宽度(&args, 1, 70);
+    Ok(text_value(文本包装_断词(&text, width).join("\n")))
 }
 
-fn tw_indent_fn(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 文本包装_缩进函数(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let text = string(&args, 0)?;
     let prefix = match args.get(1) {
         Some(Value::Str(s)) => s.to_string(),
@@ -6521,7 +6521,7 @@ fn tw_indent_fn(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(text_value(out.join("\n")))
 }
 
-fn tw_dedent_fn(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 文本包装_去缩进函数(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let text = string(&args, 0)?;
     let lines: Vec<&str> = text.split('\n').collect();
     let mut min_indent: Option<usize> = None;
@@ -6543,9 +6543,9 @@ fn tw_dedent_fn(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(text_value(out.join("\n")))
 }
 
-fn tw_shorten(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 文本包装_缩短(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let text = string(&args, 0)?;
-    let width = tw_width(&args, 1, 70);
+    let width = 文本包装_宽度(&args, 1, 70);
     let placeholder = match args.get(2) {
         Some(Value::Str(s)) => s.to_string(),
         _ => " [...]".to_string(),
@@ -6591,26 +6591,26 @@ fn tw_shorten(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
 
 fn 建美化打印() -> Value {
     let mut b = ModBuilder::new();
-    b.func("格式", "pformat", pp_format)
-        .func("美化", "pprint", pp_print);
+    b.func("格式", "pformat", 美化打印_格式)
+        .func("美化", "pprint", 美化打印_美化);
     b.finish("美化打印")
 }
 
-fn pp_format(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 美化打印_格式(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let v = want(&args, 0)?;
-    let width = tw_width(&args, 1, 80);
-    Ok(text_value(pp_fmt(vm, &v, width, 0)?))
+    let width = 文本包装_宽度(&args, 1, 80);
+    Ok(text_value(美化打印_排版(vm, &v, width, 0)?))
 }
 
-fn pp_print(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 美化打印_美化(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let v = want(&args, 0)?;
-    let width = tw_width(&args, 1, 80);
-    let s = pp_fmt(vm, &v, width, 0)?;
+    let width = 文本包装_宽度(&args, 1, 80);
+    let s = 美化打印_排版(vm, &v, width, 0)?;
     println!("{}", s);
     Ok(Value::None)
 }
 
-fn pp_fmt(
+fn 美化打印_排版(
     vm: &mut Vm,
     v: &Value,
     width: usize,
@@ -6618,7 +6618,7 @@ fn pp_fmt(
 ) -> Result<String, RuntimeError> {
     let indent = level * 4;
     let one = match v {
-        Value::Dict(d) => pp_dict_one(vm, d)?,
+        Value::Dict(d) => 美化打印_字典单行(vm, d)?,
         _ => vm.repr_of(v)?,
     };
     if !one.contains('\n') && one.chars().count() + indent <= width {
@@ -6633,7 +6633,7 @@ fn pp_fmt(
             let mut s = String::from("[\n");
             for (i, it) in items_v.iter().enumerate() {
                 s.push_str(&" ".repeat((level + 1) * 4));
-                s.push_str(&pp_fmt(vm, it, width, level + 1)?);
+                s.push_str(&美化打印_排版(vm, it, width, level + 1)?);
                 if i + 1 < items_v.len() {
                     s.push(',');
                 }
@@ -6650,7 +6650,7 @@ fn pp_fmt(
             let mut s = String::from("(\n");
             for (i, it) in items.iter().enumerate() {
                 s.push_str(&" ".repeat((level + 1) * 4));
-                s.push_str(&pp_fmt(vm, it, width, level + 1)?);
+                s.push_str(&美化打印_排版(vm, it, width, level + 1)?);
                 if i + 1 < items.len() || items.len() == 1 {
                     s.push(',');
                 }
@@ -6677,7 +6677,7 @@ fn pp_fmt(
                 s.push_str(&" ".repeat((level + 1) * 4));
                 s.push_str(&vm.repr_of(k)?);
                 s.push_str(": ");
-                s.push_str(&pp_fmt(vm, val, width, level + 1)?);
+                s.push_str(&美化打印_排版(vm, val, width, level + 1)?);
                 if i + 1 < pairs.len() {
                     s.push(',');
                 }
@@ -6691,7 +6691,7 @@ fn pp_fmt(
     }
 }
 
-fn pp_dict_one(
+fn 美化打印_字典单行(
     vm: &mut Vm,
     d: &Rc<RefCell<crate::值::PyDict>>,
 ) -> Result<String, RuntimeError> {
