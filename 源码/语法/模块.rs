@@ -13,10 +13,10 @@ pub use 表::{双下划线表, 异常表, 关键字表};
 /// 关键字枚举。中文与英文各占一个 `关键字种类`，二者语义完全等价。
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
 pub enum 关键字种类 {
-    与, As, 断言, Async, 等待, 跳出, Case, 类, 继续, Def, Del,
-    Elif, Else, Except, False, Finally, 循环, From, 全局, 如果, 导入,
+    与, As, 断言, 异步, 等待, 跳出, 为, 类, 继续, 定义, 删除,
+    或如, 否则, 捕获, 假, 最终, 循环, From, 全局, 如果, 导入,
     在, 是, 匿名函数, 匹配, None, 非局部, 非, 或, 空语句, 抛出, 返回,
-    True, 尝试, 当, 使用, 让出, 不是, 不在,
+    真, 尝试, 当, 使用, 让出, 不是, 不在,
 }
 
 impl 关键字种类 {
@@ -24,14 +24,14 @@ impl 关键字种类 {
     pub fn 英文名(self) -> &'static str {
         use 关键字种类::*;
         match self {
-            与 => "and", As => "as", 断言 => "assert", Async => "async", 等待 => "await",
-            跳出 => "break", Case => "case", 类 => "class", 继续 => "continue",
-            Def => "def", Del => "del", Elif => "elif", Else => "else", Except => "except",
-            False => "False", Finally => "finally", 循环 => "for", From => "from",
+            与 => "and", As => "as", 断言 => "assert", 异步 => "async", 等待 => "await",
+            跳出 => "break", 为 => "case", 类 => "class", 继续 => "continue",
+            定义 => "def", 删除 => "del", 或如 => "elif", 否则 => "else", 捕获 => "except",
+            假 => "False", 最终 => "finally", 循环 => "for", From => "from",
             全局 => "global", 如果 => "if", 导入 => "import", 在 => "in", 是 => "is",
             匿名函数 => "lambda", 匹配 => "match", None => "None", 非局部 => "nonlocal",
             非 => "not", 或 => "or", 空语句 => "pass", 抛出 => "raise", 返回 => "return",
-            True => "True", 尝试 => "try", 当 => "while", 使用 => "with", 让出 => "yield",
+            真 => "True", 尝试 => "try", 当 => "while", 使用 => "with", 让出 => "yield",
             不是 => "is not", 不在 => "not in",
         }
     }
@@ -40,14 +40,14 @@ impl 关键字种类 {
     pub fn 中文名(self) -> &'static str {
         use 关键字种类::*;
         match self {
-            与 => "与", As => "作为", 断言 => "断言", Async => "异步", 等待 => "等待",
-            跳出 => "跳出", Case => "为", 类 => "类", 继续 => "继续",
-            Def => "定义", Del => "删除", Elif => "或如", Else => "否则", Except => "捕获",
-            False => "假", Finally => "最终", 循环 => "循环", From => "从",
+            与 => "与", As => "作为", 断言 => "断言", 异步 => "异步", 等待 => "等待",
+            跳出 => "跳出", 为 => "为", 类 => "类", 继续 => "继续",
+            定义 => "定义", 删除 => "删除", 或如 => "或如", 否则 => "否则", 捕获 => "捕获",
+            假 => "False", 最终 => "最终", 循环 => "循环", From => "从",
             全局 => "全局", 如果 => "如果", 导入 => "导入", 在 => "在", 是 => "是",
             匿名函数 => "匿名", 匹配 => "匹配", None => "空", 非局部 => "外层",
             非 => "非", 或 => "或", 空语句 => "无操作", 抛出 => "抛出", 返回 => "返回",
-            True => "真", 尝试 => "尝试", 当 => "当", 使用 => "使用", 让出 => "让出",
+            真 => "True", 尝试 => "尝试", 当 => "当", 使用 => "使用", 让出 => "让出",
             不是 => "不是", 不在 => "不在",
         }
     }
@@ -57,14 +57,14 @@ impl 关键字种类 {
 pub fn 从英文关键字(s: &str) -> Option<关键字种类> {
     use 关键字种类::*;
     Some(match s {
-        "and" => 与, "as" => As, "assert" => 断言, "async" => Async, "await" => 等待,
-        "break" => 跳出, "case" => Case, "class" => 类, "continue" => 继续,
-        "def" => Def, "del" => Del, "elif" => Elif, "else" => Else, "except" => Except,
-        "False" => False, "finally" => Finally, "for" => 循环, "from" => From,
+        "and" => 与, "as" => As, "assert" => 断言, "async" => 异步, "await" => 等待,
+        "break" => 跳出, "case" => 为, "class" => 类, "continue" => 继续,
+        "def" => 定义, "del" => 删除, "elif" => 或如, "else" => 否则, "except" => 捕获,
+        "False" => 假, "finally" => 最终, "for" => 循环, "from" => From,
         "global" => 全局, "if" => 如果, "import" => 导入, "in" => 在, "is" => 是,
         "lambda" => 匿名函数, "match" => 匹配, "None" => None, "nonlocal" => 非局部,
         "not" => 非, "or" => 或, "pass" => 空语句, "raise" => 抛出, "return" => 返回,
-        "True" => True, "try" => 尝试, "while" => 当, "with" => 使用, "yield" => 让出,
+        "True" => 真, "try" => 尝试, "while" => 当, "with" => 使用, "yield" => 让出,
         "is not" => 不是, "not in" => 不在,
         // 注意：`use 关键字种类::*` 会把 `关键字种类::None` 遮蔽掉 prelude 的 `Option::None`，
         // 这里必须写全 `Option::None`，否则类型不匹配。
@@ -82,7 +82,7 @@ pub fn 从中文关键字(s: &str) -> Option<关键字种类> {
 
 /// 源语言关键字（只有中文写法）→ `关键字种类`。
 ///
-/// 英文关键字（`if`/`for`/`def`/`True`/`None` 等）已移除：这些单词现在
+/// 英文关键字（`if`/`for`/`def`/`真`/`None` 等）已移除：这些单词现在
 /// 只是普通标识符。`从英文关键字` 仅作内部映射（中文表 → 关键字种类）使用。
 pub fn 关键字自(s: &str) -> Option<关键字种类> {
     从中文关键字(s)

@@ -1,4 +1,4 @@
-//! 语言规格表 —— 全部由脚本从既有 CPython fork 成果中抽取生成，请勿手改。
+﻿//! 语言规格表 —— 全部由脚本从既有 CPython fork 成果中抽取生成，请勿手改。
 //!
 //! 数据来源：
 //!   - `python.gram`      -> 中英双语关键字
@@ -361,3 +361,4 @@ pub const 异常表: &[(&str, &str)] = &[
     ("BytesWarning", "字节警告"),
     ("ResourceWarning", "资源警告"),
 ];
+

@@ -2719,7 +2719,7 @@ fn 引号(s: &str, quote: char) -> String {
 fn 表示文本(v: &值) -> Result<String, 运行时错误> {
     match v {
         值::空 => Ok("None".to_string()),
-        值::布尔(b) => Ok(if *b { "True" } else { "False" }.to_string()),
+        值::布尔(b) => Ok(if *b { "真" } else { "假" }.to_string()),
         值::整数(i) => Ok(i.to_string()),
         值::浮点(f) => {
             if f.fract() == 0.0 && f.is_finite() { Ok(format!("{:.1}", f)) } else { Ok(format!("{}", f)) }
@@ -2830,8 +2830,8 @@ impl 字面量解析器 {
             while self.位置 < self.chars.len() && self.chars[self.位置].is_alphanumeric() { self.位置 += 1; }
             let word: String = self.chars[start..self.位置].iter().collect();
             return match word.as_str() {
-                "True" | "真" => Ok(值::布尔(true)),
-                "False" | "假" => Ok(值::布尔(false)),
+                "真" | "真" => Ok(值::布尔(true)),
+                "假" | "假" => Ok(值::布尔(false)),
                 "None" | "空" | "空值" => Ok(值::空),
                 "bytearray" => {
                     if !self.吃掉('(') { return Err(运行时错误::新建("ValueError", "从文本: bytearray 缺少括号")); }
@@ -6662,7 +6662,7 @@ fn 美化打印_排版(
         }
         值::字典(d) => {
             let mut pairs = d.borrow().项();
-            // 与 CPython 的 pprint 默认 `sort_dicts=True` 一致：按键的显示文本排序。
+            // 与 CPython 的 pprint 默认 `sort_dicts=真` 一致：按键的显示文本排序。
             let mut keyed: Vec<(String, (值, 值))> = Vec::with_capacity(pairs.len());
             for (k, v) in pairs.drain(..) {
                 keyed.push((vm.表示(&k)?, (k, v)));

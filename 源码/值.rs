@@ -4,7 +4,7 @@
 //! - **不使用引用计数 + 循环 GC**，改用 `Rc` + `RefCell`。这让实现复杂度
 //!   下降一个量级；代价是暂时无法回收循环引用（`Rc` 泄漏）。循环 GC 列入
 //!   路线图（对应 CPython 的 `Modules/gcmodule.c`）。
-//! - 数值类型遵循 CPython 的**数值塔**语义：`True == 1`、`1 == 1.0`，
+//! - 数值类型遵循 CPython 的**数值塔**语义：`真 == 1`、`1 == 1.0`，
 //!   因此 `PartialEq` 与 `Hash` 需要跨数值类型统一。
 
 use std::cell::RefCell;
@@ -874,7 +874,7 @@ impl 数值 {
     }
 }
 
-/// 数值相等：跨类型统一（`1 == 1.0 == True`）。
+/// 数值相等：跨类型统一（`1 == 1.0 == 真`）。
 fn 数值相等(a: &值, b: &值) -> bool {
     match (a, b) {
         (值::布尔(x), 值::布尔(y)) => x == y,
@@ -1011,7 +1011,7 @@ impl Eq for 值 {}
 
 impl Hash for 值 {
     fn hash<H: Hasher>(&self, state: &mut H) {
-        // 数值统一：整数 1、浮点 1.0、布尔 True 必须得到相同的哈希。
+        // 数值统一：整数 1、浮点 1.0、布尔 真 必须得到相同的哈希。
         match self {
             值::布尔(b) => {
                 state.write_u8(0);
