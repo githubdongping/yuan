@@ -307,7 +307,7 @@ fn m_fsum(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(float(s))
 }
 
-fn build_math() -> Value {
+fn 建数学() -> Value {
     let mut b = ModBuilder::new();
     b.value("圆周率", "pi", float(std::f64::consts::PI))
         .value("自然常数", "e", float(std::f64::consts::E))
@@ -607,7 +607,7 @@ fn t_strptime(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(Value::Dict(Rc::new(RefCell::new(dict))))
 }
 
-fn build_time() -> Value {
+fn 建时间() -> Value {
     let mut b = ModBuilder::new();
     b.func("时间戳", "time", t_time)
         .func("单调时钟", "monotonic", t_monotonic)
@@ -785,7 +785,7 @@ fn r_seed(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(Value::None)
 }
 
-fn build_random() -> Value {
+fn 建随机() -> Value {
     let mut b = ModBuilder::new();
     b.func("随机浮点", "random", r_random)
         .func("随机整数", "randint", r_random_int)
@@ -980,7 +980,7 @@ fn f_walk(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(list(out.into_iter().map(text_value).collect()))
 }
 
-fn build_file() -> Value {
+fn 建文件() -> Value {
     let mut b = ModBuilder::new();
     b.func("读文件", "read", f_read)
         .func("写文件", "write", f_write)
@@ -1143,7 +1143,7 @@ fn p_normpath(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(text_value(out))
 }
 
-fn build_path() -> Value {
+fn 建路径() -> Value {
     let mut b = ModBuilder::new();
     b.value("分隔符", "sep", text_value(std::path::MAIN_SEPARATOR.to_string()))
         .func("拼接", "join", p_join)
@@ -1232,7 +1232,7 @@ fn pb_is_dir(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(Value::Bool(std::path::Path::new(&s).is_dir()))
 }
 
-fn build_pathlib() -> Value {
+fn 建路径库() -> Value {
     let mut b = ModBuilder::new();
     b.func("当前目录", "cwd", pb_current_dir)
         .func("家目录", "home", pb_home)
@@ -1395,7 +1395,7 @@ fn sh_isfile(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(Value::Bool(std::path::Path::new(&p).is_file()))
 }
 
-fn build_shutil() -> Value {
+fn 建文件工具() -> Value {
     let mut b = ModBuilder::new();
     b.func("复制", "copy", sh_copy)
         .func("复制到", "copy2", sh_copy_to)
@@ -1455,7 +1455,7 @@ fn tf_gettempdir(_vm: &mut Vm, _args: Vec<Value>) -> Result<Value, RuntimeError>
     ))
 }
 
-fn build_tempfile() -> Value {
+fn 建临时文件() -> Value {
     let mut b = ModBuilder::new();
     b.func("建临时目录", "mkdtemp", tf_mkdtemp)
         .func("建临时文件", "NamedTemporaryFile", tf_namedtemp)
@@ -1604,7 +1604,7 @@ fn gl_glob_rec_walk(dir: &std::path::Path, pat: &str, out: &mut Vec<String>) {
     }
 }
 
-fn build_glob() -> Value {
+fn 建通配符() -> Value {
     let mut b = ModBuilder::new();
     b.func("通配", "glob", gl_glob)
         .func("递归通配", "rglob", gl_glob_recursive)
@@ -1694,7 +1694,7 @@ fn csv_format(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(text_value(out))
 }
 
-fn build_csv() -> Value {
+fn 建表格() -> Value {
     let mut b = ModBuilder::new();
     b.func("解析", "parse", csv_parse);
     b.func("生成", "format", csv_format);
@@ -1798,7 +1798,7 @@ fn s_unsetenv(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(Value::None)
 }
 
-fn build_system() -> Value {
+fn 建系统() -> Value {
     let mut b = ModBuilder::new();
     // 这三个是常量而不是函数（与 CPython 的 `sys.platform` 一致）。
     b.value("平台", "platform", text_value(std::env::consts::OS))
@@ -1952,7 +1952,7 @@ fn h_sha256_bytes(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError>
     Ok(Value::Bytes(std::rc::Rc::new(sha256_digest(&data).to_vec())))
 }
 
-fn build_hash() -> Value {
+fn 建哈希() -> Value {
     let mut b = ModBuilder::new();
     b.func("摘要", "sha256", h_sha256_hex);
     b.func("摘要字节", "digest", h_sha256_bytes);
@@ -2074,7 +2074,7 @@ fn e_b64decode(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(Value::Bytes(std::rc::Rc::new(base64_decode(&text)?)))
 }
 
-fn build_codec() -> Value {
+fn 建编码() -> Value {
     let mut b = ModBuilder::new();
     b.func("十六进制化", "hexlify", e_hexlify);
     b.func("从十六进制", "unhexlify", e_unhexlify);
@@ -2193,7 +2193,7 @@ fn st_mode(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(best.map(|(v, _)| v).unwrap_or(Value::None))
 }
 
-fn build_statistics() -> Value {
+fn 建统计() -> Value {
     let mut b = ModBuilder::new();
     b.func("平均值", "mean", st_mean);
     b.func("中位数", "median", st_median);
@@ -2378,7 +2378,7 @@ fn c_year_days(y: i64) -> i64 {
     }
 }
 
-fn build_calendar() -> Value {
+fn 建日历() -> Value {
     let mut b = ModBuilder::new();
     b.func("月天数", "month_days", cal_month_days);
     b.func("一年天数", "year_days", cal_year_days);
@@ -2631,7 +2631,7 @@ fn st_unpack(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(Value::List(std::rc::Rc::new(std::cell::RefCell::new(out))))
 }
 
-fn build_struct() -> Value {
+fn 建结构化() -> Value {
     let mut b = ModBuilder::new();
     b.func("打包", "pack", st_pack);
     b.func("解包", "unpack", st_unpack);
@@ -2689,7 +2689,7 @@ fn cp_do_shallow(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> 
     cp_shallow(&v)
 }
 
-fn build_copy() -> Value {
+fn 建复制() -> Value {
     let mut b = ModBuilder::new();
     b.func("深拷贝", "deepcopy", cp_do_deep);
     b.func("浅拷贝", "copy", cp_do_shallow);
@@ -2922,7 +2922,7 @@ fn ser_loads(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     p.parse()
 }
 
-fn build_serialize() -> Value {
+fn 建序列化() -> Value {
     let mut b = ModBuilder::new();
     b.func("转文本", "dumps", ser_dumps);
     b.func("从文本", "loads", ser_loads);
@@ -2966,7 +2966,7 @@ fn log_logger_type(vm: &mut Vm) -> Result<Rc<crate::类型对象::TypeObject>, R
 }
 
 /// 日志级别常量。
-fn build_logging() -> Value {
+fn 建日志() -> Value {
     let mut b = ModBuilder::new();
     // 级别值与 CPython 一致（10/20/30/40/50）。
     b.value("调试", "DEBUG", Value::Int(10))
@@ -3223,7 +3223,7 @@ fn ap_parse_known_args(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeEr
 }
 
 /// 参数解析模块。
-fn build_argparse() -> Value {
+fn 建命令行参数() -> Value {
     let mut b = ModBuilder::new();
     b.func("解析器", "ArgumentParser", ap_parser)
         .func("解析", "parse_known_args", ap_parse_known_args)
@@ -3353,7 +3353,7 @@ fn ut_reset(_vm: &mut Vm, _args: Vec<Value>) -> Result<Value, RuntimeError> {
 }
 
 /// 单元测试模块。
-fn build_unittest() -> Value {
+fn 建单元测试() -> Value {
     let mut b = ModBuilder::new();
     b.func("断言相等", "assertEqual", ut_assert_equal)
         .func("断言不等", "assertNotEqual", ut_assert_not_equal)
@@ -3376,39 +3376,39 @@ fn build_unittest() -> Value {
 /// 把全部内建模块注册进 `Vm`。由 `Vm::new` 调用。
 pub fn install(vm: &mut Vm) -> Result<(), RuntimeError> {
     let modules: [(&str, fn() -> Value); 53] = [
-        ("数学", build_math),
-        ("时间", build_time),
-        ("随机", build_random),
-        ("文件", build_file),
-        ("路径", build_path),
-        ("数据交换", build_json),
-        ("日期", build_date),
-        ("迭代工具", build_itertools),
-        ("集合工具", build_collections),
+        ("数学", 建数学),
+        ("时间", 建时间),
+        ("随机", 建随机),
+        ("文件", 建文件),
+        ("路径", 建路径),
+        ("数据交换", 建数据交换),
+        ("日期", 建日期),
+        ("迭代工具", 建迭代工具),
+        ("集合工具", 建集合工具),
         ("正则", build_re),
-        ("函数工具", build_functools),
-        ("表格", build_csv),
-        ("路径库", build_pathlib),
-        ("编码", build_codec),
-        ("哈希", build_hash),
-        ("统计", build_statistics),
-        ("日历", build_calendar),
-        ("结构化", build_struct),
-        ("复制", build_copy),
-        ("序列化", build_serialize),
-        ("文件工具", build_shutil),
-        ("临时文件", build_tempfile),
-        ("通配符", build_glob),
-        ("日志", build_logging),
-        ("命令行参数", build_argparse),
-        ("单元测试", build_unittest),
-        ("配置", build_config),
-        ("文本包装", build_textwrap),
-        ("美化打印", build_pprint),
-        ("字符串常量", build_string_consts),
-        ("队列", build_queue),
-        ("类型注解", build_typing),
-        ("调试", build_debug),
+        ("函数工具", 建函数工具),
+        ("表格", 建表格),
+        ("路径库", 建路径库),
+        ("编码", 建编码),
+        ("哈希", 建哈希),
+        ("统计", 建统计),
+        ("日历", 建日历),
+        ("结构化", 建结构化),
+        ("复制", 建复制),
+        ("序列化", 建序列化),
+        ("文件工具", 建文件工具),
+        ("临时文件", 建临时文件),
+        ("通配符", 建通配符),
+        ("日志", 建日志),
+        ("命令行参数", 建命令行参数),
+        ("单元测试", 建单元测试),
+        ("配置", 建配置),
+        ("文本包装", 建文本包装),
+        ("美化打印", 建美化打印),
+        ("字符串常量", 建字符串常量),
+        ("队列", 建队列),
+        ("类型注解", 建类型注解),
+        ("调试", 建调试),
         ("压缩包", 建压缩包),
         ("压缩", 建压缩),
         ("数据库", 建数据库),
@@ -3434,7 +3434,7 @@ pub fn install(vm: &mut Vm) -> Result<(), RuntimeError> {
         let m = build();
         vm.modules.borrow_mut().insert(name.to_string(), m);
     }
-    let sys = build_system();
+    let sys = 建系统();
     vm.modules.borrow_mut().insert("系统".to_string(), sys);
     // 纯中文：不再给模块挂英文别名。
     Ok(())
@@ -3484,7 +3484,7 @@ pub fn is_builtin_module(name: &str) -> bool {
 // JSON
 // ———————————————————————————————————————————————————————————
 
-fn build_json() -> Value {
+fn 建数据交换() -> Value {
     let mut b = ModBuilder::new();
     b.func("转文本", "dumps", j_dumps)
         .func("解析", "loads", j_loads)
@@ -3901,7 +3901,7 @@ impl JsonParser {
 // 日期
 // ———————————————————————————————————————————————————————————
 
-fn build_date() -> Value {
+fn 建日期() -> Value {
     let mut b = ModBuilder::new();
     b.func("现在", "now", d_now)
         .func("今天", "today", d_today)
@@ -4056,7 +4056,7 @@ fn seq_iter(items: Vec<Value>) -> Value {
     })))
 }
 
-fn it_chain(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 迭代工具_链(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let mut out = Vec::new();
     for a in args.iter() {
         out.extend(vm.iterate_to_vec(a)?);
@@ -4064,7 +4064,7 @@ fn it_chain(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(seq_iter(out))
 }
 
-fn it_islice(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 迭代工具_切片(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let items = vm.iterate_to_vec(&want(&args, 0)?)?;
     let n = items.len() as i64;
     let (start, stop, step) = match args.len() {
@@ -4085,7 +4085,7 @@ fn it_islice(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(seq_iter(out))
 }
 
-fn it_repeat(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 迭代工具_重复(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let v = want(&args, 0)?;
     let n = int(&args, 1)?;
     if n < 0 {
@@ -4094,7 +4094,7 @@ fn it_repeat(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(seq_iter(vec![v; n as usize]))
 }
 
-fn it_accumulate(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 迭代工具_累加(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let items = vm.iterate_to_vec(&want(&args, 0)?)?;
     let func = args.get(1).cloned().filter(|v| !matches!(v, Value::None));
     let mut out = Vec::with_capacity(items.len());
@@ -4112,7 +4112,7 @@ fn it_accumulate(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(seq_iter(out))
 }
 
-fn it_zip_longest(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 迭代工具_压缩(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     if args.is_empty() {
         return Ok(seq_iter(Vec::new()));
     }
@@ -4139,7 +4139,7 @@ fn it_zip_longest(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> 
     Ok(seq_iter(out))
 }
 
-fn it_combinations(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 迭代工具_组合(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let items = vm.iterate_to_vec(&want(&args, 0)?)?;
     let r = int(&args, 1)?;
     if r < 0 || r as usize > items.len() {
@@ -4174,7 +4174,7 @@ fn it_combinations(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError>
     Ok(seq_iter(out))
 }
 
-fn it_permutations(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 迭代工具_排列(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let items = vm.iterate_to_vec(&want(&args, 0)?)?;
     let r = match args.get(1) {
         Some(v) => v.as_int().unwrap_or(items.len() as i64),
@@ -4212,7 +4212,7 @@ fn it_permutations(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError>
     Ok(seq_iter(out))
 }
 
-fn it_product(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 迭代工具_乘积(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let mut lists: Vec<Vec<Value>> = Vec::new();
     for a in args.iter() {
         lists.push(vm.iterate_to_vec(a)?);
@@ -4236,7 +4236,7 @@ fn it_product(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     ))
 }
 
-fn it_starmap(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 迭代工具_星图(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let f = want(&args, 0)?;
     let rows = vm.iterate_to_vec(&want(&args, 1)?)?;
     let mut out = Vec::new();
@@ -4462,7 +4462,7 @@ fn coll_defaultdict(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError
 }
 
 /// 按键把连续相同的元素分组。
-fn it_groupby(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 迭代工具_分组连续(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let items = vm.iterate_to_vec(&want(&args, 0)?)?;
     let key_fn = args.get(1).cloned();
     let mut out: Vec<Value> = Vec::new();
@@ -4498,7 +4498,7 @@ fn it_groupby(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(seq_iter(out))
 }
 
-fn it_cycle(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 迭代工具_循环(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let src = vm.iterate_to_vec(&want(&args, 0)?)?;
     let n = match args.get(1) {
         Some(Value::None) | None => 1i64,
@@ -4511,7 +4511,7 @@ fn it_cycle(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(seq_iter(out))
 }
 
-fn it_takewhile(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 迭代工具_取到(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let pred = want(&args, 0)?;
     let src = vm.iterate_to_vec(&want(&args, 1)?)?;
     let mut out: Vec<Value> = Vec::new();
@@ -4523,7 +4523,7 @@ fn it_takewhile(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(seq_iter(out))
 }
 
-fn it_dropwhile(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 迭代工具_丢弃到(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let pred = want(&args, 0)?;
     let src = vm.iterate_to_vec(&want(&args, 1)?)?;
     let mut out: Vec<Value> = Vec::new();
@@ -4539,7 +4539,7 @@ fn it_dropwhile(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(seq_iter(out))
 }
 
-fn it_pairwise(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 迭代工具_配对(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let src = vm.iterate_to_vec(&want(&args, 0)?)?;
     let mut out: Vec<Value> = Vec::new();
     for w in src.windows(2) {
@@ -4548,7 +4548,7 @@ fn it_pairwise(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(seq_iter(out))
 }
 
-fn it_tee(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 迭代工具_分叉(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let src = vm.iterate_to_vec(&want(&args, 0)?)?;
     let n = match args.get(1) {
         Some(Value::None) | None => 2i64,
@@ -4562,7 +4562,7 @@ fn it_tee(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(Value::List(std::rc::Rc::new(std::cell::RefCell::new(out))))
 }
 
-fn it_filterfalse(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 迭代工具_过滤假(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let pred = want(&args, 0)?;
     let src = vm.iterate_to_vec(&want(&args, 1)?)?;
     let mut out: Vec<Value> = Vec::new();
@@ -4575,7 +4575,7 @@ fn it_filterfalse(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> 
     Ok(seq_iter(out))
 }
 
-fn it_compress(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 迭代工具_压缩选择(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let data = vm.iterate_to_vec(&want(&args, 0)?)?;
     let sel = vm.iterate_to_vec(&want(&args, 1)?)?;
     let mut out: Vec<Value> = Vec::new();
@@ -4587,25 +4587,25 @@ fn it_compress(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(seq_iter(out))
 }
 
-fn build_itertools() -> Value {
+fn 建迭代工具() -> Value {
     let mut b = ModBuilder::new();
-    b.func("链", "chain", it_chain);
-    b.func("切片迭代", "islice", it_islice);
-    b.func("重复", "repeat", it_repeat);
-    b.func("累加", "accumulate", it_accumulate);
-    b.func("压缩", "zip_longest", it_zip_longest);
-    b.func("组合", "combinations", it_combinations);
-    b.func("排列", "permutations", it_permutations);
-    b.func("乘积", "product", it_product);
-    b.func("星图", "starmap", it_starmap);
-    b.func("循环", "cycle", it_cycle);
-    b.func("取到", "takewhile", it_takewhile);
-    b.func("丢弃到", "dropwhile", it_dropwhile);
-    b.func("分组连续", "groupby", it_groupby);
-    b.func("配对", "pairwise", it_pairwise);
-    b.func("分叉", "tee", it_tee);
-    b.func("过滤假", "filterfalse", it_filterfalse);
-    b.func("压缩选择", "compress", it_compress);
+    b.func("链", "chain", 迭代工具_链);
+    b.func("切片迭代", "islice", 迭代工具_切片);
+    b.func("重复", "repeat", 迭代工具_重复);
+    b.func("累加", "accumulate", 迭代工具_累加);
+    b.func("压缩", "zip_longest", 迭代工具_压缩);
+    b.func("组合", "combinations", 迭代工具_组合);
+    b.func("排列", "permutations", 迭代工具_排列);
+    b.func("乘积", "product", 迭代工具_乘积);
+    b.func("星图", "starmap", 迭代工具_星图);
+    b.func("循环", "cycle", 迭代工具_循环);
+    b.func("取到", "takewhile", 迭代工具_取到);
+    b.func("丢弃到", "dropwhile", 迭代工具_丢弃到);
+    b.func("分组连续", "groupby", 迭代工具_分组连续);
+    b.func("配对", "pairwise", 迭代工具_配对);
+    b.func("分叉", "tee", 迭代工具_分叉);
+    b.func("过滤假", "filterfalse", 迭代工具_过滤假);
+    b.func("压缩选择", "compress", 迭代工具_压缩选择);
     b.finish("迭代工具")
 }
 
@@ -5223,7 +5223,7 @@ fn coll_items(vm: &mut Vm, v: &Value) -> Result<Vec<Value>, RuntimeError> {
     vm.iterate_to_vec(v)
 }
 
-fn build_collections() -> Value {
+fn 建集合工具() -> Value {
     let mut b = ModBuilder::new();
     b.func("计数器", "counter", coll_counter);
     b.func("最常见", "most_common", coll_most_common);
@@ -5951,7 +5951,7 @@ fn re_finditer(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
 }
 
 #[allow(dead_code)]
-fn build_re_旧() -> Value {
+fn 建正则_旧() -> Value {
     let mut b = ModBuilder::new();
     b.func("搜索", "search", re_search);
     b.func("全部匹配", "findall", re_findall);
@@ -6105,7 +6105,7 @@ fn ft_memo_call(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(result)
 }
 
-fn build_functools() -> Value {
+fn 建函数工具() -> Value {
     let mut b = ModBuilder::new();
     b.func("归约", "reduce", ft_reduce);
     b.func("部分", "partial", ft_partial);
@@ -6123,7 +6123,7 @@ fn build_functools() -> Value {
 // 既然如此，这里提供的名字只需要「能被写进注解」即可 —— 它们的值是什么
 // 并不重要，但为了可读性（`打印(类型注解.任意)`）统一给成带前缀的文本。
 
-fn build_typing() -> Value {
+fn 建类型注解() -> Value {
     let mut b = ModBuilder::new();
     let mk = |s: &str| text_value(&format!("类型注解.{}", s));
     b.value("任意", "Any", mk("任意"))
@@ -6169,7 +6169,7 @@ fn ty_generic(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
 // 调试器模块（精简 pdb：程序内断点）
 // ———————————————————————————————————————————————————————————
 
-fn build_debug() -> Value {
+fn 建调试() -> Value {
     let mut b = ModBuilder::new();
     b.func("断点", "breakpoint", dbg_breakpoint)
         .func("启用", "enable", dbg_enable)
@@ -6237,7 +6237,7 @@ fn dbg_set_breakpoint(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeErr
 // CPython 的 configparser 会把键名小写化（optionxform），这里保持原样——
 // 中文字典键本来就不分大小写，英文键小写的差异在文档里注明。
 
-fn build_config() -> Value {
+fn 建配置() -> Value {
     let mut b = ModBuilder::new();
     b.func("配置", "ConfigParser", cfg_new)
         .func("读", "read", cfg_read)
@@ -6425,7 +6425,7 @@ fn cfg_has_section(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError
 // 文本包装（textwrap 子集）
 // ———————————————————————————————————————————————————————————
 
-fn build_textwrap() -> Value {
+fn 建文本包装() -> Value {
     let mut b = ModBuilder::new();
     b.func("换行", "wrap", tw_wrap)
         .func("填充", "fill", tw_fill)
@@ -6589,7 +6589,7 @@ fn tw_shorten(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
 // 美化打印（pprint 子集）
 // ———————————————————————————————————————————————————————————
 
-fn build_pprint() -> Value {
+fn 建美化打印() -> Value {
     let mut b = ModBuilder::new();
     b.func("格式", "pformat", pp_format)
         .func("美化", "pprint", pp_print);
@@ -6719,7 +6719,7 @@ fn pp_dict_one(
 
 const STRING_PUNCTUATION: &str = "!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~";
 
-fn build_string_consts() -> Value {
+fn 建字符串常量() -> Value {
     let digits = "0123456789";
     let lower = "abcdefghijklmnopqrstuvwxyz";
     let upper = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
@@ -6769,7 +6769,7 @@ fn sw_capwords(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
 // 用普通列表做底层存储（先进先出），`优先队列` 每次插入都按值排序。
 // CPython 的 `queue.Empty` 在这里表现为 `RuntimeError("队列为空")`。
 
-fn build_queue() -> Value {
+fn 建队列() -> Value {
     let mut b = ModBuilder::new();
     b.func("队列", "Queue", q_new)
         .func("后进先出", "LifoQueue", q_lifo)
