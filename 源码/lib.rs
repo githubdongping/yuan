@@ -25,6 +25,8 @@ pub mod backend;
 pub mod builtin_types;
 pub mod builtins;
 pub mod code;
+#[path = "对照表.rs"]
+pub mod 对照表;
 pub mod cache;
 pub mod compiler;
 pub mod error;

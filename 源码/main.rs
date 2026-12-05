@@ -346,6 +346,24 @@ fn dump_symbols() -> Result<(), i32> {
     Ok(())
 }
 
+/// `--对照表 [筛选]`：列出「源码名（中文）↔ 英文名」对照表。
+///
+/// 源码里只写中文名；英文名仅作 CPython 参考，由解释器内部按表翻译。
+fn dump_name_table(filter: Option<&str>) {
+    let mut count = 0usize;
+    println!("分类\t中文名\t英文名\t说明");
+    for (cat, zh, en, note) in yuanyu::对照表::对照表.iter() {
+        if let Some(f) = filter {
+            if !cat.contains(f) && !zh.contains(f) && !en.contains(f) {
+                continue;
+            }
+        }
+        println!("{}\t{}\t{}\t{}", cat, zh, en, note);
+        count += 1;
+    }
+    println!("共 {} 条", count);
+}
+
 /// `--原生exe`：生成一个**独立**的原生可执行文件。
 ///
 /// 做的事和 JIT 一模一样，只是「基址」从 `VirtualAlloc` 换成了 PE 的
@@ -889,6 +907,11 @@ fn 运行() -> ExitCode {
             Err(_) => ExitCode::FAILURE,
         };
     }
+    if let Some(pos) = args.iter().position(|a| a == "--对照表" || a == "--names") {
+        let filter = args.get(pos + 1).filter(|a| !a.starts_with('-'));
+        dump_name_table(filter.map(|s| s.as_str()));
+        return ExitCode::SUCCESS;
+    }
     // 打包产物：直接执行内嵌源码，其余参数交给脚本。
     if let Some(src) = embedded_source() {
         return match run_source_args(&src, "<打包程序>", false, &args) {
@@ -1145,6 +1168,7 @@ fn print_usage() {
     println!("  源语言 --断点 12 <文件>   行断点；--断点 函数名 进入函数时停下");
     println!("  源语言 --原生 <文件>      把整数函数编译成机器码并与解释器对拍");
     println!("  源语言 --原生exe <源> <输出.exe>  生成独立的原生可执行文件");
+    println!("  源语言 --对照表 [筛选]    列出中文名 ↔ 英文名对照表");
     println!("  源语言 --符号表           列出宿主 .yysym 里的可调用符号");
     println!("  源语言 --打包 <源> <输出.exe>   把脚本打包成独立可执行文件");
     println!("  源语言 --终端             强制在 Windows Terminal 里重新打开");
