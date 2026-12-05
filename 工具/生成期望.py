@@ -1944,6 +1944,18 @@ print(string.Template("你好 $name，剩余 $left 个").substitute({"name": "�
 print(string.Template("价钱 $$5 和 ${thing}").substitute({"thing": "苹果"}))
 '''
 
+# 第 118 轮：整数 转字节/从字节/位数。
+CASES['118_整数字节与位数'] = r'''
+print((255).to_bytes(2, "big").hex())
+print((255).to_bytes(2, "little").hex())
+print(int.from_bytes((255).to_bytes(2, "big"), "big"))
+print((-1).to_bytes(1, "big", signed=True).hex())
+print(int.from_bytes((-1).to_bytes(1, "big", signed=True), "big", signed=True))
+print((255).bit_count())
+print((0).bit_count())
+print(int.from_bytes((258).to_bytes(2, "big"), "big"))
+'''
+
 for name, code in CASES.items():
     src = os.path.join(tmp, name + '.py')
     io.open(src, 'w', encoding='utf-8', newline='').write(code)

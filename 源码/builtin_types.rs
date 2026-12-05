@@ -374,6 +374,9 @@ impl BuiltinTypes {
             ("绝对值", "abs", int_abs),
             ("位长", "bit_length", int_bit_length),
             ("是否整数", "is_integer", int_is_integer),
+            ("位数", "bit_count", int_bit_count),
+            ("转字节", "to_bytes", int_to_bytes),
+            ("从字节", "from_bytes", int_from_bytes),
         ]);
         let int_type = make("整数", Some(object_type.clone()), d, TypeKind::Int)?;
 
@@ -2923,6 +2926,87 @@ fn int_bit_length(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, Ru
 fn int_is_integer(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let _ = an_int(&args, "is_integer")?;
     Ok(Value::Bool(true))
+}
+
+fn int_bit_count(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+    let n = an_int(&args, "bit_count")?;
+    Ok(Value::Int((n as i128).abs().count_ones() as i64))
+}
+
+fn 字节序参数(args: &[Value], i: usize) -> Result<bool, RuntimeError> {
+    match args.get(i) {
+        None => Ok(false),
+        Some(Value::Str(s)) => match s.as_ref() {
+            "big" | "大端" => Ok(false),
+            "little" | "小端" => Ok(true),
+            other => Err(RuntimeError::new(
+                "ValueError",
+                &format!("字节序必须是 big/little，收到 “{}”", other),
+            )),
+        },
+        Some(_) => Err(RuntimeError::new("ValueError", "字节序必须是 big/little")),
+    }
+}
+
+fn int_to_bytes(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+    let n = an_int(&args, "to_bytes")?;
+    let little = 字节序参数(&args, 2)?;
+    let signed = matches!(args.get(3), Some(Value::Bool(true)));
+    let width = match args.get(1) {
+        Some(Value::Int(w)) if *w > 0 => *w as usize,
+        Some(Value::Int(_)) => {
+            return Err(RuntimeError::new("ValueError", "转字节 的长度必须是正整数"))
+        }
+        Some(_) => return Err(RuntimeError::new("TypeError", "转字节 的长度必须是整数")),
+        None => {
+            let need = if n == 0 { 1 } else { ((n as i128).abs().ilog2() as usize / 8) + 1 };
+            need + if n < 0 { 1 } else { 0 }
+        }
+    };
+    if width > 8 {
+        return Err(RuntimeError::new("OverflowError", "转字节 暂支持最多 8 字节"));
+    }
+    let min: i128 = if signed { -(1i128 << (width * 8 - 1)) } else { 0 };
+    let max: i128 = if signed { (1i128 << (width * 8 - 1)) - 1 } else { (1i128 << (width * 8)) - 1 };
+    if (n as i128) < min || (n as i128) > max {
+        return Err(RuntimeError::new("OverflowError", &format!("整数 {} 放不进 {} 个字节", n, width)));
+    }
+    let raw = (n as i128) & ((1i128 << (width * 8)) - 1);
+    let mut out = Vec::with_capacity(width);
+    for k in 0..width {
+        let shift = if little { k * 8 } else { (width - 1 - k) * 8 };
+        out.push(((raw >> shift) & 0xff) as u8);
+    }
+    Ok(Value::Bytes(std::rc::Rc::new(out)))
+}
+
+fn int_from_bytes(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+    // `整数.从字节(...)` 是类方法：第一个实参是类型，真正的数据在 args[1]。
+    let off = if matches!(args.get(0), Some(Value::Bytes(_)) | Some(Value::ByteArray(_))) {
+        0
+    } else {
+        1
+    };
+    let bytes = match args.get(off) {
+        Some(Value::Bytes(b)) => b.clone(),
+        Some(Value::ByteArray(b)) => std::rc::Rc::new(b.borrow().clone()),
+        Some(_) => return Err(RuntimeError::new("TypeError", "从字节 需要一个字节串")),
+        None => return Err(RuntimeError::new("TypeError", "从字节 需要一个字节串")),
+    };
+    if bytes.len() > 8 {
+        return Err(RuntimeError::new("OverflowError", "从字节 暂支持最多 8 字节"));
+    }
+    let little = 字节序参数(&args, off + 1)?;
+    let signed = matches!(args.get(off + 2), Some(Value::Bool(true)));
+    let mut raw: i128 = 0;
+    for (k, b) in bytes.iter().enumerate() {
+        let shift = if little { k * 8 } else { (bytes.len() - 1 - k) * 8 };
+        raw |= (*b as i128) << shift;
+    }
+    if signed && !bytes.is_empty() && (bytes[if little { bytes.len() - 1 } else { 0 }] & 0x80) != 0 {
+        raw -= 1i128 << (bytes.len() * 8);
+    }
+    Ok(Value::Int(raw as i64))
 }
 fn a_float(args: &[Value], en: &str) -> Result<f64, RuntimeError> {
     match arg(args, 0, en)? {
