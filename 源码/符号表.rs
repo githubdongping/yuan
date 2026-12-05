@@ -184,7 +184,7 @@ impl 构建器 {
         *self.stack.last().unwrap()
     }
 
-    fn push_scope(&mut self, kind: 作用域种类, 名称: String) -> usize {
+    fn 压入作用域(&mut self, kind: 作用域种类, 名称: String) -> usize {
         let parent = self.当前();
         let idx = self.scopes.len();
         self.scopes.push(作用域::新建(kind, 名称, Some(parent)));
@@ -193,7 +193,7 @@ impl 构建器 {
         idx
     }
 
-    fn pop_scope(&mut self) {
+    fn 弹出作用域(&mut self) {
         self.stack.pop();
     }
 
@@ -406,13 +406,13 @@ impl 构建器 {
             self.visit_expr(r);
         }
         self.bind(&f.名称);
-        let idx = self.push_scope(作用域种类::函数对象, f.名称.clone());
+        let idx = self.压入作用域(作用域种类::函数对象, f.名称.clone());
         self.node_scopes.insert(key, idx);
         self.bind_params(&f.实参);
         for s in &f.函数体 {
             self.visit_stmt(s);
         }
-        self.pop_scope();
+        self.弹出作用域();
     }
 
     fn bind_params(&mut self, 实参: &crate::语法树::形参表) {
@@ -444,12 +444,12 @@ impl 构建器 {
             self.visit_expr(&k.值项);
         }
         self.bind(&c.名称);
-        let idx = self.push_scope(作用域种类::类, c.名称.clone());
+        let idx = self.压入作用域(作用域种类::类, c.名称.clone());
         self.node_scopes.insert(key, idx);
         for s in &c.函数体 {
             self.visit_stmt(s);
         }
-        self.pop_scope();
+        self.弹出作用域();
     }
 
     // —— 表达式 ——
@@ -537,11 +537,11 @@ impl 构建器 {
             }
             表达式::匿名函数 { 实参, body } => {
                 let key = e as *const 表达式 as usize;
-                let idx = self.push_scope(作用域种类::匿名函数, "<匿名函数>".into());
+                let idx = self.压入作用域(作用域种类::匿名函数, "<匿名函数>".into());
                 self.node_scopes.insert(key, idx);
                 self.bind_params(实参);
                 self.visit_expr(body);
-                self.pop_scope();
+                self.弹出作用域();
             }
             表达式::推导 {
                 种类: _,
@@ -550,14 +550,14 @@ impl 构建器 {
                 generators,
             } => {
                 let key = e as *const 表达式 as usize;
-                let idx = self.push_scope(作用域种类::推导, "<推导式>".into());
+                let idx = self.压入作用域(作用域种类::推导, "<推导式>".into());
                 self.node_scopes.insert(key, idx);
                 self.visit_generators(generators);
                 self.visit_expr(elt);
                 if let Some(v) = 值 {
                     self.visit_expr(v);
                 }
-                self.pop_scope();
+                self.弹出作用域();
             }
             表达式::星号(值) => self.visit_expr(值),
             表达式::让出自(v) => self.visit_expr(v),

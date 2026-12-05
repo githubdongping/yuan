@@ -327,14 +327,14 @@ impl 编译器对象 {
         });
     }
 
-    fn here(&self) -> usize {
+    fn 此处(&self) -> usize {
         self.unit().指令表.len()
     }
 
     /// 发射一条跳转指令，返回它的下标（待回填）。
     fn emit_jump(&mut self, op: 操作, 位置: 位置) -> usize {
         self.发射(op, 位置);
-        self.here() - 1
+        self.此处() - 1
     }
 
     /// 回填跳转目标。
@@ -678,18 +678,18 @@ impl 编译器对象 {
                 self.compile_stmts(body)?;
                 if !orelse.is_empty() {
                     let j2 = self.emit_jump(操作::跳转(0), 位置);
-                    let else_start = self.here();
+                    let else_start = self.此处();
                     self.patch(j, else_start);
                     self.compile_stmts(orelse)?;
-                    let end = self.here();
+                    let end = self.此处();
                     self.patch(j2, end);
                 } else {
-                    let end = self.here();
+                    let end = self.此处();
                     self.patch(j, end);
                 }
             }
             语句::当 { test, body, orelse } => {
-                let cont_target = self.here();
+                let cont_target = self.此处();
                 self.compile_expr(test, 位置)?;
                 let j = self.emit_jump(操作::弹出并假跳转(0), 位置);
                 let base_hd = self.unit().handler_depth;
@@ -710,10 +710,10 @@ impl 编译器对象 {
                 }
                 let back = self.emit_jump(操作::跳转(0), 位置);
                 self.patch(back, cont_target);
-                let else_start = self.here();
+                let else_start = self.此处();
                 self.patch(j, else_start);
                 self.compile_stmts(orelse)?;
-                let end = self.here();
+                let end = self.此处();
                 for bj in &loop_ctx.break_jumps {
                     self.patch(*bj, end);
                 }
@@ -732,7 +732,7 @@ impl 编译器对象 {
                     self.发射(操作::取迭代器, 位置);
                 }
                 let iter_depth = self.unit().depth;
-                let cont_target = self.here();
+                let cont_target = self.此处();
                 let for_iter = if *is_async {
                     self.emit_jump(操作::异步循环迭代(0), 位置)
                 } else {
@@ -756,10 +756,10 @@ impl 编译器对象 {
                 }
                 let back = self.emit_jump(操作::跳转(0), 位置);
                 self.patch(back, cont_target);
-                let end = self.here();
+                let end = self.此处();
                 self.patch(for_iter, end);
                 self.compile_stmts(orelse)?;
-                let after = self.here();
+                let after = self.此处();
                 for bj in &loop_ctx.break_jumps {
                     self.patch(*bj, after);
                 }
@@ -856,7 +856,7 @@ impl 编译器对象 {
                         self.发射(操作::断言(None), 位置);
                     }
                 }
-                let end = self.here();
+                let end = self.此处();
                 self.patch(j, end);
             }
             语句::使用 {
@@ -944,12 +944,12 @@ impl 编译器对象 {
         // 运行时处理器：`finally` 在下、`except` 在上。
         let mut finally_handler_idx = 0usize;
         if has_finally {
-            finally_handler_idx = self.here();
+            finally_handler_idx = self.此处();
             self.emit_push_handler(0, 处理器种类::最终, None, 位置);
         }
         let mut dispatch_target = 0usize;
         if has_except {
-            dispatch_target = self.here();
+            dispatch_target = self.此处();
             self.emit_push_handler(dispatch_target, 处理器种类::捕获, None, 位置);
         }
 
@@ -974,7 +974,7 @@ impl 编译器对象 {
 
         // —— 异常分派块 ——
         if has_except {
-            let dispatch_addr = self.here();
+            let dispatch_addr = self.此处();
             self.patch_handler(dispatch_target, dispatch_addr);
             // 运行时栈：[异常值]
             self.unit_mut().handler_depth = base_hd + if has_finally { 1 } else { 0 } + 1;
@@ -995,7 +995,7 @@ impl 编译器对象 {
                 let mut pending_fail: Vec<usize> = Vec::new();
                 for h in handlers {
                 // 上一个判断不匹配时，跳到本次判断的起点。
-                let check_addr = self.here();
+                let check_addr = self.此处();
                 for idx in pending_fail.drain(..) {
                     self.patch_check_fail(idx, check_addr);
                 }
@@ -1024,7 +1024,7 @@ impl 编译器对象 {
                     ),
                 };
                 // 处理器体
-                let body_start = self.here();
+                let body_start = self.此处();
                 self.patch(jump, body_start);
                 // 匹配成功后 VM 已经弹掉 `except` 处理器，这里对齐编译期的深度记账。
                 self.unit_mut().handler_depth = base_hd + if has_finally { 1 } else { 0 };
@@ -1046,7 +1046,7 @@ impl 编译器对象 {
                 handler_end_jumps.push(self.emit_jump(操作::跳转(0), 位置));
             }
             // 全部不匹配：`except` 处理器已被弹出，原样抛出。
-            let raise_addr = self.here();
+            let raise_addr = self.此处();
             for idx in pending_fail.drain(..) {
                 self.patch_check_fail(idx, raise_addr);
             }
@@ -1059,14 +1059,14 @@ impl 编译器对象 {
             self.unit_mut().finally_stack.truncate(fin_stack_base);
             self.unit_mut().handler_depth = base_hd;
             self.unit_mut().depth = base_depth;
-            self.patch(to_finally.unwrap(), self.here());
+            self.patch(to_finally.unwrap(), self.此处());
             self.compile_stmts(finalbody)?;
             let j = self.emit_jump(操作::跳转(0), 位置);
             handler_end_jumps.push(j);
 
             // —— `finally` 的异常副本（运行期异常的落点）——
             self.unit_mut().depth = base_depth + 1;
-            let exc_start = self.here();
+            let exc_start = self.此处();
             self.patch_handler(finally_handler_idx, exc_start);
             self.compile_stmts(finalbody)?;
             self.发射(操作::抛出, 位置);
@@ -1076,7 +1076,7 @@ impl 编译器对象 {
         }
 
         // 收尾：所有跳转都落到这里。
-        let after_all = self.here();
+        let after_all = self.此处();
         for j in handler_end_jumps {
             self.patch(j, after_all);
         }
@@ -1106,7 +1106,7 @@ impl 编译器对象 {
         let mut pending_body: Vec<usize> = Vec::new();
         for h in handlers {
             // 上一个分支不匹配、或上一个分支体执行完，都到这里继续拆。
-            let check_addr = self.here();
+            let check_addr = self.此处();
             for idx in pending_fail.drain(..) {
                 self.patch_check_fail(idx, check_addr);
             }
@@ -1127,7 +1127,7 @@ impl 编译器对象 {
                         位置,
                     );
                     pending_fail.push(idx);
-                    let body_start = self.here();
+                    let body_start = self.此处();
                     self.patch(idx, body_start);
                 }
                 None => {
@@ -1139,7 +1139,7 @@ impl 编译器对象 {
                         },
                         位置,
                     );
-                    let body_start = self.here();
+                    let body_start = self.此处();
                     self.patch(idx, body_start);
                 }
             }
@@ -1157,7 +1157,7 @@ impl 编译器对象 {
             pending_body.push(self.emit_jump(操作::跳转(0), 位置));
         }
         // 所有分支都不认领：落到收尾，由 `星号结束` 决定是否重抛。
-        let star_end = self.here();
+        let star_end = self.此处();
         for idx in pending_fail.drain(..) {
             self.patch_check_fail(idx, star_end);
         }
@@ -1413,7 +1413,7 @@ impl 编译器对象 {
         };
         // 处理器先登记，目标地址等 `with` 体编译完再回填——异常被
         // `__退出__` 抑制时应跳到 `with` 之后的代码，而不是 `with` 开头。
-        let handler_idx = self.here();
+        let handler_idx = self.此处();
         self.emit_push_handler(0, kind, Some(exit_slot), 位置);
         // 登记 `with` 上下文：`跳出`/`继续` 离开时要先调用 `__退出__`。
         self.unit_mut().with_stack.push(使用上下文 {
@@ -1433,7 +1433,7 @@ impl 编译器对象 {
             self.发射(操作::结束使用 { 退出槽: exit_slot }, 位置);
         }
         self.unit_mut().with_stack.pop();
-        let after = self.here();
+        let after = self.此处();
         self.patch_handler(handler_idx, after);
         // 异常路径：虚拟机已经调用过 `__退出__`，直接落到这里。
         Ok(())
@@ -1462,14 +1462,14 @@ impl 编译器对象 {
             let end_j = self.emit_jump(操作::跳转(0), 位置);
             end_jumps.push(end_j);
             // 本分支不成立 → 下一个分支。
-            let next_case = self.here();
+            let next_case = self.此处();
             self.patch(j, next_case);
             if let Some(g) = guard_fail {
                 self.patch(g, next_case);
             }
         }
         // 没有任何分支匹配。
-        let end = self.here();
+        let end = self.此处();
         for j in end_jumps {
             self.patch(j, end);
         }
@@ -1508,14 +1508,14 @@ impl 编译器对象 {
                         self.发射(操作::装载常量(c), 位置);
                     }
                     end.push(self.emit_jump(操作::跳转(0), 位置));
-                    let next = self.here();
+                    let next = self.此处();
                     self.patch(j, next);
                     if i + 1 == ps.len() {
                         let c = self.intern_const(值::布尔(false));
                         self.发射(操作::装载常量(c), 位置);
                     }
                 }
-                let fin = self.here();
+                let fin = self.此处();
                 for j in end {
                     self.patch(j, fin);
                 }
@@ -1579,13 +1579,13 @@ impl 编译器对象 {
                     self.发射(操作::装载常量(c), 位置);
                 }
                 let ok_end = self.emit_jump(操作::跳转(0), 位置);
-                let fail_label = self.here();
+                let fail_label = self.此处();
                 for j in fails {
                     self.patch(j, fail_label);
                 }
                 let c = self.intern_const(值::布尔(false));
                 self.发射(操作::装载常量(c), 位置);
-                let fin = self.here();
+                let fin = self.此处();
                 self.patch(ok_end, fin);
             }
             模式节点::映射(pairs, rest) => {
@@ -1624,13 +1624,13 @@ impl 编译器对象 {
                     self.发射(操作::装载常量(c), 位置);
                 }
                 let ok_end = self.emit_jump(操作::跳转(0), 位置);
-                let fail_label = self.here();
+                let fail_label = self.此处();
                 for j in fails {
                     self.patch(j, fail_label);
                 }
                 let c = self.intern_const(值::布尔(false));
                 self.发射(操作::装载常量(c), 位置);
-                let fin = self.here();
+                let fin = self.此处();
                 self.patch(ok_end, fin);
             }
             模式节点::类 { 类, 实参, kwd_attrs } => {
@@ -1662,13 +1662,13 @@ impl 编译器对象 {
                     self.发射(操作::装载常量(c), 位置);
                 }
                 let ok_end = self.emit_jump(操作::跳转(0), 位置);
-                let fail_label = self.here();
+                let fail_label = self.此处();
                 for j in fails {
                     self.patch(j, fail_label);
                 }
                 let c = self.intern_const(值::布尔(false));
                 self.发射(操作::装载常量(c), 位置);
-                let fin = self.here();
+                let fin = self.此处();
                 self.patch(ok_end, fin);
             }
             模式节点::映射(_, _) | 模式节点::类 { .. } => {
@@ -1830,10 +1830,10 @@ impl 编译器对象 {
                 let j = self.emit_jump(操作::弹出并假跳转(0), 位置);
                 self.compile_expr(body, 位置)?;
                 let j2 = self.emit_jump(操作::跳转(0), 位置);
-                let else_start = self.here();
+                let else_start = self.此处();
                 self.patch(j, else_start);
                 self.compile_expr(orelse, 位置)?;
-                let end = self.here();
+                let end = self.此处();
                 self.patch(j2, end);
             }
             表达式::匿名函数 { 实参, body } => {
@@ -1941,7 +1941,7 @@ impl 编译器对象 {
             };
             self.发射(操作::弹出值, 位置);
             self.compile_expr(v, 位置)?;
-            let end = self.here();
+            let end = self.此处();
             self.patch(j, end);
         }
         Ok(())
@@ -1977,7 +1977,7 @@ impl 编译器对象 {
             let j = self.emit_jump(操作::弹出并假跳转(0), 位置);
             self.发射(操作::装载局部(b), 位置);
             self.发射(操作::存储局部(a), 位置);
-            let end = self.here();
+            let end = self.此处();
             self.patch(j, end);
         }
         self.发射(操作::装载局部(r), 位置);
@@ -2244,7 +2244,7 @@ impl 编译器对象 {
             self.compile_expr(&g.iter, 位置)?;
             self.发射(操作::取迭代器, 位置);
         }
-        let cont = self.here();
+        let cont = self.此处();
         let for_iter = self.emit_jump(操作::循环迭代(0), 位置);
         let slot = self.new_hidden("推导变量");
         self.bind_overlay(&g.目标, slot);
@@ -2256,13 +2256,13 @@ impl 编译器对象 {
             filter_jumps.push(j);
         }
         self.compile_genexp_loop(generators, index + 1, elt, 位置)?;
-        let next = self.here();
+        let next = self.此处();
         for j in filter_jumps {
             self.patch(j, next);
         }
         let back = self.emit_jump(操作::跳转(0), 位置);
         self.patch(back, cont);
-        let end = self.here();
+        let end = self.此处();
         self.patch(for_iter, end);
         Ok(())
     }
@@ -2305,7 +2305,7 @@ impl 编译器对象 {
         let g = &generators[index];
         self.compile_expr(&g.iter, 位置)?;
         self.发射(操作::取迭代器, 位置);
-        let cont = self.here();
+        let cont = self.此处();
         let for_iter = self.emit_jump(操作::循环迭代(0), 位置);
 
         // 循环变量放进覆盖层。
@@ -2324,13 +2324,13 @@ impl 编译器对象 {
         self.compile_comprehension_outer(generators, index + 1, res_slot, kind, elt, 值, 位置)?;
 
         // 过滤不通过 → 下一轮。
-        let next = self.here();
+        let next = self.此处();
         for j in filter_jumps {
             self.patch(j, next);
         }
         let back = self.emit_jump(操作::跳转(0), 位置);
         self.patch(back, cont);
-        let end = self.here();
+        let end = self.此处();
         self.patch(for_iter, end);
         Ok(())
     }

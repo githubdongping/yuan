@@ -1233,3 +1233,9 @@ P4「内建类型清点」收尾完成：`字节数组`、`冻结集合`、`字�
 - `解析器`：`peek→预看、peek_at→在位置预看、peek_pos→预看位置、peek_is_kw→预看是关键字、at_*→在*、eat_*→吃*、expect_*→期待*、bump→前进、err→错误、stmt→语句、split_doc→拆分文档` 等。
 - 共享辅助：`DefaultHasher::finish`、`Peekable::peek` 等 Rust 标准库 API 保持英文（脚本误改后按编译错误精确还原）。
 
+
+## 第 182 轮：剩余辅助函数中文化（值/类型检查/编译器/符号表）
+- `值模块`：`decimal_strip→十进制去尾零、decimal_cmp_parts→十进制比较部分、decimal_align→十进制对齐、decimal_rescale→十进制重标度、decimal_to_string→十进制转文本、decimal_parse→十进制解析、dict_view_items→字典视图项目、is_int→是整数值、numeric_eq→数值相等`。
+- `类型检查`：`stmt→语句、expr→表达式、call→调用、err_at→在位置错误`；`编译器.here→此处`；`符号表.push_scope/pop_scope→压入作用域/弹出作用域`。
+- `虚拟机.rs` 的 `decimal_*` 导入与调用同步替换。
+

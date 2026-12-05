@@ -31,7 +31,7 @@ use crate::字节码::{代码对象, 处理器, 处理器种类, 指令, 操作}
 use crate::错误::{运行时错误, 回溯项};
 use crate::异常::异常登记表;
 use crate::值模块::{
-    decimal_align, decimal_cmp_parts, decimal_parse, decimal_to_string, 绑定方法对象, 函数对象,
+    十进制对齐, 十进制比较部分, 十进制解析, 十进制转文本, 绑定方法对象, 函数对象,
     实例, 迭代来源, 模块对象, 字典, 迭代器对象, 值,
 };
 
@@ -3450,7 +3450,7 @@ impl 虚拟机 {
             }))),
             值::字典视图(d, kind) => 值::迭代器(Rc::new(RefCell::new(迭代器对象 {
                 来源: 迭代来源::序列 {
-                    项目: crate::值模块::dict_view_items(d, *kind),
+                    项目: crate::值模块::字典视图项目(d, *kind),
                     index: 0,
                 },
             }))),
@@ -4404,7 +4404,7 @@ impl 虚拟机 {
     fn number_op(&mut self, op: 二元运算, x: crate::值模块::数值, y: crate::值模块::数值) -> Result<值, 运行时错误> {
         use crate::值模块::数值;
         use 二元运算::*;
-        let both_int = x.is_int() && y.is_int();
+        let both_int = x.是整数值() && y.是整数值();
         match op {
             加 => {
                 if both_int {
@@ -4503,7 +4503,7 @@ impl 虚拟机 {
         let make = |v: i128, s: u32| 值::十进制(v, s);
         match op {
             加 | 减 => {
-                let (x1, y1, s) = match decimal_align(x.0, x.1, y.0, y.1) {
+                let (x1, y1, s) = match 十进制对齐(x.0, x.1, y.0, y.1) {
                     Some(t) => t,
                     None => return Err(overflow()),
                 };
@@ -4564,7 +4564,7 @@ impl 虚拟机 {
                 if y.0 == 0 {
                     return Err(zero(self));
                 }
-                let (x1, y1, s) = match decimal_align(x.0, x.1, y.0, y.1) {
+                let (x1, y1, s) = match 十进制对齐(x.0, x.1, y.0, y.1) {
                     Some(t) => t,
                     None => return Err(overflow()),
                 };
@@ -4958,7 +4958,7 @@ impl 虚拟机 {
                     ))
                 }
             };
-            return Ok(decimal_cmp_parts(x.0, x.1, y.0, y.1));
+            return Ok(十进制比较部分(x.0, x.1, y.0, y.1));
         }
         if matches!(a, 值::分数(_, _)) || matches!(b, 值::分数(_, _)) {
             let (x, y) = match (转分数(a), 转分数(b)) {
@@ -5044,7 +5044,7 @@ impl 虚拟机 {
             },
             值::字典(d) => Ok(d.borrow().有键(item)),
             值::字典视图(d, kind) => {
-                let 项目 = crate::值模块::dict_view_items(d, *kind);
+                let 项目 = crate::值模块::字典视图项目(d, *kind);
                 Ok(项目.iter().any(|x| x == item))
             }
             值::内存视图(m) => match item.as_int() {
@@ -5543,7 +5543,7 @@ impl 虚拟机 {
                     值::十进制(n, s) => Ok(值::十进制(*n, *s)),
                     值::整数(i) => Ok(值::十进制(*i as i128, 0)),
                     值::布尔(b) => Ok(值::十进制(*b as i128, 0)),
-                    值::文本(s) => match decimal_parse(s) {
+                    值::文本(s) => match 十进制解析(s) {
                         Some((n, sc)) => Ok(值::十进制(n, sc)),
                         None => Err(self.构造运行时错误(
                             "ValueError",
@@ -5554,7 +5554,7 @@ impl 虚拟机 {
                         // 用 f64 的最短往返文本作为十进制值（与 CPython 的二进制展开不同，
                         // 这是刻意的简化）。
                         let 文本错误 = f.to_string();
-                        match decimal_parse(&文本错误) {
+                        match 十进制解析(&文本错误) {
                             Some((n, sc)) => Ok(值::十进制(n, sc)),
                             None => Err(self.构造运行时错误(
                                 "ValueError",
@@ -6274,10 +6274,10 @@ impl 虚拟机 {
             } else {
                 format!("{}/{}", 数值实参, den)
             }),
-            值::十进制(v, s) => Ok(decimal_to_string(*v, *s)),
+            值::十进制(v, s) => Ok(十进制转文本(*v, *s)),
             值::字节串(b) => Ok(字节串表示(b)),
             值::字典视图(d, kind) => {
-                let 项目 = crate::值模块::dict_view_items(d, *kind);
+                let 项目 = crate::值模块::字典视图项目(d, *kind);
                 let mut parts = Vec::new();
                 for it in 项目 {
                     parts.push(self.表示(&it)?);
@@ -6349,7 +6349,7 @@ impl 虚拟机 {
             值::浮点(f) => Ok(浮点表示(*f)),
             值::复数(re, im) => Ok(复数表示(*re, *im)),
             值::分数(数值实参, den) => Ok(分数表示(*数值实参, *den)),
-            值::十进制(v, s) => Ok(format!("十进制('{}')", decimal_to_string(*v, *s))),
+            值::十进制(v, s) => Ok(format!("十进制('{}')", 十进制转文本(*v, *s))),
             值::内存视图(m) => Ok(format!(
                 "<内存视图 格式={} 长度={} 偏移={}>",
                 m.格式,
@@ -6450,7 +6450,7 @@ impl 虚拟机 {
             }
             值::类型(t) => Ok(format!("<类型 {}>", self.display_type_name(&t))),
             值::字典视图(d, kind) => {
-                let 项目 = crate::值模块::dict_view_items(d, *kind);
+                let 项目 = crate::值模块::字典视图项目(d, *kind);
                 let mut parts = Vec::new();
                 for it in 项目 {
                     parts.push(self.表示(&it)?);
@@ -7295,7 +7295,7 @@ fn 集合类元素(v: &值) -> Option<Vec<值>> {
     match v {
         值::集合(s) => Some(s.borrow().转向量()),
         值::冻结集合(s) => Some(s.as_ref().clone()),
-        值::字典视图(d, k) => Some(crate::值模块::dict_view_items(d, *k)),
+        值::字典视图(d, k) => Some(crate::值模块::字典视图项目(d, *k)),
         _ => None,
     }
 }

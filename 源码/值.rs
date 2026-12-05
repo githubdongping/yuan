@@ -833,7 +833,7 @@ impl 值 {
 
 
 /// 字典视图的内容：0 键、1 值、2 （键, 值）元组。
-pub fn dict_view_items(d: &Rc<RefCell<字典>>, kind: u8) -> Vec<值> {
+pub fn 字典视图项目(d: &Rc<RefCell<字典>>, kind: u8) -> Vec<值> {
     let d = d.borrow();
     match kind {
         0 => d.键(),
@@ -861,7 +861,7 @@ impl 数值 {
         }
     }
 
-    pub fn is_int(&self) -> bool {
+    pub fn 是整数值(&self) -> bool {
         matches!(self, 数值::整数(_))
     }
 
@@ -875,7 +875,7 @@ impl 数值 {
 }
 
 /// 数值相等：跨类型统一（`1 == 1.0 == True`）。
-fn numeric_eq(a: &值, b: &值) -> bool {
+fn 数值相等(a: &值, b: &值) -> bool {
     match (a, b) {
         (值::布尔(x), 值::布尔(y)) => x == y,
         (值::布尔(x), 值::整数(y)) => (*x as i64) == *y,
@@ -912,7 +912,7 @@ impl PartialEq for 值 {
                     | (值::浮点(_), 值::浮点(_))
                     | (值::整数(_), 值::浮点(_))
                     | (值::浮点(_), 值::整数(_))
-            ) => numeric_eq(self, 其他),
+            ) => 数值相等(self, 其他),
             (值::文本(a), 值::文本(b)) => a == b,
             (值::复数(re, im), 值::复数(re2, im2)) => re == re2 && im == im2,
             (值::复数(re, im), 值::浮点(f)) | (值::浮点(f), 值::复数(re, im)) => {
@@ -932,7 +932,7 @@ impl PartialEq for 值 {
                 *b == 1 && *a == (*v as i64)
             }
             (值::十进制(a, sa), 值::十进制(b, sb)) => {
-                crate::值模块::decimal_cmp_parts(*a, *sa, *b, *sb) == Some(std::cmp::Ordering::Equal)
+                crate::值模块::十进制比较部分(*a, *sa, *b, *sb) == Some(std::cmp::Ordering::Equal)
             }
             (值::内存视图(a), 值::内存视图(b)) => {
                 Rc::ptr_eq(&a.缓冲, &b.缓冲)
@@ -970,16 +970,16 @@ impl PartialEq for 值 {
                 if ka != kb {
                     return false;
                 }
-                let (va, vb) = (dict_view_items(a, *ka), dict_view_items(b, *kb));
+                let (va, vb) = (字典视图项目(a, *ka), 字典视图项目(b, *kb));
                 va.len() == vb.len() && va.iter().all(|x| vb.iter().any(|y| x == y))
             }
             (值::字典视图(a, 0), 值::集合(s)) | (值::集合(s), 值::字典视图(a, 0)) => {
-                let va = dict_view_items(a, 0);
+                let va = 字典视图项目(a, 0);
                 let vb = s.borrow();
                 va.len() == vb.长度() && va.iter().all(|x| vb.包含(x))
             }
             (值::字典视图(a, 0), 值::冻结集合(s)) | (值::冻结集合(s), 值::字典视图(a, 0)) => {
-                let va = dict_view_items(a, 0);
+                let va = 字典视图项目(a, 0);
                 va.len() == s.len() && va.iter().all(|x| s.contains(x))
             }
             (值::冻结集合(a), 值::冻结集合(b)) => {
@@ -1069,7 +1069,7 @@ impl Hash for 值 {
             }
             值::十进制(v, s) => {
                 state.write_u8(21);
-                let (v, s) = decimal_strip(*v, *s);
+                let (v, s) = 十进制去尾零(*v, *s);
                 state.write_i128(v);
                 state.write_u32(s);
             }
@@ -1219,7 +1219,7 @@ impl std::fmt::Debug for 值 {
 
 
 /// 去掉小数部分的尾随零（`1.50` → `1.5`），用于哈希与比较。
-pub fn decimal_strip(值: i128, scale: u32) -> (i128, u32) {
+pub fn 十进制去尾零(值: i128, scale: u32) -> (i128, u32) {
     if 值 == 0 {
         return (0, 0);
     }
@@ -1233,26 +1233,26 @@ pub fn decimal_strip(值: i128, scale: u32) -> (i128, u32) {
 }
 
 /// 比较两个十进制数的大小（按数值对齐后比较）。
-pub fn decimal_cmp_parts(
+pub fn 十进制比较部分(
     a: i128,
     sa: u32,
     b: i128,
     sb: u32,
 ) -> Option<std::cmp::Ordering> {
-    let (x, y, _) = decimal_align(a, sa, b, sb)?;
+    let (x, y, _) = 十进制对齐(a, sa, b, sb)?;
     Some(x.cmp(&y))
 }
 
 /// 对齐两个十进制数到公共小数位数，返回 `(系数甲, 系数乙, 小数位数)`。
-pub fn decimal_align(a: i128, sa: u32, b: i128, sb: u32) -> Option<(i128, i128, u32)> {
+pub fn 十进制对齐(a: i128, sa: u32, b: i128, sb: u32) -> Option<(i128, i128, u32)> {
     let target = sa.max(sb);
-    let x = decimal_rescale(a, sa, target)?;
-    let y = decimal_rescale(b, sb, target)?;
+    let x = 十进制重标度(a, sa, target)?;
+    let y = 十进制重标度(b, sb, target)?;
     Some((x, y, target))
 }
 
 /// 把十进制数重新缩放到目标小数位数（只放大）。
-pub fn decimal_rescale(值: i128, scale: u32, target: u32) -> Option<i128> {
+pub fn 十进制重标度(值: i128, scale: u32, target: u32) -> Option<i128> {
     if target < scale {
         return None;
     }
@@ -1266,7 +1266,7 @@ pub fn decimal_rescale(值: i128, scale: u32, target: u32) -> Option<i128> {
 }
 
 /// 十进制数的文本形式（如 `1.5`、`-0.25`、`3`）。
-pub fn decimal_to_string(值: i128, scale: u32) -> String {
+pub fn 十进制转文本(值: i128, scale: u32) -> String {
     let neg = 值 < 0;
     let digits = 值.unsigned_abs().to_string();
     let s = scale as usize;
@@ -1291,7 +1291,7 @@ pub fn decimal_to_string(值: i128, scale: u32) -> String {
 }
 
 /// 解析十进制文本（支持 `1.5`、`-0.25`、`1e3`、`2.5E-2`）。
-pub fn decimal_parse(text: &str) -> Option<(i128, u32)> {
+pub fn 十进制解析(text: &str) -> Option<(i128, u32)> {
     let t: String = text.trim().chars().filter(|c| !c.is_whitespace()).collect();
     if t.is_empty() {
         return None;
