@@ -704,6 +704,7 @@ fn main() -> ExitCode {
 }
 
 fn 运行() -> ExitCode {
+    yuanyu::界面::初始化();
     // 双击打开时 Windows 控制台默认是 GBK 代码页，中文会显示成乱码；
     // 先切到 UTF-8（CPython 3.15 起也是这么做的）。
     yuanyu::平台::设置控制台();
@@ -1069,9 +1070,9 @@ fn 打印用法() {
 
 fn 交互解释器() -> ExitCode {
     let 交互式 = io::stdin().is_terminal();
-    if 交互式 {
-        println!("源语言 {}（仿 CPython 架构）", env!("CARGO_PKG_VERSION"));
-        println!("输入「退出()」结束。");
+    // `源语言横幅=1` 可在非交互（管道/测试）下也打印横幅，方便截图与回归。
+    if 交互式 || std::env::var_os("源语言横幅").is_some() {
+        yuanyu::界面::打印横幅();
     }
     let mut 缓冲区 = String::new();
     let mut 虚机 = match yuanyu::虚拟机::虚拟机::新建() {
@@ -1083,11 +1084,7 @@ fn 交互解释器() -> ExitCode {
     };
     loop {
         if 交互式 {
-            if 缓冲区.is_empty() {
-                print!(">>> ");
-            } else {
-                print!("... ");
-            }
+            print!("{}", yuanyu::界面::提示符(!缓冲区.is_empty()));
             let _ = io::stdout().flush();
         }
         let mut 行号 = String::new();
@@ -1132,14 +1129,14 @@ fn 运行交互片段(虚机: &mut yuanyu::虚拟机::虚拟机, 来源: &str) {
             Ok(v) => {
                 if !matches!(v, 值::空) {
                     match 虚机.表示(&v) {
-                        Ok(s) => println!("{}", s),
-                        Err(e) => eprintln!("{}", e),
+                        Ok(s) => yuanyu::界面::打印结果(&s),
+                        Err(e) => eprintln!("{}", yuanyu::界面::错误(&e.to_string())),
                     }
                 }
             }
             Err(e) => 打印运行时错误(&e),
         },
-        Err(e) => eprintln!("{}", e),
+        Err(e) => eprintln!("{}", yuanyu::界面::错误(&e.to_string())),
     }
 }
 

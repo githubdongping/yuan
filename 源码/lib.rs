@@ -74,3 +74,5 @@ pub use 错误::{编译错误, 运行时错误, 回溯项};
 pub use 值模块::值;
 #[path = "语言服务.rs"]
 pub mod 语言服务;
+#[path = "界面.rs"]
+pub mod 界面;
