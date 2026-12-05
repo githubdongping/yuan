@@ -520,9 +520,9 @@ impl 虚拟机 {
                         let mut handled = false;
                         if let (值::整数(x), 值::整数(y)) = (&a, &b) {
                             let r = match op {
-                                crate::语法树::二元运算::Add => x.checked_add(*y),
-                                crate::语法树::二元运算::Sub => x.checked_sub(*y),
-                                crate::语法树::二元运算::Mul => x.checked_mul(*y),
+                                crate::语法树::二元运算::加 => x.checked_add(*y),
+                                crate::语法树::二元运算::减 => x.checked_sub(*y),
+                                crate::语法树::二元运算::乘 => x.checked_mul(*y),
                                 _ => None,
                             };
                             if let Some(z) = r {
@@ -3883,25 +3883,25 @@ impl 虚拟机 {
             }
         };
         match op {
-            Add => Ok(值::自动整数(x.加(&y))),
-            Sub => Ok(值::自动整数(x.减(&y))),
-            Mul => Ok(值::自动整数(x.乘(&y))),
-            Div => {
+            加 => Ok(值::自动整数(x.加(&y))),
+            减 => Ok(值::自动整数(x.减(&y))),
+            乘 => Ok(值::自动整数(x.乘(&y))),
+            除 => {
                 if y.是否为零() {
                     return Err(self.构造运行时错误("ZeroDivisionError", "除以零"));
                 }
                 Ok(值::浮点(x.到_f64() / y.到_f64()))
             }
-            FloorDiv => {
+            整除 => {
                 let (q, _) = self.big_divmod(&x, &y)?;
                 Ok(值::自动整数(q))
             }
-            模块节点 => {
+            取模 => {
                 let (_, r) = self.big_divmod(&x, &y)?;
                 Ok(值::自动整数(r))
             }
-            Pow => self.big_pow(&值::自动整数(x), &值::自动整数(y)),
-            LShift => {
+            幂 => self.big_pow(&值::自动整数(x), &值::自动整数(y)),
+            左移 => {
                 let n = y
                     .到_i64()
                     .ok_or_else(|| self.构造运行时错误("OverflowError", "移位数太大"))?;
@@ -3910,7 +3910,7 @@ impl 虚拟机 {
                 }
                 Ok(值::自动整数(x.左移(n as u32)))
             }
-            RShift => {
+            右移 => {
                 let n = y
                     .到_i64()
                     .ok_or_else(|| self.构造运行时错误("OverflowError", "移位数太大"))?;
@@ -3920,7 +3920,7 @@ impl 虚拟机 {
                 let (q, _) = self.big_divmod(&x, &crate::大整数::大整数::一().左移(n as u32))?;
                 Ok(值::自动整数(q))
             }
-            BitOr | BitXor | BitAnd => Err(self.构造运行时错误(
+            按位或 | 按位异或 | 按位与 => Err(self.构造运行时错误(
                 "TypeError",
                 "大整数的按位运算暂未实现（请先用 整数() 收窄到 64 位）",
             )),
@@ -3978,10 +3978,10 @@ impl 虚拟机 {
         }
         // 内建类型的快速路径。
         match (op, a, b) {
-            (模块节点, 值::文本(f), other) => {
+            (取模, 值::文本(f), other) => {
                 return self.percent_format(f, other);
             }
-            (BitOr, 值::字典(x), 值::字典(y)) => {
+            (按位或, 值::字典(x), 值::字典(y)) => {
                 let mut d = crate::值模块::字典::新建();
                 for (k, v) in x.borrow().项() {
                     d.插入(k, v);
@@ -3991,41 +3991,41 @@ impl 虚拟机 {
                 }
                 return Ok(值::new_dict(d));
             }
-            (Add, 值::文本(x), 值::文本(y)) => {
+            (加, 值::文本(x), 值::文本(y)) => {
                 let mut s = String::with_capacity(x.len() + y.len());
                 s.push_str(x);
                 s.push_str(y);
                 return Ok(值::文本(Rc::from(s.as_str())));
             }
-            (Add, 值::列表(x), 值::列表(y)) => {
+            (加, 值::列表(x), 值::列表(y)) => {
                 let mut v = x.borrow().clone();
                 v.extend(y.borrow().iter().cloned());
                 return Ok(值::new_list(v));
             }
-            (Add, 值::元组(x), 值::元组(y)) => {
+            (加, 值::元组(x), 值::元组(y)) => {
                 let mut v = x.as_ref().clone();
                 v.extend(y.iter().cloned());
                 return Ok(值::元组(Rc::new(v)));
             }
-            (Add, 值::整数(x), 值::整数(y)) => {
+            (加, 值::整数(x), 值::整数(y)) => {
                 return Ok(match x.checked_add(*y) {
                     Some(v) => 值::整数(v),
                     None => 值::自动整数(转大整数(&值::整数(*x)).加(&转大整数(&值::整数(*y)))),
                 })
             }
-            (Sub, 值::整数(x), 值::整数(y)) => {
+            (减, 值::整数(x), 值::整数(y)) => {
                 return Ok(match x.checked_sub(*y) {
                     Some(v) => 值::整数(v),
                     None => 值::自动整数(转大整数(&值::整数(*x)).减(&转大整数(&值::整数(*y)))),
                 })
             }
-            (Mul, 值::整数(x), 值::整数(y)) => {
+            (乘, 值::整数(x), 值::整数(y)) => {
                 return Ok(match x.checked_mul(*y) {
                     Some(v) => 值::整数(v),
                     None => 值::自动整数(转大整数(&值::整数(*x)).乘(&转大整数(&值::整数(*y)))),
                 })
             }
-            (LShift, 值::整数(x), 值::整数(y)) => {
+            (左移, 值::整数(x), 值::整数(y)) => {
                 if *y < 0 {
                     return Err(self.构造运行时错误("ValueError", "负数移位"));
                 }
@@ -4038,7 +4038,7 @@ impl 虚拟机 {
                     Err(_) => 值::自动整数(转大整数(&值::整数(*x)).左移(*y as u32)),
                 });
             }
-            (RShift, 值::整数(x), 值::整数(y)) => {
+            (右移, 值::整数(x), 值::整数(y)) => {
                 if *y < 0 {
                     return Err(self.构造运行时错误("ValueError", "负数移位"));
                 }
@@ -4048,14 +4048,14 @@ impl 虚拟机 {
                 }
                 return Ok(值::整数(*x >> (*y as u32)));
             }
-            (BitOr, 值::整数(x), 值::整数(y)) => return Ok(值::整数(*x | *y)),
-            (BitXor, 值::整数(x), 值::整数(y)) => return Ok(值::整数(*x ^ *y)),
-            (BitAnd, 值::整数(x), 值::整数(y)) => return Ok(值::整数(*x & *y)),
-            (Mul, 值::文本(x), 值::整数(y)) => {
+            (按位或, 值::整数(x), 值::整数(y)) => return Ok(值::整数(*x | *y)),
+            (按位异或, 值::整数(x), 值::整数(y)) => return Ok(值::整数(*x ^ *y)),
+            (按位与, 值::整数(x), 值::整数(y)) => return Ok(值::整数(*x & *y)),
+            (乘, 值::文本(x), 值::整数(y)) => {
                 let n = if *y < 0 { 0 } else { *y as usize };
                 return Ok(值::文本(Rc::from(x.repeat(n).as_str())));
             }
-            (Mul, 值::列表(x), 值::整数(y)) => {
+            (乘, 值::列表(x), 值::整数(y)) => {
                 let n = if *y < 0 { 0 } else { *y as usize };
                 let mut v = Vec::new();
                 for _ in 0..n {
@@ -4066,34 +4066,34 @@ impl 虚拟机 {
             _ => {}
         }
         // 集合类运算：`集合`/`冻结集合`/字典视图（与 CPython 的 Set 抽象一致）。
-        if matches!(op, BitOr | BitAnd | BitXor | Sub) {
+        if matches!(op, 按位或 | 按位与 | 按位异或 | 减) {
             let sa = 集合类元素(a);
             let sb = 集合类元素(b);
             if let (Some(xs), Some(ys)) = (sa, sb) {
                 let mut out: Vec<值> = Vec::new();
                 match op {
-                    BitOr => {
+                    按位或 => {
                         for x in xs.iter().chain(ys.iter()) {
                             if !out.contains(x) {
                                 out.push(x.clone());
                             }
                         }
                     }
-                    BitAnd => {
+                    按位与 => {
                         for x in xs.iter() {
                             if ys.contains(x) && !out.contains(x) {
                                 out.push(x.clone());
                             }
                         }
                     }
-                    Sub => {
+                    减 => {
                         for x in xs.iter() {
                             if !ys.contains(x) && !out.contains(x) {
                                 out.push(x.clone());
                             }
                         }
                     }
-                    BitXor => {
+                    按位异或 => {
                         for x in xs.iter() {
                             if !ys.contains(x) && !out.contains(x) {
                                 out.push(x.clone());
@@ -4127,7 +4127,7 @@ impl 虚拟机 {
                     ))
                 }
             };
-            if matches!(op, Add | Sub | Mul | Div | FloorDiv | 模块节点 | Pow) {
+            if matches!(op, 加 | 减 | 乘 | 除 | 整除 | 取模 | 幂) {
                 return self.decimal_op(op, x, y);
             }
         }
@@ -4135,7 +4135,7 @@ impl 虚拟机 {
             if matches!(a, 值::浮点(_)) || matches!(b, 值::浮点(_)) {
                 let (x, y) = (转浮点(a), 转浮点(b));
                 if let (Some(x), Some(y)) = (x, y) {
-                    if matches!(op, Add | Sub | Mul | Div | FloorDiv | 模块节点 | Pow) {
+                    if matches!(op, 加 | 减 | 乘 | 除 | 整除 | 取模 | 幂) {
                         return self.number_op(
                             op,
                             crate::值模块::数值::浮点(x),
@@ -4144,7 +4144,7 @@ impl 虚拟机 {
                     }
                 }
             } else if let (Some(x), Some(y)) = (转分数(a), 转分数(b)) {
-                if matches!(op, Add | Sub | Mul | Div | FloorDiv | 模块节点 | Pow) {
+                if matches!(op, 加 | 减 | 乘 | 除 | 整除 | 取模 | 幂) {
                     return self.fraction_op(op, x, y);
                 }
             }
@@ -4152,7 +4152,7 @@ impl 虚拟机 {
         // 数值塔。
         if matches!(a, 值::复数(_, _)) || matches!(b, 值::复数(_, _)) {
             if let (Some(x), Some(y)) = (转复数(a), 转复数(b)) {
-                if matches!(op, Add | Sub | Mul | Div | Pow) {
+                if matches!(op, 加 | 减 | 乘 | 除 | 幂) {
                     return self.complex_op(op, x, y);
                 }
                 return Err(self.构造运行时错误(
@@ -4162,7 +4162,7 @@ impl 虚拟机 {
             }
         }
         if let (Some(x), Some(y)) = (a.as_number(), b.as_number()) {
-            if matches!(op, Add | Sub | Mul | Div | FloorDiv | 模块节点 | Pow) {
+            if matches!(op, 加 | 减 | 乘 | 除 | 整除 | 取模 | 幂) {
                 return Ok(self.number_op(op, x, y)?);
             }
         }
@@ -4406,7 +4406,7 @@ impl 虚拟机 {
         use 二元运算::*;
         let both_int = x.is_int() && y.is_int();
         match op {
-            Add => {
+            加 => {
                 if both_int {
                     let (a, b) = (x.取整数(), y.取整数());
                     return Ok(match a.checked_add(b) {
@@ -4416,7 +4416,7 @@ impl 虚拟机 {
                 }
                 Ok(值::浮点(x.取浮点() + y.取浮点()))
             }
-            Sub => {
+            减 => {
                 if both_int {
                     let (a, b) = (x.取整数(), y.取整数());
                     return Ok(match a.checked_sub(b) {
@@ -4426,7 +4426,7 @@ impl 虚拟机 {
                 }
                 Ok(值::浮点(x.取浮点() - y.取浮点()))
             }
-            Mul => {
+            乘 => {
                 if both_int {
                     let (a, b) = (x.取整数(), y.取整数());
                     return Ok(match a.checked_mul(b) {
@@ -4436,13 +4436,13 @@ impl 虚拟机 {
                 }
                 Ok(值::浮点(x.取浮点() * y.取浮点()))
             }
-            Div => {
+            除 => {
                 if y.取浮点() == 0.0 {
                     return Err(self.构造运行时错误("ZeroDivisionError", "除以零"));
                 }
                 Ok(值::浮点(x.取浮点() / y.取浮点()))
             }
-            FloorDiv => {
+            整除 => {
                 if both_int {
                     let (a, b) = (x.取整数(), y.取整数());
                     if b == 0 {
@@ -4455,7 +4455,7 @@ impl 虚拟机 {
                 }
                 Ok(值::浮点((x.取浮点() / y.取浮点()).floor()))
             }
-            模块节点 => {
+            取模 => {
                 if both_int {
                     let (a, b) = (x.取整数(), y.取整数());
                     if b == 0 {
@@ -4470,7 +4470,7 @@ impl 虚拟机 {
                 }
                 Ok(值::浮点(xf - (xf / yf).floor() * yf))
             }
-            Pow => {
+            幂 => {
                 if both_int {
                     let (a, b) = (x.取整数(), y.取整数());
                     if b >= 0 {
@@ -4502,12 +4502,12 @@ impl 虚拟机 {
         let zero = |me: &mut Self| me.构造运行时错误("ZeroDivisionError", "十进制除以零");
         let make = |v: i128, s: u32| 值::十进制(v, s);
         match op {
-            Add | Sub => {
+            加 | 减 => {
                 let (x1, y1, s) = match decimal_align(x.0, x.1, y.0, y.1) {
                     Some(t) => t,
                     None => return Err(overflow()),
                 };
-                let v = if matches!(op, Add) {
+                let v = if matches!(op, 加) {
                     x1.checked_add(y1)
                 } else {
                     x1.checked_sub(y1)
@@ -4517,11 +4517,11 @@ impl 虚拟机 {
                     None => Err(overflow()),
                 }
             }
-            Mul => match x.0.checked_mul(y.0) {
+            乘 => match x.0.checked_mul(y.0) {
                 Some(v) => Ok(make(v, x.1 + y.1)),
                 None => Err(overflow()),
             },
-            Div => {
+            除 => {
                 if y.0 == 0 {
                     return Err(zero(self));
                 }
@@ -4560,7 +4560,7 @@ impl 虚拟机 {
                     Ok(make(q, scale as u32))
                 }
             }
-            FloorDiv | 模块节点 => {
+            整除 | 取模 => {
                 if y.0 == 0 {
                     return Err(zero(self));
                 }
@@ -4573,7 +4573,7 @@ impl 虚拟机 {
                 if r != 0 && (r < 0) != (y1 < 0) {
                     q -= 1;
                 }
-                if matches!(op, FloorDiv) {
+                if matches!(op, 整除) {
                     if s == 0 {
                         if q < i64::MIN as i128 || q > i64::MAX as i128 {
                             return Err(overflow());
@@ -4596,7 +4596,7 @@ impl 虚拟机 {
                 let rem = x1 - q * y1;
                 Ok(make(rem, s))
             }
-            Pow => {
+            幂 => {
                 if y.1 != 0 {
                     return Err(self.构造运行时错误("TypeError", "十进制的乘方指数必须是整数"));
                 }
@@ -4643,7 +4643,7 @@ impl 虚拟机 {
         use 二元运算::*;
         let overflow = || self.构造运行时错误("OverflowError", "分数运算结果超出 64 位整数范围");
         match op {
-            Add => {
+            加 => {
                 let 数值实参 = x.0 as i128 * y.1 as i128 + y.0 as i128 * x.1 as i128;
                 let den = x.1 as i128 * y.1 as i128;
                 match 约分(数值实参, den) {
@@ -4651,7 +4651,7 @@ impl 虚拟机 {
                     None => Err(overflow()),
                 }
             }
-            Sub => {
+            减 => {
                 let 数值实参 = x.0 as i128 * y.1 as i128 - y.0 as i128 * x.1 as i128;
                 let den = x.1 as i128 * y.1 as i128;
                 match 约分(数值实参, den) {
@@ -4659,11 +4659,11 @@ impl 虚拟机 {
                     None => Err(overflow()),
                 }
             }
-            Mul => match 约分(x.0 as i128 * y.0 as i128, x.1 as i128 * y.1 as i128) {
+            乘 => match 约分(x.0 as i128 * y.0 as i128, x.1 as i128 * y.1 as i128) {
                 Some(f) => Ok(f),
                 None => Err(overflow()),
             },
-            Div => {
+            除 => {
                 if y.0 == 0 {
                     return Err(self.构造运行时错误("ZeroDivisionError", "分数除以零"));
                 }
@@ -4672,7 +4672,7 @@ impl 虚拟机 {
                     None => Err(overflow()),
                 }
             }
-            FloorDiv => {
+            整除 => {
                 if y.0 == 0 {
                     return Err(self.构造运行时错误("ZeroDivisionError", "分数整除除数为零"));
                 }
@@ -4689,7 +4689,7 @@ impl 虚拟机 {
                     Err(_) => Err(overflow()),
                 }
             }
-            模块节点 => {
+            取模 => {
                 if y.0 == 0 {
                     return Err(self.构造运行时错误("ZeroDivisionError", "分数取模除数为零"));
                 }
@@ -4707,7 +4707,7 @@ impl 虚拟机 {
                     None => Err(overflow()),
                 }
             }
-            Pow => {
+            幂 => {
                 if y.1 != 1 {
                     return Err(self.构造运行时错误(
                         "TypeError",
@@ -4722,9 +4722,9 @@ impl 虚拟机 {
                     let inv = (x.1, x.0);
                     if inv.1 < 0 {
                         n = -n;
-                        return self.fraction_op(Pow, (-inv.0, -inv.1), (n, 1));
+                        return self.fraction_op(幂, (-inv.0, -inv.1), (n, 1));
                     }
-                    return self.fraction_op(Pow, inv, (-n, 1));
+                    return self.fraction_op(幂, inv, (-n, 1));
                 }
                 if n > 64 {
                     return Err(self.构造运行时错误("OverflowError", "分数乘方指数过大"));
@@ -4761,13 +4761,13 @@ impl 虚拟机 {
         use 二元运算::*;
         let make = |re: f64, im: f64| 值::复数(re, im);
         match op {
-            Add => Ok(make(x.0 + y.0, x.1 + y.1)),
-            Sub => Ok(make(x.0 - y.0, x.1 - y.1)),
-            Mul => Ok(make(
+            加 => Ok(make(x.0 + y.0, x.1 + y.1)),
+            减 => Ok(make(x.0 - y.0, x.1 - y.1)),
+            乘 => Ok(make(
                 x.0 * y.0 - x.1 * y.1,
                 x.0 * y.1 + x.1 * y.0,
             )),
-            Div => {
+            除 => {
                 let d = y.0 * y.0 + y.1 * y.1;
                 if d == 0.0 {
                     return Err(self.构造运行时错误("ZeroDivisionError", "复数除以零"));
@@ -4777,7 +4777,7 @@ impl 虚拟机 {
                     (x.1 * y.0 - x.0 * y.1) / d,
                 ))
             }
-            Pow => {
+            幂 => {
                 // 整数指数用重复乘法（结果精确），其余用极坐标 `exp(w ln z)`。
                 if y.1 == 0.0 && y.0.fract() == 0.0 && y.0.abs() <= 64.0 {
                     let mut n = y.0.abs() as i64;
@@ -4826,8 +4826,8 @@ impl 虚拟机 {
 
     pub fn unary_op(&mut self, op: 一元运算, a: &值) -> Result<值, 运行时错误> {
         match op {
-            一元运算::Not => Ok(值::布尔(!self.为真(a)?)),
-            一元运算::UAdd => {
+            一元运算::非 => Ok(值::布尔(!self.为真(a)?)),
+            一元运算::正 => {
                 if let 值::十进制(v, s) = a {
                     return Ok(值::十进制(*v, *s));
                 }
@@ -4848,7 +4848,7 @@ impl 虚拟机 {
                 }
                 self.slot_unary(a, "__正数__", "__pos__")
             }
-            一元运算::USub => {
+            一元运算::负 => {
                 if let 值::十进制(v, s) = a {
                     return Ok(值::十进制(-*v, *s));
                 }
@@ -4869,7 +4869,7 @@ impl 虚拟机 {
                 }
                 self.slot_unary(a, "__负数__", "__neg__")
             }
-            一元运算::Invert => {
+            一元运算::按位取反 => {
                 if let 值::大整数(b) = a {
                     // 大整数的取反：`~x == -x - 1`。
                     let r = b.取负().减(&转大整数(&值::整数(1)));
@@ -4897,22 +4897,22 @@ impl 虚拟机 {
     pub fn compare(&mut self, op: 比较运算, a: &值, b: &值) -> Result<值, 运行时错误> {
         use 比较运算::*;
         match op {
-            Is => return Ok(值::布尔(值同一(a, b))),
-            IsNot => return Ok(值::布尔(!值同一(a, b))),
-            In => return Ok(值::布尔(self.包含(b, a)?)),
-            NotIn => return Ok(值::布尔(!self.包含(b, a)?)),
+            是 => return Ok(值::布尔(值同一(a, b))),
+            不是 => return Ok(值::布尔(!值同一(a, b))),
+            在 => return Ok(值::布尔(self.包含(b, a)?)),
+            不在 => return Ok(值::布尔(!self.包含(b, a)?)),
             _ => {}
         }
         // 自定义对象的比较走槽。
         if let 值::实例(i) = a {
             let t = i.borrow().所属类.clone();
             let (cn, en) = match op {
-                Eq => ("__等于__", "__eq__"),
-                NotEq => ("__不等于__", "__ne__"),
-                Lt => ("__小于__", "__lt__"),
-                LtE => ("__小于等于__", "__le__"),
-                Gt => ("__大于__", "__gt__"),
-                GtE => ("__大于等于__", "__ge__"),
+                相等 => ("__等于__", "__eq__"),
+                不等 => ("__不等于__", "__ne__"),
+                小于 => ("__小于__", "__lt__"),
+                小于等于 => ("__小于等于__", "__le__"),
+                大于 => ("__大于__", "__gt__"),
+                大于等于 => ("__大于等于__", "__ge__"),
                 _ => ("__等于__", "__eq__"),
             };
             if let Some(f) = t.查特殊方法(cn, en) {
@@ -4923,12 +4923,12 @@ impl 虚拟机 {
             }
         }
         let result = match op {
-            Eq => a == b,
-            NotEq => a != b,
-            Lt => self.compare_ordered(a, b)?.map(|o| o == std::cmp::Ordering::Less).unwrap_or(false),
-            LtE => self.compare_ordered(a, b)?.map(|o| o != std::cmp::Ordering::Greater).unwrap_or(false),
-            Gt => self.compare_ordered(a, b)?.map(|o| o == std::cmp::Ordering::Greater).unwrap_or(false),
-            GtE => self.compare_ordered(a, b)?.map(|o| o != std::cmp::Ordering::Less).unwrap_or(false),
+            相等 => a == b,
+            不等 => a != b,
+            小于 => self.compare_ordered(a, b)?.map(|o| o == std::cmp::Ordering::Less).unwrap_or(false),
+            小于等于 => self.compare_ordered(a, b)?.map(|o| o != std::cmp::Ordering::Greater).unwrap_or(false),
+            大于 => self.compare_ordered(a, b)?.map(|o| o == std::cmp::Ordering::Greater).unwrap_or(false),
+            大于等于 => self.compare_ordered(a, b)?.map(|o| o != std::cmp::Ordering::Less).unwrap_or(false),
             _ => false,
         };
         Ok(值::布尔(result))
@@ -6825,19 +6825,19 @@ fn 拆分父类(name: &str) -> Option<(String, String)> {
 fn 二元槽位(op: 二元运算) -> (&'static str, &'static str) {
     use 二元运算::*;
     match op {
-        Add => ("__加法__", "__add__"),
-        Sub => ("__减法__", "__sub__"),
-        Mul => ("__乘法__", "__mul__"),
-        MatMul => ("__矩阵乘法__", "__matmul__"),
-        Div => ("__真除法__", "__truediv__"),
-        FloorDiv => ("__整除__", "__floordiv__"),
-        模块节点 => ("__取模__", "__mod__"),
-        Pow => ("__乘方__", "__pow__"),
-        LShift => ("__左移__", "__lshift__"),
-        RShift => ("__右移__", "__rshift__"),
-        BitOr => ("__按位或__", "__or__"),
-        BitXor => ("__按位异或__", "__xor__"),
-        BitAnd => ("__按位与__", "__and__"),
+        加 => ("__加法__", "__add__"),
+        减 => ("__减法__", "__sub__"),
+        乘 => ("__乘法__", "__mul__"),
+        矩阵乘 => ("__矩阵乘法__", "__matmul__"),
+        除 => ("__真除法__", "__truediv__"),
+        整除 => ("__整除__", "__floordiv__"),
+        取模 => ("__取模__", "__mod__"),
+        幂 => ("__乘方__", "__pow__"),
+        左移 => ("__左移__", "__lshift__"),
+        右移 => ("__右移__", "__rshift__"),
+        按位或 => ("__按位或__", "__or__"),
+        按位异或 => ("__按位异或__", "__xor__"),
+        按位与 => ("__按位与__", "__and__"),
     }
 }
 
@@ -6845,19 +6845,19 @@ fn 二元槽位(op: 二元运算) -> (&'static str, &'static str) {
 fn 反射二元槽位(op: 二元运算) -> Option<(&'static str, &'static str)> {
     use 二元运算::*;
     Some(match op {
-        Add => ("__反向加法__", "__radd__"),
-        Sub => ("__反向减法__", "__rsub__"),
-        Mul => ("__反向乘法__", "__rmul__"),
-        MatMul => ("__反向矩阵乘法__", "__rmatmul__"),
-        Div => ("__反向真除法__", "__rtruediv__"),
-        FloorDiv => ("__反向整除__", "__rfloordiv__"),
-        模块节点 => ("__反向取模__", "__rmod__"),
-        Pow => ("__反向乘方__", "__rpow__"),
-        LShift => ("__反向左移__", "__rlshift__"),
-        RShift => ("__反向右移__", "__rrshift__"),
-        BitOr => ("__反向按位或__", "__ror__"),
-        BitXor => ("__反向按位异或__", "__rxor__"),
-        BitAnd => ("__反向按位与__", "__rand__"),
+        加 => ("__反向加法__", "__radd__"),
+        减 => ("__反向减法__", "__rsub__"),
+        乘 => ("__反向乘法__", "__rmul__"),
+        矩阵乘 => ("__反向矩阵乘法__", "__rmatmul__"),
+        除 => ("__反向真除法__", "__rtruediv__"),
+        整除 => ("__反向整除__", "__rfloordiv__"),
+        取模 => ("__反向取模__", "__rmod__"),
+        幂 => ("__反向乘方__", "__rpow__"),
+        左移 => ("__反向左移__", "__rlshift__"),
+        右移 => ("__反向右移__", "__rrshift__"),
+        按位或 => ("__反向按位或__", "__ror__"),
+        按位异或 => ("__反向按位异或__", "__rxor__"),
+        按位与 => ("__反向按位与__", "__rand__"),
     })
 }
 

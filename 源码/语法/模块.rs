@@ -13,10 +13,10 @@ pub use 表::{DUNDER, EXCEPTIONS, KEYWORDS};
 /// 关键字枚举。中文与英文各占一个 `关键字种类`，二者语义完全等价。
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
 pub enum 关键字种类 {
-    And, As, Assert, Async, Await, Break, Case, Class, Continue, Def, Del,
+    与, As, Assert, Async, Await, Break, Case, Class, Continue, Def, Del,
     Elif, Else, Except, False, Finally, For, From, Global, If, Import,
-    In, Is, Lambda, Match, None, Nonlocal, Not, Or, Pass, Raise, Return,
-    True, Try, While, With, Yield, IsNot, NotIn,
+    在, 是, Lambda, Match, None, Nonlocal, 非, 或, Pass, Raise, Return,
+    True, Try, While, With, Yield, 不是, 不在,
 }
 
 impl 关键字种类 {
@@ -24,15 +24,15 @@ impl 关键字种类 {
     pub fn english(self) -> &'static str {
         use 关键字种类::*;
         match self {
-            And => "and", As => "as", Assert => "assert", Async => "async", Await => "await",
+            与 => "and", As => "as", Assert => "assert", Async => "async", Await => "await",
             Break => "break", Case => "case", Class => "class", Continue => "continue",
             Def => "def", Del => "del", Elif => "elif", Else => "else", Except => "except",
             False => "False", Finally => "finally", For => "for", From => "from",
-            Global => "global", If => "if", Import => "import", In => "in", Is => "is",
+            Global => "global", If => "if", Import => "import", 在 => "in", 是 => "is",
             Lambda => "lambda", Match => "match", None => "None", Nonlocal => "nonlocal",
-            Not => "not", Or => "or", Pass => "pass", Raise => "raise", Return => "return",
+            非 => "not", 或 => "or", Pass => "pass", Raise => "raise", Return => "return",
             True => "True", Try => "try", While => "while", With => "with", Yield => "yield",
-            IsNot => "is not", NotIn => "not in",
+            不是 => "is not", 不在 => "not in",
         }
     }
 
@@ -40,15 +40,15 @@ impl 关键字种类 {
     pub fn chinese(self) -> &'static str {
         use 关键字种类::*;
         match self {
-            And => "与", As => "作为", Assert => "断言", Async => "异步", Await => "等待",
+            与 => "与", As => "作为", Assert => "断言", Async => "异步", Await => "等待",
             Break => "跳出", Case => "为", Class => "类", Continue => "继续",
             Def => "定义", Del => "删除", Elif => "或如", Else => "否则", Except => "捕获",
             False => "假", Finally => "最终", For => "循环", From => "从",
-            Global => "全局", If => "如果", Import => "导入", In => "在", Is => "是",
+            Global => "全局", If => "如果", Import => "导入", 在 => "在", 是 => "是",
             Lambda => "匿名", Match => "匹配", None => "空", Nonlocal => "外层",
-            Not => "非", Or => "或", Pass => "无操作", Raise => "抛出", Return => "返回",
+            非 => "非", 或 => "或", Pass => "无操作", Raise => "抛出", Return => "返回",
             True => "真", Try => "尝试", While => "当", With => "使用", Yield => "让出",
-            IsNot => "不是", NotIn => "不在",
+            不是 => "不是", 不在 => "不在",
         }
     }
 }
@@ -57,15 +57,15 @@ impl 关键字种类 {
 pub fn kw_from_english(s: &str) -> Option<关键字种类> {
     use 关键字种类::*;
     Some(match s {
-        "and" => And, "as" => As, "assert" => Assert, "async" => Async, "await" => Await,
+        "and" => 与, "as" => As, "assert" => Assert, "async" => Async, "await" => Await,
         "break" => Break, "case" => Case, "class" => Class, "continue" => Continue,
         "def" => Def, "del" => Del, "elif" => Elif, "else" => Else, "except" => Except,
         "False" => False, "finally" => Finally, "for" => For, "from" => From,
-        "global" => Global, "if" => If, "import" => Import, "in" => In, "is" => Is,
+        "global" => Global, "if" => If, "import" => Import, "in" => 在, "is" => 是,
         "lambda" => Lambda, "match" => Match, "None" => None, "nonlocal" => Nonlocal,
-        "not" => Not, "or" => Or, "pass" => Pass, "raise" => Raise, "return" => Return,
+        "not" => 非, "or" => 或, "pass" => Pass, "raise" => Raise, "return" => Return,
         "True" => True, "try" => Try, "while" => While, "with" => With, "yield" => Yield,
-        "is not" => IsNot, "not in" => NotIn,
+        "is not" => 不是, "not in" => 不在,
         // 注意：`use 关键字种类::*` 会把 `关键字种类::None` 遮蔽掉 prelude 的 `Option::None`，
         // 这里必须写全 `Option::None`，否则类型不匹配。
         _ => return Option::None,

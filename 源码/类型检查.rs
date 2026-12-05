@@ -712,8 +712,8 @@ impl 检查器 {
             表达式::UnaryOp { op, operand } => {
                 let t = self.expr(operand);
                 match op {
-                    一元运算::Not => 类型项::Bool,
-                    一元运算::UAdd | 一元运算::USub => {
+                    一元运算::非 => 类型项::Bool,
+                    一元运算::正 | 一元运算::负 => {
                         let w = t.widen_numeric();
                         if !w.is_numeric() && !w.is_any() {
                             self.err(self.pos(), format!("不能对 {} 取正负号", w));
@@ -722,7 +722,7 @@ impl 检查器 {
                             w
                         }
                     }
-                    一元运算::Invert => {
+                    一元运算::按位取反 => {
                         let w = t.widen_numeric();
                         if !w.is_numeric() && !w.is_any() {
                             self.err(self.pos(), format!("不能对 {} 取反", w));
@@ -1011,7 +1011,7 @@ fn is_star(name: &Option<String>) -> bool {
 }
 
 fn needs_order(op: &语法树::比较运算) -> bool {
-    matches!(op, 语法树::比较运算::Lt | 语法树::比较运算::LtE | 语法树::比较运算::Gt | 语法树::比较运算::GtE)
+    matches!(op, 语法树::比较运算::小于 | 语法树::比较运算::小于等于 | 语法树::比较运算::大于 | 语法树::比较运算::大于等于)
 }
 
 fn comparable(a: &类型项, b: &类型项) -> bool {
@@ -1045,7 +1045,7 @@ fn binop_ty(op: &二元运算, l: &类型项, r: &类型项) -> Result<类型项
 
     // 文本 / 列表 的特例。
     match op {
-        二元运算::Add => {
+        二元运算::加 => {
             if a == 类型项::Str && b == 类型项::Str {
                 return Ok(类型项::Str);
             }
@@ -1061,7 +1061,7 @@ fn binop_ty(op: &二元运算, l: &类型项, r: &类型项) -> Result<类型项
                 return Ok(类型项::Bytes);
             }
         }
-        二元运算::Mul => {
+        二元运算::乘 => {
             if a == 类型项::Str && b == 类型项::Int {
                 return Ok(类型项::Str);
             }
@@ -1074,7 +1074,7 @@ fn binop_ty(op: &二元运算, l: &类型项, r: &类型项) -> Result<类型项
                 }
             }
         }
-        二元运算::模块节点 => {
+        二元运算::取模 => {
             if a == 类型项::Str && b == 类型项::Str {
                 return Ok(类型项::Str);
             }
@@ -1085,8 +1085,8 @@ fn binop_ty(op: &二元运算, l: &类型项, r: &类型项) -> Result<类型项
     if a.is_numeric() && b.is_numeric() {
         let both_int = a == 类型项::Int && b == 类型项::Int;
         return Ok(match op {
-            二元运算::Div => 类型项::Float,
-            二元运算::Pow => 类型项::Float,
+            二元运算::除 => 类型项::Float,
+            二元运算::幂 => 类型项::Float,
             _ => {
                 if both_int {
                     类型项::Int
@@ -1102,19 +1102,19 @@ fn binop_ty(op: &二元运算, l: &类型项, r: &类型项) -> Result<类型项
 
 fn binop_name(op: &二元运算) -> &'static str {
     match op {
-        二元运算::Add => "+",
-        二元运算::Sub => "-",
-        二元运算::Mul => "*",
-        二元运算::MatMul => "@",
-        二元运算::Div => "/",
-        二元运算::FloorDiv => "//",
-        二元运算::模块节点 => "%",
-        二元运算::Pow => "**",
-        二元运算::LShift => "<<",
-        二元运算::RShift => ">>",
-        二元运算::BitOr => "|",
-        二元运算::BitXor => "^",
-        二元运算::BitAnd => "&",
+        二元运算::加 => "+",
+        二元运算::减 => "-",
+        二元运算::乘 => "*",
+        二元运算::矩阵乘 => "@",
+        二元运算::除 => "/",
+        二元运算::整除 => "//",
+        二元运算::取模 => "%",
+        二元运算::幂 => "**",
+        二元运算::左移 => "<<",
+        二元运算::右移 => ">>",
+        二元运算::按位或 => "|",
+        二元运算::按位异或 => "^",
+        二元运算::按位与 => "&",
     }
 }
 
@@ -1260,7 +1260,7 @@ pub fn 解析_类型(e: &表达式) -> 类型项 {
                 _ => 类型项::Any,
             }
         }
-        表达式::二元运算 { op: 二元运算::BitOr, left, right } => {
+        表达式::二元运算 { op: 二元运算::按位或, left, right } => {
             let a = 解析_类型(left);
             let b = 解析_类型(right);
             let mut parts = Vec::new();

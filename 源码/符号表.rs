@@ -660,7 +660,7 @@ impl 构建器 {
                     self.visit_pattern(r);
                 }
             }
-            模式节点::Or(ps) => {
+            模式节点::或(ps) => {
                 for p in ps {
                     self.visit_pattern(p);
                 }

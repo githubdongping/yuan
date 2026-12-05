@@ -35,75 +35,75 @@ impl<T> 带位置<T> {
 /// 二元运算符。对应 CPython 的 `ast_operator`。
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum 二元运算 {
-    Add,
-    Sub,
-    Mul,
-    MatMul,
-    Div,
-    FloorDiv,
-    模块节点,
-    Pow,
-    LShift,
-    RShift,
-    BitOr,
-    BitXor,
-    BitAnd,
+    加,
+    减,
+    乘,
+    矩阵乘,
+    除,
+    整除,
+    取模,
+    幂,
+    左移,
+    右移,
+    按位或,
+    按位异或,
+    按位与,
 }
 
 impl 二元运算 {
     /// 反向运算符的槽名后缀，如 `Add` → `radd`。
     pub fn reflected(self) -> &'static str {
         match self {
-            二元运算::Add => "radd",
-            二元运算::Sub => "rsub",
-            二元运算::Mul => "rmul",
-            二元运算::MatMul => "rmatmul",
-            二元运算::Div => "rtruediv",
-            二元运算::FloorDiv => "rfloordiv",
-            二元运算::模块节点 => "rmod",
-            二元运算::Pow => "rpow",
-            二元运算::LShift => "rlshift",
-            二元运算::RShift => "rrshift",
-            二元运算::BitOr => "ror",
-            二元运算::BitXor => "rxor",
-            二元运算::BitAnd => "rand",
+            二元运算::加 => "radd",
+            二元运算::减 => "rsub",
+            二元运算::乘 => "rmul",
+            二元运算::矩阵乘 => "rmatmul",
+            二元运算::除 => "rtruediv",
+            二元运算::整除 => "rfloordiv",
+            二元运算::取模 => "rmod",
+            二元运算::幂 => "rpow",
+            二元运算::左移 => "rlshift",
+            二元运算::右移 => "rrshift",
+            二元运算::按位或 => "ror",
+            二元运算::按位异或 => "rxor",
+            二元运算::按位与 => "rand",
         }
     }
 
     /// 原地运算符的槽名后缀，如 `Add` → `iadd`。
     pub fn inplace(self) -> &'static str {
         match self {
-            二元运算::Add => "iadd",
-            二元运算::Sub => "isub",
-            二元运算::Mul => "imul",
-            二元运算::MatMul => "imatmul",
-            二元运算::Div => "itruediv",
-            二元运算::FloorDiv => "ifloordiv",
-            二元运算::模块节点 => "imod",
-            二元运算::Pow => "ipow",
-            二元运算::LShift => "ilshift",
-            二元运算::RShift => "irshift",
-            二元运算::BitOr => "ior",
-            二元运算::BitXor => "ixor",
-            二元运算::BitAnd => "iand",
+            二元运算::加 => "iadd",
+            二元运算::减 => "isub",
+            二元运算::乘 => "imul",
+            二元运算::矩阵乘 => "imatmul",
+            二元运算::除 => "itruediv",
+            二元运算::整除 => "ifloordiv",
+            二元运算::取模 => "imod",
+            二元运算::幂 => "ipow",
+            二元运算::左移 => "ilshift",
+            二元运算::右移 => "irshift",
+            二元运算::按位或 => "ior",
+            二元运算::按位异或 => "ixor",
+            二元运算::按位与 => "iand",
         }
     }
 
     pub fn symbol(self) -> &'static str {
         match self {
-            二元运算::Add => "+",
-            二元运算::Sub => "-",
-            二元运算::Mul => "*",
-            二元运算::MatMul => "@",
-            二元运算::Div => "/",
-            二元运算::FloorDiv => "//",
-            二元运算::模块节点 => "%",
-            二元运算::Pow => "**",
-            二元运算::LShift => "<<",
-            二元运算::RShift => ">>",
-            二元运算::BitOr => "|",
-            二元运算::BitXor => "^",
-            二元运算::BitAnd => "&",
+            二元运算::加 => "+",
+            二元运算::减 => "-",
+            二元运算::乘 => "*",
+            二元运算::矩阵乘 => "@",
+            二元运算::除 => "/",
+            二元运算::整除 => "//",
+            二元运算::取模 => "%",
+            二元运算::幂 => "**",
+            二元运算::左移 => "<<",
+            二元运算::右移 => ">>",
+            二元运算::按位或 => "|",
+            二元运算::按位异或 => "^",
+            二元运算::按位与 => "&",
         }
     }
 }
@@ -111,19 +111,19 @@ impl 二元运算 {
 /// 一元运算符。对应 CPython 的 `ast_unaryop`。
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum 一元运算 {
-    Not,
-    UAdd,
-    USub,
-    Invert,
+    非,
+    正,
+    负,
+    按位取反,
 }
 
 impl 一元运算 {
     pub fn symbol(self) -> &'static str {
         match self {
-            一元运算::Not => "非",
-            一元运算::UAdd => "+",
-            一元运算::USub => "-",
-            一元运算::Invert => "~",
+            一元运算::非 => "非",
+            一元运算::正 => "+",
+            一元运算::负 => "-",
+            一元运算::按位取反 => "~",
         }
     }
 }
@@ -131,15 +131,15 @@ impl 一元运算 {
 /// 布尔运算符。
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum 布尔运算 {
-    And,
-    Or,
+    与,
+    或,
 }
 
 impl 布尔运算 {
     pub fn symbol(self) -> &'static str {
         match self {
-            布尔运算::And => "与",
-            布尔运算::Or => "或",
+            布尔运算::与 => "与",
+            布尔运算::或 => "或",
         }
     }
 }
@@ -147,31 +147,31 @@ impl 布尔运算 {
 /// 比较运算符。对应 CPython 的 `ast_cmpop`。
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum 比较运算 {
-    Eq,
-    NotEq,
-    Lt,
-    LtE,
-    Gt,
-    GtE,
-    Is,
-    IsNot,
-    In,
-    NotIn,
+    相等,
+    不等,
+    小于,
+    小于等于,
+    大于,
+    大于等于,
+    是,
+    不是,
+    在,
+    不在,
 }
 
 impl 比较运算 {
     pub fn symbol(self) -> &'static str {
         match self {
-            比较运算::Eq => "==",
-            比较运算::NotEq => "!=",
-            比较运算::Lt => "<",
-            比较运算::LtE => "<=",
-            比较运算::Gt => ">",
-            比较运算::GtE => ">=",
-            比较运算::Is => "是",
-            比较运算::IsNot => "不是",
-            比较运算::In => "在",
-            比较运算::NotIn => "不在",
+            比较运算::相等 => "==",
+            比较运算::不等 => "!=",
+            比较运算::小于 => "<",
+            比较运算::小于等于 => "<=",
+            比较运算::大于 => ">",
+            比较运算::大于等于 => ">=",
+            比较运算::是 => "是",
+            比较运算::不是 => "不是",
+            比较运算::在 => "在",
+            比较运算::不在 => "不在",
         }
     }
 }
@@ -398,7 +398,7 @@ pub enum 模式节点 {
     /// 映射模式。
     Mapping(Vec<(表达式, 模式节点)>, Option<Box<模式节点>>),
     /// 或模式。
-    Or(Vec<模式节点>),
+    或(Vec<模式节点>),
     /// 类模式。
     Class { cls: 表达式, args: Vec<模式节点>, kwd_attrs: Vec<(String, 模式节点)> },
 }

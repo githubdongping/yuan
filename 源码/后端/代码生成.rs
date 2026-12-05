@@ -343,23 +343,23 @@ impl<'a> 函数编译器<'a> {
     /// `rax = a op b`，其中 `a` 在 `rax`、`b` 在 `rcx`。
     fn arith(&mut self, op: 二元运算) -> Result<(), String> {
         match op {
-            二元运算::Add => {
+            二元运算::加 => {
                 self.a.add(寄存器::Rax, 寄存器::Rcx);
                 Ok(())
             }
-            二元运算::Sub => {
+            二元运算::减 => {
                 self.a.sub(寄存器::Rax, 寄存器::Rcx);
                 Ok(())
             }
-            二元运算::Mul => {
+            二元运算::乘 => {
                 self.a.imul(寄存器::Rax, 寄存器::Rcx);
                 Ok(())
             }
-            二元运算::FloorDiv => {
+            二元运算::整除 => {
                 self.emit_floor_div();
                 Ok(())
             }
-            二元运算::模块节点 => {
+            二元运算::取模 => {
                 // `a % b` 等价于 `a - (a // b) * b`，直接借道取整除法，
                 // 这样负数的符号规则自动与 Python 一致（结果与除数同号）。
                 self.a.压入(寄存器::Rax);
@@ -417,10 +417,10 @@ impl<'a> 函数编译器<'a> {
             表达式::UnaryOp { op, operand } => {
                 self.expr(operand)?;
                 match op {
-                    一元运算::USub => self.a.neg(寄存器::Rax),
-                    一元运算::UAdd => {}
-                    一元运算::Not => self.emit_bool_from_cond(条件::Equal),
-                    一元运算::Invert => self.a.not(寄存器::Rax),
+                    一元运算::负 => self.a.neg(寄存器::Rax),
+                    一元运算::正 => {}
+                    一元运算::非 => self.emit_bool_from_cond(条件::Equal),
+                    一元运算::按位取反 => self.a.not(寄存器::Rax),
                 }
                 Ok(())
             }
@@ -429,12 +429,12 @@ impl<'a> 函数编译器<'a> {
                     return Err("链式比较暂不原生编译".to_string());
                 }
                 let cond = match ops[0] {
-                    比较运算::Eq => 条件::Equal,
-                    比较运算::NotEq => 条件::NotEqual,
-                    比较运算::Lt => 条件::Less,
-                    比较运算::LtE => 条件::LessEqual,
-                    比较运算::Gt => 条件::Greater,
-                    比较运算::GtE => 条件::GreaterEqual,
+                    比较运算::相等 => 条件::Equal,
+                    比较运算::不等 => 条件::NotEqual,
+                    比较运算::小于 => 条件::Less,
+                    比较运算::小于等于 => 条件::LessEqual,
+                    比较运算::大于 => 条件::Greater,
+                    比较运算::大于等于 => 条件::GreaterEqual,
                     other => return Err(format!("暂不原生编译的比较：{:?}", other)),
                 };
                 self.expr(left)?;
@@ -451,8 +451,8 @@ impl<'a> 函数编译器<'a> {
                     return Err("多于两项的与/或暂不原生编译".to_string());
                 }
                 let short = match op {
-                    布尔运算::And => 条件::Equal,
-                    布尔运算::Or => 条件::NotEqual,
+                    布尔运算::与 => 条件::Equal,
+                    布尔运算::或 => 条件::NotEqual,
                 };
                 // `与`：第一项为假就假；`或`：第一项为真就真。
                 self.expr(&values[0])?;

@@ -1490,14 +1490,14 @@ impl 编译器对象 {
             模式节点::值(e) => {
                 self.emit(操作::LoadFast(subj_slot), pos);
                 self.compile_expr(e, pos)?;
-                self.emit(操作::Compare(比较运算::Eq), pos);
+                self.emit(操作::Compare(比较运算::相等), pos);
             }
             模式节点::Capture(name) => {
                 self.emit(操作::LoadFast(subj_slot), pos);
                 self.compile_store(name, pos);
                 { let c = self.intern_const(值::布尔(true)); self.emit(操作::LoadConst(c), pos); }
             }
-            模式节点::Or(ps) => {
+            模式节点::或(ps) => {
                 let mut end = Vec::new();
                 for (i, p) in ps.iter().enumerate() {
                     self.compile_pattern_test(p, subj_slot, pos)?;
@@ -1539,7 +1539,7 @@ impl 编译器对象 {
                     let c = self.intern_const(值::整数(need as i64));
                     self.emit(操作::LoadConst(c), pos);
                 }
-                let cmp = if star_at.is_some() { 比较运算::GtE } else { 比较运算::Eq };
+                let cmp = if star_at.is_some() { 比较运算::大于等于 } else { 比较运算::相等 };
                 self.emit(操作::Compare(cmp), pos);
                 fails.push(self.emit_jump(操作::PopJumpIfFalse(0), pos));
                 let tmp = self.new_hidden("元素");
@@ -1596,7 +1596,7 @@ impl 编译器对象 {
                     // `键 在 对象` 的求值顺序：先键后对象（Compare(In) 取 [键, 对象]）。
                     self.compile_expr(key, pos)?;
                     self.emit(操作::LoadFast(subj_slot), pos);
-                    self.emit(操作::Compare(比较运算::In), pos);
+                    self.emit(操作::Compare(比较运算::在), pos);
                     fails.push(self.emit_jump(操作::PopJumpIfFalse(0), pos));
                     self.emit(操作::LoadFast(subj_slot), pos);
                     self.compile_expr(key, pos)?;
@@ -1936,8 +1936,8 @@ impl 编译器对象 {
         for v in &values[1..] {
             self.emit(操作::Dup, pos);
             let j = match op {
-                布尔运算::And => self.emit_jump(操作::PopJumpIfFalse(0), pos),
-                布尔运算::Or => self.emit_jump(操作::PopJumpIfTrue(0), pos),
+                布尔运算::与 => self.emit_jump(操作::PopJumpIfFalse(0), pos),
+                布尔运算::或 => self.emit_jump(操作::PopJumpIfTrue(0), pos),
             };
             self.emit(操作::Pop, pos);
             self.compile_expr(v, pos)?;

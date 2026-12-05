@@ -3237,7 +3237,7 @@ fn 建命令行参数() -> 值 {
 fn 单元测试_断言相等(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     let a = 取实参(&args, 0)?;
     let b = 取实参(&args, 1)?;
-    let same = vm.compare(crate::语法树::比较运算::Eq, &a, &b)?.为真();
+    let same = vm.compare(crate::语法树::比较运算::相等, &a, &b)?.为真();
     if !same {
         let ra = vm.表示(&a)?;
         let rb = vm.表示(&b)?;
@@ -3250,7 +3250,7 @@ fn 单元测试_断言相等(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 
 fn 单元测试_断言不等(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     let a = 取实参(&args, 0)?;
     let b = 取实参(&args, 1)?;
-    let same = vm.compare(crate::语法树::比较运算::Eq, &a, &b)?.为真();
+    let same = vm.compare(crate::语法树::比较运算::相等, &a, &b)?.为真();
     if same {
         let ra = vm.表示(&a)?;
         return Err(运行时错误::新建("AssertionError", format!("断言失败：{} == {}", ra, ra)));
@@ -4104,7 +4104,7 @@ fn 迭代工具_累加(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行
             None => it,
             Some(prev) => match &func {
                 Some(f) => vm.调用值(f, vec![prev, it], vec![])?,
-                None => vm.binary_op(二元运算::Add, &prev, &it)?,
+                None => vm.binary_op(二元运算::加, &prev, &it)?,
             },
         });
         out.push(acc.clone().unwrap());
@@ -5336,7 +5336,7 @@ fn 数学_连乘(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错
     let items = vm.迭代为列表(&取实参(&args, 0)?)?;
     let mut acc = 值::整数(1);
     for it in items {
-        acc = vm.binary_op(二元运算::Mul, &acc, &it)?;
+        acc = vm.binary_op(二元运算::乘, &acc, &it)?;
     }
     Ok(acc)
 }

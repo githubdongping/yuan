@@ -716,7 +716,7 @@ fn extremum(vm: &mut 虚拟机, args: Vec<值>, want_max: bool, en: &str) -> Res
     let mut best_key = keyof(vm, &best)?;
     for c in cands.iter().skip(1) {
         let ck = keyof(vm, c)?;
-        let op = if want_max { 比较运算::Gt } else { 比较运算::Lt };
+        let op = if want_max { 比较运算::大于 } else { 比较运算::小于 };
         if vm.compare(op, &ck, &best_key)?.为真() {
             best = c.clone();
             best_key = ck;
@@ -786,7 +786,7 @@ fn bi_sum(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     }
     let mut acc = start;
     for it in &items {
-        acc = vm.binary_op(crate::语法树::二元运算::Add, &acc, it)?;
+        acc = vm.binary_op(crate::语法树::二元运算::加, &acc, it)?;
     }
     Ok(acc)
 }
@@ -820,7 +820,7 @@ fn bi_sorted(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误>
     for i in 1..n {
         let mut j = i;
         while j > 0 {
-            let lt = vm.compare(比较运算::Lt, &keyed[j].0, &keyed[j - 1].0)?.为真();
+            let lt = vm.compare(比较运算::小于, &keyed[j].0, &keyed[j - 1].0)?.为真();
             let swap = if reverse { !lt } else { lt };
             if swap {
                 keyed.swap(j, j - 1);
@@ -1020,8 +1020,8 @@ fn bi_divmod(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误>
     if args.len() != 2 {
         return Err(typo("商余() 需要两个参数"));
     }
-    let a = vm.binary_op(crate::语法树::二元运算::FloorDiv, &args[0], &args[1])?;
-    let b = vm.binary_op(crate::语法树::二元运算::模块节点, &args[0], &args[1])?;
+    let a = vm.binary_op(crate::语法树::二元运算::整除, &args[0], &args[1])?;
+    let b = vm.binary_op(crate::语法树::二元运算::取模, &args[0], &args[1])?;
     Ok(值::元组(Rc::new(vec![a, b])))
 }
 
@@ -1043,7 +1043,7 @@ fn bi_pow(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
         return Err(typo("幂() 需要 2 或 3 个参数"));
     }
     if args.len() == 2 {
-        return vm.binary_op(crate::语法树::二元运算::Pow, &args[0], &args[1]);
+        return vm.binary_op(crate::语法树::二元运算::幂, &args[0], &args[1]);
     }
     let to_i = |v: &值| -> Result<i128, 运行时错误> {
         match v {

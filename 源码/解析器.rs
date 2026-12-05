@@ -595,19 +595,19 @@ impl 解析器对象 {
             _ => return None,
         };
         Some(match op {
-            "+=" => 语法树::二元运算::Add,
-            "-=" => 语法树::二元运算::Sub,
-            "*=" => 语法树::二元运算::Mul,
-            "/=" => 语法树::二元运算::Div,
-            "//=" => 语法树::二元运算::FloorDiv,
-            "%=" => 语法树::二元运算::模块节点,
-            "@=" => 语法树::二元运算::MatMul,
-            "&=" => 语法树::二元运算::BitAnd,
-            "|=" => 语法树::二元运算::BitOr,
-            "^=" => 语法树::二元运算::BitXor,
-            ">>=" => 语法树::二元运算::RShift,
-            "<<=" => 语法树::二元运算::LShift,
-            "**=" => 语法树::二元运算::Pow,
+            "+=" => 语法树::二元运算::加,
+            "-=" => 语法树::二元运算::减,
+            "*=" => 语法树::二元运算::乘,
+            "/=" => 语法树::二元运算::除,
+            "//=" => 语法树::二元运算::整除,
+            "%=" => 语法树::二元运算::取模,
+            "@=" => 语法树::二元运算::矩阵乘,
+            "&=" => 语法树::二元运算::按位与,
+            "|=" => 语法树::二元运算::按位或,
+            "^=" => 语法树::二元运算::按位异或,
+            ">>=" => 语法树::二元运算::右移,
+            "<<=" => 语法树::二元运算::左移,
+            "**=" => 语法树::二元运算::幂,
             _ => return None,
         })
     }
@@ -714,7 +714,7 @@ impl 解析器对象 {
         let pos = self.peek_pos();
         self.bump(); // 循环
         let target = self.解析_目标列表()?;
-        self.expect_kw(关键字种类::In)?;
+        self.expect_kw(关键字种类::在)?;
         let iter = self.解析_表达式列表()?;
         let body = self.解析_块()?;
         let orelse = if self.eat_kw(关键字种类::Else) {
@@ -1182,14 +1182,14 @@ impl 解析器对象 {
     /// 布尔或。
     fn 解析_或表达式(&mut self) -> Result<语法树::表达式, 编译错误> {
         let mut values = vec![self.解析_与表达式()?];
-        while self.eat_kw(关键字种类::Or) {
+        while self.eat_kw(关键字种类::或) {
             values.push(self.解析_与表达式()?);
         }
         if values.len() == 1 {
             Ok(values.pop().unwrap_or(语法树::表达式::None))
         } else {
             Ok(语法树::表达式::布尔运算 {
-                op: 语法树::布尔运算::Or,
+                op: 语法树::布尔运算::或,
                 values,
             })
         }
@@ -1198,14 +1198,14 @@ impl 解析器对象 {
     /// 布尔与。
     fn 解析_与表达式(&mut self) -> Result<语法树::表达式, 编译错误> {
         let mut values = vec![self.解析_非表达式()?];
-        while self.eat_kw(关键字种类::And) {
+        while self.eat_kw(关键字种类::与) {
             values.push(self.解析_非表达式()?);
         }
         if values.len() == 1 {
             Ok(values.pop().unwrap_or(语法树::表达式::None))
         } else {
             Ok(语法树::表达式::布尔运算 {
-                op: 语法树::布尔运算::And,
+                op: 语法树::布尔运算::与,
                 values,
             })
         }
@@ -1213,10 +1213,10 @@ impl 解析器对象 {
 
     /// 逻辑非。
     fn 解析_非表达式(&mut self) -> Result<语法树::表达式, 编译错误> {
-        if self.eat_kw(关键字种类::Not) {
+        if self.eat_kw(关键字种类::非) {
             let operand = self.解析_非表达式()?;
             return Ok(语法树::表达式::UnaryOp {
-                op: 语法树::一元运算::Not,
+                op: 语法树::一元运算::非,
                 operand: Box::new(operand),
             });
         }
@@ -1232,37 +1232,37 @@ impl 解析器对象 {
             // `extra` 表示该运算符额外占用的记号数：`是 非` / `非 在`
             // 这类两词写法要吃掉两个记号。
             let (op, extra) = if self.at_op("==") {
-                (Some(语法树::比较运算::Eq), 0)
+                (Some(语法树::比较运算::相等), 0)
             } else if self.at_op("!=") {
-                (Some(语法树::比较运算::NotEq), 0)
+                (Some(语法树::比较运算::不等), 0)
             } else if self.at_op("<=") {
-                (Some(语法树::比较运算::LtE), 0)
+                (Some(语法树::比较运算::小于等于), 0)
             } else if self.at_op(">=") {
-                (Some(语法树::比较运算::GtE), 0)
+                (Some(语法树::比较运算::大于等于), 0)
             } else if self.at_op("<") {
-                (Some(语法树::比较运算::Lt), 0)
+                (Some(语法树::比较运算::小于), 0)
             } else if self.at_op(">") {
-                (Some(语法树::比较运算::Gt), 0)
-            } else if self.at_kw(关键字种类::Is) {
+                (Some(语法树::比较运算::大于), 0)
+            } else if self.at_kw(关键字种类::是) {
                 // `是 非`（is not）
-                if self.peek_is_kw(1, 关键字种类::Not) {
-                    (Some(语法树::比较运算::IsNot), 1)
+                if self.peek_is_kw(1, 关键字种类::非) {
+                    (Some(语法树::比较运算::不是), 1)
                 } else {
-                    (Some(语法树::比较运算::Is), 0)
+                    (Some(语法树::比较运算::是), 0)
                 }
-            } else if self.at_kw(关键字种类::In) {
-                (Some(语法树::比较运算::In), 0)
-            } else if self.at_kw(关键字种类::Not) {
+            } else if self.at_kw(关键字种类::在) {
+                (Some(语法树::比较运算::在), 0)
+            } else if self.at_kw(关键字种类::非) {
                 // `非 在`（not in）
-                if self.peek_is_kw(1, 关键字种类::In) {
-                    (Some(语法树::比较运算::NotIn), 1)
+                if self.peek_is_kw(1, 关键字种类::在) {
+                    (Some(语法树::比较运算::不在), 1)
                 } else {
                     (None, 0)
                 }
-            } else if self.at_kw(关键字种类::IsNot) {
-                (Some(语法树::比较运算::IsNot), 0)
-            } else if self.at_kw(关键字种类::NotIn) {
-                (Some(语法树::比较运算::NotIn), 0)
+            } else if self.at_kw(关键字种类::不是) {
+                (Some(语法树::比较运算::不是), 0)
+            } else if self.at_kw(关键字种类::不在) {
+                (Some(语法树::比较运算::不在), 0)
             } else {
                 (None, 0)
             };
@@ -1301,7 +1301,7 @@ impl 解析器对象 {
             let right = self.解析_按位异或()?;
             left = 语法树::表达式::二元运算 {
                 left: Box::new(left),
-                op: 语法树::二元运算::BitOr,
+                op: 语法树::二元运算::按位或,
                 right: Box::new(right),
             };
         }
@@ -1316,7 +1316,7 @@ impl 解析器对象 {
             let right = self.解析_按位与()?;
             left = 语法树::表达式::二元运算 {
                 left: Box::new(left),
-                op: 语法树::二元运算::BitXor,
+                op: 语法树::二元运算::按位异或,
                 right: Box::new(right),
             };
         }
@@ -1331,7 +1331,7 @@ impl 解析器对象 {
             let right = self.解析_移位()?;
             left = 语法树::表达式::二元运算 {
                 left: Box::new(left),
-                op: 语法树::二元运算::BitAnd,
+                op: 语法树::二元运算::按位与,
                 right: Box::new(right),
             };
         }
@@ -1343,9 +1343,9 @@ impl 解析器对象 {
         let mut left = self.解析_算术表达式()?;
         loop {
             let op = if self.at_op("<<") {
-                语法树::二元运算::LShift
+                语法树::二元运算::左移
             } else if self.at_op(">>") {
-                语法树::二元运算::RShift
+                语法树::二元运算::右移
             } else {
                 break;
             };
@@ -1365,9 +1365,9 @@ impl 解析器对象 {
         let mut left = self.解析_项()?;
         loop {
             let op = if self.at_op("+") {
-                语法树::二元运算::Add
+                语法树::二元运算::加
             } else if self.at_op("-") {
-                语法树::二元运算::Sub
+                语法树::二元运算::减
             } else {
                 break;
             };
@@ -1387,15 +1387,15 @@ impl 解析器对象 {
         let mut left = self.解析_一元()?;
         loop {
             let op = if self.at_op("*") {
-                语法树::二元运算::Mul
+                语法树::二元运算::乘
             } else if self.at_op("//") {
-                语法树::二元运算::FloorDiv
+                语法树::二元运算::整除
             } else if self.at_op("/") {
-                语法树::二元运算::Div
+                语法树::二元运算::除
             } else if self.at_op("%") {
-                语法树::二元运算::模块节点
+                语法树::二元运算::取模
             } else if self.at_op("@") {
-                语法树::二元运算::MatMul
+                语法树::二元运算::矩阵乘
             } else {
                 break;
             };
@@ -1413,11 +1413,11 @@ impl 解析器对象 {
     /// 一元运算。
     fn 解析_一元(&mut self) -> Result<语法树::表达式, 编译错误> {
         let op = if self.at_op("-") {
-            Some(语法树::一元运算::USub)
+            Some(语法树::一元运算::负)
         } else if self.at_op("+") {
-            Some(语法树::一元运算::UAdd)
+            Some(语法树::一元运算::正)
         } else if self.at_op("~") {
-            Some(语法树::一元运算::Invert)
+            Some(语法树::一元运算::按位取反)
         } else {
             None
         };
@@ -1441,7 +1441,7 @@ impl 解析器对象 {
             let right = self.解析_一元()?;
             return Ok(语法树::表达式::二元运算 {
                 left: Box::new(base),
-                op: 语法树::二元运算::Pow,
+                op: 语法树::二元运算::幂,
                 right: Box::new(right),
             });
         }
@@ -1930,7 +1930,7 @@ impl 解析器对象 {
                 break;
             }
             let target = self.解析_目标列表()?;
-            self.expect_kw(关键字种类::In)?;
+            self.expect_kw(关键字种类::在)?;
             let iter = self.解析_或表达式()?;
             let mut ifs = Vec::new();
             while self.at_kw(关键字种类::If) {
@@ -2088,7 +2088,7 @@ impl 解析器对象 {
             记号种类::FStr(_) => true,
             记号种类::关键字实参(k) => matches!(
                 k,
-                关键字种类::True | 关键字种类::False | 关键字种类::None | 关键字种类::Lambda | 关键字种类::Await | 关键字种类::Yield | 关键字种类::Not
+                关键字种类::True | 关键字种类::False | 关键字种类::None | 关键字种类::Lambda | 关键字种类::Await | 关键字种类::Yield | 关键字种类::非
             ),
             记号种类::操作(o) => matches!(o.as_str(), "(" | "[" | "{" | "-" | "+" | "~" | "*"),
             _ => false,
@@ -2106,7 +2106,7 @@ impl 解析器对象 {
         if alts.len() == 1 {
             Ok(alts.pop().unwrap_or(语法树::模式节点::Wildcard))
         } else {
-            Ok(语法树::模式节点::Or(alts))
+            Ok(语法树::模式节点::或(alts))
         }
     }
 

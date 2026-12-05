@@ -1477,7 +1477,7 @@ fn list_remove(vm: &mut crate::虚拟机::虚拟机, args: Vec<值>) -> Result<�
     let target = arg(&args, 1, "remove")?;
     let items = l.borrow().clone();
     for (i, it) in items.iter().enumerate() {
-        if vm.compare(crate::语法树::比较运算::Eq, it, target)?.为真() {
+        if vm.compare(crate::语法树::比较运算::相等, it, target)?.为真() {
             l.borrow_mut().remove(i);
             return Ok(值::空);
         }
@@ -1514,7 +1514,7 @@ fn list_index(vm: &mut crate::虚拟机::虚拟机, args: Vec<值>) -> Result<�
     let target = arg(&args, 1, "index")?;
     let items = l.borrow().clone();
     for (i, it) in items.iter().enumerate() {
-        if vm.compare(crate::语法树::比较运算::Eq, it, target)?.为真() {
+        if vm.compare(crate::语法树::比较运算::相等, it, target)?.为真() {
             return Ok(值::整数(i as i64));
         }
     }
@@ -1526,7 +1526,7 @@ fn list_count(vm: &mut crate::虚拟机::虚拟机, args: Vec<值>) -> Result<�
     let items = l.borrow().clone();
     let mut n = 0i64;
     for it in &items {
-        if vm.compare(crate::语法树::比较运算::Eq, it, target)?.为真() {
+        if vm.compare(crate::语法树::比较运算::相等, it, target)?.为真() {
             n += 1;
         }
     }
@@ -1563,7 +1563,7 @@ fn list_sort(vm: &mut crate::虚拟机::虚拟机, args: Vec<值>) -> Result<值
     for i in 1..n {
         let mut j = i;
         while j > 0 {
-            let less = vm.compare(crate::语法树::比较运算::Lt, &pairs[j].0, &pairs[j - 1].0)?;
+            let less = vm.compare(crate::语法树::比较运算::小于, &pairs[j].0, &pairs[j - 1].0)?;
             let lt = less.为真();
             let swap = if reverse { !lt } else { lt };
             if swap {
@@ -1879,7 +1879,7 @@ fn tuple_count(vm: &mut crate::虚拟机::虚拟机, args: Vec<值>) -> Result<�
     let target = arg(&args, 1, "count")?;
     let mut n = 0i64;
     for it in t.iter() {
-        if vm.compare(crate::语法树::比较运算::Eq, it, target)?.为真() {
+        if vm.compare(crate::语法树::比较运算::相等, it, target)?.为真() {
             n += 1;
         }
     }
@@ -1889,7 +1889,7 @@ fn tuple_index(vm: &mut crate::虚拟机::虚拟机, args: Vec<值>) -> Result<�
     let t = a_tuple(&args, 0, "index")?;
     let target = arg(&args, 1, "index")?;
     for (i, it) in t.iter().enumerate() {
-        if vm.compare(crate::语法树::比较运算::Eq, it, target)?.为真() {
+        if vm.compare(crate::语法树::比较运算::相等, it, target)?.为真() {
             return Ok(值::整数(i as i64));
         }
     }
