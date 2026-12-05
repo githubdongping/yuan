@@ -1317,7 +1317,7 @@ impl 编译器对象 {
         let code_idx = self.compile_class_body(c, scope, &c.名称, pos)?;
 
         // 2. 基类（运行时求值，压在栈上）。
-        for b in &c.bases {
+        for b in &c.基类 {
             self.compile_expr(b, pos)?;
         }
         // 2b. 类关键字（`元类=...`、`__初始化子类__` 的额外参数）。
@@ -1344,7 +1344,7 @@ impl 编译器对象 {
         self.emit(
             操作::MakeClass {
                 code: code_idx,
-                nbases: c.bases.len(),
+                nbases: c.基类.len(),
                 name: name_idx,
                 kwnames: kw_names,
             },

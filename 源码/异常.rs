@@ -279,7 +279,7 @@ impl 异常登记表 {
             };
             install_names(&t, en);
             // 字典补齐后再算一次槽表，`__名称__`、`__文档__` 等槽才有效。
-            t.slots.borrow_mut().fill(&t);
+            t.槽位表.borrow_mut().fill(&t);
 
             reg.types.insert(en.to_string(), t.clone());
             reg.by_chinese.insert(zh.to_string(), t);
@@ -301,7 +301,7 @@ impl 异常登记表 {
             )
             .unwrap_or_else(|e| panic!("重建异常类型 ExceptionGroup 失败：{}", e));
             install_names(&t, "ExceptionGroup");
-            t.slots.borrow_mut().fill(&t);
+            t.槽位表.borrow_mut().fill(&t);
             reg.types.insert("ExceptionGroup".to_string(), t.clone());
             reg.by_chinese.insert("异常组".to_string(), t);
             reg.en_of_chinese.insert("异常组".to_string(), "ExceptionGroup".to_string());
@@ -364,7 +364,7 @@ impl 异常登记表 {
         );
 
         Ok(值::new_instance(实例 {
-            class: t.clone(),
+            所属类: t.clone(),
             字典字段: RefCell::new(dict),
             payload: RefCell::new(None),
         }))
@@ -442,7 +442,7 @@ mod tests {
         };
         let base_of = |name: &str| -> String {
             let t = reg.取(name).unwrap();
-            let bases = t.bases.borrow();
+            let bases = t.基类.borrow();
             assert_eq!(bases.len(), 1, "{} 应当恰有一个直接基类", name);
             let base_name = bases[0].名称.borrow().clone();
             base_name
@@ -465,7 +465,7 @@ mod tests {
         assert_eq!(base_of("DeprecationWarning"), zh("Exception"));
 
         // 根节点没有基类。
-        assert!(reg.取("BaseException").unwrap().bases.borrow().is_empty());
+        assert!(reg.取("BaseException").unwrap().基类.borrow().is_empty());
 
         // 表里的每一条都指向真实存在的基类。
         for &(en, base) in 异常层级 {
@@ -478,7 +478,7 @@ mod tests {
         // MRO 里能看到祖先，捕获取代异常时才能被 `捕获 异常:` 接住。
         let mro_names: Vec<String> = {
             let t = reg.取("UnicodeDecodeError").unwrap();
-            let mro = t.mro.borrow();
+            let mro = t.方法解析顺序.borrow();
             mro.iter().map(|t| t.名称.borrow().clone()).collect()
         };
         assert!(mro_names.contains(&zh("Exception")));
@@ -487,7 +487,7 @@ mod tests {
         // 分层的异常也能沿 MRO 被祖先接住。
         let mro_names: Vec<String> = {
             let t = reg.取("BrokenPipeError").unwrap();
-            let mro = t.mro.borrow();
+            let mro = t.方法解析顺序.borrow();
             mro.iter().map(|t| t.名称.borrow().clone()).collect()
         };
         assert!(mro_names.contains(&zh("ConnectionError")));
@@ -501,7 +501,7 @@ mod tests {
         let (class_name, message, args) = match &v {
             值::实例(i) => {
                 let inst = i.borrow();
-                let class_name = inst.class.名称.borrow().clone();
+                let class_name = inst.所属类.名称.borrow().clone();
                 let message = match inst.字典字段.borrow().get("__消息__") {
                     Some(值::文本(s)) => Some(s.to_string()),
                     _ => None,

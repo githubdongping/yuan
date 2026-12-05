@@ -891,7 +891,7 @@ impl 解析器对象 {
         Ok(stmt(
             语法树::语句::类定义(语法树::类定义 {
                 名称: name,
-                bases,
+                基类: bases,
                 keywords,
                 body,
                 decorators,

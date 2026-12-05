@@ -4931,7 +4931,7 @@ fn 命名元组值(obj: &值) -> Vec<值> {
     match obj {
         值::实例(inst) => {
             let names: Vec<String> = {
-                let cls = inst.borrow().class.clone();
+                let cls = inst.borrow().所属类.clone();
                 命名元组字段名(&cls)
             };
             let fields = inst.borrow().字典字段.borrow().clone();
@@ -4963,7 +4963,7 @@ fn 命名元组取项(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行
             // `点["字段名"]` 也允许。
             let names: Vec<String> = match &obj {
                 值::实例(inst) => {
-                    let cls = inst.borrow().class.clone();
+                    let cls = inst.borrow().所属类.clone();
                     命名元组字段名(&cls)
                 }
                 _ => Vec::new(),
@@ -4999,7 +4999,7 @@ fn 命名元组表示(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行�
     let obj = 取实参(&args, 0)?;
     let (name, names) = match &obj {
         值::实例(inst) => {
-            let cls = inst.borrow().class.clone();
+            let cls = inst.borrow().所属类.clone();
             let nm = cls.名称.borrow().clone();
             (nm, 命名元组字段名(&cls))
         }
@@ -5023,7 +5023,7 @@ fn 命名元组字段(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行
     let obj = 取实参(&args, 0)?;
     let names = match &obj {
         值::实例(inst) => {
-            let cls = inst.borrow().class.clone();
+            let cls = inst.borrow().所属类.clone();
             命名元组字段名(&cls)
         }
         _ => Vec::new(),
@@ -5038,7 +5038,7 @@ fn 命名元组转字典(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运
     let obj = 取实参(&args, 0)?;
     let names = match &obj {
         值::实例(inst) => {
-            let cls = inst.borrow().class.clone();
+            let cls = inst.borrow().所属类.clone();
             命名元组字段名(&cls)
         }
         _ => Vec::new(),
@@ -5057,14 +5057,14 @@ fn 命名元组替换(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行�
     let changes = 取实参(&args, 1)?;
     let names = match &obj {
         值::实例(inst) => {
-            let cls = inst.borrow().class.clone();
+            let cls = inst.borrow().所属类.clone();
             命名元组字段名(&cls)
         }
         _ => Vec::new(),
     };
     let mut values = 命名元组值(&obj);
     let cls = match &obj {
-        值::实例(inst) => inst.borrow().class.clone(),
+        值::实例(inst) => inst.borrow().所属类.clone(),
         _ => return Err(文本错误("替换 只能用在命名元组上")),
     };
     if let 值::字典(d) = &changes {

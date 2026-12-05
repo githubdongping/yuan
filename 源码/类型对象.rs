@@ -202,27 +202,27 @@ pub struct 类型对象 {
     /// 类型名（中文）。
     pub 名称: RefCell<String>,
     /// 直接基类。
-    pub bases: RefCell<Vec<Rc<类型对象>>>,
+    pub 基类: RefCell<Vec<Rc<类型对象>>>,
     /// 方法解析顺序（C3 线性化），第一个是自身。
-    pub mro: RefCell<Vec<Rc<类型对象>>>,
+    pub 方法解析顺序: RefCell<Vec<Rc<类型对象>>>,
     /// 类型自己的命名空间。
     pub 字典字段: RefCell<HashMap<String, 值>>,
     /// 特殊方法槽表。
-    pub slots: RefCell<槽位表>,
+    pub 槽位表: RefCell<槽位表>,
     /// 类型种类。
     pub 种类: 类型种类,
     /// 元类：创建本类型的那个类。`空` 表示内建 `类型`。
     pub metaclass: RefCell<Option<Rc<类型对象>>>,
     /// 是否为用户用 `类` 语句定义的类。
-    pub is_user_defined: bool,
+    pub 是用户定义: bool,
     /// 是否为异常类。
-    pub is_exception: bool,
+    pub 是异常: bool,
 }
 
 impl 类型对象 {
     /// 在 MRO 中按名字查找（对应 `_PyType_Lookup`）。
     pub fn 在继承链查找(&self, name: &str) -> Option<值> {
-        for t in self.mro.borrow().iter() {
+        for t in self.方法解析顺序.borrow().iter() {
             if let Some(v) = t.字典字段.borrow().get(name) {
                 return Some(v.clone());
             }
@@ -241,7 +241,7 @@ impl 类型对象 {
     /// 自身在 MRO 中的位置（0 表示自身）。
     pub fn mro_index(&self) -> Option<usize> {
         let me = self as *const 类型对象;
-        self.mro
+        self.方法解析顺序
             .borrow()
             .iter()
             .position(|t| std::ptr::eq(Rc::as_ptr(t), me))
@@ -292,20 +292,20 @@ pub fn type_new(
 ) -> Result<Rc<类型对象>, 运行时错误> {
     let t = Rc::new(类型对象 {
         名称: RefCell::new(name.to_string()),
-        bases: RefCell::new(bases.to_vec()),
-        mro: RefCell::new(Vec::new()),
+        基类: RefCell::new(bases.to_vec()),
+        方法解析顺序: RefCell::new(Vec::new()),
         字典字段: RefCell::new(dict),
-        slots: RefCell::new(槽位表::default()),
+        槽位表: RefCell::new(槽位表::default()),
         种类: kind,
         metaclass: RefCell::new(None),
-        is_user_defined,
-        is_exception: kind == 类型种类::Exception,
+        是用户定义: is_user_defined,
+        是异常: kind == 类型种类::Exception,
     });
 
     // MRO = [自身] + C3(bases 的 MRO 序列)
     let mut seqs: Vec<Vec<Rc<类型对象>>> = Vec::new();
     for b in bases {
-        seqs.push(b.mro.borrow().clone());
+        seqs.push(b.方法解析顺序.borrow().clone());
     }
     seqs.push(bases.to_vec());
     let mro = c3_merge(seqs).ok_or_else(|| {
@@ -316,9 +316,9 @@ pub fn type_new(
     })?;
     let mut full = vec![t.clone()];
     full.extend(mro);
-    *t.mro.borrow_mut() = full;
+    *t.方法解析顺序.borrow_mut() = full;
 
-    t.slots.borrow_mut().fill(&t);
+    t.槽位表.borrow_mut().fill(&t);
     Ok(t)
 }
 
@@ -327,7 +327,7 @@ pub fn type_new(
 /// 对应 CPython 的 `_PyObject_HasLen` 判定与 `tp_descr_set` 存在性检查。
 pub fn is_data_descriptor(v: &值) -> bool {
     if let 值::实例(inst) = v {
-        let t = &inst.borrow().class;
+        let t = &inst.borrow().所属类;
         return t.查特殊方法("__设置描述器__", "__set__").is_some()
             || t.查特殊方法("__删除描述器__", "__delete__").is_some();
     }

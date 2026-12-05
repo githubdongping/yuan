@@ -209,14 +209,14 @@ fn children_of(v: &值, out: &mut Vec<值>) {
                 if let Some(p) = i.payload.borrow().as_ref() {
                     out.push(p.clone());
                 }
-                out.push(值::类型(i.class.clone()));
+                out.push(值::类型(i.所属类.clone()));
             }
         }
         值::类型(t) => {
             for val in t.字典字段.borrow().values() {
                 out.push(val.clone());
             }
-            for b in t.bases.borrow().iter() {
+            for b in t.基类.borrow().iter() {
                 out.push(值::类型(b.clone()));
             }
         }
@@ -427,7 +427,7 @@ mod 测试 {
         )
         .unwrap();
         值::new_instance(实例 {
-            class: t,
+            所属类: t,
             字典字段: RefCell::new(std::collections::HashMap::new()),
             payload: RefCell::new(None),
         })

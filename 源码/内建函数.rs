@@ -161,7 +161,7 @@ pub fn install(vm: &mut 虚拟机) -> Result<(), 运行时错误> {
         let init = bf("__初始化__", "__init__", bi_type_init);
         d.insert("__初始化__".to_string(), init.clone());
     }
-    type_t.slots.borrow_mut().fill(&type_t);
+    type_t.槽位表.borrow_mut().fill(&type_t);
     let object_t = bt.object_type.clone();
     {
         let mut d = object_t.字典字段.borrow_mut();
@@ -170,7 +170,7 @@ pub fn install(vm: &mut 虚拟机) -> Result<(), 运行时错误> {
         let hook = bf("__初始化子类__", "__init_subclass__", bi_object_init_subclass);
         d.insert("__初始化子类__".to_string(), hook.clone());
     }
-    object_t.slots.borrow_mut().fill(&object_t);
+    object_t.槽位表.borrow_mut().fill(&object_t);
 
     // —— 常量 ——
     b.insert("真".to_string(), 值::布尔(true));
@@ -434,7 +434,7 @@ fn bi_len(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
         值::集合(s) => s.borrow().长度() as i64,
         值::冻结集合(s) => s.len() as i64,
         值::实例(i) => {
-            let t = i.borrow().class.clone();
+            let t = i.borrow().所属类.clone();
             match t.查特殊方法("__长度__", "__len__") {
                 Some(f) => {
                     let r = vm.调用值(&f, vec![v.clone()], vec![])?;
@@ -596,7 +596,7 @@ fn bi_object_new(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时�
         _ => return Err(typo("对象.__新建__() 的第一个参数必须是类型")),
     };
     Ok(值::new_instance(crate::值模块::实例 {
-        class: cls,
+        所属类: cls,
         字典字段: RefCell::new(HashMap::new()),
         payload: RefCell::new(None),
     }))
@@ -623,7 +623,7 @@ fn bi_isinstance(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错
     for t in &targets {
         if Rc::ptr_eq(&actual, t)
             || actual
-                .mro
+                .方法解析顺序
                 .borrow()
                 .iter()
                 .any(|x| Rc::ptr_eq(x, t))
@@ -643,7 +643,7 @@ fn bi_issubclass(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错
     };
     let _ = vm;
     Ok(值::布尔(
-        Rc::ptr_eq(&ta, &tb) || ta.mro.borrow().iter().any(|x| Rc::ptr_eq(x, &tb)),
+        Rc::ptr_eq(&ta, &tb) || ta.方法解析顺序.borrow().iter().any(|x| Rc::ptr_eq(x, &tb)),
     ))
 }
 
@@ -653,7 +653,7 @@ fn bi_callable(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错�
     let ok = matches!(
         v,
         值::函数(_) | 值::内建(_) | 值::绑定方法(_) | 值::类型(_)
-    ) || matches!(v, 值::实例(i) if i.borrow().class.查特殊方法("__调用__", "__call__").is_some());
+    ) || matches!(v, 值::实例(i) if i.borrow().所属类.查特殊方法("__调用__", "__call__").is_some());
     Ok(值::布尔(ok))
 }
 
@@ -903,7 +903,7 @@ fn bi_hash(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     let v = arg(&args, 0, "hash")?;
     // 自定义对象的哈希走 `__哈希__` 槽；其余按值本身。
     if let 值::实例(i) = v {
-        let t = i.borrow().class.clone();
+        let t = i.borrow().所属类.clone();
         if let Some(f) = t.查特殊方法("__哈希__", "__hash__") {
             let r = vm.调用值(&f, vec![v.clone()], vec![])?;
             return match r {
@@ -1191,7 +1191,7 @@ fn bi_locals(vm: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行时错误
 }
 
 fn 收集类名(cls: &Rc<crate::类型对象::类型对象>, out: &mut Vec<String>) {
-    for t in cls.mro.borrow().iter() {
+    for t in cls.方法解析顺序.borrow().iter() {
         out.extend(t.字典字段.borrow().keys().cloned());
     }
 }
@@ -1202,7 +1202,7 @@ fn 目录项(对象: &值) -> Vec<String> {
             let (cls, keys) = {
                 let i = inst.borrow();
                 let keys: Vec<String> = i.字典字段.borrow().keys().cloned().collect();
-                (i.class.clone(), keys)
+                (i.所属类.clone(), keys)
             };
             let mut out = keys;
             收集类名(&cls, &mut out);
@@ -1449,7 +1449,7 @@ fn prop_field(v: &值, key: &str) -> 值 {
 fn prop_with(v: &值, key: &str, val: 值) -> 值 {
     match v {
         值::实例(i) => {
-            let class = i.borrow().class.clone();
+            let class = i.borrow().所属类.clone();
             let mut d = i.borrow().字典字段.borrow().clone();
             d.insert(key.to_string(), val);
             值::new_instance_with(&class, d)
@@ -1596,7 +1596,7 @@ fn bi_property(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错�
         args.get(1).cloned().unwrap_or(值::空),
     );
     Ok(值::new_instance(实例 {
-        class: pt,
+        所属类: pt,
         字典字段: RefCell::new(dict),
         payload: RefCell::new(None),
     }))
@@ -1609,7 +1609,7 @@ fn bi_classmethod(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时�
     let mut dict = HashMap::new();
     dict.insert("函数".to_string(), f);
     Ok(值::new_instance(实例 {
-        class: t,
+        所属类: t,
         字典字段: RefCell::new(dict),
         payload: RefCell::new(None),
     }))
@@ -1625,7 +1625,7 @@ fn bi_staticmethod(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时�
     let mut dict = HashMap::new();
     dict.insert("函数".to_string(), f);
     Ok(值::new_instance(实例 {
-        class: t,
+        所属类: t,
         字典字段: RefCell::new(dict),
         payload: RefCell::new(None),
     }))

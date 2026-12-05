@@ -437,7 +437,7 @@ impl 构建器 {
         for d in &c.decorators {
             self.visit_expr(d);
         }
-        for b in &c.bases {
+        for b in &c.基类 {
             self.visit_expr(b);
         }
         for k in &c.keywords {

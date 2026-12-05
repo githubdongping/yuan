@@ -3126,7 +3126,7 @@ fn gen_send(vm: &mut crate::虚拟机::虚拟机, args: Vec<值>) -> Result<值,
 fn gen_throw(vm: &mut crate::虚拟机::虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     let g = a_generator(&args, "throw")?;
     let exc = match args.get(1).cloned().unwrap_or(值::空) {
-        值::类型(t) if t.is_exception => vm.调用值(&值::类型(t), vec![], vec![])?,
+        值::类型(t) if t.是异常 => vm.调用值(&值::类型(t), vec![], vec![])?,
         other => other,
     };
     match vm.resume_generator_ex(&g, None, Some(exc))? {
@@ -3358,8 +3358,8 @@ fn memoryview_cast(_vm: &mut crate::虚拟机::虚拟机, args: Vec<值>) -> Res
         _ => return Err(运行时错误::新建("TypeError", "“转换”需要格式字符串")),
     };
     let (format, itemsize) = 解析_内存视图格式(&fmt)?;
-    let elem_count = m.nbytes / itemsize;
-    if elem_count * itemsize != m.nbytes {
+    let elem_count = m.字节数 / itemsize;
+    if elem_count * itemsize != m.字节数 {
         return Err(运行时错误::新建(
             "ValueError",
             "“转换”的字节长度不是元素大小的整数倍",
@@ -3406,15 +3406,15 @@ fn memoryview_cast(_vm: &mut crate::虚拟机::虚拟机, args: Vec<值>) -> Res
         }
     };
     let total: usize = shape.iter().product();
-    if total * itemsize != m.nbytes {
+    if total * itemsize != m.字节数 {
         return Err(运行时错误::新建(
             "ValueError",
             "“转换”的形状与字节长度不匹配",
         ));
     }
     Ok(值::内存视图(Rc::new(crate::值模块::内存视图对象::contiguous(
-        m.buf.clone(),
-        m.off,
+        m.缓冲.clone(),
+        m.偏移,
         format,
         itemsize,
         shape,
@@ -3423,33 +3423,33 @@ fn memoryview_cast(_vm: &mut crate::虚拟机::虚拟机, args: Vec<值>) -> Res
 
 fn memoryview_format(_vm: &mut crate::虚拟机::虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     let m = mv_obj(&args[0])?;
-    Ok(值::文本(m.format.clone()))
+    Ok(值::文本(m.格式.clone()))
 }
 
 fn memoryview_itemsize(_vm: &mut crate::虚拟机::虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     let m = mv_obj(&args[0])?;
-    Ok(值::整数(m.itemsize as i64))
+    Ok(值::整数(m.项大小 as i64))
 }
 
 fn memoryview_shape(_vm: &mut crate::虚拟机::虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     let m = mv_obj(&args[0])?;
-    let shape: Vec<值> = if m.shape.is_empty() {
+    let shape: Vec<值> = if m.形状.is_empty() {
         vec![值::整数(m.长度() as i64)]
     } else {
-        m.shape.iter().map(|d| 值::整数(*d as i64)).collect()
+        m.形状.iter().map(|d| 值::整数(*d as i64)).collect()
     };
     Ok(值::列表(Rc::new(std::cell::RefCell::new(shape))))
 }
 
 fn memoryview_nbytes(_vm: &mut crate::虚拟机::虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     let m = mv_obj(&args[0])?;
-    Ok(值::整数(m.nbytes as i64))
+    Ok(值::整数(m.字节数 as i64))
 }
 
 fn memoryview_hex(_vm: &mut crate::虚拟机::虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     let m = mv_obj(&args[0])?;
-    let mut out = String::with_capacity(m.nbytes * 2);
-    for x in m.buf.borrow()[m.off..m.off + m.nbytes].iter() {
+    let mut out = String::with_capacity(m.字节数 * 2);
+    for x in m.缓冲.borrow()[m.偏移..m.偏移 + m.字节数].iter() {
         out.push_str(&format!("{:02x}", x));
     }
     Ok(值::文本(Rc::from(out.as_str())))

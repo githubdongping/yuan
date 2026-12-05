@@ -489,7 +489,7 @@ impl 检查器 {
                 self.pop_scope();
             }
             语句::类定义(cd) => {
-                for b in &cd.bases {
+                for b in &cd.基类 {
                     self.expr(b);
                 }
                 self.push_scope();

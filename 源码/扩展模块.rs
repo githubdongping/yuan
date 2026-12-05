@@ -83,7 +83,7 @@ fn 数据类实例(args: &[值]) -> Result<Rc<RefCell<crate::值模块::实例>>
 
 fn 数据类初始化(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     let inst = 数据类实例(&args)?;
-    let fields = 字段名列表(&inst.borrow().class);
+    let fields = 字段名列表(&inst.borrow().所属类);
     for (i, f) in fields.iter().enumerate() {
         let v = args.get(i + 1).cloned().unwrap_or(值::空);
         inst.borrow_mut().字典字段.borrow_mut().insert(f.clone(), v);
@@ -93,8 +93,8 @@ fn 数据类初始化(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行
 
 fn 数据类表示(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     let inst = 数据类实例(&args)?;
-    let name = inst.borrow().class.名称.borrow().clone();
-    let fields = 字段名列表(&inst.borrow().class);
+    let name = inst.borrow().所属类.名称.borrow().clone();
+    let fields = 字段名列表(&inst.borrow().所属类);
     let mut parts: Vec<String> = Vec::new();
     for f in &fields {
         let v = inst
@@ -111,7 +111,7 @@ fn 数据类表示(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时�
 
 fn 数据类字段(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     let inst = 数据类实例(&args)?;
-    let fields = 字段名列表(&inst.borrow().class);
+    let fields = 字段名列表(&inst.borrow().所属类);
     let out: Vec<值> = fields
         .iter()
         .map(|f| 值::文本(Rc::from(f.as_str())))
@@ -121,7 +121,7 @@ fn 数据类字段(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时
 
 fn 数据类替换(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     let inst = 数据类实例(&args)?;
-    let cls = inst.borrow().class.clone();
+    let cls = inst.borrow().所属类.clone();
     let fields = 字段名列表(&cls);
     let mut values: HashMap<String, 值> = inst.borrow().字典字段.borrow().clone();
     let kwargs = std::mem::take(&mut vm.pending_kwargs);

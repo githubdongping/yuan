@@ -123,7 +123,7 @@ struct 函数编译器<'a> {
     f: &'a 函数定义,
     a: 汇编,
     /// 变量名 → 栈槽编号（0 起，槽 i 位于 `rbp - 8*(i+1)`）。
-    slots: HashMap<String, usize>,
+    槽位表: HashMap<String, usize>,
     nslots: usize,
     arity: usize,
     epilogue_jumps: Vec<usize>,
@@ -144,7 +144,7 @@ impl<'a> 函数编译器<'a> {
         函数编译器 {
             f,
             a: 汇编::新建(),
-            slots,
+            槽位表: slots,
             nslots: arity,
             arity,
             epilogue_jumps: Vec::new(),
@@ -198,19 +198,19 @@ impl<'a> 函数编译器<'a> {
     }
 
     fn slot_read(&self, name: &str) -> Result<usize, String> {
-        self.slots
+        self.槽位表
             .get(name)
             .copied()
             .ok_or_else(|| format!("变量 `{}` 在赋值前被读取", name))
     }
 
     fn slot_write(&mut self, name: &str) -> usize {
-        if let Some(i) = self.slots.get(name) {
+        if let Some(i) = self.槽位表.get(name) {
             return *i;
         }
         let i = self.nslots;
         self.nslots += 1;
-        self.slots.insert(name.to_string(), i);
+        self.槽位表.insert(name.to_string(), i);
         i
     }
 
@@ -588,7 +588,7 @@ fn expr_name(e: &表达式) -> &'static str {
 /// 跨函数调用在编译期留的是「`mov r10, imm64` 里那个 0」，
 /// 这里拿到缓冲区实际地址后一次性回填成 `基址 + 目标函数偏移`。
 pub struct 即时编译模块 {
-    buf: crate::后端::即时编译::可执行缓冲,
+    缓冲: crate::后端::即时编译::可执行缓冲,
     addrs: HashMap<String, usize>,
 }
 
@@ -658,7 +658,7 @@ impl 即时编译模块 {
         for (i, f) in m.funcs.iter().enumerate() {
             addrs.insert(f.名称.clone(), base + l.offsets[i]);
         }
-        Ok(即时编译模块 { buf, addrs })
+        Ok(即时编译模块 { 缓冲: buf, addrs })
     }
 
     pub fn addr(&self, name: &str) -> Option<usize> {
@@ -690,7 +690,7 @@ impl 即时编译模块 {
 
     /// 缓冲区字节数（测试与诊断用）。
     pub fn code_len(&self) -> usize {
-        self.buf.allocated()
+        self.缓冲.allocated()
     }
 }
 

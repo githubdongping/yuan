@@ -28,28 +28,28 @@ pub type 原生函数 = fn(&mut crate::虚拟机::虚拟机, Vec<值>) -> Result
 /// `>i`），`shape` 为形状（空表示一维、长度由 `nbytes / itemsize` 得到）。
 #[derive(Clone, Debug)]
 pub struct 内存视图对象 {
-    pub buf: Rc<RefCell<Vec<u8>>>,
-    pub off: usize,
+    pub 缓冲: Rc<RefCell<Vec<u8>>>,
+    pub 偏移: usize,
     /// 元素总数 × itemsize（形状各维乘积 × 元素大小）。
-    pub nbytes: usize,
-    pub format: Rc<str>,
-    pub itemsize: usize,
-    pub shape: Vec<usize>,
+    pub 字节数: usize,
+    pub 格式: Rc<str>,
+    pub 项大小: usize,
+    pub 形状: Vec<usize>,
     /// 每一维前进一个元素跨过的字节数（可为负）。
-    pub strides: Vec<isize>,
+    pub 步长: Vec<isize>,
 }
 
 impl 内存视图对象 {
     /// 字节视图（格式 `B`、一维、连续）。
     pub fn 新建(buf: Rc<RefCell<Vec<u8>>>, off: usize, nbytes: usize) -> Self {
         内存视图对象 {
-            buf,
-            off,
-            nbytes,
-            format: Rc::from("B"),
-            itemsize: 1,
-            shape: vec![nbytes],
-            strides: vec![1],
+            缓冲: buf,
+            偏移: off,
+            字节数: nbytes,
+            格式: Rc::from("B"),
+            项大小: 1,
+            形状: vec![nbytes],
+            步长: vec![1],
         }
     }
 
@@ -71,39 +71,39 @@ impl 内存视图对象 {
         }
         let shape = if shape.is_empty() { vec![total] } else { shape };
         内存视图对象 {
-            buf,
-            off,
-            nbytes,
-            format,
-            itemsize,
-            shape,
-            strides,
+            缓冲: buf,
+            偏移: off,
+            字节数: nbytes,
+            格式: format,
+            项大小: itemsize,
+            形状: shape,
+            步长: strides,
         }
     }
 
     fn little_endian(&self) -> bool {
-        !(self.format.starts_with('>') || self.format.starts_with('!'))
+        !(self.格式.starts_with('>') || self.格式.starts_with('!'))
     }
 
     fn fmt_char(&self) -> char {
-        self.format.chars().last().unwrap_or('B')
+        self.格式.chars().last().unwrap_or('B')
     }
 
     /// 第一维长度（`len(memoryview)`）。
     pub fn 长度(&self) -> usize {
-        self.shape.first().copied().unwrap_or(0)
+        self.形状.first().copied().unwrap_or(0)
     }
 
     /// 元素总数（形状各维乘积）。
     pub fn elem_count(&self) -> usize {
-        let n: usize = self.shape.iter().product();
+        let n: usize = self.形状.iter().product();
         n.max(self.长度())
     }
 
     /// 第 `i` 个元素的**物理字节偏移**（第一维上按 stride 前进）。
     fn byte_of(&self, i: usize) -> usize {
-        let stride = self.strides.first().copied().unwrap_or(1);
-        (self.off as isize + i as isize * stride).max(0) as usize
+        let stride = self.步长.first().copied().unwrap_or(1);
+        (self.偏移 as isize + i as isize * stride).max(0) as usize
     }
 
     /// 解出第 `i` 个元素。
@@ -123,14 +123,14 @@ impl 内存视图对象 {
     }
 
     fn decode_at(&self, start: usize) -> Option<值> {
-        let end = start + self.itemsize;
-        if end > self.buf.borrow().len() {
+        let end = start + self.项大小;
+        if end > self.缓冲.borrow().len() {
             return None;
         }
-        let buf = self.buf.borrow();
+        let buf = self.缓冲.borrow();
         let le = self.little_endian();
         let b = |k: usize| buf[start + k];
-        Some(match (self.fmt_char(), self.itemsize) {
+        Some(match (self.fmt_char(), self.项大小) {
             ('b', 1) => 值::整数(b(0) as i8 as i64),
             ('B', 1) | ('c', 1) => 值::整数(b(0) as i64),
             ('h', 2) => 值::整数(if le {
@@ -186,8 +186,8 @@ impl 内存视图对象 {
     }
 
     fn encode_at(&self, start: usize, v: &值) -> bool {
-        let end = start + self.itemsize;
-        if end > self.buf.borrow().len() {
+        let end = start + self.项大小;
+        if end > self.缓冲.borrow().len() {
             return false;
         }
         let le = self.little_endian();
@@ -195,11 +195,11 @@ impl 内存视图对象 {
             Some(n) => n,
             None => match v {
                 值::浮点(f) => {
-                    let mut buf = self.buf.borrow_mut();
-                    if self.fmt_char() == 'f' && self.itemsize == 4 {
+                    let mut buf = self.缓冲.borrow_mut();
+                    if self.fmt_char() == 'f' && self.项大小 == 4 {
                         let b = (*f as f32).to_le_bytes();
                         if le { buf[start..end].copy_from_slice(&b[..4]); } else { buf[start..end].copy_from_slice(&(*f as f32).to_be_bytes()[..4]); }
-                    } else if self.fmt_char() == 'd' && self.itemsize == 8 {
+                    } else if self.fmt_char() == 'd' && self.项大小 == 8 {
                         if le { buf[start..end].copy_from_slice(&f.to_le_bytes()); } else { buf[start..end].copy_from_slice(&f.to_be_bytes()); }
                     } else {
                         return false;
@@ -209,8 +209,8 @@ impl 内存视图对象 {
                 _ => return false,
             },
         };
-        let mut buf = self.buf.borrow_mut();
-        match (self.fmt_char(), self.itemsize) {
+        let mut buf = self.缓冲.borrow_mut();
+        match (self.fmt_char(), self.项大小) {
             ('b', 1) | ('B', 1) | ('c', 1) => buf[start] = n as u8,
             ('h', 2) => { let b = (n as i16).to_le_bytes(); if le { buf[start..end].copy_from_slice(&b); } else { buf[start..end].copy_from_slice(&(n as i16).to_be_bytes()); } }
             ('H', 2) => { if le { buf[start..end].copy_from_slice(&(n as u16).to_le_bytes()); } else { buf[start..end].copy_from_slice(&(n as u16).to_be_bytes()); } }
@@ -225,27 +225,27 @@ impl 内存视图对象 {
 
     /// 取第 `i` 个一维子视图（多维下标用）。
     pub fn child(&self, i: usize) -> 内存视图对象 {
-        let stride = self.strides.first().copied().unwrap_or(1);
-        let off = (self.off as isize + i as isize * stride).max(0) as usize;
-        let shape = if self.shape.len() > 1 { self.shape[1..].to_vec() } else { vec![1] };
-        let strides = if self.strides.len() > 1 { self.strides[1..].to_vec() } else { vec![self.itemsize as isize] };
-        let nbytes = shape.iter().product::<usize>() * self.itemsize;
+        let stride = self.步长.first().copied().unwrap_or(1);
+        let off = (self.偏移 as isize + i as isize * stride).max(0) as usize;
+        let shape = if self.形状.len() > 1 { self.形状[1..].to_vec() } else { vec![1] };
+        let strides = if self.步长.len() > 1 { self.步长[1..].to_vec() } else { vec![self.项大小 as isize] };
+        let nbytes = shape.iter().product::<usize>() * self.项大小;
         内存视图对象 {
-            buf: self.buf.clone(),
-            off,
-            nbytes,
-            format: self.format.clone(),
-            itemsize: self.itemsize,
-            shape,
-            strides,
+            缓冲: self.缓冲.clone(),
+            偏移: off,
+            字节数: nbytes,
+            格式: self.格式.clone(),
+            项大小: self.项大小,
+            形状: shape,
+            步长: strides,
         }
     }
 
     /// 对第一维做切片（`step` 可为负），产生带 stride 的新视图。
     pub fn slice_first(&self, start: usize, stop: isize, step: isize) -> 内存视图对象 {
-        let stride0 = self.strides.first().copied().unwrap_or(1);
-        let off = (self.off as isize + start as isize * stride0).max(0) as usize;
-        let mut shape = self.shape.clone();
+        let stride0 = self.步长.first().copied().unwrap_or(1);
+        let off = (self.偏移 as isize + start as isize * stride0).max(0) as usize;
+        let mut shape = self.形状.clone();
         if shape.is_empty() {
             shape.push(0);
         }
@@ -264,26 +264,26 @@ impl 内存视图对象 {
             }
         }
         shape[0] = count;
-        let mut strides = self.strides.clone();
+        let mut strides = self.步长.clone();
         if strides.is_empty() {
-            strides.push(self.itemsize as isize);
+            strides.push(self.项大小 as isize);
         }
         strides[0] *= step;
-        let nbytes = shape.iter().product::<usize>() * self.itemsize;
+        let nbytes = shape.iter().product::<usize>() * self.项大小;
         内存视图对象 {
-            buf: self.buf.clone(),
-            off,
-            nbytes,
-            format: self.format.clone(),
-            itemsize: self.itemsize,
-            shape,
-            strides,
+            缓冲: self.缓冲.clone(),
+            偏移: off,
+            字节数: nbytes,
+            格式: self.格式.clone(),
+            项大小: self.项大小,
+            形状: shape,
+            步长: strides,
         }
     }
 
     /// 转成嵌套列表（与 `tolist()` 一致）。
     pub fn tolist(&self) -> 值 {
-        if self.shape.len() <= 1 {
+        if self.形状.len() <= 1 {
             let mut items = Vec::with_capacity(self.长度());
             for i in 0..self.长度() {
                 if let Some(v) = self.decode(i) {
@@ -292,8 +292,8 @@ impl 内存视图对象 {
             }
             return 值::列表(Rc::new(RefCell::new(items)));
         }
-        let mut items = Vec::with_capacity(self.shape[0]);
-        for i in 0..self.shape[0] {
+        let mut items = Vec::with_capacity(self.形状[0]);
+        for i in 0..self.形状[0] {
             items.push(self.child(i).tolist());
         }
         值::列表(Rc::new(RefCell::new(items)))
@@ -301,15 +301,15 @@ impl 内存视图对象 {
 
     /// 按元素顺序收集原始字节（非连续视图会逐元素收集）。
     pub fn tobytes(&self) -> Vec<u8> {
-        let mut out = Vec::with_capacity(self.nbytes);
-        if self.shape.len() <= 1 {
-            let buf = self.buf.borrow();
+        let mut out = Vec::with_capacity(self.字节数);
+        if self.形状.len() <= 1 {
+            let buf = self.缓冲.borrow();
             for i in 0..self.长度() {
                 let s = self.byte_of(i);
-                out.extend_from_slice(&buf[s..s + self.itemsize]);
+                out.extend_from_slice(&buf[s..s + self.项大小]);
             }
         } else {
-            for i in 0..self.shape[0] {
+            for i in 0..self.形状[0] {
                 out.extend(self.child(i).tobytes());
             }
         }
@@ -504,7 +504,7 @@ pub struct 迭代器对象 {
 #[derive(Debug)]
 pub struct 实例 {
     /// 所属类。
-    pub class: Rc<类型对象>,
+    pub 所属类: Rc<类型对象>,
     /// 实例属性字典，对应 CPython 的 `tp_dictoffset` 指向的 `__dict__`。
     pub 字典字段: RefCell<HashMap<String, 值>>,
     /// 内建基类的存储（继承自 列表/文本/字典/集合 时使用）。
@@ -692,7 +692,7 @@ impl 值 {
         dict: std::collections::HashMap<String, 值>,
     ) -> 值 {
         值::new_instance(实例 {
-            class: class.clone(),
+            所属类: class.clone(),
             字典字段: std::cell::RefCell::new(dict),
             payload: std::cell::RefCell::new(None),
         })
@@ -716,7 +716,7 @@ impl 值 {
             值::复数(re, im) => *re != 0.0 || *im != 0.0,
             值::分数(num, _) => *num != 0,
             值::十进制(v, _) => *v != 0,
-            值::内存视图(m) => m.nbytes != 0,
+            值::内存视图(m) => m.字节数 != 0,
             值::文本(s) => !s.is_empty(),
             值::字节串(b) => !b.is_empty(),
             值::字节数组(b) => !b.borrow().is_empty(),
@@ -935,11 +935,11 @@ impl PartialEq for 值 {
                 crate::值模块::decimal_cmp_parts(*a, *sa, *b, *sb) == Some(std::cmp::Ordering::Equal)
             }
             (值::内存视图(a), 值::内存视图(b)) => {
-                Rc::ptr_eq(&a.buf, &b.buf)
-                    && a.off == b.off
-                    && a.nbytes == b.nbytes
-                    && a.format == b.format
-                    && a.shape == b.shape
+                Rc::ptr_eq(&a.缓冲, &b.缓冲)
+                    && a.偏移 == b.偏移
+                    && a.字节数 == b.字节数
+                    && a.格式 == b.格式
+                    && a.形状 == b.形状
             }
             (值::部分(a), 值::部分(b)) => Rc::ptr_eq(a, b),
             (值::字节串(a), 值::字节串(b)) => a == b,
@@ -1075,9 +1075,9 @@ impl Hash for 值 {
             }
             值::内存视图(m) => {
                 state.write_u8(22);
-                state.write_usize(Rc::as_ptr(&m.buf) as usize);
-                state.write_usize(m.off);
-                state.write_usize(m.nbytes);
+                state.write_usize(Rc::as_ptr(&m.缓冲) as usize);
+                state.write_usize(m.偏移);
+                state.write_usize(m.字节数);
             }
             值::部分(p) => {
                 state.write_u8(23);
@@ -1170,7 +1170,7 @@ impl std::fmt::Debug for 值 {
             值::分数(num, den) => write!(fmt, "分数({}/{})", num, den),
             值::十进制(v, s) => write!(fmt, "十进制({:?}E-{})", v, s),
             值::内存视图(m) => {
-                write!(fmt, "内存视图({}..{})", m.off, m.off + m.nbytes)
+                write!(fmt, "内存视图({}..{})", m.偏移, m.偏移 + m.字节数)
             }
             值::部分(p) => write!(fmt, "部分函数({:?}, {:?})", p.func, p.实参),
             值::文本(s) => write!(fmt, "{:?}", s),
@@ -1185,7 +1185,7 @@ impl std::fmt::Debug for 值 {
             值::集合(s) => write!(fmt, "集合({:?})", s.borrow().entries),
             值::冻结集合(s) => write!(fmt, "冻结集合({:?})", s),
             值::实例(i) => {
-                write!(fmt, "实例<{}>", i.borrow().class.名称.borrow())
+                write!(fmt, "实例<{}>", i.borrow().所属类.名称.borrow())
             }
             值::类型(t) => write!(fmt, "<类型 {}>", t.名称.borrow()),
             值::函数(func) => write!(fmt, "<函数 {}>", func.名称),

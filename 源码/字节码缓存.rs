@@ -25,36 +25,36 @@ const 格式版本: u32 = 1;
 
 /// 字节缓冲写器：小端、整数用 LEB128 变长编码。
 pub struct 写器 {
-    buf: Vec<u8>,
+    缓冲: Vec<u8>,
 }
 
 impl 写器 {
     pub fn 新建() -> Self {
-        写器 { buf: Vec::new() }
+        写器 { 缓冲: Vec::new() }
     }
 
     pub fn u8(&mut self, v: u8) {
-        self.buf.push(v);
+        self.缓冲.push(v);
     }
 
     pub fn u16(&mut self, v: u16) {
-        self.buf.extend_from_slice(&v.to_le_bytes());
+        self.缓冲.extend_from_slice(&v.to_le_bytes());
     }
 
     pub fn u32(&mut self, v: u32) {
-        self.buf.extend_from_slice(&v.to_le_bytes());
+        self.缓冲.extend_from_slice(&v.to_le_bytes());
     }
 
     pub fn u64(&mut self, v: u64) {
-        self.buf.extend_from_slice(&v.to_le_bytes());
+        self.缓冲.extend_from_slice(&v.to_le_bytes());
     }
 
     pub fn i64(&mut self, v: i64) {
-        self.buf.extend_from_slice(&v.to_le_bytes());
+        self.缓冲.extend_from_slice(&v.to_le_bytes());
     }
 
     pub fn f64(&mut self, v: f64) {
-        self.buf.extend_from_slice(&v.to_le_bytes());
+        self.缓冲.extend_from_slice(&v.to_le_bytes());
     }
 
     /// 无符号变长整数（LEB128）。
@@ -63,61 +63,61 @@ impl 写器 {
             let b = (v & 0x7f) as u8;
             v >>= 7;
             if v == 0 {
-                self.buf.push(b);
+                self.缓冲.push(b);
                 return;
             }
-            self.buf.push(b | 0x80);
+            self.缓冲.push(b | 0x80);
         }
     }
 
     /// 长度前缀 + UTF-8 字节。
     pub fn str(&mut self, s: &str) {
         self.var(s.len() as u64);
-        self.buf.extend_from_slice(s.as_bytes());
+        self.缓冲.extend_from_slice(s.as_bytes());
     }
 
     pub fn bytes(&mut self, b: &[u8]) {
         self.var(b.len() as u64);
-        self.buf.extend_from_slice(b);
+        self.缓冲.extend_from_slice(b);
     }
 
     pub fn finish(self) -> Vec<u8> {
-        self.buf
+        self.缓冲
     }
 }
 
 /// 字节读取器。
 pub struct 读器<'a> {
-    buf: &'a [u8],
+    缓冲: &'a [u8],
     pos: usize,
 }
 
 impl<'a> 读器<'a> {
     pub fn 新建(buf: &'a [u8]) -> Self {
-        读器 { buf, pos: 0 }
+        读器 { 缓冲: buf, pos: 0 }
     }
 
     pub fn u8(&mut self) -> Result<u8, String> {
-        let b = *self.buf.get(self.pos).ok_or("缓存意外结束")?;
+        let b = *self.缓冲.get(self.pos).ok_or("缓存意外结束")?;
         self.pos += 1;
         Ok(b)
     }
 
     pub fn u16(&mut self) -> Result<u16, String> {
-        if self.pos + 2 > self.buf.len() {
+        if self.pos + 2 > self.缓冲.len() {
             return Err("缓存意外结束".to_string());
         }
-        let v = u16::from_le_bytes([self.buf[self.pos], self.buf[self.pos + 1]]);
+        let v = u16::from_le_bytes([self.缓冲[self.pos], self.缓冲[self.pos + 1]]);
         self.pos += 2;
         Ok(v)
     }
 
     pub fn u64(&mut self) -> Result<u64, String> {
-        if self.pos + 8 > self.buf.len() {
+        if self.pos + 8 > self.缓冲.len() {
             return Err("缓存意外结束".to_string());
         }
         let mut a = [0u8; 8];
-        a.copy_from_slice(&self.buf[self.pos..self.pos + 8]);
+        a.copy_from_slice(&self.缓冲[self.pos..self.pos + 8]);
         self.pos += 8;
         Ok(u64::from_le_bytes(a))
     }
@@ -148,10 +148,10 @@ impl<'a> 读器<'a> {
 
     pub fn str(&mut self) -> Result<String, String> {
         let n = self.var()? as usize;
-        if self.pos + n > self.buf.len() {
+        if self.pos + n > self.缓冲.len() {
             return Err("缓存意外结束".to_string());
         }
-        let s = std::str::from_utf8(&self.buf[self.pos..self.pos + n])
+        let s = std::str::from_utf8(&self.缓冲[self.pos..self.pos + n])
             .map_err(|e| format!("缓存里的文本不是 UTF-8：{}", e))?;
         self.pos += n;
         Ok(s.to_string())
@@ -159,10 +159,10 @@ impl<'a> 读器<'a> {
 
     pub fn bytes(&mut self) -> Result<Vec<u8>, String> {
         let n = self.var()? as usize;
-        if self.pos + n > self.buf.len() {
+        if self.pos + n > self.缓冲.len() {
             return Err("缓存意外结束".to_string());
         }
-        let s = self.buf[self.pos..self.pos + n].to_vec();
+        let s = self.缓冲[self.pos..self.pos + n].to_vec();
         self.pos += n;
         Ok(s)
     }

@@ -352,7 +352,7 @@ pub struct 函数定义 {
 #[derive(Clone, Debug)]
 pub struct 类定义 {
     pub 名称: String,
-    pub bases: Vec<表达式>,
+    pub 基类: Vec<表达式>,
     pub keywords: Vec<关键字实参>,
     pub body: Vec<Stmt>,
     pub decorators: Vec<表达式>,
