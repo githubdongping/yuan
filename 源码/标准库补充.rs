@@ -643,14 +643,14 @@ fn 数据库表名(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时
 // —— 线程（协作式排队执行）——
 
 #[derive(Clone)]
-struct Task {
+struct 任务 {
     name: String,
     func: 值,
     args: Vec<值>,
 }
 
 thread_local! {
-    static THREAD_TASKS: std::cell::RefCell<Vec<Task>> = std::cell::RefCell::new(Vec::new());
+    static THREAD_TASKS: std::cell::RefCell<Vec<任务>> = std::cell::RefCell::new(Vec::new());
     static THREAD_DONE: std::cell::RefCell<Vec<(String, 值)>> =
         std::cell::RefCell::new(Vec::new());
 }
@@ -676,7 +676,7 @@ fn 线程启动(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错
     };
     let call_args: Vec<值> = args[2..].to_vec();
     THREAD_TASKS.with(|c| {
-        c.borrow_mut().push(Task {
+        c.borrow_mut().push(任务 {
             name: name.clone(),
             func,
             args: call_args,

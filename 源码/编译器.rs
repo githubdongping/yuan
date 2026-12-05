@@ -160,7 +160,7 @@ enum Transfer {
 }
 
 /// 编译器。
-pub struct Compiler {
+pub struct 编译器对象 {
     /// 符号表。
     sym: 符号表对象,
     /// 单元栈。
@@ -169,10 +169,10 @@ pub struct Compiler {
     filename: String,
 }
 
-impl Compiler {
+impl 编译器对象 {
     /// 新建编译器。
     pub fn new(sym: 符号表对象, filename: &str) -> Self {
-        Compiler {
+        编译器对象 {
             sym,
             units: Vec::new(),
             filename: filename.to_string(),
@@ -186,8 +186,8 @@ impl Compiler {
         self.compile_stmts(&mod_ast.body)?;
         // 模块结束：返回空值。
         let c = self.intern_const(值::空);
-        self.emit(操作::LoadConst(c), Pos::default());
-        self.emit(操作::Return, Pos::default());
+        self.emit(操作::LoadConst(c), 位置::default());
+        self.emit(操作::Return, 位置::default());
         self.finish_unit()
     }
 
@@ -315,7 +315,7 @@ impl Compiler {
 
     // —— 指令发射 ——
 
-    fn emit(&mut self, op: 操作, pos: Pos) {
+    fn emit(&mut self, op: 操作, pos: 位置) {
         let (pops, pushes) = stack_effect(&op);
         let u = self.unit_mut();
         u.depth -= pops;
@@ -332,7 +332,7 @@ impl Compiler {
     }
 
     /// 发射一条跳转指令，返回它的下标（待回填）。
-    fn emit_jump(&mut self, op: 操作, pos: Pos) -> usize {
+    fn emit_jump(&mut self, op: 操作, pos: 位置) -> usize {
         self.emit(op, pos);
         self.here() - 1
     }
@@ -371,12 +371,12 @@ impl Compiler {
         }
     }
 
-    fn emit_push_handler(&mut self, target: usize, kind: 处理器种类, slot: Option<usize>, pos: Pos) {
+    fn emit_push_handler(&mut self, target: usize, kind: 处理器种类, slot: Option<usize>, pos: 位置) {
         self.emit(操作::PushHandler { target, kind, slot }, pos);
         self.unit_mut().handler_depth += 1;
     }
 
-    fn emit_pop_handler(&mut self, pos: Pos) {
+    fn emit_pop_handler(&mut self, pos: 位置) {
         self.emit(操作::PopHandler, pos);
         let u = self.unit_mut();
         // `return`/`break`/`continue` 已经自己弹过处理器，之后那段是死代码，
@@ -424,7 +424,7 @@ impl Compiler {
         }
     }
 
-    fn compile_load(&mut self, name: &str, pos: Pos) {
+    fn compile_load(&mut self, name: &str, pos: 位置) {
         match self.lookup_name(name) {
             NameLoc::Local(i) => self.emit(操作::LoadFast(i), pos),
             NameLoc::Cell(i) => self.emit(操作::LoadCell(i), pos),
@@ -440,7 +440,7 @@ impl Compiler {
         }
     }
 
-    fn compile_store(&mut self, name: &str, pos: Pos) {
+    fn compile_store(&mut self, name: &str, pos: 位置) {
         match self.lookup_name(name) {
             NameLoc::Local(i) => self.emit(操作::StoreFast(i), pos),
             NameLoc::Cell(i) => self.emit(操作::StoreCell(i), pos),
@@ -456,7 +456,7 @@ impl Compiler {
         }
     }
 
-    fn compile_delete(&mut self, name: &str, pos: Pos) {
+    fn compile_delete(&mut self, name: &str, pos: 位置) {
         match self.lookup_name(name) {
             NameLoc::Local(i) => self.emit(操作::DeleteFast(i), pos),
             // 单元与自由变量的删除都走 `DeleteFree`。
@@ -473,7 +473,7 @@ impl Compiler {
     }
 
     /// 编译一个赋值目标（值已在栈上）。
-    fn compile_store_target(&mut self, target: &Expr, pos: Pos) -> Result<(), CompileError> {
+    fn compile_store_target(&mut self, target: &Expr, pos: 位置) -> Result<(), CompileError> {
         match target {
             Expr::Name(n) => {
                 self.compile_store(n, pos);
@@ -875,7 +875,7 @@ impl Compiler {
 
     /// 处理 `跳出` / `继续` / `返回` 的收尾：
     /// 弹栈、弹处理器、把途经的 `finally` 体就地执行一遍。
-    fn exit_transfer(&mut self, action: Transfer, pos: Pos) -> Result<(), CompileError> {
+    fn exit_transfer(&mut self, action: Transfer, pos: 位置) -> Result<(), CompileError> {
         let (base_depth, base_hd, base_fin) = match action {
             Transfer::Return => (0, 0, 0),
             Transfer::Break | Transfer::Continue => {
@@ -926,7 +926,7 @@ impl Compiler {
         handlers: &[ExceptHandler],
         orelse: &[Stmt],
         finalbody: &[Stmt],
-        pos: Pos,
+        pos: 位置,
     ) -> Result<(), CompileError> {
         let has_finally = !finalbody.is_empty();
         let has_except = !handlers.is_empty();
@@ -1098,7 +1098,7 @@ impl Compiler {
         base_hd: usize,
         base_depth: i32,
         has_finally: bool,
-        pos: Pos,
+        pos: 位置,
         handler_end_jumps: &mut Vec<usize>,
     ) -> Result<(), CompileError> {
         let rest_slot = self.new_hidden("剩余异常");
@@ -1173,7 +1173,7 @@ impl Compiler {
     fn compile_function_def(        &mut self,
         f: &FunctionDef,
         scope: usize,
-        pos: Pos,
+        pos: 位置,
     ) -> Result<(), CompileError> {
         // 1. 函数体（编译期生成子单元）。
         let qualname = f.name.clone();
@@ -1242,7 +1242,7 @@ impl Compiler {
         f: &FunctionDef,
         scope: usize,
         qualname: &str,
-        pos: Pos,
+        pos: 位置,
     ) -> Result<usize, CompileError> {
         let mut unit = self.new_unit(scope, &f.name, qualname, pos.line);
         // 形参信息要在指令生成前写好。
@@ -1311,7 +1311,7 @@ impl Compiler {
         &mut self,
         c: &ClassDef,
         scope: usize,
-        pos: Pos,
+        pos: 位置,
     ) -> Result<(), CompileError> {
         // 1. 类体（编译期生成子单元）。
         let code_idx = self.compile_class_body(c, scope, &c.name, pos)?;
@@ -1369,7 +1369,7 @@ impl Compiler {
         c: &ClassDef,
         scope: usize,
         qualname: &str,
-        pos: Pos,
+        pos: 位置,
     ) -> Result<usize, CompileError> {
         let unit = self.new_unit(scope, &c.name, qualname, pos.line);
         self.units.push(unit);
@@ -1383,7 +1383,7 @@ impl Compiler {
         &mut self,
         items: &[WithItem],
         body: &[Stmt],
-        pos: Pos,
+        pos: 位置,
         is_async: bool,
     ) -> Result<(), CompileError> {
         if items.is_empty() {
@@ -1443,7 +1443,7 @@ impl Compiler {
         &mut self,
         subject: &Expr,
         cases: &[MatchCase],
-        pos: Pos,
+        pos: 位置,
     ) -> Result<(), CompileError> {
         let subj_slot = self.new_hidden("匹配对象");
         self.compile_expr(subject, pos)?;
@@ -1481,7 +1481,7 @@ impl Compiler {
         &mut self,
         pat: &Pattern,
         subj_slot: usize,
-        pos: Pos,
+        pos: 位置,
     ) -> Result<(), CompileError> {
         match pat {
             Pattern::Wildcard => {
@@ -1680,7 +1680,7 @@ impl Compiler {
 
     // —— 表达式 ——
 
-    fn compile_expr(&mut self, e: &Expr, pos: Pos) -> Result<(), CompileError> {
+    fn compile_expr(&mut self, e: &Expr, pos: 位置) -> Result<(), CompileError> {
         match e {
             Expr::Bool(b) => {
                 let c = self.intern_const(值::布尔(*b));
@@ -1896,7 +1896,7 @@ impl Compiler {
         &mut self,
         elts: &[Expr],
         as_tuple: bool,
-        pos: Pos,
+        pos: 位置,
     ) -> Result<(), CompileError> {
         let slot = self.new_hidden("展开");
         self.emit(操作::BuildList(0), pos);
@@ -1925,7 +1925,7 @@ impl Compiler {
         &mut self,
         op: BoolOp,
         values: &[Expr],
-        pos: Pos,
+        pos: 位置,
     ) -> Result<(), CompileError> {
         if values.is_empty() {
             let c = self.intern_const(值::布尔(true));
@@ -1953,7 +1953,7 @@ impl Compiler {
         left: &Expr,
         ops: &[CmpOp],
         comparators: &[Expr],
-        pos: Pos,
+        pos: 位置,
     ) -> Result<(), CompileError> {
         if ops.len() == 1 {
             self.compile_expr(left, pos)?;
@@ -1989,7 +1989,7 @@ impl Compiler {
         func: &Expr,
         args: &[Arg],
         keywords: &[Keyword],
-        pos: Pos,
+        pos: 位置,
     ) -> Result<(), CompileError> {
         let has_star = args
             .iter()
@@ -2070,7 +2070,7 @@ impl Compiler {
         args: &Arguments,
         body: &Expr,
         scope: usize,
-        pos: Pos,
+        pos: 位置,
     ) -> Result<(), CompileError> {
         // 默认值在定义处（外层作用域）求值。
         for d in &args.defaults {
@@ -2136,7 +2136,7 @@ impl Compiler {
         value: &Option<Box<Expr>>,
         generators: &[Comprehension],
         node: *const (),
-        pos: Pos,
+        pos: 位置,
     ) -> Result<(), CompileError> {
         if kind == CompKind::生成器对象 {
             return self.compile_generator_expression(node, elt, generators, pos);
@@ -2177,7 +2177,7 @@ impl Compiler {
         node: *const (),
         elt: &Expr,
         generators: &[Comprehension],
-        pos: Pos,
+        pos: 位置,
     ) -> Result<(), CompileError> {
         if generators.is_empty() {
             return Err(self.err_at(pos, "推导式缺少循环子句".into()));
@@ -2229,7 +2229,7 @@ impl Compiler {
         generators: &[Comprehension],
         index: usize,
         elt: &Expr,
-        pos: Pos,
+        pos: 位置,
     ) -> Result<(), CompileError> {
         if index >= generators.len() {
             self.compile_expr(elt, pos)?;
@@ -2275,7 +2275,7 @@ impl Compiler {
         kind: CompKind,
         elt: &Expr,
         value: &Option<Box<Expr>>,
-        pos: Pos,
+        pos: 位置,
     ) -> Result<(), CompileError> {
         if index >= generators.len() {
             // 最内层：产生元素。
@@ -2353,7 +2353,7 @@ impl Compiler {
         }
     }
 
-    fn err_at(&self, pos: Pos, message: String) -> CompileError {
+    fn err_at(&self, pos: 位置, message: String) -> CompileError {
         CompileError {
             message,
             file: self.filename.clone().into(),

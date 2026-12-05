@@ -27,7 +27,7 @@ use std::rc::Rc;
 
 use crate::语法树::{BinOp, CmpOp, UnOp};
 use crate::内建类型::内建类型表;
-use crate::字节码::{代码对象, Handler, 处理器种类, 指令, 操作};
+use crate::字节码::{代码对象, 处理器, 处理器种类, 指令, 操作};
 use crate::错误::{运行时错误, TraceEntry};
 use crate::异常::异常登记表;
 use crate::值模块::{
@@ -92,7 +92,7 @@ pub struct 帧 {
     /// 闭包单元数组：`[自由变量..., 闭包单元...]`。
     pub cells: Vec<Rc<RefCell<值>>>,
     /// 处理器栈。
-    pub handlers: Vec<Handler>,
+    pub handlers: Vec<处理器>,
     /// 全局命名空间。
     pub globals: Rc<RefCell<HashMap<String, 值>>>,
     /// 帧名（用于回溯）。
@@ -237,15 +237,15 @@ pub struct 虚拟机 {
     /// 任务模式：`等待` 未完成的未来时挂起，而不是当成普通值。
     pub task_mode: bool,
     /// 挂起原因：正在等的那个未来。
-    pub pending_future: Option<Rc<RefCell<crate::事件循环::Future>>>,
+    pub pending_future: Option<Rc<RefCell<crate::事件循环::未来对象>>>,
     /// 事件循环状态（任务表、定时器、就绪队列）。
     pub evloop: crate::事件循环::事件循环对象,
     /// 任务运行期间登记的定时器（此时 `evloop` 正被借出去跑，先暂存在这里）。
-    pub pending_timers: Vec<(std::time::Instant, Rc<RefCell<crate::事件循环::Future>>)>,
+    pub pending_timers: Vec<(std::time::Instant, Rc<RefCell<crate::事件循环::未来对象>>)>,
     /// 任务运行期间提交的子任务（同上）。
     pub pending_submits: Vec<(
         Rc<RefCell<生成器对象>>,
-        Rc<RefCell<crate::事件循环::Future>>,
+        Rc<RefCell<crate::事件循环::未来对象>>,
     )>,
     /// 任务运行期间被 `完成()` 唤醒的任务编号（同上）。
     pub pending_wake: Vec<u64>,
@@ -1569,7 +1569,7 @@ impl 虚拟机 {
                     Some(s) => frame!().locals.get(s).cloned(),
                     None => None,
                 };
-                frame!().handlers.push(Handler {
+                frame!().handlers.push(处理器 {
                     target,
                     kind,
                     data,
@@ -3749,7 +3749,7 @@ impl 虚拟机 {
     /// 这样「任务挂起」就等于「帧还留在任务里」，恢复时原样接着跑。
     pub fn resume_task(
         &mut self,
-        task: &Rc<RefCell<crate::事件循环::Task>>,
+        task: &Rc<RefCell<crate::事件循环::任务>>,
     ) -> Result<(), 运行时错误> {
         let (outer, waiting) = {
             let mut t = task.borrow_mut();
@@ -6540,7 +6540,7 @@ impl 虚拟机 {
             self.runtime_error("SyntaxError", format!("模块 “{}” 有语法错误：{}", name, e))
         })?;
         let table = crate::符号表::build(&module_ast);
-        let code = crate::编译器::Compiler::new(table, &shown)
+        let code = crate::编译器::编译器对象::new(table, &shown)
             .compile(&module_ast)
             .map_err(|e| {
                 self.runtime_error("SyntaxError", format!("模块 “{}” 编译失败：{}", name, e))
@@ -6602,7 +6602,7 @@ impl 虚拟机 {
             self.runtime_error("SyntaxError", format!("内置模块 “{}” 有语法错误：{}", name, e))
         })?;
         let table = crate::符号表::build(&ast);
-        let code = crate::编译器::Compiler::new(table, &shown)
+        let code = crate::编译器::编译器对象::new(table, &shown)
             .compile(&ast)
             .map_err(|e| {
                 self.runtime_error(

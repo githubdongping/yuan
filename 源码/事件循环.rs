@@ -4,7 +4,7 @@
 //! 与「把协程一路驱动到结束」的朴素做法相比，这里有两件事是新的：
 //!
 //! 1. **任务有自己的一份帧栈**。`等待` 遇到「还没完成的未来」时，整个任务
-//!    就地挂起（帧留在 `Task.frames` 里），控制权回到循环；未来就绪后再搬回
+//!    就地挂起（帧留在 `任务.frames` 里），控制权回到循环；未来就绪后再搬回
 //!    虚拟机继续跑。因此 `等待` 不再阻塞别人。
 //! 2. **定时器与就绪队列**。`睡眠(秒)` 产生一个带截止时刻的未来，循环在没有
 //!    任务可跑时睡到最近的截止时刻，而不是忙等。
@@ -40,22 +40,22 @@ pub enum 未来状态 {
 }
 
 /// 一个未来对象（可以被多个任务等待）。
-pub struct Future {
+pub struct 未来对象 {
     pub state: 未来状态,
     /// 正在等它的任务编号。
     pub waiters: Vec<u64>,
 }
 
-impl Future {
-    pub fn pending(op: 待办操作) -> Rc<RefCell<Future>> {
-        Rc::new(RefCell::new(Future {
+impl 未来对象 {
+    pub fn pending(op: 待办操作) -> Rc<RefCell<未来对象>> {
+        Rc::new(RefCell::new(未来对象 {
             state: 未来状态::Pending(op),
             waiters: Vec::new(),
         }))
     }
 
-    pub fn ready(v: 值) -> Rc<RefCell<Future>> {
-        Rc::new(RefCell::new(Future {
+    pub fn ready(v: 值) -> Rc<RefCell<未来对象>> {
+        Rc::new(RefCell::new(未来对象 {
             state: 未来状态::Ready(v),
             waiters: Vec::new(),
         }))
@@ -83,26 +83,26 @@ impl Future {
 }
 
 /// 一个任务：一段可以挂起的执行，外加它自己的帧栈。
-pub struct Task {
+pub struct 任务 {
     pub id: u64,
     pub name: String,
     /// 这个任务自己的帧栈（挂起时存在这里）。
     pub frames: Vec<帧>,
     /// 正在等的未来。
-    pub waiting: Option<Rc<RefCell<Future>>>,
+    pub waiting: Option<Rc<RefCell<未来对象>>>,
     pub done: bool,
     /// 跑完时的结果。
     pub result: Option<值>,
     /// 交给 `创建任务` 调用者的「把手」：任务结束时被完成。
-    pub handle: Rc<RefCell<Future>>,
+    pub handle: Rc<RefCell<未来对象>>,
 }
 
 /// 事件循环。
 pub struct 事件循环对象 {
     next_id: u64,
     ready: VecDeque<u64>,
-    tasks: HashMap<u64, Rc<RefCell<Task>>>,
-    timers: Vec<(Instant, Rc<RefCell<Future>>)>,
+    tasks: HashMap<u64, Rc<RefCell<任务>>>,
+    timers: Vec<(Instant, Rc<RefCell<未来对象>>)>,
     /// 已经跑了多少轮（供测试与调试观察）。
     pub steps: usize,
     /// 一轮最多跑多少步，防止「任务自己死循环」把进程挂死。
@@ -128,7 +128,7 @@ impl 事件循环对象 {
     }
 
     /// 登记一个定时器未来。
-    pub fn add_timer(&mut self, deadline: Instant, f: Rc<RefCell<Future>>) {
+    pub fn add_timer(&mut self, deadline: Instant, f: Rc<RefCell<未来对象>>) {
         self.timers.push((deadline, f));
     }
 
@@ -140,8 +140,8 @@ impl 事件循环对象 {
     pub fn submit(
         &mut self,
         coro: &Rc<RefCell<crate::虚拟机::生成器对象>>,
-    ) -> Result<Rc<RefCell<Future>>, 运行时错误> {
-        let handle = Future::pending(待办操作::Manual);
+    ) -> Result<Rc<RefCell<未来对象>>, 运行时错误> {
+        let handle = 未来对象::pending(待办操作::Manual);
         self.adopt(coro, handle.clone())?;
         Ok(handle)
     }
@@ -150,7 +150,7 @@ impl 事件循环对象 {
     pub fn adopt(
         &mut self,
         coro: &Rc<RefCell<crate::虚拟机::生成器对象>>,
-        handle: Rc<RefCell<Future>>,
+        handle: Rc<RefCell<未来对象>>,
     ) -> Result<(), 运行时错误> {
         let frame = {
             let mut b = coro.borrow_mut();
@@ -185,7 +185,7 @@ impl 事件循环对象 {
         }
         self.tasks.insert(
             id,
-            Rc::new(RefCell::new(Task {
+            Rc::new(RefCell::new(任务 {
                 id,
                 name,
                 frames: vec![frame],
@@ -241,7 +241,7 @@ impl 事件循环对象 {
 
         // 1. 到点的定时器先完成。
         let now = Instant::now();
-        let mut fired: Vec<Rc<RefCell<Future>>> = Vec::new();
+        let mut fired: Vec<Rc<RefCell<未来对象>>> = Vec::new();
         self.timers.retain(|(at, f)| {
             if *at <= now {
                 fired.push(f.clone());

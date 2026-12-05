@@ -21,7 +21,7 @@ pub const CODE_FLAGS: u32 = IMAGE_SCN_CNT_CODE | IMAGE_SCN_MEM_EXECUTE | IMAGE_S
 
 /// 一个节区在文件里的位置。
 #[derive(Debug, Clone)]
-pub struct Section {
+pub struct 节区 {
     pub name: String,
     pub virtual_size: u32,
     pub virtual_address: u32,
@@ -40,7 +40,7 @@ pub struct 可执行文件布局 {
     pub size_of_headers: u32,
     pub entry: u32,
     pub num_sections: u16,
-    pub sections: Vec<Section>,
+    pub sections: Vec<节区>,
     /// 节表在文件里的起始偏移（不含节表结束位置）。
     pub section_table: usize,
     /// `SizeOfOptionalHeader`。
@@ -107,7 +107,7 @@ pub fn parse(bytes: &[u8]) -> Result<可执行文件布局, String> {
         let raw_name = bytes.get(at..at + 8).ok_or_else(|| "节表越界".to_string())?;
         let end = raw_name.iter().position(|&c| c == 0).unwrap_or(8);
         let name = String::from_utf8_lossy(&raw_name[..end]).to_string();
-        sections.push(Section {
+        sections.push(节区 {
             name,
             virtual_size: rd32(bytes, at + 8)?,
             virtual_address: rd32(bytes, at + 12)?,
@@ -131,7 +131,7 @@ pub fn parse(bytes: &[u8]) -> Result<可执行文件布局, String> {
 }
 
 /// 取一个节区在文件里的原始字节。
-pub fn section_bytes<'a>(bytes: &'a [u8], s: &Section) -> &'a [u8] {
+pub fn section_bytes<'a>(bytes: &'a [u8], s: &节区) -> &'a [u8] {
     let start = s.raw_ptr as usize;
     let len = s.raw_size as usize;
     if start >= bytes.len() {
@@ -142,7 +142,7 @@ pub fn section_bytes<'a>(bytes: &'a [u8], s: &Section) -> &'a [u8] {
 }
 
 /// 按名字找一个节区。
-pub fn find_section<'a>(bytes: &'a [u8], pe: &可执行文件布局, name: &str) -> Option<(Section, &'a [u8])> {
+pub fn find_section<'a>(bytes: &'a [u8], pe: &可执行文件布局, name: &str) -> Option<(节区, &'a [u8])> {
     pe.sections
         .iter()
         .find(|s| s.name == name)
@@ -217,7 +217,7 @@ pub fn append_section(
 
     pe.num_sections = n;
     pe.size_of_image = new_rva + new_vsize;
-    pe.sections.push(Section {
+    pe.sections.push(节区 {
         name: name.to_string(),
         virtual_size: data.len() as u32,
         virtual_address: new_rva,

@@ -702,7 +702,7 @@ mod tests {
     fn 解释(src: &str, name: &str, args: &[i64]) -> i64 {
         let module = crate::解析器::parse_source(src, "测试").expect("解析失败");
         let table = crate::符号表::build(&module);
-        let code = crate::编译器::Compiler::new(table, "测试")
+        let code = crate::编译器::编译器对象::new(table, "测试")
             .compile(&module)
             .expect("编译失败");
         let mut vm = crate::虚拟机::虚拟机::new().expect("初始化失败");

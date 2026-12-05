@@ -14,7 +14,7 @@ use std::rc::Rc;
 
 use crate::语法树;
 use crate::错误::CompileError;
-use crate::词法器::{self, FStrSeg, 格式化段种类, TokKind, Token};
+use crate::词法器::{self, 格式化段, 格式化段种类, 记号种类, 记号};
 use crate::语法规范::Kw;
 
 // ---------------------------------------------------------------------------
@@ -70,14 +70,14 @@ pub fn parse_source(src: &str, filename: &str) -> Result<语法树::Mod, Compile
 }
 
 /// 从已词法化的 token 流解析。
-pub fn parse(tokens: Vec<Token>, filename: &str) -> Result<语法树::Mod, CompileError> {
+pub fn parse(tokens: Vec<记号>, filename: &str) -> Result<语法树::Mod, CompileError> {
     let filename = filename.to_string();
     let name = filename.clone();
     run_with_big_stack(move || parse_inner(tokens, &filename), &name)
 }
 
 /// 真正的解析过程（在大栈线程里跑）。
-fn parse_inner(tokens: Vec<Token>, filename: &str) -> Result<语法树::Mod, ParseFail> {
+fn parse_inner(tokens: Vec<记号>, filename: &str) -> Result<语法树::Mod, ParseFail> {
     let mut p = Parser::new(tokens, filename);
     p.parse_module().map_err(ParseFail::from)
 }
@@ -135,23 +135,23 @@ enum Subscript {
 /// 递归下降解析器。
 struct Parser {
     /// 记号流（词法器保证以 `EndMarker` 结尾）。
-    tokens: Vec<Token>,
+    tokens: Vec<记号>,
     /// 当前游标。
     pos: usize,
     /// 报错时使用的文件名。
     filename: Rc<str>,
     /// 记号流耗尽时的兜底记号。
-    end: Token,
+    end: 记号,
     /// 当前嵌套深度（表达式与语句共用），用于防止栈溢出。
     depth: u32,
 }
 
 impl Parser {
     /// 新建解析器。
-    fn new(tokens: Vec<Token>, filename: &str) -> Self {
+    fn new(tokens: Vec<记号>, filename: &str) -> Self {
         let file: Rc<str> = Rc::from(filename);
-        let end = Token {
-            kind: TokKind::EndMarker,
+        let end = 记号 {
+            kind: 记号种类::EndMarker,
             line: 0,
             col: 0,
         };
@@ -167,26 +167,26 @@ impl Parser {
     // -- 记号操作 -------------------------------------------------------
 
     /// 当前记号。
-    fn peek(&self) -> &Token {
+    fn peek(&self) -> &记号 {
         self.tokens.get(self.pos).unwrap_or(&self.end)
     }
 
     /// 从当前位置往后第 `n` 个记号。
-    fn peek_at(&self, n: usize) -> &Token {
+    fn peek_at(&self, n: usize) -> &记号 {
         self.tokens.get(self.pos + n).unwrap_or(&self.end)
     }
 
     /// 当前记号的位置（语句的起始位置）。
-    fn peek_pos(&self) -> 语法树::Pos {
+    fn peek_pos(&self) -> 语法树::位置 {
         let t = self.peek();
-        语法树::Pos {
+        语法树::位置 {
             line: t.line,
             col: t.col,
         }
     }
 
     /// 消费当前记号并前进。
-    fn bump(&mut self) -> Token {
+    fn bump(&mut self) -> 记号 {
         let tok = self.tokens.get(self.pos).cloned().unwrap_or_else(|| self.end.clone());
         if self.pos < self.tokens.len() {
             self.pos += 1;
@@ -196,17 +196,17 @@ impl Parser {
 
     /// 当前记号是否是指定运算符。
     fn at_op(&self, op: &str) -> bool {
-        matches!(&self.peek().kind, TokKind::操作(o) if o == op)
+        matches!(&self.peek().kind, 记号种类::操作(o) if o == op)
     }
 
     /// 当前记号是否是指定关键字。
     fn at_kw(&self, kw: Kw) -> bool {
-        matches!(&self.peek().kind, TokKind::Keyword(k) if *k == kw)
+        matches!(&self.peek().kind, 记号种类::Keyword(k) if *k == kw)
     }
 
     /// 当前记号是否是指定名字（用于 `不是` / `不在` 这类非关键字写法）。
     fn at_name(&self, name: &str) -> bool {
-        matches!(&self.peek().kind, TokKind::Name(n) if n == name)
+        matches!(&self.peek().kind, 记号种类::Name(n) if n == name)
     }
 
     /// 消费指定运算符，成功返回 `true`。
@@ -253,22 +253,22 @@ impl Parser {
 
     /// 当前是否已经到文件末尾。
     fn at_end(&self) -> bool {
-        matches!(self.peek().kind, TokKind::EndMarker)
+        matches!(self.peek().kind, 记号种类::EndMarker)
     }
 
     /// 当前是否是逻辑行结束。
     fn at_newline(&self) -> bool {
-        matches!(self.peek().kind, TokKind::Newline)
+        matches!(self.peek().kind, 记号种类::Newline)
     }
 
     /// 当前是否是缩进。
     fn at_indent(&self) -> bool {
-        matches!(self.peek().kind, TokKind::Indent)
+        matches!(self.peek().kind, 记号种类::Indent)
     }
 
     /// 当前是否是反缩进。
     fn at_dedent(&self) -> bool {
-        matches!(self.peek().kind, TokKind::Dedent)
+        matches!(self.peek().kind, 记号种类::Dedent)
     }
 
     /// 消费一个逻辑行结束。
@@ -308,28 +308,28 @@ impl Parser {
     /// 描述当前记号，用于错误信息。
     fn describe(&self) -> String {
         match &self.peek().kind {
-            TokKind::Name(n) => n.clone(),
-            TokKind::Keyword(k) => k.chinese().to_string(),
-            TokKind::操作(o) => o.clone(),
-            TokKind::Int(v) => v.to_string(),
-            TokKind::Float(v) => v.to_string(),
-            TokKind::Str(_) => "字符串".to_string(),
-            TokKind::FStr(_) => "f-string".to_string(),
-            TokKind::Newline => "换行".to_string(),
-            TokKind::Indent => "缩进".to_string(),
-            TokKind::Dedent => "反缩进".to_string(),
-            TokKind::EndMarker => "文件结束".to_string(),
+            记号种类::Name(n) => n.clone(),
+            记号种类::Keyword(k) => k.chinese().to_string(),
+            记号种类::操作(o) => o.clone(),
+            记号种类::Int(v) => v.to_string(),
+            记号种类::Float(v) => v.to_string(),
+            记号种类::Str(_) => "字符串".to_string(),
+            记号种类::FStr(_) => "f-string".to_string(),
+            记号种类::Newline => "换行".to_string(),
+            记号种类::Indent => "缩进".to_string(),
+            记号种类::Dedent => "反缩进".to_string(),
+            记号种类::EndMarker => "文件结束".to_string(),
         }
     }
 
     /// 读一个标识符。
     fn parse_ident(&mut self) -> Result<String, CompileError> {
         match self.peek().kind.clone() {
-            TokKind::Name(n) => {
+            记号种类::Name(n) => {
                 self.bump();
                 Ok(n)
             }
-            TokKind::Keyword(k) => Err(self.err(format!(
+            记号种类::Keyword(k) => Err(self.err(format!(
                 "语法错误：此处需要标识符，却遇到关键字 '{}'",
                 k.chinese()
             ))),
@@ -373,8 +373,8 @@ impl Parser {
     /// 当前记号是否开启一条复合语句。
     fn is_compound_start(&self) -> bool {
         match &self.peek().kind {
-            TokKind::操作(o) => o == "@",
-            TokKind::Keyword(k) => matches!(
+            记号种类::操作(o) => o == "@",
+            记号种类::Keyword(k) => matches!(
                 k,
                 Kw::If | Kw::While | Kw::For | Kw::Def | Kw::Class | Kw::Try | Kw::With | Kw::Match | Kw::Async
             ),
@@ -452,7 +452,7 @@ impl Parser {
         // 语句的起始位置：第一个记号的行列。
         let pos = self.peek_pos();
         match self.peek().kind.clone() {
-            TokKind::Keyword(kw) => match kw {
+            记号种类::Keyword(kw) => match kw {
                 Kw::Return => {
                     self.bump();
                     let value = if self.at_expr_start() {
@@ -591,7 +591,7 @@ impl Parser {
     /// 当前记号是否是增强赋值运算符，返回对应二元运算符。
     fn aug_op(&self) -> Option<语法树::BinOp> {
         let op = match &self.peek().kind {
-            TokKind::操作(o) => o.as_str(),
+            记号种类::操作(o) => o.as_str(),
             _ => return None,
         };
         Some(match op {
@@ -645,23 +645,23 @@ impl Parser {
                 self.expect_newline()?;
             }
             match self.peek().kind.clone() {
-                TokKind::Keyword(Kw::Def) => return self.parse_function_def(decorators, Some(pos), false),
-                TokKind::Keyword(Kw::Class) => return self.parse_class_def(decorators, Some(pos)),
+                记号种类::Keyword(Kw::Def) => return self.parse_function_def(decorators, Some(pos), false),
+                记号种类::Keyword(Kw::Class) => return self.parse_class_def(decorators, Some(pos)),
                 _ => {
                     return Err(self.err("语法错误：装饰器之后必须跟 '定义' 或 '类'"));
                 }
             }
         }
         match self.peek().kind.clone() {
-            TokKind::Keyword(Kw::If) => self.parse_if(),
-            TokKind::Keyword(Kw::While) => self.parse_while(),
-            TokKind::Keyword(Kw::For) => self.parse_for(false),
-            TokKind::Keyword(Kw::Def) => self.parse_function_def(Vec::new(), None, false),
-            TokKind::Keyword(Kw::Class) => self.parse_class_def(Vec::new(), None),
-            TokKind::Keyword(Kw::Try) => self.parse_try(),
-            TokKind::Keyword(Kw::With) => self.parse_with(false),
-            TokKind::Keyword(Kw::Match) => self.parse_match(),
-            TokKind::Keyword(Kw::Async) => self.parse_async(),
+            记号种类::Keyword(Kw::If) => self.parse_if(),
+            记号种类::Keyword(Kw::While) => self.parse_while(),
+            记号种类::Keyword(Kw::For) => self.parse_for(false),
+            记号种类::Keyword(Kw::Def) => self.parse_function_def(Vec::new(), None, false),
+            记号种类::Keyword(Kw::Class) => self.parse_class_def(Vec::new(), None),
+            记号种类::Keyword(Kw::Try) => self.parse_try(),
+            记号种类::Keyword(Kw::With) => self.parse_with(false),
+            记号种类::Keyword(Kw::Match) => self.parse_match(),
+            记号种类::Keyword(Kw::Async) => self.parse_async(),
             _ => Err(self.err("语法错误：此处不是复合语句")),
         }
     }
@@ -740,7 +740,7 @@ impl Parser {
     fn parse_function_def(
         &mut self,
         decorators: Vec<语法树::Expr>,
-        at: Option<语法树::Pos>,
+        at: Option<语法树::位置>,
         is_async: bool,
     ) -> Result<语法树::Stmt, CompileError> {
         let pos = at.unwrap_or_else(|| self.peek_pos());
@@ -855,7 +855,7 @@ impl Parser {
     fn parse_class_def(
         &mut self,
         decorators: Vec<语法树::Expr>,
-        at: Option<语法树::Pos>,
+        at: Option<语法树::位置>,
     ) -> Result<语法树::Stmt, CompileError> {
         let pos = at.unwrap_or_else(|| self.peek_pos());
         self.bump(); // 类
@@ -868,8 +868,8 @@ impl Parser {
                     break;
                 }
                 // 形如 `元类=类型` 的关键字实参
-                if let TokKind::Name(n) = self.peek().kind.clone() {
-                    if matches!(&self.peek_at(1).kind, TokKind::操作(o) if o == "=") {
+                if let 记号种类::Name(n) = self.peek().kind.clone() {
+                    if matches!(&self.peek_at(1).kind, 记号种类::操作(o) if o == "=") {
                         self.bump();
                         self.bump();
                         let value = self.parse_expr()?;
@@ -1290,7 +1290,7 @@ impl Parser {
 
     /// 往后第 `n` 个记号是否是指定关键字。
     fn peek_is_kw(&self, n: usize, kw: Kw) -> bool {
-        matches!(&self.peek_at(n).kind, TokKind::Keyword(k) if *k == kw)
+        matches!(&self.peek_at(n).kind, 记号种类::Keyword(k) if *k == kw)
     }
 
     /// 按位或。
@@ -1458,7 +1458,7 @@ impl Parser {
                 // CPython 不允许 `obj.class`，但中文关键字里恰好有 `删除`/`空`/`真` 这些
                 // 很自然的方法名；点在前面已无歧义，这里放宽。
                 let attr = match self.peek().kind.clone() {
-                    TokKind::Keyword(k) => {
+                    记号种类::Keyword(k) => {
                         self.bump();
                         k.chinese().to_string()
                     }
@@ -1513,8 +1513,8 @@ impl Parser {
                 break;
             }
             // 关键字实参 `名字=值`
-            if let TokKind::Name(n) = self.peek().kind.clone() {
-                if matches!(&self.peek_at(1).kind, TokKind::操作(o) if o == "=") {
+            if let 记号种类::Name(n) = self.peek().kind.clone() {
+                if matches!(&self.peek_at(1).kind, 记号种类::操作(o) if o == "=") {
                     self.bump();
                     self.bump();
                     let value = self.parse_expr()?;
@@ -1611,25 +1611,25 @@ impl Parser {
     /// 原子表达式。
     fn parse_atom(&mut self) -> Result<语法树::Expr, CompileError> {
         match self.peek().kind.clone() {
-            TokKind::Int(v) => {
+            记号种类::Int(v) => {
                 self.bump();
                 Ok(语法树::Expr::Int(v))
             }
-            TokKind::Float(v) => {
+            记号种类::Float(v) => {
                 self.bump();
                 Ok(语法树::Expr::Float(v))
             }
-            TokKind::Str(_) | TokKind::FStr(_) => self.parse_string_literal(),
-            TokKind::Name(n) if n == "让出自" => {
+            记号种类::Str(_) | 记号种类::FStr(_) => self.parse_string_literal(),
+            记号种类::Name(n) if n == "让出自" => {
                 self.bump();
                 let e = self.parse_expr()?;
                 Ok(语法树::Expr::YieldFrom(Box::new(e)))
             }
-            TokKind::Name(n) => {
+            记号种类::Name(n) => {
                 self.bump();
                 Ok(语法树::Expr::Name(n))
             }
-            TokKind::Keyword(kw) => match kw {
+            记号种类::Keyword(kw) => match kw {
                 Kw::True => {
                     self.bump();
                     Ok(语法树::Expr::Bool(true))
@@ -1654,7 +1654,7 @@ impl Parser {
                     other.chinese()
                 ))),
             },
-            TokKind::操作(o) => match o.as_str() {
+            记号种类::操作(o) => match o.as_str() {
                 "(" => self.parse_paren(),
                 "[" => self.parse_list_display(),
                 "{" => self.parse_brace_display(),
@@ -1676,11 +1676,11 @@ impl Parser {
         let mut has_fstring = false;
         loop {
             match self.peek().kind.clone() {
-                TokKind::Str(s) => {
+                记号种类::Str(s) => {
                     self.bump();
                     lit.push_str(&s);
                 }
-                TokKind::FStr(segs) => {
+                记号种类::FStr(segs) => {
                     let tok = self.bump();
                     has_fstring = true;
                     if !lit.is_empty() {
@@ -1707,7 +1707,7 @@ impl Parser {
     /// 里的错误兜底。
     fn convert_fstring(
         &self,
-        segs: &[FStrSeg],
+        segs: &[格式化段],
         line: u32,
         col: u32,
     ) -> Result<Vec<语法树::FStrPart>, CompileError> {
@@ -1743,7 +1743,7 @@ impl Parser {
     /// 字段末尾出错时，用它兜底报错位置。
     fn parse_expr_tokens(
         &self,
-        tokens: &[Token],
+        tokens: &[记号],
         line: u32,
         col: u32,
     ) -> Result<语法树::Expr, CompileError> {
@@ -1994,7 +1994,7 @@ impl Parser {
     fn parse_yield(&mut self) -> Result<语法树::Expr, CompileError> {
         self.bump(); // 让出
         let is_from = self.at_kw(Kw::From)
-            || matches!(&self.peek().kind, TokKind::Name(n) if n == "自");
+            || matches!(&self.peek().kind, 记号种类::Name(n) if n == "自");
         if is_from {
             self.bump();
             let e = self.parse_expr()?;
@@ -2075,8 +2075,8 @@ impl Parser {
     /// 当前记号是否可以结束一个表达式列表。
     fn at_list_end(&self) -> bool {
         match &self.peek().kind {
-            TokKind::Newline | TokKind::EndMarker | TokKind::Indent | TokKind::Dedent => true,
-            TokKind::操作(o) => matches!(o.as_str(), ")" | "]" | "}" | "=" | ":" | ";"),
+            记号种类::Newline | 记号种类::EndMarker | 记号种类::Indent | 记号种类::Dedent => true,
+            记号种类::操作(o) => matches!(o.as_str(), ")" | "]" | "}" | "=" | ":" | ";"),
             _ => false,
         }
     }
@@ -2084,13 +2084,13 @@ impl Parser {
     /// 当前记号是否可以开始一个表达式。
     fn at_expr_start(&self) -> bool {
         match &self.peek().kind {
-            TokKind::Name(_) | TokKind::Int(_) | TokKind::Float(_) | TokKind::Str(_) => true,
-            TokKind::FStr(_) => true,
-            TokKind::Keyword(k) => matches!(
+            记号种类::Name(_) | 记号种类::Int(_) | 记号种类::Float(_) | 记号种类::Str(_) => true,
+            记号种类::FStr(_) => true,
+            记号种类::Keyword(k) => matches!(
                 k,
                 Kw::True | Kw::False | Kw::None | Kw::Lambda | Kw::Await | Kw::Yield | Kw::Not
             ),
-            TokKind::操作(o) => matches!(o.as_str(), "(" | "[" | "{" | "-" | "+" | "~" | "*"),
+            记号种类::操作(o) => matches!(o.as_str(), "(" | "[" | "{" | "-" | "+" | "~" | "*"),
             _ => false,
         }
     }
@@ -2167,20 +2167,20 @@ impl Parser {
             return Ok(语法树::Pattern::Mapping(items, rest));
         }
         // 名字：通配 / 捕获 / 值模式 / 类模式
-        if let TokKind::Name(name) = self.peek().kind.clone() {
+        if let 记号种类::Name(name) = self.peek().kind.clone() {
             if name == "_" {
                 self.bump();
                 return Ok(语法树::Pattern::Wildcard);
             }
             // 类模式 `名字(...)`
-            if matches!(&self.peek_at(1).kind, TokKind::操作(o) if o == "(") {
+            if matches!(&self.peek_at(1).kind, 记号种类::操作(o) if o == "(") {
                 let cls = self.parse_dotted_name()?;
                 self.expect_op("(")?;
                 let mut args = Vec::new();
                 let mut kwd_attrs = Vec::new();
                 while !self.at_op(")") {
-                    if let TokKind::Name(n) = self.peek().kind.clone() {
-                        if matches!(&self.peek_at(1).kind, TokKind::操作(o) if o == "=") {
+                    if let 记号种类::Name(n) = self.peek().kind.clone() {
+                        if matches!(&self.peek_at(1).kind, 记号种类::操作(o) if o == "=") {
                             self.bump();
                             self.bump();
                             let pat = self.parse_pattern()?;
@@ -2204,7 +2204,7 @@ impl Parser {
                 });
             }
             // 值模式 `名字.属性`
-            if matches!(&self.peek_at(1).kind, TokKind::操作(o) if o == ".") {
+            if matches!(&self.peek_at(1).kind, 记号种类::操作(o) if o == ".") {
                 let expr = self.parse_dotted_name()?;
                 return Ok(语法树::Pattern::值(expr));
             }
@@ -2255,7 +2255,7 @@ fn split_doc(body: Vec<语法树::Stmt>) -> (Vec<语法树::Stmt>, Option<String
 }
 
 /// 造一条带位置信息的语句。
-fn stmt(node: 语法树::StmtNode, pos: 语法树::Pos) -> 语法树::Stmt {
+fn stmt(node: 语法树::StmtNode, pos: 语法树::位置) -> 语法树::Stmt {
     语法树::Stmt { node, pos }
 }
 
@@ -2263,7 +2263,7 @@ fn stmt(node: 语法树::StmtNode, pos: 语法树::Pos) -> 语法树::Stmt {
 ///
 /// 嵌套字段（`f"{x:{宽度}}"`）在 AST 里只能表现为字符串，
 /// 因此这里用记号流反推源码文本。
-fn render_spec(spec: &[FStrSeg]) -> String {
+fn render_spec(spec: &[格式化段]) -> String {
     let mut out = String::new();
     for seg in spec {
         match &seg.kind {
@@ -2275,23 +2275,23 @@ fn render_spec(spec: &[FStrSeg]) -> String {
 }
 
 /// 由记号流反推源码文本（仅用于 f-string 格式规格里的嵌套字段）。
-fn render_tokens(tokens: &[Token]) -> String {
+fn render_tokens(tokens: &[记号]) -> String {
     let mut out = String::new();
     for t in tokens {
         match &t.kind {
-            TokKind::Name(n) => out.push_str(n),
-            TokKind::Keyword(k) => out.push_str(k.english()),
-            TokKind::Int(v) => out.push_str(&v.to_string()),
-            TokKind::Float(v) => out.push_str(&v.to_string()),
-            TokKind::Str(v) => {
+            记号种类::Name(n) => out.push_str(n),
+            记号种类::Keyword(k) => out.push_str(k.english()),
+            记号种类::Int(v) => out.push_str(&v.to_string()),
+            记号种类::Float(v) => out.push_str(&v.to_string()),
+            记号种类::Str(v) => {
                 out.push('"');
                 out.push_str(&v.replace('\\', "\\\\").replace('"', "\\\""));
                 out.push('"');
             }
-            TokKind::FStr(_) => out.push_str("..."),
-            TokKind::操作(o) => out.push_str(o),
-            TokKind::Newline => out.push(' '),
-            TokKind::Indent | TokKind::Dedent | TokKind::EndMarker => {}
+            记号种类::FStr(_) => out.push_str("..."),
+            记号种类::操作(o) => out.push_str(o),
+            记号种类::Newline => out.push(' '),
+            记号种类::Indent | 记号种类::Dedent | 记号种类::EndMarker => {}
         }
     }
     out.trim().to_string()

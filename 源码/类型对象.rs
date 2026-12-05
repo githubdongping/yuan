@@ -72,11 +72,11 @@ macro_rules! define_slots {
         ///
         /// 每个槽记录该类型当前生效的特殊方法（Python 层函数或内建原生实现）。
         #[derive(Default, Clone, Debug)]
-        pub struct Slots {
+        pub struct 槽位表 {
             $(pub $field: Option<值>,)*
         }
 
-        impl Slots {
+        impl 槽位表 {
             /// 依据 MRO 重新计算全部槽。
             ///
             /// 中文名优先于英文名：先在整个 MRO 里找中文名，找不到再找英文名。
@@ -208,7 +208,7 @@ pub struct 类型对象 {
     /// 类型自己的命名空间。
     pub dict: RefCell<HashMap<String, 值>>,
     /// 特殊方法槽表。
-    pub slots: RefCell<Slots>,
+    pub slots: RefCell<槽位表>,
     /// 类型种类。
     pub kind: 类型种类,
     /// 元类：创建本类型的那个类。`空` 表示内建 `类型`。
@@ -295,7 +295,7 @@ pub fn type_new(
         bases: RefCell::new(bases.to_vec()),
         mro: RefCell::new(Vec::new()),
         dict: RefCell::new(dict),
-        slots: RefCell::new(Slots::default()),
+        slots: RefCell::new(槽位表::default()),
         kind,
         metaclass: RefCell::new(None),
         is_user_defined,

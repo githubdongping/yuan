@@ -39,7 +39,7 @@ pub enum 处理器种类 {
 
 /// 一条处理器记录。
 #[derive(Clone, Debug)]
-pub struct Handler {
+pub struct 处理器 {
     /// 跳转到哪继续执行。
     pub target: usize,
     /// 处理器种类。

@@ -14,7 +14,7 @@ use std::rc::Rc;
 use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 use std::sync::{Mutex, OnceLock};
 
-use yuanyu::类型检查::Mode;
+use yuanyu::类型检查::模式;
 use yuanyu::值模块::值;
 
 /// 打包进可执行文件尾部的魔数。
@@ -159,20 +159,20 @@ fn set_native_mode(v: bool) {
 
 static TYPE_MODE: AtomicU8 = AtomicU8::new(0);
 
-fn type_mode() -> Mode {
+fn type_mode() -> 模式 {
     match TYPE_MODE.load(Ordering::Relaxed) {
-        1 => Mode::Warn,
-        2 => Mode::Error,
-        _ => Mode::Off,
+        1 => 模式::Warn,
+        2 => 模式::Error,
+        _ => 模式::Off,
     }
 }
 
-fn set_type_mode(m: Mode) {
+fn set_type_mode(m: 模式) {
     TYPE_MODE.store(
         match m {
-            Mode::Off => 0,
-            Mode::Warn => 1,
-            Mode::Error => 2,
+            模式::Off => 0,
+            模式::Warn => 1,
+            模式::Error => 2,
         },
         Ordering::Relaxed,
     );
@@ -205,7 +205,7 @@ fn run_source_args(
     script_args: &[String],
 ) -> Result<(), i32> {
     // 字节码缓存：环境变量 `源语言缓存=0` 关闭；类型检查开着时不缓存（警告会重复）。
-    let cacheable = !no_cache_mode() && type_mode() == Mode::Off;
+    let cacheable = !no_cache_mode() && type_mode() == 模式::Off;
     let cache_path = if cacheable {
         缓存路径(filename)
     } else {
@@ -675,19 +675,19 @@ fn compile(
 
     // 类型检查在符号表之后、编译之前 —— 它需要的名字归属信息正是符号表算出来的。
     let mode = type_mode();
-    if mode != Mode::Off {
+    if mode != 模式::Off {
         let diags = yuanyu::类型检查::check(&module, filename);
         for d in &diags {
             match mode {
-                Mode::Warn => eprintln!("{}", d),
-                Mode::Error => return Err(d.to_compile_error()),
-                Mode::Off => {}
+                模式::Warn => eprintln!("{}", d),
+                模式::Error => return Err(d.to_compile_error()),
+                模式::Off => {}
             }
         }
     }
 
     let table = yuanyu::符号表::build(&module);
-    yuanyu::编译器::Compiler::new(table, filename).compile(&module)
+    yuanyu::编译器::编译器对象::new(table, filename).compile(&module)
 }
 
 /// 查询父进程名（用于判断「是不是从资源管理器双击打开的」）。
@@ -955,7 +955,7 @@ fn 运行() -> ExitCode {
                     eprintln!("错误：--类型 后面要跟 关闭|警告|错误");
                     return ExitCode::FAILURE;
                 }
-                match Mode::parse(&args[idx + 1]) {
+                match 模式::parse(&args[idx + 1]) {
                     Some(m) => {
                         set_type_mode(m);
                         idx += 2;
@@ -989,7 +989,7 @@ fn 运行() -> ExitCode {
             }
             s if s.starts_with("--类型=") || s.starts_with("--type=") => {
                 let v = s.splitn(2, '=').nth(1).unwrap_or("");
-                match Mode::parse(v) {
+                match 模式::parse(v) {
                     Some(m) => {
                         set_type_mode(m);
                         idx += 1;

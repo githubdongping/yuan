@@ -8,12 +8,12 @@ use std::fmt;
 
 /// 源码位置（行、列均 1 起）。
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
-pub struct Pos {
+pub struct 位置 {
     pub line: u32,
     pub col: u32,
 }
 
-impl fmt::Display for Pos {
+impl fmt::Display for 位置 {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "第 {} 行第 {} 列", self.line, self.col)
     }
@@ -23,11 +23,11 @@ impl fmt::Display for Pos {
 #[derive(Clone, Debug)]
 pub struct Spanned<T> {
     pub node: T,
-    pub pos: Pos,
+    pub pos: 位置,
 }
 
 impl<T> Spanned<T> {
-    pub fn new(node: T, pos: Pos) -> Self {
+    pub fn new(node: T, pos: 位置) -> Self {
         Spanned { node, pos }
     }
 }

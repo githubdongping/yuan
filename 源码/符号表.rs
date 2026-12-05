@@ -57,7 +57,7 @@ pub enum 符号种类 {
 
 /// 一个作用域。
 #[derive(Debug)]
-pub struct Scope {
+pub struct 作用域 {
     /// 作用域种类。
     pub kind: 作用域种类,
     /// 作用域名（函数名 / 类名 / `<模块>`）。
@@ -84,9 +84,9 @@ pub struct Scope {
     pub freevars: Vec<String>,
 }
 
-impl Scope {
+impl 作用域 {
     fn new(kind: 作用域种类, name: String, parent: Option<usize>) -> Self {
-        Scope {
+        作用域 {
             kind,
             name,
             parent,
@@ -107,7 +107,7 @@ impl Scope {
 #[derive(Debug)]
 pub struct 符号表对象 {
     /// 所有作用域。
-    pub scopes: Vec<Scope>,
+    pub scopes: Vec<作用域>,
     /// 模块作用域下标。
     pub root: usize,
     /// AST 节点地址 → 该节点引入的子作用域下标。
@@ -120,7 +120,7 @@ pub struct 符号表对象 {
 
 impl 符号表对象 {
     /// 取作用域。
-    pub fn scope(&self, idx: usize) -> &Scope {
+    pub fn scope(&self, idx: usize) -> &作用域 {
         &self.scopes[idx]
     }
 
@@ -157,7 +157,7 @@ impl 符号表对象 {
 /// 构建符号表。
 pub fn build(mod_ast: &Mod) -> 符号表对象 {
     let mut b = Builder {
-        scopes: vec![Scope::new(作用域种类::Module, "<模块>".into(), None)],
+        scopes: vec![作用域::new(作用域种类::Module, "<模块>".into(), None)],
         stack: vec![0],
         node_scopes: HashMap::new(),
     };
@@ -174,7 +174,7 @@ pub fn build(mod_ast: &Mod) -> 符号表对象 {
 }
 
 struct Builder {
-    scopes: Vec<Scope>,
+    scopes: Vec<作用域>,
     stack: Vec<usize>,
     node_scopes: HashMap<usize, usize>,
 }
@@ -187,7 +187,7 @@ impl Builder {
     fn push_scope(&mut self, kind: 作用域种类, name: String) -> usize {
         let parent = self.cur();
         let idx = self.scopes.len();
-        self.scopes.push(Scope::new(kind, name, Some(parent)));
+        self.scopes.push(作用域::new(kind, name, Some(parent)));
         self.scopes[parent].children.push(idx);
         self.stack.push(idx);
         idx
@@ -683,7 +683,7 @@ impl Builder {
 /// **只有函数类作用域（函数 / 匿名函数 / 推导式）才能提供闭包变量**。
 /// 模块作用域里的名字永远通过全局命名空间访问，不会变成自由变量；
 /// 类作用域同样不提供闭包。
-fn find_home(scopes: &[Scope], from: usize, name: &str) -> Option<usize> {
+fn find_home(scopes: &[作用域], from: usize, name: &str) -> Option<usize> {
     let mut cur = scopes[from].parent;
     while let Some(i) = cur {
         let s = &scopes[i];

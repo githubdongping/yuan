@@ -291,7 +291,7 @@ fn bi_sleep(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> 
         return Err(vm.runtime_error("ValueError", "睡眠 的秒数不能是负数或 NaN"));
     }
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs_f64(secs);
-    let f = crate::事件循环::Future::pending(crate::事件循环::待办操作::Sleep(deadline));
+    let f = crate::事件循环::未来对象::pending(crate::事件循环::待办操作::Sleep(deadline));
     // 任务运行期间 `vm.evloop` 正被借出去跑，先暂存，循环下一步会收走。
     vm.pending_timers.push((deadline, f.clone()));
     Ok(值::未来(f))
@@ -331,7 +331,7 @@ fn bi_create_task(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时�
         }
         None => return Err(vm.runtime_error("TypeError", "创建任务 需要一个协程")),
     };
-    let handle = crate::事件循环::Future::pending(crate::事件循环::待办操作::Manual);
+    let handle = crate::事件循环::未来对象::pending(crate::事件循环::待办操作::Manual);
     vm.pending_submits.push((coro, handle.clone()));
     Ok(值::未来(handle))
 }
@@ -339,7 +339,7 @@ fn bi_create_task(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时�
 /// `新建未来()` —— 一个手工完成的未来（配合 `完成()` 用）。
 fn bi_new_future(vm: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行时错误> {
     let _ = vm;
-    Ok(值::未来(crate::事件循环::Future::pending(
+    Ok(值::未来(crate::事件循环::未来对象::pending(
         crate::事件循环::待办操作::Manual,
     )))
 }

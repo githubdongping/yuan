@@ -2,7 +2,7 @@
 //!
 //! 设计原则：**渐进式（progressive）**。
 //!
-//! - 没有注解的地方一律是 [`Ty::Any`]，`Any` 与任何类型都相容，永不报错；
+//! - 没有注解的地方一律是 [`类型项::Any`]，`Any` 与任何类型都相容，永不报错；
 //! - 只有**两边都具体**且确实不相容时才报诊断；
 //! - 默认关闭，`--类型=警告` / `--类型=错误` 才生效。
 //!
@@ -19,7 +19,7 @@ use crate::错误::CompileError;
 
 /// 类型检查的三种模式。
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
-pub enum Mode {
+pub enum 模式 {
     /// 不检查（默认）。
     #[default]
     Off,
@@ -29,13 +29,13 @@ pub enum Mode {
     Error,
 }
 
-impl Mode {
+impl 模式 {
     /// 从命令行字符串解析：`关闭`/`警告`/`错误`（也接受英文）。
-    pub fn parse(s: &str) -> Option<Mode> {
+    pub fn parse(s: &str) -> Option<模式> {
         match s {
-            "关闭" | "off" | "none" | "0" => Some(Mode::Off),
-            "警告" | "warn" | "warning" | "1" => Some(Mode::Warn),
-            "错误" | "error" | "strict" | "2" => Some(Mode::Error),
+            "关闭" | "off" | "none" | "0" => Some(模式::Off),
+            "警告" | "warn" | "warning" | "1" => Some(模式::Warn),
+            "错误" | "error" | "strict" | "2" => Some(模式::Error),
             _ => None,
         }
     }
@@ -43,7 +43,7 @@ impl Mode {
 
 /// 静态类型。
 #[derive(Clone, PartialEq, Eq, Debug)]
-pub enum Ty {
+pub enum 类型项 {
     /// 未知/未注解 —— 与任何类型相容。
     Any,
     /// 空值类型（`空`）。
@@ -59,59 +59,59 @@ pub enum Ty {
     /// 字节串。
     Bytes,
     /// 列表。
-    List(Box<Ty>),
+    List(Box<类型项>),
     /// 字典。
-    Dict(Box<Ty>, Box<Ty>),
+    Dict(Box<类型项>, Box<类型项>),
     /// 集合。
-    Set(Box<Ty>),
+    Set(Box<类型项>),
     /// 元组（固定长度、逐位类型）。
-    Tuple(Vec<Ty>),
+    Tuple(Vec<类型项>),
     /// 可空类型 `可空[T]`。
-    Optional(Box<Ty>),
+    Optional(Box<类型项>),
     /// 联合类型 `A | B`。
-    Union(Vec<Ty>),
+    Union(Vec<类型项>),
     /// 用户类实例。
     实例(String),
     /// 函数。
-    Func(Vec<Ty>, Box<Ty>),
+    Func(Vec<类型项>, Box<类型项>),
     /// 协程。
-    Coro(Box<Ty>),
+    Coro(Box<类型项>),
     /// 生成器。
-    Gen(Box<Ty>),
+    Gen(Box<类型项>),
 }
 
-impl Ty {
+impl 类型项 {
     pub fn is_any(&self) -> bool {
-        matches!(self, Ty::Any)
+        matches!(self, 类型项::Any)
     }
 
     fn is_numeric(&self) -> bool {
-        matches!(self, Ty::Int | Ty::Float | Ty::Bool)
+        matches!(self, 类型项::Int | 类型项::Float | 类型项::Bool)
     }
 
     /// 把 `Bool` 当成整数处理（布尔是整数的子类，与 Python 一致）。
-    fn widen_numeric(&self) -> Ty {
+    fn widen_numeric(&self) -> 类型项 {
         match self {
-            Ty::Bool => Ty::Int,
+            类型项::Bool => 类型项::Int,
             other => other.clone(),
         }
     }
 }
 
-impl fmt::Display for Ty {
+impl fmt::Display for 类型项 {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Ty::Any => write!(f, "任意"),
-            Ty::NoneType => write!(f, "空"),
-            Ty::Bool => write!(f, "布尔值"),
-            Ty::Int => write!(f, "整数"),
-            Ty::Float => write!(f, "浮点数"),
-            Ty::Str => write!(f, "文本"),
-            Ty::Bytes => write!(f, "字节串"),
-            Ty::List(t) => write!(f, "列表[{}]", t),
-            Ty::Dict(k, v) => write!(f, "字典[{}, {}]", k, v),
-            Ty::Set(t) => write!(f, "集合[{}]", t),
-            Ty::Tuple(ts) => {
+            类型项::Any => write!(f, "任意"),
+            类型项::NoneType => write!(f, "空"),
+            类型项::Bool => write!(f, "布尔值"),
+            类型项::Int => write!(f, "整数"),
+            类型项::Float => write!(f, "浮点数"),
+            类型项::Str => write!(f, "文本"),
+            类型项::Bytes => write!(f, "字节串"),
+            类型项::List(t) => write!(f, "列表[{}]", t),
+            类型项::Dict(k, v) => write!(f, "字典[{}, {}]", k, v),
+            类型项::Set(t) => write!(f, "集合[{}]", t),
+            类型项::Tuple(ts) => {
                 write!(f, "元组[")?;
                 for (i, t) in ts.iter().enumerate() {
                     if i > 0 {
@@ -121,8 +121,8 @@ impl fmt::Display for Ty {
                 }
                 write!(f, "]")
             }
-            Ty::Optional(t) => write!(f, "可空[{}]", t),
-            Ty::Union(ts) => {
+            类型项::Optional(t) => write!(f, "可空[{}]", t),
+            类型项::Union(ts) => {
                 for (i, t) in ts.iter().enumerate() {
                     if i > 0 {
                         write!(f, " | ")?;
@@ -131,8 +131,8 @@ impl fmt::Display for Ty {
                 }
                 Ok(())
             }
-            Ty::实例(n) => write!(f, "{}", n),
-            Ty::Func(ps, r) => {
+            类型项::实例(n) => write!(f, "{}", n),
+            类型项::Func(ps, r) => {
                 write!(f, "函数[[")?;
                 for (i, p) in ps.iter().enumerate() {
                     if i > 0 {
@@ -142,8 +142,8 @@ impl fmt::Display for Ty {
                 }
                 write!(f, "], {}]", r)
             }
-            Ty::Coro(t) => write!(f, "协程[{}]", t),
-            Ty::Gen(t) => write!(f, "生成器[{}]", t),
+            类型项::Coro(t) => write!(f, "协程[{}]", t),
+            类型项::Gen(t) => write!(f, "生成器[{}]", t),
         }
     }
 }
@@ -152,7 +152,7 @@ impl fmt::Display for Ty {
 #[derive(Clone, Debug)]
 pub struct 诊断 {
     pub filename: String,
-    pub pos: 语法树::Pos,
+    pub pos: 语法树::位置,
     pub message: String,
 }
 
@@ -185,7 +185,7 @@ impl fmt::Display for 诊断 {
 #[derive(Clone, Debug)]
 struct FuncSig {
     /// 形参（名字 + 类型），不含 `*args` / `**kwargs`。
-    params: Vec<(String, Ty)>,
+    params: Vec<(String, 类型项)>,
     /// 带默认值的形参个数（从尾部算）。
     defaults: usize,
     /// 是否有 `*args`。
@@ -193,13 +193,13 @@ struct FuncSig {
     /// 是否有 `**kwargs`。
     kwarg: bool,
     /// 返回类型。
-    ret: Ty,
+    ret: 类型项,
 }
 
 #[derive(Clone, Debug, Default)]
 struct ClassInfo {
     /// 类体里注解过的属性：`名字 → 类型`。
-    members: HashMap<String, Ty>,
+    members: HashMap<String, 类型项>,
     /// 方法：`名字 → 签名`。
     methods: HashMap<String, FuncSig>,
 }
@@ -214,7 +214,7 @@ pub fn check(module: &Mod, filename: &str) -> Vec<诊断> {
         scopes: vec![HashMap::new()],
         returns: Vec::new(),
         loops: 0,
-        cur_pos: 语法树::Pos { line: 1, col: 1 },
+        cur_pos: 语法树::位置 { line: 1, col: 1 },
     };
     c.collect(module);
     for stmt in &module.body {
@@ -228,22 +228,22 @@ struct Checker {
     diags: Vec<诊断>,
     classes: HashMap<String, ClassInfo>,
     funcs: HashMap<String, FuncSig>,
-    scopes: Vec<HashMap<String, Ty>>,
+    scopes: Vec<HashMap<String, 类型项>>,
     /// 正在检查的函数声明的返回类型（栈）。
-    returns: Vec<Ty>,
+    returns: Vec<类型项>,
     /// 循环嵌套深度（用于 `跳出`/`继续` 的粗检查）。
     loops: usize,
     /// 当前正在检查的语句位置。
     ///
-    /// AST 只给**语句**带了 `Pos`，表达式没有；所以表达式级的诊断统一落到
+    /// AST 只给**语句**带了 `位置`，表达式没有；所以表达式级的诊断统一落到
     /// 所在语句的行列上 —— 粒度粗一点，但至少指对了地方。
-    cur_pos: 语法树::Pos,
+    cur_pos: 语法树::位置,
 }
 
 impl Checker {
     // ---- 诊断 ----------------------------------------------------------
 
-    fn err(&mut self, pos: 语法树::Pos, msg: impl Into<String>) {
+    fn err(&mut self, pos: 语法树::位置, msg: impl Into<String>) {
         self.diags.push(诊断 {
             filename: self.filename.clone(),
             pos,
@@ -251,11 +251,11 @@ impl Checker {
         });
     }
 
-    fn err_at(&mut self, pos: 语法树::Pos, expected: &Ty, actual: &Ty) {
+    fn err_at(&mut self, pos: 语法树::位置, expected: &类型项, actual: &类型项) {
         self.err(pos, format!("期望 {}，得到 {}", expected, actual));
     }
 
-    fn pos(&self) -> 语法树::Pos {
+    fn pos(&self) -> 语法树::位置 {
         self.cur_pos
     }
 
@@ -269,13 +269,13 @@ impl Checker {
         self.scopes.pop();
     }
 
-    fn declare(&mut self, name: &str, ty: Ty) {
+    fn declare(&mut self, name: &str, ty: 类型项) {
         if let Some(scope) = self.scopes.last_mut() {
             scope.insert(name.to_string(), ty);
         }
     }
 
-    fn lookup(&self, name: &str) -> Option<Ty> {
+    fn lookup(&self, name: &str) -> Option<类型项> {
         for scope in self.scopes.iter().rev() {
             if let Some(t) = scope.get(name) {
                 return Some(t.clone());
@@ -284,7 +284,7 @@ impl Checker {
         None
     }
 
-    fn rebind(&mut self, name: &str, ty: Ty) {
+    fn rebind(&mut self, name: &str, ty: 类型项) {
         for scope in self.scopes.iter_mut().rev() {
             if scope.contains_key(name) {
                 scope.insert(name.to_string(), ty);
@@ -303,8 +303,8 @@ impl Checker {
                     let sig = signature(&f.args, f.returns.as_ref(), f.is_async);
                     self.funcs.insert(f.name.clone(), sig.clone());
                     // 函数名本身也是「函数类型」值。
-                    let tys: Vec<Ty> = sig.params.iter().map(|(_, t)| t.clone()).collect();
-                    self.declare(&f.name, Ty::Func(tys, Box::new(sig.ret.clone())));
+                    let tys: Vec<类型项> = sig.params.iter().map(|(_, t)| t.clone()).collect();
+                    self.declare(&f.name, 类型项::Func(tys, Box::new(sig.ret.clone())));
                 }
                 StmtNode::ClassDef(cd) => {
                     let mut info = ClassInfo::default();
@@ -327,7 +327,7 @@ impl Checker {
                         }
                     }
                     self.classes.insert(cd.name.clone(), info);
-                    self.declare(&cd.name, Ty::实例(cd.name.clone()));
+                    self.declare(&cd.name, 类型项::实例(cd.name.clone()));
                 }
                 StmtNode::Assign { targets, value } => {
                     let ty = self.expr(value);
@@ -406,7 +406,7 @@ impl Checker {
                 }
             }
             StmtNode::Return(value) => {
-                let expect = self.returns.last().cloned().unwrap_or(Ty::Any);
+                let expect = self.returns.last().cloned().unwrap_or(类型项::Any);
                 match value {
                     Some(v) => {
                         let vt = self.expr(v);
@@ -416,7 +416,7 @@ impl Checker {
                         }
                     }
                     None => {
-                        if !accepts(&expect, &Ty::NoneType) && !expect.is_any() {
+                        if !accepts(&expect, &类型项::NoneType) && !expect.is_any() {
                             self.err(pos, format!("函数声明返回 {}，却直接返回空", expect));
                         }
                     }
@@ -468,17 +468,17 @@ impl Checker {
             }
             StmtNode::FunctionDef(f) => {
                 let sig = signature(&f.args, f.returns.as_ref(), f.is_async);
-                let tys: Vec<Ty> = sig.params.iter().map(|(_, t)| t.clone()).collect();
-                self.declare(&f.name, Ty::Func(tys, Box::new(sig.ret.clone())));
+                let tys: Vec<类型项> = sig.params.iter().map(|(_, t)| t.clone()).collect();
+                self.declare(&f.name, 类型项::Func(tys, Box::new(sig.ret.clone())));
                 self.push_scope();
                 for (n, t) in &sig.params {
                     self.declare(n, t.clone());
                 }
                 if f.args.vararg.is_some() {
-                    self.declare(f.args.vararg.as_ref().unwrap(), Ty::Any);
+                    self.declare(f.args.vararg.as_ref().unwrap(), 类型项::Any);
                 }
                 if f.args.kwarg.is_some() {
-                    self.declare(f.args.kwarg.as_ref().unwrap(), Ty::Any);
+                    self.declare(f.args.kwarg.as_ref().unwrap(), 类型项::Any);
                 }
                 self.returns.push(value_return_ty(&sig.ret));
                 let saved_loops = self.loops;
@@ -508,7 +508,7 @@ impl Checker {
                     }
                     self.push_scope();
                     if let Some(n) = &h.name {
-                        self.declare(n, Ty::实例("异常".to_string()));
+                        self.declare(n, 类型项::实例("异常".to_string()));
                     }
                     self.body(&h.body);
                     self.pop_scope();
@@ -538,8 +538,8 @@ impl Checker {
                 for it in items {
                     let ctx = self.expr(&it.context);
                     let inner = match &ctx {
-                        Ty::实例(_) => Ty::Any,
-                        _ => Ty::Any,
+                        类型项::实例(_) => 类型项::Any,
+                        _ => 类型项::Any,
                     };
                     if let Some(t) = &it.optional_vars {
                         self.assign_target(t, &inner);
@@ -570,7 +570,7 @@ impl Checker {
         let _ = t;
     }
 
-    fn assign_target(&mut self, target: &Expr, ty: &Ty) {
+    fn assign_target(&mut self, target: &Expr, ty: &类型项) {
         match target {
             Expr::Name(n) => self.rebind(n, ty.clone()),
             Expr::Attribute { value, .. } => {
@@ -580,15 +580,15 @@ impl Checker {
                 let vt = self.expr(value);
                 let it = self.expr(index);
                 match &vt {
-                    Ty::List(elem) => {
-                        if !accepts(&Ty::Int, &it) && !it.is_any() {
+                    类型项::List(elem) => {
+                        if !accepts(&类型项::Int, &it) && !it.is_any() {
                             self.err(self.pos(), format!("列表下标必须是 整数，得到 {}", it));
                         }
                         if !accepts(elem, ty) && !elem.is_any() {
                             self.err(self.pos(), format!("列表元素应是 {}，得到 {}", elem, ty));
                         }
                     }
-                    Ty::Dict(k, v) => {
+                    类型项::Dict(k, v) => {
                         if !accepts(k, &it) && !k.is_any() && !it.is_any() {
                             let p = self.pos();
                             self.err_at(p, k, &it);
@@ -601,13 +601,13 @@ impl Checker {
                 }
             }
             Expr::Tuple(items) | Expr::List(items) => {
-                let elems: Vec<Ty> = match ty {
-                    Ty::Tuple(ts) => ts.clone(),
-                    Ty::List(t) => vec![(**t).clone(); items.len()],
-                    _ => vec![Ty::Any; items.len()],
+                let elems: Vec<类型项> = match ty {
+                    类型项::Tuple(ts) => ts.clone(),
+                    类型项::List(t) => vec![(**t).clone(); items.len()],
+                    _ => vec![类型项::Any; items.len()],
                 };
                 for (i, t) in items.iter().enumerate() {
-                    let et = elems.get(i).cloned().unwrap_or(Ty::Any);
+                    let et = elems.get(i).cloned().unwrap_or(类型项::Any);
                     self.assign_target(t, &et);
                 }
             }
@@ -620,13 +620,13 @@ impl Checker {
 
     // ---- 表达式 --------------------------------------------------------
 
-    fn expr(&mut self, e: &Expr) -> Ty {
+    fn expr(&mut self, e: &Expr) -> 类型项 {
         match e {
-            Expr::Bool(_) => Ty::Bool,
-            Expr::None => Ty::NoneType,
-            Expr::Int(_) => Ty::Int,
-            Expr::Float(_) => Ty::Float,
-            Expr::Str(_) => Ty::Str,
+            Expr::Bool(_) => 类型项::Bool,
+            Expr::None => 类型项::NoneType,
+            Expr::Int(_) => 类型项::Int,
+            Expr::Float(_) => 类型项::Float,
+            Expr::Str(_) => 类型项::Str,
             Expr::FStr(parts) => {
                 for p in parts {
                     match p {
@@ -642,9 +642,9 @@ impl Checker {
                         语法树::FStrPart::Lit(_) => {}
                     }
                 }
-                Ty::Str
+                类型项::Str
             }
-            Expr::Name(n) => self.lookup(n).unwrap_or(Ty::Any),
+            Expr::Name(n) => self.lookup(n).unwrap_or(类型项::Any),
             Expr::Attribute { value, attr } => {
                 let vt = self.expr(value);
                 self.member_ty(&vt, attr)
@@ -654,23 +654,23 @@ impl Checker {
                 let vt = self.expr(value);
                 let it = self.expr(index);
                 match &vt {
-                    Ty::List(t) | Ty::Set(t) => {
-                        if !accepts(&Ty::Int, &it) && !it.is_any() {
+                    类型项::List(t) | 类型项::Set(t) => {
+                        if !accepts(&类型项::Int, &it) && !it.is_any() {
                             let p = self.pos();
-                            self.err_at(p, &Ty::Int, &it);
-                            Ty::Any
+                            self.err_at(p, &类型项::Int, &it);
+                            类型项::Any
                         } else {
                             (**t).clone()
                         }
                     }
-                    Ty::Tuple(ts) => {
+                    类型项::Tuple(ts) => {
                         if let Expr::Int(i) = &**index {
-                            ts.get(*i as usize).cloned().unwrap_or(Ty::Any)
+                            ts.get(*i as usize).cloned().unwrap_or(类型项::Any)
                         } else {
-                            Ty::Any
+                            类型项::Any
                         }
                     }
-                    Ty::Dict(k, v) => {
+                    类型项::Dict(k, v) => {
                         if !accepts(k, &it) && !k.is_any() && !it.is_any() {
                             let p = self.pos();
                             let kk = (**k).clone();
@@ -678,25 +678,25 @@ impl Checker {
                         }
                         (**v).clone()
                     }
-                    Ty::Str | Ty::Bytes => {
-                        if !accepts(&Ty::Int, &it) && !it.is_any() {
+                    类型项::Str | 类型项::Bytes => {
+                        if !accepts(&类型项::Int, &it) && !it.is_any() {
                             let p = self.pos();
-                            self.err_at(p, &Ty::Int, &it);
+                            self.err_at(p, &类型项::Int, &it);
                         }
                         vt.clone()
                     }
-                    _ => Ty::Any,
+                    _ => 类型项::Any,
                 }
             }
             Expr::Slice { lower, upper, step } => {
                 for x in [lower, upper, step].into_iter().flatten() {
                     let t = self.expr(x);
-                    if !accepts(&Ty::Int, &t) && !t.is_any() {
+                    if !accepts(&类型项::Int, &t) && !t.is_any() {
                         let p = self.pos();
-                        self.err_at(p, &Ty::Int, &t);
+                        self.err_at(p, &类型项::Int, &t);
                     }
                 }
-                Ty::Any
+                类型项::Any
             }
             Expr::BinOp { left, op, right } => {
                 let lt = self.expr(left);
@@ -705,19 +705,19 @@ impl Checker {
                     Ok(t) => t,
                     Err(msg) => {
                         self.err(self.pos(), msg);
-                        Ty::Any
+                        类型项::Any
                     }
                 }
             }
             Expr::UnaryOp { op, operand } => {
                 let t = self.expr(operand);
                 match op {
-                    UnOp::Not => Ty::Bool,
+                    UnOp::Not => 类型项::Bool,
                     UnOp::UAdd | UnOp::USub => {
                         let w = t.widen_numeric();
                         if !w.is_numeric() && !w.is_any() {
                             self.err(self.pos(), format!("不能对 {} 取正负号", w));
-                            Ty::Any
+                            类型项::Any
                         } else {
                             w
                         }
@@ -726,15 +726,15 @@ impl Checker {
                         let w = t.widen_numeric();
                         if !w.is_numeric() && !w.is_any() {
                             self.err(self.pos(), format!("不能对 {} 取反", w));
-                            Ty::Any
+                            类型项::Any
                         } else {
-                            Ty::Int
+                            类型项::Int
                         }
                     }
                 }
             }
             Expr::BoolOp { values, .. } => {
-                let mut acc = Ty::Any;
+                let mut acc = 类型项::Any;
                 for v in values {
                     let t = self.expr(v);
                     acc = unify(&acc, &t);
@@ -754,7 +754,7 @@ impl Checker {
                     }
                     prev = ct;
                 }
-                Ty::Bool
+                类型项::Bool
             }
             Expr::IfExp { test, body, orelse } => {
                 self.condition(test);
@@ -763,7 +763,7 @@ impl Checker {
                 unify(&a, &b)
             }
             Expr::Lambda { args, body } => {
-                let ps: Vec<Ty> = args
+                let ps: Vec<类型项> = args
                     .args
                     .iter()
                     .map(|n| {
@@ -771,7 +771,7 @@ impl Checker {
                             .iter()
                             .find(|(x, _)| x == n)
                             .map(|(_, a)| parse_ty(a))
-                            .unwrap_or(Ty::Any)
+                            .unwrap_or(类型项::Any)
                     })
                     .collect();
                 self.push_scope();
@@ -780,7 +780,7 @@ impl Checker {
                 }
                 let r = self.expr(body);
                 self.pop_scope();
-                Ty::Func(ps, Box::new(r))
+                类型项::Func(ps, Box::new(r))
             }
             Expr::Comprehension { kind, elt, value, generators } => {
                 self.push_scope();
@@ -798,35 +798,35 @@ impl Checker {
                 }
                 self.pop_scope();
                 match kind {
-                    CompKind::List => Ty::List(Box::new(et)),
-                    CompKind::Set => Ty::Set(Box::new(et)),
-                    CompKind::Dict => Ty::Dict(Box::new(et), Box::new(Ty::Any)),
-                    CompKind::生成器对象 => Ty::Gen(Box::new(et)),
+                    CompKind::List => 类型项::List(Box::new(et)),
+                    CompKind::Set => 类型项::Set(Box::new(et)),
+                    CompKind::Dict => 类型项::Dict(Box::new(et), Box::new(类型项::Any)),
+                    CompKind::生成器对象 => 类型项::Gen(Box::new(et)),
                 }
             }
             Expr::Starred(inner) => {
                 self.expr(inner);
-                Ty::Any
+                类型项::Any
             }
             Expr::Yield(v) => {
                 if let Some(x) = v {
                     self.expr(x);
                 }
-                Ty::Any
+                类型项::Any
             }
             // `让出自 生成器` —— 委托给另一个迭代器，元素类型应当一致。
             Expr::YieldFrom(inner) => {
                 let t = self.expr(inner);
                 match t {
-                    Ty::Gen(e) => Ty::Gen(e),
-                    _ => Ty::Any,
+                    类型项::Gen(e) => 类型项::Gen(e),
+                    _ => 类型项::Any,
                 }
             }
             Expr::Await(inner) => {
                 let t = self.expr(inner);
                 match t {
-                    Ty::Coro(inner) => (*inner).clone(),
-                    _ => Ty::Any,
+                    类型项::Coro(inner) => (*inner).clone(),
+                    _ => 类型项::Any,
                 }
             }
             Expr::NamedExpr { target, value } => {
@@ -834,26 +834,26 @@ impl Checker {
                 self.assign_target(target, &vt);
                 vt
             }
-            Expr::Tuple(items) => Ty::Tuple(items.iter().map(|x| self.expr(x)).collect()),
+            Expr::Tuple(items) => 类型项::Tuple(items.iter().map(|x| self.expr(x)).collect()),
             Expr::List(items) => {
-                let mut elem = Ty::Any;
+                let mut elem = 类型项::Any;
                 for x in items {
                     let t = self.expr(x);
                     elem = unify(&elem, &t);
                 }
-                Ty::List(Box::new(elem))
+                类型项::List(Box::new(elem))
             }
             Expr::Set(items) => {
-                let mut elem = Ty::Any;
+                let mut elem = 类型项::Any;
                 for x in items {
                     let t = self.expr(x);
                     elem = unify(&elem, &t);
                 }
-                Ty::Set(Box::new(elem))
+                类型项::Set(Box::new(elem))
             }
             Expr::Dict(pairs) => {
-                let mut kt = Ty::Any;
-                let mut vt = Ty::Any;
+                let mut kt = 类型项::Any;
+                let mut vt = 类型项::Any;
                 for (k, v) in pairs {
                     if let Some(k) = k {
                         let t = self.expr(k);
@@ -862,36 +862,36 @@ impl Checker {
                     let t = self.expr(v);
                     vt = unify(&vt, &t);
                 }
-                Ty::Dict(Box::new(kt), Box::new(vt))
+                类型项::Dict(Box::new(kt), Box::new(vt))
             }
         }
     }
 
     /// `值.属性` 的类型。
-    fn member_ty(&mut self, recv: &Ty, attr: &str) -> Ty {
+    fn member_ty(&mut self, recv: &类型项, attr: &str) -> 类型项 {
         match recv {
-            Ty::实例(cls) => {
+            类型项::实例(cls) => {
                 if let Some(info) = self.classes.get(cls) {
                     if let Some(t) = info.members.get(attr) {
                         return t.clone();
                     }
                     if info.methods.contains_key(attr) {
-                        return Ty::Any;
+                        return 类型项::Any;
                     }
                 }
-                Ty::Any
+                类型项::Any
             }
-            Ty::Str => match attr {
+            类型项::Str => match attr {
                 "大写" | "小写" | "首字母大写" | "标题化" | "去除空白" | "去左空白"
-                | "去右空白" | "交换大小写" | "大小写折叠" | "编码" => Ty::Any,
-                _ => Ty::Any,
+                | "去右空白" | "交换大小写" | "大小写折叠" | "编码" => 类型项::Any,
+                _ => 类型项::Any,
             },
-            _ => Ty::Any,
+            _ => 类型项::Any,
         }
     }
 
     /// 调用表达式的类型。
-    fn call(&mut self, func: &Expr, args: &[语法树::Arg], keywords: &[语法树::Keyword]) -> Ty {
+    fn call(&mut self, func: &Expr, args: &[语法树::Arg], keywords: &[语法树::Keyword]) -> 类型项 {
         // 构造一个本模块的类：`点(3, 4)` 实际调 `__初始化__`，而 `self` 不占实参，
         // 按普通函数签名去数参数必然错位（`属性(取, 设)` 这类内建类型同理）。
         // 构造调用只检查实参表达式本身的错误，不做元数/类型比对。
@@ -906,7 +906,7 @@ impl Checker {
                     for k in keywords {
                         self.expr(&k.value);
                     }
-                    return Ty::Any;
+                    return 类型项::Any;
                 }
             }
         }
@@ -919,7 +919,7 @@ impl Checker {
                 for k in keywords {
                     self.expr(&k.value);
                 }
-                return Ty::实例(n.clone());
+                return 类型项::实例(n.clone());
             }
         }
 
@@ -928,7 +928,7 @@ impl Checker {
             Expr::Attribute { value, attr } => {
                 let recv = self.expr(value);
                 match &recv {
-                    Ty::实例(cls) => self
+                    类型项::实例(cls) => self
                         .classes
                         .get(cls)
                         .and_then(|i| i.methods.get(attr))
@@ -940,7 +940,7 @@ impl Checker {
         };
 
         // 参数表达式的类型无论如何都要检查（嵌套调用可能有自己的错误）。
-        let mut arg_tys: Vec<(Option<String>, Ty, 语法树::Pos)> = Vec::new();
+        let mut arg_tys: Vec<(Option<String>, 类型项, 语法树::位置)> = Vec::new();
         for a in args {
             let t = self.expr(&a.value);
             arg_tys.push((a.name.clone(), t, self.pos()));
@@ -951,14 +951,14 @@ impl Checker {
         }
 
         let Some(sig) = sig else {
-            return Ty::Any;
+            return 类型项::Any;
         };
 
         // 参数个数。
         let positional = arg_tys.iter().filter(|(n, _, _)| n.is_none() || is_star(n)).count();
         let named: Vec<&String> = keywords.iter().map(|k| &k.name).collect();
         if !sig.vararg && positional > sig.params.len() {
-            let p = arg_tys.first().map(|(_, _, p)| *p).unwrap_or(语法树::Pos { line: 1, col: 1 });
+            let p = arg_tys.first().map(|(_, _, p)| *p).unwrap_or(语法树::位置 { line: 1, col: 1 });
             self.err(
                 p,
                 format!(
@@ -970,7 +970,7 @@ impl Checker {
         } else {
             let required = sig.params.len().saturating_sub(sig.defaults);
             if positional + named.len() < required && !sig.vararg && !sig.kwarg {
-                let p = arg_tys.first().map(|(_, _, p)| *p).unwrap_or(语法树::Pos { line: 1, col: 1 });
+                let p = arg_tys.first().map(|(_, _, p)| *p).unwrap_or(语法树::位置 { line: 1, col: 1 });
                 self.err(
                     p,
                     format!("函数至少需要 {} 个参数，却只给了 {}", required, positional + named.len()),
@@ -1014,84 +1014,84 @@ fn needs_order(op: &语法树::CmpOp) -> bool {
     matches!(op, 语法树::CmpOp::Lt | 语法树::CmpOp::LtE | 语法树::CmpOp::Gt | 语法树::CmpOp::GtE)
 }
 
-fn comparable(a: &Ty, b: &Ty) -> bool {
+fn comparable(a: &类型项, b: &类型项) -> bool {
     if a.is_any() || b.is_any() {
         return true;
     }
     if a.is_numeric() && b.is_numeric() {
         return true;
     }
-    if matches!(a, Ty::Str | Ty::Bytes) && a == b {
+    if matches!(a, 类型项::Str | 类型项::Bytes) && a == b {
         return true;
     }
-    if matches!(a, Ty::List(_) | Ty::Tuple(_)) && a == b {
+    if matches!(a, 类型项::List(_) | 类型项::Tuple(_)) && a == b {
         return true;
     }
     a == b
 }
 
 /// 二元运算的结果类型。
-fn binop_ty(op: &BinOp, l: &Ty, r: &Ty) -> Result<Ty, String> {
+fn binop_ty(op: &BinOp, l: &类型项, r: &类型项) -> Result<类型项, String> {
     // 自定义类型可以重载运算符（`__加法__` 等），静态表里没有这些信息，
     // 一律当作 `任意`，避免把 `向量 + 向量` 这类合法代码报成「不能做加法」。
-    if matches!(l, Ty::实例(_)) || matches!(r, Ty::实例(_)) {
-        return Ok(Ty::Any);
+    if matches!(l, 类型项::实例(_)) || matches!(r, 类型项::实例(_)) {
+        return Ok(类型项::Any);
     }
 
     if l.is_any() || r.is_any() {
-        return Ok(Ty::Any);
+        return Ok(类型项::Any);
     }
     let (a, b) = (l.widen_numeric(), r.widen_numeric());
 
     // 文本 / 列表 的特例。
     match op {
         BinOp::Add => {
-            if a == Ty::Str && b == Ty::Str {
-                return Ok(Ty::Str);
+            if a == 类型项::Str && b == 类型项::Str {
+                return Ok(类型项::Str);
             }
-            if let (Ty::List(x), Ty::List(y)) = (&a, &b) {
-                return Ok(Ty::List(Box::new(unify(x, y))));
+            if let (类型项::List(x), 类型项::List(y)) = (&a, &b) {
+                return Ok(类型项::List(Box::new(unify(x, y))));
             }
-            if let (Ty::Tuple(x), Ty::Tuple(y)) = (&a, &b) {
+            if let (类型项::Tuple(x), 类型项::Tuple(y)) = (&a, &b) {
                 let mut ts = x.clone();
                 ts.extend(y.clone());
-                return Ok(Ty::Tuple(ts));
+                return Ok(类型项::Tuple(ts));
             }
-            if a == Ty::Bytes && b == Ty::Bytes {
-                return Ok(Ty::Bytes);
+            if a == 类型项::Bytes && b == 类型项::Bytes {
+                return Ok(类型项::Bytes);
             }
         }
         BinOp::Mul => {
-            if a == Ty::Str && b == Ty::Int {
-                return Ok(Ty::Str);
+            if a == 类型项::Str && b == 类型项::Int {
+                return Ok(类型项::Str);
             }
-            if a == Ty::Int && b == Ty::Str {
-                return Ok(Ty::Str);
+            if a == 类型项::Int && b == 类型项::Str {
+                return Ok(类型项::Str);
             }
-            if let Ty::List(x) = &a {
-                if b == Ty::Int {
-                    return Ok(Ty::List(x.clone()));
+            if let 类型项::List(x) = &a {
+                if b == 类型项::Int {
+                    return Ok(类型项::List(x.clone()));
                 }
             }
         }
         BinOp::Mod => {
-            if a == Ty::Str && b == Ty::Str {
-                return Ok(Ty::Str);
+            if a == 类型项::Str && b == 类型项::Str {
+                return Ok(类型项::Str);
             }
         }
         _ => {}
     }
 
     if a.is_numeric() && b.is_numeric() {
-        let both_int = a == Ty::Int && b == Ty::Int;
+        let both_int = a == 类型项::Int && b == 类型项::Int;
         return Ok(match op {
-            BinOp::Div => Ty::Float,
-            BinOp::Pow => Ty::Float,
+            BinOp::Div => 类型项::Float,
+            BinOp::Pow => 类型项::Float,
             _ => {
                 if both_int {
-                    Ty::Int
+                    类型项::Int
                 } else {
-                    Ty::Float
+                    类型项::Float
                 }
             }
         });
@@ -1119,28 +1119,28 @@ fn binop_name(op: &BinOp) -> &'static str {
 }
 
 /// 迭代这个类型能得到什么元素。
-fn element_ty(t: &Ty) -> Ty {
+fn element_ty(t: &类型项) -> 类型项 {
     match t {
-        Ty::List(e) | Ty::Set(e) | Ty::Gen(e) => (**e).clone(),
-        Ty::Tuple(ts) => {
+        类型项::List(e) | 类型项::Set(e) | 类型项::Gen(e) => (**e).clone(),
+        类型项::Tuple(ts) => {
             if ts.is_empty() {
-                Ty::Any
+                类型项::Any
             } else {
-                let mut acc = Ty::Any;
+                let mut acc = 类型项::Any;
                 for t in ts {
                     acc = unify(&acc, t);
                 }
                 acc
             }
         }
-        Ty::Dict(k, _) => (**k).clone(),
-        Ty::Str | Ty::Bytes => Ty::Str,
-        _ => Ty::Any,
+        类型项::Dict(k, _) => (**k).clone(),
+        类型项::Str | 类型项::Bytes => 类型项::Str,
+        _ => 类型项::Any,
     }
 }
 
 /// 两个类型的公共上界。
-pub fn unify(a: &Ty, b: &Ty) -> Ty {
+pub fn unify(a: &类型项, b: &类型项) -> 类型项 {
     if a.is_any() {
         return b.clone();
     }
@@ -1151,29 +1151,29 @@ pub fn unify(a: &Ty, b: &Ty) -> Ty {
         return a.clone();
     }
     if a.is_numeric() && b.is_numeric() {
-        return Ty::Float;
+        return 类型项::Float;
     }
-    if *a == Ty::NoneType {
-        return Ty::Optional(Box::new(b.clone()));
+    if *a == 类型项::NoneType {
+        return 类型项::Optional(Box::new(b.clone()));
     }
-    if *b == Ty::NoneType {
-        return Ty::Optional(Box::new(a.clone()));
+    if *b == 类型项::NoneType {
+        return 类型项::Optional(Box::new(a.clone()));
     }
-    if let Ty::Optional(inner) = a {
+    if let 类型项::Optional(inner) = a {
         if **inner == *b {
             return a.clone();
         }
     }
-    if let Ty::Optional(inner) = b {
+    if let 类型项::Optional(inner) = b {
         if **inner == *a {
             return b.clone();
         }
     }
     // 合并成联合类型。
-    let mut parts: Vec<Ty> = Vec::new();
+    let mut parts: Vec<类型项> = Vec::new();
     for t in [a, b] {
         match t {
-            Ty::Union(ts) => {
+            类型项::Union(ts) => {
                 for x in ts {
                     if !parts.contains(x) {
                         parts.push(x.clone());
@@ -1187,11 +1187,11 @@ pub fn unify(a: &Ty, b: &Ty) -> Ty {
             }
         }
     }
-    Ty::Union(parts)
+    类型项::Union(parts)
 }
 
 /// `actual` 能否当作 `expected` 用。
-pub fn accepts(expected: &Ty, actual: &Ty) -> bool {
+pub fn accepts(expected: &类型项, actual: &类型项) -> bool {
     if expected.is_any() || actual.is_any() {
         return true;
     }
@@ -1199,65 +1199,65 @@ pub fn accepts(expected: &Ty, actual: &Ty) -> bool {
         return true;
     }
     // 布尔是整数的子类；整数可以当浮点数用。
-    if *actual == Ty::Bool && matches!(expected, Ty::Int | Ty::Float) {
+    if *actual == 类型项::Bool && matches!(expected, 类型项::Int | 类型项::Float) {
         return true;
     }
-    if *actual == Ty::Int && *expected == Ty::Float {
+    if *actual == 类型项::Int && *expected == 类型项::Float {
         return true;
     }
     match expected {
-        Ty::Optional(inner) => *actual == Ty::NoneType || accepts(inner, actual),
-        Ty::Union(ts) => ts.iter().any(|t| accepts(t, actual)),
-        Ty::Float => matches!(actual, Ty::Int | Ty::Bool),
-        Ty::List(e) => matches!(actual, Ty::List(a) if accepts(e, a)),
-        Ty::Set(e) => matches!(actual, Ty::Set(a) if accepts(e, a)),
-        Ty::Dict(k, v) => matches!(actual, Ty::Dict(ak, av) if accepts(k, ak) && accepts(v, av)),
+        类型项::Optional(inner) => *actual == 类型项::NoneType || accepts(inner, actual),
+        类型项::Union(ts) => ts.iter().any(|t| accepts(t, actual)),
+        类型项::Float => matches!(actual, 类型项::Int | 类型项::Bool),
+        类型项::List(e) => matches!(actual, 类型项::List(a) if accepts(e, a)),
+        类型项::Set(e) => matches!(actual, 类型项::Set(a) if accepts(e, a)),
+        类型项::Dict(k, v) => matches!(actual, 类型项::Dict(ak, av) if accepts(k, ak) && accepts(v, av)),
         _ => false,
     }
 }
 
 /// 注解表达式 → 类型。
-pub fn parse_ty(e: &Expr) -> Ty {
+pub fn parse_ty(e: &Expr) -> 类型项 {
     match e {
         Expr::Name(n) => match n.as_str() {
-            "任意" | "any" | "Any" | "对象" => Ty::Any,
-            "空" | "None" | "NoneType" => Ty::NoneType,
-            "布尔值" | "布尔" | "bool" | "Bool" => Ty::Bool,
-            "整数" | "int" | "Int" => Ty::Int,
-            "浮点数" | "float" | "Float" => Ty::Float,
-            "文本" | "字符串" | "str" | "Str" => Ty::Str,
-            "字节串" | "bytes" | "Bytes" => Ty::Bytes,
-            _ => Ty::实例(n.clone()),
+            "任意" | "any" | "Any" | "对象" => 类型项::Any,
+            "空" | "None" | "NoneType" => 类型项::NoneType,
+            "布尔值" | "布尔" | "bool" | "Bool" => 类型项::Bool,
+            "整数" | "int" | "Int" => 类型项::Int,
+            "浮点数" | "float" | "Float" => 类型项::Float,
+            "文本" | "字符串" | "str" | "Str" => 类型项::Str,
+            "字节串" | "bytes" | "Bytes" => 类型项::Bytes,
+            _ => 类型项::实例(n.clone()),
         },
         Expr::Str(s) => match s.as_str() {
-            "整数" | "int" => Ty::Int,
-            "浮点数" | "float" => Ty::Float,
-            "文本" | "str" => Ty::Str,
-            "布尔值" | "bool" => Ty::Bool,
-            _ => Ty::Any,
+            "整数" | "int" => 类型项::Int,
+            "浮点数" | "float" => 类型项::Float,
+            "文本" | "str" => 类型项::Str,
+            "布尔值" | "bool" => 类型项::Bool,
+            _ => 类型项::Any,
         },
         Expr::Subscript { value, index } => {
             let head = match &**value {
                 Expr::Name(n) => n.as_str(),
-                _ => return Ty::Any,
+                _ => return 类型项::Any,
             };
             match head {
-                "列表" | "list" | "List" => Ty::List(Box::new(parse_ty(index))),
-                "集合" | "set" | "Set" => Ty::Set(Box::new(parse_ty(index))),
-                "可空" | "Optional" | "optional" => Ty::Optional(Box::new(parse_ty(index))),
-                "生成器" | "生成器对象" => Ty::Gen(Box::new(parse_ty(index))),
-                "协程" | "Coroutine" => Ty::Coro(Box::new(parse_ty(index))),
+                "列表" | "list" | "List" => 类型项::List(Box::new(parse_ty(index))),
+                "集合" | "set" | "Set" => 类型项::Set(Box::new(parse_ty(index))),
+                "可空" | "Optional" | "optional" => 类型项::Optional(Box::new(parse_ty(index))),
+                "生成器" | "生成器对象" => 类型项::Gen(Box::new(parse_ty(index))),
+                "协程" | "Coroutine" => 类型项::Coro(Box::new(parse_ty(index))),
                 "字典" | "dict" | "Dict" => match &**index {
                     Expr::Tuple(ts) if ts.len() == 2 => {
-                        Ty::Dict(Box::new(parse_ty(&ts[0])), Box::new(parse_ty(&ts[1])))
+                        类型项::Dict(Box::new(parse_ty(&ts[0])), Box::new(parse_ty(&ts[1])))
                     }
-                    other => Ty::Dict(Box::new(parse_ty(other)), Box::new(Ty::Any)),
+                    other => 类型项::Dict(Box::new(parse_ty(other)), Box::new(类型项::Any)),
                 },
                 "元组" | "tuple" | "Tuple" => match &**index {
-                    Expr::Tuple(ts) => Ty::Tuple(ts.iter().map(parse_ty).collect()),
-                    other => Ty::Tuple(vec![parse_ty(other)]),
+                    Expr::Tuple(ts) => 类型项::Tuple(ts.iter().map(parse_ty).collect()),
+                    other => 类型项::Tuple(vec![parse_ty(other)]),
                 },
-                _ => Ty::Any,
+                _ => 类型项::Any,
             }
         }
         Expr::BinOp { op: BinOp::BitOr, left, right } => {
@@ -1266,21 +1266,21 @@ pub fn parse_ty(e: &Expr) -> Ty {
             let mut parts = Vec::new();
             for t in [a, b] {
                 match t {
-                    Ty::Union(ts) => parts.extend(ts),
+                    类型项::Union(ts) => parts.extend(ts),
                     other => parts.push(other),
                 }
             }
-            Ty::Union(parts)
+            类型项::Union(parts)
         }
-        Expr::Tuple(ts) => Ty::Tuple(ts.iter().map(parse_ty).collect()),
-        _ => Ty::Any,
+        Expr::Tuple(ts) => 类型项::Tuple(ts.iter().map(parse_ty).collect()),
+        _ => 类型项::Any,
     }
 }
 
 
 /// 从形参表构造签名。
 fn signature(args: &语法树::Arguments, returns: Option<&Expr>, is_async: bool) -> FuncSig {
-    let mut params: Vec<(String, Ty)> = Vec::new();
+    let mut params: Vec<(String, 类型项)> = Vec::new();
     for n in &args.posonly {
         params.push((n.clone(), ann_of(args, n)));
     }
@@ -1292,9 +1292,9 @@ fn signature(args: &语法树::Arguments, returns: Option<&Expr>, is_async: bool
     }
     let ret = match returns {
         Some(e) => parse_ty(e),
-        None => Ty::Any,
+        None => 类型项::Any,
     };
-    let ret = if is_async { Ty::Coro(Box::new(ret)) } else { ret };
+    let ret = if is_async { 类型项::Coro(Box::new(ret)) } else { ret };
     FuncSig {
         params,
         defaults: args.defaults.len(),
@@ -1308,17 +1308,17 @@ fn signature(args: &语法树::Arguments, returns: Option<&Expr>, is_async: bool
 ///
 /// 异步函数的签名对外是 `协程[T]`，但函数体里的 `返回` 交出去的只是 `T`
 /// —— 不剥掉这一层，每个异步函数的 `返回` 都会被误报成类型不符。
-fn value_return_ty(ret: &Ty) -> Ty {
+fn value_return_ty(ret: &类型项) -> 类型项 {
     match ret {
-        Ty::Coro(inner) => (**inner).clone(),
+        类型项::Coro(inner) => (**inner).clone(),
         other => other.clone(),
     }
 }
 
-fn ann_of(args: &语法树::Arguments, name: &str) -> Ty {
+fn ann_of(args: &语法树::Arguments, name: &str) -> 类型项 {
     args.annotations
         .iter()
         .find(|(n, _)| n == name)
         .map(|(_, a)| parse_ty(a))
-        .unwrap_or(Ty::Any)
+        .unwrap_or(类型项::Any)
 }
