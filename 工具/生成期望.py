@@ -1980,6 +1980,16 @@ print(string.Template("$a 和 $b").safe_substitute({"a": "甲"}))
 print(string.Template("${c} 和 ${d}").safe_substitute({"c": "丙"}))
 '''
 
+CASES['122_标记转文本'] = r'''
+import xml.etree.ElementTree as ET
+根 = ET.fromstring('<根 a="1"><子>文本</子><空/></根>')
+print(ET.tostring(根, encoding='unicode'))
+print(根.tag)
+print(根.find('子').text)
+根.append(ET.fromstring('<新>新文本</新>'))
+print(ET.tostring(根, encoding='unicode'))
+'''
+
 for name, code in CASES.items():
     src = os.path.join(tmp, name + '.py')
     io.open(src, 'w', encoding='utf-8', newline='').write(code)

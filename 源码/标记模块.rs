@@ -349,6 +349,92 @@ fn mk_itertext(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(Value::List(std::rc::Rc::new(std::cell::RefCell::new(out))))
 }
 
+
+fn 转义文本(s: &str) -> String {
+    let mut out = String::new();
+    for c in s.chars() {
+        match c {
+            '&' => out.push_str("&amp;"),
+            '<' => out.push_str("&lt;"),
+            '>' => out.push_str("&gt;"),
+            _ => out.push(c),
+        }
+    }
+    out
+}
+
+fn 转义属性(s: &str) -> String {
+    let mut out = String::new();
+    for c in s.chars() {
+        match c {
+            '&' => out.push_str("&amp;"),
+            '<' => out.push_str("&lt;"),
+            '>' => out.push_str("&gt;"),
+            '"' => out.push_str("&quot;"),
+            _ => out.push(c),
+        }
+    }
+    out
+}
+
+fn 序列化(e: &Value, out: &mut String) {
+    let 标签 = 取字段(e, "标签").map(|x| 取文本(&x)).unwrap_or_default();
+    out.push('<');
+    out.push_str(&标签);
+    if let Some(Value::Dict(d)) = 取字段(e, "属性") {
+        let d = d.borrow();
+        for (k, v) in d.items() {
+            out.push(' ');
+            out.push_str(&取文本(&k));
+            out.push_str("=\"");
+            out.push_str(&转义属性(&取文本(&v)));
+            out.push('"');
+        }
+    }
+    let 文本 = 取字段(e, "文本").map(|x| 取文本(&x)).unwrap_or_default();
+    let 子列表 = match 取字段(e, "子元素") {
+        Some(Value::List(l)) => l.borrow().clone(),
+        _ => Vec::new(),
+    };
+    if 文本.is_empty() && 子列表.is_empty() {
+        out.push_str(" />");
+        return;
+    }
+    out.push('>');
+    out.push_str(&转义文本(&文本));
+    for k in &子列表 {
+        序列化(k, out);
+    }
+    out.push_str("</");
+    out.push_str(&标签);
+    out.push('>');
+}
+
+fn mk_tostring(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+    let tree = args
+        .get(0)
+        .cloned()
+        .ok_or_else(|| RuntimeError::new("TypeError", "转文本 需要一个元素"))?;
+    let mut out = String::new();
+    序列化(&tree, &mut out);
+    Ok(Value::Str(out.into()))
+}
+
+fn mk_append(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+    let parent = args
+        .get(0)
+        .cloned()
+        .ok_or_else(|| RuntimeError::new("TypeError", "添加子元素 需要两个参数（父元素, 子元素）"))?;
+    let child = args
+        .get(1)
+        .cloned()
+        .ok_or_else(|| RuntimeError::new("TypeError", "添加子元素 需要两个参数（父元素, 子元素）"))?;
+    if let Some(Value::List(l)) = 取字段(&parent, "子元素") {
+        l.borrow_mut().push(child);
+    }
+    Ok(parent)
+}
+
 pub fn build_markup() -> Value {
     let mut b = ModBuilder::new();
     b.func("转义", "escape", mk_escape)
@@ -358,7 +444,9 @@ pub fn build_markup() -> Value {
         .func("查找全部", "findall", mk_findall)
         .func("取属性", "get", mk_get)
         .func("找文本", "findtext", mk_findtext)
-        .func("遍历文本", "itertext", mk_itertext);
+        .func("遍历文本", "itertext", mk_itertext)
+        .func("转文本", "tostring", mk_tostring)
+        .func("添加子元素", "append", mk_append);
     b.finish("标记")
 }
 
