@@ -177,6 +177,7 @@ pub const MODULE_HINTS: &[(&str, &str)] = &[
     ("sched", "调度"),
     ("selectors", "选择器"),
     ("dis", "反汇编"),
+    ("venv", "虚拟环境"),
     ("enum", "枚举"),
     ("dataclasses", "数据类"),
     ("urllib", "网络请求"),
