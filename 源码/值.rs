@@ -85,7 +85,7 @@ impl 内存视图对象 {
         !(self.格式.starts_with('>') || self.格式.starts_with('!'))
     }
 
-    fn fmt_char(&self) -> char {
+    fn 格式字符(&self) -> char {
         self.格式.chars().last().unwrap_or('B')
     }
 
@@ -107,22 +107,22 @@ impl 内存视图对象 {
     }
 
     /// 解出第 `i` 个元素。
-    pub fn decode(&self, i: usize) -> Option<值> {
+    pub fn 解码(&self, i: usize) -> Option<值> {
         if i >= self.长度() {
             return None;
         }
-        self.decode_at(self.字节位置(i))
+        self.在位置解码(self.字节位置(i))
     }
 
     /// 解出第一个维度（不看形状，供 `转列表`/迭代使用）。
-    pub fn decode_elem(&self, i: usize) -> Option<值> {
+    pub fn 解码元素(&self, i: usize) -> Option<值> {
         if i >= self.长度() {
             return None;
         }
-        self.decode_at(self.字节位置(i))
+        self.在位置解码(self.字节位置(i))
     }
 
-    fn decode_at(&self, start: usize) -> Option<值> {
+    fn 在位置解码(&self, start: usize) -> Option<值> {
         let end = start + self.项大小;
         if end > self.缓冲.borrow().len() {
             return None;
@@ -130,7 +130,7 @@ impl 内存视图对象 {
         let buf = self.缓冲.borrow();
         let le = self.小端();
         let b = |k: usize| buf[start + k];
-        Some(match (self.fmt_char(), self.项大小) {
+        Some(match (self.格式字符(), self.项大小) {
             ('b', 1) => 值::整数(b(0) as i8 as i64),
             ('B', 1) | ('c', 1) => 值::整数(b(0) as i64),
             ('h', 2) => 值::整数(if le {
@@ -178,14 +178,14 @@ impl 内存视图对象 {
     }
 
     /// 把 `v` 写进第 `i` 个元素。
-    pub fn encode(&self, i: usize, v: &值) -> bool {
+    pub fn 编码(&self, i: usize, v: &值) -> bool {
         if i >= self.长度() {
             return false;
         }
-        self.encode_at(self.字节位置(i), v)
+        self.在位置编码(self.字节位置(i), v)
     }
 
-    fn encode_at(&self, start: usize, v: &值) -> bool {
+    fn 在位置编码(&self, start: usize, v: &值) -> bool {
         let end = start + self.项大小;
         if end > self.缓冲.borrow().len() {
             return false;
@@ -196,10 +196,10 @@ impl 内存视图对象 {
             None => match v {
                 值::浮点(f) => {
                     let mut buf = self.缓冲.borrow_mut();
-                    if self.fmt_char() == 'f' && self.项大小 == 4 {
+                    if self.格式字符() == 'f' && self.项大小 == 4 {
                         let b = (*f as f32).to_le_bytes();
                         if le { buf[start..end].copy_from_slice(&b[..4]); } else { buf[start..end].copy_from_slice(&(*f as f32).to_be_bytes()[..4]); }
-                    } else if self.fmt_char() == 'd' && self.项大小 == 8 {
+                    } else if self.格式字符() == 'd' && self.项大小 == 8 {
                         if le { buf[start..end].copy_from_slice(&f.to_le_bytes()); } else { buf[start..end].copy_from_slice(&f.to_be_bytes()); }
                     } else {
                         return false;
@@ -210,7 +210,7 @@ impl 内存视图对象 {
             },
         };
         let mut buf = self.缓冲.borrow_mut();
-        match (self.fmt_char(), self.项大小) {
+        match (self.格式字符(), self.项大小) {
             ('b', 1) | ('B', 1) | ('c', 1) => buf[start] = n as u8,
             ('h', 2) => { let b = (n as i16).to_le_bytes(); if le { buf[start..end].copy_from_slice(&b); } else { buf[start..end].copy_from_slice(&(n as i16).to_be_bytes()); } }
             ('H', 2) => { if le { buf[start..end].copy_from_slice(&(n as u16).to_le_bytes()); } else { buf[start..end].copy_from_slice(&(n as u16).to_be_bytes()); } }
@@ -242,7 +242,7 @@ impl 内存视图对象 {
     }
 
     /// 对第一维做切片（`step` 可为负），产生带 stride 的新视图。
-    pub fn slice_first(&self, start: usize, stop: isize, step: isize) -> 内存视图对象 {
+    pub fn 首维切片(&self, start: usize, stop: isize, step: isize) -> 内存视图对象 {
         let stride0 = self.步长.first().copied().unwrap_or(1);
         let off = (self.偏移 as isize + start as isize * stride0).max(0) as usize;
         let mut shape = self.形状.clone();
@@ -282,11 +282,11 @@ impl 内存视图对象 {
     }
 
     /// 转成嵌套列表（与 `tolist()` 一致）。
-    pub fn tolist(&self) -> 值 {
+    pub fn 转列表(&self) -> 值 {
         if self.形状.len() <= 1 {
             let mut 项目 = Vec::with_capacity(self.长度());
             for i in 0..self.长度() {
-                if let Some(v) = self.decode(i) {
+                if let Some(v) = self.解码(i) {
                     项目.push(v);
                 }
             }
@@ -294,13 +294,13 @@ impl 内存视图对象 {
         }
         let mut 项目 = Vec::with_capacity(self.形状[0]);
         for i in 0..self.形状[0] {
-            项目.push(self.子视图(i).tolist());
+            项目.push(self.子视图(i).转列表());
         }
         值::列表(Rc::new(RefCell::new(项目)))
     }
 
     /// 按元素顺序收集原始字节（非连续视图会逐元素收集）。
-    pub fn tobytes(&self) -> Vec<u8> {
+    pub fn 转字节串(&self) -> Vec<u8> {
         let mut 输出 = Vec::with_capacity(self.字节数);
         if self.形状.len() <= 1 {
             let buf = self.缓冲.borrow();
@@ -310,7 +310,7 @@ impl 内存视图对象 {
             }
         } else {
             for i in 0..self.形状[0] {
-                输出.extend(self.子视图(i).tobytes());
+                输出.extend(self.子视图(i).转字节串());
             }
         }
         输出
@@ -330,7 +330,7 @@ impl 集合值 {
     pub fn 新建() -> Self {
         Self::default()
     }
-    pub fn from_vec(项目: Vec<值>) -> Self {
+    pub fn 从向量(项目: Vec<值>) -> Self {
         let mut s = Self::新建();
         for v in 项目 {
             s.插入(v);
@@ -353,7 +353,7 @@ impl 集合值 {
         }
         None
     }
-    pub fn discard(&mut self, v: &值) -> bool {
+    pub fn 丢弃(&mut self, v: &值) -> bool {
         self.移除(v).is_some()
     }
     pub fn 包含(&self, v: &值) -> bool {
@@ -368,7 +368,7 @@ impl 集合值 {
     pub fn 迭代(&self) -> std::slice::Iter<'_, 值> {
         self.条目.iter()
     }
-    pub fn to_vec(&self) -> Vec<值> {
+    pub fn 转向量(&self) -> Vec<值> {
         self.条目.clone()
     }
     pub fn 清空(&mut self) {
@@ -380,7 +380,7 @@ impl 集合值 {
         self.索引.remove(&v);
         Some(v)
     }
-    pub fn replace(&mut self, 项目: Vec<值>) {
+    pub fn 替换(&mut self, 项目: Vec<值>) {
         self.清空();
         for v in 项目 {
             self.插入(v);
@@ -608,7 +608,7 @@ impl 字典 {
         self.索引.get(key).map(|&i| &self.条目[i].1)
     }
 
-    pub fn contains_key(&self, key: &值) -> bool {
+    pub fn 有键(&self, key: &值) -> bool {
         self.索引.contains_key(key)
     }
 
@@ -666,32 +666,32 @@ impl 值 {
     // 一律应当改写成 `值::new_list(...)`。
 
     /// 新建列表（会登记进垃圾回收器）。
-    pub fn new_list(项目: Vec<值>) -> 值 {
+    pub fn 新建列表(项目: Vec<值>) -> 值 {
         let rc = Rc::new(RefCell::new(项目));
         crate::回收器::register_list(&rc);
         值::列表(rc)
     }
 
     /// 新建集合（会登记进垃圾回收器）。
-    pub fn new_set(项目: Vec<值>) -> 值 {
-        let rc = Rc::new(RefCell::new(集合值::from_vec(项目)));
+    pub fn 新建集合(项目: Vec<值>) -> 值 {
+        let rc = Rc::new(RefCell::new(集合值::从向量(项目)));
         crate::回收器::register_set(&rc);
         值::集合(rc)
     }
 
     /// 新建字典（会登记进垃圾回收器）。
-    pub fn new_dict(d: 字典) -> 值 {
+    pub fn 新建字典(d: 字典) -> 值 {
         let rc = Rc::new(RefCell::new(d));
         crate::回收器::register_dict(&rc);
         值::字典(rc)
     }
 
     /// 造一个实例并直接带上初始字段（描述符、super 这类内建对象用）。
-    pub fn new_instance_with(
+    pub fn 新建实例带字典(
         class: &Rc<类型对象>,
         字典: std::collections::HashMap<String, 值>,
     ) -> 值 {
-        值::new_instance(实例 {
+        值::新建实例(实例 {
             所属类: class.clone(),
             字典字段: std::cell::RefCell::new(字典),
             载荷: std::cell::RefCell::new(None),
@@ -699,7 +699,7 @@ impl 值 {
     }
 
     /// 新建实例（会登记进垃圾回收器）。
-    pub fn new_instance(i: 实例) -> 值 {
+    pub fn 新建实例(i: 实例) -> 值 {
         let rc = Rc::new(RefCell::new(i));
         crate::回收器::register_instance(&rc);
         值::实例(rc)

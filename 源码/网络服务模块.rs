@@ -22,7 +22,7 @@ fn 服务字典(pairs: Vec<(&str, 值)>) -> 值 {
     for (k, v) in pairs {
         d.插入(值::文本(Rc::from(k)), v);
     }
-    值::new_dict(d)
+    值::新建字典(d)
 }
 
 fn 响应(stream: &mut TcpStream, code: u16, reason: &str, body: &[u8]) {

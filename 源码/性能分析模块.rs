@@ -30,7 +30,7 @@ fn 性能分析停止(vm: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行
     let report = 快照(vm);
     vm.profile = None;
     let Some(report) = report else {
-        return Ok(值::new_list(Vec::new()));
+        return Ok(值::新建列表(Vec::new()));
     };
     let mut 输出 = Vec::new();
     for (名称, calls, ns) in report.条目 {
@@ -38,9 +38,9 @@ fn 性能分析停止(vm: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行
         d.插入(文本值("函数"), 文本值(名称));
         d.插入(文本值("调用次数"), 值::整数(calls as i64));
         d.插入(文本值("累计毫秒"), 值::浮点(ns as f64 / 1_000_000.0));
-        输出.push(值::new_dict(d));
+        输出.push(值::新建字典(d));
     }
-    Ok(值::new_list(输出))
+    Ok(值::新建列表(输出))
 }
 
 fn 性能分析报告(vm: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行时错误> {

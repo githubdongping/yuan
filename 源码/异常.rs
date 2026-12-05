@@ -363,7 +363,7 @@ impl 异常登记表 {
             值::元组(Rc::new(vec![值::文本(Rc::from(message))])),
         );
 
-        Ok(值::new_instance(实例 {
+        Ok(值::新建实例(实例 {
             所属类: t.clone(),
             字典字段: RefCell::new(字典),
             载荷: RefCell::new(None),

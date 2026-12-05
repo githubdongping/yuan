@@ -11,7 +11,7 @@ fn 网络字典(pairs: Vec<(&str, 值)>) -> 值 {
     for (k, v) in pairs {
         d.插入(值::文本(Rc::from(k)), v);
     }
-    值::new_dict(d)
+    值::新建字典(d)
 }
 
 fn 网络文本(v: &值) -> Result<String, 运行时错误> {
@@ -146,8 +146,8 @@ fn 调度项(v: &值) -> Result<Rc<RefCell<Vec<值>>>, 运行时错误> {
 
 fn 调度新建(_虚拟机: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行时错误> {
     let mut d = 字典::新建();
-    d.插入(值::文本(Rc::from("任务")), 值::new_list(Vec::new()));
-    Ok(值::new_dict(d))
+    d.插入(值::文本(Rc::from("任务")), 值::新建列表(Vec::new()));
+    Ok(值::新建字典(d))
 }
 
 fn 调度进入(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
@@ -166,7 +166,7 @@ fn 调度进入(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运
     项目.borrow_mut().push(网络字典(vec![
         ("时间", 值::整数(delay)),
         ("函数", 函数),
-        ("参数", 值::new_list(params)),
+        ("参数", 值::新建列表(params)),
     ]));
     Ok(值::空)
 }
@@ -230,8 +230,8 @@ fn 选择器项(v: &值) -> Result<Rc<RefCell<Vec<值>>>, 运行时错误> {
 
 fn 选择器新建(_虚拟机: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行时错误> {
     let mut d = 字典::新建();
-    d.插入(值::文本(Rc::from("项")), 值::new_list(Vec::new()));
-    Ok(值::new_dict(d))
+    d.插入(值::文本(Rc::from("项")), 值::新建列表(Vec::new()));
+    Ok(值::新建字典(d))
 }
 
 fn 选择器注册(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
@@ -248,7 +248,7 @@ fn 选择器选择(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 
     let sel = 取实参(&实参, 0)?;
     let 项目 = 选择器项(&sel)?;
     let 输出: Vec<值> = 项目.borrow().clone();
-    Ok(值::new_list(输出))
+    Ok(值::新建列表(输出))
 }
 
 fn 选择器注销(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {

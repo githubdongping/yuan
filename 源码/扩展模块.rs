@@ -27,7 +27,7 @@ fn 枚举构造(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运
     }
     d.插入(值::文本(Rc::from("名字")), 值::文本(Rc::from(名称.as_str())));
     d.插入(值::文本(Rc::from("成员")), src);
-    Ok(值::new_dict(d))
+    Ok(值::新建字典(d))
 }
 
 fn 枚举名字(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
@@ -38,7 +38,7 @@ fn 枚举名字(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运
         None => return Err(文本错误("枚举对象缺少「成员」")),
     };
     let names: Vec<值> = inner.borrow().键();
-    Ok(值::new_list(names))
+    Ok(值::新建列表(names))
 }
 
 fn 枚举值(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
@@ -49,7 +49,7 @@ fn 枚举值(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行
         None => return Err(文本错误("枚举对象缺少「成员」")),
     };
     let values: Vec<值> = inner.borrow().值();
-    Ok(值::new_list(values))
+    Ok(值::新建列表(values))
 }
 
 fn 建枚举() -> 值 {
@@ -116,7 +116,7 @@ fn 数据类字段(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 
         .iter()
         .map(|f| 值::文本(Rc::from(f.as_str())))
         .collect();
-    Ok(值::new_list(输出))
+    Ok(值::新建列表(输出))
 }
 
 fn 数据类替换(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
@@ -132,7 +132,7 @@ fn 数据类替换(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行�
             return Err(文本错误(format!("{} 没有字段 “{}”", 类.名称.borrow(), k)));
         }
     }
-    Ok(值::new_instance_with(&类, values))
+    Ok(值::新建实例带字典(&类, values))
 }
 
 fn 数据类构造(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
@@ -149,7 +149,7 @@ fn 数据类构造(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行�
         })
         .collect::<Result<_, _>>()?;
     let mut d: HashMap<String, 值> = HashMap::new();
-    d.insert("__字段__".to_string(), 值::new_list(fields));
+    d.insert("__字段__".to_string(), 值::新建列表(fields));
     d.insert(
         "__初始化__".to_string(),
         值::内建(内建函数对象::新建("初始化", "init", 数据类初始化, "")),

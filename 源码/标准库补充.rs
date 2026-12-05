@@ -324,10 +324,10 @@ fn 压缩包列表(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 
             let mut d = crate::值模块::字典::新建();
             d.插入(文本值("名字"), 文本值(名称));
             d.插入(文本值("大小"), 值::整数(body.len() as i64));
-            值::new_dict(d)
+            值::新建字典(d)
         })
         .collect();
-    Ok(值::new_list(输出))
+    Ok(值::新建列表(输出))
 }
 
 fn 压缩包读(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
@@ -497,7 +497,7 @@ fn 数据库执行语句(state: &mut 数据库状态, sql: &str) -> Result<值, 
                     continue;
                 }
                 if cols.len() == 1 && (cols[0] == "*" || cols[0] == "全部") {
-                    rows.push(值::new_list(row.clone()));
+                    rows.push(值::新建列表(row.clone()));
                 } else {
                     let mut out_row: Vec<值> = Vec::new();
                     for c in &cols {
@@ -505,10 +505,10 @@ fn 数据库执行语句(state: &mut 数据库状态, sql: &str) -> Result<值, 
                             out_row.push(row.get(idx).cloned().unwrap_or(值::空));
                         }
                     }
-                    rows.push(值::new_list(out_row));
+                    rows.push(值::新建列表(out_row));
                 }
             }
-            Ok(值::new_list(rows))
+            Ok(值::新建列表(rows))
         }
         "更新" | "UPDATE" => {
             if toks.len() < 4 {
@@ -560,7 +560,7 @@ fn 数据库执行语句(state: &mut 数据库状态, sql: &str) -> Result<值, 
                 .iter()
                 .map(|(n, _)| 文本值(n.clone()))
                 .collect();
-            Ok(值::new_list(names))
+            Ok(值::新建列表(names))
         }
         "清空" | "DROP" | "drop" => {
             if toks.len() >= 2 {
@@ -595,7 +595,7 @@ fn 数据库连接(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 
     }
     let mut d = crate::值模块::字典::新建();
     d.插入(文本值("名字"), 文本值(名称));
-    Ok(值::new_dict(d))
+    Ok(值::新建字典(d))
 }
 
 fn 数据库名字(实参: &[值], i: usize) -> Result<String, 运行时错误> {
@@ -636,7 +636,7 @@ fn 数据库表名(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 
             .iter()
             .map(|(n, _)| 文本值(n.clone()))
             .collect();
-        Ok(值::new_list(names))
+        Ok(值::新建列表(names))
     })
 }
 
@@ -722,7 +722,7 @@ fn 线程待运行(_虚拟机: &mut 虚拟机, _args: Vec<值>) -> Result<值, �
             .map(|t| 文本值(t.名称.clone()))
             .collect()
     });
-    Ok(值::new_list(names))
+    Ok(值::新建列表(names))
 }
 
 fn 线程已结束(_虚拟机: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行时错误> {
@@ -732,7 +732,7 @@ fn 线程已结束(_虚拟机: &mut 虚拟机, _args: Vec<值>) -> Result<值, �
             .map(|(n, _)| 文本值(n.clone()))
             .collect()
     });
-    Ok(值::new_list(names))
+    Ok(值::新建列表(names))
 }
 
 fn 线程数(_虚拟机: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行时错误> {
@@ -751,7 +751,7 @@ fn 线程睡眠(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运
 fn 线程加锁(_虚拟机: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行时错误> {
     let mut d = crate::值模块::字典::新建();
     d.插入(文本值("种类"), 文本值("锁"));
-    Ok(值::new_dict(d))
+    Ok(值::新建字典(d))
 }
 
 // —— 网络套接字（内存模拟）——
@@ -832,7 +832,7 @@ fn 套接字新建(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 
     let mut d = crate::值模块::字典::新建();
     d.插入(文本值("名字"), 文本值(名称));
     d.插入(文本值("种类"), 文本值(kind));
-    Ok(值::new_dict(d))
+    Ok(值::新建字典(d))
 }
 
 fn 套接字绑定(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
@@ -901,7 +901,7 @@ fn 套接字取地址(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<�
     let mut d = crate::值模块::字典::新建();
     d.插入(文本值("地址"), 文本值(format!("{}:{}", host, port)));
     d.插入(文本值("端口"), 值::整数(port));
-    Ok(值::new_dict(d))
+    Ok(值::新建字典(d))
 }
 
 fn 套接字关闭(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
@@ -936,7 +936,7 @@ fn 子进程运行(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 
         文本值("错误输出"),
         文本值(String::from_utf8_lossy(&输出.stderr).trim_end().to_string()),
     );
-    Ok(值::new_dict(d))
+    Ok(值::新建字典(d))
 }
 
 fn 子进程调用(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {

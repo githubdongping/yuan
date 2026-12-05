@@ -498,7 +498,7 @@ fn bi_list(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误>
         None => Vec::new(),
         Some(v) => each(vm, v)?,
     };
-    Ok(值::new_list(项目))
+    Ok(值::新建列表(项目))
 }
 
 fn bi_tuple(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
@@ -530,7 +530,7 @@ fn bi_dict(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误>
             }
         }
     }
-    Ok(值::new_dict(d))
+    Ok(值::新建字典(d))
 }
 
 fn bi_set(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
@@ -542,7 +542,7 @@ fn bi_set(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> 
             }
         }
     }
-    Ok(值::new_set(输出))
+    Ok(值::新建集合(输出))
 }
 
 // ———————————————————————————————————————————————————————————
@@ -595,7 +595,7 @@ fn bi_object_new(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, �
         Some(值::类型(t)) => t.clone(),
         _ => return Err(typo("对象.__新建__() 的第一个参数必须是类型")),
     };
-    Ok(值::new_instance(crate::值模块::实例 {
+    Ok(值::新建实例(crate::值模块::实例 {
         所属类: 类,
         字典字段: RefCell::new(HashMap::new()),
         载荷: RefCell::new(None),
@@ -830,7 +830,7 @@ fn bi_sorted(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错�
             }
         }
     }
-    Ok(值::new_list(keyed.into_iter().map(|(_, v)| v).collect()))
+    Ok(值::新建列表(keyed.into_iter().map(|(_, v)| v).collect()))
 }
 
 fn bi_all(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
@@ -943,7 +943,7 @@ fn bi_enumerate(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时�
     for (i, it) in 项目.into_iter().enumerate() {
         输出.push(值::元组(Rc::new(vec![值::整数(start + i as i64), it])));
     }
-    Ok(值::new_list(输出))
+    Ok(值::新建列表(输出))
 }
 
 fn bi_zip(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
@@ -960,7 +960,7 @@ fn bi_zip(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> 
         }
         输出.push(值::元组(Rc::new(row)));
     }
-    Ok(值::new_list(输出))
+    Ok(值::新建列表(输出))
 }
 
 fn bi_map(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
@@ -975,7 +975,7 @@ fn bi_map(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> 
         let row: Vec<值> = seqs.iter().map(|s| s[i].clone()).collect();
         输出.push(vm.调用值(&f, row, vec![])?);
     }
-    Ok(值::new_list(输出))
+    Ok(值::新建列表(输出))
 }
 
 fn bi_filter(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
@@ -994,7 +994,7 @@ fn bi_filter(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错�
             输出.push(it);
         }
     }
-    Ok(值::new_list(输出))
+    Ok(值::新建列表(输出))
 }
 
 fn bi_format(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
@@ -1246,13 +1246,13 @@ fn bi_dir(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> 
     names.sort();
     names.dedup();
     let 项目: Vec<值> = names.into_iter().map(|n| 值::文本(Rc::from(n))).collect();
-    Ok(值::new_list(项目))
+    Ok(值::新建列表(项目))
 }
 
 fn bi_reversed(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let mut 项目 = each(vm, arg(&实参, 0, "reversed")?)?;
     项目.reverse();
-    Ok(值::new_list(项目))
+    Ok(值::新建列表(项目))
 }
 
 fn bi_iter(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
@@ -1452,7 +1452,7 @@ fn prop_with(v: &值, key: &str, val: 值) -> 值 {
             let class = i.borrow().所属类.clone();
             let mut d = i.borrow().字典字段.borrow().clone();
             d.insert(key.to_string(), val);
-            值::new_instance_with(&class, d)
+            值::新建实例带字典(&class, d)
         }
         _ => v.clone(),
     }
@@ -1580,7 +1580,7 @@ fn bi_super(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误
     let mut d = HashMap::new();
     d.insert("类".to_string(), 类);
     d.insert("对象".to_string(), 对象);
-    Ok(值::new_instance_with(&超级类型, d))
+    Ok(值::新建实例带字典(&超级类型, d))
 }
 
 /// `属性(获取器, 设置器?)`：把函数包装成数据描述符（property）。
@@ -1595,7 +1595,7 @@ fn bi_property(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错
         "设置器".to_string(),
         实参.get(1).cloned().unwrap_or(值::空),
     );
-    Ok(值::new_instance(实例 {
+    Ok(值::新建实例(实例 {
         所属类: pt,
         字典字段: RefCell::new(字典),
         载荷: RefCell::new(None),
@@ -1608,7 +1608,7 @@ fn bi_classmethod(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时
     let t = vm.btypes.classmethod_type.clone();
     let mut 字典 = HashMap::new();
     字典.insert("函数".to_string(), f);
-    Ok(值::new_instance(实例 {
+    Ok(值::新建实例(实例 {
         所属类: t,
         字典字段: RefCell::new(字典),
         载荷: RefCell::new(None),
@@ -1624,7 +1624,7 @@ fn bi_staticmethod(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行�
     let t = vm.btypes.staticmethod_type.clone();
     let mut 字典 = HashMap::new();
     字典.insert("函数".to_string(), f);
-    Ok(值::new_instance(实例 {
+    Ok(值::新建实例(实例 {
         所属类: t,
         字典字段: RefCell::new(字典),
         载荷: RefCell::new(None),

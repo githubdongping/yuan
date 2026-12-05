@@ -901,7 +901,7 @@ impl 虚拟机 {
             d.insert("行号".to_string(), 值::整数(line as i64));
             d.insert("函数名".to_string(), 值::文本(Rc::from(函数.as_str())));
             d.insert("下一层".to_string(), next);
-            next = 值::new_instance(实例 {
+            next = 值::新建实例(实例 {
                 所属类: self.btypes.traceback_type.clone(),
                 字典字段: RefCell::new(d),
                 载荷: RefCell::new(None),
@@ -1291,7 +1291,7 @@ impl 虚拟机 {
             }
             操作::构建列表(n) => {
                 let 项目 = 弹出多个!(n);
-                帧!().stack.push(值::new_list(项目));
+                帧!().stack.push(值::新建列表(项目));
             }
             操作::构建元组(n) => {
                 let 项目 = 弹出多个!(n);
@@ -1305,7 +1305,7 @@ impl 虚拟机 {
                         set.push(it);
                     }
                 }
-                帧!().stack.push(值::new_set(set));
+                帧!().stack.push(值::新建集合(set));
             }
             操作::构建字典(n) => {
                 let 项目 = 弹出多个!(n * 2);
@@ -1315,7 +1315,7 @@ impl 虚拟机 {
                     d.插入(项目[i].clone(), 项目[i + 1].clone());
                     i += 2;
                 }
-                帧!().stack.push(值::new_dict(d));
+                帧!().stack.push(值::新建字典(d));
             }
             操作::格式化值(code) => {
                 let spec = 弹出!();
@@ -1731,7 +1731,7 @@ impl 虚拟机 {
                 };
                 let split = self.excgroup_call(
                     "拆开",
-                    vec![值::new_list(rest_list.borrow().clone()), typ.clone()],
+                    vec![值::新建列表(rest_list.borrow().clone()), typ.clone()],
                 )?;
                 let (matched, remains) = match split {
                     值::元组(t) if t.len() == 2 => (t[0].clone(), t[1].clone()),
@@ -1973,7 +1973,7 @@ impl 虚拟机 {
                             kwargs.clone(),
                         )?
                     }
-                    None => 值::new_dict(字典::新建()),
+                    None => 值::新建字典(字典::新建()),
                 };
                 match &ns {
                     值::字典(_) => {}
@@ -2029,7 +2029,7 @@ impl 虚拟机 {
                     值::元组(t) => t.as_ref().clone(),
                     其他 => vec![其他],
                 };
-                帧!().stack.push(值::new_list(项目));
+                帧!().stack.push(值::新建列表(项目));
             }
             操作::列表转元组 => {
                 let v = 弹出!();
@@ -2051,7 +2051,7 @@ impl 虚拟机 {
                         set.push(it);
                     }
                 }
-                帧!().stack.push(值::new_set(set));
+                帧!().stack.push(值::新建集合(set));
             }
             操作::转字典 => {
                 let v = 弹出!();
@@ -2061,7 +2061,7 @@ impl 虚拟机 {
                         d.插入(k, val);
                     }
                 }
-                帧!().stack.push(值::new_dict(d));
+                帧!().stack.push(值::新建字典(d));
             }
             操作::字典合并 => {
                 let b = 弹出!();
@@ -2077,7 +2077,7 @@ impl 虚拟机 {
                         d.插入(k, v);
                     }
                 }
-                帧!().stack.push(值::new_dict(d));
+                帧!().stack.push(值::新建字典(d));
             }
             操作::连接元组 { 个数 } => {
                 let 项目 = 弹出多个!(个数);
@@ -2116,7 +2116,7 @@ impl 虚拟机 {
                             vals.push(x.clone());
                         }
                         let middle: Vec<值> = src[head_end..split].to_vec();
-                        vals.push(值::new_list(middle));
+                        vals.push(值::新建列表(middle));
                         for x in src[split..].iter() {
                             vals.push(x.clone());
                         }
@@ -2378,7 +2378,7 @@ impl 虚拟机 {
                         for (k, v) in 实例.borrow().字典字段.borrow().iter() {
                             d.插入(值::文本(Rc::from(k.as_str())), v.clone());
                         }
-                        return Ok(值::new_dict(d));
+                        return Ok(值::新建字典(d));
                     }
                     // 异常链：CPython 里没设过也返回 `None`，不会报属性错误。
                     "__原因__" | "__上下文__"
@@ -2851,7 +2851,7 @@ impl 虚拟机 {
                             cur += step;
                         }
                         drop(borrowed);
-                        let 列表值 = 值::new_list(项目);
+                        let 列表值 = 值::新建列表(项目);
                         return self.取项(&列表值, idx);
                     }
                     let 值::整数(i) = idx else {
@@ -2885,7 +2885,7 @@ impl 虚拟机 {
                     }
                     值::切片 { .. } => {
                         let 输出 = self.slice_items(&项目, idx)?;
-                        Ok(值::new_list(输出))
+                        Ok(值::新建列表(输出))
                     }
                     其他 => Err(self.构造运行时错误(
                         "TypeError",
@@ -3020,7 +3020,7 @@ impl 虚拟机 {
                                 format!("内存视图索引越界：{}", i),
                             ));
                         }
-                        match m.decode(i as usize) {
+                        match m.解码(i as usize) {
                             Some(v) => Ok(v),
                             None => Err(self.构造运行时错误(
                                 "ValueError",
@@ -3040,7 +3040,7 @@ impl 虚拟机 {
                         let s = start.max(0).min(n) as usize;
                         let e = stop.max(s as i64).min(n) as usize;
                         if st > 0 {
-                            Ok(值::内存视图(Rc::new(m.slice_first(
+                            Ok(值::内存视图(Rc::new(m.首维切片(
                                 s,
                                 e as isize,
                                 st as isize,
@@ -3048,7 +3048,7 @@ impl 虚拟机 {
                         } else {
                             let s2 = (start.max(0).min(n) as usize).min(n.saturating_sub(1) as usize);
                             let e2: isize = if stop < 0 { -1 } else { stop.min(n) as isize };
-                            Ok(值::内存视图(Rc::new(m.slice_first(
+                            Ok(值::内存视图(Rc::new(m.首维切片(
                                 s2,
                                 e2,
                                 st as isize,
@@ -3396,7 +3396,7 @@ impl 虚拟机 {
             }))),
             值::集合(s) => 值::迭代器(Rc::new(RefCell::new(迭代器对象 {
                 来源: 迭代来源::序列 {
-                    项目: s.borrow().to_vec(),
+                    项目: s.borrow().转向量(),
                     index: 0,
                 },
             }))),
@@ -3436,7 +3436,7 @@ impl 虚拟机 {
                             .collect()
                     } else {
                         (0..m.元素个数())
-                            .filter_map(|i| m.decode_elem(i))
+                            .filter_map(|i| m.解码元素(i))
                             .collect()
                     },
                     index: 0,
@@ -3847,7 +3847,7 @@ impl 虚拟机 {
         match v {
             值::列表(l) => Ok(l.borrow().clone()),
             值::元组(t) => Ok(t.as_ref().clone()),
-            值::集合(s) => Ok(s.borrow().to_vec()),
+            值::集合(s) => Ok(s.borrow().转向量()),
             值::冻结集合(s) => Ok(s.as_ref().clone()),
             值::字典(d) => Ok(d.borrow().键()),
             值::文本(s) => Ok(s.chars().map(|c| 值::文本(Rc::from(c.to_string().as_str()))).collect()),
@@ -3989,7 +3989,7 @@ impl 虚拟机 {
                 for (k, v) in y.borrow().项() {
                     d.插入(k, v);
                 }
-                return Ok(值::new_dict(d));
+                return Ok(值::新建字典(d));
             }
             (加, 值::文本(x), 值::文本(y)) => {
                 let mut s = String::with_capacity(x.len() + y.len());
@@ -4000,7 +4000,7 @@ impl 虚拟机 {
             (加, 值::列表(x), 值::列表(y)) => {
                 let mut v = x.borrow().clone();
                 v.extend(y.borrow().iter().cloned());
-                return Ok(值::new_list(v));
+                return Ok(值::新建列表(v));
             }
             (加, 值::元组(x), 值::元组(y)) => {
                 let mut v = x.as_ref().clone();
@@ -4061,7 +4061,7 @@ impl 虚拟机 {
                 for _ in 0..n {
                     v.extend(x.borrow().iter().cloned());
                 }
-                return Ok(值::new_list(v));
+                return Ok(值::新建列表(v));
             }
             _ => {}
         }
@@ -4107,7 +4107,7 @@ impl 虚拟机 {
                     }
                     _ => unreachable!(),
                 }
-                return Ok(值::new_set(输出));
+                return Ok(值::新建集合(输出));
             }
         }
         if matches!(a, 值::十进制(_, _)) || matches!(b, 值::十进制(_, _)) {
@@ -5042,14 +5042,14 @@ impl 虚拟机 {
                 值::文本(sub) => Ok(s.contains(sub.as_ref())),
                 _ => Ok(false),
             },
-            值::字典(d) => Ok(d.borrow().contains_key(item)),
+            值::字典(d) => Ok(d.borrow().有键(item)),
             值::字典视图(d, kind) => {
                 let 项目 = crate::值模块::dict_view_items(d, *kind);
                 Ok(项目.iter().any(|x| x == item))
             }
             值::内存视图(m) => match item.as_int() {
                 Some(x) => Ok((0..m.元素个数())
-                    .filter_map(|i| m.decode(i))
+                    .filter_map(|i| m.解码(i))
                     .any(|v| v.as_int() == Some(x))),
                 None => Ok(false),
             },
@@ -5311,7 +5311,7 @@ impl 虚拟机 {
             for (k, v) in extra_kwargs {
                 d.插入(值::文本(Rc::from(k.as_str())), v);
             }
-            if put(frame, code, &ka, 值::new_dict(d)) {
+            if put(frame, code, &ka, 值::新建字典(d)) {
                 assigned.push(ka);
             }
         }
@@ -5367,18 +5367,18 @@ impl 虚拟机 {
                 d.insert("取".to_string(), 实参.first().cloned().unwrap_or(值::空));
                 d.insert("设".to_string(), 实参.get(1).cloned().unwrap_or(值::空));
                 d.insert("删".to_string(), 实参.get(2).cloned().unwrap_or(值::空));
-                return Ok(值::new_instance_with(t, d));
+                return Ok(值::新建实例带字典(t, d));
             }
             "类方法" | "静态方法" => {
                 let mut d = HashMap::new();
                 d.insert("函数".to_string(), 实参.first().cloned().unwrap_or(值::空));
-                return Ok(值::new_instance_with(t, d));
+                return Ok(值::新建实例带字典(t, d));
             }
             "超级" => {
                 let mut d = HashMap::new();
                 d.insert("类".to_string(), 实参.first().cloned().unwrap_or(值::空));
                 d.insert("对象".to_string(), 实参.get(1).cloned().unwrap_or(值::空));
-                return Ok(值::new_instance_with(t, d));
+                return Ok(值::新建实例带字典(t, d));
             }
             _ => {}
         }
@@ -5691,12 +5691,12 @@ impl 虚拟机 {
                 return Ok(值::字节数组(Rc::new(RefCell::new(输出))));
             }
             "列表" => {
-                let v = 实参.first().cloned().unwrap_or(值::new_list(Vec::new()));
+                let v = 实参.first().cloned().unwrap_or(值::新建列表(Vec::new()));
                 let 项目 = match v {
                     值::列表(l) => l.borrow().clone(),
                     其他 => self.迭代为列表(&其他)?,
                 };
-                return Ok(值::new_list(项目));
+                return Ok(值::新建列表(项目));
             }
             "元组" => {
                 let v = 实参.first().cloned().unwrap_or(值::元组(Rc::new(Vec::new())));
@@ -5715,7 +5715,7 @@ impl 虚拟机 {
                         }
                     }
                 }
-                return Ok(值::new_dict(d));
+                return Ok(值::新建字典(d));
             }
             "集合" => {
                 let mut set: Vec<值> = Vec::new();
@@ -5726,7 +5726,7 @@ impl 虚拟机 {
                         }
                     }
                 }
-                return Ok(值::new_set(set));
+                return Ok(值::新建集合(set));
             }
             "冻结集合" => {
                 let mut set: Vec<值> = Vec::new();
@@ -5773,14 +5773,14 @@ impl 虚拟机 {
                             "second argument (exceptions) must be a non-empty sequence",
                         ));
                     }
-                    字典.insert("异常".to_string(), 值::new_list(项目));
+                    字典.insert("异常".to_string(), 值::新建列表(项目));
                     // CPython 的 `ExceptionGroup.message` 是原始消息文本。
                     if let Some(值::文本(_)) = 字典.get("__消息__") {
                         字典.insert("消息".to_string(), 实参[0].clone());
                     }
                 }
             }
-            return Ok(值::new_instance(实例 {
+            return Ok(值::新建实例(实例 {
                 所属类: t.clone(),
                 字典字段: RefCell::new(字典),
                 载荷: RefCell::new(None),
@@ -5826,7 +5826,7 @@ impl 虚拟机 {
                 }
                 v
             }
-            None => 值::new_instance(实例 {
+            None => 值::新建实例(实例 {
                 所属类: t.clone(),
                 字典字段: RefCell::new(HashMap::new()),
                 载荷: RefCell::new(None),
@@ -6410,7 +6410,7 @@ impl 虚拟机 {
                 Ok(format!("{{{}}}", parts.join(", ")))
             }
             值::集合(s) => {
-                let 项目 = s.borrow().to_vec();
+                let 项目 = s.borrow().转向量();
                 let mut parts = Vec::new();
                 for it in 项目 {
                     parts.push(self.表示(&it)?);
@@ -7293,7 +7293,7 @@ fn 转十进制(v: &值) -> Option<(i128, u32)> {
 /// 把「集合类」值取成元素列表：集合、冻结集合、字典视图。
 fn 集合类元素(v: &值) -> Option<Vec<值>> {
     match v {
-        值::集合(s) => Some(s.borrow().to_vec()),
+        值::集合(s) => Some(s.borrow().转向量()),
         值::冻结集合(s) => Some(s.as_ref().clone()),
         值::字典视图(d, k) => Some(crate::值模块::dict_view_items(d, *k)),
         _ => None,

@@ -305,7 +305,7 @@ fn 运行源码参数(
         .collect();
     vm.全局变量表.borrow_mut().insert(
         "命令行参数".to_string(),
-        值::new_list(argv),
+        值::新建列表(argv),
     );
     match vm.run_code(code) {
         Ok(_) => Ok(()),

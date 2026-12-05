@@ -821,7 +821,7 @@ fn 新正则_全部匹配(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Resul
             }
         })
         .collect();
-    Ok(值::new_list(输出))
+    Ok(值::新建列表(输出))
 }
 
 fn rx_replacement(
@@ -953,7 +953,7 @@ fn rx_split(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行�
         last = h.end;
     }
     输出.push(文本值(t[last..].iter().collect::<String>()));
-    Ok(值::new_list(输出))
+    Ok(值::新建列表(输出))
 }
 
 fn rx_is_match(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
@@ -985,7 +985,7 @@ fn 新正则_查找全部(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Resul
         .iter()
         .map(|h| 文本值(rx_text(&t, h)))
         .collect();
-    Ok(值::new_list(输出))
+    Ok(值::新建列表(输出))
 }
 
 fn 新正则_搜索组(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
@@ -999,7 +999,7 @@ fn 新正则_搜索组(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<�
     for gi in 1..=c.groups {
         输出.push(文本值(捕获组文本(&t, h.caps.get(gi).copied().flatten())));
     }
-    Ok(值::new_list(输出))
+    Ok(值::新建列表(输出))
 }
 
 fn 新正则_全部匹配组(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
@@ -1013,9 +1013,9 @@ fn 新正则_全部匹配组(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Re
         for gi in 1..=c.groups {
             groups.push(文本值(捕获组文本(&t, h.caps.get(gi).copied().flatten())));
         }
-        输出.push(值::new_list(groups));
+        输出.push(值::新建列表(groups));
     }
-    Ok(值::new_list(输出))
+    Ok(值::新建列表(输出))
 }
 
 fn 新正则_分组字典(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
@@ -1032,7 +1032,7 @@ fn 新正则_分组字典(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Resul
             );
         }
     }
-    Ok(值::new_dict(d))
+    Ok(值::新建字典(d))
 }
 
 fn 新正则_搜索对象(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
@@ -1051,8 +1051,8 @@ fn 新正则_搜索对象(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Resul
     for gi in 1..=c.groups {
         groups.push(文本值(捕获组文本(&t, h.caps.get(gi).copied().flatten())));
     }
-    d.插入(文本值("分组"), 值::new_list(groups));
-    Ok(值::new_dict(d))
+    d.插入(文本值("分组"), 值::新建列表(groups));
+    Ok(值::新建字典(d))
 }
 
 fn 新正则_转义(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {

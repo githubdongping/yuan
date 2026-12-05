@@ -1217,3 +1217,8 @@ P4「内建类型清点」收尾完成：`字节数组`、`冻结集合`、`字�
 - `源码/异常.rs`：`cn_name→中文名、doc→文档、en_name→英文名、exception→错误、exception_cn→取中文、install_names→安装名字、instance→创建实例、names→名字表`；`源码/后端/即时编译.rs`：`ensure_allocated→已分配`；`源码/语法树.rs`：`in_place→原地、reflect→反射、symbolic→符号`。
 - 处理了 `str::parse` 与 `字面量解析器::解析为` 的同名冲突（逐个按报错列修正）。
 
+
+## 第 179 轮：`值` 构造器与内存视图方法中文化
+- `new_list→新建列表、new_set→新建集合、new_dict→新建字典、new_instance→新建实例、new_instance_with→新建实例带字典`；`from_vec→从向量、to_vec→转向量、tolist→转列表、tobytes→转字节串、slice_first→首维切片`；`decode/decode_elem/decode_at→解码/解码元素/在位置解码`、`encode/encode_at→编码/在位置编码`；`contains_key→有键、discard→丢弃、replace→替换、fmt_char→格式字符`。
+- 调用点用编译器循环批量修正（约 160 处，含 `源码/主程序.rs` 的 `值::新建列表`）。
+

@@ -2662,7 +2662,7 @@ fn 复制_深拷贝(v: &值) -> Result<值, 运行时错误> {
         值::集合(项目) => {
             let mut 输出 = Vec::new();
             for it in 项目.borrow().迭代() { 输出.push(复制_深拷贝(it)?); }
-            Ok(值::new_set(输出))
+            Ok(值::新建集合(输出))
         }
         值::字节数组(b) => Ok(值::字节数组(std::rc::Rc::new(std::cell::RefCell::new(b.borrow().clone())))),
         其他 => Ok(其他.clone()),
@@ -2673,7 +2673,7 @@ fn 复制_浅拷贝(v: &值) -> Result<值, 运行时错误> {
     match v {
         值::列表(项目) => Ok(值::列表(std::rc::Rc::new(std::cell::RefCell::new(项目.borrow().clone())))),
         值::字典(d) => { let mut nd = crate::值模块::字典::新建(); for (k, v) in d.borrow().项() { nd.插入(k, v); } Ok(值::字典(std::rc::Rc::new(std::cell::RefCell::new(nd)))) }
-        值::集合(项目) => Ok(值::new_set(项目.borrow().to_vec())),
+        值::集合(项目) => Ok(值::新建集合(项目.borrow().转向量())),
         值::字节数组(b) => Ok(值::字节数组(std::rc::Rc::new(std::cell::RefCell::new(b.borrow().clone())))),
         其他 => Ok(其他.clone()),
     }
@@ -2944,8 +2944,8 @@ fn 日志_取记录器(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运�
     let mut fields: HashMap<String, 值> = HashMap::new();
     fields.insert("名称".to_string(), 文本值(名称));
     fields.insert("级别".to_string(), 值::整数(30));
-    fields.insert("记录".to_string(), 值::new_list(日志_记录快照()));
-    Ok(值::new_instance_with(&t, fields))
+    fields.insert("记录".to_string(), 值::新建列表(日志_记录快照()));
+    Ok(值::新建实例带字典(&t, fields))
 }
 
 /// 造（并缓存）记录器的类型。
@@ -3076,10 +3076,10 @@ fn 命令行解析_构造(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, �
     }
     let mut d = crate::值模块::字典::新建();
     d.插入(文本值("程序名"), 文本值(prog));
-    d.插入(文本值("位置参数"), 值::new_list(positionals));
-    d.插入(文本值("选项"), 值::new_list(options));
+    d.插入(文本值("位置参数"), 值::新建列表(positionals));
+    d.插入(文本值("选项"), 值::新建列表(options));
     let _ = vm;
-    Ok(值::new_dict(d))
+    Ok(值::新建字典(d))
 }
 
 /// 解析命令行参数：返回字典（位置参数按声明顺序，选项用长名）。
@@ -3216,9 +3216,9 @@ fn 命令行解析_已知参数(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<
         Vec::new()
     };
     let _ = vm;
-    Ok(值::new_list(vec![
-        值::new_dict(输出),
-        值::new_list(extra),
+    Ok(值::新建列表(vec![
+        值::新建字典(输出),
+        值::新建列表(extra),
     ]))
 }
 
@@ -4362,7 +4362,7 @@ fn 默认字典_标记(实例: &Rc<RefCell<crate::值模块::实例>>, key: &str
     实例.borrow_mut()
         .字典字段
         .borrow_mut()
-        .insert("键序".to_string(), 值::new_list(vals));
+        .insert("键序".to_string(), 值::新建列表(vals));
 }
 
 fn 默认字典取项(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
@@ -4399,7 +4399,7 @@ fn 默认字典删项(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<�
     实例.borrow_mut()
         .字典字段
         .borrow_mut()
-        .insert("键序".to_string(), 值::new_list(vals));
+        .insert("键序".to_string(), 值::新建列表(vals));
     Ok(值::空)
 }
 
@@ -4456,9 +4456,9 @@ fn 建默认字典(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行�
     let factory = 取实参(&实参, 0)?;
     let mut fields: HashMap<String, 值> = HashMap::new();
     fields.insert("工厂".to_string(), factory);
-    fields.insert("键序".to_string(), 值::new_list(Vec::new()));
+    fields.insert("键序".to_string(), 值::新建列表(Vec::new()));
     let t = 默认字典类型(vm)?;
-    Ok(值::new_instance_with(&t, fields))
+    Ok(值::新建实例带字典(&t, fields))
 }
 
 /// 按键把连续相同的元素分组。
@@ -4630,7 +4630,7 @@ fn 建计数器(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时�
         };
         d.插入(it, 值::整数(n));
     }
-    Ok(值::new_dict(d))
+    Ok(值::新建字典(d))
 }
 
 fn 计数器最常见(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
@@ -4791,7 +4791,7 @@ fn 建有序字典(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 
             }
         }
     }
-    Ok(值::new_dict(d))
+    Ok(值::新建字典(d))
 }
 
 /// 命名元组：造一个「元组」样的类型，带字段名。
@@ -4835,7 +4835,7 @@ fn 建命名元组(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行�
     // 字段名存进类型字典，实例化时按它建实例。
     d.insert(
         "字段名".to_string(),
-        值::new_list(fields.iter().map(|f| 文本值(f.clone())).collect()),
+        值::新建列表(fields.iter().map(|f| 文本值(f.clone())).collect()),
     );
     // 元组协议：取项、长度、迭代、表示都走元组语义。
     d.insert(
@@ -4911,7 +4911,7 @@ fn 命名元组新建(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运�
         fields.insert(n.clone(), rest[i].clone());
     }
     let _ = vm;
-    Ok(值::new_instance_with(&类, fields))
+    Ok(值::新建实例带字典(&类, fields))
 }
 
 /// 取命名元组的字段名列表。
@@ -4974,7 +4974,7 @@ fn 命名元组取项(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<�
                 None => Err(文本错误(format!("命名元组 没有字段 “{}”", s))),
             }
         }
-        值::切片 { .. } => Ok(值::new_list(values)),
+        值::切片 { .. } => Ok(值::新建列表(values)),
         其他 => Err(文本错误(format!(
             "命名元组 的索引必须是整数或文本，得到「{}」",
             其他.类型名()
@@ -5048,7 +5048,7 @@ fn 命名元组转字典(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result
     for (i, n) in names.iter().enumerate() {
         d.插入(文本值(n.clone()), values.get(i).cloned().unwrap_or(值::空));
     }
-    Ok(值::new_dict(d))
+    Ok(值::新建字典(d))
 }
 
 /// 命名元组的「替换」：返回改了指定字段的新实例。
@@ -5087,7 +5087,7 @@ fn 命名元组替换(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运�
     for (i, n) in names.iter().enumerate() {
         fields.insert(n.clone(), values.get(i).cloned().unwrap_or(值::空));
     }
-    Ok(值::new_instance_with(&类, fields))
+    Ok(值::新建实例带字典(&类, fields))
 }
 
 
@@ -5100,7 +5100,7 @@ fn 建双端队列(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行�
         Some(v) if !matches!(v, 值::空) => vm.迭代为列表(v)?,
         _ => Vec::new(),
     };
-    Ok(值::new_list(项目))
+    Ok(值::新建列表(项目))
 }
 
 /// 队列右端追加（`deque.append`）。
@@ -6032,11 +6032,11 @@ fn 函数工具_缓存(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运�
     let f = 取实参(&实参, 0)?;
     let mut fields: HashMap<String, 值> = HashMap::new();
     fields.insert("被包装".to_string(), f);
-    fields.insert("缓存".to_string(), 值::new_dict(crate::值模块::字典::新建()));
-    fields.insert("顺序".to_string(), 值::new_list(Vec::new()));
+    fields.insert("缓存".to_string(), 值::新建字典(crate::值模块::字典::新建()));
+    fields.insert("顺序".to_string(), 值::新建列表(Vec::new()));
     fields.insert("上限".to_string(), 值::空);
     let t = 函数工具_缓存类型(vm)?;
-    Ok(值::new_instance_with(&t, fields))
+    Ok(值::新建实例带字典(&t, fields))
 }
 
 fn 函数工具_最近最少使用(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
@@ -6253,7 +6253,7 @@ fn 建配置() -> 值 {
 }
 
 fn 配置_新建(_虚拟机: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行时错误> {
-    Ok(值::new_dict(crate::值模块::字典::新建()))
+    Ok(值::新建字典(crate::值模块::字典::新建()))
 }
 
 fn 配置_读(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
@@ -6267,7 +6267,7 @@ fn 配置_读(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运�
 }
 
 fn 配置_解析(文本错误: &str) -> 值 {
-    let cfg = 值::new_dict(crate::值模块::字典::新建());
+    let cfg = 值::新建字典(crate::值模块::字典::新建());
     let mut cur: Option<Rc<RefCell<crate::值模块::字典>>> = None;
     for raw in 文本错误.lines() {
         let line = raw.trim();
@@ -6385,9 +6385,9 @@ fn 配置_设(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运�
 
 fn 配置_段名(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let cfg = 取实参(&实参, 0)?;
-    let 值::字典(d) = &cfg else { return Ok(值::new_list(Vec::new())) };
+    let 值::字典(d) = &cfg else { return Ok(值::新建列表(Vec::new())) };
     let keys: Vec<值> = d.borrow().键().into_iter().collect();
-    Ok(值::new_list(keys))
+    Ok(值::新建列表(keys))
 }
 
 fn 配置_项(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
@@ -6399,7 +6399,7 @@ fn 配置_项(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运�
             for (k, v) in s.borrow().项() {
                 输出.插入(k, v);
             }
-            Ok(值::new_dict(输出))
+            Ok(值::新建字典(输出))
         }
         None => Err(运行时错误::新建("KeyError", format!("没有段 “{}”", sec))),
     }
@@ -6493,7 +6493,7 @@ fn 文本包装_换行(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<�
     let 文本错误 = string(&实参, 0)?;
     let width = 文本包装_宽度(&实参, 1, 70);
     let lines = 文本包装_断词(&文本错误, width);
-    Ok(值::new_list(lines.into_iter().map(文本值).collect()))
+    Ok(值::新建列表(lines.into_iter().map(文本值).collect()))
 }
 
 fn 文本包装_填充(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
@@ -6785,8 +6785,8 @@ fn 建队列() -> 值 {
 fn 队列_新建(_虚拟机: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行时错误> {
     let mut d = crate::值模块::字典::新建();
     d.插入(文本值("类型"), 文本值("先进先出"));
-    d.插入(文本值("数据"), 值::new_list(Vec::new()));
-    Ok(值::new_dict(d))
+    d.插入(文本值("数据"), 值::新建列表(Vec::new()));
+    Ok(值::新建字典(d))
 }
 
 fn 队列_后进先出(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {

@@ -1337,7 +1337,7 @@ fn str_maketrans(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>)
         }
         _ => return Err(typo("maketrans", "参数应当是字符串或字典")),
     }
-    Ok(值::new_dict(d))
+    Ok(值::新建字典(d))
 }
 fn str_format_map(vm: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let s = a_str(&实参, 0, "format_map")?;
@@ -1741,7 +1741,7 @@ fn set_remove(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) ->
 fn set_discard(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let s = a_set(&实参, 0, "discard")?;
     let v = arg(&实参, 1, "discard")?;
-    s.borrow_mut().discard(v);
+    s.borrow_mut().丢弃(v);
     Ok(值::空)
 }
 fn set_pop(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
@@ -1787,8 +1787,8 @@ fn set_symmetric_difference_update(
 ) -> Result<值, 运行时错误> {
     let s = a_set(&实参, 0, "symmetric_difference_update")?;
     let 其他 = vm.迭代为列表(arg(&实参, 1, "symmetric_difference_update")?)?;
-    let 输出 = sym_diff(&s.borrow().to_vec(), &其他);
-    s.borrow_mut().replace(输出);
+    let 输出 = sym_diff(&s.borrow().转向量(), &其他);
+    s.borrow_mut().替换(输出);
     Ok(值::空)
 }
 fn sym_diff(a: &[值], b: &[值]) -> Vec<值> {
@@ -1826,38 +1826,38 @@ fn set_isdisjoint(vm: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Res
 fn set_union(vm: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let s = a_set(&实参, 0, "union")?;
     let 其他 = vm.迭代为列表(arg(&实参, 1, "union")?)?;
-    let mut 输出 = s.borrow().to_vec();
+    let mut 输出 = s.borrow().转向量();
     for v in 其他 {
         if !set_contains(&输出, &v) {
             输出.push(v);
         }
     }
-    Ok(值::new_set(输出))
+    Ok(值::新建集合(输出))
 }
 fn set_intersection(vm: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let s = a_set(&实参, 0, "intersection")?;
     let 其他 = vm.迭代为列表(arg(&实参, 1, "intersection")?)?;
     let b = s.borrow();
     let 输出: Vec<值> = b.迭代().filter(|x| set_contains(&其他, x)).cloned().collect();
-    Ok(值::new_set(输出))
+    Ok(值::新建集合(输出))
 }
 fn set_difference(vm: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let s = a_set(&实参, 0, "difference")?;
     let 其他 = vm.迭代为列表(arg(&实参, 1, "difference")?)?;
     let b = s.borrow();
     let 输出: Vec<值> = b.迭代().filter(|x| !set_contains(&其他, x)).cloned().collect();
-    Ok(值::new_set(输出))
+    Ok(值::新建集合(输出))
 }
 fn set_symmetric_difference(vm: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let s = a_set(&实参, 0, "symmetric_difference")?;
     let 其他 = vm.迭代为列表(arg(&实参, 1, "symmetric_difference")?)?;
-    let 输出 = sym_diff(&s.borrow().to_vec(), &其他);
-    Ok(值::new_set(输出))
+    let 输出 = sym_diff(&s.borrow().转向量(), &其他);
+    Ok(值::新建集合(输出))
 }
 fn set_copy(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let s = a_set(&实参, 0, "copy")?;
-    let b = s.borrow().to_vec();
-    Ok(值::new_set(b))
+    let b = s.borrow().转向量();
+    Ok(值::新建集合(b))
 }
 
 // ———————————————————————————————————————————————————————————
@@ -3328,7 +3328,7 @@ fn 解析_内存视图格式(fmt: &str) -> Result<(Rc<str>, usize), 运行时错
 
 fn memoryview_tobytes(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let m = mv_obj(&实参[0])?;
-    let bytes = m.tobytes();
+    let bytes = m.转字节串();
     Ok(值::字节串(Rc::new(bytes)))
 }
 
@@ -3347,7 +3347,7 @@ fn mv_nest(项目: &[值], dims: &[usize], 位置: &mut usize) -> 值 {
 
 fn memoryview_tolist(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let m = mv_obj(&实参[0])?;
-    Ok(m.tolist())
+    Ok(m.转列表())
 }
 
 /// `内存视图.转换(格式, 形状?)`：返回**新的内存视图**（带 format/itemsize/shape）。

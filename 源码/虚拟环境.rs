@@ -44,14 +44,14 @@ fn 虚拟环境创建(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<�
     );
     d.插入(
         值::文本(Rc::from("激活脚本")),
-        值::new_list(
+        值::新建列表(
             scripts_written
                 .iter()
                 .map(|p| 文本值(p.display().to_string()))
                 .collect(),
         ),
     );
-    Ok(值::new_dict(d))
+    Ok(值::新建字典(d))
 }
 
 /// 写 `Scripts\激活.bat` 与 `Scripts\Activate.ps1`，返回两个路径。
@@ -84,7 +84,7 @@ fn 虚拟环境脚本(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<�
     if !bat.is_file() || !ps1.is_file() {
         return Err(文本错误(format!("虚拟环境里没有激活脚本：{}", scripts.display())));
     }
-    Ok(值::new_list(vec![
+    Ok(值::新建列表(vec![
         文本值(bat.display().to_string()),
         文本值(ps1.display().to_string()),
     ]))

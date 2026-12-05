@@ -426,7 +426,7 @@ mod 测试 {
             true,
         )
         .unwrap();
-        值::new_instance(实例 {
+        值::新建实例(实例 {
             所属类: t,
             字典字段: RefCell::new(std::collections::HashMap::new()),
             载荷: RefCell::new(None),
@@ -435,7 +435,7 @@ mod 测试 {
 
     #[test]
     fn 自己引用自己的列表会被回收() {
-        let l = 值::new_list(Vec::new());
+        let l = 值::新建列表(Vec::new());
         if let 值::列表(rc) = &l {
             rc.borrow_mut().push(l.clone());
         }
@@ -446,7 +446,7 @@ mod 测试 {
 
     #[test]
     fn 可达的环不会被回收() {
-        let l = 值::new_list(Vec::new());
+        let l = 值::新建列表(Vec::new());
         if let 值::列表(rc) = &l {
             rc.borrow_mut().push(l.clone());
         }
@@ -475,7 +475,7 @@ mod 测试 {
 
     #[test]
     fn 字典里的环会被回收() {
-        let d = 值::new_dict(字典::新建());
+        let d = 值::新建字典(字典::新建());
         if let 值::字典(rc) = &d {
             rc.borrow_mut().插入(值::文本(std::rc::Rc::from("我")), d.clone());
         }
