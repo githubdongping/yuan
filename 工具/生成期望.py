@@ -1762,6 +1762,20 @@ print("商余" in globals())
 print([0, 1, 2, 3, 4][slice(1, 4)])
 """
 
+CASES['95_对象标识'] = r"""
+甲 = [1, 2]
+乙 = [1, 2]
+print(id(甲) == id(甲))
+print(id(甲) == id(乙))
+print(type(id(甲)) is int)
+print(id(1000) == id(1000))
+class 丙:
+    def __init__(self):
+        self.值 = 1
+print(id(丙()) == id(丙()))
+print(id(甲) == id("甲"))
+"""
+
 for name, code in CASES.items():
     src = os.path.join(tmp, name + '.py')
     io.open(src, 'w', encoding='utf-8', newline='').write(code)

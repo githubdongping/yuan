@@ -99,6 +99,7 @@ pub fn install(vm: &mut Vm) -> Result<(), RuntimeError> {
     reg_func(&mut b, "幂", "pow", bi_pow);
     reg_func(&mut b, "格式", "format", bi_format);
     reg_func(&mut b, "切片", "slice", bi_slice);
+    reg_func(&mut b, "标识", "id", bi_id);
     reg_func(&mut b, "全部", "all", bi_all);
     reg_func(&mut b, "任意", "any", bi_any);
     reg_func(&mut b, "表示", "repr", bi_repr);
@@ -998,6 +999,48 @@ fn bi_vars(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
             other.type_name()
         ))),
     }
+}
+
+/// 对象的标识：能拿到 `Rc` 指针的就用指针地址，其余用内容哈希。
+fn 标识值(v: &Value) -> i64 {
+    use std::collections::hash_map::DefaultHasher;
+    use std::hash::{Hash, Hasher};
+    let thin = |p: *const u8| p as usize as i64;
+    match v {
+        Value::Big(r) => thin(Rc::as_ptr(r) as *const u8),
+        Value::MemoryView(r) => thin(Rc::as_ptr(r) as *const u8),
+        Value::Partial(r) => thin(Rc::as_ptr(r) as *const u8),
+        Value::Str(r) => thin(r.as_ptr()),
+        Value::Bytes(r) => thin(Rc::as_ptr(r) as *const u8),
+        Value::ByteArray(r) => thin(Rc::as_ptr(r) as *const u8),
+        Value::List(r) => thin(Rc::as_ptr(r) as *const u8),
+        Value::Tuple(r) => thin(Rc::as_ptr(r) as *const u8),
+        Value::Dict(r) => thin(Rc::as_ptr(r) as *const u8),
+        Value::DictView(r, _) => thin(Rc::as_ptr(r) as *const u8),
+        Value::Set(r) => thin(Rc::as_ptr(r) as *const u8),
+        Value::FrozenSet(r) => thin(Rc::as_ptr(r) as *const u8),
+        Value::Instance(r) => thin(Rc::as_ptr(r) as *const u8),
+        Value::Type(r) => thin(Rc::as_ptr(r) as *const u8),
+        Value::Function(r) => thin(Rc::as_ptr(r) as *const u8),
+        Value::Builtin(r) => thin(Rc::as_ptr(r) as *const u8),
+        Value::BoundMethod(r) => thin(Rc::as_ptr(r) as *const u8),
+        Value::Module(r) => thin(Rc::as_ptr(r) as *const u8),
+        Value::Iterator(r) => thin(Rc::as_ptr(r) as *const u8),
+        Value::Generator(r) => thin(Rc::as_ptr(r) as *const u8),
+        Value::Future(r) => thin(Rc::as_ptr(r) as *const u8),
+        _ => {
+            let mut h = DefaultHasher::new();
+            v.hash(&mut h);
+            h.finish() as i64
+        }
+    }
+}
+
+fn bi_id(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+    let v = args
+        .first()
+        .ok_or_else(|| typo("标识() 需要一个参数"))?;
+    Ok(Value::Int(标识值(v)))
 }
 
 fn bi_slice(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
