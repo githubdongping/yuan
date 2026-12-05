@@ -1998,6 +1998,16 @@ print(time.strptime("2024-02-29 12:30:05", "%Y-%m-%d %H:%M:%S").tm_hour)
 print(time.strftime("%y/%m/%d", time.gmtime(0)))
 '''
 
+CASES['124_数学扩展'] = r'''
+import math
+print(math.exp(0))
+print(math.exp(1))
+print(math.gamma(5))
+print(math.gamma(0.5))
+print(math.fsum([0.1, 0.2, 0.3]))
+print(sum([0.1, 0.2, 0.3]))
+'''
+
 for name, code in CASES.items():
     src = os.path.join(tmp, name + '.py')
     io.open(src, 'w', encoding='utf-8', newline='').write(code)

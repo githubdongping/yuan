@@ -734,7 +734,57 @@ fn bi_min(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
 
 fn bi_sum(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let items = each(vm, arg(&args, 0, "sum")?)?;
-    let mut acc = args.get(1).cloned().unwrap_or(Value::Int(0));
+    let start = args.get(1).cloned().unwrap_or(Value::Int(0));
+    // 整数相加保持精确整数（CPython 3.12+ 对整数仍是精确累加）。
+    let all_int = matches!(start, Value::Int(_)) && items.iter().all(|v| matches!(v, Value::Int(_)));
+    if all_int {
+        let mut acc: i128 = match start {
+            Value::Int(n) => n as i128,
+            _ => 0,
+        };
+        for it in &items {
+            if let Value::Int(n) = it {
+                acc += *n as i128;
+            }
+        }
+        if let Ok(v) = i64::try_from(acc) {
+            return Ok(Value::Int(v));
+        }
+    }
+    // 浮点情形用 Neumaier 补偿求和，匹配 CPython 3.12+ 的 `sum([0.1, 0.2, 0.3]) == 0.6`。
+    let all_num = matches!(start, Value::Int(_) | Value::Float(_))
+        && items.iter().all(|v| matches!(v, Value::Int(_) | Value::Float(_)));
+    if all_num {
+        let any_float = matches!(start, Value::Float(_)) || items.iter().any(|v| matches!(v, Value::Float(_)));
+        let mut s = match start {
+            Value::Int(n) => n as f64,
+            Value::Float(f) => f,
+            _ => 0.0,
+        };
+        let mut c = 0.0f64;
+        for it in &items {
+            let x = match it.as_number() {
+                Some(n) => n.as_f64(),
+                None => 0.0,
+            };
+            let t = s + x;
+            if s.abs() >= x.abs() {
+                c += (s - t) + x;
+            } else {
+                c += (x - t) + s;
+            }
+            s = t;
+        }
+        let total = s + c;
+        if !any_float {
+            let r = total.round();
+            if (total - r).abs() <= 1e-9 * total.abs().max(1.0) {
+                return Ok(Value::Float(r));
+            }
+        }
+        return Ok(Value::Float(total));
+    }
+    let mut acc = start;
     for it in &items {
         acc = vm.binary_op(crate::ast::BinOp::Add, &acc, it)?;
     }

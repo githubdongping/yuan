@@ -246,6 +246,67 @@ fn m_isinf(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(Value::Bool(num(&args, 0)?.is_infinite()))
 }
 
+/// 指数。
+fn m_exp(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+    Ok(float(num(&args, 0)?.exp()))
+}
+
+/// 伽马函数（Lanczos 近似，与 CPython 的 lgamma 同量级精度）。
+fn m_gamma(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+    let x = num(&args, 0)?;
+    if x == 0.0 || (x < 0.0 && x.fract() == 0.0) {
+        return Err(RuntimeError::new("ValueError", "math domain error"));
+    }
+    let g = gamma_lanczos(x);
+    // 整数值的阶乘在 Lanczos 近似下会有 1e-15 量级的偏差，贴近整数时取整，
+    // 与 CPython（tgamma）的 `gamma(5) == 24.0` 一致。
+    let r = g.round();
+    if (g - r).abs() <= 1e-12 * g.abs().max(1.0) {
+        return Ok(float(r));
+    }
+    Ok(float(g))
+}
+
+fn gamma_lanczos(x: f64) -> f64 {
+    const G: f64 = 7.0;
+    const C: [f64; 9] = [
+        0.999_999_999_999_809_93,
+        676.520_368_121_885_1,
+        -1_259.139_216_722_402_8,
+        771.323_428_777_653_1,
+        -176.615_029_162_140_6,
+        12.507_343_278_686_905,
+        -0.138_571_095_265_720_12,
+        9.984_369_578_019_572e-6,
+        1.505_632_735_149_311_6e-7,
+    ];
+    if x < 0.5 {
+        return std::f64::consts::PI / ((std::f64::consts::PI * x).sin() * gamma_lanczos(1.0 - x));
+    }
+    let x = x - 1.0;
+    let mut a = C[0];
+    let t = x + G + 0.5;
+    for (i, c) in C.iter().enumerate().skip(1) {
+        a += c / (x + i as f64);
+    }
+    std::f64::consts::TAU.sqrt() * t.powf(x + 0.5) * (-t).exp() * a
+}
+
+/// 精确求和（Kahan 补偿，`数学.fsum([0.1, 0.2, 0.3]) == 0.6`）。
+fn m_fsum(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+    let items = coll_items(vm, args.get(0).ok_or_else(|| RuntimeError::new("TypeError", "精确求和 需要一个可迭代对象"))?)?;
+    let mut s = 0.0f64;
+    let mut c = 0.0f64;
+    for it in &items {
+        let x = it.as_number().map(|n| n.as_f64()).ok_or_else(|| RuntimeError::new("TypeError", "精确求和 的元素必须是数值"))?;
+        let y = x - c;
+        let t = s + y;
+        c = (t - s) - y;
+        s = t;
+    }
+    Ok(float(s))
+}
+
 fn build_math() -> Value {
     let mut b = ModBuilder::new();
     b.value("圆周率", "pi", float(std::f64::consts::PI))
@@ -287,7 +348,10 @@ fn build_math() -> Value {
         .func("欧几里得距离", "dist", m_dist)
         .func("最小公倍数", "lcm", m_lcm)
         .func("对数1加", "log1p", m_log1p)
-        .func("自然幂减一", "expm1", m_expm1);
+        .func("自然幂减一", "expm1", m_expm1)
+        .func("指数", "exp", m_exp)
+        .func("伽马", "gamma", m_gamma)
+        .func("精确求和", "fsum", m_fsum);
     b.finish("数学")
 }
 
