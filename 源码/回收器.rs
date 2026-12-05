@@ -341,9 +341,9 @@ pub fn 回收(roots: &[值]) -> usize {
     // 3. 标记：从根出发，遇到登记过的容器就记一笔。
     let mut marked = vec![false; n];
     let mut seen: HashSet<(u8, usize)> = HashSet::new();
-    let mut stack: Vec<值> = roots.to_vec();
+    let mut 栈: Vec<值> = roots.to_vec();
     let mut buf: Vec<值> = Vec::new();
-    while let Some(v) = stack.pop() {
+    while let Some(v) = 栈.pop() {
         // 先把自己标上：根本身可能就是登记过的容器（比如一个全局列表），
         // 只标「子节点」会把它误当成垃圾清掉。
         if let Some(key) = kind_of(&v) {
@@ -357,7 +357,7 @@ pub fn 回收(roots: &[值]) -> usize {
         buf.clear();
         children_of(&v, &mut buf);
         for child in buf.iter() {
-            stack.push(child.clone());
+            栈.push(child.clone());
         }
     }
 

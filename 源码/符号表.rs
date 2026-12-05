@@ -158,7 +158,7 @@ impl 符号表对象 {
 pub fn 构建(mod_ast: &模块节点) -> 符号表对象 {
     let mut b = 构建器 {
         scopes: vec![作用域::新建(作用域种类::模块对象, "<模块>".into(), None)],
-        stack: vec![0],
+        栈: vec![0],
         节点作用域: HashMap::new(),
     };
     for stmt in &mod_ast.函数体 {
@@ -175,13 +175,13 @@ pub fn 构建(mod_ast: &模块节点) -> 符号表对象 {
 
 struct 构建器 {
     scopes: Vec<作用域>,
-    stack: Vec<usize>,
+    栈: Vec<usize>,
     节点作用域: HashMap<usize, usize>,
 }
 
 impl 构建器 {
     fn 当前(&self) -> usize {
-        *self.stack.last().unwrap()
+        *self.栈.last().unwrap()
     }
 
     fn 压入作用域(&mut self, kind: 作用域种类, 名称: String) -> usize {
@@ -189,12 +189,12 @@ impl 构建器 {
         let idx = self.scopes.len();
         self.scopes.push(作用域::新建(kind, 名称, Some(parent)));
         self.scopes[parent].children.push(idx);
-        self.stack.push(idx);
+        self.栈.push(idx);
         idx
     }
 
     fn 弹出作用域(&mut self) {
-        self.stack.pop();
+        self.栈.pop();
     }
 
     /// 登记一个绑定名。
@@ -582,11 +582,11 @@ impl 构建器 {
         for (i, g) in generators.iter().enumerate() {
             if i == 0 {
                 let outer = self.scopes[self.当前()].parent.unwrap();
-                let saved = self.stack.pop().unwrap();
-                self.stack.push(outer);
+                let saved = self.栈.pop().unwrap();
+                self.栈.push(outer);
                 self.访问表达式(&g.iter);
-                self.stack.pop();
-                self.stack.push(saved);
+                self.栈.pop();
+                self.栈.push(saved);
             } else {
                 self.访问表达式(&g.iter);
             }

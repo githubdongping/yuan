@@ -92,7 +92,7 @@ pub fn 安装(vm: &mut 虚拟机) -> Result<(), 运行时错误> {
     reg_func(&mut b, "过滤", "filter", bi_filter);
     reg_func(&mut b, "反转", "reversed", bi_reversed);
     reg_func(&mut b, "全局变量", "globals", bi_globals);
-    reg_func(&mut b, "局部变量", "locals", bi_locals);
+    reg_func(&mut b, "局部变量", "局部", bi_locals);
     reg_func(&mut b, "目录", "dir", bi_dir);
     reg_func(&mut b, "变量", "vars", bi_vars);
     reg_func(&mut b, "商余", "divmod", bi_divmod);
@@ -1180,7 +1180,7 @@ fn bi_locals(vm: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行时错误
             .变量名表
             .iter()
             .cloned()
-            .zip(f.locals.iter().cloned())
+            .zip(f.局部.iter().cloned())
             .collect(),
         None => Vec::new(),
     };
