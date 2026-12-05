@@ -27,7 +27,7 @@ pub struct 带位置<T> {
 }
 
 impl<T> 带位置<T> {
-    pub fn new(node: T, pos: 位置) -> Self {
+    pub fn 新建(node: T, pos: 位置) -> Self {
         带位置 { node, pos }
     }
 }

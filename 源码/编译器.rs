@@ -171,7 +171,7 @@ pub struct 编译器对象 {
 
 impl 编译器对象 {
     /// 新建编译器。
-    pub fn new(sym: 符号表对象, filename: &str) -> Self {
+    pub fn 新建(sym: 符号表对象, filename: &str) -> Self {
         编译器对象 {
             sym,
             units: Vec::new(),

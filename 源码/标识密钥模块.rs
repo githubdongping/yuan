@@ -58,10 +58,10 @@ fn 密钥令牌字节(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行�
 fn 密钥选择(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     let items = match args.first() {
         Some(v) => vm.迭代为列表(v)?,
-        None => return Err(运行时错误::new("TypeError", "选择元素() 需要序列")),
+        None => return Err(运行时错误::新建("TypeError", "选择元素() 需要序列")),
     };
     if items.is_empty() {
-        return Err(运行时错误::new("IndexError", "从空序列里选择元素"));
+        return Err(运行时错误::新建("IndexError", "从空序列里选择元素"));
     }
     let r = 随机字节(8);
     let mut v: u64 = 0;
@@ -72,13 +72,13 @@ fn 密钥选择(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错�
 }
 
 fn 建唯一标识() -> 值 {
-    let mut b = 模块构建器::new();
+    let mut b = 模块构建器::新建();
     b.func("四", "uuid4", 生成唯一标识四);
     b.finish("唯一标识")
 }
 
 fn 建密钥() -> 值 {
-    let mut b = 模块构建器::new();
+    let mut b = 模块构建器::新建();
     b.func("令牌十六进制", "token_hex", 密钥令牌十六进制);
     b.func("令牌字节", "token_bytes", 密钥令牌字节);
     b.func("选择元素", "choice", 密钥选择);

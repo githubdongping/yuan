@@ -15,7 +15,7 @@ fn 取文本(v: &值) -> String {
 fn 取字段(v: &值, name: &str) -> Option<值> {
     if let 值::字典(d) = v {
         let k = 值::文本(name.into());
-        let out = d.borrow().get(&k).cloned();
+        let out = d.borrow().取(&k).cloned();
         out
     } else {
         None
@@ -23,9 +23,9 @@ fn 取字段(v: &值, name: &str) -> Option<值> {
 }
 
 fn 建字典(项: &[(&str, 值)]) -> 值 {
-    let mut d = 字典::new();
+    let mut d = 字典::新建();
     for (k, v) in 项 {
-        d.insert(值::文本((*k).into()), v.clone());
+        d.插入(值::文本((*k).into()), v.clone());
     }
     值::字典(std::rc::Rc::new(std::cell::RefCell::new(d)))
 }
@@ -213,9 +213,9 @@ fn 解析元素(ch: &[char], pos: &mut usize) -> Result<元素, String> {
 
 fn 元素到值(e: &元素) -> 值 {
     let 属性 = {
-        let mut d = 字典::new();
+        let mut d = 字典::新建();
         for (k, v) in &e.属性 {
-            d.insert(值::文本(k.as_str().into()), 值::文本(v.as_str().into()));
+            d.插入(值::文本(k.as_str().into()), 值::文本(v.as_str().into()));
         }
         值::字典(std::rc::Rc::new(std::cell::RefCell::new(d)))
     };
@@ -238,9 +238,9 @@ fn 标记解析(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错
         pos += 1;
     }
     if pos >= ch.len() {
-        return Err(运行时错误::new("ValueError", "没有找到元素"));
+        return Err(运行时错误::新建("ValueError", "没有找到元素"));
     }
-    let root = 解析元素(&ch, &mut pos).map_err(|m| 运行时错误::new("ValueError", &m))?;
+    let root = 解析元素(&ch, &mut pos).map_err(|m| 运行时错误::新建("ValueError", &m))?;
     Ok(元素到值(&root))
 }
 
@@ -274,13 +274,13 @@ fn 收集(v: &值, name: &str, out: &mut Vec<值>) {
 }
 
 fn 标记查找(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
-    let tree = args.get(0).cloned().ok_or_else(|| 运行时错误::new("TypeError", "查找 需要两个参数（元素, 标签）"))?;
+    let tree = args.get(0).cloned().ok_or_else(|| 运行时错误::新建("TypeError", "查找 需要两个参数（元素, 标签）"))?;
     let name = string(&args, 1)?;
     Ok(查找(&tree, &name).unwrap_or(值::空))
 }
 
 fn 标记查找全部(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
-    let tree = args.get(0).cloned().ok_or_else(|| 运行时错误::new("TypeError", "查找全部 需要两个参数（元素, 标签）"))?;
+    let tree = args.get(0).cloned().ok_or_else(|| 运行时错误::新建("TypeError", "查找全部 需要两个参数（元素, 标签）"))?;
     let name = string(&args, 1)?;
     let mut out = Vec::new();
     收集(&tree, &name, &mut out);
@@ -288,12 +288,12 @@ fn 标记查找全部(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行
 }
 
 fn 标记取(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
-    let elem = args.get(0).cloned().ok_or_else(|| 运行时错误::new("TypeError", "取属性 需要两个参数（元素, 属性名）"))?;
+    let elem = args.get(0).cloned().ok_or_else(|| 运行时错误::新建("TypeError", "取属性 需要两个参数（元素, 属性名）"))?;
     let name = string(&args, 1)?;
     if let Some(attrs) = 取字段(&elem, "属性") {
         if let 值::字典(d) = &attrs {
             let k = 值::文本(name.as_str().into());
-            if let Some(v) = d.borrow().get(&k).cloned() {
+            if let Some(v) = d.borrow().取(&k).cloned() {
                 return Ok(v);
             }
         }
@@ -301,14 +301,14 @@ fn 标记取(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误
     if let Some(default) = args.get(2) {
         return Ok(default.clone());
     }
-    Err(运行时错误::new("KeyError", &format!("元素没有属性 “{}”", name)))
+    Err(运行时错误::新建("KeyError", &format!("元素没有属性 “{}”", name)))
 }
 
 fn 标记找文本(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     let tree = args
         .get(0)
         .cloned()
-        .ok_or_else(|| 运行时错误::new("TypeError", "找文本 需要至少两个参数（元素, 标签）"))?;
+        .ok_or_else(|| 运行时错误::新建("TypeError", "找文本 需要至少两个参数（元素, 标签）"))?;
     let name = string(&args, 1)?;
     let default = match args.get(2) {
         Some(v) => v.clone(),
@@ -343,7 +343,7 @@ fn 标记遍历文本(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行
     let tree = args
         .get(0)
         .cloned()
-        .ok_or_else(|| 运行时错误::new("TypeError", "遍历文本 需要一个元素"))?;
+        .ok_or_else(|| 运行时错误::新建("TypeError", "遍历文本 需要一个元素"))?;
     let mut out = Vec::new();
     收集文本(&tree, &mut out);
     Ok(值::列表(std::rc::Rc::new(std::cell::RefCell::new(out))))
@@ -383,7 +383,7 @@ fn 序列化(e: &值, out: &mut String) {
     out.push_str(&标签);
     if let Some(值::字典(d)) = 取字段(e, "属性") {
         let d = d.borrow();
-        for (k, v) in d.items() {
+        for (k, v) in d.项() {
             out.push(' ');
             out.push_str(&取文本(&k));
             out.push_str("=\"");
@@ -414,7 +414,7 @@ fn 标记转文本(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时
     let tree = args
         .get(0)
         .cloned()
-        .ok_or_else(|| 运行时错误::new("TypeError", "转文本 需要一个元素"))?;
+        .ok_or_else(|| 运行时错误::新建("TypeError", "转文本 需要一个元素"))?;
     let mut out = String::new();
     序列化(&tree, &mut out);
     Ok(值::文本(out.into()))
@@ -424,11 +424,11 @@ fn 标记添加(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错
     let parent = args
         .get(0)
         .cloned()
-        .ok_or_else(|| 运行时错误::new("TypeError", "添加子元素 需要两个参数（父元素, 子元素）"))?;
+        .ok_or_else(|| 运行时错误::新建("TypeError", "添加子元素 需要两个参数（父元素, 子元素）"))?;
     let child = args
         .get(1)
         .cloned()
-        .ok_or_else(|| 运行时错误::new("TypeError", "添加子元素 需要两个参数（父元素, 子元素）"))?;
+        .ok_or_else(|| 运行时错误::新建("TypeError", "添加子元素 需要两个参数（父元素, 子元素）"))?;
     if let Some(值::列表(l)) = 取字段(&parent, "子元素") {
         l.borrow_mut().push(child);
     }
@@ -436,7 +436,7 @@ fn 标记添加(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错
 }
 
 pub fn 建标记() -> 值 {
-    let mut b = 模块构建器::new();
+    let mut b = 模块构建器::新建();
     b.func("转义", "escape", 标记转义)
         .func("反转义", "unescape", 标记反转义)
         .func("解析树", "fromstring", 标记解析)
@@ -466,10 +466,10 @@ fn 标记模板(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错
 }
 
 fn 替换核心(_vm: &mut 虚拟机, args: Vec<值>, safe: bool) -> Result<值, 运行时错误> {
-    let tmpl = args.get(0).cloned().ok_or_else(|| 运行时错误::new("TypeError", "替换 需要两个参数（模板, 映射）"))?;
+    let tmpl = args.get(0).cloned().ok_or_else(|| 运行时错误::新建("TypeError", "替换 需要两个参数（模板, 映射）"))?;
     let 文本错误 = 模板文本(&tmpl).or_else(|| match &tmpl { 值::文本(s) => Some(s.to_string()), _ => None })
-        .ok_or_else(|| 运行时错误::new("TypeError", "替换 的第一个参数必须是模板或文本"))?;
-    let mapping = args.get(1).cloned().ok_or_else(|| 运行时错误::new("TypeError", "替换 需要映射"))?;
+        .ok_or_else(|| 运行时错误::新建("TypeError", "替换 的第一个参数必须是模板或文本"))?;
+    let mapping = args.get(1).cloned().ok_or_else(|| 运行时错误::新建("TypeError", "替换 需要映射"))?;
     let chars: Vec<char> = 文本错误.chars().collect();
     let mut out = String::new();
     let mut i = 0;
@@ -498,7 +498,7 @@ fn 替换核心(_vm: &mut 虚拟机, args: Vec<值>, safe: bool) -> Result<值, 
                 j += 1;
             }
             if j >= chars.len() {
-                return Err(运行时错误::new("ValueError", "无效的占位符：缺少 “}”"));
+                return Err(运行时错误::新建("ValueError", "无效的占位符：缺少 “}”"));
             }
             (name, j + 1)
         } else {
@@ -517,7 +517,7 @@ fn 替换核心(_vm: &mut 虚拟机, args: Vec<值>, safe: bool) -> Result<值, 
         }
         let v = if let 值::字典(d) = &mapping {
             let k = 值::文本(name.as_str().into());
-            d.borrow().get(&k).cloned()
+            d.borrow().取(&k).cloned()
         } else {
             None
         };
@@ -527,7 +527,7 @@ fn 替换核心(_vm: &mut 虚拟机, args: Vec<值>, safe: bool) -> Result<值, 
                 if safe {
                     out.extend(chars[i..next].iter());
                 } else {
-                    return Err(运行时错误::new(
+                    return Err(运行时错误::新建(
                         "KeyError",
                         &format!("映射里没有键 “{}”", name),
                     ));
@@ -548,7 +548,7 @@ fn 标记安全替换(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行�
 }
 
 pub fn 建文本模板() -> 值 {
-    let mut b = 模块构建器::new();
+    let mut b = 模块构建器::新建();
     b.func("模板", "Template", 标记模板)
         .func("替换", "substitute", 标记替换)
         .func("安全替换", "safe_substitute", 标记安全替换);

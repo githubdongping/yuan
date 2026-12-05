@@ -113,7 +113,7 @@ pub struct 帧 {
 }
 
 impl 帧 {
-    fn new(
+    fn 新建(
         code: Rc<代码对象>,
         globals: Rc<RefCell<HashMap<String, 值>>>,
         closure: Vec<Rc<RefCell<值>>>,
@@ -170,7 +170,7 @@ pub struct 调试状态 {
 }
 
 impl 调试状态 {
-    pub fn new() -> 调试状态 {
+    pub fn 新建() -> 调试状态 {
         调试状态 {
             断点: Vec::new(),
             单步: false,
@@ -263,15 +263,15 @@ pub struct 虚拟机 {
 
 impl 虚拟机 {
     /// 新建虚拟机。
-    pub fn new() -> Result<虚拟机, 运行时错误> {
-        let btypes = 内建类型表::new()?;
+    pub fn 新建() -> Result<虚拟机, 运行时错误> {
+        let btypes = 内建类型表::新建()?;
         let mut vm = 虚拟机 {
             globals: Rc::new(RefCell::new(HashMap::new())),
             builtins: Rc::new(RefCell::new(HashMap::new())),
             modules: Rc::new(RefCell::new(HashMap::new())),
             frames: Vec::new(),
             btypes,
-            exceptions: 异常登记表::new(),
+            exceptions: 异常登记表::新建(),
             max_depth: 200,
             last_error: None,
             finished: None,
@@ -283,7 +283,7 @@ impl 虚拟机 {
             gen_finished: false,
             task_mode: false,
             pending_future: None,
-            evloop: crate::事件循环::事件循环对象::new(),
+            evloop: crate::事件循环::事件循环对象::新建(),
             pending_timers: Vec::new(),
             pending_submits: Vec::new(),
             pending_wake: Vec::new(),
@@ -441,7 +441,7 @@ impl 虚拟机 {
     }
 
     pub fn run_code(&mut self, code: Rc<代码对象>) -> Result<值, 运行时错误> {
-        let frame = 帧::new(code, self.globals.clone(), Vec::new());
+        let frame = 帧::新建(code, self.globals.clone(), Vec::new());
         let base = self.frames.len();
         self.frames.push(frame);
         let r = self.run(base);
@@ -574,7 +574,7 @@ impl 虚拟机 {
                             return Err(self
                                 .last_error
                                 .clone()
-                                .unwrap_or_else(|| 运行时错误::new("RuntimeError", "未知错误")));
+                                .unwrap_or_else(|| 运行时错误::新建("RuntimeError", "未知错误")));
                         }
                     }
                 }
@@ -588,7 +588,7 @@ impl 虚拟机 {
     /// 追加一个函数断点：进入名字匹配的函数时停下。
     pub fn 加函数断点(&mut self, 名: String) {
         if self.调试.is_none() {
-            self.调试 = Some(调试状态::new());
+            self.调试 = Some(调试状态::新建());
         }
         if let Some(st) = self.调试.as_mut() {
             if !st.断点函数.iter().any(|n| n == &名) {
@@ -606,7 +606,7 @@ impl 虚拟机 {
     }
 
     pub fn 启用调试(&mut self, 断点: Vec<(String, u32)>) {
-        let mut st = 调试状态::new();
+        let mut st = 调试状态::新建();
         st.断点 = 断点;
         self.调试 = Some(st);
     }
@@ -654,7 +654,7 @@ impl 虚拟机 {
     /// 程序里调用 `调试.断点()`：在当前位置停下（没有调试状态就临时开一个）。
     pub fn 调试断点(&mut self) -> Result<(), 运行时错误> {
         if self.调试.is_none() {
-            self.调试 = Some(调试状态::new());
+            self.调试 = Some(调试状态::新建());
         }
         let (file, line, func, depth) = match self.frames.last() {
             Some(f) => {
@@ -766,7 +766,7 @@ impl 虚拟机 {
                     );
                 }
                 "退出" | "q" | "quit" => {
-                    return Err(运行时错误::new("SystemExit", "调试器退出"));
+                    return Err(运行时错误::新建("SystemExit", "调试器退出"));
                 }
                 _ => println!("未知命令：{}（输入 帮助 查看命令）", head),
             }
@@ -836,7 +836,7 @@ impl 虚拟机 {
 
     /// 构造运行时错误（附带当前帧的行号）。
     pub fn 构造运行时错误(&self, exc_type: &str, message: impl Into<String>) -> 运行时错误 {
-        let mut e = 运行时错误::new(exc_type, message);
+        let mut e = 运行时错误::新建(exc_type, message);
         if let Some(f) = self.frames.last() {
             let line = f
                 .code
@@ -1239,7 +1239,7 @@ impl 虚拟机 {
                 let kwargs: Vec<(String, 值)> = match &kw {
                     值::字典(d) => d
                         .borrow()
-                        .items()
+                        .项()
                         .into_iter()
                         .filter_map(|(k, v)| k.as_str().map(|s| (s.to_string(), v)))
                         .collect(),
@@ -1309,10 +1309,10 @@ impl 虚拟机 {
             }
             操作::BuildDict(n) => {
                 let items = popn!(n * 2);
-                let mut d = 字典::new();
+                let mut d = 字典::新建();
                 let mut i = 0;
                 while i + 1 < items.len() {
-                    d.insert(items[i].clone(), items[i + 1].clone());
+                    d.插入(items[i].clone(), items[i + 1].clone());
                     i += 2;
                 }
                 frame!().stack.push(值::new_dict(d));
@@ -1973,7 +1973,7 @@ impl 虚拟机 {
                             kwargs.clone(),
                         )?
                     }
-                    None => 值::new_dict(字典::new()),
+                    None => 值::new_dict(字典::新建()),
                 };
                 match &ns {
                     值::字典(_) => {}
@@ -2055,10 +2055,10 @@ impl 虚拟机 {
             }
             操作::ToDict => {
                 let v = pop!();
-                let mut d = 字典::new();
+                let mut d = 字典::新建();
                 if let 值::字典(src) = &v {
-                    for (k, val) in src.borrow().items() {
-                        d.insert(k, val);
+                    for (k, val) in src.borrow().项() {
+                        d.插入(k, val);
                     }
                 }
                 frame!().stack.push(值::new_dict(d));
@@ -2066,15 +2066,15 @@ impl 虚拟机 {
             操作::DictMerge => {
                 let b = pop!();
                 let a = pop!();
-                let mut d = 字典::new();
+                let mut d = 字典::新建();
                 if let 值::字典(x) = &a {
-                    for (k, v) in x.borrow().items() {
-                        d.insert(k, v);
+                    for (k, v) in x.borrow().项() {
+                        d.插入(k, v);
                     }
                 }
                 if let 值::字典(x) = &b {
-                    for (k, v) in x.borrow().items() {
-                        d.insert(k, v);
+                    for (k, v) in x.borrow().项() {
+                        d.插入(k, v);
                     }
                 }
                 frame!().stack.push(值::new_dict(d));
@@ -2168,7 +2168,7 @@ impl 虚拟机 {
                 let v = pop!();
                 let f = frame!();
                 if let Some(值::集合(s)) = f.locals.get(slot) {
-                    s.borrow_mut().insert(v);
+                    s.borrow_mut().插入(v);
                 }
             }
             操作::DictSetItem(slot) => {
@@ -2176,14 +2176,14 @@ impl 虚拟机 {
                 let key = pop!();
                 let f = frame!();
                 if let Some(值::字典(d)) = f.locals.get(slot) {
-                    d.borrow_mut().insert(key, value);
+                    d.borrow_mut().插入(key, value);
                 }
             }
             操作::DictUpdate(slot) => {
                 let v = pop!();
                 // 字典解包要按键值对合并；`iterate_to_vec` 对字典只给键。
                 let pairs: Vec<(值, 值)> = match &v {
-                    值::字典(src) => src.borrow().items(),
+                    值::字典(src) => src.borrow().项(),
                     other => {
                         let items = self.迭代为列表(other)?;
                         items
@@ -2200,7 +2200,7 @@ impl 虚拟机 {
                 let f = frame!();
                 if let Some(值::字典(d)) = f.locals.get(slot) {
                     for (k, val) in pairs {
-                        d.borrow_mut().insert(k, val);
+                        d.borrow_mut().插入(k, val);
                     }
                 }
             }
@@ -2293,7 +2293,7 @@ impl 虚拟机 {
         match ns {
             值::字典(d) => {
                 let key = 值::文本(Rc::from(name));
-                Ok(d.borrow().get(&key).cloned())
+                Ok(d.borrow().取(&key).cloned())
             }
             值::实例(inst) => {
                 let t = inst.borrow().class.clone();
@@ -2317,7 +2317,7 @@ impl 虚拟机 {
         match ns {
             值::字典(d) => {
                 let key = 值::文本(Rc::from(name));
-                d.borrow_mut().insert(key, value.clone());
+                d.borrow_mut().插入(key, value.clone());
                 Ok(())
             }
             值::实例(inst) => {
@@ -2345,7 +2345,7 @@ impl 虚拟机 {
         match ns {
             值::字典(d) => {
                 let key = 值::文本(Rc::from(name));
-                d.borrow_mut().remove(&key);
+                d.borrow_mut().移除(&key);
                 Ok(())
             }
             值::实例(inst) => {
@@ -2374,9 +2374,9 @@ impl 虚拟机 {
                 match name {
                     "__类__" => return Ok(值::类型(t.clone())),
                     "__字典__" => {
-                        let mut d = 字典::new();
+                        let mut d = 字典::新建();
                         for (k, v) in inst.borrow().dict.borrow().iter() {
-                            d.insert(值::文本(Rc::from(k.as_str())), v.clone());
+                            d.插入(值::文本(Rc::from(k.as_str())), v.clone());
                         }
                         return Ok(值::new_dict(d));
                     }
@@ -2571,7 +2571,7 @@ impl 虚拟机 {
                 // 字典的点号访问：CPython 没有这个语法，但源语言里
                 // 库函数返回的字典用点号取字段更顺手，这里作为扩展支持。
                 let key = 值::文本(Rc::from(name));
-                if let Some(v) = d.borrow().get(&key) {
+                if let Some(v) = d.borrow().取(&key) {
                     return Ok(v.clone());
                 }
                 // 字典自己的方法（`键`/`值`/`项目` 等）走类型字典。
@@ -3002,7 +3002,7 @@ impl 虚拟机 {
                     值::整数(i) => {
                         if m.shape.len() > 1 {
                             // 多维：返回降一维的子视图（与 CPython 一致）。
-                            let n = m.len() as i64;
+                            let n = m.长度() as i64;
                             let i = if *i < 0 { i + n } else { *i };
                             if i < 0 || i >= n {
                                 return Err(self.构造运行时错误(
@@ -3012,7 +3012,7 @@ impl 虚拟机 {
                             }
                             return Ok(值::内存视图(Rc::new(m.child(i as usize))));
                         }
-                        let n = m.len() as i64;
+                        let n = m.长度() as i64;
                         let i = if *i < 0 { i + n } else { *i };
                         if i < 0 || i >= n {
                             return Err(self.构造运行时错误(
@@ -3035,8 +3035,8 @@ impl 虚拟机 {
                                 "多维内存视图切片暂只支持步长 1",
                             ));
                         }
-                        let n = m.len() as i64;
-                        let (start, stop, st) = self.slice_bounds(m.len(), idx)?;
+                        let n = m.长度() as i64;
+                        let (start, stop, st) = self.slice_bounds(m.长度(), idx)?;
                         let s = start.max(0).min(n) as usize;
                         let e = stop.max(s as i64).min(n) as usize;
                         if st > 0 {
@@ -3062,7 +3062,7 @@ impl 虚拟机 {
                 }
             }
             值::字典(d) => {
-                if let Some(v) = d.borrow().get(idx) {
+                if let Some(v) = d.borrow().取(idx) {
                     return Ok(v.clone());
                 }
                 // `__缺失__` 钩子。
@@ -3211,7 +3211,7 @@ impl 虚拟机 {
                 }
             }
             值::字典(d) => {
-                d.borrow_mut().insert(idx.clone(), value);
+                d.borrow_mut().插入(idx.clone(), value);
                 Ok(())
             }
             值::实例(inst) => {
@@ -3257,7 +3257,7 @@ impl 虚拟机 {
                 }
             }
             值::字典(d) => {
-                if d.borrow_mut().remove(idx).is_none() {
+                if d.borrow_mut().移除(idx).is_none() {
                     let shown = self.表示(idx)?;
                     return Err(self.构造运行时错误("KeyError", format!("字典里没有键 {}", shown)));
                 }
@@ -3431,7 +3431,7 @@ impl 虚拟机 {
             值::内存视图(m) => 值::迭代器(Rc::new(RefCell::new(迭代器对象 {
                 source: 迭代来源::序列 {
                     items: if m.shape.len() > 1 {
-                        (0..m.len())
+                        (0..m.长度())
                             .map(|i| 值::内存视图(Rc::new(m.child(i))))
                             .collect()
                     } else {
@@ -3444,7 +3444,7 @@ impl 虚拟机 {
             }))),
             值::字典(d) => 值::迭代器(Rc::new(RefCell::new(迭代器对象 {
                 source: 迭代来源::字典 {
-                    items: d.borrow().keys(),
+                    items: d.borrow().键(),
                     index: 0,
                 },
             }))),
@@ -3827,7 +3827,7 @@ impl 虚拟机 {
         kwargs: Vec<(String, 值)>,
     ) -> Result<值, 运行时错误> {
         let code = f.code.clone();
-        let mut frame = 帧::new(code.clone(), f.globals.clone(), f.closure.clone());
+        let mut frame = 帧::新建(code.clone(), f.globals.clone(), f.closure.clone());
         self.bind_arguments(&code, &f.defaults, args, kwargs, &mut frame)?;
         frame.generator = true;
         let g = Rc::new(RefCell::new(生成器对象 {
@@ -3849,7 +3849,7 @@ impl 虚拟机 {
             值::元组(t) => Ok(t.as_ref().clone()),
             值::集合(s) => Ok(s.borrow().to_vec()),
             值::冻结集合(s) => Ok(s.as_ref().clone()),
-            值::字典(d) => Ok(d.borrow().keys()),
+            值::字典(d) => Ok(d.borrow().键()),
             值::文本(s) => Ok(s.chars().map(|c| 值::文本(Rc::from(c.to_string().as_str()))).collect()),
             other => {
                 let it = self.取迭代器(other)?;
@@ -3982,12 +3982,12 @@ impl 虚拟机 {
                 return self.percent_format(f, other);
             }
             (BitOr, 值::字典(x), 值::字典(y)) => {
-                let mut d = crate::值模块::字典::new();
-                for (k, v) in x.borrow().items() {
-                    d.insert(k, v);
+                let mut d = crate::值模块::字典::新建();
+                for (k, v) in x.borrow().项() {
+                    d.插入(k, v);
                 }
-                for (k, v) in y.borrow().items() {
-                    d.insert(k, v);
+                for (k, v) in y.borrow().项() {
+                    d.插入(k, v);
                 }
                 return Ok(值::new_dict(d));
             }
@@ -4269,7 +4269,7 @@ impl 虚拟机 {
             let v = if let Some(k) = key {
                 match &named {
                     Some(d) => {
-                        match d.borrow().get(&值::文本(Rc::from(k.as_str()))) {
+                        match d.borrow().取(&值::文本(Rc::from(k.as_str()))) {
                             Some(x) => x.clone(),
                             None => {
                                 return Err(self.构造运行时错误(
@@ -4899,8 +4899,8 @@ impl 虚拟机 {
         match op {
             Is => return Ok(值::布尔(值同一(a, b))),
             IsNot => return Ok(值::布尔(!值同一(a, b))),
-            In => return Ok(值::布尔(self.contains(b, a)?)),
-            NotIn => return Ok(值::布尔(!self.contains(b, a)?)),
+            In => return Ok(值::布尔(self.包含(b, a)?)),
+            NotIn => return Ok(值::布尔(!self.包含(b, a)?)),
             _ => {}
         }
         // 自定义对象的比较走槽。
@@ -5018,7 +5018,7 @@ impl 虚拟机 {
     }
 
     /// `b` 是否包含 `a`。
-    fn contains(&mut self, container: &值, item: &值) -> Result<bool, 运行时错误> {
+    fn 包含(&mut self, container: &值, item: &值) -> Result<bool, 运行时错误> {
         match container {
             // 惰性范围的成员判断用算术，不materialize。
             值::迭代器(it) => {
@@ -5036,7 +5036,7 @@ impl 虚拟机 {
             }
             值::列表(l) => Ok(l.borrow().contains(item)),
             值::元组(t) => Ok(t.contains(item)),
-            值::集合(s) => Ok(s.borrow().contains(item)),
+            值::集合(s) => Ok(s.borrow().包含(item)),
             值::冻结集合(s) => Ok(s.contains(item)),
             值::文本(s) => match item {
                 值::文本(sub) => Ok(s.contains(sub.as_ref())),
@@ -5154,7 +5154,7 @@ impl 虚拟机 {
         kwargs: Vec<(String, 值)>,
     ) -> Result<值, 运行时错误> {
         let code = f.code.clone();
-        let mut frame = 帧::new(code.clone(), f.globals.clone(), f.closure.clone());
+        let mut frame = 帧::新建(code.clone(), f.globals.clone(), f.closure.clone());
         self.bind_arguments(&code, &f.defaults, args, kwargs, &mut frame)?;
                 let profile_started = if self.profile.is_some() { Some(std::time::Instant::now()) } else { None };
         let profile_key = format!("{}:{}", code.filename, code.name);
@@ -5307,9 +5307,9 @@ impl 虚拟机 {
             ));
         }
         if let Some(ka) = code.kwargname.clone() {
-            let mut d = 字典::new();
+            let mut d = 字典::新建();
             for (k, v) in extra_kwargs {
-                d.insert(值::文本(Rc::from(k.as_str())), v);
+                d.插入(值::文本(Rc::from(k.as_str())), v);
             }
             if put(frame, code, &ka, 值::new_dict(d)) {
                 assigned.push(ka);
@@ -5511,7 +5511,7 @@ impl 虚拟机 {
                 return match &v {
                     值::内存视图(m) => Ok(值::内存视图(m.clone())),
                     值::字节串(b) => Ok(值::内存视图(Rc::new(
-                        crate::值模块::内存视图对象::new(
+                        crate::值模块::内存视图对象::新建(
                             Rc::new(RefCell::new(b.as_ref().clone())),
                             0,
                             b.len(),
@@ -5520,7 +5520,7 @@ impl 虚拟机 {
                     值::字节数组(b) => {
                         let len = b.borrow().len();
                         Ok(值::内存视图(Rc::new(
-                            crate::值模块::内存视图对象::new(b.clone(), 0, len),
+                            crate::值模块::内存视图对象::新建(b.clone(), 0, len),
                         )))
                     }
                     other => Err(self.构造运行时错误(
@@ -5707,11 +5707,11 @@ impl 虚拟机 {
                 return Ok(值::元组(Rc::new(items)));
             }
             "字典" => {
-                let mut d = 字典::new();
+                let mut d = 字典::新建();
                 if let Some(v) = args.first() {
                     if let 值::字典(src) = v {
-                        for (k, val) in src.borrow().items() {
-                            d.insert(k, val);
+                        for (k, val) in src.borrow().项() {
+                            d.插入(k, val);
                         }
                     }
                 }
@@ -5938,7 +5938,7 @@ impl 虚拟机 {
             值::字典(d) => {
                 let mut map = HashMap::new();
                 let mut entries = Vec::new();
-                for (k, v) in d.borrow().items() {
+                for (k, v) in d.borrow().项() {
                     if let 值::文本(s) = &k {
                         map.insert(s.to_string(), v.clone());
                         entries.push((s.to_string(), v.clone()));
@@ -6018,7 +6018,7 @@ impl 虚拟机 {
             .last()
             .map(|f| f.globals.clone())
             .unwrap_or_else(|| self.globals.clone());
-        let mut frame = 帧::new(code.clone(), globals, Vec::new());
+        let mut frame = 帧::新建(code.clone(), globals, Vec::new());
         frame.class_ns = Some(ns.clone());
         let base = self.frames.len();
         self.frames.push(frame);
@@ -6053,7 +6053,7 @@ impl 虚拟机 {
                     .get("__消息__")
                     .map(|m| self.转文本(m).unwrap_or_default())
                     .unwrap_or_default();
-                let mut e = 运行时错误::new(&exc_type, message);
+                let mut e = 运行时错误::新建(&exc_type, message);
                 e.payload = Some(v.clone());
                 // 异常链与回溯对象：从实例的 `__原因__`/`__上下文__`/`__回溯__` 转成 Rust 结构。
                 let (cause, context, suppress, tb) = {
@@ -6099,10 +6099,10 @@ impl 虚拟机 {
     /// 把异常实例转成 `运行时错误`（含原因/上下文/回溯），递归深度设上限。
     fn instance_failure(&mut self, v: &值, depth: usize) -> 运行时错误 {
         if depth > 32 {
-            return 运行时错误::new("RecursionError", "异常链过深");
+            return 运行时错误::新建("RecursionError", "异常链过深");
         }
         let 值::实例(inst) = v else {
-            return 运行时错误::new("Exception", self.转文本(v).unwrap_or_default());
+            return 运行时错误::新建("Exception", self.转文本(v).unwrap_or_default());
         };
         let t = inst.borrow().class.clone();
         let name = t.name.borrow().clone();
@@ -6113,7 +6113,7 @@ impl 虚拟机 {
         }
         .map(|m| self.转文本(&m).unwrap_or_default())
         .unwrap_or_default();
-        let mut e = 运行时错误::new(&name, message);
+        let mut e = 运行时错误::新建(&name, message);
         e.payload = Some(v.clone());
         let (cause, context, suppress, tb) = {
             let i = inst.borrow();
@@ -6353,7 +6353,7 @@ impl 虚拟机 {
             值::内存视图(m) => Ok(format!(
                 "<内存视图 格式={} 长度={} 偏移={}>",
                 m.format,
-                m.len(),
+                m.长度(),
                 m.off
             )),
 
@@ -6397,7 +6397,7 @@ impl 虚拟机 {
                 Ok(format!("<迭代器>"))
             }
             值::字典(d) => {
-                let items = d.borrow().items();
+                let items = d.borrow().项();
                 let mut parts = Vec::new();
                 for (k, val) in items {
                     // 文本键用双引号（CPython 用单引号，这是刻意的显示差异）。
@@ -6540,7 +6540,7 @@ impl 虚拟机 {
             self.构造运行时错误("SyntaxError", format!("模块 “{}” 有语法错误：{}", name, e))
         })?;
         let table = crate::符号表::build(&module_ast);
-        let code = crate::编译器::编译器对象::new(table, &shown)
+        let code = crate::编译器::编译器对象::新建(table, &shown)
             .编译源码(&module_ast)
             .map_err(|e| {
                 self.构造运行时错误("SyntaxError", format!("模块 “{}” 编译失败：{}", name, e))
@@ -6602,7 +6602,7 @@ impl 虚拟机 {
             self.构造运行时错误("SyntaxError", format!("内置模块 “{}” 有语法错误：{}", name, e))
         })?;
         let table = crate::符号表::build(&ast);
-        let code = crate::编译器::编译器对象::new(table, &shown)
+        let code = crate::编译器::编译器对象::新建(table, &shown)
             .编译源码(&ast)
             .map_err(|e| {
                 self.构造运行时错误(
@@ -6674,7 +6674,7 @@ impl 虚拟机 {
             climbed += 1;
         }
         if base.is_empty() {
-            return Err(运行时错误::new(
+            return Err(运行时错误::新建(
                 "ImportError",
                 format!(
                     "相对导入（{} 个点）超出了顶层包：最多只能上溯到顶层",
@@ -6721,7 +6721,7 @@ impl 虚拟机 {
         };
         match self.import_module(&full) {
             Ok(v) => Ok(v),
-            Err(_) => Err(运行时错误::new(
+            Err(_) => Err(运行时错误::新建(
                 "ImportError",
                 format!(
                 "模块 “{}” 既没有属性 “{}”，也不是它的子模块{}",
@@ -6770,7 +6770,7 @@ mod 测试 {
     use super::*;
 
     fn 造_vm() -> 虚拟机 {
-        虚拟机::new().expect("建不出虚拟机")
+        虚拟机::新建().expect("建不出虚拟机")
     }
 
     #[test]
@@ -6932,14 +6932,14 @@ pub fn 调用可调用(
     match callable {
         值::内建(b) => {
             let func = b.func;
-            let mut vm = 虚拟机::new()?;
+            let mut vm = 虚拟机::新建()?;
             func(&mut vm, args)
         }
         值::函数(f) => {
-            let mut vm = 虚拟机::new()?;
+            let mut vm = 虚拟机::新建()?;
             vm.调用函数(f, args, kwargs)
         }
-        other => Err(运行时错误::new(
+        other => Err(运行时错误::新建(
             "TypeError",
             format!("{} 不是可调用对象", other.类型名()),
         )),

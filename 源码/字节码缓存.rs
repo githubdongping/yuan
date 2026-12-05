@@ -29,7 +29,7 @@ pub struct 写器 {
 }
 
 impl 写器 {
-    pub fn new() -> Self {
+    pub fn 新建() -> Self {
         写器 { buf: Vec::new() }
     }
 
@@ -93,7 +93,7 @@ pub struct 读器<'a> {
 }
 
 impl<'a> 读器<'a> {
-    pub fn new(buf: &'a [u8]) -> Self {
+    pub fn 新建(buf: &'a [u8]) -> Self {
         读器 { buf, pos: 0 }
     }
 
@@ -336,7 +336,7 @@ fn 读代码对象(r: &mut 读器<'_>) -> Result<Rc<代码对象>, String> {
         let op = op_解码(r)?;
         let line = r.var()? as u32;
         let col = r.var()? as u32;
-        instrs.push(指令::new(op, line, col));
+        instrs.push(指令::新建(op, line, col));
     }
     let argcount = r.var()? as usize;
     let posonlyargcount = r.var()? as usize;
@@ -414,7 +414,7 @@ pub fn 读缓存(path: &Path, src: &[u8]) -> Option<Rc<代码对象>> {
     if version != 格式版本 || size != src.len() as u64 || hash != 源哈希(src) {
         return None;
     }
-    let mut r = 读器::new(&buf[p..]);
+    let mut r = 读器::新建(&buf[p..]);
     读代码对象(&mut r).ok()
 }
 
@@ -423,12 +423,12 @@ pub fn 写缓存(path: &Path, src: &[u8], code: &代码对象) {
     if let Some(dir) = path.parent() {
         let _ = std::fs::create_dir_all(dir);
     }
-    let mut body = 写器::new();
+    let mut body = 写器::新建();
     if 写代码对象(&mut body, code).is_err() {
         return;
     }
     let payload = body.finish();
-    let mut out = 写器::new();
+    let mut out = 写器::新建();
     out.bytes(魔数);
     out.u64(src.len() as u64);
     out.u64(源哈希(src));

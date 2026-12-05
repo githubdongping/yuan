@@ -60,7 +60,7 @@ pub struct 指令 {
 }
 
 impl 指令 {
-    pub fn new(op: 操作, line: u32, col: u32) -> Self {
+    pub fn 新建(op: 操作, line: u32, col: u32) -> Self {
         指令 { op, line, col }
     }
 }

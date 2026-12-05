@@ -78,7 +78,7 @@ pub fn parse(tokens: Vec<记号>, filename: &str) -> Result<语法树::模块节
 
 /// 真正的解析过程（在大栈线程里跑）。
 fn 解析_内层(tokens: Vec<记号>, filename: &str) -> Result<语法树::模块节点, 解析失败> {
-    let mut p = 解析器对象::new(tokens, filename);
+    let mut p = 解析器对象::新建(tokens, filename);
     p.解析_模块().map_err(解析失败::from)
 }
 
@@ -148,7 +148,7 @@ struct 解析器对象 {
 
 impl 解析器对象 {
     /// 新建解析器。
-    fn new(tokens: Vec<记号>, filename: &str) -> Self {
+    fn 新建(tokens: Vec<记号>, filename: &str) -> Self {
         let file: Rc<str> = Rc::from(filename);
         let end = 记号 {
             kind: 记号种类::EndMarker,
@@ -1755,7 +1755,7 @@ impl 解析器对象 {
                 col,
             });
         }
-        let mut sub = 解析器对象::new(tokens.to_vec(), &self.filename);
+        let mut sub = 解析器对象::新建(tokens.to_vec(), &self.filename);
         sub.解析_表达式().map_err(|e| {
             if e.line == 0 {
                 编译错误 {

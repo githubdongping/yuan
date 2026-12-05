@@ -190,7 +190,7 @@ struct 词法分析器 {
 
 impl 词法分析器 {
     /// 新建词法分析器。
-    fn new(src: &str, filename: &str) -> Self {
+    fn 新建(src: &str, filename: &str) -> Self {
         // 先把换行统一成 `\n`，否则 Windows 的 `\r\n` 会让列号错位。
         let mut chars: Vec<char> = Vec::with_capacity(src.len());
         let mut it = src.chars().peekable();
@@ -259,7 +259,7 @@ impl 词法分析器 {
     ///
     /// 行列取**记号起点**（`tok_line` / `tok_col`），而不是扫描完之后的
     /// 游标位置——否则 `x` 这样的单字符记号会被记到第 2 列。
-    fn push(&mut self, kind: 记号种类) {
+    fn 压入(&mut self, kind: 记号种类) {
         let tok = 记号 {
             kind,
             line: self.tok_line + self.line_base - 1,
@@ -318,7 +318,7 @@ impl 词法分析器 {
                     if self.paren_depth > 0 {
                         // 括号内的隐式续行：不产生任何记号
                     } else {
-                        self.push(记号种类::Newline);
+                        self.压入(记号种类::Newline);
                         self.at_line_start = true;
                     }
                 }
@@ -329,7 +329,7 @@ impl 词法分析器 {
                 // 字符串（可能带前缀）
                 '\'' | '"' => {
                     let tok = self.lex_string(文本前缀::default())?;
-                    self.push(tok.kind);
+                    self.压入(tok.kind);
                 }
                 // 数字
                 '0'..='9' => self.lex_number()?,
@@ -339,7 +339,7 @@ impl 词法分析器 {
                 c if is_ident_start(c) => {
                     if let Some((prefix, len)) = self.try_str_prefix() {
                         let tok = self.lex_string_with_prefix(prefix, len)?;
-                        self.push(tok.kind);
+                        self.压入(tok.kind);
                     } else {
                         self.lex_name_or_keyword();
                     }
@@ -358,14 +358,14 @@ impl 词法分析器 {
         // 只有注释或空白的文件不产生任何语句行，也就不能有换行记号，
         // 否则解析器会把它当成一条空语句。
         if !ends_with_newline && !self.tokens.is_empty() {
-            self.push(记号种类::Newline);
+            self.压入(记号种类::Newline);
         }
         // 栈底恒为 0，所以这里弹出的个数就是缩进层数。
         while self.indents.len() > 1 {
             self.indents.pop();
-            self.push(记号种类::Dedent);
+            self.压入(记号种类::Dedent);
         }
-        self.push(记号种类::EndMarker);
+        self.压入(记号种类::EndMarker);
     }
 
     // -- 缩进 -----------------------------------------------------------
@@ -399,11 +399,11 @@ impl 词法分析器 {
         let top = self.indents.last().copied().unwrap_or(0);
         if width > top {
             self.indents.push(width);
-            self.push(记号种类::Indent);
+            self.压入(记号种类::Indent);
         } else if width < top {
             while self.indents.last().copied().unwrap_or(0) > width {
                 self.indents.pop();
-                self.push(记号种类::Dedent);
+                self.压入(记号种类::Dedent);
             }
             if self.indents.last().copied().unwrap_or(0) != width {
                 return Err(self.err(format!(
@@ -463,8 +463,8 @@ impl 词法分析器 {
         }
         let 文本错误: String = self.chars[start..self.pos].iter().collect();
         match 语法规范::kw_of(&文本错误) {
-            Some(kw) => self.push(记号种类::关键字实参(kw)),
-            None => self.push(记号种类::Name(文本错误)),
+            Some(kw) => self.压入(记号种类::关键字实参(kw)),
+            None => self.压入(记号种类::Name(文本错误)),
         }
     }
 
@@ -499,7 +499,7 @@ impl 词法分析器 {
                     ")" | "]" | "}" => self.paren_depth = self.paren_depth.saturating_sub(1),
                     _ => {}
                 }
-                self.push(记号种类::操作((*op).to_string()));
+                self.压入(记号种类::操作((*op).to_string()));
                 return Ok(());
             }
         }
@@ -550,7 +550,7 @@ impl 词法分析器 {
                 }
                 let value = i64::from_str_radix(&digits, radix)
                     .map_err(|_| self.err("整数字面量超出 64 位有符号整数范围"))?;
-                self.push(记号种类::Int(value));
+                self.压入(记号种类::Int(value));
                 return Ok(());
             }
         }
@@ -604,10 +604,10 @@ impl 词法分析器 {
         }
         if is_float {
             let value: f64 = 文本错误.parse().map_err(|_| self.err("浮点数字面量无效"))?;
-            self.push(记号种类::Float(value));
+            self.压入(记号种类::Float(value));
         } else {
             let value: i64 = 文本错误.parse().map_err(|_| self.err("整数字面量超出 64 位有符号整数范围"))?;
-            self.push(记号种类::Int(value));
+            self.压入(记号种类::Int(value));
         }
         Ok(())
     }
@@ -1089,7 +1089,7 @@ pub fn lex(src: &str, filename: &str) -> Result<Vec<记号>, 编译错误> {
 
 /// 词法分析，并指定源码首行对应的原始行号（f-string 嵌套时用）。
 fn lex_at(src: &str, filename: &str, line_base: u32) -> Result<Vec<记号>, 编译错误> {
-    let mut lx = 词法分析器::new(src, filename);
+    let mut lx = 词法分析器::新建(src, filename);
     lx.line_base = line_base;
     lx.run()?;
     Ok(lx.tokens)

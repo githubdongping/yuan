@@ -111,15 +111,15 @@ pub struct 汇编 {
 }
 
 impl 汇编 {
-    pub fn new() -> 汇编 {
+    pub fn 新建() -> 汇编 {
         汇编 { bytes: Vec::new() }
     }
 
-    pub fn len(&self) -> usize {
+    pub fn 长度(&self) -> usize {
         self.bytes.len()
     }
 
-    pub fn is_empty(&self) -> bool {
+    pub fn 为空(&self) -> bool {
         self.bytes.is_empty()
     }
 
@@ -242,14 +242,14 @@ impl 汇编 {
     }
 
     /// `push reg`
-    pub fn push(&mut self, r: 寄存器) {
+    pub fn 压入(&mut self, r: 寄存器) {
         let d = r.数值实参();
         self.rex(false, 0, 0, d);
         self.byte(0x50 + (d & 7));
     }
 
     /// `pop reg`
-    pub fn pop(&mut self, r: 寄存器) {
+    pub fn 弹出元素(&mut self, r: 寄存器) {
         let d = r.数值实参();
         self.rex(false, 0, 0, d);
         self.byte(0x58 + (d & 7));
@@ -482,7 +482,7 @@ impl 汇编 {
 /// `frame_size` 会向上取整到 16 的倍数，保证调用其它函数时栈对齐正确
 /// （进入时 `RSP % 16 == 8`，压了 `rbp` 之后 `RSP % 16 == 0`）。
 pub fn prologue(a: &mut 汇编, frame_size: usize) {
-    a.push(寄存器::Rbp);
+    a.压入(寄存器::Rbp);
     a.mov_reg(寄存器::Rbp, 寄存器::Rsp);
     if frame_size > 0 {
         let padded = (frame_size + 15) & !15;
@@ -493,7 +493,7 @@ pub fn prologue(a: &mut 汇编, frame_size: usize) {
 /// 函数尾声：`mov rsp, rbp; pop rbp; ret`。
 pub fn epilogue(a: &mut 汇编) {
     a.mov_reg(寄存器::Rsp, 寄存器::Rbp);
-    a.pop(寄存器::Rbp);
+    a.弹出元素(寄存器::Rbp);
     a.ret();
 }
 
@@ -508,14 +508,14 @@ mod tests {
     /// 的局部作用域长，一旦它被释放，后续调用就是在已释放内存上跑。
     fn run<F: Copy>(code: &汇编) -> F {
         let buf = Box::leak(Box::new(
-            可执行缓冲::new(code.bytes()).expect("申请可执行内存失败"),
+            可执行缓冲::新建(code.bytes()).expect("申请可执行内存失败"),
         ));
         unsafe { std::mem::transmute_copy(&buf.entry()) }
     }
 
     #[test]
     fn 返回常量() {
-        let mut a = 汇编::new();
+        let mut a = 汇编::新建();
         a.mov_imm64(寄存器::Rax, 42);
         a.ret();
         let f: extern "system" fn() -> i64 = run(&a);
@@ -524,7 +524,7 @@ mod tests {
 
     #[test]
     fn 立即数加() {
-        let mut a = 汇编::new();
+        let mut a = 汇编::新建();
         a.mov_imm32(寄存器::Rax, 100);
         a.add_imm(寄存器::Rax, 23);
         a.ret();
@@ -535,7 +535,7 @@ mod tests {
     #[test]
     fn 两个参数相加() {
         // Win64：第一实参 RCX，第二实参 RDX，返回值 RAX。
-        let mut a = 汇编::new();
+        let mut a = 汇编::新建();
         a.mov_reg(寄存器::Rax, 寄存器::Rcx);
         a.add(寄存器::Rax, 寄存器::Rdx);
         a.ret();
@@ -546,7 +546,7 @@ mod tests {
 
     #[test]
     fn 四个参数加减乘() {
-        let mut a = 汇编::new();
+        let mut a = 汇编::新建();
         a.mov_reg(寄存器::Rax, 寄存器::Rcx);
         a.add(寄存器::Rax, 寄存器::Rdx); // + rdx
         a.sub(寄存器::Rax, 寄存器::R8); // - r8
@@ -561,7 +561,7 @@ mod tests {
     fn 有符号比较产生布尔() {
         // 返回 a > b ? 1 : 0
         for (a_v, b_v) in [(2i64, 1i64), (1, 2), (5, 5), (-1, -2), (-2, -1)] {
-            let mut a = 汇编::new();
+            let mut a = 汇编::新建();
             a.zero(寄存器::Rax);
             a.cmp(寄存器::Rcx, 寄存器::Rdx);
             a.setcc(条件::Greater, 寄存器::Rax);
@@ -575,7 +575,7 @@ mod tests {
     #[test]
     fn 条件跳转与标签回填() {
         // 返回 a < 0 ? -a : a（绝对值）
-        let mut a = 汇编::new();
+        let mut a = 汇编::新建();
         a.mov_reg(寄存器::Rax, 寄存器::Rcx);
         a.cmp_imm(寄存器::Rcx, 0);
         let j = a.jcc_placeholder(条件::GreaterEqual);
@@ -591,7 +591,7 @@ mod tests {
     #[test]
     fn 局部变量走栈帧() {
         // int s = x + y; int t = s * 2; return s + t;
-        let mut a = 汇编::new();
+        let mut a = 汇编::新建();
         prologue(&mut a, 16);
         a.mov_reg(寄存器::Rax, 寄存器::Rcx);
         a.add(寄存器::Rax, 寄存器::Rdx);
@@ -610,7 +610,7 @@ mod tests {
     #[test]
     fn 循环累加() {
         // 从 1 加到 n
-        let mut a = 汇编::new();
+        let mut a = 汇编::新建();
         prologue(&mut a, 16);
         a.mov_imm32(寄存器::Rax, 0);
         a.store_rbp(-8, 寄存器::Rax); // 累加器

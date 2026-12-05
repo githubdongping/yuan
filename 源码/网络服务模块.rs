@@ -18,9 +18,9 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
 fn 服务字典(pairs: Vec<(&str, 值)>) -> 值 {
-    let mut d = 字典::new();
+    let mut d = 字典::新建();
     for (k, v) in pairs {
-        d.insert(值::文本(Rc::from(k)), v);
+        d.插入(值::文本(Rc::from(k)), v);
     }
     值::new_dict(d)
 }
@@ -75,7 +75,7 @@ fn 服务启动(_vm: &mut crate::虚拟机::虚拟机, args: Vec<值>) -> Result
     let listener = match TcpListener::bind(("127.0.0.1", port)) {
         Ok(l) => l,
         Err(e) => {
-            return Err(运行时错误::new(
+            return Err(运行时错误::新建(
                 "OSError",
                 format!("无法监听 127.0.0.1:{}：{}", port, e),
             ))
@@ -120,7 +120,7 @@ fn 服务启动(_vm: &mut crate::虚拟机::虚拟机, args: Vec<值>) -> Result
 /// `停止服务器(服务器对象或地址)`。
 fn 服务停止(_vm: &mut crate::虚拟机::虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     let addr = match args.first() {
-        Some(值::字典(d)) => match d.borrow().get(&值::文本(Rc::from("地址"))) {
+        Some(值::字典(d)) => match d.borrow().取(&值::文本(Rc::from("地址"))) {
             Some(值::文本(s)) => s.to_string(),
             _ => String::new(),
         },
@@ -139,7 +139,7 @@ fn 服务停止(_vm: &mut crate::虚拟机::虚拟机, args: Vec<值>) -> Result
         t.retain(|(name, _)| *name != addr);
     });
     if !stopped {
-        return Err(运行时错误::new(
+        return Err(运行时错误::新建(
             "ValueError",
             format!("没有正在运行的服务器 “{}”", addr),
         ));
@@ -148,7 +148,7 @@ fn 服务停止(_vm: &mut crate::虚拟机::虚拟机, args: Vec<值>) -> Result
 }
 
 fn 建网络服务() -> 值 {
-    let mut b = 模块构建器::new();
+    let mut b = 模块构建器::新建();
     b.func("静态服务器", "serve_static", 服务启动)
         .func("停止服务器", "stop", 服务停止);
     b.finish("网络服务")

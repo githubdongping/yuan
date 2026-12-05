@@ -111,12 +111,12 @@ pub struct 事件循环对象 {
 
 impl Default for 事件循环对象 {
     fn default() -> Self {
-        事件循环对象::new()
+        事件循环对象::新建()
     }
 }
 
 impl 事件循环对象 {
-    pub fn new() -> 事件循环对象 {
+    pub fn 新建() -> 事件循环对象 {
         事件循环对象 {
             next_id: 1,
             ready: VecDeque::new(),
@@ -170,7 +170,7 @@ impl 事件循环对象 {
                     f
                 }
                 None => {
-                    return Err(运行时错误::new(
+                    return Err(运行时错误::新建(
                         "RuntimeError",
                         "这个协程已经在运行了，不能重复提交",
                     ))
@@ -210,7 +210,7 @@ impl 事件循环对象 {
     fn step(&mut self, vm: &mut 虚拟机) -> Result<bool, 运行时错误> {
         self.steps += 1;
         if self.steps > self.step_limit {
-            return Err(运行时错误::new(
+            return Err(运行时错误::新建(
                 "RuntimeError",
                 "事件循环空转超过上限（可能有任务在死循环）",
             ));
@@ -320,7 +320,7 @@ impl 事件循环对象 {
             let mut names = stuck.clone();
             names.sort();
             names.dedup();
-            return Err(运行时错误::new(
+            return Err(运行时错误::新建(
                 "RuntimeError",
                 format!(
                     "事件循环停下来了，但还有任务在等待永远不会完成的未来：{}",

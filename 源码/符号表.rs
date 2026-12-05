@@ -85,7 +85,7 @@ pub struct 作用域 {
 }
 
 impl 作用域 {
-    fn new(kind: 作用域种类, name: String, parent: Option<usize>) -> Self {
+    fn 新建(kind: 作用域种类, name: String, parent: Option<usize>) -> Self {
         作用域 {
             kind,
             name,
@@ -157,7 +157,7 @@ impl 符号表对象 {
 /// 构建符号表。
 pub fn build(mod_ast: &模块节点) -> 符号表对象 {
     let mut b = 构建器 {
-        scopes: vec![作用域::new(作用域种类::模块对象, "<模块>".into(), None)],
+        scopes: vec![作用域::新建(作用域种类::模块对象, "<模块>".into(), None)],
         stack: vec![0],
         node_scopes: HashMap::new(),
     };
@@ -187,7 +187,7 @@ impl 构建器 {
     fn push_scope(&mut self, kind: 作用域种类, name: String) -> usize {
         let parent = self.cur();
         let idx = self.scopes.len();
-        self.scopes.push(作用域::new(kind, name, Some(parent)));
+        self.scopes.push(作用域::新建(kind, name, Some(parent)));
         self.scopes[parent].children.push(idx);
         self.stack.push(idx);
         idx

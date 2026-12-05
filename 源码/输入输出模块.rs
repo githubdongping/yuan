@@ -1,30 +1,30 @@
 // 输入输出（io）模块：内存里的文本/字节缓冲（StringIO / BytesIO 子集）。
 
 fn 输入输出新建(kind: &str) -> 值 {
-    let mut d = 字典::new();
-    d.insert(文本值(kind), 值::布尔(true));
-    d.insert(文本值("数据"), 文本值(""));
-    d.insert(文本值("字节数据"), 值::字节串(std::rc::Rc::new(Vec::new())));
-    d.insert(文本值("位置"), 值::整数(0));
-    d.insert(文本值("关闭"), 值::布尔(false));
+    let mut d = 字典::新建();
+    d.插入(文本值(kind), 值::布尔(true));
+    d.插入(文本值("数据"), 文本值(""));
+    d.插入(文本值("字节数据"), 值::字节串(std::rc::Rc::new(Vec::new())));
+    d.插入(文本值("位置"), 值::整数(0));
+    d.插入(文本值("关闭"), 值::布尔(false));
     值::new_dict(d)
 }
 
 /// 取出字典字段。
 fn 输入输出取(d: &std::rc::Rc<std::cell::RefCell<字典>>, key: &str) -> Option<值> {
-    d.borrow().get(&文本值(key)).cloned()
+    d.borrow().取(&文本值(key)).cloned()
 }
 
 /// 写入字典字段。
 fn 输入输出写入(d: &std::rc::Rc<std::cell::RefCell<字典>>, key: &str, v: 值) {
-    d.borrow_mut().insert(文本值(key), v);
+    d.borrow_mut().插入(文本值(key), v);
 }
 
 fn 输入输出缓冲(args: &[值], en: &str) -> Result<std::rc::Rc<std::cell::RefCell<字典>>, 运行时错误> {
     match args.first() {
         Some(值::字典(d)) => Ok(d.clone()),
-        None => Err(运行时错误::new("TypeError", format!("{}() 缺少缓冲对象", en))),
-        Some(other) => Err(运行时错误::new(
+        None => Err(运行时错误::新建("TypeError", format!("{}() 缺少缓冲对象", en))),
+        Some(other) => Err(运行时错误::新建(
             "TypeError",
             format!("{}() 的第一个参数必须是缓冲对象，收到「{}」", en, other.类型名()),
         )),
@@ -51,7 +51,7 @@ fn 输入输出是否关闭(d: &std::rc::Rc<std::cell::RefCell<字典>>) -> bool
 
 fn 输入输出检查(d: &std::rc::Rc<std::cell::RefCell<字典>>) -> Result<(), 运行时错误> {
     if 输入输出是否关闭(d) {
-        return Err(运行时错误::new("ValueError", "对已关闭的缓冲进行读写"));
+        return Err(运行时错误::新建("ValueError", "对已关闭的缓冲进行读写"));
     }
     Ok(())
 }
@@ -70,7 +70,7 @@ fn 输入输出写(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时�
     let v = args
         .get(1)
         .cloned()
-        .ok_or_else(|| 运行时错误::new("TypeError", "write() 缺少内容"))?;
+        .ok_or_else(|| 运行时错误::新建("TypeError", "write() 缺少内容"))?;
     let n: i64 = if matches!(输入输出取(&d, "文本"), Some(值::布尔(true))) {
         let s = match &v {
             值::文本(s) => s.to_string(),
@@ -86,7 +86,7 @@ fn 输入输出写(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时�
             值::字节串(b) => b.as_ref().clone(),
             值::字节数组(b) => b.borrow().clone(),
             other => {
-                return Err(运行时错误::new(
+                return Err(运行时错误::新建(
                     "TypeError",
                     format!("字节缓冲只能写字节，收到「{}」", other.类型名()),
                 ))
@@ -128,7 +128,7 @@ fn 输入输出查找(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行
     输入输出检查(&d)?;
     let pos = match args.get(1) {
         Some(值::整数(n)) => *n,
-        _ => return Err(运行时错误::new("TypeError", "seek() 需要整数位置")),
+        _ => return Err(运行时错误::新建("TypeError", "seek() 需要整数位置")),
     };
     输入输出写入(&d, "位置", 值::整数(pos));
     Ok(值::整数(pos))
@@ -217,7 +217,7 @@ fn 输入输出已关闭(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运
 }
 
 fn 建输入输出() -> 值 {
-    let mut b = 模块构建器::new();
+    let mut b = 模块构建器::新建();
     b.func("字符串缓冲", "StringIO", 字符串缓冲构造);
     b.func("字节缓冲", "BytesIO", 字节缓冲构造);
     b.func("写", "write", 输入输出写);

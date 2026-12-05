@@ -41,7 +41,7 @@ pub struct 内存视图对象 {
 
 impl 内存视图对象 {
     /// 字节视图（格式 `B`、一维、连续）。
-    pub fn new(buf: Rc<RefCell<Vec<u8>>>, off: usize, nbytes: usize) -> Self {
+    pub fn 新建(buf: Rc<RefCell<Vec<u8>>>, off: usize, nbytes: usize) -> Self {
         内存视图对象 {
             buf,
             off,
@@ -90,14 +90,14 @@ impl 内存视图对象 {
     }
 
     /// 第一维长度（`len(memoryview)`）。
-    pub fn len(&self) -> usize {
+    pub fn 长度(&self) -> usize {
         self.shape.first().copied().unwrap_or(0)
     }
 
     /// 元素总数（形状各维乘积）。
     pub fn elem_count(&self) -> usize {
         let n: usize = self.shape.iter().product();
-        n.max(self.len())
+        n.max(self.长度())
     }
 
     /// 第 `i` 个元素的**物理字节偏移**（第一维上按 stride 前进）。
@@ -108,7 +108,7 @@ impl 内存视图对象 {
 
     /// 解出第 `i` 个元素。
     pub fn decode(&self, i: usize) -> Option<值> {
-        if i >= self.len() {
+        if i >= self.长度() {
             return None;
         }
         self.decode_at(self.byte_of(i))
@@ -116,7 +116,7 @@ impl 内存视图对象 {
 
     /// 解出第一个维度（不看形状，供 `转列表`/迭代使用）。
     pub fn decode_elem(&self, i: usize) -> Option<值> {
-        if i >= self.len() {
+        if i >= self.长度() {
             return None;
         }
         self.decode_at(self.byte_of(i))
@@ -179,7 +179,7 @@ impl 内存视图对象 {
 
     /// 把 `v` 写进第 `i` 个元素。
     pub fn encode(&self, i: usize, v: &值) -> bool {
-        if i >= self.len() {
+        if i >= self.长度() {
             return false;
         }
         self.encode_at(self.byte_of(i), v)
@@ -284,8 +284,8 @@ impl 内存视图对象 {
     /// 转成嵌套列表（与 `tolist()` 一致）。
     pub fn tolist(&self) -> 值 {
         if self.shape.len() <= 1 {
-            let mut items = Vec::with_capacity(self.len());
-            for i in 0..self.len() {
+            let mut items = Vec::with_capacity(self.长度());
+            for i in 0..self.长度() {
                 if let Some(v) = self.decode(i) {
                     items.push(v);
                 }
@@ -304,7 +304,7 @@ impl 内存视图对象 {
         let mut out = Vec::with_capacity(self.nbytes);
         if self.shape.len() <= 1 {
             let buf = self.buf.borrow();
-            for i in 0..self.len() {
+            for i in 0..self.长度() {
                 let s = self.byte_of(i);
                 out.extend_from_slice(&buf[s..s + self.itemsize]);
             }
@@ -327,17 +327,17 @@ pub struct 集合值 {
 }
 
 impl 集合值 {
-    pub fn new() -> Self {
+    pub fn 新建() -> Self {
         Self::default()
     }
     pub fn from_vec(items: Vec<值>) -> Self {
-        let mut s = Self::new();
+        let mut s = Self::新建();
         for v in items {
-            s.insert(v);
+            s.插入(v);
         }
         s
     }
-    pub fn insert(&mut self, v: 值) -> bool {
+    pub fn 插入(&mut self, v: 值) -> bool {
         if self.index.insert(v.clone()) {
             self.entries.push(v);
             true
@@ -345,7 +345,7 @@ impl 集合值 {
             false
         }
     }
-    pub fn remove(&mut self, v: &值) -> Option<值> {
+    pub fn 移除(&mut self, v: &值) -> Option<值> {
         if self.index.remove(v) {
             if let Some(i) = self.entries.iter().position(|x| x == v) {
                 return Some(self.entries.remove(i));
@@ -354,36 +354,36 @@ impl 集合值 {
         None
     }
     pub fn discard(&mut self, v: &值) -> bool {
-        self.remove(v).is_some()
+        self.移除(v).is_some()
     }
-    pub fn contains(&self, v: &值) -> bool {
+    pub fn 包含(&self, v: &值) -> bool {
         self.index.contains(v)
     }
-    pub fn len(&self) -> usize {
+    pub fn 长度(&self) -> usize {
         self.entries.len()
     }
-    pub fn is_empty(&self) -> bool {
+    pub fn 为空(&self) -> bool {
         self.entries.is_empty()
     }
-    pub fn iter(&self) -> std::slice::Iter<'_, 值> {
+    pub fn 迭代(&self) -> std::slice::Iter<'_, 值> {
         self.entries.iter()
     }
     pub fn to_vec(&self) -> Vec<值> {
         self.entries.clone()
     }
-    pub fn clear(&mut self) {
+    pub fn 清空(&mut self) {
         self.entries.clear();
         self.index.clear();
     }
-    pub fn pop(&mut self) -> Option<值> {
+    pub fn 弹出元素(&mut self) -> Option<值> {
         let v = self.entries.pop()?;
         self.index.remove(&v);
         Some(v)
     }
     pub fn replace(&mut self, items: Vec<值>) {
-        self.clear();
+        self.清空();
         for v in items {
-            self.insert(v);
+            self.插入(v);
         }
     }
     pub fn retain<F: FnMut(&值) -> bool>(&mut self, mut f: F) {
@@ -562,7 +562,7 @@ pub struct 内建函数对象 {
 }
 
 impl 内建函数对象 {
-    pub fn new(name: &str, en_name: &str, func: 原生函数, doc: &str) -> Rc<内建函数对象> {
+    pub fn 新建(name: &str, en_name: &str, func: 原生函数, doc: &str) -> Rc<内建函数对象> {
         Rc::new(内建函数对象 {
             name: name.to_string(),
             en_name: en_name.to_string(),
@@ -592,19 +592,19 @@ pub struct 字典 {
 }
 
 impl 字典 {
-    pub fn new() -> Self {
+    pub fn 新建() -> Self {
         字典::default()
     }
 
-    pub fn len(&self) -> usize {
+    pub fn 长度(&self) -> usize {
         self.entries.len()
     }
 
-    pub fn is_empty(&self) -> bool {
+    pub fn 为空(&self) -> bool {
         self.entries.is_empty()
     }
 
-    pub fn get(&self, key: &值) -> Option<&值> {
+    pub fn 取(&self, key: &值) -> Option<&值> {
         self.index.get(key).map(|&i| &self.entries[i].1)
     }
 
@@ -613,7 +613,7 @@ impl 字典 {
     }
 
     /// 插入或覆盖。返回 `true` 表示是新键。
-    pub fn insert(&mut self, key: 值, value: 值) -> bool {
+    pub fn 插入(&mut self, key: 值, value: 值) -> bool {
         match self.index.get(&key) {
             Some(&i) => {
                 self.entries[i].1 = value;
@@ -628,7 +628,7 @@ impl 字典 {
     }
 
     /// 删除。返回被删除的值。
-    pub fn remove(&mut self, key: &值) -> Option<值> {
+    pub fn 移除(&mut self, key: &值) -> Option<值> {
         let i = self.index.remove(key)?;
         let (_, v) = self.entries.remove(i);
         // 删除后所有后续下标前移，重建索引。
@@ -639,20 +639,20 @@ impl 字典 {
         Some(v)
     }
 
-    pub fn clear(&mut self) {
+    pub fn 清空(&mut self) {
         self.entries.clear();
         self.index.clear();
     }
 
-    pub fn keys(&self) -> Vec<值> {
+    pub fn 键(&self) -> Vec<值> {
         self.entries.iter().map(|(k, _)| k.clone()).collect()
     }
 
-    pub fn values(&self) -> Vec<值> {
+    pub fn 值(&self) -> Vec<值> {
         self.entries.iter().map(|(_, v)| v.clone()).collect()
     }
 
-    pub fn items(&self) -> Vec<(值, 值)> {
+    pub fn 项(&self) -> Vec<(值, 值)> {
         self.entries.clone()
     }
 }
@@ -722,9 +722,9 @@ impl 值 {
             值::字节数组(b) => !b.borrow().is_empty(),
             值::列表(l) => !l.borrow().is_empty(),
             值::元组(t) => !t.is_empty(),
-            值::字典(d) => !d.borrow().is_empty(),
-            值::字典视图(d, _) => !d.borrow().is_empty(),
-            值::集合(s) => !s.borrow().is_empty(),
+            值::字典(d) => !d.borrow().为空(),
+            值::字典视图(d, _) => !d.borrow().为空(),
+            值::集合(s) => !s.borrow().为空(),
             值::冻结集合(s) => !s.is_empty(),
             // 自定义对象的真值由 `__布尔__` 槽决定；这里拿不到虚拟机，
             // 交由 `虚拟机::虚拟机::is_truthy` 处理，此处只做保守判断。
@@ -836,10 +836,10 @@ impl 值 {
 pub fn dict_view_items(d: &Rc<RefCell<字典>>, kind: u8) -> Vec<值> {
     let d = d.borrow();
     match kind {
-        0 => d.keys(),
-        1 => d.values(),
+        0 => d.键(),
+        1 => d.值(),
         _ => d
-            .items()
+            .项()
             .into_iter()
             .map(|(k, v)| 值::元组(Rc::new(vec![k, v])))
             .collect(),
@@ -956,14 +956,14 @@ impl PartialEq for 值 {
             }
             (值::字典(a), 值::字典(b)) => {
                 let (a, b) = (a.borrow(), b.borrow());
-                a.len() == b.len()
+                a.长度() == b.长度()
                     && a.entries
                         .iter()
-                        .all(|(k, v)| b.get(k).map(|o| o == v).unwrap_or(false))
+                        .all(|(k, v)| b.取(k).map(|o| o == v).unwrap_or(false))
             }
             (值::集合(a), 值::集合(b)) => {
                 let (a, b) = (a.borrow(), b.borrow());
-                a.len() == b.len() && a.iter().all(|x| b.contains(x))
+                a.长度() == b.长度() && a.迭代().all(|x| b.包含(x))
             }
             // 字典视图：同类视图按内容（顺序无关）比较；键视图与集合/冻结集合也按内容比。
             (值::字典视图(a, ka), 值::字典视图(b, kb)) => {
@@ -976,7 +976,7 @@ impl PartialEq for 值 {
             (值::字典视图(a, 0), 值::集合(s)) | (值::集合(s), 值::字典视图(a, 0)) => {
                 let va = dict_view_items(a, 0);
                 let vb = s.borrow();
-                va.len() == vb.len() && va.iter().all(|x| vb.contains(x))
+                va.len() == vb.长度() && va.iter().all(|x| vb.包含(x))
             }
             (值::字典视图(a, 0), 值::冻结集合(s)) | (值::冻结集合(s), 值::字典视图(a, 0)) => {
                 let va = dict_view_items(a, 0);
@@ -1096,16 +1096,16 @@ impl Hash for 值 {
             }
             值::字典(d) => {
                 state.write_u8(7);
-                state.write_usize(d.borrow().len());
+                state.write_usize(d.borrow().长度());
             }
             值::字典视图(d, k) => {
                 state.write_u8(24);
                 state.write_u8(*k);
-                state.write_usize(d.borrow().len());
+                state.write_usize(d.borrow().长度());
             }
             值::集合(s) => {
                 state.write_u8(8);
-                state.write_usize(s.borrow().len());
+                state.write_usize(s.borrow().长度());
             }
             值::冻结集合(s) => {
                 state.write_u8(18);
@@ -1180,7 +1180,7 @@ impl std::fmt::Debug for 值 {
             值::元组(t) => write!(fmt, "元组({:?})", t),
             值::字典(d) => write!(fmt, "字典({:?})", d.borrow().entries),
             值::字典视图(d, k) => {
-                write!(fmt, "字典视图({}, {} 项)", k, d.borrow().len())
+                write!(fmt, "字典视图({}, {} 项)", k, d.borrow().长度())
             }
             值::集合(s) => write!(fmt, "集合({:?})", s.borrow().entries),
             值::冻结集合(s) => write!(fmt, "冻结集合({:?})", s),

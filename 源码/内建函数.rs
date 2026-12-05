@@ -21,7 +21,7 @@ use crate::虚拟机::虚拟机;
 // ———————————————————————————————————————————————————————————
 
 fn typo(msg: impl Into<String>) -> 运行时错误 {
-    运行时错误::new("TypeError", msg.into())
+    运行时错误::新建("TypeError", msg.into())
 }
 
 fn arg<'a>(args: &'a [值], i: usize, en: &str) -> Result<&'a 值, 运行时错误> {
@@ -46,7 +46,7 @@ fn reg_func(
     f: 原生函数,
 ) {
     crate::语法规范::register_chinese_alias(en, cn);
-    let v = 值::内建(内建函数对象::new(cn, en, f, ""));
+    let v = 值::内建(内建函数对象::新建(cn, en, f, ""));
     map.entry(cn.to_string()).or_insert(v);
 }
 
@@ -180,7 +180,7 @@ pub fn install(vm: &mut 虚拟机) -> Result<(), 运行时错误> {
 
     // —— 异常类型（中文名与英文名指向同一类型对象）——
     for en in vm.exceptions.names() {
-        if let Some(t) = vm.exceptions.get(&en) {
+        if let Some(t) = vm.exceptions.取(&en) {
             let cn = crate::语法规范::exception_chinese(&en)
                 .map(|s| s.to_string())
                 .unwrap_or_else(|| en.clone());
@@ -395,14 +395,14 @@ fn bi_input(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> 
     let _ = std::io::stdout().flush();
     let mut line = String::new();
     match std::io::stdin().read_line(&mut line) {
-        Ok(0) => Err(运行时错误::new("EOFError", "输入：读到文件末尾")),
+        Ok(0) => Err(运行时错误::新建("EOFError", "输入：读到文件末尾")),
         Ok(_) => {
             while line.ends_with('\n') || line.ends_with('\r') {
                 line.pop();
             }
             Ok(text(line))
         }
-        Err(e) => Err(运行时错误::new("OSError", format!("输入失败：{}", e))),
+        Err(e) => Err(运行时错误::新建("OSError", format!("输入失败：{}", e))),
     }
 }
 
@@ -426,12 +426,12 @@ fn bi_len(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
         值::文本(s) => s.chars().count() as i64,
         值::字节串(b) => b.len() as i64,
         值::字节数组(b) => b.borrow().len() as i64,
-        值::内存视图(m) => m.len() as i64,
+        值::内存视图(m) => m.长度() as i64,
         值::列表(l) => l.borrow().len() as i64,
         值::元组(t) => t.len() as i64,
-        值::字典(d) => d.borrow().len() as i64,
-        值::字典视图(d, _) => d.borrow().len() as i64,
-        值::集合(s) => s.borrow().len() as i64,
+        值::字典(d) => d.borrow().长度() as i64,
+        值::字典视图(d, _) => d.borrow().长度() as i64,
+        值::集合(s) => s.borrow().长度() as i64,
         值::冻结集合(s) => s.len() as i64,
         值::实例(i) => {
             let t = i.borrow().class.clone();
@@ -480,7 +480,7 @@ fn bi_range(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> 
         _ => (get(0), get(1), get(2)),
     };
     if step == 0 {
-        return Err(运行时错误::new("ValueError", "范围：步长不能为零"));
+        return Err(运行时错误::新建("ValueError", "范围：步长不能为零"));
     }
     // 惰性：只记下边界，不预先造出元素。
     // `范围(10 ** 9)` 因此是常数级内存，和 CPython 的 `range` 一致。
@@ -510,12 +510,12 @@ fn bi_tuple(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> 
 }
 
 fn bi_dict(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
-    let mut d = 字典::new();
+    let mut d = 字典::新建();
     if let Some(v) = args.first() {
         match v {
             值::字典(other) => {
-                for (k, v) in other.borrow().items() {
-                    d.insert(k, v);
+                for (k, v) in other.borrow().项() {
+                    d.插入(k, v);
                 }
             }
             _ => {
@@ -523,9 +523,9 @@ fn bi_dict(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
                 for it in items {
                     let pair = each(vm, &it)?;
                     if pair.len() != 2 {
-                        return Err(运行时错误::new("ValueError", "字典()：元素不是键值对"));
+                        return Err(运行时错误::新建("ValueError", "字典()：元素不是键值对"));
                     }
-                    d.insert(pair[0].clone(), pair[1].clone());
+                    d.插入(pair[0].clone(), pair[1].clone());
                 }
             }
         }
@@ -692,7 +692,7 @@ fn collect_candidates(vm: &mut 虚拟机, args: &[值]) -> Result<Vec<值>, 运�
 fn extremum(vm: &mut 虚拟机, args: Vec<值>, want_max: bool, en: &str) -> Result<值, 运行时错误> {
     let cands = collect_candidates(vm, &args)?;
     if cands.is_empty() {
-        return Err(运行时错误::new(
+        return Err(运行时错误::新建(
             "ValueError",
             format!("{}()：参数为空", en),
         ));
@@ -910,7 +910,7 @@ fn bi_hash(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
                 值::整数(n) => Ok(值::整数(n)),
                 值::布尔(b) => Ok(值::整数(b as i64)),
                 值::浮点(x) => Ok(值::整数(x as i64)),
-                other => Err(运行时错误::new(
+                other => Err(运行时错误::新建(
                     "TypeError",
                     format!(
                         "__哈希__ 必须返回整数，却返回了 {}",
@@ -1055,7 +1055,7 @@ fn bi_pow(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     let exp = to_i(&args[1])?;
     let m = to_i(&args[2])?;
     if m == 0 {
-        return Err(运行时错误::new("ValueError", "幂() 的模不能为零".to_string()));
+        return Err(运行时错误::新建("ValueError", "幂() 的模不能为零".to_string()));
     }
     let r = pow_mod(base, exp, m);
     Ok(值::整数(r as i64))
@@ -1066,7 +1066,7 @@ fn bi_vars(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
         None => bi_locals(vm, args),
         Some(值::字典(d)) => Ok(值::字典(d.clone())),
         Some(值::实例(inst)) => {
-            let mut out = 字典::new();
+            let mut out = 字典::新建();
             let pairs: Vec<(String, 值)> = inst
                 .borrow()
                 .dict
@@ -1075,12 +1075,12 @@ fn bi_vars(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
                 .map(|(k, v)| (k.clone(), v.clone()))
                 .collect();
             for (k, v) in pairs {
-                out.insert(值::文本(Rc::from(k)), v);
+                out.插入(值::文本(Rc::from(k)), v);
             }
             Ok(值::字典(Rc::new(RefCell::new(out))))
         }
         Some(值::类型(t)) => {
-            let mut out = 字典::new();
+            let mut out = 字典::新建();
             let pairs: Vec<(String, 值)> = t
                 .dict
                 .borrow()
@@ -1088,7 +1088,7 @@ fn bi_vars(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
                 .map(|(k, v)| (k.clone(), v.clone()))
                 .collect();
             for (k, v) in pairs {
-                out.insert(值::文本(Rc::from(k)), v);
+                out.插入(值::文本(Rc::from(k)), v);
             }
             Ok(值::字典(Rc::new(RefCell::new(out))))
         }
@@ -1159,7 +1159,7 @@ fn bi_slice(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误>
 }
 
 fn bi_globals(vm: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行时错误> {
-    let mut d = 字典::new();
+    let mut d = 字典::新建();
     let pairs: Vec<(String, 值)> = vm
         .globals
         .borrow()
@@ -1167,13 +1167,13 @@ fn bi_globals(vm: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行时错�
         .map(|(k, v)| (k.clone(), v.clone()))
         .collect();
     for (k, v) in pairs {
-        d.insert(值::文本(Rc::from(k)), v);
+        d.插入(值::文本(Rc::from(k)), v);
     }
     Ok(值::字典(Rc::new(RefCell::new(d))))
 }
 
 fn bi_locals(vm: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行时错误> {
-    let mut d = 字典::new();
+    let mut d = 字典::新建();
     let pairs: Vec<(String, 值)> = match vm.frames.last() {
         Some(f) => f
             .code
@@ -1185,7 +1185,7 @@ fn bi_locals(vm: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行时错误
         None => Vec::new(),
     };
     for (k, v) in pairs {
-        d.insert(值::文本(Rc::from(k)), v);
+        d.插入(值::文本(Rc::from(k)), v);
     }
     Ok(值::字典(Rc::new(RefCell::new(d))))
 }
@@ -1215,7 +1215,7 @@ fn 目录项(对象: &值) -> Vec<String> {
         }
         值::字典(d) => d
             .borrow()
-            .keys()
+            .键()
             .into_iter()
             .map(|k| match k {
                 值::文本(s) => s.to_string(),
@@ -1269,7 +1269,7 @@ fn bi_next(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
         Some(v) => Ok(v),
         None => match args.get(1) {
             Some(d) => Ok(d.clone()),
-            None => Err(运行时错误::new("StopIteration", "迭代结束")),
+            None => Err(运行时错误::新建("StopIteration", "迭代结束")),
         },
     }
 }
@@ -1377,7 +1377,7 @@ fn bi_chr(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     };
     match char::from_u32(n as u32) {
         Some(c) => Ok(text(c.to_string())),
-        None => Err(运行时错误::new(
+        None => Err(运行时错误::新建(
             "ValueError",
             format!("字符()：{} 不是合法的字符编码", n),
         )),
@@ -1397,7 +1397,7 @@ fn bi_open(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     let content = match std::fs::read_to_string(&path) {
         Ok(c) => c,
         Err(e) => {
-            return Err(运行时错误::new(
+            return Err(运行时错误::新建(
                 "FileNotFoundError",
                 format!("打开()：无法读取「{}」：{}", path, e),
             ))
@@ -1412,7 +1412,7 @@ fn bi_exit(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
         Some(值::整数(n)) => *n,
         _ => 0,
     };
-    Err(运行时错误::new(
+    Err(运行时错误::新建(
         "SystemExit",
         format!("程序退出（退出码 {}）", code),
     ))
@@ -1428,7 +1428,7 @@ fn _kind_hint(_: 类型种类) {}
 
 /// 造一个内建函数值。
 fn bf(cn: &str, en: &str, f: crate::值模块::原生函数) -> 值 {
-    值::内建(crate::值模块::内建函数对象::new(cn, en, f, ""))
+    值::内建(crate::值模块::内建函数对象::新建(cn, en, f, ""))
 }
 
 /// 读描述符实例上的一个字段。

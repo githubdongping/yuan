@@ -7,9 +7,9 @@ use std::net::TcpStream;
 use std::time::Duration;
 
 fn 网络字典(pairs: Vec<(&str, 值)>) -> 值 {
-    let mut d = 字典::new();
+    let mut d = 字典::新建();
     for (k, v) in pairs {
-        d.insert(值::文本(Rc::from(k)), v);
+        d.插入(值::文本(Rc::from(k)), v);
     }
     值::new_dict(d)
 }
@@ -67,7 +67,7 @@ fn 网络打开(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错
         _ => 5000,
     };
     if !url.starts_with("http://") {
-        return Err(运行时错误::new(
+        return Err(运行时错误::新建(
             "OSError",
             format!("只支持 http:// 网址：{}", url),
         ));
@@ -83,7 +83,7 @@ fn 网络打开(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错
     };
     let addr = format!("{}:{}", host, port);
     let mut stream = TcpStream::connect(&addr)
-        .map_err(|e| 运行时错误::new("OSError", format!("连接 {} 失败：{}", addr, e)))?;
+        .map_err(|e| 运行时错误::新建("OSError", format!("连接 {} 失败：{}", addr, e)))?;
     let _ = stream.set_read_timeout(Some(Duration::from_millis(timeout_ms as u64)));
     let _ = stream.set_write_timeout(Some(Duration::from_millis(timeout_ms as u64)));
     let req = format!(
@@ -92,11 +92,11 @@ fn 网络打开(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错
     );
     stream
         .write_all(req.as_bytes())
-        .map_err(|e| 运行时错误::new("OSError", format!("发送请求失败：{}", e)))?;
+        .map_err(|e| 运行时错误::新建("OSError", format!("发送请求失败：{}", e)))?;
     let mut buf: Vec<u8> = Vec::new();
     stream
         .read_to_end(&mut buf)
-        .map_err(|e| 运行时错误::new("OSError", format!("读取响应失败：{}", e)))?;
+        .map_err(|e| 运行时错误::新建("OSError", format!("读取响应失败：{}", e)))?;
     let 文本错误 = String::from_utf8_lossy(&buf).to_string();
     let (head, body) = match 文本错误.find("\r\n\r\n") {
         Some(i) => (文本错误[..i].to_string(), 文本错误[i + 4..].to_string()),
@@ -118,7 +118,7 @@ fn 网络打开(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错
 fn 网络获取(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     let r = 网络打开(vm, args)?;
     if let 值::字典(d) = &r {
-        if let Some(v) = d.borrow().get(&值::文本(Rc::from("正文"))) {
+        if let Some(v) = d.borrow().取(&值::文本(Rc::from("正文"))) {
             return Ok(v.clone());
         }
     }
@@ -126,7 +126,7 @@ fn 网络获取(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错�
 }
 
 fn 建网络请求() -> 值 {
-    let mut b = 模块构建器::new();
+    let mut b = 模块构建器::新建();
     b.func("解析网址", "urlparse", 网络解析网址)
         .func("打开", "urlopen", 网络打开)
         .func("获取", "get", 网络获取);
@@ -137,7 +137,7 @@ fn 建网络请求() -> 值 {
 
 fn 调度项(v: &值) -> Result<Rc<RefCell<Vec<值>>>, 运行时错误> {
     if let 值::字典(d) = v {
-        if let Some(值::列表(l)) = d.borrow().get(&值::文本(Rc::from("任务"))) {
+        if let Some(值::列表(l)) = d.borrow().取(&值::文本(Rc::from("任务"))) {
             return Ok(l.clone());
         }
     }
@@ -145,8 +145,8 @@ fn 调度项(v: &值) -> Result<Rc<RefCell<Vec<值>>>, 运行时错误> {
 }
 
 fn 调度新建(_vm: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行时错误> {
-    let mut d = 字典::new();
-    d.insert(值::文本(Rc::from("任务")), 值::new_list(Vec::new()));
+    let mut d = 字典::新建();
+    d.插入(值::文本(Rc::from("任务")), 值::new_list(Vec::new()));
     Ok(值::new_dict(d))
 }
 
@@ -177,7 +177,7 @@ fn 调度运行(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错�
     let mut tasks: Vec<值> = items.borrow().clone();
     items.borrow_mut().clear();
     tasks.sort_by_key(|t| match t {
-        值::字典(d) => match d.borrow().get(&值::文本(Rc::from("时间"))) {
+        值::字典(d) => match d.borrow().取(&值::文本(Rc::from("时间"))) {
             Some(值::整数(n)) => *n,
             _ => 0,
         },
@@ -187,10 +187,10 @@ fn 调度运行(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错�
         if let 值::字典(d) = &t {
             let d = d.borrow();
             let func = d
-                .get(&值::文本(Rc::from("函数")))
+                .取(&值::文本(Rc::from("函数")))
                 .cloned()
                 .unwrap_or(值::空);
-            let params = match d.get(&值::文本(Rc::from("参数"))) {
+            let params = match d.取(&值::文本(Rc::from("参数"))) {
                 Some(值::列表(l)) => l.borrow().clone(),
                 _ => Vec::new(),
             };
@@ -209,7 +209,7 @@ fn 调度空(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误
 }
 
 fn 建调度() -> 值 {
-    let mut b = 模块构建器::new();
+    let mut b = 模块构建器::新建();
     b.func("调度器", "scheduler", 调度新建)
         .func("进入", "enter", 调度进入)
         .func("运行", "run", 调度运行)
@@ -221,7 +221,7 @@ fn 建调度() -> 值 {
 
 fn 选择器项(v: &值) -> Result<Rc<RefCell<Vec<值>>>, 运行时错误> {
     if let 值::字典(d) = v {
-        if let Some(值::列表(l)) = d.borrow().get(&值::文本(Rc::from("项"))) {
+        if let Some(值::列表(l)) = d.borrow().取(&值::文本(Rc::from("项"))) {
             return Ok(l.clone());
         }
     }
@@ -229,8 +229,8 @@ fn 选择器项(v: &值) -> Result<Rc<RefCell<Vec<值>>>, 运行时错误> {
 }
 
 fn 选择器新建(_vm: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行时错误> {
-    let mut d = 字典::new();
-    d.insert(值::文本(Rc::from("项")), 值::new_list(Vec::new()));
+    let mut d = 字典::新建();
+    d.插入(值::文本(Rc::from("项")), 值::new_list(Vec::new()));
     Ok(值::new_dict(d))
 }
 
@@ -257,14 +257,14 @@ fn 选择器注销(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时
     let obj = 取实参(&args, 1)?;
     let mut v = items.borrow_mut();
     v.retain(|k| match k {
-        值::字典(d) => d.borrow().get(&值::文本(Rc::from("对象"))) != Some(&obj),
+        值::字典(d) => d.borrow().取(&值::文本(Rc::from("对象"))) != Some(&obj),
         _ => true,
     });
     Ok(值::空)
 }
 
 fn 建选择器() -> 值 {
-    let mut b = 模块构建器::new();
+    let mut b = 模块构建器::新建();
     b.func("默认", "DefaultSelector", 选择器新建)
         .func("注册", "register", 选择器注册)
         .func("选择", "select", 选择器选择)

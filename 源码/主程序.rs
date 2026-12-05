@@ -241,7 +241,7 @@ fn 运行源码参数(
     if 原生模式() {
         return 运行原生(src, filename);
     }
-    let mut vm = match yuanyu::虚拟机::虚拟机::new() {
+    let mut vm = match yuanyu::虚拟机::虚拟机::新建() {
         Ok(v) => v,
         Err(e) => {
             eprintln!("{}", e);
@@ -429,12 +429,12 @@ fn 打包原生(src_path: &str, out_path: &str) -> Result<(), i32> {
     })?;
 
     // 入口桩：`主()` → 打印结果 → 退出。
-    let mut a = 汇编::new();
+    let mut a = 汇编::新建();
     // 标准 Win64 序言。**必须要有**：进入时 rsp ≡ 8 (mod 16)，
     // 不调整就直接 call，被调函数看到的是 rsp ≡ 0，一旦它用上
     // 对齐的 SSE 指令（Rust 的 std 到处都在用）就是访问冲突。
     // 顺带留出 48 字节：32 字节影子空间 + 16 字节余量。
-    a.push(寄存器::Rbp);
+    a.压入(寄存器::Rbp);
     a.mov_reg(寄存器::Rbp, 寄存器::Rsp);
     a.sub_imm(寄存器::Rsp, 48);
     let call_entry = a.call_placeholder();
@@ -447,7 +447,7 @@ fn 打包原生(src_path: &str, out_path: &str) -> Result<(), i32> {
     a.mov_imm64(寄存器::R10, 0);
     a.call_reg(寄存器::R10);
     a.nop();
-    let stub_len = a.len();
+    let stub_len = a.长度();
     a.patch_to(call_entry, stub_len + l.offsets[entry_idx]);
     let stub = a.into_bytes();
 
@@ -596,7 +596,7 @@ fn 运行解释(src: &str, filename: &str, entry: &str) -> Result<i64, i32> {
             return Err(1);
         }
     };
-    let mut vm = match yuanyu::虚拟机::虚拟机::new() {
+    let mut vm = match yuanyu::虚拟机::虚拟机::新建() {
         Ok(v) => v,
         Err(e) => {
             eprintln!("{}", e);
@@ -687,7 +687,7 @@ fn 编译源码(
     }
 
     let table = yuanyu::符号表::build(&module);
-    yuanyu::编译器::编译器对象::new(table, filename).编译源码(&module)
+    yuanyu::编译器::编译器对象::新建(table, filename).编译源码(&module)
 }
 
 /// 查询父进程名（用于判断「是不是从资源管理器双击打开的」）。
@@ -1207,7 +1207,7 @@ fn 交互解释器() -> ExitCode {
         println!("输入「退出()」结束。");
     }
     let mut buffer = String::new();
-    let mut vm = match yuanyu::虚拟机::虚拟机::new() {
+    let mut vm = match yuanyu::虚拟机::虚拟机::新建() {
         Ok(v) => v,
         Err(e) => {
             eprintln!("{}", e);

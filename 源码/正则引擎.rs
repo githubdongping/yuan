@@ -35,7 +35,7 @@ struct 正则式解析器 {
 }
 
 impl 正则式解析器 {
-    fn new(pattern: &str) -> Self {
+    fn 新建(pattern: &str) -> Self {
         正则式解析器 {
             chars: pattern.chars().collect(),
             pos: 0,
@@ -53,7 +53,7 @@ impl 正则式解析器 {
     fn 下一个字符(&mut self) -> Result<char, 运行时错误> {
         let c = self
             .peek()
-            .ok_or_else(|| 运行时错误::new("RegexError", "正则表达式意外结束"))?;
+            .ok_or_else(|| 运行时错误::新建("RegexError", "正则表达式意外结束"))?;
         self.pos += 1;
         Ok(c)
     }
@@ -64,7 +64,7 @@ impl 正则式解析器 {
         }
         let node = self.解析备选()?;
         if self.pos < self.chars.len() {
-            return Err(运行时错误::new("RegexError", "正则表达式有多余的字符"));
+            return Err(运行时错误::新建("RegexError", "正则表达式有多余的字符"));
         }
         Ok((node, self.groups, self.names))
     }
@@ -270,12 +270,12 @@ impl 正则式解析器 {
                                         .find(|(n, _)| *n == name)
                                         .map(|(_, i)| *i)
                                         .ok_or_else(|| {
-                                            运行时错误::new("RegexError", "未知的命名分组")
+                                            运行时错误::新建("RegexError", "未知的命名分组")
                                         })?;
                                     return Ok(正则式::BackRef(idx));
                                 }
                                 _ => {
-                                    return Err(运行时错误::new(
+                                    return Err(运行时错误::新建(
                                         "RegexError",
                                         "不支持的正则分组语法",
                                     ))
@@ -301,7 +301,7 @@ impl 正则式解析器 {
                                     .find(|(n, _)| *n == token)
                                     .map(|(_, i)| *i)
                                     .ok_or_else(|| {
-                                        运行时错误::new("RegexError", "未知的命名分组")
+                                        运行时错误::新建("RegexError", "未知的命名分组")
                                     })?
                             };
                             let yes = self.解析连接()?;
@@ -319,7 +319,7 @@ impl 正则式解析器 {
                             ));
                         }
                         _ => {
-                            return Err(运行时错误::new("RegexError", "不支持的正则分组语法"));
+                            return Err(运行时错误::新建("RegexError", "不支持的正则分组语法"));
                         }
                     }
                 }
@@ -350,7 +350,7 @@ impl 正则式解析器 {
         if self.下一个字符()? == c {
             Ok(())
         } else {
-            Err(运行时错误::new("RegexError", "正则表达式括号不匹配"))
+            Err(运行时错误::新建("RegexError", "正则表达式括号不匹配"))
         }
     }
 
@@ -708,7 +708,7 @@ fn 新正则_编译(pattern: &str) -> Result<正则编译体, 运行时错误> {
             break;
         }
     }
-    let mut p = 正则式解析器::new(&pat);
+    let mut p = 正则式解析器::新建(&pat);
     p.icase = icase;
     p.multiline = multiline;
     let (node, groups, names) = p.parse()?;
@@ -761,7 +761,7 @@ fn rx_text(t: &[char], h: &正则命中) -> String {
 fn rx_str(v: &值, en: &str) -> Result<String, 运行时错误> {
     match v {
         值::文本(s) => Ok(s.to_string()),
-        _ => Err(运行时错误::new("TypeError", format!("{} 需要文本", en))),
+        _ => Err(运行时错误::新建("TypeError", format!("{} 需要文本", en))),
     }
 }
 
@@ -773,7 +773,7 @@ fn 新正则_计数参数(args: &[值]) -> Option<usize> {
 }
 
 fn build_re() -> 值 {
-    let mut b = 模块构建器::new();
+    let mut b = 模块构建器::新建();
     b.func("搜索", "search", 新正则_搜索)
         .func("全部匹配", "findall", 新正则_全部匹配)
         .func("替换", "sub", rx_sub)
@@ -994,7 +994,7 @@ fn 新正则_搜索组(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运�
     let c = 新正则_编译(&pat)?;
     let t: Vec<char> = 文本错误.chars().collect();
     let h = 新正则_查找(&c, &t, 0)
-        .ok_or_else(|| 运行时错误::new("RegexError", "没有匹配"))?;
+        .ok_or_else(|| 运行时错误::新建("RegexError", "没有匹配"))?;
     let mut out: Vec<值> = vec![文本值(rx_text(&t, &h))];
     for gi in 1..=c.groups {
         out.push(文本值(捕获组文本(&t, h.caps.get(gi).copied().flatten())));
@@ -1023,10 +1023,10 @@ fn 新正则_分组字典(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, �
     let 文本错误 = rx_str(&取实参(&args, 1)?, "分组字典")?;
     let c = 新正则_编译(&pat)?;
     let t: Vec<char> = 文本错误.chars().collect();
-    let mut d = crate::值模块::字典::new();
+    let mut d = crate::值模块::字典::新建();
     if let Some(h) = 新正则_查找(&c, &t, 0) {
         for (name, idx) in &c.names {
-            d.insert(
+            d.插入(
                 文本值(name.clone()),
                 文本值(捕获组文本(&t, h.caps.get(*idx).copied().flatten())),
             );
@@ -1043,15 +1043,15 @@ fn 新正则_搜索对象(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, �
     let Some(h) = 新正则_查找(&c, &t, 0) else {
         return Ok(值::空);
     };
-    let mut d = crate::值模块::字典::new();
-    d.insert(文本值("文本"), 文本值(rx_text(&t, &h)));
-    d.insert(文本值("起始"), 值::整数(h.start as i64));
-    d.insert(文本值("结束"), 值::整数(h.end as i64));
+    let mut d = crate::值模块::字典::新建();
+    d.插入(文本值("文本"), 文本值(rx_text(&t, &h)));
+    d.插入(文本值("起始"), 值::整数(h.start as i64));
+    d.插入(文本值("结束"), 值::整数(h.end as i64));
     let mut groups: Vec<值> = Vec::new();
     for gi in 1..=c.groups {
         groups.push(文本值(捕获组文本(&t, h.caps.get(gi).copied().flatten())));
     }
-    d.insert(文本值("分组"), 值::new_list(groups));
+    d.插入(文本值("分组"), 值::new_list(groups));
     Ok(值::new_dict(d))
 }
 

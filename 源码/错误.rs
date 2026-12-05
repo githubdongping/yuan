@@ -47,7 +47,7 @@ pub struct 运行时错误 {
 }
 
 impl 运行时错误 {
-    pub fn new(exc_type: &str, message: impl Into<String>) -> Self {
+    pub fn 新建(exc_type: &str, message: impl Into<String>) -> Self {
         运行时错误 {
             exc_type: Rc::from(exc_type),
             message: message.into(),

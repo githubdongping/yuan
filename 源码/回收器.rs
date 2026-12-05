@@ -189,13 +189,13 @@ fn children_of(v: &值, out: &mut Vec<值>) {
         }
         值::集合(r) => {
             if let Ok(b) = r.try_borrow() {
-                out.extend(b.iter().cloned());
+                out.extend(b.迭代().cloned());
             }
         }
         值::元组(r) => out.extend(r.iter().cloned()),
         值::字典(r) => {
             if let Ok(b) = r.try_borrow() {
-                for (k, val) in b.items() {
+                for (k, val) in b.项() {
                     out.push(k);
                     out.push(val);
                 }
@@ -372,14 +372,14 @@ pub fn collect(roots: &[值]) -> usize {
     let base = lists.len();
     for (i, d) in dicts.iter().enumerate() {
         if !marked[base + i] {
-            d.borrow_mut().clear();
+            d.borrow_mut().清空();
             removed += 1;
         }
     }
     let base = base + dicts.len();
     for (i, s) in sets.iter().enumerate() {
         if !marked[base + i] {
-            s.borrow_mut().clear();
+            s.borrow_mut().清空();
             removed += 1;
         }
     }
@@ -475,9 +475,9 @@ mod 测试 {
 
     #[test]
     fn 字典里的环会被回收() {
-        let d = 值::new_dict(字典::new());
+        let d = 值::new_dict(字典::新建());
         if let 值::字典(rc) = &d {
-            rc.borrow_mut().insert(值::文本(std::rc::Rc::from("我")), d.clone());
+            rc.borrow_mut().插入(值::文本(std::rc::Rc::from("我")), d.clone());
         }
         drop(d);
         let n = collect(&[]);

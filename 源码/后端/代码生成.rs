@@ -57,7 +57,7 @@ pub struct 原生模块 {
 }
 
 impl 原生模块 {
-    pub fn get(&self, name: &str) -> Option<&原生函数> {
+    pub fn 取(&self, name: &str) -> Option<&原生函数> {
         self.funcs.iter().find(|f| f.name == name)
     }
 }
@@ -109,7 +109,7 @@ fn compile_function(f: &函数定义) -> Result<原生函数, String> {
         }
     }
 
-    let mut c = 函数编译器::new(f);
+    let mut c = 函数编译器::新建(f);
     c.emit_frame()?;
     Ok(c.finish())
 }
@@ -134,7 +134,7 @@ struct 函数编译器<'a> {
 }
 
 impl<'a> 函数编译器<'a> {
-    fn new(f: &'a 函数定义) -> 函数编译器<'a> {
+    fn 新建(f: &'a 函数定义) -> 函数编译器<'a> {
         let mut slots = HashMap::new();
         let mut arity = 0;
         for p in f.args.posonly.iter().chain(f.args.args.iter()) {
@@ -143,7 +143,7 @@ impl<'a> 函数编译器<'a> {
         }
         函数编译器 {
             f,
-            a: 汇编::new(),
+            a: 汇编::新建(),
             slots,
             nslots: arity,
             arity,
@@ -159,7 +159,7 @@ impl<'a> 函数编译器<'a> {
         if self.arity > 4 {
             return Err("超过 4 个参数暂不原生编译".to_string());
         }
-        self.a.push(寄存器::Rbp);
+        self.a.压入(寄存器::Rbp);
         self.a.mov_reg(寄存器::Rbp, 寄存器::Rsp);
         // `sub rsp, imm32` 固定 7 字节（48 81 EC + imm32），先占位、后回填。
         self.frame_patch = self.a.here() + 3;
@@ -183,7 +183,7 @@ impl<'a> 函数编译器<'a> {
             self.a.patch_to(at, epilogue);
         }
         self.a.mov_reg(寄存器::Rsp, 寄存器::Rbp);
-        self.a.pop(寄存器::Rbp);
+        self.a.弹出元素(寄存器::Rbp);
         self.a.ret();
         // 回填帧大小（16 字节对齐）。
         let frame = (8 * self.nslots + 15) & !15;
@@ -302,10 +302,10 @@ impl<'a> 函数编译器<'a> {
                 };
                 let slot = self.slot_read(&name)?;
                 self.a.load_rbp(寄存器::Rax, -(8 * (slot as i32 + 1)));
-                self.a.push(寄存器::Rax);
+                self.a.压入(寄存器::Rax);
                 self.expr(value)?;
                 self.a.mov_reg(寄存器::Rcx, 寄存器::Rax);
-                self.a.pop(寄存器::Rax);
+                self.a.弹出元素(寄存器::Rax);
                 self.arith(*op)?;
                 self.a.store_rbp(-(8 * (slot as i32 + 1)), 寄存器::Rax);
                 Ok(())
@@ -362,11 +362,11 @@ impl<'a> 函数编译器<'a> {
             二元运算::模块节点 => {
                 // `a % b` 等价于 `a - (a // b) * b`，直接借道取整除法，
                 // 这样负数的符号规则自动与 Python 一致（结果与除数同号）。
-                self.a.push(寄存器::Rax);
+                self.a.压入(寄存器::Rax);
                 self.emit_floor_div();
                 self.a.imul(寄存器::Rax, 寄存器::Rcx);
                 self.a.mov_reg(寄存器::R11, 寄存器::Rax);
-                self.a.pop(寄存器::Rax);
+                self.a.弹出元素(寄存器::Rax);
                 self.a.sub(寄存器::Rax, 寄存器::R11);
                 Ok(())
             }
@@ -408,10 +408,10 @@ impl<'a> 函数编译器<'a> {
             }
             表达式::二元运算 { left, op, right } => {
                 self.expr(left)?;
-                self.a.push(寄存器::Rax);
+                self.a.压入(寄存器::Rax);
                 self.expr(right)?;
                 self.a.mov_reg(寄存器::Rcx, 寄存器::Rax);
-                self.a.pop(寄存器::Rax);
+                self.a.弹出元素(寄存器::Rax);
                 self.arith(*op)
             }
             表达式::UnaryOp { op, operand } => {
@@ -438,10 +438,10 @@ impl<'a> 函数编译器<'a> {
                     other => return Err(format!("暂不原生编译的比较：{:?}", other)),
                 };
                 self.expr(left)?;
-                self.a.push(寄存器::Rax);
+                self.a.压入(寄存器::Rax);
                 self.expr(&comparators[0])?;
                 self.a.mov_reg(寄存器::Rcx, 寄存器::Rax);
-                self.a.pop(寄存器::Rax);
+                self.a.弹出元素(寄存器::Rax);
                 self.a.cmp(寄存器::Rax, 寄存器::Rcx);
                 self.emit_bool_from_cond(cond);
                 Ok(())
@@ -496,11 +496,11 @@ impl<'a> 函数编译器<'a> {
                 // 逐个求值并压栈，再倒序弹进参数寄存器。
                 for a in args {
                     self.expr(&a.value)?;
-                    self.a.push(寄存器::Rax);
+                    self.a.压入(寄存器::Rax);
                 }
                 for i in (0..args.len()).rev() {
                     let r = 寄存器::arg(i).ok_or_else(|| "参数寄存器不足".to_string())?;
-                    self.a.pop(r);
+                    self.a.弹出元素(r);
                 }
                 let pos = self.a.here() + 2;
                 self.a.mov_imm64(寄存器::R10, 0);
@@ -645,7 +645,7 @@ pub fn layout(m: &原生模块) -> Result<布局, String> {
 impl 即时编译模块 {
     pub fn load(m: &原生模块) -> Result<即时编译模块, String> {
         let l = layout(m)?;
-        let buf = crate::后端::即时编译::可执行缓冲::new(&l.blob)?;
+        let buf = crate::后端::即时编译::可执行缓冲::新建(&l.blob)?;
         let base = buf.entry() as usize;
         for &(pos, ti) in &l.fixups {
             let addr = (base + l.offsets[ti]) as u64;
@@ -702,10 +702,10 @@ mod tests {
     fn 解释(src: &str, name: &str, args: &[i64]) -> i64 {
         let module = crate::解析器::解析_源码(src, "测试").expect("解析失败");
         let table = crate::符号表::build(&module);
-        let code = crate::编译器::编译器对象::new(table, "测试")
+        let code = crate::编译器::编译器对象::新建(table, "测试")
             .编译源码(&module)
             .expect("编译失败");
-        let mut vm = crate::虚拟机::虚拟机::new().expect("初始化失败");
+        let mut vm = crate::虚拟机::虚拟机::新建().expect("初始化失败");
         vm.run_code(code).expect("解释失败");
         let f = vm
             .globals

@@ -309,7 +309,7 @@ pub fn type_new(
     }
     seqs.push(bases.to_vec());
     let mro = c3_merge(seqs).ok_or_else(|| {
-        crate::错误::运行时错误::new(
+        crate::错误::运行时错误::新建(
             "TypeError",
             format!("无法为类 “{}” 计算方法解析顺序：基类顺序不一致", name),
         )

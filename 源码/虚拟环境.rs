@@ -33,16 +33,16 @@ fn 虚拟环境创建(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行
     );
     std::fs::write(&cfg, body).map_err(|e| 文本错误(format!("写配置文件失败：{}", e)))?;
     let scripts_written = 写激活脚本(&root, &scripts)?;
-    let mut d = 字典::new();
-    d.insert(
+    let mut d = 字典::新建();
+    d.插入(
         值::文本(Rc::from("目录")),
         文本值(root.display().to_string()),
     );
-    d.insert(
+    d.插入(
         值::文本(Rc::from("解释器")),
         文本值(target.display().to_string()),
     );
-    d.insert(
+    d.插入(
         值::文本(Rc::from("激活脚本")),
         值::new_list(
             scripts_written
@@ -106,7 +106,7 @@ fn 虚拟环境是否(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行
 }
 
 fn 建虚拟环境() -> 值 {
-    let mut b = 模块构建器::new();
+    let mut b = 模块构建器::新建();
     b.func("创建", "create", 虚拟环境创建);
     b.func("是虚拟环境", "is_venv", 虚拟环境是否);
     b.func("激活脚本", "activation_scripts", 虚拟环境脚本);

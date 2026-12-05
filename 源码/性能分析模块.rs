@@ -34,10 +34,10 @@ fn 性能分析停止(vm: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行
     };
     let mut out = Vec::new();
     for (name, calls, ns) in report.entries {
-        let mut d = crate::值模块::字典::new();
-        d.insert(文本值("函数"), 文本值(name));
-        d.insert(文本值("调用次数"), 值::整数(calls as i64));
-        d.insert(文本值("累计毫秒"), 值::浮点(ns as f64 / 1_000_000.0));
+        let mut d = crate::值模块::字典::新建();
+        d.插入(文本值("函数"), 文本值(name));
+        d.插入(文本值("调用次数"), 值::整数(calls as i64));
+        d.插入(文本值("累计毫秒"), 值::浮点(ns as f64 / 1_000_000.0));
         out.push(值::new_dict(d));
     }
     Ok(值::new_list(out))
@@ -89,7 +89,7 @@ fn 性能分析调用次数(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, �
 }
 
 pub fn 建性能分析() -> 值 {
-    let mut b = 模块构建器::new();
+    let mut b = 模块构建器::新建();
     b.func("开始", "enable", 性能分析开始)
         .func("停止", "disable", 性能分析停止)
         .func("报告", "report", 性能分析报告)
