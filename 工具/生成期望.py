@@ -1665,7 +1665,10 @@ for p, s in [(r'(\w+) \1', 'hello hello world'), (r'(\w+) \1', 'hello world'),
 print(re.findall(r'(\d)\1', '11 22 33 44'))
 print(re.sub(r'(?P<词>\w+)', r'[\g<词>]', 'hi there'))
 print(re.sub(r'(\w+)', r'<\1>', 'hi there'))
-print(re.sub(r'(\w+) (\w+)', r'\2-\1', 'a b'))'''
+print(re.sub(r'(\w+) (\w+)', r'\2-\1', 'a b'))
+print(re.split(r'(\d)', 'a1b'))
+print(re.split(r'[,;]', 'a,b;c'))'''
+
 
 
 

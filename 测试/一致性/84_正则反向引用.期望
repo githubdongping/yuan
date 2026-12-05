@@ -9,3 +9,5 @@ c
 [hi] [there]
 <hi> <there>
 b-a
+["a", "1", "b"]
+["a", "b", "c"]

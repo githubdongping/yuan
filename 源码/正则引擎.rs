@@ -916,6 +916,10 @@ fn rx_split(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let mut last = 0usize;
     for h in rx_find_all(&c, &t) {
         out.push(text_value(t[last..h.start].iter().collect::<String>()));
+        // CPython 的 re.split 会把捕获组内容插进结果里。
+        for gi in 1..=c.groups {
+            out.push(text_value(caps_text(&t, h.caps.get(gi).and_then(|x| *x))));
+        }
         last = h.end;
     }
     out.push(text_value(t[last..].iter().collect::<String>()));
