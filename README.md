@@ -495,6 +495,12 @@ CPython 在分配时就地试删除，这里是攒到阈值（默认 5 万个容
 
 ---
 
+## 实现层命名
+
+- 源码里的**类型名、字段名、函数名、方法、宏、常量**全部中文化（如 `虚拟机`/`值`/`类型对象`/`指令`/`运行时错误`/`字节序列`）。
+- 仅保留英文的三类：① Rust 语言自身（关键字、trait 方法、标准库 API 调用如 `clone/push/len/borrow`）；② Windows API（`CreateToolhelp32Snapshot`/`VirtualAlloc` 等）；③ `extern "C"` 导出符号 `yuanyu_print_i64`/`yuanyu_exit`（链接器要求 ASCII）。
+- 审计脚本：`工具/中文化审计.py`（列出剩余英文标识符并分类）。
+
 ## 测试
 
 `测试/` 下有 21 个程序，覆盖语法、语义、错误回溯：
