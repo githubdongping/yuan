@@ -1,0 +1,35 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  测试:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: 编译
+        run: cargo build
+      - name: 测试（lib 44 + 一致性 N）
+        run: cargo test
+
+  门禁:
+    # 门禁目前只覆盖 Windows（体积/基准脚本按 源语言.exe 判定）；跨平台门禁在 P3 补齐。
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: 编译 release
+        run: cargo build --release
+      - name: 基准与门禁（体积 ≤ 4.5MB、测试全绿、性能不回归基线）
+        run: python 工具/门禁.py
+        env:
+          CARGO_HOME: ${{ runner.temp }}\cargo
+          RUSTUP_HOME: ${{ runner.temp }}\rustup

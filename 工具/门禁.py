@@ -1,0 +1,131 @@
+# -*- coding: utf-8 -*-
+"""门禁：体积 / 性能 / 测试 / 中文审计。
+
+用法：
+    python 工具/门禁.py            # 跑完整门禁（会先跑 cargo test 与 基准.py）
+    python 工具/门禁.py --快速     # 跳过 cargo test，只查体积与已有基准结果
+
+退出码：0 全部通过；1 有失败项（打印原因）。
+基线：`工具/基准基线.json`（由 `python 工具/基准.py` 后手工/CI 更新，见 README）。
+"""
+
+import json
+import os
+import re
+import subprocess
+import sys
+
+根 = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+exe = os.path.join(根, "target", "release", "源语言.exe")
+结果文件 = os.path.join(根, "工具", "基准结果.txt")
+基线文件 = os.path.join(根, "工具", "基准基线.json")
+
+体积上限 = 4.5 * 1048576  # 架构总纲：release ≤ 4.5MB
+体积容忍 = 1.05           # 比基线大 5% 内可接受
+启动容忍 = 1.50
+循环容忍 = 1.30
+
+
+def 失败(项, 原因):
+    print("[失败] %s：%s" % (项, 原因))
+    return False
+
+
+def 通过(项, 说明):
+    print("[通过] %s：%s" % (项, 说明))
+    return True
+
+
+def 读基准():
+    if not os.path.exists(结果文件):
+        return None
+    with open(结果文件, encoding="utf-8") as f:
+        文本 = f.read()
+    行 = [l for l in 文本.splitlines() if l.strip().startswith("{")]
+    if not 行:
+        return None
+    return json.loads(行[-1])
+
+
+def 跑测试():
+    env = dict(os.environ)
+    env.setdefault("CARGO_HOME", r"D:\rust\cargo")
+    env.setdefault("RUSTUP_HOME", r"D:\rust\rustup")
+    r = subprocess.run(
+        ["cargo", "test"], cwd=根, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT
+    )
+    文本 = r.stdout.decode("utf-8", "replace")
+    结果 = re.findall(r"test result: (\w+)\. (\d+) passed; (\d+) failed", 文本)
+    if not 结果:
+        return 失败("测试", "没有解析到 test result（输出末尾：%s）" % 文本[-200:])
+    失败项 = [(状态, 数字) for 状态, 通过数, 数字 in 结果 if 状态 != "ok" or int(数字) != 0]
+    if 失败项:
+        return 失败("测试", "存在失败：%r" % 失败项)
+    总数 = sum(int(通过数) for _, 通过数, _ in 结果)
+    return 通过("测试", "%d 个测试全部通过（%d 个测试二进制）" % (总数, len(结果)))
+
+
+def 主():
+    快速 = "--快速" in sys.argv
+    ok = True
+
+    if not os.path.exists(exe):
+        print("[失败] 体积：缺少 release 可执行文件（先 cargo build --release）")
+        return 1
+    体积 = os.path.getsize(exe)
+    if 体积 > 体积上限:
+        ok = 失败("体积", "%.2f MB 超过上限 4.5 MB" % (体积 / 1048576.0)) and ok
+    else:
+        ok = 通过("体积", "%.2f MB（上限 4.5 MB）" % (体积 / 1048576.0)) and ok
+
+    if not 快速:
+        ok = 跑测试() and ok
+        r = subprocess.run(
+            [sys.executable, os.path.join(根, "工具", "基准.py"), "--次数", "3"], cwd=根
+        )
+        if r.returncode != 0:
+            ok = 失败("基准", "基准脚本失败") and ok
+
+    结果 = 读基准()
+    if not 结果:
+        ok = 失败("性能", "没有 工具/基准结果.txt（先跑 基准.py）") and ok
+    else:
+        if 结果["体积字节"] > 体积上限:
+            ok = 失败("体积(基准)", "超过 4.5 MB") and ok
+        if os.path.exists(基线文件):
+            with open(基线文件, encoding="utf-8") as f:
+                基线 = json.load(f)
+            if 结果["体积字节"] > 基线["体积字节"] * 体积容忍:
+                ok = 失败(
+                    "体积回归",
+                    "%.2f MB 比基线 %.2f MB 增长超过 5%%"
+                    % (结果["体积字节"] / 1048576.0, 基线["体积字节"] / 1048576.0),
+                ) and ok
+            if 结果["启动毫秒"] > 基线["启动毫秒"] * 启动容忍:
+                ok = 失败("启动回归", "%.1f ms 比基线 %.1f ms 慢超过 50%%" % (结果["启动毫秒"], 基线["启动毫秒"])) and ok
+            if 结果["循环秒"] > 基线["循环秒"] * 循环容忍:
+                ok = 失败("性能回归", "%.2f s 比基线 %.2f s 慢超过 30%%" % (结果["循环秒"], 基线["循环秒"])) and ok
+            if not ok:
+                pass
+            else:
+                通过(
+                    "性能",
+                    "启动 %.1fms / 循环 %.2fs / 倍率 %s×（基线 %.1fms / %.2fs）"
+                    % (
+                        结果["启动毫秒"],
+                        结果["循环秒"],
+                        ("%.2f" % 结果["倍率"]) if 结果["倍率"] else "未知",
+                        基线["启动毫秒"],
+                        基线["循环秒"],
+                    ),
+                )
+        else:
+            通过("性能", "无基线文件，仅记录：启动 %.1fms / 循环 %.2fs" % (结果["启动毫秒"], 结果["循环秒"]))
+
+    print()
+    print("门禁结果：%s" % ("全部通过" if ok else "有失败项"))
+    return 0 if ok else 1
+
+
+if __name__ == "__main__":
+    sys.exit(主())

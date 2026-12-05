@@ -1355,3 +1355,12 @@ P4「内建类型清点」收尾完成：`字节数组`、`冻结集合`、`字�
   - 泛型形参 `F`（Rust 语言本身）。
   - 即：**源码中已无英文内部标识符**，只保留 README「实现层命名」约定的三类：Rust 语言自身、Windows API、`extern "C"` 导出符号。
 - 验收：`cargo build --all-targets` 通过；`cargo test` 44 + 1（114 用例）全绿。
+
+## 第 210 轮：P0.2 基准与门禁（架构首批落地）
+
+- 新增 `工具/基准.py`：冷启动（`-c 打印(1)`，取最快 N 次）、300 万次整数循环（源语言 vs CPython）、release 体积；结果写 `工具/基准结果.txt`（人读表 + JSON 行）。
+- 新增 `工具/门禁.py`：体积 ≤4.5MB、`cargo test` 全绿、性能不高于基线 1.3×、启动不高于 1.5×、体积不高于 1.05×；退出码可用于 CI。
+- 新增 `工具/基准基线.json`（当前：体积 3.27MB、启动 32.8ms、循环 0.62s、倍率约 6.0×）。
+- 新增 `.github/workflows/ci.yml`：Windows/Linux/macOS 跑 `cargo test`，Windows 跑门禁。
+- README 增「质量门禁」一节；`架构总纲.md` 的 P0.2 两项标 ✅。
+
