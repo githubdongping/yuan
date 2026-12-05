@@ -747,7 +747,7 @@ impl 解析器对象 {
         self.前进(); // 定义
         let 名称 = self.解析_标识符()?;
         let 实参 = self.解析_形参()?;
-        let returns = if self.eat_op("->") {
+        let 返回表 = if self.eat_op("->") {
             Some(self.解析_表达式()?)
         } else {
             None
@@ -760,7 +760,7 @@ impl 解析器对象 {
                 实参: 实参,
                 函数体: body,
                 装饰器: decorators,
-                returns,
+                返回表,
                 文档: doc,
             }),
             位置,
@@ -911,7 +911,7 @@ impl 解析器对象 {
             self.前进();
             // `捕获* 类别:` —— `except*`（星号紧跟在关键字之后）。
             let 是组 = self.eat_op("*");
-            let typ = if self.at_op(":") {
+            let 类型 = if self.at_op(":") {
                 None
             } else {
                 Some(self.解析_表达式()?)
@@ -923,7 +923,7 @@ impl 解析器对象 {
             };
             let hbody = self.解析_块()?;
             处理器.push(语法树::捕获处理器 {
-                typ,
+                类型,
                 名称: 名称,
                 函数体: hbody,
                 是组,
@@ -1007,16 +1007,16 @@ impl 解析器对象 {
         let mut cases = Vec::new();
         while !self.at_dedent() && !self.at_end() {
             self.expect_kw(关键字种类::Case)?;
-            let pattern = self.解析_模式()?;
-            let guard = if self.eat_kw(关键字种类::如果) {
+            let 模式 = self.解析_模式()?;
+            let 守卫 = if self.eat_kw(关键字种类::如果) {
                 Some(self.解析_表达式()?)
             } else {
                 None
             };
             let body = self.解析_块()?;
             cases.push(语法树::匹配分支 {
-                pattern,
-                guard,
+                模式,
+                守卫,
                 函数体: body,
             });
         }
@@ -2244,7 +2244,7 @@ impl 解析器对象 {
 /// 返回 `(剩余语句体, 文档字符串)`。
 fn split_doc(body: Vec<语法树::Stmt>) -> (Vec<语法树::Stmt>, Option<String>) {
     if let Some(语法树::Stmt {
-        node: 语法树::语句::表达式(语法树::表达式::文本(s)),
+        节点: 语法树::语句::表达式(语法树::表达式::文本(s)),
         ..
     }) = body.first()
     {
@@ -2255,8 +2255,8 @@ fn split_doc(body: Vec<语法树::Stmt>) -> (Vec<语法树::Stmt>, Option<String
 }
 
 /// 造一条带位置信息的语句。
-fn stmt(node: 语法树::语句, 位置: 语法树::位置) -> 语法树::Stmt {
-    语法树::Stmt { node, 位置: 位置 }
+fn stmt(节点: 语法树::语句, 位置: 语法树::位置) -> 语法树::Stmt {
+    语法树::Stmt { 节点, 位置: 位置 }
 }
 
 /// 把格式规格片段还原成一段文本。

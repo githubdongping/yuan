@@ -63,19 +63,19 @@ pub struct 作用域 {
     /// 作用域名（函数名 / 类名 / `<模块>`）。
     pub 名称: String,
     /// 父作用域下标。
-    pub parent: Option<usize>,
+    pub 父: Option<usize>,
     /// 子作用域下标。
-    pub children: Vec<usize>,
+    pub 子项: Vec<usize>,
     /// 本作用域中赋值或作为形参出现的名字。
     pub 绑定: HashSet<String>,
     /// 本作用域中读取的名字。
-    pub used: HashSet<String>,
+    pub 已使用: HashSet<String>,
     /// `global` 声明的名字。
     pub 全局变量表: HashSet<String>,
     /// `nonlocal` 声明的名字。
     pub 非局部: HashSet<String>,
     /// 最终的名字归属表。
-    pub symbols: HashMap<String, 符号种类>,
+    pub 符号表: HashMap<String, 符号种类>,
     /// 局部变量顺序（索引即槽位）。
     pub 变量名表: Vec<String>,
     /// 闭包单元顺序（本作用域定义、被内层捕获）。
@@ -85,17 +85,17 @@ pub struct 作用域 {
 }
 
 impl 作用域 {
-    fn 新建(kind: 作用域种类, 名称: String, parent: Option<usize>) -> Self {
+    fn 新建(kind: 作用域种类, 名称: String, 父: Option<usize>) -> Self {
         作用域 {
             种类: kind,
             名称: 名称,
-            parent,
-            children: Vec::new(),
+            父,
+            子项: Vec::new(),
             绑定: HashSet::new(),
-            used: HashSet::new(),
+            已使用: HashSet::new(),
             全局变量表: HashSet::new(),
             非局部: HashSet::new(),
-            symbols: HashMap::new(),
+            符号表: HashMap::new(),
             变量名表: Vec::new(),
             单元变量表: Vec::new(),
             自由变量表: Vec::new(),
@@ -107,9 +107,9 @@ impl 作用域 {
 #[derive(Debug)]
 pub struct 符号表对象 {
     /// 所有作用域。
-    pub scopes: Vec<作用域>,
+    pub 作用域: Vec<作用域>,
     /// 模块作用域下标。
-    pub root: usize,
+    pub 根: usize,
     /// AST 节点地址 → 该节点引入的子作用域下标。
     ///
     /// 编译器与符号表构建器借用**同一棵 AST**，因此节点的地址稳定，
@@ -121,13 +121,13 @@ pub struct 符号表对象 {
 impl 符号表对象 {
     /// 取作用域。
     pub fn 作用域(&self, idx: usize) -> &作用域 {
-        &self.scopes[idx]
+        &self.作用域[idx]
     }
 
     /// 查名字的归属。
     pub fn 符号种类(&self, 作用域: usize, 名称: &str) -> 符号种类 {
-        self.scopes[作用域]
-            .symbols
+        self.作用域[作用域]
+            .符号表
             .get(名称)
             .copied()
             .unwrap_or(符号种类::全局)
@@ -135,29 +135,29 @@ impl 符号表对象 {
 
     /// 局部变量下标。
     pub fn 变量名下标(&self, 作用域: usize, 名称: &str) -> Option<usize> {
-        self.scopes[作用域].变量名表.iter().position(|n| n == 名称)
+        self.作用域[作用域].变量名表.iter().position(|n| n == 名称)
     }
 
     /// 闭包单元下标（本作用域定义）。
     pub fn 单元变量下标(&self, 作用域: usize, 名称: &str) -> Option<usize> {
-        self.scopes[作用域].单元变量表.iter().position(|n| n == 名称)
+        self.作用域[作用域].单元变量表.iter().position(|n| n == 名称)
     }
 
     /// 自由变量下标（来自外层）。
     pub fn 自由变量下标(&self, 作用域: usize, 名称: &str) -> Option<usize> {
-        self.scopes[作用域].自由变量表.iter().position(|n| n == 名称)
+        self.作用域[作用域].自由变量表.iter().position(|n| n == 名称)
     }
 
     /// 取某个 AST 节点引入的作用域下标。
-    pub fn 节点作用域(&self, node: *const ()) -> Option<usize> {
-        self.节点作用域.get(&(node as usize)).copied()
+    pub fn 节点作用域(&self, 节点: *const ()) -> Option<usize> {
+        self.节点作用域.get(&(节点 as usize)).copied()
     }
 }
 
 /// 构建符号表。
 pub fn 构建(mod_ast: &模块节点) -> 符号表对象 {
     let mut b = 构建器 {
-        scopes: vec![作用域::新建(作用域种类::模块对象, "<模块>".into(), None)],
+        作用域: vec![作用域::新建(作用域种类::模块对象, "<模块>".into(), None)],
         栈: vec![0],
         节点作用域: HashMap::new(),
     };
@@ -165,8 +165,8 @@ pub fn 构建(mod_ast: &模块节点) -> 符号表对象 {
         b.访问语句(stmt);
     }
     let mut table = 符号表对象 {
-        scopes: b.scopes,
-        root: 0,
+        作用域: b.作用域,
+        根: 0,
         节点作用域: b.节点作用域,
     };
     解析(&mut table);
@@ -174,7 +174,7 @@ pub fn 构建(mod_ast: &模块节点) -> 符号表对象 {
 }
 
 struct 构建器 {
-    scopes: Vec<作用域>,
+    作用域: Vec<作用域>,
     栈: Vec<usize>,
     节点作用域: HashMap<usize, usize>,
 }
@@ -185,10 +185,10 @@ impl 构建器 {
     }
 
     fn 压入作用域(&mut self, kind: 作用域种类, 名称: String) -> usize {
-        let parent = self.当前();
-        let idx = self.scopes.len();
-        self.scopes.push(作用域::新建(kind, 名称, Some(parent)));
-        self.scopes[parent].children.push(idx);
+        let 父 = self.当前();
+        let idx = self.作用域.len();
+        self.作用域.push(作用域::新建(kind, 名称, Some(父)));
+        self.作用域[父].子项.push(idx);
         self.栈.push(idx);
         idx
     }
@@ -202,22 +202,22 @@ impl 构建器 {
     /// 若该名字已被 `global` / `nonlocal` 声明，则不再算作本作用域的局部名。
     fn 绑定(&mut self, 名称: &str) {
         let c = self.当前();
-        if self.scopes[c].全局变量表.contains(名称) || self.scopes[c].非局部.contains(名称) {
+        if self.作用域[c].全局变量表.contains(名称) || self.作用域[c].非局部.contains(名称) {
             return;
         }
-        self.scopes[c].绑定.insert(名称.to_string());
+        self.作用域[c].绑定.insert(名称.to_string());
     }
 
     fn 使用名称(&mut self, 名称: &str) {
         let c = self.当前();
-        self.scopes[c].used.insert(名称.to_string());
+        self.作用域[c].已使用.insert(名称.to_string());
     }
 
     // —— 语句 ——
 
     fn 访问语句(&mut self, stmt: &Stmt) {
         let key = stmt as *const Stmt as usize;
-        match &stmt.node {
+        match &stmt.节点 {
             语句::表达式(e) => self.访问表达式(e),
             语句::赋值 { targets, 值 } => {
                 self.访问表达式(值);
@@ -311,15 +311,15 @@ impl 构建器 {
             语句::全局(names) => {
                 let c = self.当前();
                 for n in names {
-                    self.scopes[c].全局变量表.insert(n.clone());
-                    self.scopes[c].绑定.remove(n);
+                    self.作用域[c].全局变量表.insert(n.clone());
+                    self.作用域[c].绑定.remove(n);
                 }
             }
             语句::非局部(names) => {
                 let c = self.当前();
                 for n in names {
-                    self.scopes[c].非局部.insert(n.clone());
-                    self.scopes[c].绑定.remove(n);
+                    self.作用域[c].非局部.insert(n.clone());
+                    self.作用域[c].绑定.remove(n);
                 }
             }
             语句::尝试 {
@@ -332,7 +332,7 @@ impl 构建器 {
                     self.访问语句(s);
                 }
                 for h in 处理器 {
-                    if let Some(t) = &h.typ {
+                    if let Some(t) = &h.类型 {
                         self.访问表达式(t);
                     }
                     if let Some(n) = &h.名称 {
@@ -377,8 +377,8 @@ impl 构建器 {
             语句::匹配 { subject, cases } => {
                 self.访问表达式(subject);
                 for case in cases {
-                    self.访问模式(&case.pattern);
-                    if let Some(g) = &case.guard {
+                    self.访问模式(&case.模式);
+                    if let Some(g) = &case.守卫 {
                         self.访问表达式(g);
                     }
                     for s in &case.函数体 {
@@ -402,7 +402,7 @@ impl 构建器 {
                 self.访问表达式(v);
             }
         }
-        if let Some(r) = &f.returns {
+        if let Some(r) = &f.返回表 {
             self.访问表达式(r);
         }
         self.绑定(&f.名称);
@@ -581,7 +581,7 @@ impl 构建器 {
     fn 访问生成器(&mut self, generators: &[推导]) {
         for (i, g) in generators.iter().enumerate() {
             if i == 0 {
-                let outer = self.scopes[self.当前()].parent.unwrap();
+                let outer = self.作用域[self.当前()].父.unwrap();
                 let saved = self.栈.pop().unwrap();
                 self.栈.push(outer);
                 self.访问表达式(&g.iter);
@@ -683,21 +683,21 @@ impl 构建器 {
 /// **只有函数类作用域（函数 / 匿名函数 / 推导式）才能提供闭包变量**。
 /// 模块作用域里的名字永远通过全局命名空间访问，不会变成自由变量；
 /// 类作用域同样不提供闭包。
-fn 找归属(scopes: &[作用域], from: usize, 名称: &str) -> Option<usize> {
-    let mut cur = scopes[from].parent;
+fn 找归属(作用域: &[作用域], from: usize, 名称: &str) -> Option<usize> {
+    let mut cur = 作用域[from].父;
     while let Some(i) = cur {
-        let s = &scopes[i];
+        let s = &作用域[i];
         if s.种类.提供闭包() && s.绑定.contains(名称) && !s.全局变量表.contains(名称) {
             return Some(i);
         }
-        cur = s.parent;
+        cur = s.父;
     }
     None
 }
 
 /// 判定每个作用域里每个名字的归属，并整理槽位顺序。
 fn 解析(table: &mut 符号表对象) {
-    let n = table.scopes.len();
+    let n = table.作用域.len();
 
     // 需要升级为闭包单元的名字：needed[作用域] = { 被内层捕获的名字 }
     let mut needed: Vec<HashSet<String>> = vec![HashSet::new(); n];
@@ -706,11 +706,11 @@ fn 解析(table: &mut 符号表对象) {
 
     // —— 第一遍：判定归属 ——
     for i in 0..n {
-        let mut names: Vec<String> = table.scopes[i]
-            .used
+        let mut names: Vec<String> = table.作用域[i]
+            .已使用
             .iter()
-            .chain(table.scopes[i].绑定.iter())
-            .chain(table.scopes[i].非局部.iter())
+            .chain(table.作用域[i].绑定.iter())
+            .chain(table.作用域[i].非局部.iter())
             .cloned()
             .collect();
         names.sort();
@@ -718,7 +718,7 @@ fn 解析(table: &mut 符号表对象) {
 
         let mut kinds: HashMap<String, 符号种类> = HashMap::new();
         for 名称 in names {
-            let s = &table.scopes[i];
+            let s = &table.作用域[i];
             // 模块作用域：所有名字都走全局命名空间
             if s.种类 == 作用域种类::模块对象 {
                 kinds.insert(名称, 符号种类::全局);
@@ -727,7 +727,7 @@ fn 解析(table: &mut 符号表对象) {
             let kind = if s.全局变量表.contains(&名称) {
                 符号种类::全局
             } else if s.非局部.contains(&名称) {
-                match 找归属(&table.scopes, i, &名称) {
+                match 找归属(&table.作用域, i, &名称) {
                     Some(h) => {
                         needed[h].insert(名称.clone());
                         origin[i].insert(名称.clone(), h);
@@ -738,7 +738,7 @@ fn 解析(table: &mut 符号表对象) {
             } else if s.绑定.contains(&名称) {
                 符号种类::局部
             } else {
-                match 找归属(&table.scopes, i, &名称) {
+                match 找归属(&table.作用域, i, &名称) {
                     Some(h) => {
                         needed[h].insert(名称.clone());
                         origin[i].insert(名称.clone(), h);
@@ -749,7 +749,7 @@ fn 解析(table: &mut 符号表对象) {
             };
             kinds.insert(名称, kind);
         }
-        table.scopes[i].symbols = kinds;
+        table.作用域[i].符号表 = kinds;
     }
 
     // —— 第二遍：闭包链传播 ——
@@ -766,7 +766,7 @@ fn 解析(table: &mut 符号表对象) {
                 .map(|(k, v)| (k.clone(), *v))
                 .collect();
             for (名称, h) in 项目 {
-                let mut j = table.scopes[i].parent;
+                let mut j = table.作用域[i].父;
                 while let Some(jj) = j {
                     if jj == h {
                         break;
@@ -775,12 +775,12 @@ fn 解析(table: &mut 符号表对象) {
                         origin[jj].insert(名称.clone(), h);
                         needed[h].insert(名称.clone());
                         // 中间作用域不得把这个名字当成局部变量
-                        if table.scopes[jj].symbols.get(&名称) != Some(&符号种类::全局) {
-                            table.scopes[jj].symbols.insert(名称.clone(), 符号种类::自由);
+                        if table.作用域[jj].符号表.get(&名称) != Some(&符号种类::全局) {
+                            table.作用域[jj].符号表.insert(名称.clone(), 符号种类::自由);
                         }
                         changed = true;
                     }
-                    j = table.scopes[jj].parent;
+                    j = table.作用域[jj].父;
                 }
             }
         }
@@ -790,22 +790,22 @@ fn 解析(table: &mut 符号表对象) {
     for i in 0..n {
         let names: Vec<String> = needed[i].iter().cloned().collect();
         for 名称 in names {
-            if table.scopes[i].symbols.get(&名称) == Some(&符号种类::局部) {
-                table.scopes[i].symbols.insert(名称, 符号种类::单元);
+            if table.作用域[i].符号表.get(&名称) == Some(&符号种类::局部) {
+                table.作用域[i].符号表.insert(名称, 符号种类::单元);
             }
         }
     }
 
     // —— 第三遍：整理 varnames / cellvars / freevars ——
     for i in 0..n {
-        let s = &table.scopes[i];
-        let mut names: Vec<&String> = s.symbols.keys().collect();
+        let s = &table.作用域[i];
+        let mut names: Vec<&String> = s.符号表.keys().collect();
         names.sort();
         let mut varnames = Vec::new();
         let mut cellvars = Vec::new();
         let mut freevars = Vec::new();
         for 名称 in names {
-            match s.symbols[名称] {
+            match s.符号表[名称] {
                 符号种类::局部 => varnames.push(名称.clone()),
                 符号种类::单元 => {
                     cellvars.push(名称.clone());
@@ -814,7 +814,7 @@ fn 解析(table: &mut 符号表对象) {
                 符号种类::全局 => {}
             }
         }
-        let 作用域 = &mut table.scopes[i];
+        let 作用域 = &mut table.作用域[i];
         作用域.变量名表 = varnames;
         作用域.单元变量表 = cellvars;
         作用域.自由变量表 = freevars;

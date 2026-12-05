@@ -6,8 +6,8 @@
 /// `创建(目录)` → `{目录, 解释器}`；已存在则直接复用（存在 `Scripts\源语言.exe` 时）。
 fn 虚拟环境创建(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let dir = 字符串(&实参, 0)?;
-    let root = std::path::PathBuf::from(&dir);
-    let scripts = root.join("Scripts");
+    let 根 = std::path::PathBuf::from(&dir);
+    let scripts = 根.join("Scripts");
     std::fs::create_dir_all(&scripts)
         .map_err(|e| 文本错误(format!("创建虚拟环境目录失败：{}", e)))?;
     let exe = std::env::current_exe()
@@ -25,18 +25,18 @@ fn 虚拟环境创建(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<�
             target.display()
         )));
     }
-    let cfg = root.join("源语言虚拟环境.cfg");
+    let cfg = 根.join("源语言虚拟环境.cfg");
     let body = format!(
         "home = {}\ninclude-system-site-packages = false\nversion = {}\n",
         exe.parent().map(|p| p.display().to_string()).unwrap_or_default(),
         env!("CARGO_PKG_VERSION")
     );
     std::fs::write(&cfg, body).map_err(|e| 文本错误(format!("写配置文件失败：{}", e)))?;
-    let scripts_written = 写激活脚本(&root, &scripts)?;
+    let scripts_written = 写激活脚本(&根, &scripts)?;
     let mut d = 字典::新建();
     d.插入(
         值::文本(Rc::from("目录")),
-        文本值(root.display().to_string()),
+        文本值(根.display().to_string()),
     );
     d.插入(
         值::文本(Rc::from("解释器")),
@@ -56,10 +56,10 @@ fn 虚拟环境创建(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<�
 
 /// 写 `Scripts\激活.bat` 与 `Scripts\Activate.ps1`，返回两个路径。
 fn 写激活脚本(
-    root: &std::path::Path,
+    根: &std::path::Path,
     scripts: &std::path::Path,
 ) -> Result<Vec<std::path::PathBuf>, 运行时错误> {
-    let root_s = root.display().to_string();
+    let root_s = 根.display().to_string();
     let bat = scripts.join("激活.bat");
     let bat_body = format!(
         "@echo off\r\nrem 源语言虚拟环境激活脚本\r\nset \"VIRTUAL_ENV={}\"\r\nset \"PATH=%VIRTUAL_ENV%\\Scripts;%PATH%\"\r\nset \"PROMPT=(源语言) %PROMPT%\"\r\n",

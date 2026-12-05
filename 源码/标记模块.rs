@@ -240,8 +240,8 @@ fn 标记解析(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运
     if 位置 >= ch.len() {
         return Err(运行时错误::新建("ValueError", "没有找到元素"));
     }
-    let root = 解析元素(&ch, &mut 位置).map_err(|m| 运行时错误::新建("ValueError", &m))?;
-    Ok(元素到值(&root))
+    let 根 = 解析元素(&ch, &mut 位置).map_err(|m| 运行时错误::新建("ValueError", &m))?;
+    Ok(元素到值(&根))
 }
 
 fn 查找(v: &值, 名称: &str) -> Option<值> {
@@ -421,7 +421,7 @@ fn 标记转文本(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 
 }
 
 fn 标记添加(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let parent = 实参
+    let 父 = 实参
         .get(0)
         .cloned()
         .ok_or_else(|| 运行时错误::新建("TypeError", "添加子元素 需要两个参数（父元素, 子元素）"))?;
@@ -429,10 +429,10 @@ fn 标记添加(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运
         .get(1)
         .cloned()
         .ok_or_else(|| 运行时错误::新建("TypeError", "添加子元素 需要两个参数（父元素, 子元素）"))?;
-    if let Some(值::列表(l)) = 取字段(&parent, "子元素") {
+    if let Some(值::列表(l)) = 取字段(&父, "子元素") {
         l.borrow_mut().push(child);
     }
-    Ok(parent)
+    Ok(父)
 }
 
 pub fn 建标记() -> 值 {

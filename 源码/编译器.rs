@@ -102,7 +102,7 @@ struct 单元 {
     /// 指令序列。
     指令表: Vec<指令>,
     /// 嵌套代码对象池。
-    children: Vec<Rc<代码对象>>,
+    子项: Vec<Rc<代码对象>>,
     /// 编译期栈深。
     depth: i32,
     /// 运行期处理器栈深（编译期记账）。
@@ -207,7 +207,7 @@ impl 编译器对象 {
             单元变量表: sc.单元变量表.clone(),
             自由变量表: sc.自由变量表.clone(),
             指令表: Vec::new(),
-            children: Vec::new(),
+            子项: Vec::new(),
             depth: 0,
             handler_depth: 0,
             finally_stack: Vec::new(),
@@ -233,12 +233,12 @@ impl 编译器对象 {
         self.build_单元_code()
     }
 
-    /// 结束当前单元，把代码对象挂到父单元的 `children` 上，返回其下标。
+    /// 结束当前单元，把代码对象挂到父单元的 `子项` 上，返回其下标。
     fn 弹出单元(&mut self) -> Result<usize, 编译错误> {
         let code = self.build_单元_code()?;
-        let parent = self.单元s.last_mut().expect("父单元缺失");
-        parent.children.push(code);
-        Ok(parent.children.len() - 1)
+        let 父 = self.单元s.last_mut().expect("父单元缺失");
+        父.子项.push(code);
+        Ok(父.子项.len() - 1)
     }
 
     fn build_单元_code(&mut self) -> Result<Rc<代码对象>, 编译错误> {
@@ -250,7 +250,7 @@ impl 编译器对象 {
             文件名: self.文件名.clone(),
             首行号: u.首行号,
             常量表: u.常量表,
-            代码表: u.children,
+            代码表: u.子项,
             名称表: u.名称表,
             变量名表: u.变量名表,
             单元变量表: u.单元变量表,
@@ -526,7 +526,7 @@ impl 编译器对象 {
 
     fn 编译语句(&mut self, stmt: &Stmt) -> Result<(), 编译错误> {
         let 位置 = stmt.位置;
-        match &stmt.node {
+        match &stmt.节点 {
             语句::表达式(e) => {
                 self.编译表达式(e, 位置)?;
                 self.发射(操作::弹出值, 位置);
@@ -1000,7 +1000,7 @@ impl 编译器对象 {
                     self.补丁检查失败(idx, check_addr);
                 }
                 let bind_slot = self.新建隐藏("异常");
-                let jump = match &h.typ {
+                let jump = match &h.类型 {
                     Some(t) => {
                         self.编译表达式(t, 位置)?;
                         let idx = self.发射跳转(
@@ -1114,7 +1114,7 @@ impl 编译器对象 {
                 self.补丁(idx, check_addr);
             }
             let bind_slot = self.新建隐藏("异常组");
-            match &h.typ {
+            match &h.类型 {
                 Some(t) => {
                     self.编译表达式(t, 位置)?;
                     let idx = self.发射跳转(
@@ -1236,7 +1236,7 @@ impl 编译器对象 {
         Ok(())
     }
 
-    /// 编译函数体为一个子单元，返回它在父单元 `children` 里的下标。
+    /// 编译函数体为一个子单元，返回它在父单元 `子项` 里的下标。
     fn 编译函数体(
         &mut self,
         f: &函数定义,
@@ -1287,17 +1287,17 @@ impl 编译器对象 {
     /// 计算子作用域需要的闭包单元在外层帧里的下标。
     fn 闭包(&self, scope: usize) -> Vec<usize> {
         let child = self.sym.作用域(scope);
-        let parent_idx = match child.parent {
+        let parent_idx = match child.父 {
             Some(p) => p,
             None => return Vec::new(),
         };
-        let parent = self.sym.作用域(parent_idx);
+        let 父 = self.sym.作用域(parent_idx);
         let mut 输出 = Vec::new();
         for 名称 in &child.自由变量表 {
-            let idx = if let Some(p) = parent.自由变量表.iter().position(|n| n == 名称) {
+            let idx = if let Some(p) = 父.自由变量表.iter().position(|n| n == 名称) {
                 p
-            } else if let Some(p) = parent.单元变量表.iter().position(|n| n == 名称) {
-                parent.自由变量表.len() + p
+            } else if let Some(p) = 父.单元变量表.iter().position(|n| n == 名称) {
+                父.自由变量表.len() + p
             } else {
                 // 理论上不会发生：符号表保证父作用域持有该名字。
                 0
@@ -1451,10 +1451,10 @@ impl 编译器对象 {
 
         let mut end_jumps = Vec::new();
         for case in cases {
-            self.编译模式测试(&case.pattern, subj_slot, 位置)?;
+            self.编译模式测试(&case.模式, subj_slot, 位置)?;
             let j = self.发射跳转(操作::弹出并假跳转(0), 位置);
             let mut guard_fail = None;
-            if let Some(g) = &case.guard {
+            if let Some(g) = &case.守卫 {
                 self.编译表达式(g, 位置)?;
                 guard_fail = Some(self.发射跳转(操作::弹出并假跳转(0), 位置));
             }
@@ -2135,11 +2135,11 @@ impl 编译器对象 {
         elt: &表达式,
         值: &Option<Box<表达式>>,
         generators: &[推导],
-        node: *const (),
+        节点: *const (),
         位置: 位置,
     ) -> Result<(), 编译错误> {
         if kind == 推导种类::生成器对象 {
-            return self.编译生成器表达式(node, elt, generators, 位置);
+            return self.编译生成器表达式(节点, elt, generators, 位置);
         }
         if generators.is_empty() {
             return Err(self.在位置错误(位置, "推导式缺少循环子句".into()));
@@ -2174,7 +2174,7 @@ impl 编译器对象 {
     /// **第一个可迭代表达式在外层求值**，再作为唯一实参传给这个隐式函数。
     fn 编译生成器表达式(
         &mut self,
-        node: *const (),
+        节点: *const (),
         elt: &表达式,
         generators: &[推导],
         位置: 位置,
@@ -2182,7 +2182,7 @@ impl 编译器对象 {
         if generators.is_empty() {
             return Err(self.在位置错误(位置, "推导式缺少循环子句".into()));
         }
-        let scope = match self.sym.节点作用域(node) {
+        let scope = match self.sym.节点作用域(节点) {
             Some(s) => s,
             None => return Err(self.在位置错误(位置, "生成器表达式缺少作用域信息".into())),
         };

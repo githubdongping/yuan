@@ -186,7 +186,7 @@ impl 调试状态 {
 /// 性能分析：按「文件:函数名」累计调用次数与累计耗时。
 #[derive(Default)]
 pub struct 性能数据 {
-    pub calls: std::collections::HashMap<String, u64>,
+    pub 调用记录: std::collections::HashMap<String, u64>,
     pub 累计纳秒: std::collections::HashMap<String, u64>,
     pub 开始时刻: Option<std::time::Instant>,
 }
@@ -215,7 +215,7 @@ pub struct 虚拟机 {
     /// 最近一次未处理的异常。
     pub 上次错误: Option<运行时错误>,
     /// 最近一个执行完毕的帧（`执行类体` 用它取类命名空间）。
-    pub finished: Option<帧>,
+    pub 已完成: Option<帧>,
     /// 交互模式：记录模块层最后一个被丢弃的表达式值，供 REPL 回显。
     pub 交互回显: bool,
     /// 性能分析状态；`性能分析.开始()` 时置为 Some。
@@ -274,7 +274,7 @@ impl 虚拟机 {
             异常项: 异常登记表::新建(),
             最大深度: 200,
             上次错误: None,
-            finished: None,
+            已完成: None,
             交互回显: false,
             性能: None,
             上次弹出: None,
@@ -557,7 +557,7 @@ impl 虚拟机 {
                 Ok(流程::返回(v)) => {
                     let f = self.帧列表.pop().unwrap();
                     if self.保留已完成 {
-                        self.finished = Some(f);
+                        self.已完成 = Some(f);
                     }
                     if self.帧列表.len() <= base {
                         result = v;
@@ -1453,7 +1453,7 @@ impl 虚拟机 {
                     }
                     self.生成器已完成 = true;
                     if self.保留已完成 {
-                        self.finished = Some(f);
+                        self.已完成 = Some(f);
                     }
                     return Ok(流程::Suspend);
                 }
@@ -1529,7 +1529,7 @@ impl 虚拟机 {
             }
             操作::让出自 => {
                 let v = 弹出!();
-                let parent = match self.生成器栈.last() {
+                let 父 = match self.生成器栈.last() {
                     Some(g) => g.clone(),
                     None => {
                         return Err(
@@ -1538,18 +1538,18 @@ impl 虚拟机 {
                     }
                 };
                 if let 值::生成器(child) = &v {
-                    parent.borrow_mut().委托 = Some(委托::Gen(child.clone()));
+                    父.borrow_mut().委托 = Some(委托::Gen(child.clone()));
                 } else {
                     let it = self.取迭代器(&v)?;
-                    parent.borrow_mut().委托 = Some(委托::Iter(it));
+                    父.borrow_mut().委托 = Some(委托::Iter(it));
                 }
-                match self.驱动委托(&parent) {
+                match self.驱动委托(&父) {
                     Ok(Some(y)) => {
                         // 委托目标让出了一个值：父生成器跟着挂起。
                         self.上次让出 = Some(y);
                         self.生成器已完成 = false;
                         if let Some(f) = self.帧列表.pop() {
-                            parent.borrow_mut().帧 = Some(f);
+                            父.borrow_mut().帧 = Some(f);
                         }
                         return Ok(流程::Suspend);
                     }
@@ -1557,7 +1557,7 @@ impl 虚拟机 {
                         // 委托结束，返回值已经压在栈上，继续执行。
                     }
                     Err(e) => {
-                        parent.borrow_mut().委托 = None;
+                        父.borrow_mut().委托 = None;
                         if self.处理异常(e.clone())?.is_none() {
                             return Err(e);
                         }
@@ -1694,9 +1694,9 @@ impl 虚拟机 {
                 return Err(self.构造运行时错误("AssertionError", 文本错误));
             }
             操作::检查异常 { 目标, 绑定, 失败目标 } => {
-                let typ = 弹出!();
+                let 类型 = 弹出!();
                 let exc = 帧!().栈.last().cloned().unwrap_or(值::空);
-                if self.异常匹配(&exc, &typ)? {
+                if self.异常匹配(&exc, &类型)? {
                     if let Some(slot) = 绑定 {
                         let f = 帧!();
                         if slot < f.局部.len() {
@@ -1710,7 +1710,7 @@ impl 虚拟机 {
                 }
             }
             操作::检查星号 { 目标, 失败目标, 绑定, 剩余 } => {
-                let typ = 弹出!();
+                let 类型 = 弹出!();
                 let exc = 帧!().栈.last().cloned().unwrap_or(值::空);
                 // 首次进入分派块时把异常组拆成子异常列表，之后每个分支
                 // 都在这份「剩余」列表上继续拆。
@@ -1731,7 +1731,7 @@ impl 虚拟机 {
                 };
                 let split = self.异常组调用(
                     "拆开",
-                    vec![值::新建列表(rest_list.borrow().clone()), typ.clone()],
+                    vec![值::新建列表(rest_list.borrow().clone()), 类型.clone()],
                 )?;
                 let (matched, remains) = match split {
                     值::元组(t) if t.len() == 2 => (t[0].clone(), t[1].clone()),
@@ -2231,7 +2231,7 @@ impl 虚拟机 {
         for f in self.帧列表.iter() {
             压帧根(f, &mut roots);
         }
-        if let Some(f) = self.finished.as_ref() {
+        if let Some(f) = self.已完成.as_ref() {
             压帧根(f, &mut roots);
         }
         for g in self.生成器栈.iter() {
@@ -4198,7 +4198,7 @@ impl 虚拟机 {
 
     /// `%` 字符串格式化（CPython 风格）。
     fn 百分号格式化(&mut self, fmt: &str, arg: &值) -> Result<值, 运行时错误> {
-        let mut used = 0usize;
+        let mut 已使用 = 0usize;
         let (项目, named) = match arg {
             值::元组(t) => (t.as_ref().clone(), None),
             值::字典(d) => (Vec::new(), Some(d.clone())),
@@ -4286,9 +4286,9 @@ impl 虚拟机 {
                         ))
                     }
                 }
-            } else if used < 项目.len() {
-                let v = 项目[used].clone();
-                used += 1;
+            } else if 已使用 < 项目.len() {
+                let v = 项目[已使用].clone();
+                已使用 += 1;
                 v
             } else {
                 return Err(self.构造运行时错误("TypeError", "格式字符串的参数不足"));
@@ -4296,7 +4296,7 @@ impl 虚拟机 {
             let body = self.百分号项(conv, &v, prec)?;
             输出.push_str(&填充文本(body, width, left, zero, plus, space));
         }
-        if named.is_none() && used < 项目.len() {
+        if named.is_none() && 已使用 < 项目.len() {
             return Err(self.构造运行时错误("TypeError", "格式字符串还有多余参数"));
         }
         Ok(值::文本(Rc::from(输出.as_str())))
@@ -5174,7 +5174,7 @@ impl 虚拟机 {
         }
         let r = self.运行(base);
         if let (Some(t0), Some(p)) = (profile_started, self.性能.as_mut()) {
-            *p.calls.entry(profile_key.clone()).or_insert(0) += 1;
+            *p.调用记录.entry(profile_key.clone()).or_insert(0) += 1;
             *p.累计纳秒.entry(profile_key).or_insert(0) += t0.elapsed().as_nanos() as u64;
         }
         match r {
@@ -6028,9 +6028,9 @@ impl 虚拟机 {
         self.保留已完成 = keep_before;
         self.帧列表.truncate(base);
         r?;
-        // `run` 会把结束的帧放进 `finished`。
-        let finished = self.finished.take();
-        let entries = match finished {
+        // `run` 会把结束的帧放进 `已完成`。
+        let 已完成 = self.已完成.take();
+        let entries = match 已完成 {
             Some(f) => f.类项,
             None => Vec::new(),
         };
@@ -6238,8 +6238,8 @@ impl 虚拟机 {
     }
 
     /// 异常实例是否匹配给定的类型。
-    fn 异常匹配(&mut self, exc: &值, typ: &值) -> Result<bool, 运行时错误> {
-        match typ {
+    fn 异常匹配(&mut self, exc: &值, 类型: &值) -> Result<bool, 运行时错误> {
+        match 类型 {
             值::类型(t) => {
                 if let 值::实例(i) = exc {
                     let 类 = i.borrow().所属类.clone();
@@ -6500,8 +6500,8 @@ impl 虚拟机 {
         }
 
         // 父包先就位（`导入 包.子` 之前，`包` 必须已经执行过）。
-        let parent = 拆分父类(&名称);
-        if let Some((pkg, _)) = &parent {
+        let 父 = 拆分父类(&名称);
+        if let Some((pkg, _)) = &父 {
             if !pkg.is_empty() && !self.模块表.borrow().contains_key(pkg) {
                 self.导入模块(pkg)?;
             }
@@ -6558,9 +6558,9 @@ impl 虚拟机 {
         // 在**独立的全局命名空间**里执行模块体。
         let module_globals: Rc<RefCell<HashMap<String, 值>>> =
             Rc::new(RefCell::new(HashMap::new()));
-        let package = match &parent {
+        let package = match &父 {
             Some((pkg, _)) if is_package => 名称.clone(),
-            _ => parent.clone().map(|(p, _)| p).unwrap_or_default(),
+            _ => 父.clone().map(|(p, _)| p).unwrap_or_default(),
         };
         {
             let mut g = module_globals.borrow_mut();
@@ -6580,7 +6580,7 @@ impl 虚拟机 {
             *mm.borrow().字典字段.borrow_mut() = map;
         }
         // 挂成父包的属性。
-        if let Some((pkg, child)) = &parent {
+        if let Some((pkg, child)) = &父 {
             if let Some(值::模块(p)) = self.模块表.borrow().get(pkg).cloned() {
                 p.borrow()
                     .字典字段

@@ -69,7 +69,7 @@ pub fn compile_module(module: &模块节点) -> (原生模块, Vec<(String, Stri
     let mut 输出 = 原生模块::default();
     let mut skipped = Vec::new();
     for stmt in &module.函数体 {
-        if let 语句::函数定义(f) = &stmt.node {
+        if let 语句::函数定义(f) = &stmt.节点 {
             match compile_function(f) {
                 Ok(nf) => 输出.函数.push(nf),
                 Err(why) => skipped.push((f.名称.clone(), why)),
@@ -96,7 +96,7 @@ fn compile_function(f: &函数定义) -> Result<原生函数, String> {
     if !f.实参.关键字限定.is_empty() || !f.实参.默认值.is_empty() || !f.实参.关键字默认值.is_empty() {
         return Err("默认值/仅关键字参数暂不原生编译".to_string());
     }
-    if !int_annotation(&f.returns) {
+    if !int_annotation(&f.返回表) {
         return Err("返回类型没标成 `整数`".to_string());
     }
     let mut ann: HashMap<&str, bool> = HashMap::new();
@@ -170,7 +170,7 @@ impl<'a> 函数编译器<'a> {
         }
         let body: Vec<_> = self.f.函数体.clone();
         for s in &body {
-            self.stmt(&s.node)?;
+            self.stmt(&s.节点)?;
         }
         // 函数体自然结束：整数函数必须有返回值，这里兜个 0。
         self.a.zero(寄存器::累加寄存器);
@@ -317,7 +317,7 @@ impl<'a> 函数编译器<'a> {
     /// 循环体/分支体：体内可以再嵌套分支，所以直接复用 `stmt`。
     fn loop_body(&mut self, body: &[crate::语法树::Stmt]) -> Result<(), String> {
         for s in body {
-            self.stmt(&s.node)?;
+            self.stmt(&s.节点)?;
         }
         Ok(())
     }

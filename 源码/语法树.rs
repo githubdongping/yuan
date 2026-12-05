@@ -22,13 +22,13 @@ impl fmt::Display for 位置 {
 /// 带位置的信息。
 #[derive(Clone, Debug)]
 pub struct 带位置<T> {
-    pub node: T,
+    pub 节点: T,
     pub 位置: 位置,
 }
 
 impl<T> 带位置<T> {
-    pub fn 新建(node: T, 位置: 位置) -> Self {
-        带位置 { node, 位置: 位置 }
+    pub fn 新建(节点: T, 位置: 位置) -> Self {
+        带位置 { 节点, 位置: 位置 }
     }
 }
 
@@ -344,7 +344,7 @@ pub struct 函数定义 {
     pub 实参: 形参表,
     pub 函数体: Vec<Stmt>,
     pub 装饰器: Vec<表达式>,
-    pub returns: Option<表达式>,
+    pub 返回表: Option<表达式>,
     pub 文档: Option<String>,
 }
 
@@ -362,7 +362,7 @@ pub struct 类定义 {
 /// `except` 子句。
 #[derive(Clone, Debug)]
 pub struct 捕获处理器 {
-    pub typ: Option<表达式>,
+    pub 类型: Option<表达式>,
     pub 名称: Option<String>,
     pub 函数体: Vec<Stmt>,
     /// `捕获*`：按异常组拆分处理（`except*`）。
@@ -379,8 +379,8 @@ pub struct 使用项 {
 /// `match` 的一个分支。
 #[derive(Clone, Debug)]
 pub struct 匹配分支 {
-    pub pattern: 模式节点,
-    pub guard: Option<表达式>,
+    pub 模式: 模式节点,
+    pub 守卫: Option<表达式>,
     pub 函数体: Vec<Stmt>,
 }
 

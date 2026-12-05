@@ -956,7 +956,7 @@ fn 文件_删目录(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值,
 }
 
 fn 文件_遍历(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let root = 字符串(&实参, 0)?;
+    let 根 = 字符串(&实参, 0)?;
     fn 收集遍历(base: &std::path::Path, dir: &std::path::Path, 输出: &mut Vec<String>) {
         let mut entries: Vec<std::path::PathBuf> = match std::fs::read_dir(dir) {
             Ok(rd) => rd.filter_map(|e| e.ok()).map(|e| e.path()).collect(),
@@ -973,8 +973,8 @@ fn 文件_遍历(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, �
     }
     let mut 输出 = Vec::new();
     收集遍历(
-        std::path::Path::new(&root),
-        std::path::Path::new(&root),
+        std::path::Path::new(&根),
+        std::path::Path::new(&根),
         &mut 输出,
     );
     Ok(列表值(输出.into_iter().map(文本值).collect()))
@@ -1201,11 +1201,11 @@ fn 路径库_名字(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值,
 
 fn 路径库_父目录(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let s = 字符串(&实参, 0)?;
-    let parent = std::path::Path::new(&s)
+    let 父 = std::path::Path::new(&s)
         .parent()
         .map(|x| x.to_string_lossy().to_string())
         .unwrap_or_default();
-    Ok(文本值(parent))
+    Ok(文本值(父))
 }
 
 fn 路径库_后缀(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
@@ -1238,7 +1238,7 @@ fn 建路径库() -> 值 {
         .函数("家目录", "home", 路径库_主目录)
         .函数("连接", "join", 路径库_拼接)
         .函数("名字", "名称", 路径库_名字)
-        .函数("父目录", "parent", 路径库_父目录)
+        .函数("父目录", "父", 路径库_父目录)
         .函数("后缀", "suffix", 路径库_后缀)
         .函数("是否存在", "exists", 路径库_存在)
         .函数("是文件", "is_file", 路径库_是文件)
@@ -1530,9 +1530,9 @@ fn 正则_字符转义(c: char) -> String {
 fn 通配符_是否匹配(pat: &str, 名称: &str) -> bool {
     let re_src = format!("^{}$", 通配符_模式正则(pat));
     match 正则_编译(&re_src) {
-        Ok(node) => {
+        Ok(节点) => {
             let chars: Vec<char> = 名称.chars().collect();
-            正则_查找(&node, &chars, 0).is_some()
+            正则_查找(&节点, &chars, 0).is_some()
         }
         Err(_) => pat == 名称,
     }
@@ -4185,11 +4185,11 @@ fn 迭代工具_排列(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运�
     }
     let mut 输出 = Vec::new();
     let mut cur = Vec::new();
-    let mut used = vec![false; 项目.len()];
+    let mut 已使用 = vec![false; 项目.len()];
     fn 遍历(
         项目: &[值],
         r: usize,
-        used: &mut [bool],
+        已使用: &mut [bool],
         cur: &mut Vec<值>,
         输出: &mut Vec<值>,
     ) {
@@ -4198,17 +4198,17 @@ fn 迭代工具_排列(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运�
             return;
         }
         for i in 0..项目.len() {
-            if used[i] {
+            if 已使用[i] {
                 continue;
             }
-            used[i] = true;
+            已使用[i] = true;
             cur.push(项目[i].clone());
-            遍历(项目, r, used, cur, 输出);
+            遍历(项目, r, 已使用, cur, 输出);
             cur.pop();
-            used[i] = false;
+            已使用[i] = false;
         }
     }
-    遍历(&项目, r as usize, &mut used, &mut cur, &mut 输出);
+    遍历(&项目, r as usize, &mut 已使用, &mut cur, &mut 输出);
     Ok(序列迭代(输出))
 }
 
@@ -5629,8 +5629,8 @@ impl 正则解析器 {
     }
 }
 
-fn 正则_结束位置(node: &正则节点, t: &[char], 位置: usize) -> Vec<usize> {
-    match node {
+fn 正则_结束位置(节点: &正则节点, t: &[char], 位置: usize) -> Vec<usize> {
+    match 节点 {
         正则节点::CharCi(c) => {
             if 位置 < t.len() && t[位置].to_lowercase().eq(c.to_lowercase()) {
                 vec![位置 + 1]
@@ -5751,8 +5751,8 @@ fn 正则_结束位置(node: &正则节点, t: &[char], 位置: usize) -> Vec<us
     }
 }
 
-fn 正则_编译(pattern: &str) -> Result<正则节点, 运行时错误> {
-    let mut pat = pattern.to_string();
+fn 正则_编译(模式: &str) -> Result<正则节点, 运行时错误> {
+    let mut pat = 模式.to_string();
     let mut icase = false;
     let mut multiline = false;
     loop {
@@ -5788,9 +5788,9 @@ fn 正则_查找(pat: &正则节点, t: &[char], from: usize) -> Option<(usize, 
 }
 
 fn 正则_搜索(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let pattern = 字符串(&实参, 0)?;
+    let 模式 = 字符串(&实参, 0)?;
     let subject = 字符串(&实参, 1)?;
-    let pat = 正则_编译(&pattern)?;
+    let pat = 正则_编译(&模式)?;
     let chars: Vec<char> = subject.chars().collect();
     match 正则_查找(&pat, &chars, 0) {
         Some((s, e)) => Ok(文本值(chars[s..e].iter().collect::<String>())),
@@ -5799,9 +5799,9 @@ fn 正则_搜索(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, �
 }
 
 fn 正则_全部匹配(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let pattern = 字符串(&实参, 0)?;
+    let 模式 = 字符串(&实参, 0)?;
     let subject = 字符串(&实参, 1)?;
-    let pat = 正则_编译(&pattern)?;
+    let pat = 正则_编译(&模式)?;
     let chars: Vec<char> = subject.chars().collect();
     let mut 输出 = Vec::new();
     let mut from = 0usize;
@@ -5818,10 +5818,10 @@ fn 正则_全部匹配(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<�
 }
 
 fn 正则_替换(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let pattern = 字符串(&实参, 0)?;
+    let 模式 = 字符串(&实参, 0)?;
     let 交互解释器 = 字符串(&实参, 1)?;
     let subject = 字符串(&实参, 2)?;
-    let pat = 正则_编译(&pattern)?;
+    let pat = 正则_编译(&模式)?;
     let chars: Vec<char> = subject.chars().collect();
     let mut 输出 = String::new();
     let mut last = 0usize;
@@ -5842,9 +5842,9 @@ fn 正则_替换(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, �
 }
 
 fn 正则_分割(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let pattern = 字符串(&实参, 0)?;
+    let 模式 = 字符串(&实参, 0)?;
     let subject = 字符串(&实参, 1)?;
-    let pat = 正则_编译(&pattern)?;
+    let pat = 正则_编译(&模式)?;
     let chars: Vec<char> = subject.chars().collect();
     let mut 输出 = Vec::new();
     let mut last = 0usize;
@@ -5864,17 +5864,17 @@ fn 正则_分割(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, �
 }
 
 fn 正则_是否匹配(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let pattern = 字符串(&实参, 0)?;
+    let 模式 = 字符串(&实参, 0)?;
     let subject = 字符串(&实参, 1)?;
-    let pat = 正则_编译(&pattern)?;
+    let pat = 正则_编译(&模式)?;
     let chars: Vec<char> = subject.chars().collect();
     Ok(值::布尔(正则_查找(&pat, &chars, 0).is_some()))
 }
 
 fn 正则_全匹配(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let pattern = 字符串(&实参, 0)?;
+    let 模式 = 字符串(&实参, 0)?;
     let subject = 字符串(&实参, 1)?;
-    let pat = 正则_编译(&pattern)?;
+    let pat = 正则_编译(&模式)?;
     let chars: Vec<char> = subject.chars().collect();
     Ok(值::布尔(
         正则_结束位置(&pat, &chars, 0).into_iter().any(|e| e == chars.len()),
@@ -5895,10 +5895,10 @@ fn 正则_转义(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, �
 }
 
 fn 正则_替换计数(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let pattern = 字符串(&实参, 0)?;
+    let 模式 = 字符串(&实参, 0)?;
     let 交互解释器 = 字符串(&实参, 1)?;
     let subject = 字符串(&实参, 2)?;
-    let pat = 正则_编译(&pattern)?;
+    let pat = 正则_编译(&模式)?;
     let repl_chars: Vec<char> = 交互解释器.chars().collect();
     let chars: Vec<char> = subject.chars().collect();
     let limit = match 实参.get(3) {
@@ -5932,9 +5932,9 @@ fn 正则_替换计数(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<�
 }
 
 fn 正则_查找全部(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let pattern = 字符串(&实参, 0)?;
+    let 模式 = 字符串(&实参, 0)?;
     let subject = 字符串(&实参, 1)?;
-    let pat = 正则_编译(&pattern)?;
+    let pat = 正则_编译(&模式)?;
     let chars: Vec<char> = subject.chars().collect();
     let mut 输出 = Vec::new();
     let mut 位置 = 0usize;

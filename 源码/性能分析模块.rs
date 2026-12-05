@@ -10,7 +10,7 @@ fn 快照(vm: &虚拟机) -> Option<性能报告> {
     let p = vm.性能.as_ref()?;
     let total = p.开始时刻.map(|s| s.elapsed().as_nanos() as u64).unwrap_or(0);
     let mut entries: Vec<(String, u64, u64)> = p
-        .calls
+        .调用记录
         .iter()
         .map(|(k, c)| (k.clone(), *c, *p.累计纳秒.get(k).unwrap_or(&0)))
         .collect();
@@ -33,10 +33,10 @@ fn 性能分析停止(vm: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行
         return Ok(值::新建列表(Vec::new()));
     };
     let mut 输出 = Vec::new();
-    for (名称, calls, ns) in report.条目 {
+    for (名称, 调用记录, ns) in report.条目 {
         let mut d = crate::值模块::字典::新建();
         d.插入(文本值("函数"), 文本值(名称));
-        d.插入(文本值("调用次数"), 值::整数(calls as i64));
+        d.插入(文本值("调用次数"), 值::整数(调用记录 as i64));
         d.插入(文本值("累计毫秒"), 值::浮点(ns as f64 / 1_000_000.0));
         输出.push(值::新建字典(d));
     }
@@ -53,8 +53,8 @@ fn 性能分析报告(vm: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行
         report.总纳秒 as f64 / 1_000_000.0
     ));
     s.push_str("函数\t调用次数\t累计毫秒\n");
-    for (名称, calls, ns) in report.条目.iter().take(20) {
-        s.push_str(&format!("{}\t{}\t{:.2}\n", 名称, calls, *ns as f64 / 1_000_000.0));
+    for (名称, 调用记录, ns) in report.条目.iter().take(20) {
+        s.push_str(&format!("{}\t{}\t{:.2}\n", 名称, 调用记录, *ns as f64 / 1_000_000.0));
     }
     Ok(文本值(s))
 }
@@ -65,7 +65,7 @@ fn 性能分析是否启用(vm: &mut 虚拟机, _args: Vec<值>) -> Result<值, 
 
 fn 性能分析重置(vm: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行时错误> {
     if let Some(p) = vm.性能.as_mut() {
-        p.calls.clear();
+        p.调用记录.clear();
         p.累计纳秒.clear();
         p.开始时刻 = Some(std::time::Instant::now());
     }
@@ -93,7 +93,7 @@ pub fn 建性能分析() -> 值 {
     b.函数("开始", "enable", 性能分析开始)
         .函数("停止", "disable", 性能分析停止)
         .函数("报告", "report", 性能分析报告)
-        .函数("调用次数", "calls", 性能分析调用次数)
+        .函数("调用次数", "调用记录", 性能分析调用次数)
         .函数("是否启用", "enabled", 性能分析是否启用)
         .函数("重置", "reset", 性能分析重置);
     b.完成("性能分析")

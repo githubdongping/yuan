@@ -211,8 +211,8 @@ pub fn check(module: &模块节点, filename: &str) -> Vec<诊断> {
         diags: Vec::new(),
         classes: HashMap::new(),
         函数: HashMap::new(),
-        scopes: vec![HashMap::new()],
-        returns: Vec::new(),
+        作用域: vec![HashMap::new()],
+        返回表: Vec::new(),
         loops: 0,
         cur_pos: 语法树::位置 { 行: 1, 列: 1 },
     };
@@ -228,9 +228,9 @@ struct 检查器 {
     diags: Vec<诊断>,
     classes: HashMap<String, 类信息>,
     函数: HashMap<String, 函数签名>,
-    scopes: Vec<HashMap<String, 类型项>>,
+    作用域: Vec<HashMap<String, 类型项>>,
     /// 正在检查的函数声明的返回类型（栈）。
-    returns: Vec<类型项>,
+    返回表: Vec<类型项>,
     /// 循环嵌套深度（用于 `跳出`/`继续` 的粗检查）。
     loops: usize,
     /// 当前正在检查的语句位置。
@@ -262,21 +262,21 @@ impl 检查器 {
     // ---- 作用域 --------------------------------------------------------
 
     fn push_scope(&mut self) {
-        self.scopes.push(HashMap::new());
+        self.作用域.push(HashMap::new());
     }
 
     fn pop_scope(&mut self) {
-        self.scopes.pop();
+        self.作用域.pop();
     }
 
     fn declare(&mut self, 名称: &str, ty: 类型项) {
-        if let Some(scope) = self.scopes.last_mut() {
+        if let Some(scope) = self.作用域.last_mut() {
             scope.insert(名称.to_string(), ty);
         }
     }
 
     fn lookup(&self, 名称: &str) -> Option<类型项> {
-        for scope in self.scopes.iter().rev() {
+        for scope in self.作用域.iter().rev() {
             if let Some(t) = scope.get(名称) {
                 return Some(t.clone());
             }
@@ -285,7 +285,7 @@ impl 检查器 {
     }
 
     fn rebind(&mut self, 名称: &str, ty: 类型项) {
-        for scope in self.scopes.iter_mut().rev() {
+        for scope in self.作用域.iter_mut().rev() {
             if scope.contains_key(名称) {
                 scope.insert(名称.to_string(), ty);
                 return;
@@ -298,9 +298,9 @@ impl 检查器 {
 
     fn collect(&mut self, module: &模块节点) {
         for stmt in &module.函数体 {
-            match &stmt.node {
+            match &stmt.节点 {
                 语句::函数定义(f) => {
-                    let sig = signature(&f.实参, f.returns.as_ref(), f.是异步);
+                    let sig = signature(&f.实参, f.返回表.as_ref(), f.是异步);
                     self.函数.insert(f.名称.clone(), sig.clone());
                     // 函数名本身也是「函数类型」值。
                     let tys: Vec<类型项> = sig.params.iter().map(|(_, t)| t.clone()).collect();
@@ -309,14 +309,14 @@ impl 检查器 {
                 语句::类定义(cd) => {
                     let mut info = 类信息::default();
                     for s in &cd.函数体 {
-                        match &s.node {
+                        match &s.节点 {
                             语句::注解赋值 { 目标, annotation, .. } => {
                                 if let 表达式::名字(n) = 目标 {
                                     info.members.insert(n.clone(), 解析_类型(annotation));
                                 }
                             }
                             语句::函数定义(f) => {
-                                let mut sig = signature(&f.实参, f.returns.as_ref(), f.是异步);
+                                let mut sig = signature(&f.实参, f.返回表.as_ref(), f.是异步);
                                 // 方法签名里去掉 `self`。
                                 if !sig.params.is_empty() {
                                     sig.params.remove(0);
@@ -367,7 +367,7 @@ impl 检查器 {
     fn 语句(&mut self, stmt: &Stmt) {
         let 位置 = stmt.位置;
         self.cur_pos = 位置;
-        match &stmt.node {
+        match &stmt.节点 {
             语句::表达式(e) => {
                 self.表达式(e);
             }
@@ -406,7 +406,7 @@ impl 检查器 {
                 }
             }
             语句::返回(值) => {
-                let expect = self.returns.last().cloned().unwrap_or(类型项::任意);
+                let expect = self.返回表.last().cloned().unwrap_or(类型项::任意);
                 match 值 {
                     Some(v) => {
                         let vt = self.表达式(v);
@@ -467,7 +467,7 @@ impl 检查器 {
                 self.pop_scope();
             }
             语句::函数定义(f) => {
-                let sig = signature(&f.实参, f.returns.as_ref(), f.是异步);
+                let sig = signature(&f.实参, f.返回表.as_ref(), f.是异步);
                 let tys: Vec<类型项> = sig.params.iter().map(|(_, t)| t.clone()).collect();
                 self.declare(&f.名称, 类型项::函数(tys, Box::new(sig.ret.clone())));
                 self.push_scope();
@@ -480,12 +480,12 @@ impl 检查器 {
                 if f.实参.关键字参数.is_some() {
                     self.declare(f.实参.关键字参数.as_ref().unwrap(), 类型项::任意);
                 }
-                self.returns.push(value_return_ty(&sig.ret));
+                self.返回表.push(value_return_ty(&sig.ret));
                 let saved_loops = self.loops;
                 self.loops = 0;
                 self.body(&f.函数体);
                 self.loops = saved_loops;
-                self.returns.pop();
+                self.返回表.pop();
                 self.pop_scope();
             }
             语句::类定义(cd) => {
@@ -503,7 +503,7 @@ impl 检查器 {
                 self.body(body);
                 self.pop_scope();
                 for h in 处理器 {
-                    if let Some(t) = &h.typ {
+                    if let Some(t) = &h.类型 {
                         self.表达式(t);
                     }
                     self.push_scope();
@@ -553,7 +553,7 @@ impl 检查器 {
                 self.表达式(subject);
                 for c in cases {
                     self.push_scope();
-                    if let Some(g) = &c.guard {
+                    if let Some(g) = &c.守卫 {
                         self.condition(g);
                     }
                     self.body(&c.函数体);
@@ -1279,7 +1279,7 @@ pub fn 解析_类型(e: &表达式) -> 类型项 {
 
 
 /// 从形参表构造签名。
-fn signature(实参: &语法树::形参表, returns: Option<&表达式>, is_async: bool) -> 函数签名 {
+fn signature(实参: &语法树::形参表, 返回表: Option<&表达式>, is_async: bool) -> 函数签名 {
     let mut params: Vec<(String, 类型项)> = Vec::new();
     for n in &实参.仅位置 {
         params.push((n.clone(), ann_of(实参, n)));
@@ -1290,7 +1290,7 @@ fn signature(实参: &语法树::形参表, returns: Option<&表达式>, is_asyn
     for n in &实参.关键字限定 {
         params.push((n.clone(), ann_of(实参, n)));
     }
-    let ret = match returns {
+    let ret = match 返回表 {
         Some(e) => 解析_类型(e),
         None => 类型项::任意,
     };

@@ -35,9 +35,9 @@ struct 正则式解析器 {
 }
 
 impl 正则式解析器 {
-    fn 新建(pattern: &str) -> Self {
+    fn 新建(模式: &str) -> Self {
         正则式解析器 {
-            chars: pattern.chars().collect(),
+            chars: 模式.chars().collect(),
             位置: 0,
             icase: false,
             multiline: false,
@@ -62,11 +62,11 @@ impl 正则式解析器 {
         if self.预看() == Some('^') {
             // 保留 `^` 作为锚点，不当作前缀。
         }
-        let node = self.解析备选()?;
+        let 节点 = self.解析备选()?;
         if self.位置 < self.chars.len() {
             return Err(运行时错误::新建("RegexError", "正则表达式有多余的字符"));
         }
-        Ok((node, self.groups, self.名称表))
+        Ok((节点, self.groups, self.名称表))
     }
 
     fn 解析备选(&mut self) -> Result<正则式, 运行时错误> {
@@ -161,12 +161,12 @@ impl 正则式解析器 {
         if lazy {
             self.位置 += 1;
         }
-        let node = 正则式::Repeat(Box::new(atom), min, max, lazy);
+        let 节点 = 正则式::Repeat(Box::new(atom), min, max, lazy);
         if self.预看() == Some('+') {
             self.位置 += 1;
-            return Ok(正则式::Possessive(Box::new(node)));
+            return Ok(正则式::Possessive(Box::new(节点)));
         }
-        Ok(node)
+        Ok(节点)
     }
 
     fn 解析原子(&mut self) -> Result<正则式, 运行时错误> {
@@ -470,8 +470,8 @@ impl 正则式解析器 {
 
 type Caps = Vec<Option<(usize, usize)>>;
 
-fn 新正则_结束位置(node: &正则式, t: &[char], 位置: usize, caps: &Caps) -> Vec<(usize, Caps)> {
-    match node {
+fn 新正则_结束位置(节点: &正则式, t: &[char], 位置: usize, caps: &Caps) -> Vec<(usize, Caps)> {
+    match 节点 {
         正则式::Empty => vec![(位置, caps.clone())],
         正则式::Char(c) => {
             if t.get(位置) == Some(c) {
@@ -682,7 +682,7 @@ fn 新正则_结束位置(node: &正则式, t: &[char], 位置: usize, caps: &Ca
 }
 
 struct 正则编译体 {
-    node: 正则式,
+    节点: 正则式,
     groups: usize,
     名称表: Vec<(String, usize)>,
 }
@@ -693,8 +693,8 @@ struct 正则命中 {
     caps: Caps,
 }
 
-fn 新正则_编译(pattern: &str) -> Result<正则编译体, 运行时错误> {
-    let mut pat = pattern.to_string();
+fn 新正则_编译(模式: &str) -> Result<正则编译体, 运行时错误> {
+    let mut pat = 模式.to_string();
     let mut icase = false;
     let mut multiline = false;
     loop {
@@ -711,9 +711,9 @@ fn 新正则_编译(pattern: &str) -> Result<正则编译体, 运行时错误> {
     let mut p = 正则式解析器::新建(&pat);
     p.icase = icase;
     p.multiline = multiline;
-    let (node, groups, names) = p.解析为()?;
+    let (节点, groups, names) = p.解析为()?;
     Ok(正则编译体 {
-        node,
+        节点,
         groups,
         名称表: names,
     })
@@ -722,7 +722,7 @@ fn 新正则_编译(pattern: &str) -> Result<正则编译体, 运行时错误> {
 fn 新正则_查找(c: &正则编译体, t: &[char], from: usize) -> Option<正则命中> {
     for s in from..=t.len() {
         let caps: Caps = vec![None; c.groups + 1];
-        if let Some((e, caps2)) = 新正则_结束位置(&c.node, t, s, &caps).into_iter().next() {
+        if let Some((e, caps2)) = 新正则_结束位置(&c.节点, t, s, &caps).into_iter().next() {
             return Some(正则命中 {
                 start: s,
                 end: e,
@@ -970,7 +970,7 @@ fn 新正则_全匹配(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<�
     let c = 新正则_编译(&pat)?;
     let t: Vec<char> = 文本错误.chars().collect();
     let caps: Caps = vec![None; c.groups + 1];
-    let ok = 新正则_结束位置(&c.node, &t, 0, &caps)
+    let ok = 新正则_结束位置(&c.节点, &t, 0, &caps)
         .iter()
         .any(|(e, _)| *e == t.len());
     Ok(值::布尔(ok))

@@ -724,13 +724,13 @@ fn 父进程名() -> Option<String> {
             return None;
         }
         let my = std::process::id();
-        let mut parent = 0u32;
+        let mut 父 = 0u32;
         let mut me = std::mem::zeroed::<进程项>();
         me.dw_size = std::mem::size_of::<进程项>() as u32;
         if Process32FirstW(快照, &mut me) != 0 {
             loop {
                 if me.th32_process_id == my {
-                    parent = me.th32_parent_process_id;
+                    父 = me.th32_parent_process_id;
                     break;
                 }
                 if Process32NextW(快照, &mut me) == 0 {
@@ -739,12 +739,12 @@ fn 父进程名() -> Option<String> {
             }
         }
         let mut 名称 = None;
-        if parent != 0 {
+        if 父 != 0 {
             let mut ent = std::mem::zeroed::<进程项>();
             ent.dw_size = std::mem::size_of::<进程项>() as u32;
             if Process32FirstW(快照, &mut ent) != 0 {
                 loop {
-                    if ent.th32_process_id == parent {
+                    if ent.th32_process_id == 父 {
                         let len = ent.sz_exe_file.iter().position(|&c| c == 0).unwrap_or(260);
                         名称 = Some(String::from_utf16_lossy(&ent.sz_exe_file[..len]));
                         break;
@@ -901,7 +901,7 @@ fn 运行() -> ExitCode {
             Err(_) => ExitCode::FAILURE,
         };
     }
-    if 实参.iter().any(|a| a == "--符号表" || a == "--symbols") {
+    if 实参.iter().any(|a| a == "--符号表" || a == "--符号表") {
         return match 输出符号表() {
             Ok(()) => ExitCode::SUCCESS,
             Err(_) => ExitCode::FAILURE,
