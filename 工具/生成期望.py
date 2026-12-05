@@ -1744,6 +1744,7 @@ print(len(v), v.format, v[2])
 mv = memoryview(bytearray(b'ab'))
 b = mv.cast('B')
 print(len(b), list(b), b[0])
+print(memoryview(bytes([7, 8])).cast('B').tolist())
 '''
 
 for name, code in CASES.items():

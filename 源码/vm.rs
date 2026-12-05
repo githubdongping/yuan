@@ -2896,10 +2896,26 @@ impl Vm {
                 match idx {
                     Value::Int(i) => {
                         if m.shape.len() > 1 {
-                            return Err(self.runtime_error(
-                                "TypeError",
-                                "多维内存视图暂不支持下标",
-                            ));
+                            // 多维：返回降一维的子视图（与 CPython 一致）。
+                            let n = m.len() as i64;
+                            let i = if *i < 0 { i + n } else { *i };
+                            if i < 0 || i >= n {
+                                return Err(self.runtime_error(
+                                    "IndexError",
+                                    format!("内存视图索引越界：{}", i),
+                                ));
+                            }
+                            let stride: usize = m.shape[1..].iter().product::<usize>() * m.itemsize;
+                            return Ok(Value::MemoryView(Rc::new(
+                                crate::value::MemoryViewObj {
+                                    buf: m.buf.clone(),
+                                    off: m.off + (i as usize) * stride,
+                                    nbytes: stride,
+                                    format: m.format.clone(),
+                                    itemsize: m.itemsize,
+                                    shape: m.shape[1..].to_vec(),
+                                },
+                            )));
                         }
                         let n = m.len() as i64;
                         let i = if *i < 0 { i + n } else { *i };
@@ -3325,7 +3341,26 @@ impl Vm {
             }))),
             Value::MemoryView(m) => Value::Iterator(Rc::new(RefCell::new(PyIterator {
                 source: IteratorSource::Seq {
-                    items: (0..m.elem_count()).filter_map(|i| m.decode(i)).collect(),
+                    items: if m.shape.len() > 1 {
+                        let stride: usize =
+                            m.shape[1..].iter().product::<usize>() * m.itemsize;
+                        (0..m.len())
+                            .map(|i| {
+                                Value::MemoryView(Rc::new(crate::value::MemoryViewObj {
+                                    buf: m.buf.clone(),
+                                    off: m.off + i * stride,
+                                    nbytes: stride,
+                                    format: m.format.clone(),
+                                    itemsize: m.itemsize,
+                                    shape: m.shape[1..].to_vec(),
+                                }))
+                            })
+                            .collect()
+                    } else {
+                        (0..m.elem_count())
+                            .filter_map(|i| m.decode_elem(i))
+                            .collect()
+                    },
                     index: 0,
                 },
             }))),
