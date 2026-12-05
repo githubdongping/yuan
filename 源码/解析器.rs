@@ -245,7 +245,7 @@ impl 解析器对象 {
         } else {
             Err(self.错误(format!(
                 "语法错误：期望 '{}'，却遇到 '{}'",
-                kw.chinese(),
+                kw.中文名(),
                 self.描述()
             )))
         }
@@ -309,7 +309,7 @@ impl 解析器对象 {
     fn 描述(&self) -> String {
         match &self.预看().种类 {
             记号种类::名字(n) => n.clone(),
-            记号种类::关键字实参(k) => k.chinese().to_string(),
+            记号种类::关键字实参(k) => k.中文名().to_string(),
             记号种类::操作(o) => o.clone(),
             记号种类::整数(v) => v.to_string(),
             记号种类::浮点(v) => v.to_string(),
@@ -331,7 +331,7 @@ impl 解析器对象 {
             }
             记号种类::关键字实参(k) => Err(self.错误(format!(
                 "语法错误：此处需要标识符，却遇到关键字 '{}'",
-                k.chinese()
+                k.中文名()
             ))),
             _ => Err(self.错误(format!(
                 "语法错误：此处需要标识符，却遇到 '{}'",
@@ -516,7 +516,7 @@ impl 解析器对象 {
                 关键字种类::非局部 => self.解析_非局部声明(),
                 关键字种类::Else | 关键字种类::Elif | 关键字种类::Except | 关键字种类::Finally => Err(self.错误(format!(
                     "语法错误：'{}' 没有匹配的语句头",
-                    kw.chinese()
+                    kw.中文名()
                 ))),
                 _ => self.解析_赋值或表达式(),
             },
@@ -1460,7 +1460,7 @@ impl 解析器对象 {
                 let attr = match self.预看().种类.clone() {
                     记号种类::关键字实参(k) => {
                         self.前进();
-                        k.chinese().to_string()
+                        k.中文名().to_string()
                     }
                     _ => self.解析_标识符()?,
                 };
@@ -1651,7 +1651,7 @@ impl 解析器对象 {
                 关键字种类::让出 => self.解析_让出(),
                 其他 => Err(self.错误(format!(
                     "语法错误：关键字 '{}' 不能出现在表达式中",
-                    其他.chinese()
+                    其他.中文名()
                 ))),
             },
             记号种类::操作(o) => match o.as_str() {
@@ -2280,7 +2280,7 @@ fn 渲染记号(tokens: &[记号]) -> String {
     for t in tokens {
         match &t.种类 {
             记号种类::名字(n) => 输出.push_str(n),
-            记号种类::关键字实参(k) => 输出.push_str(k.english()),
+            记号种类::关键字实参(k) => 输出.push_str(k.英文名()),
             记号种类::整数(v) => 输出.push_str(&v.to_string()),
             记号种类::浮点(v) => 输出.push_str(&v.to_string()),
             记号种类::文本(v) => {

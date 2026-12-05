@@ -370,7 +370,7 @@ fn 输出名称表(filter: Option<&str>) {
 /// `ImageBase`：把宿主 exe 的节区原样复制、追加一节自己的机器码、
 /// 把入口点指过去、关掉 ASLR 让它老老实实按 `ImageBase` 加载。
 fn 打包原生(src_path: &str, out_path: &str) -> Result<(), i32> {
-    use yuanyu::后端::代码生成::{编译模块, layout};
+    use yuanyu::后端::代码生成::{编译模块, 布局};
     use yuanyu::后端::汇编::{汇编, 寄存器};
 
     let src = match std::fs::read_to_string(src_path) {
@@ -402,7 +402,7 @@ fn 打包原生(src_path: &str, out_path: &str) -> Result<(), i32> {
             return Err(1);
         }
     };
-    let l = match layout(&native) {
+    let l = match 布局(&native) {
         Ok(l) => l,
         Err(e) => {
             eprintln!("{}", e);
@@ -548,7 +548,7 @@ fn 运行原生(src: &str, filename: &str) -> Result<(), i32> {
         }
     }
 
-    let jit = match 即时编译模块::load(&native) {
+    let jit = match 即时编译模块::加载(&native) {
         Ok(j) => j,
         Err(e) => {
             eprintln!("原生装载失败：{}", e);

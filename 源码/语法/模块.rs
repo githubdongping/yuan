@@ -21,7 +21,7 @@ pub enum 关键字种类 {
 
 impl 关键字种类 {
     /// 英文写法（用于 `__name__` 之类的自省与 `dis` 输出）。
-    pub fn english(self) -> &'static str {
+    pub fn 英文名(self) -> &'static str {
         use 关键字种类::*;
         match self {
             与 => "and", As => "as", 断言 => "assert", Async => "async", 等待 => "await",
@@ -37,7 +37,7 @@ impl 关键字种类 {
     }
 
     /// 中文写法。
-    pub fn chinese(self) -> &'static str {
+    pub fn 中文名(self) -> &'static str {
         use 关键字种类::*;
         match self {
             与 => "与", As => "作为", 断言 => "断言", Async => "异步", 等待 => "等待",
@@ -54,7 +54,7 @@ impl 关键字种类 {
 }
 
 /// 英文关键字 → `关键字种类`。
-pub fn kw_from_english(s: &str) -> Option<关键字种类> {
+pub fn 从英文关键字(s: &str) -> Option<关键字种类> {
     use 关键字种类::*;
     Some(match s {
         "and" => 与, "as" => As, "assert" => 断言, "async" => Async, "await" => 等待,
@@ -73,19 +73,19 @@ pub fn kw_from_english(s: &str) -> Option<关键字种类> {
 }
 
 /// 中文关键字 → `关键字种类`。
-pub fn kw_from_chinese(s: &str) -> Option<关键字种类> {
+pub fn 从中文关键字(s: &str) -> Option<关键字种类> {
     关键字表
         .iter()
         .find(|(zh, _)| *zh == s)
-        .and_then(|(_, en)| kw_from_english(en))
+        .and_then(|(_, en)| 从英文关键字(en))
 }
 
 /// 源语言关键字（只有中文写法）→ `关键字种类`。
 ///
 /// 英文关键字（`if`/`for`/`def`/`True`/`None` 等）已移除：这些单词现在
-/// 只是普通标识符。`kw_from_english` 仅作内部映射（中文表 → 关键字种类）使用。
+/// 只是普通标识符。`从英文关键字` 仅作内部映射（中文表 → 关键字种类）使用。
 pub fn kw_of(s: &str) -> Option<关键字种类> {
-    kw_from_chinese(s)
+    从中文关键字(s)
 }
 
 /// 中文魔术方法 → 英文魔术方法。

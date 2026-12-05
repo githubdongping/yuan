@@ -218,14 +218,14 @@ impl<'a> 函数编译器<'a> {
         match s {
             语句::返回(v) => {
                 let v = v.as_ref().ok_or_else(|| "整数函数必须 `返回` 一个值".to_string())?;
-                self.expr(v)?;
+                self.表达式(v)?;
                 let j = self.a.jmp_placeholder();
                 self.epilogue_jumps.push(j);
                 Ok(())
             }
             语句::空语句 => Ok(()),
             语句::表达式(e) => {
-                self.expr(e)?;
+                self.表达式(e)?;
                 Ok(())
             }
             语句::如果 { test, body, orelse } => {
@@ -285,13 +285,13 @@ impl<'a> 函数编译器<'a> {
                 if targets.len() != 1 {
                     return Err("多目标赋值暂不原生编译".to_string());
                 }
-                self.expr(值)?;
+                self.表达式(值)?;
                 self.存储目标(&targets[0])?;
                 Ok(())
             }
             语句::注解赋值 { 目标, 值, .. } => {
                 let v = 值.as_ref().ok_or_else(|| "只有注解没有值的赋值".to_string())?;
-                self.expr(v)?;
+                self.表达式(v)?;
                 self.存储目标(目标)?;
                 Ok(())
             }
@@ -303,14 +303,14 @@ impl<'a> 函数编译器<'a> {
                 let slot = self.槽读(&名称)?;
                 self.a.load_rbp(寄存器::累加寄存器, -(8 * (slot as i32 + 1)));
                 self.a.压入(寄存器::累加寄存器);
-                self.expr(值)?;
+                self.表达式(值)?;
                 self.a.mov_reg(寄存器::计数寄存器, 寄存器::累加寄存器);
                 self.a.弹出元素(寄存器::累加寄存器);
-                self.arith(*op)?;
+                self.算术(*op)?;
                 self.a.store_rbp(-(8 * (slot as i32 + 1)), 寄存器::累加寄存器);
                 Ok(())
             }
-            其他 => Err(format!("暂不原生编译的语句：{}", stmt_name(其他))),
+            其他 => Err(format!("暂不原生编译的语句：{}", 语句名(其他))),
         }
     }
 
@@ -335,13 +335,13 @@ impl<'a> 函数编译器<'a> {
 
     /// 求值条件并把 `0` 与「非零」分开：结果留在标志位上，随后用 `jcc`。
     fn 条件跳转若假(&mut self, e: &表达式) -> Result<(), String> {
-        self.expr(e)?;
+        self.表达式(e)?;
         self.a.test(寄存器::累加寄存器, 寄存器::累加寄存器);
         Ok(())
     }
 
     /// `rax = a op b`，其中 `a` 在 `rax`、`b` 在 `rcx`。
-    fn arith(&mut self, op: 二元运算) -> Result<(), String> {
+    fn 算术(&mut self, op: 二元运算) -> Result<(), String> {
         match op {
             二元运算::加 => {
                 self.a.add(寄存器::累加寄存器, 寄存器::计数寄存器);
@@ -356,14 +356,14 @@ impl<'a> 函数编译器<'a> {
                 Ok(())
             }
             二元运算::整除 => {
-                self.emit_floor_div();
+                self.发射地板除();
                 Ok(())
             }
             二元运算::取模 => {
                 // `a % b` 等价于 `a - (a // b) * b`，直接借道取整除法，
                 // 这样负数的符号规则自动与 Python 一致（结果与除数同号）。
                 self.a.压入(寄存器::累加寄存器);
-                self.emit_floor_div();
+                self.发射地板除();
                 self.a.imul(寄存器::累加寄存器, 寄存器::计数寄存器);
                 self.a.mov_reg(寄存器::寄存器十一, 寄存器::累加寄存器);
                 self.a.弹出元素(寄存器::累加寄存器);
@@ -375,7 +375,7 @@ impl<'a> 函数编译器<'a> {
     }
 
     /// `rax = rax // rcx`，按 Python 的**向下取整**（x86 `idiv` 是向零取整）。
-    fn emit_floor_div(&mut self) {
+    fn 发射地板除(&mut self) {
         self.a.cqo();
         self.a.idiv(寄存器::计数寄存器);
         // `idiv` 之后标志位是**未定义**的，必须自己 `test rdx, rdx`。
@@ -391,7 +391,7 @@ impl<'a> 函数编译器<'a> {
         self.a.patch_here(skip_b);
     }
 
-    fn expr(&mut self, e: &表达式) -> Result<(), String> {
+    fn 表达式(&mut self, e: &表达式) -> Result<(), String> {
         match e {
             表达式::整数(i) => {
                 self.a.mov_imm64(寄存器::累加寄存器, *i);
@@ -407,19 +407,19 @@ impl<'a> 函数编译器<'a> {
                 Ok(())
             }
             表达式::二元运算 { left, op, right } => {
-                self.expr(left)?;
+                self.表达式(left)?;
                 self.a.压入(寄存器::累加寄存器);
-                self.expr(right)?;
+                self.表达式(right)?;
                 self.a.mov_reg(寄存器::计数寄存器, 寄存器::累加寄存器);
                 self.a.弹出元素(寄存器::累加寄存器);
-                self.arith(*op)
+                self.算术(*op)
             }
             表达式::一元运算 { op, operand } => {
-                self.expr(operand)?;
+                self.表达式(operand)?;
                 match op {
                     一元运算::负 => self.a.neg(寄存器::累加寄存器),
                     一元运算::正 => {}
-                    一元运算::非 => self.emit_bool_from_cond(条件::相等),
+                    一元运算::非 => self.发射布尔来自条件(条件::相等),
                     一元运算::按位取反 => self.a.not(寄存器::累加寄存器),
                 }
                 Ok(())
@@ -437,13 +437,13 @@ impl<'a> 函数编译器<'a> {
                     比较运算::大于等于 => 条件::大于或等于,
                     其他 => return Err(format!("暂不原生编译的比较：{:?}", 其他)),
                 };
-                self.expr(left)?;
+                self.表达式(left)?;
                 self.a.压入(寄存器::累加寄存器);
-                self.expr(&comparators[0])?;
+                self.表达式(&comparators[0])?;
                 self.a.mov_reg(寄存器::计数寄存器, 寄存器::累加寄存器);
                 self.a.弹出元素(寄存器::累加寄存器);
                 self.a.cmp(寄存器::累加寄存器, 寄存器::计数寄存器);
-                self.emit_bool_from_cond(cond);
+                self.发射布尔来自条件(cond);
                 Ok(())
             }
             表达式::布尔运算 { op, values } => {
@@ -455,10 +455,10 @@ impl<'a> 函数编译器<'a> {
                     布尔运算::或 => 条件::不相等,
                 };
                 // `与`：第一项为假就假；`或`：第一项为真就真。
-                self.expr(&values[0])?;
+                self.表达式(&values[0])?;
                 self.a.test(寄存器::累加寄存器, 寄存器::累加寄存器);
                 let to_short = self.a.jcc_placeholder(short);
-                self.expr(&values[1])?;
+                self.表达式(&values[1])?;
                 self.a.test(寄存器::累加寄存器, 寄存器::累加寄存器);
                 let from_b = self.a.jcc_placeholder(short);
                 self.a.mov_imm64(寄存器::累加寄存器, 1);
@@ -472,10 +472,10 @@ impl<'a> 函数编译器<'a> {
             表达式::条件表达式 { test, body, orelse } => {
                 self.条件跳转若假(test)?;
                 let to_else = self.a.jcc_placeholder(条件::相等);
-                self.expr(body)?;
+                self.表达式(body)?;
                 let to_end = self.a.jmp_placeholder();
                 self.a.patch_here(to_else);
-                self.expr(orelse)?;
+                self.表达式(orelse)?;
                 self.a.patch_here(to_end);
                 Ok(())
             }
@@ -495,7 +495,7 @@ impl<'a> 函数编译器<'a> {
                 }
                 // 逐个求值并压栈，再倒序弹进参数寄存器。
                 for a in 实参 {
-                    self.expr(&a.值项)?;
+                    self.表达式(&a.值项)?;
                     self.a.压入(寄存器::累加寄存器);
                 }
                 for i in (0..实参.len()).rev() {
@@ -508,20 +508,20 @@ impl<'a> 函数编译器<'a> {
                 self.修补.push(调用修补 { 位置: 位置, 目标: 名称, 参数个数: 实参.len() });
                 Ok(())
             }
-            其他 => Err(format!("暂不原生编译的表达式：{}", expr_name(其他))),
+            其他 => Err(format!("暂不原生编译的表达式：{}", 表达式名(其他))),
         }
     }
 
     /// 标志位已由 `cmp`/`test` 设好，把结果变成 `rax` 里的 0/1。
     ///
     /// `mov` 不影响标志位，所以先清 `rax` 再 `setcc`，天然把高 56 位清零。
-    fn emit_bool_from_cond(&mut self, cond: 条件) {
+    fn 发射布尔来自条件(&mut self, cond: 条件) {
         self.a.mov_imm32(寄存器::累加寄存器, 0);
         self.a.setcc(cond, 寄存器::累加寄存器);
     }
 }
 
-fn stmt_name(s: &语句) -> &'static str {
+fn 语句名(s: &语句) -> &'static str {
     match s {
         语句::表达式(_) => "表达式语句",
         语句::赋值 { .. } => "赋值",
@@ -549,7 +549,7 @@ fn stmt_name(s: &语句) -> &'static str {
     }
 }
 
-fn expr_name(e: &表达式) -> &'static str {
+fn 表达式名(e: &表达式) -> &'static str {
     match e {
         表达式::布尔(_) => "布尔",
         表达式::None => "空",
@@ -608,7 +608,7 @@ pub struct 布局 {
 }
 
 /// 排布模块，并校验跨函数调用的目标与实参个数。
-pub fn layout(m: &原生模块) -> Result<布局, String> {
+pub fn 布局(m: &原生模块) -> Result<布局, String> {
     let mut 偏移 = Vec::with_capacity(m.函数.len());
     let mut total = 0usize;
     for f in &m.函数 {
@@ -643,15 +643,15 @@ pub fn layout(m: &原生模块) -> Result<布局, String> {
 }
 
 impl 即时编译模块 {
-    pub fn load(m: &原生模块) -> Result<即时编译模块, String> {
-        let l = layout(m)?;
+    pub fn 加载(m: &原生模块) -> Result<即时编译模块, String> {
+        let l = 布局(m)?;
         let buf = crate::后端::即时编译::可执行缓冲::新建(&l.数据块)?;
         let base = buf.入口() as usize;
         for &(位置, ti) in &l.修补 {
-            let addr = (base + l.偏移[ti]) as u64;
+            let 地址 = (base + l.偏移[ti]) as u64;
             let at = buf.入口().wrapping_add(位置) as *mut u64;
             unsafe {
-                std::ptr::write_unaligned(at, addr);
+                std::ptr::write_unaligned(at, 地址);
             }
         }
         let mut addrs = HashMap::new();
@@ -661,11 +661,11 @@ impl 即时编译模块 {
         Ok(即时编译模块 { 缓冲: buf, addrs })
     }
 
-    pub fn addr(&self, 名称: &str) -> Option<usize> {
+    pub fn 地址(&self, 名称: &str) -> Option<usize> {
         self.addrs.get(名称).copied()
     }
 
-    pub fn names(&self) -> Vec<&str> {
+    pub fn 名称表(&self) -> Vec<&str> {
         let mut v: Vec<&str> = self.addrs.keys().map(|s| s.as_str()).collect();
         v.sort_unstable();
         v
@@ -681,15 +681,15 @@ impl 即时编译模块 {
         if 实参.len() > 4 {
             return Err("原生调用最多 4 个实参".to_string());
         }
-        let addr = self.addr(名称).ok_or_else(|| format!("没有编译过函数 `{}`", 名称))?;
+        let 地址 = self.地址(名称).ok_or_else(|| format!("没有编译过函数 `{}`", 名称))?;
         type F = extern "system" fn(i64, i64, i64, i64) -> i64;
-        let f: F = std::mem::transmute(addr);
+        let f: F = std::mem::transmute(地址);
         let a = |i: usize| 实参.get(i).copied().unwrap_or(0);
         Ok(f(a(0), a(1), a(2), a(3)))
     }
 
     /// 缓冲区字节数（测试与诊断用）。
-    pub fn code_len(&self) -> usize {
+    pub fn 代码长度(&self) -> usize {
         self.缓冲.已分配()
     }
 }
@@ -727,7 +727,7 @@ mod tests {
         let module = crate::解析器::解析_源码(src, "测试").expect("解析失败");
         let (m, skipped) = 编译模块(&module);
         assert!(skipped.is_empty(), "有函数没能原生编译：{:?}", skipped);
-        let jit = 即时编译模块::load(&m).expect("装载失败");
+        let jit = 即时编译模块::加载(&m).expect("装载失败");
         unsafe { jit.call(名称, 实参).expect("调用失败") }
     }
 
@@ -859,7 +859,7 @@ mod tests {
         assert_eq!(m.函数[0].名称, "整数函数");
         assert_eq!(skipped.len(), 1);
         assert_eq!(skipped[0].0, "文本函数");
-        let jit = 即时编译模块::load(&m).expect("装载失败");
+        let jit = 即时编译模块::加载(&m).expect("装载失败");
         assert_eq!(unsafe { jit.call("整数函数", &[7]).unwrap() }, 21);
     }
 }

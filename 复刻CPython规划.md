@@ -1041,6 +1041,12 @@ P7：六批（默认字典/命名元组/双端队列 → shutil/tempfile/glob �
 - `编译器.rs` 的 `bind_overlay→绑定覆盖`；`类型对象.rs` 的 `c3→c3线性化`；`标准库.rs` 的 `sha256→sha256摘要`；`内建函数.rs` 的 `bf→按格式`；`后端/代码生成.rs` 的 `compile_module→编译模块`、`compile_function→编译函数`、`emit_frame→发射帧`、`slot_read/slot_write→槽读/槽写`、`stmt→语句`、`loop_body→循环体`、`store_target→存储目标`、`cond_jump_if_false→条件跳转若假`、`int_annotation→整数注解`、`build_→构建_`（跨文件调用 `编译模块` 同步）。
 - `cargo test` 44 + 1 全绿；剩余英文函数名约 60 个（多为 `yuanyu_*` 导出符号、`as_str`、`body` 等）。
 
+### 第 199 轮：语法关键字表与后端辅助函数中文化
+
+- `语法/模块.rs`：`english/chinese→英文名/中文名`、`kw_from_english/kw_from_chinese→从英文关键字/从中文关键字`（`解析器.rs` 的 `.english()/.chinese()` 调用同步改为 `.英文名()/.中文名()`）。
+- `标准库.rs` 内部 `sha256→计算sha256`；`类型对象.rs` 的 `c3→c3线性化`；`编译器.rs` 的 `build_→构建_`；`后端/代码生成.rs` 的 `layout→布局`、`load→加载`（`主程序.rs` 的 `即时编译模块::加载`、`代码生成::{编译模块, 布局}` 同步）。
+- `cargo test` 44 + 1 全绿；剩余英文函数名约 50 个，集中在 `源码/后端/汇编.rs`（x86 指令名，保留并在 README 注明）与 `extern "C"` 导出符号 `yuanyu_print_i64`/`yuanyu_exit`（ASCII 必需）。
+
 ### P4 小结
 
 P4「内建类型清点」收尾完成：`字节数组`、`冻结集合`、`字节串`/`字节数组` 方法补全、`复数`、`分数`、`十进制`、`内存视图` 全部落地并有 12 个一致性用例覆盖（`10_回溯`–`19_内存视图`）。
