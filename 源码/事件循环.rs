@@ -20,7 +20,7 @@ use std::time::{Duration, Instant};
 
 use crate::错误::运行时错误;
 use crate::值::Value;
-use crate::虚拟机::{Frame, Vm};
+use crate::虚拟机::{帧, Vm};
 
 /// 还没完成的操作。
 pub enum PendingOp {
@@ -87,7 +87,7 @@ pub struct Task {
     pub id: u64,
     pub name: String,
     /// 这个任务自己的帧栈（挂起时存在这里）。
-    pub frames: Vec<Frame>,
+    pub frames: Vec<帧>,
     /// 正在等的未来。
     pub waiting: Option<Rc<RefCell<Future>>>,
     pub done: bool,

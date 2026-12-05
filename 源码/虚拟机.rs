@@ -58,11 +58,11 @@ pub enum Delegate {
 
 /// 生成器对象。
 ///
-/// 对应 CPython 的 `PyGenObject`：挂起时把整个 `Frame` 存在这里，
+/// 对应 CPython 的 `PyGenObject`：挂起时把整个 `帧` 存在这里，
 /// 恢复时再推回帧栈继续跑。
 pub struct Generator {
     /// 挂起的帧；`None` 表示从未开始或已结束。
-    pub frame: Option<Frame>,
+    pub frame: Option<帧>,
     /// 是否已经跑完。
     pub done: bool,
     /// 生成器函数的限定名（用于显示）。
@@ -79,8 +79,8 @@ pub struct Generator {
     pub delegate: Option<Delegate>,
 }
 
-/// 一个执行帧 —— 对应 CPython 的 `_PyInterpreterFrame`。
-pub struct Frame {
+/// 一个执行帧 —— 对应 CPython 的 `_PyInterpreter帧`。
+pub struct 帧 {
     /// 当前代码对象。
     pub code: Rc<代码对象>,
     /// 下一条要执行的指令下标。
@@ -112,18 +112,18 @@ pub struct Frame {
     pub handled_exc: Vec<Value>,
 }
 
-impl Frame {
+impl 帧 {
     fn new(
         code: Rc<代码对象>,
         globals: Rc<RefCell<HashMap<String, Value>>>,
         closure: Vec<Rc<RefCell<Value>>>,
-    ) -> Frame {
+    ) -> 帧 {
         let mut cells = closure;
         for _ in 0..code.cellvars.len() {
             cells.push(Rc::new(RefCell::new(Value::None)));
         }
         let locals_len = code.varnames.len();
-        Frame {
+        帧 {
             name: code.name.clone(),
             code,
             pc: 0,
@@ -205,7 +205,7 @@ pub struct Vm {
     /// 已导入的模块。
     pub modules: Rc<RefCell<HashMap<String, Value>>>,
     /// 帧栈。
-    pub frames: Vec<Frame>,
+    pub frames: Vec<帧>,
     /// 内建类型。
     pub btypes: Rc<BuiltinTypes>,
     /// 异常类型注册表。
@@ -215,7 +215,7 @@ pub struct Vm {
     /// 最近一次未处理的异常。
     pub last_error: Option<运行时错误>,
     /// 最近一个执行完毕的帧（`exec_class_body` 用它取类命名空间）。
-    pub finished: Option<Frame>,
+    pub finished: Option<帧>,
     /// 交互模式：记录模块层最后一个被丢弃的表达式值，供 REPL 回显。
     pub repl_echo: bool,
     /// 性能分析状态；`性能分析.开始()` 时置为 Some。
@@ -441,7 +441,7 @@ impl Vm {
     }
 
     pub fn run_code(&mut self, code: Rc<代码对象>) -> Result<Value, 运行时错误> {
-        let frame = Frame::new(code, self.globals.clone(), Vec::new());
+        let frame = 帧::new(code, self.globals.clone(), Vec::new());
         let base = self.frames.len();
         self.frames.push(frame);
         let r = self.run(base);
@@ -3827,7 +3827,7 @@ impl Vm {
         kwargs: Vec<(String, Value)>,
     ) -> Result<Value, 运行时错误> {
         let code = f.code.clone();
-        let mut frame = Frame::new(code.clone(), f.globals.clone(), f.closure.clone());
+        let mut frame = 帧::new(code.clone(), f.globals.clone(), f.closure.clone());
         self.bind_arguments(&code, &f.defaults, args, kwargs, &mut frame)?;
         frame.generator = true;
         let g = Rc::new(RefCell::new(Generator {
@@ -5154,7 +5154,7 @@ impl Vm {
         kwargs: Vec<(String, Value)>,
     ) -> Result<Value, 运行时错误> {
         let code = f.code.clone();
-        let mut frame = Frame::new(code.clone(), f.globals.clone(), f.closure.clone());
+        let mut frame = 帧::new(code.clone(), f.globals.clone(), f.closure.clone());
         self.bind_arguments(&code, &f.defaults, args, kwargs, &mut frame)?;
                 let profile_started = if self.profile.is_some() { Some(std::time::Instant::now()) } else { None };
         let profile_key = format!("{}:{}", code.filename, code.name);
@@ -5212,7 +5212,7 @@ impl Vm {
         defaults: &[Value],
         args: Vec<Value>,
         kwargs: Vec<(String, Value)>,
-        frame: &mut Frame,
+        frame: &mut 帧,
     ) -> Result<(), 运行时错误> {
         // 形参不一定落在局部槽里：被内层函数捕获的形参会被符号表升级成闭包单元，
         // 那时它只出现在 `cellvars` 里，必须写进单元而不是 `locals`。
@@ -5229,7 +5229,7 @@ impl Vm {
             }
             None
         }
-        fn put(frame: &mut Frame, code: &代码对象, name: &str, v: Value) -> bool {
+        fn put(frame: &mut 帧, code: &代码对象, name: &str, v: Value) -> bool {
             match slot_of(code, name) {
                 Some(Slot::Local(i)) => {
                     frame.locals[i] = v;
@@ -6018,7 +6018,7 @@ impl Vm {
             .last()
             .map(|f| f.globals.clone())
             .unwrap_or_else(|| self.globals.clone());
-        let mut frame = Frame::new(code.clone(), globals, Vec::new());
+        let mut frame = 帧::new(code.clone(), globals, Vec::new());
         frame.class_ns = Some(ns.clone());
         let base = self.frames.len();
         self.frames.push(frame);
@@ -6971,7 +6971,7 @@ impl crate::虚拟机::Generator {
     }
 }
 
-fn push_frame_roots(f: &Frame, out: &mut Vec<Value>) {
+fn push_frame_roots(f: &帧, out: &mut Vec<Value>) {
     out.extend(f.stack.iter().cloned());
     out.extend(f.locals.iter().cloned());
     for c in f.cells.iter() {
