@@ -38,7 +38,7 @@ pub struct 可执行文件布局 {
     pub 文件对齐: u32,
     pub 映像大小: u32,
     pub 头大小: u32,
-    pub entry: u32,
+    pub 条目: u32,
     pub 节数: u16,
     pub 区段: Vec<节区>,
     /// 节表在文件里的起始偏移（不含节表结束位置）。
@@ -93,7 +93,7 @@ pub fn 解析为(bytes: &[u8]) -> Result<可执行文件布局, String> {
     if magic != 0x20b {
         return Err(format!("只支持 PE32+（64 位），这个文件的 magic 是 0x{:x}", magic));
     }
-    let entry = 读32(bytes, opt + 16)?;
+    let 条目 = 读32(bytes, opt + 16)?;
     let 映像基址 = 读64(bytes, opt + 24)?;
     let 节对齐 = 读32(bytes, opt + 32)?;
     let 文件对齐 = 读32(bytes, opt + 36)?;
@@ -122,7 +122,7 @@ pub fn 解析为(bytes: &[u8]) -> Result<可执行文件布局, String> {
         文件对齐,
         映像大小,
         头大小,
-        entry,
+        条目,
         节数,
         区段,
         节区表,

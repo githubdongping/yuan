@@ -152,7 +152,7 @@ impl 事件循环对象 {
         coro: &Rc<RefCell<crate::虚拟机::生成器对象>>,
         handle: Rc<RefCell<未来对象>>,
     ) -> Result<(), 运行时错误> {
-        let frame = {
+        let 帧 = {
             let mut b = coro.borrow_mut();
             if b.已完成 {
                 // 已经跑完了：把手就是它的结果。
@@ -162,7 +162,7 @@ impl 事件循环对象 {
                 self.唤醒(waiters);
                 return Ok(());
             }
-            match b.frame.take() {
+            match b.帧.take() {
                 Some(mut f) => {
                     // 任务的根帧不是「生成器帧」：它返回时要把返回值交出去，
                     // 而不是当成迭代结束。
@@ -179,7 +179,7 @@ impl 事件循环对象 {
         };
         let id = self.下一个编号;
         self.下一个编号 += 1;
-        let 名称 = frame.名称.clone();
+        let 名称 = 帧.名称.clone();
         if handle.borrow().是待定() {
             // 交进来的把手还没完成，任务结束后由 loop 完成它。
         }
@@ -188,7 +188,7 @@ impl 事件循环对象 {
             Rc::new(RefCell::new(任务 {
                 编号: id,
                 名称: 名称,
-                帧列表: vec![frame],
+                帧列表: vec![帧],
                 等待中: None,
                 已完成: false,
                 结果值: None,

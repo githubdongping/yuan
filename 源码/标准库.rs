@@ -894,8 +894,8 @@ fn 文件_列目录(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值,
         运行时错误::新建("OSError", format!("无法列出目录 “{}”：{}", p, e.kind()))
     })?;
     let mut 项目 = Vec::new();
-    for entry in rd.flatten() {
-        项目.push(文本值(entry.file_name().to_string_lossy().into_owned()));
+    for 条目 in rd.flatten() {
+        项目.push(文本值(条目.file_name().to_string_lossy().into_owned()));
     }
     Ok(列表值(项目))
 }
@@ -1304,9 +1304,9 @@ fn 文件工具_复制树遍历(src: &std::path::Path, dst: &std::path::Path) ->
     let entries = std::fs::read_dir(src).map_err(|e| {
         运行时错误::新建("OSError", format!("读取目录 “{}” 失败：{}", src.display(), e.kind()))
     })?;
-    for entry in entries.flatten() {
-        let from = entry.path();
-        let to = dst.join(entry.file_name());
+    for 条目 in entries.flatten() {
+        let from = 条目.path();
+        let to = dst.join(条目.file_name());
         if from.is_dir() {
             文件工具_复制树遍历(&from, &to)?;
         } else {
@@ -1338,8 +1338,8 @@ fn 文件工具_删树遍历(p: &std::path::Path) -> Result<(), 运行时错误>
         let entries = std::fs::read_dir(p).map_err(|e| {
             运行时错误::新建("OSError", format!("读取目录 “{}” 失败：{}", p.display(), e.kind()))
         })?;
-        for entry in entries.flatten() {
-            文件工具_删树遍历(&entry.path())?;
+        for 条目 in entries.flatten() {
+            文件工具_删树遍历(&条目.path())?;
         }
         std::fs::remove_dir_all(p).map_err(|e| {
             运行时错误::新建("OSError", format!("删除目录 “{}” 失败：{}", p.display(), e.kind()))
@@ -1551,16 +1551,16 @@ fn 通配符_匹配(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值,
     let mut 输出: Vec<String> = Vec::new();
     if dir.as_os_str().is_empty() {
         if let Ok(entries) = std::fs::read_dir(".") {
-            for entry in entries.flatten() {
-                let 名称 = entry.file_name().to_string_lossy().to_string();
+            for 条目 in entries.flatten() {
+                let 名称 = 条目.file_name().to_string_lossy().to_string();
                 if 通配符_是否匹配(&name_pat, &名称) {
                     输出.push(名称);
                 }
             }
         }
     } else if let Ok(entries) = std::fs::read_dir(&dir) {
-        for entry in entries.flatten() {
-            let 名称 = entry.file_name().to_string_lossy().to_string();
+        for 条目 in entries.flatten() {
+            let 名称 = 条目.file_name().to_string_lossy().to_string();
             if 通配符_是否匹配(&name_pat, &名称) {
                 输出.push(dir.join(&名称).to_string_lossy().into_owned());
             }
@@ -1592,9 +1592,9 @@ fn 通配符_递归遍历(dir: &std::path::Path, pat: &str, 输出: &mut Vec<Str
         Ok(x) => x,
         Err(_) => return,
     };
-    for entry in entries.flatten() {
-        let path = entry.path();
-        let 名称 = entry.file_name().to_string_lossy().to_string();
+    for 条目 in entries.flatten() {
+        let path = 条目.path();
+        let 名称 = 条目.file_name().to_string_lossy().to_string();
         if 通配符_是否匹配(pat, &名称) {
             输出.push(path.to_string_lossy().into_owned());
         }
@@ -1739,8 +1739,8 @@ fn 系统_列目录(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值,
         运行时错误::新建("OSError", format!("无法列出目录 “{}”：{}", p, e.kind()))
     })?;
     let mut 项目 = Vec::new();
-    for entry in rd.flatten() {
-        项目.push(文本值(entry.file_name().to_string_lossy().into_owned()));
+    for 条目 in rd.flatten() {
+        项目.push(文本值(条目.file_name().to_string_lossy().into_owned()));
     }
     Ok(值::列表(std::rc::Rc::new(std::cell::RefCell::new(项目))))
 }

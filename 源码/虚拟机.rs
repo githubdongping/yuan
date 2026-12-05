@@ -62,7 +62,7 @@ pub enum 委托 {
 /// 恢复时再推回帧栈继续跑。
 pub struct 生成器对象 {
     /// 挂起的帧；`None` 表示从未开始或已结束。
-    pub frame: Option<帧>,
+    pub 帧: Option<帧>,
     /// 是否已经跑完。
     pub 已完成: bool,
     /// 生成器函数的限定名（用于显示）。
@@ -441,9 +441,9 @@ impl 虚拟机 {
     }
 
     pub fn 运行代码(&mut self, code: Rc<代码对象>) -> Result<值, 运行时错误> {
-        let frame = 帧::新建(code, self.全局变量表.clone(), Vec::new());
+        let 帧 = 帧::新建(code, self.全局变量表.clone(), Vec::new());
         let base = self.帧列表.len();
-        self.帧列表.push(frame);
+        self.帧列表.push(帧);
         let r = self.运行(base);
         self.帧列表.truncate(base);
         r
@@ -862,15 +862,15 @@ impl 虚拟机 {
                 .get(f.程序计数器.saturating_sub(1))
                 .map(|i| i.行)
                 .unwrap_or(f.代码.首行号);
-            let entry = 回溯项 {
+            let 条目 = 回溯项 {
                 文件: Rc::from(f.代码.文件名.as_str()),
                 行: line,
                 函数值: Rc::from(f.名称.as_str()),
             };
             if e.回溯.last().map(|t| (t.文件.clone(), t.行, t.函数值.clone()))
-                != Some((entry.文件.clone(), entry.行, entry.函数值.clone()))
+                != Some((条目.文件.clone(), 条目.行, 条目.函数值.clone()))
             {
-                e.回溯.push(entry);
+                e.回溯.push(条目);
             }
         }
     }
@@ -1435,7 +1435,7 @@ impl 虚拟机 {
                     let mut b = g.borrow_mut();
                     b.已完成 = true;
                     b.返回值 = Some(v.clone());
-                    b.frame = None;
+                    b.帧 = None;
                 }
                 // 生成器帧的「返回」表示迭代结束，不返回值。
                 let is_gen = self
@@ -1447,7 +1447,7 @@ impl 虚拟机 {
                     let f = self.帧列表.pop().unwrap();
                     if let Some(g) = self.生成器栈.last() {
                         let mut b = g.borrow_mut();
-                        b.frame = None;
+                        b.帧 = None;
                         b.已完成 = true;
                         b.返回值 = Some(v.clone());
                     }
@@ -1495,7 +1495,7 @@ impl 虚拟机 {
                             let 输出 = self.驱动协程(&g)?;
                             帧!().栈.push(输出);
                         } else {
-                            let fr = { g.borrow_mut().frame.take() };
+                            let fr = { g.borrow_mut().帧.take() };
                             match fr {
                                 Some(mut f) => {
                                     f.生成器 = false;
@@ -1516,7 +1516,7 @@ impl 虚拟机 {
                 // 把当前帧整个存进生成器对象，退出执行循环实现「挂起」。
                 if let Some(f) = self.帧列表.pop() {
                     match self.生成器栈.last() {
-                        Some(g) => g.borrow_mut().frame = Some(f),
+                        Some(g) => g.borrow_mut().帧 = Some(f),
                         None => {
                             return Err(self.构造运行时错误(
                                 "SystemError",
@@ -1549,7 +1549,7 @@ impl 虚拟机 {
                         self.上次让出 = Some(y);
                         self.生成器已完成 = false;
                         if let Some(f) = self.帧列表.pop() {
-                            parent.borrow_mut().frame = Some(f);
+                            parent.borrow_mut().帧 = Some(f);
                         }
                         return Ok(流程::Suspend);
                     }
@@ -2236,7 +2236,7 @@ impl 虚拟机 {
         }
         for g in self.生成器栈.iter() {
             let b = g.borrow();
-            if let Some(f) = b.frame.as_ref() {
+            if let Some(f) = b.帧.as_ref() {
                 压帧根(f, &mut roots);
             }
             if let Some(rv) = b.返回值.as_ref() {
@@ -3636,7 +3636,7 @@ impl 虚拟机 {
                 None => {
                     let rv = child.borrow().返回值.clone().unwrap_or(值::空);
                     g.borrow_mut().委托 = None;
-                    if let Some(f) = g.borrow_mut().frame.as_mut() {
+                    if let Some(f) = g.borrow_mut().帧.as_mut() {
                         f.栈.push(rv);
                     }
                     Ok(None)
@@ -3646,7 +3646,7 @@ impl 虚拟机 {
                 Some(v) => Ok(Some(v)),
                 None => {
                     g.borrow_mut().委托 = None;
-                    if let Some(f) = g.borrow_mut().frame.as_mut() {
+                    if let Some(f) = g.borrow_mut().帧.as_mut() {
                         f.栈.push(值::空);
                     }
                     Ok(None)
@@ -3691,28 +3691,28 @@ impl 虚拟机 {
                 }
             }
         }
-        let frame = {
+        let 帧 = {
             let mut b = g.borrow_mut();
             if b.已完成 {
                 return Ok(None);
             }
-            if b.frame.is_none() {
+            if b.帧.is_none() {
                 return Ok(None);
             }
             b.开始时刻 = true;
-            b.frame.take()
+            b.帧.take()
         };
-        let mut frame = match frame {
+        let mut 帧 = match 帧 {
             Some(f) => f,
             None => return Ok(None),
         };
         // 从 `让出` 处恢复：把发送的值压回栈上，作为 `让出` 表达式的值。
         // 注入异常时没有值可压——`让出` 处直接抛异常。
-        if frame.程序计数器 > 0 && thrown.is_none() && !pushed {
-            frame.栈.push(sent.unwrap_or(值::空));
+        if 帧.程序计数器 > 0 && thrown.is_none() && !pushed {
+            帧.栈.push(sent.unwrap_or(值::空));
         }
         let base = self.帧列表.len();
-        self.帧列表.push(frame);
+        self.帧列表.push(帧);
         self.生成器栈.push(g.clone());
         self.上次让出 = None;
         self.生成器已完成 = false;
@@ -3734,7 +3734,7 @@ impl 虚拟机 {
             self.帧列表.truncate(base);
             let mut b = g.borrow_mut();
             b.已完成 = true;
-            b.frame = None;
+            b.帧 = None;
             return Err(e);
         }
         if self.生成器已完成 && self.上次让出.is_none() {
@@ -3827,11 +3827,11 @@ impl 虚拟机 {
         kwargs: Vec<(String, 值)>,
     ) -> Result<值, 运行时错误> {
         let code = f.代码.clone();
-        let mut frame = 帧::新建(code.clone(), f.全局变量表.clone(), f.闭包.clone());
-        self.绑定实参(&code, &f.默认值, 实参, kwargs, &mut frame)?;
-        frame.生成器 = true;
+        let mut 帧 = 帧::新建(code.clone(), f.全局变量表.clone(), f.闭包.clone());
+        self.绑定实参(&code, &f.默认值, 实参, kwargs, &mut 帧)?;
+        帧.生成器 = true;
         let g = Rc::new(RefCell::new(生成器对象 {
-            frame: Some(frame),
+            帧: Some(帧),
             已完成: false,
             名称: f.限定名.clone(),
             返回值: None,
@@ -5154,12 +5154,12 @@ impl 虚拟机 {
         kwargs: Vec<(String, 值)>,
     ) -> Result<值, 运行时错误> {
         let code = f.代码.clone();
-        let mut frame = 帧::新建(code.clone(), f.全局变量表.clone(), f.闭包.clone());
-        self.绑定实参(&code, &f.默认值, 实参, kwargs, &mut frame)?;
+        let mut 帧 = 帧::新建(code.clone(), f.全局变量表.clone(), f.闭包.clone());
+        self.绑定实参(&code, &f.默认值, 实参, kwargs, &mut 帧)?;
                 let profile_started = if self.性能.is_some() { Some(std::time::Instant::now()) } else { None };
         let profile_key = format!("{}:{}", code.文件名, code.名称);
         let base = self.帧列表.len();
-        self.帧列表.push(frame);
+        self.帧列表.push(帧);
         // 函数断点：进入该函数时立刻停下（在跑第一行之前）。
         let hit_func = self
             .调试
@@ -5189,15 +5189,15 @@ impl 虚拟机 {
                         .get(caller.程序计数器.saturating_sub(1))
                         .map(|i| i.行)
                         .unwrap_or(caller.代码.首行号);
-                    let entry = crate::错误::回溯项 {
+                    let 条目 = crate::错误::回溯项 {
                         文件: Rc::from(caller.代码.文件名.as_str()),
                         行: line,
                         函数值: Rc::from(caller.名称.as_str()),
                     };
                     if e.回溯.last().map(|t| (t.文件.clone(), t.行, t.函数值.clone()))
-                        != Some((entry.文件.clone(), entry.行, entry.函数值.clone()))
+                        != Some((条目.文件.clone(), 条目.行, 条目.函数值.clone()))
                     {
-                        e.回溯.push(entry);
+                        e.回溯.push(条目);
                     }
                 }
                 Err(e)
@@ -5212,7 +5212,7 @@ impl 虚拟机 {
         defaults: &[值],
         实参: Vec<值>,
         kwargs: Vec<(String, 值)>,
-        frame: &mut 帧,
+        帧: &mut 帧,
     ) -> Result<(), 运行时错误> {
         // 形参不一定落在局部槽里：被内层函数捕获的形参会被符号表升级成闭包单元，
         // 那时它只出现在 `cellvars` 里，必须写进单元而不是 `局部`。
@@ -5229,15 +5229,15 @@ impl 虚拟机 {
             }
             None
         }
-        fn 放入(frame: &mut 帧, code: &代码对象, 名称: &str, v: 值) -> bool {
+        fn 放入(帧: &mut 帧, code: &代码对象, 名称: &str, v: 值) -> bool {
             match 槽位(code, 名称) {
                 Some(槽::Local(i)) => {
-                    frame.局部[i] = v;
+                    帧.局部[i] = v;
                     true
                 }
                 Some(槽::Cell(i)) => {
                     // 帧单元数组布局是 `[自由变量..., 闭包单元...]`，形参落单元时要跳过自由变量。
-                    *frame.单元[code.自由变量表.len() + i].borrow_mut() = v;
+                    *帧.单元[code.自由变量表.len() + i].borrow_mut() = v;
                     true
                 }
                 None => false,
@@ -5259,7 +5259,7 @@ impl 虚拟机 {
         }
         for i in 0..npos.min(实参.len()) {
             let 名称 = code.参数名表[i].clone();
-            if 放入(frame, code, &名称, 实参[i].clone()) {
+            if 放入(帧, code, &名称, 实参[i].clone()) {
                 assigned.push(名称);
             }
         }
@@ -5270,7 +5270,7 @@ impl 虚拟机 {
             } else {
                 Vec::new()
             };
-            if 放入(frame, code, &va, 值::元组(Rc::new(extra))) {
+            if 放入(帧, code, &va, 值::元组(Rc::new(extra))) {
                 assigned.push(va);
             }
         }
@@ -5280,7 +5280,7 @@ impl 虚拟机 {
             let mut hit = false;
             for (i, an) in code.参数名表.iter().enumerate() {
                 if an == &k && i < npos {
-                    if 放入(frame, code, an, v.clone()) {
+                    if 放入(帧, code, an, v.clone()) {
                         assigned.push(an.clone());
                     }
                     hit = true;
@@ -5292,7 +5292,7 @@ impl 虚拟机 {
             }
             if let Some(i) = code.仅关键字参数名表.iter().position(|n| n == &k) {
                 let kn = code.仅关键字参数名表[i].clone();
-                if 放入(frame, code, &kn, v.clone()) {
+                if 放入(帧, code, &kn, v.clone()) {
                     assigned.push(kn);
                 }
                 continue;
@@ -5311,7 +5311,7 @@ impl 虚拟机 {
             for (k, v) in extra_kwargs {
                 d.插入(值::文本(Rc::from(k.as_str())), v);
             }
-            if 放入(frame, code, &ka, 值::新建字典(d)) {
+            if 放入(帧, code, &ka, 值::新建字典(d)) {
                 assigned.push(ka);
             }
         }
@@ -5331,7 +5331,7 @@ impl 虚拟机 {
                 let 名称 = code.参数名表[i].clone();
                 if 槽位(code, &名称).is_some() && !assigned.iter().any(|n| n == &名称) {
                     let v = defaults[i - (npos - ndef)].clone();
-                    if 放入(frame, code, &名称, v) {
+                    if 放入(帧, code, &名称, v) {
                         assigned.push(名称);
                     }
                 }
@@ -5341,7 +5341,7 @@ impl 虚拟机 {
         for kn in &code.仅关键字参数名表 {
             let 名称 = kn.clone();
             if 槽位(code, &名称).is_some() && !assigned.iter().any(|n| n == &名称) {
-                放入(frame, code, &名称, 值::空);
+                放入(帧, code, &名称, 值::空);
             }
         }
         Ok(())
@@ -6018,10 +6018,10 @@ impl 虚拟机 {
             .last()
             .map(|f| f.全局变量表.clone())
             .unwrap_or_else(|| self.全局变量表.clone());
-        let mut frame = 帧::新建(code.clone(), globals, Vec::new());
-        frame.类命名空间 = Some(ns.clone());
+        let mut 帧 = 帧::新建(code.clone(), globals, Vec::new());
+        帧.类命名空间 = Some(ns.clone());
         let base = self.帧列表.len();
-        self.帧列表.push(frame);
+        self.帧列表.push(帧);
         let keep_before = self.保留已完成;
         self.保留已完成 = true;
         let r = self.运行(base);
@@ -6470,7 +6470,7 @@ impl 虚拟机 {
                 let b = g.borrow();
                 if b.已完成 {
                     Ok(format!("<生成器 {}（已结束）>", b.名称))
-                } else if b.frame.is_some() {
+                } else if b.帧.is_some() {
                     Ok(format!("<生成器 {}（运行中）>", b.名称))
                 } else {
                     Ok(format!("<生成器 {}>", b.名称))
@@ -6953,7 +6953,7 @@ impl crate::虚拟机::生成器对象 {
     /// 挂起的生成器帧不在 `虚拟机.frames` 里 —— 它被搬进了生成器对象，
     /// 所以必须从生成器这边补上，否则帧里的局部变量会被当成垃圾清掉。
     pub fn 回溯子项(&self, 输出: &mut Vec<值>) {
-        if let Some(f) = self.frame.as_ref() {
+        if let Some(f) = self.帧.as_ref() {
             输出.extend(f.栈.iter().cloned());
             输出.extend(f.局部.iter().cloned());
             for c in f.单元.iter() {

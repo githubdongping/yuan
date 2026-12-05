@@ -186,9 +186,9 @@ impl<'a> 函数编译器<'a> {
         self.a.弹出元素(寄存器::帧指针);
         self.a.ret();
         // 回填帧大小（16 字节对齐）。
-        let frame = (8 * self.nslots + 15) & !15;
+        let 帧 = (8 * self.nslots + 15) & !15;
         let mut bytes = self.a.into_bytes();
-        bytes[self.frame_patch..self.frame_patch + 4].copy_from_slice(&(frame as i32).to_le_bytes());
+        bytes[self.frame_patch..self.frame_patch + 4].copy_from_slice(&(帧 as i32).to_le_bytes());
         原生函数 {
             名称: self.f.名称.clone(),
             元数: self.元数,

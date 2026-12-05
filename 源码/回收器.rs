@@ -396,7 +396,7 @@ pub fn 回收(roots: &[值]) -> usize {
     for (i, g) in gens.iter().enumerate() {
         if !marked[base + i] {
             let mut b = g.borrow_mut();
-            b.frame = None;
+            b.帧 = None;
             b.返回值 = None;
             b.已完成 = true;
             drop(b);

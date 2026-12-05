@@ -555,7 +555,7 @@ fn 运行原生(src: &str, filename: &str) -> Result<(), i32> {
             return Err(1);
         }
     };
-    let entry = match native.函数.iter().find(|f| f.元数 == 0 && (f.名称 == "主" || f.名称 == "main")) {
+    let 条目 = match native.函数.iter().find(|f| f.元数 == 0 && (f.名称 == "主" || f.名称 == "main")) {
         Some(f) => f.名称.clone(),
         None => {
             println!("（没有无参数的 `主` 函数，只编不跑）");
@@ -564,7 +564,7 @@ fn 运行原生(src: &str, filename: &str) -> Result<(), i32> {
     };
 
     let np = unsafe {
-        match jit.call(&entry, &[]) {
+        match jit.call(&条目, &[]) {
             Ok(v) => v,
             Err(e) => {
                 eprintln!("原生调用失败：{}", e);
@@ -572,12 +572,12 @@ fn 运行原生(src: &str, filename: &str) -> Result<(), i32> {
             }
         }
     };
-    println!("原生执行 {}() = {}", entry, np);
-    let ip = match 运行解释(src, filename, &entry) {
+    println!("原生执行 {}() = {}", 条目, np);
+    let ip = match 运行解释(src, filename, &条目) {
         Ok(v) => v,
         Err(code) => return Err(code),
     };
-    println!("解释执行 {}() = {}", entry, ip);
+    println!("解释执行 {}() = {}", 条目, ip);
     if np == ip {
         println!("一致 ✓");
         Ok(())
@@ -587,8 +587,8 @@ fn 运行原生(src: &str, filename: &str) -> Result<(), i32> {
     }
 }
 
-/// 用解释器跑同一个模块并调用 `entry()`，作为对拍基准。
-fn 运行解释(src: &str, filename: &str, entry: &str) -> Result<i64, i32> {
+/// 用解释器跑同一个模块并调用 `条目()`，作为对拍基准。
+fn 运行解释(src: &str, filename: &str, 条目: &str) -> Result<i64, i32> {
     let code = match 编译源码(src, filename) {
         Ok(c) => c,
         Err(e) => {
@@ -607,10 +607,10 @@ fn 运行解释(src: &str, filename: &str, entry: &str) -> Result<i64, i32> {
         打印运行时错误(&e);
         return Err(1);
     }
-    let f = match vm.全局变量表.borrow().get(entry).cloned() {
+    let f = match vm.全局变量表.borrow().get(条目).cloned() {
         Some(f) => f,
         None => {
-            eprintln!("全局里没有 `{}`", entry);
+            eprintln!("全局里没有 `{}`", 条目);
             return Err(1);
         }
     };
@@ -618,7 +618,7 @@ fn 运行解释(src: &str, filename: &str, entry: &str) -> Result<i64, i32> {
         Ok(值::整数(i)) => Ok(i),
         Ok(值::布尔(b)) => Ok(b as i64),
         Ok(其他) => {
-            eprintln!("`{}` 返回的不是整数：{:?}", entry, 其他);
+            eprintln!("`{}` 返回的不是整数：{:?}", 条目, 其他);
             Err(1)
         }
         Err(e) => {
@@ -659,8 +659,8 @@ fn 渲染失败(e: &yuanyu::运行时错误) {
     if !e.回溯.is_empty() {
         eprintln!("回溯（最近调用在后）：");
         // 帧栈是从内到外收集的，展示时反过来（最近调用在后）。
-        for entry in e.回溯.iter().rev() {
-            eprintln!("  {}", entry);
+        for 条目 in e.回溯.iter().rev() {
+            eprintln!("  {}", 条目);
         }
     }
     eprintln!("{}", e);
@@ -713,8 +713,8 @@ fn 父进程名() -> Option<String> {
     #[link(name = "kernel32")]
     extern "system" {
         fn CreateToolhelp32Snapshot(flags: u32, pid: u32) -> isize;
-        fn Process32FirstW(快照: isize, entry: *mut 进程项) -> i32;
-        fn Process32NextW(快照: isize, entry: *mut 进程项) -> i32;
+        fn Process32FirstW(快照: isize, 条目: *mut 进程项) -> i32;
+        fn Process32NextW(快照: isize, 条目: *mut 进程项) -> i32;
         fn CloseHandle(h: isize) -> i32;
     }
     unsafe {
