@@ -78,6 +78,8 @@ pub mod 包管理;
 pub mod 窄接口;
 #[path = "扩展加载.rs"]
 pub mod 扩展加载;
+#[path = "插件加载.rs"]
+pub mod 插件加载;
 #[path = "语言服务.rs"]
 pub mod 语言服务;
 #[path = "界面.rs"]

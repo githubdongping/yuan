@@ -1097,6 +1097,13 @@ fn 装载扩展(虚机: &mut yuanyu::虚拟机::虚拟机) {
     for (名称, 模块值) in 模块集 {
         虚机.模块表.borrow_mut().insert(名称, 模块值);
     }
+    // 插件（第一方模块外置）：<exe目录>\插件、当前目录\插件、源语言插件路径。
+    let 程序目录 = std::env::current_exe()
+        .ok()
+        .and_then(|p| p.parent().map(|x| x.to_path_buf()));
+    for (名称, 模块值) in yuanyu::插件加载::加载全部(程序目录.as_deref()) {
+        虚机.模块表.borrow_mut().insert(名称, 模块值);
+    }
 }
 
 fn 打印用法() {
