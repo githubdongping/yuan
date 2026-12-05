@@ -115,7 +115,7 @@ impl ModBuilder {
 
 // -- 数学 ---------------------------------------------------------------
 
-fn m_sqrt(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 数学_平方根(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let x = num(&args, 0)?;
     if x < 0.0 {
         return Err(RuntimeError::new("ValueError", "开方：不能对负数开平方"));
@@ -123,27 +123,27 @@ fn m_sqrt(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(float(x.sqrt()))
 }
 
-fn m_pow(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 数学_乘方(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(float(num(&args, 0)?.powf(num(&args, 1)?)))
 }
 
-fn m_trunc(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 数学_截断(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(float(num(&args, 0)?.trunc()))
 }
 
-fn m_ceil(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 数学_向上取整(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(Value::Int(num(&args, 0)?.ceil() as i64))
 }
 
-fn m_floor(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 数学_向下取整(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(Value::Int(num(&args, 0)?.floor() as i64))
 }
 
-fn m_fabs(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 数学_绝对值(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(float(num(&args, 0)?.abs()))
 }
 
-fn m_log(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 数学_对数(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let x = num(&args, 0)?;
     let base = if args.len() > 1 { Some(num(&args, 1)?) } else { None };
     if x <= 0.0 {
@@ -155,7 +155,7 @@ fn m_log(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     }))
 }
 
-fn m_log2(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 数学_对数2(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let x = num(&args, 0)?;
     if x <= 0.0 {
         return Err(RuntimeError::new("ValueError", "对数：参数必须为正数"));
@@ -163,7 +163,7 @@ fn m_log2(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(float(x.log2()))
 }
 
-fn m_log10(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 数学_对数10(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let x = num(&args, 0)?;
     if x <= 0.0 {
         return Err(RuntimeError::new("ValueError", "对数：参数必须为正数"));
@@ -171,47 +171,47 @@ fn m_log10(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(float(x.log10()))
 }
 
-fn m_sin(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 数学_正弦(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(float(num(&args, 0)?.sin()))
 }
 
-fn m_cos(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 数学_余弦(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(float(num(&args, 0)?.cos()))
 }
 
-fn m_tan(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 数学_正切(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(float(num(&args, 0)?.tan()))
 }
 
-fn m_asin(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 数学_反正弦(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(float(num(&args, 0)?.asin()))
 }
 
-fn m_acos(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 数学_反余弦(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(float(num(&args, 0)?.acos()))
 }
 
-fn m_atan(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 数学_反正切(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(float(num(&args, 0)?.atan()))
 }
 
-fn m_atan2(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 数学_反正切2(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(float(num(&args, 0)?.atan2(num(&args, 1)?)))
 }
 
-fn m_hypot(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 数学_斜边(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(float(num(&args, 0)?.hypot(num(&args, 1)?)))
 }
 
-fn m_degrees(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 数学_角度(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(float(num(&args, 0)?.to_degrees()))
 }
 
-fn m_radians(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 数学_弧度(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(float(num(&args, 0)?.to_radians()))
 }
 
-fn m_gcd(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 数学_最大公约数(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let mut a = int(&args, 0)?.abs();
     let mut b = int(&args, 1)?.abs();
     while b != 0 {
@@ -222,7 +222,7 @@ fn m_gcd(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(Value::Int(a))
 }
 
-fn m_factorial(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 数学_阶乘(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let n = int(&args, 0)?;
     if n < 0 {
         return Err(RuntimeError::new("ValueError", "阶乘：参数不能为负数"));
@@ -234,25 +234,25 @@ fn m_factorial(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(Value::Int(acc))
 }
 
-fn m_isfinite(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 数学_有限(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(Value::Bool(num(&args, 0)?.is_finite()))
 }
 
-fn m_isnan(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 数学_非数值(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(Value::Bool(num(&args, 0)?.is_nan()))
 }
 
-fn m_isinf(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 数学_无穷(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(Value::Bool(num(&args, 0)?.is_infinite()))
 }
 
 /// 指数。
-fn m_exp(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 数学_指数(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(float(num(&args, 0)?.exp()))
 }
 
 /// 伽马函数（Lanczos 近似，与 CPython 的 lgamma 同量级精度）。
-fn m_gamma(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 数学_伽马(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let x = num(&args, 0)?;
     if x == 0.0 || (x < 0.0 && x.fract() == 0.0) {
         return Err(RuntimeError::new("ValueError", "math domain error"));
@@ -293,7 +293,7 @@ fn gamma_lanczos(x: f64) -> f64 {
 }
 
 /// 精确求和（Kahan 补偿，`数学.fsum([0.1, 0.2, 0.3]) == 0.6`）。
-fn m_fsum(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 数学_精确求和(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let items = 取迭代项(vm, args.get(0).ok_or_else(|| RuntimeError::new("TypeError", "精确求和 需要一个可迭代对象"))?)?;
     let mut s = 0.0f64;
     let mut c = 0.0f64;
@@ -314,44 +314,44 @@ fn 建数学() -> Value {
         .value("无穷", "inf", float(f64::INFINITY))
         .value("非数值", "nan", float(f64::NAN))
         .value("二倍圆周率", "tau", float(std::f64::consts::TAU))
-        .func("开方", "sqrt", m_sqrt)
-        .func("幂", "pow", m_pow)
-        .func("截断", "trunc", m_trunc)
-        .func("向上取整", "ceil", m_ceil)
-        .func("向下取整", "floor", m_floor)
-        .func("绝对值", "fabs", m_fabs)
-        .func("对数", "log", m_log)
-        .func("以二为底对数", "log2", m_log2)
-        .func("以十为底对数", "log10", m_log10)
-        .func("正弦", "sin", m_sin)
-        .func("余弦", "cos", m_cos)
-        .func("正切", "tan", m_tan)
-        .func("反正弦", "asin", m_asin)
-        .func("反余弦", "acos", m_acos)
-        .func("反正切", "atan", m_atan)
-        .func("反正切2", "atan2", m_atan2)
-        .func("勾股", "hypot", m_hypot)
-        .func("度转弧度", "radians", m_radians)
-        .func("弧度转度", "degrees", m_degrees)
-        .func("最大公约数", "gcd", m_gcd)
-        .func("阶乘", "factorial", m_factorial)
-        .func("是否有限", "isfinite", m_isfinite)
-        .func("是否非数值", "isnan", m_isnan)
-        .func("是否无穷", "isinf", m_isinf)
-        .func("是否近似", "isclose", m_isclose)
-        .func("整数开方", "isqrt", m_isqrt)
-        .func("组合数", "comb", m_comb)
-        .func("排列数", "perm", m_perm)
-        .func("连乘", "prod", m_prod)
-        .func("浮点余数", "fmod", m_fmod)
-        .func("复制符号", "copysign", m_copysign)
-        .func("欧几里得距离", "dist", m_dist)
-        .func("最小公倍数", "lcm", m_lcm)
-        .func("对数1加", "log1p", m_log1p)
-        .func("自然幂减一", "expm1", m_expm1)
-        .func("指数", "exp", m_exp)
-        .func("伽马", "gamma", m_gamma)
-        .func("精确求和", "fsum", m_fsum);
+        .func("开方", "sqrt", 数学_平方根)
+        .func("幂", "pow", 数学_乘方)
+        .func("截断", "trunc", 数学_截断)
+        .func("向上取整", "ceil", 数学_向上取整)
+        .func("向下取整", "floor", 数学_向下取整)
+        .func("绝对值", "fabs", 数学_绝对值)
+        .func("对数", "log", 数学_对数)
+        .func("以二为底对数", "log2", 数学_对数2)
+        .func("以十为底对数", "log10", 数学_对数10)
+        .func("正弦", "sin", 数学_正弦)
+        .func("余弦", "cos", 数学_余弦)
+        .func("正切", "tan", 数学_正切)
+        .func("反正弦", "asin", 数学_反正弦)
+        .func("反余弦", "acos", 数学_反余弦)
+        .func("反正切", "atan", 数学_反正切)
+        .func("反正切2", "atan2", 数学_反正切2)
+        .func("勾股", "hypot", 数学_斜边)
+        .func("度转弧度", "radians", 数学_弧度)
+        .func("弧度转度", "degrees", 数学_角度)
+        .func("最大公约数", "gcd", 数学_最大公约数)
+        .func("阶乘", "factorial", 数学_阶乘)
+        .func("是否有限", "isfinite", 数学_有限)
+        .func("是否非数值", "isnan", 数学_非数值)
+        .func("是否无穷", "isinf", 数学_无穷)
+        .func("是否近似", "isclose", 数学_相等近似)
+        .func("整数开方", "isqrt", 数学_整数开方)
+        .func("组合数", "comb", 数学_组合数)
+        .func("排列数", "perm", 数学_排列数)
+        .func("连乘", "prod", 数学_连乘)
+        .func("浮点余数", "fmod", 数学_浮点余数)
+        .func("复制符号", "copysign", 数学_复制符号)
+        .func("欧几里得距离", "dist", 数学_欧几里得距离)
+        .func("最小公倍数", "lcm", 数学_最小公倍数)
+        .func("对数1加", "log1p", 数学_对数1加)
+        .func("自然幂减一", "expm1", 数学_自然幂减一)
+        .func("指数", "exp", 数学_指数)
+        .func("伽马", "gamma", 数学_伽马)
+        .func("精确求和", "fsum", 数学_精确求和);
     b.finish("数学")
 }
 
@@ -3234,7 +3234,7 @@ fn 建命令行参数() -> Value {
 // -- 单元测试（unittest 的轻量子集） ------------------------------------
 
 /// 断言相等。
-fn ut_assert_equal(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 单元测试_断言相等(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let a = want(&args, 0)?;
     let b = want(&args, 1)?;
     let same = vm.compare(crate::语法树::CmpOp::Eq, &a, &b)?.is_truthy();
@@ -3247,7 +3247,7 @@ fn ut_assert_equal(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError>
 }
 
 /// 断言不等。
-fn ut_assert_not_equal(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 单元测试_断言不等(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let a = want(&args, 0)?;
     let b = want(&args, 1)?;
     let same = vm.compare(crate::语法树::CmpOp::Eq, &a, &b)?.is_truthy();
@@ -3259,7 +3259,7 @@ fn ut_assert_not_equal(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeEr
 }
 
 /// 断言为真。
-fn ut_assert_true(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 单元测试_断言真(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let a = want(&args, 0)?;
     if !a.is_truthy() {
         return Err(RuntimeError::new("AssertionError", "断言失败：不是真"));
@@ -3268,7 +3268,7 @@ fn ut_assert_true(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> 
 }
 
 /// 断言为假。
-fn ut_assert_false(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 单元测试_断言假(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let a = want(&args, 0)?;
     if a.is_truthy() {
         return Err(RuntimeError::new("AssertionError", "断言失败：不是假"));
@@ -3277,7 +3277,7 @@ fn ut_assert_false(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError>
 }
 
 /// 断言抛出某种异常。
-fn ut_assert_raises(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 单元测试_断言抛出(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let exc_name = string(&args, 0)?;
     let f = want(&args, 1)?;
     let r = vm.call_value(&f, vec![], vec![]);
@@ -3302,7 +3302,7 @@ fn 异常名中文(en: &str) -> String {
 }
 
 /// 记录一次通过的断言。
-fn ut_count(pass: bool) {
+fn 单元测试_计数(pass: bool) {
     UT_STATE.with(|s| {
         let mut st = s.borrow_mut();
         if pass {
@@ -3318,36 +3318,36 @@ thread_local! {
 }
 
 /// 测试用例：注册一个测试函数并立刻运行。
-fn ut_test_case(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 单元测试_用例(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let f = want(&args, 0)?;
     let r = vm.call_value(&f, vec![], vec![]);
     match r {
         Ok(_) => {
-            ut_count(true);
+            单元测试_计数(true);
             Ok(Value::None)
         }
         Err(e) => {
-            ut_count(false);
+            单元测试_计数(false);
             Err(e)
         }
     }
 }
 
 /// 测试用例：注册一个测试函数（不立即运行）。
-fn ut_suite(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 单元测试_套件(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let _ = vm;
     let _ = args;
     Ok(Value::None)
 }
 
 /// 断言统计。
-fn ut_count_result(_vm: &mut Vm, _args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 单元测试_结果计数(_vm: &mut Vm, _args: Vec<Value>) -> Result<Value, RuntimeError> {
     let (ok, bad) = UT_STATE.with(|s| *s.borrow());
     Ok(list(vec![Value::Int(ok as i64), Value::Int(bad as i64)]))
 }
 
 /// 重置断言统计。
-fn ut_reset(_vm: &mut Vm, _args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 单元测试_重置(_vm: &mut Vm, _args: Vec<Value>) -> Result<Value, RuntimeError> {
     UT_STATE.with(|s| *s.borrow_mut() = (0, 0));
     Ok(Value::None)
 }
@@ -3355,15 +3355,15 @@ fn ut_reset(_vm: &mut Vm, _args: Vec<Value>) -> Result<Value, RuntimeError> {
 /// 单元测试模块。
 fn 建单元测试() -> Value {
     let mut b = ModBuilder::new();
-    b.func("断言相等", "assertEqual", ut_assert_equal)
-        .func("断言不等", "assertNotEqual", ut_assert_not_equal)
-        .func("断言为真", "assertTrue", ut_assert_true)
-        .func("断言为假", "assertFalse", ut_assert_false)
-        .func("断言抛出", "assertRaises", ut_assert_raises)
-        .func("测试用例", "TestCase", ut_test_case)
-        .func("测试集", "TestSuite", ut_suite)
-        .func("统计", "count", ut_count_result)
-        .func("重置", "reset", ut_reset);
+    b.func("断言相等", "assertEqual", 单元测试_断言相等)
+        .func("断言不等", "assertNotEqual", 单元测试_断言不等)
+        .func("断言为真", "assertTrue", 单元测试_断言真)
+        .func("断言为假", "assertFalse", 单元测试_断言假)
+        .func("断言抛出", "assertRaises", 单元测试_断言抛出)
+        .func("测试用例", "TestCase", 单元测试_用例)
+        .func("测试集", "TestSuite", 单元测试_套件)
+        .func("统计", "count", 单元测试_结果计数)
+        .func("重置", "reset", 单元测试_重置);
     b.finish("单元测试")
 }
 
@@ -5256,7 +5256,7 @@ fn 建集合工具() -> Value {
 
 // —— 数学补齐（math 的其余常用函数） ——
 
-fn m_isclose(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 数学_相等近似(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let a = num(&args, 0)?;
     let b = num(&args, 1)?;
     let rel = if args.len() > 2 { num(&args, 2)? } else { 1e-9 };
@@ -5269,7 +5269,7 @@ fn m_isclose(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(Value::Bool(diff <= tol))
 }
 
-fn m_isqrt(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 数学_整数开方(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let n = int(&args, 0)?;
     if n < 0 {
         return Err(text("isqrt() argument must be nonnegative"));
@@ -5298,7 +5298,7 @@ fn combinatoric(n: i64, k: i64) -> Result<i64, RuntimeError> {
     Ok(result as i64)
 }
 
-fn m_comb(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 数学_组合数(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let n = int(&args, 0)?;
     let k = int(&args, 1)?;
     if n < 0 || k < 0 {
@@ -5310,7 +5310,7 @@ fn m_comb(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(Value::Int(combinatoric(n, k.min(n - k))?))
 }
 
-fn m_perm(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 数学_排列数(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let n = int(&args, 0)?;
     let k = match args.get(1) {
         Some(v) => v.as_int().unwrap_or(n),
@@ -5332,7 +5332,7 @@ fn m_perm(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(Value::Int(result as i64))
 }
 
-fn m_prod(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 数学_连乘(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let items = vm.iterate_to_vec(&want(&args, 0)?)?;
     let mut acc = Value::Int(1);
     for it in items {
@@ -5341,7 +5341,7 @@ fn m_prod(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(acc)
 }
 
-fn m_fmod(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 数学_浮点余数(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let a = num(&args, 0)?;
     let b = num(&args, 1)?;
     if b == 0.0 {
@@ -5350,13 +5350,13 @@ fn m_fmod(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(float(a % b))
 }
 
-fn m_copysign(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 数学_复制符号(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let a = num(&args, 0)?;
     let b = num(&args, 1)?;
     Ok(float(a.copysign(b)))
 }
 
-fn m_dist(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 数学_欧几里得距离(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let p = vm.iterate_to_vec(&want(&args, 0)?)?;
     let q = vm.iterate_to_vec(&want(&args, 1)?)?;
     if p.len() != q.len() {
@@ -5379,7 +5379,7 @@ fn m_dist(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(float(sum.sqrt()))
 }
 
-fn m_lcm(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 数学_最小公倍数(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let a = int(&args, 0)?.abs();
     let b = int(&args, 1)?.abs();
     if a == 0 || b == 0 {
@@ -5396,11 +5396,11 @@ fn m_lcm(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(Value::Int(a / gcd(a, b) * b))
 }
 
-fn m_log1p(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 数学_对数1加(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(float(num(&args, 0)?.ln_1p()))
 }
 
-fn m_expm1(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 数学_自然幂减一(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(float(num(&args, 0)?.exp_m1()))
 }
 
@@ -6239,34 +6239,34 @@ fn dbg_set_breakpoint(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeErr
 
 fn 建配置() -> Value {
     let mut b = ModBuilder::new();
-    b.func("配置", "ConfigParser", cfg_new)
-        .func("读", "read", cfg_read)
-        .func("读文本", "read_string", cfg_read)
-        .func("写", "write", cfg_write)
-        .func("取", "get", cfg_get)
-        .func("设", "set", cfg_set)
-        .func("段", "sections", cfg_sections)
-        .func("项", "items", cfg_items)
-        .func("有", "has_option", cfg_has)
-        .func("有段", "has_section", cfg_has_section);
+    b.func("配置", "ConfigParser", 配置_新建)
+        .func("读", "read", 配置_读)
+        .func("读文本", "read_string", 配置_读)
+        .func("写", "write", 配置_写)
+        .func("取", "get", 配置_取)
+        .func("设", "set", 配置_设)
+        .func("段", "sections", 配置_段名)
+        .func("项", "items", 配置_项)
+        .func("有", "has_option", 配置_有)
+        .func("有段", "has_section", 配置_有段);
     b.finish("配置")
 }
 
-fn cfg_new(_vm: &mut Vm, _args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 配置_新建(_vm: &mut Vm, _args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(Value::new_dict(crate::值::PyDict::new()))
 }
 
-fn cfg_read(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 配置_读(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let raw = string(&args, 0)?;
     // 是真实文件就读文件，否则当配置文本本身（方便 `读文本`）。
     let text = match std::fs::read_to_string(&raw) {
         Ok(t) => t,
         Err(_) => raw,
     };
-    Ok(cfg_parse(&text))
+    Ok(配置_解析(&text))
 }
 
-fn cfg_parse(text: &str) -> Value {
+fn 配置_解析(text: &str) -> Value {
     let cfg = Value::new_dict(crate::值::PyDict::new());
     let mut cur: Option<Rc<RefCell<crate::值::PyDict>>> = None;
     for raw in text.lines() {
@@ -6295,7 +6295,7 @@ fn cfg_parse(text: &str) -> Value {
     cfg
 }
 
-fn cfg_write(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 配置_写(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let cfg = want(&args, 0)?;
     let path = string(&args, 1)?;
     let Value::Dict(d) = &cfg else {
@@ -6308,7 +6308,7 @@ fn cfg_write(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
         if let Value::Dict(sd) = &sec {
             out.push_str(&format!("[{}]\n", name));
             for (k, v) in sd.borrow().items() {
-                out.push_str(&format!("{} = {}\n", cfg_text(&k), cfg_text(&v)));
+                out.push_str(&format!("{} = {}\n", 配置_转文本(&k), 配置_转文本(&v)));
             }
             out.push('\n');
         }
@@ -6319,14 +6319,14 @@ fn cfg_write(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(Value::None)
 }
 
-fn cfg_text(v: &Value) -> String {
+fn 配置_转文本(v: &Value) -> String {
     match v {
         Value::Str(s) => s.to_string(),
         other => format!("{:?}", other),
     }
 }
 
-fn cfg_section(cfg: &Value, name: &str) -> Option<Rc<RefCell<crate::值::PyDict>>> {
+fn 配置_段(cfg: &Value, name: &str) -> Option<Rc<RefCell<crate::值::PyDict>>> {
     let Value::Dict(d) = cfg else { return None };
     let b = d.borrow();
     match b.get(&Value::Str(Rc::from(name))) {
@@ -6335,11 +6335,11 @@ fn cfg_section(cfg: &Value, name: &str) -> Option<Rc<RefCell<crate::值::PyDict>
     }
 }
 
-fn cfg_get(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 配置_取(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let cfg = want(&args, 0)?;
     let sec = string(&args, 1)?;
     let key = string(&args, 2)?;
-    match cfg_section(&cfg, &sec) {
+    match 配置_段(&cfg, &sec) {
         Some(s) => match s.borrow().get(&Value::Str(Rc::from(key.as_str()))) {
             Some(v) => Ok(v.clone()),
             None => match args.get(3) {
@@ -6360,7 +6360,7 @@ fn cfg_get(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     }
 }
 
-fn cfg_set(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 配置_设(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let cfg = want(&args, 0)?;
     let sec = string(&args, 1)?;
     let key = string(&args, 2)?;
@@ -6368,7 +6368,7 @@ fn cfg_set(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let Value::Dict(d) = &cfg else {
         return Err(text("配置.设 的第一个参数必须是配置字典"));
     };
-    let sec_dict = match cfg_section(&cfg, &sec) {
+    let sec_dict = match 配置_段(&cfg, &sec) {
         Some(s) => s,
         None => {
             let s = Rc::new(RefCell::new(crate::值::PyDict::new()));
@@ -6383,17 +6383,17 @@ fn cfg_set(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(Value::None)
 }
 
-fn cfg_sections(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 配置_段名(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let cfg = want(&args, 0)?;
     let Value::Dict(d) = &cfg else { return Ok(Value::new_list(Vec::new())) };
     let keys: Vec<Value> = d.borrow().keys().into_iter().collect();
     Ok(Value::new_list(keys))
 }
 
-fn cfg_items(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 配置_项(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let cfg = want(&args, 0)?;
     let sec = string(&args, 1)?;
-    match cfg_section(&cfg, &sec) {
+    match 配置_段(&cfg, &sec) {
         Some(s) => {
             let mut out = crate::值::PyDict::new();
             for (k, v) in s.borrow().items() {
@@ -6405,20 +6405,20 @@ fn cfg_items(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     }
 }
 
-fn cfg_has(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 配置_有(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let cfg = want(&args, 0)?;
     let sec = string(&args, 1)?;
     let key = string(&args, 2)?;
-    let has = cfg_section(&cfg, &sec)
+    let has = 配置_段(&cfg, &sec)
         .map(|s| s.borrow().get(&Value::Str(Rc::from(key.as_str()))).is_some())
         .unwrap_or(false);
     Ok(Value::Bool(has))
 }
 
-fn cfg_has_section(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 配置_有段(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let cfg = want(&args, 0)?;
     let sec = string(&args, 1)?;
-    Ok(Value::Bool(cfg_section(&cfg, &sec).is_some()))
+    Ok(Value::Bool(配置_段(&cfg, &sec).is_some()))
 }
 
 // ———————————————————————————————————————————————————————————
@@ -6771,41 +6771,41 @@ fn sw_capwords(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
 
 fn 建队列() -> Value {
     let mut b = ModBuilder::new();
-    b.func("队列", "Queue", q_new)
-        .func("后进先出", "LifoQueue", q_lifo)
-        .func("优先队列", "PriorityQueue", q_priority)
-        .func("入队", "put", q_put)
-        .func("出队", "get", q_get)
-        .func("空", "empty", q_empty)
-        .func("大小", "qsize", q_size)
-        .func("清空", "clear", q_clear);
+    b.func("队列", "Queue", 队列_新建)
+        .func("后进先出", "LifoQueue", 队列_后进先出)
+        .func("优先队列", "PriorityQueue", 队列_优先)
+        .func("入队", "put", 队列_入队)
+        .func("出队", "get", 队列_出队)
+        .func("空", "empty", 队列_空)
+        .func("大小", "qsize", 队列_大小)
+        .func("清空", "clear", 队列_清空);
     b.finish("队列")
 }
 
-fn q_new(_vm: &mut Vm, _args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 队列_新建(_vm: &mut Vm, _args: Vec<Value>) -> Result<Value, RuntimeError> {
     let mut d = crate::值::PyDict::new();
     d.insert(text_value("类型"), text_value("先进先出"));
     d.insert(text_value("数据"), Value::new_list(Vec::new()));
     Ok(Value::new_dict(d))
 }
 
-fn q_lifo(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
-    let v = q_new(vm, args)?;
+fn 队列_后进先出(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+    let v = 队列_新建(vm, args)?;
     if let Value::Dict(d) = &v {
         d.borrow_mut().insert(text_value("类型"), text_value("后进先出"));
     }
     Ok(v)
 }
 
-fn q_priority(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
-    let v = q_new(vm, args)?;
+fn 队列_优先(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+    let v = 队列_新建(vm, args)?;
     if let Value::Dict(d) = &v {
         d.borrow_mut().insert(text_value("类型"), text_value("优先"));
     }
     Ok(v)
 }
 
-fn q_list(v: &Value) -> Option<Rc<RefCell<Vec<Value>>>> {
+fn 队列_数据(v: &Value) -> Option<Rc<RefCell<Vec<Value>>>> {
     let Value::Dict(d) = v else { return None };
     match d.borrow().get(&text_value("数据")) {
         Some(Value::List(l)) => Some(l.clone()),
@@ -6813,7 +6813,7 @@ fn q_list(v: &Value) -> Option<Rc<RefCell<Vec<Value>>>> {
     }
 }
 
-fn q_kind(v: &Value) -> String {
+fn 队列_类型(v: &Value) -> String {
     let Value::Dict(d) = v else { return "先进先出".to_string() };
     match d.borrow().get(&text_value("类型")) {
         Some(Value::Str(s)) => s.to_string(),
@@ -6821,11 +6821,11 @@ fn q_kind(v: &Value) -> String {
     }
 }
 
-fn q_put(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 队列_入队(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let obj = want(&args, 0)?;
-    let q = q_list(&obj).ok_or_else(|| text("队列.入队 的第一个参数必须是队列对象"))?;
+    let q = 队列_数据(&obj).ok_or_else(|| text("队列.入队 的第一个参数必须是队列对象"))?;
     let v = want(&args, 1)?;
-    if q_kind(&obj) == "优先" {
+    if 队列_类型(&obj) == "优先" {
         // 优先队列：按数值升序插入（相等时保持入队顺序）。
         let mut q = q.borrow_mut();
         let n = v.as_number().map(|n| n.as_f64()).unwrap_or(f64::INFINITY);
@@ -6844,37 +6844,37 @@ fn q_put(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(Value::None)
 }
 
-fn q_get(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 队列_出队(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let obj = want(&args, 0)?;
-    let q = q_list(&obj).ok_or_else(|| text("队列.出队 的第一个参数必须是队列对象"))?;
+    let q = 队列_数据(&obj).ok_or_else(|| text("队列.出队 的第一个参数必须是队列对象"))?;
     let mut q = q.borrow_mut();
     if q.is_empty() {
         return Err(RuntimeError::new("队列为空", "队列为空"));
     }
-    if q_kind(&obj) == "后进先出" {
+    if 队列_类型(&obj) == "后进先出" {
         Ok(q.pop().unwrap())
     } else {
         Ok(q.remove(0))
     }
 }
 
-fn q_empty(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 队列_空(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let obj = want(&args, 0)?;
-    let q = q_list(&obj).ok_or_else(|| text("队列.空 的第一个参数必须是队列对象"))?;
+    let q = 队列_数据(&obj).ok_or_else(|| text("队列.空 的第一个参数必须是队列对象"))?;
     let empty = q.borrow().is_empty();
     Ok(Value::Bool(empty))
 }
 
-fn q_size(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 队列_大小(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let obj = want(&args, 0)?;
-    let q = q_list(&obj).ok_or_else(|| text("队列.大小 的第一个参数必须是队列对象"))?;
+    let q = 队列_数据(&obj).ok_or_else(|| text("队列.大小 的第一个参数必须是队列对象"))?;
     let n = q.borrow().len() as i64;
     Ok(Value::Int(n))
 }
 
-fn q_clear(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 队列_清空(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let obj = want(&args, 0)?;
-    let q = q_list(&obj).ok_or_else(|| text("队列.清空 的第一个参数必须是队列对象"))?;
+    let q = 队列_数据(&obj).ok_or_else(|| text("队列.清空 的第一个参数必须是队列对象"))?;
     q.borrow_mut().clear();
     Ok(Value::None)
 }
