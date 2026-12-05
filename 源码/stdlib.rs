@@ -1907,12 +1907,20 @@ fn stat_values(vm: &mut Vm, v: &Value) -> Result<Vec<f64>, RuntimeError> {
     Ok(out)
 }
 
+fn stat_num(x: f64) -> Value {
+    if x.is_finite() && x.fract() == 0.0 && x.abs() < 9.2e18 {
+        Value::Int(x as i64)
+    } else {
+        Value::Float(x)
+    }
+}
+
 fn st_mean(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let vals = stat_values(vm, &want(&args, 0)?)?;
     if vals.is_empty() {
         return Err(RuntimeError::new("StatisticsError", "空序列没有平均值"));
     }
-    Ok(Value::Float(vals.iter().sum::<f64>() / vals.len() as f64))
+    Ok(stat_num(vals.iter().sum::<f64>() / vals.len() as f64))
 }
 
 fn st_median(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
@@ -1923,9 +1931,9 @@ fn st_median(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     vals.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
     let n = vals.len();
     if n % 2 == 1 {
-        Ok(Value::Float(vals[n / 2]))
+        Ok(stat_num(vals[n / 2]))
     } else {
-        Ok(Value::Float((vals[n / 2 - 1] + vals[n / 2]) / 2.0))
+        Ok(stat_num((vals[n / 2 - 1] + vals[n / 2]) / 2.0))
     }
 }
 
@@ -1936,7 +1944,7 @@ fn st_variance(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     }
     let mean = vals.iter().sum::<f64>() / vals.len() as f64;
     let ss: f64 = vals.iter().map(|x| (x - mean) * (x - mean)).sum();
-    Ok(Value::Float(ss / (vals.len() - 1) as f64))
+    Ok(stat_num(ss / (vals.len() - 1) as f64))
 }
 
 fn st_pvariance(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
@@ -1946,20 +1954,22 @@ fn st_pvariance(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     }
     let mean = vals.iter().sum::<f64>() / vals.len() as f64;
     let ss: f64 = vals.iter().map(|x| (x - mean) * (x - mean)).sum();
-    Ok(Value::Float(ss / vals.len() as f64))
+    Ok(stat_num(ss / vals.len() as f64))
 }
 
 fn st_stdev(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     match st_variance(vm, args)? {
         Value::Float(f) => Ok(Value::Float(f.sqrt())),
-        _ => unreachable!(),
+        Value::Int(i) => Ok(Value::Float((i as f64).sqrt())),
+        _ => Err(RuntimeError::new("StatisticsError", "标准差计算失败")),
     }
 }
 
 fn st_pstdev(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     match st_pvariance(vm, args)? {
         Value::Float(f) => Ok(Value::Float(f.sqrt())),
-        _ => unreachable!(),
+        Value::Int(i) => Ok(Value::Float((i as f64).sqrt())),
+        _ => Err(RuntimeError::new("StatisticsError", "总体标准差计算失败")),
     }
 }
 
@@ -2663,9 +2673,42 @@ impl PyLitParser {
     }
 }
 
+fn ser_text(v: &Value) -> String {
+    match v {
+        Value::None => "空".to_string(),
+        Value::Bool(true) => "真".to_string(),
+        Value::Bool(false) => "假".to_string(),
+        Value::Int(i) => i.to_string(),
+        Value::Float(f) => crate::builtin_types::fmt_float(*f),
+        Value::Str(t) => format!("{:?}", t).replace('\'', "\""),
+        Value::List(items) => {
+            let parts: Vec<String> = items.borrow().iter().map(ser_text).collect();
+            format!("[{}]", parts.join(", "))
+        }
+        Value::Tuple(items) => {
+            let parts: Vec<String> = items.iter().map(ser_text).collect();
+            if parts.len() == 1 {
+                format!("({},)", parts[0])
+            } else {
+                format!("({})", parts.join(", "))
+            }
+        }
+        Value::Dict(d) => {
+            let parts: Vec<String> = d
+                .borrow()
+                .items()
+                .into_iter()
+                .map(|(k, val)| format!("{}: {}", ser_text(&k), ser_text(&val)))
+                .collect();
+            format!("{{{}}}", parts.join(", "))
+        }
+        other => format!("{:?}", other),
+    }
+}
+
 fn ser_dumps(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let v = want(&args, 0)?;
-    Ok(text_value(py_repr_text(&v)?))
+    Ok(text_value(ser_text(&v)))
 }
 
 fn ser_loads(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
@@ -2962,15 +3005,15 @@ fn ap_parse_known_args(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeEr
     for (k, v) in seen {
         out.insert(text_value(k), v);
     }
-    let mut leftover = crate::value::PyDict::new();
-    if rest.len() > positionals.len() {
-        let extra: Vec<Value> = rest[positionals.len()..].to_vec();
-        leftover.insert(text_value("多余"), Value::new_list(extra));
-    }
+    let extra: Vec<Value> = if rest.len() > positionals.len() {
+        rest[positionals.len()..].to_vec()
+    } else {
+        Vec::new()
+    };
     let _ = vm;
     Ok(Value::new_list(vec![
         Value::new_dict(out),
-        Value::new_dict(leftover),
+        Value::new_list(extra),
     ]))
 }
 
@@ -3273,13 +3316,21 @@ fn j_indent_width(vm: &mut Vm) -> Option<usize> {
 fn j_dumps(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let v = args.first().cloned().unwrap_or(Value::None);
     let ascii = j_ascii_only(vm);
-    let indent = j_indent_width(vm);
-    Ok(text_value(json_encode(&v, 0, indent.is_some())?))
+    let indent = j_indent_width(vm).unwrap_or(0);
+    JSON_ASCII.with(|c| c.set(ascii));
+    JSON_INDENT_W.with(|c| c.set(indent));
+    let r = json_encode(&v, 0, indent > 0);
+    JSON_INDENT_W.with(|c| c.set(0));
+    Ok(text_value(r?))
 }
 
 fn j_pretty(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let v = args.first().cloned().unwrap_or(Value::None);
-    Ok(text_value(json_encode(&v, 0, true)?))
+    JSON_ASCII.with(|c| c.set(true));
+    JSON_INDENT_W.with(|c| c.set(2));
+    let r = json_encode(&v, 0, true);
+    JSON_INDENT_W.with(|c| c.set(0));
+    Ok(text_value(r?))
 }
 
 fn j_loads(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
@@ -3303,8 +3354,14 @@ fn j_loads(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(v)
 }
 
+thread_local! {
+    static JSON_INDENT_W: std::cell::Cell<usize> = std::cell::Cell::new(0);
+    static JSON_ASCII: std::cell::Cell<bool> = std::cell::Cell::new(true);
+}
+
 fn json_indent(depth: usize) -> String {
-    "  ".repeat(depth)
+    let w = JSON_INDENT_W.with(|c| c.get());
+    " ".repeat(w * depth)
 }
 
 fn json_encode(v: &Value, depth: usize, pretty: bool) -> Result<String, RuntimeError> {
@@ -3389,6 +3446,7 @@ fn json_encode(v: &Value, depth: usize, pretty: bool) -> Result<String, RuntimeE
 }
 
 fn json_escape(s: &str) -> String {
+    let ascii = JSON_ASCII.with(|c| c.get());
     let mut out = String::with_capacity(s.len() + 2);
     out.push('"');
     for ch in s.chars() {
@@ -3399,6 +3457,15 @@ fn json_escape(s: &str) -> String {
             '\r' => out.push_str("\\r"),
             '\t' => out.push_str("\\t"),
             c if (c as u32) < 0x20 => out.push_str(&format!("\\u{:04x}", c as u32)),
+            c if ascii && (c as u32) > 0x7e => {
+                let u = c as u32;
+                if u > 0xFFFF {
+                    let v = u - 0x10000;
+                    out.push_str(&format!("\\u{:04x}\\u{:04x}", 0xD800 + (v >> 10), 0xDC00 + (v & 0x3FF)));
+                } else {
+                    out.push_str(&format!("\\u{:04x}", u));
+                }
+            }
             c => out.push(c),
         }
     }
@@ -4061,8 +4128,40 @@ fn cd_factory(vm: &mut Vm, inst: &Rc<RefCell<crate::value::Instance>>, key: &str
         None => return Err(text("默认字典 缺少「工厂」")),
     };
     let made = vm.call_value(&factory, vec![], vec![])?;
-    inst.borrow_mut().dict.borrow_mut().insert(key.to_string(), made.clone());
+    inst.borrow_mut()
+        .dict
+        .borrow_mut()
+        .insert(key.to_string(), made.clone());
+    cd_mark(inst, key);
     Ok(made)
+}
+
+fn cd_order(inst: &Rc<RefCell<crate::value::Instance>>) -> Vec<String> {
+    let d = inst.borrow();
+    let dict = d.dict.borrow();
+    match dict.get("键序") {
+        Some(Value::List(items)) => items
+            .borrow()
+            .iter()
+            .filter_map(|v| v.as_str().map(|s| s.to_string()))
+            .collect(),
+        _ => Vec::new(),
+    }
+}
+
+fn cd_mark(inst: &Rc<RefCell<crate::value::Instance>>, key: &str) {
+    let mut order = cd_order(inst);
+    if !order.iter().any(|k| k == key) {
+        order.push(key.to_string());
+    }
+    let vals: Vec<Value> = order
+        .iter()
+        .map(|k| Value::Str(Rc::from(k.clone())))
+        .collect();
+    inst.borrow_mut()
+        .dict
+        .borrow_mut()
+        .insert("键序".to_string(), Value::new_list(vals));
 }
 
 fn coll_default_getitem(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
@@ -4078,7 +4177,11 @@ fn coll_default_setitem(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, Runtime
     let inst = cd_inst(&args)?;
     let key = cd_key(&args)?;
     let value = want(&args, 2)?;
-    inst.borrow_mut().dict.borrow_mut().insert(key, value);
+    inst.borrow_mut()
+        .dict
+        .borrow_mut()
+        .insert(key.clone(), value);
+    cd_mark(&inst, &key);
     Ok(Value::None)
 }
 
@@ -4086,6 +4189,16 @@ fn coll_default_delitem(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, Runtime
     let inst = cd_inst(&args)?;
     let key = cd_key(&args)?;
     inst.borrow_mut().dict.borrow_mut().remove(&key);
+    let order = cd_order(&inst);
+    let vals: Vec<Value> = order
+        .iter()
+        .filter(|k| **k != key)
+        .map(|k| Value::Str(Rc::from(k.clone())))
+        .collect();
+    inst.borrow_mut()
+        .dict
+        .borrow_mut()
+        .insert("键序".to_string(), Value::new_list(vals));
     Ok(Value::None)
 }
 
@@ -4098,41 +4211,51 @@ fn coll_default_contains(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, Runtim
 
 fn coll_default_len(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let inst = cd_inst(&args)?;
-    let n = inst.borrow().dict.borrow().len() as i64 - 1;
-    Ok(Value::Int(n.max(0)))
+    Ok(Value::Int(cd_order(&inst).len() as i64))
 }
 
 fn coll_default_iter(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let inst = cd_inst(&args)?;
-    let out: Vec<Value> = inst
-        .borrow()
-        .dict
-        .borrow()
-        .keys()
-        .filter(|k| k.as_str() != "工厂")
-        .map(|k| Value::Str(std::rc::Rc::from(k.clone())))
+    let out: Vec<Value> = cd_order(&inst)
+        .iter()
+        .map(|k| Value::Str(Rc::from(k.clone())))
         .collect();
     Ok(seq_iter(out))
 }
 
 fn coll_default_repr(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let inst = cd_inst(&args)?;
+    let factory = inst.borrow().dict.borrow().get("工厂").cloned();
+    let fname = match factory {
+        Some(Value::Builtin(f)) => f.name.clone(),
+        Some(other) => vm.repr_of(&other)?,
+        None => "空".to_string(),
+    };
+    let order = cd_order(&inst);
+    let entries: Vec<(String, Value)> = {
+        let d = inst.borrow();
+        let dict = d.dict.borrow();
+        order
+            .iter()
+            .filter_map(|k| dict.get(k).map(|v| (k.clone(), v.clone())))
+            .collect()
+    };
     let mut parts: Vec<String> = Vec::new();
-    for (k, v) in inst.borrow().dict.borrow().iter() {
-        if k == "工厂" {
-            continue;
-        }
-        let kr = vm.repr_of(&Value::Str(std::rc::Rc::from(k.clone())))?;
-        let vr = vm.repr_of(v)?;
-        parts.push(format!("{}: {}", kr, vr));
+    for (k, v) in entries {
+        parts.push(format!(
+            "\"{}\": {}",
+            k,
+            vm.repr_of(&v)?
+        ));
     }
-    Ok(text_value(format!("默认字典({{{}}})", parts.join(", "))))
+    Ok(text_value(format!("默认字典({}, {{{}}})", fname, parts.join(", "))))
 }
 
 fn coll_defaultdict(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let factory = want(&args, 0)?;
     let mut fields: HashMap<String, Value> = HashMap::new();
     fields.insert("工厂".to_string(), factory);
+    fields.insert("键序".to_string(), Value::new_list(Vec::new()));
     let t = coll_defaultdict_type(vm)?;
     Ok(Value::new_instance_with(&t, fields))
 }
@@ -4176,16 +4299,13 @@ fn it_groupby(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
 
 fn it_cycle(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let src = vm.iterate_to_vec(&want(&args, 0)?)?;
+    let n = match args.get(1) {
+        Some(Value::None) | None => 1i64,
+        Some(v) => v.as_int().unwrap_or(0),
+    };
     let mut out: Vec<Value> = Vec::new();
-    match args.get(1) {
-        Some(Value::None) | None => out.extend(src),
-        Some(v) => {
-            let n = v.as_int().unwrap_or(0);
-            for i in 0..n {
-                if src.is_empty() { break; }
-                out.push(src[(i as usize) % src.len()].clone());
-            }
-        }
+    for _ in 0..n {
+        out.extend(src.iter().cloned());
     }
     Ok(seq_iter(out))
 }
