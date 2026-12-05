@@ -1250,7 +1250,7 @@ fn 建路径库() -> Value {
 // -- 文件操作工具（shutil 轻量） ------------------------------------------
 
 /// 复制一个文件（`copy`）。
-fn sh_copy(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 文件工具_复制(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let src = string(&args, 0)?;
     let dst = string(&args, 1)?;
     std::fs::copy(&src, &dst).map_err(|e| {
@@ -1260,7 +1260,7 @@ fn sh_copy(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
 }
 
 /// 复制一个文件到目录里（`copy2` 的轻量版，保留文件名）。
-fn sh_copy_to(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 文件工具_复制到(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let src = string(&args, 0)?;
     let dst_dir = string(&args, 1)?;
     let name = std::path::Path::new(&src)
@@ -1275,7 +1275,7 @@ fn sh_copy_to(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
 }
 
 /// 递归复制目录（`copytree`）。
-fn sh_copytree(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 文件工具_复制树(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let src = string(&args, 0)?;
     let dst = string(&args, 1)?;
     let srcp = std::path::Path::new(&src);
@@ -1292,12 +1292,12 @@ fn sh_copytree(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
             format!("源 “{}” 不是目录", src),
         ));
     }
-    sh_copytree_walk(srcp, dstp)?;
+    文件工具_复制树遍历(srcp, dstp)?;
     Ok(text_value(dst))
 }
 
 /// 递归复制目录的内部实现。
-fn sh_copytree_walk(src: &std::path::Path, dst: &std::path::Path) -> Result<(), RuntimeError> {
+fn 文件工具_复制树遍历(src: &std::path::Path, dst: &std::path::Path) -> Result<(), RuntimeError> {
     std::fs::create_dir_all(dst).map_err(|e| {
         RuntimeError::new("OSError", format!("创建目录 “{}” 失败：{}", dst.display(), e.kind()))
     })?;
@@ -1308,7 +1308,7 @@ fn sh_copytree_walk(src: &std::path::Path, dst: &std::path::Path) -> Result<(), 
         let from = entry.path();
         let to = dst.join(entry.file_name());
         if from.is_dir() {
-            sh_copytree_walk(&from, &to)?;
+            文件工具_复制树遍历(&from, &to)?;
         } else {
             std::fs::copy(&from, &to).map_err(|e| {
                 RuntimeError::new("OSError", format!("复制文件 “{}” 失败：{}", from.display(), e.kind()))
@@ -1319,7 +1319,7 @@ fn sh_copytree_walk(src: &std::path::Path, dst: &std::path::Path) -> Result<(), 
 }
 
 /// 递归删除目录（`rmtree`）。
-fn sh_rmtree(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 文件工具_删树(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let target = string(&args, 0)?;
     let p = std::path::Path::new(&target);
     if !p.exists() {
@@ -1328,18 +1328,18 @@ fn sh_rmtree(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
             format!("目录 “{}” 不存在", target),
         ));
     }
-    sh_rmtree_walk(p)?;
+    文件工具_删树遍历(p)?;
     Ok(Value::None)
 }
 
 /// 递归删除目录的内部实现。
-fn sh_rmtree_walk(p: &std::path::Path) -> Result<(), RuntimeError> {
+fn 文件工具_删树遍历(p: &std::path::Path) -> Result<(), RuntimeError> {
     if p.is_dir() {
         let entries = std::fs::read_dir(p).map_err(|e| {
             RuntimeError::new("OSError", format!("读取目录 “{}” 失败：{}", p.display(), e.kind()))
         })?;
         for entry in entries.flatten() {
-            sh_rmtree_walk(&entry.path())?;
+            文件工具_删树遍历(&entry.path())?;
         }
         std::fs::remove_dir_all(p).map_err(|e| {
             RuntimeError::new("OSError", format!("删除目录 “{}” 失败：{}", p.display(), e.kind()))
@@ -1353,7 +1353,7 @@ fn sh_rmtree_walk(p: &std::path::Path) -> Result<(), RuntimeError> {
 }
 
 /// 移动文件或目录（`move`）。
-fn sh_move(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 文件工具_移动(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let src = string(&args, 0)?;
     let dst = string(&args, 1)?;
     let dstp = std::path::Path::new(&dst);
@@ -1373,39 +1373,39 @@ fn sh_move(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
 }
 
 /// 磁盘占用（`disk_usage` 的轻量版，只给总量）。
-fn sh_disk_usage(_vm: &mut Vm, _args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 文件工具_磁盘用量(_vm: &mut Vm, _args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(Value::None)
 }
 
 /// 路径是否存在。
-fn sh_exists(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 文件工具_存在(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let p = string(&args, 0)?;
     Ok(Value::Bool(std::path::Path::new(&p).exists()))
 }
 
 /// 是不是目录。
-fn sh_isdir(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 文件工具_是目录(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let p = string(&args, 0)?;
     Ok(Value::Bool(std::path::Path::new(&p).is_dir()))
 }
 
 /// 是不是文件。
-fn sh_isfile(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 文件工具_是文件(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let p = string(&args, 0)?;
     Ok(Value::Bool(std::path::Path::new(&p).is_file()))
 }
 
 fn 建文件工具() -> Value {
     let mut b = ModBuilder::new();
-    b.func("复制", "copy", sh_copy)
-        .func("复制到", "copy2", sh_copy_to)
-        .func("复制目录", "copytree", sh_copytree)
-        .func("删除目录", "rmtree", sh_rmtree)
-        .func("移动", "move", sh_move)
-        .func("磁盘占用", "disk_usage", sh_disk_usage)
-        .func("存在", "exists", sh_exists)
-        .func("是目录", "isdir", sh_isdir)
-        .func("是文件", "isfile", sh_isfile);
+    b.func("复制", "copy", 文件工具_复制)
+        .func("复制到", "copy2", 文件工具_复制到)
+        .func("复制目录", "copytree", 文件工具_复制树)
+        .func("删除目录", "rmtree", 文件工具_删树)
+        .func("移动", "move", 文件工具_移动)
+        .func("磁盘占用", "disk_usage", 文件工具_磁盘用量)
+        .func("存在", "exists", 文件工具_存在)
+        .func("是目录", "isdir", 文件工具_是目录)
+        .func("是文件", "isfile", 文件工具_是文件);
     b.finish("文件工具")
 }
 
@@ -1529,10 +1529,10 @@ fn regex_escape(c: char) -> String {
 /// 通配符匹配（`fnmatch`）。
 fn gl_match(pat: &str, name: &str) -> bool {
     let re_src = format!("^{}$", glob_pattern_re(pat));
-    match re_compile(&re_src) {
+    match 正则_编译(&re_src) {
         Ok(node) => {
             let chars: Vec<char> = name.chars().collect();
-            re_find(&node, &chars, 0).is_some()
+            正则_查找(&node, &chars, 0).is_some()
         }
         Err(_) => pat == name,
     }
@@ -1703,12 +1703,12 @@ fn 建表格() -> Value {
 
 // -- 系统 ---------------------------------------------------------------
 
-fn s_exit(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 系统_退出(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let code = if args.is_empty() { 0 } else { int(&args, 0)? };
     Err(RuntimeError::new("SystemExit", code.to_string()))
 }
 
-fn s_env(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 系统_环境变量(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let k = string(&args, 0)?;
     match std::env::var(&k) {
         Ok(v) => Ok(text_value(v)),
@@ -1722,7 +1722,7 @@ fn s_env(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     }
 }
 
-fn s_path_list(_vm: &mut Vm, _args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 系统_路径列表(_vm: &mut Vm, _args: Vec<Value>) -> Result<Value, RuntimeError> {
     let path = std::env::var("PATH").unwrap_or_default();
     let sep = if cfg!(windows) { ';' } else { ':' };
     let items = path
@@ -1733,7 +1733,7 @@ fn s_path_list(_vm: &mut Vm, _args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(Value::List(std::rc::Rc::new(std::cell::RefCell::new(items))))
 }
 
-fn s_list_dir(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 系统_列目录(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let p = string(&args, 0)?;
     let rd = std::fs::read_dir(&p).map_err(|e| {
         RuntimeError::new("OSError", format!("无法列出目录 “{}”：{}", p, e.kind()))
@@ -1745,11 +1745,11 @@ fn s_list_dir(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(Value::List(std::rc::Rc::new(std::cell::RefCell::new(items))))
 }
 
-fn s_getpid(_vm: &mut Vm, _args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 系统_进程号(_vm: &mut Vm, _args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(Value::Int(std::process::id() as i64))
 }
 
-fn s_argv(_vm: &mut Vm, _args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 系统_命令行参数(_vm: &mut Vm, _args: Vec<Value>) -> Result<Value, RuntimeError> {
     let mut items = Vec::new();
     for a in std::env::args().skip(1) {
         items.push(text_value(a));
@@ -1757,14 +1757,14 @@ fn s_argv(_vm: &mut Vm, _args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(list(items))
 }
 
-fn s_getcwd(vm: &mut Vm, _args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 系统_当前目录(vm: &mut Vm, _args: Vec<Value>) -> Result<Value, RuntimeError> {
     match std::env::current_dir() {
         Ok(p) => Ok(text_value(p.to_string_lossy().to_string())),
         Err(e) => Err(RuntimeError::new("OSError", format!("无法获取当前目录：{e}"))),
     }
 }
 
-fn s_chdir(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 系统_切换目录(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let p = string(&args, 0)?;
     match std::env::set_current_dir(&p) {
         Ok(()) => Ok(Value::None),
@@ -1772,18 +1772,18 @@ fn s_chdir(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     }
 }
 
-fn s_setenv(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 系统_设置环境变量(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let k = string(&args, 0)?;
     let v = string(&args, 1)?;
     std::env::set_var(&k, &v);
     Ok(Value::None)
 }
 
-fn s_recursion_limit(vm: &mut Vm, _args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 系统_递归限制(vm: &mut Vm, _args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(Value::Int(vm.max_depth as i64))
 }
 
-fn s_set_recursion_limit(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 系统_设置递归限制(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let n = int(&args, 0)?;
     if n < 10 {
         return Err(RuntimeError::new("ValueError", "递归限制不能小于 10"));
@@ -1792,7 +1792,7 @@ fn s_set_recursion_limit(vm: &mut Vm, args: Vec<Value>) -> Result<Value, Runtime
     Ok(Value::None)
 }
 
-fn s_unsetenv(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 系统_删除环境变量(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let k = string(&args, 0)?;
     std::env::remove_var(&k);
     Ok(Value::None)
@@ -1808,22 +1808,22 @@ fn 建系统() -> Value {
             "version",
             text_value(format!("源语言 {}", env!("CARGO_PKG_VERSION"))),
         )
-        .func("退出", "exit", s_exit)
-        .func("环境变量", "getenv", s_env)
-        .func("设置环境变量", "setenv", s_setenv)
-        .func("删除环境变量", "unsetenv", s_unsetenv)
-        .func("递归限制", "getrecursionlimit", s_recursion_limit)
-        .func("设置递归限制", "setrecursionlimit", s_set_recursion_limit)
+        .func("退出", "exit", 系统_退出)
+        .func("环境变量", "getenv", 系统_环境变量)
+        .func("设置环境变量", "setenv", 系统_设置环境变量)
+        .func("删除环境变量", "unsetenv", 系统_删除环境变量)
+        .func("递归限制", "getrecursionlimit", 系统_递归限制)
+        .func("设置递归限制", "setrecursionlimit", 系统_设置递归限制)
         .value(
             "字节序",
             "byteorder",
             text_value(if cfg!(target_endian = "little") { "小端" } else { "大端" }),
         )
         .value("最大整数", "maxsize", Value::Int(i64::MAX))
-        .func("命令行参数", "argv", s_argv)
-        .func("当前进程号", "getpid", s_getpid)
-        .func("当前目录", "getcwd", s_getcwd)
-        .func("设置当前目录", "chdir", s_chdir)
+        .func("命令行参数", "argv", 系统_命令行参数)
+        .func("当前进程号", "getpid", 系统_进程号)
+        .func("当前目录", "getcwd", 系统_当前目录)
+        .func("设置当前目录", "chdir", 系统_切换目录)
         .value(
             "路径分隔符",
             "sep",
@@ -1839,8 +1839,8 @@ fn 建系统() -> Value {
             "name",
             text_value(if cfg!(windows) { "nt" } else { "posix" }),
         )
-        .func("路径列表", "path", s_path_list)
-        .func("列表目录", "listdir", s_list_dir);
+        .func("路径列表", "path", 系统_路径列表)
+        .func("列表目录", "listdir", 系统_列目录);
     b.finish("系统")
 }
 
@@ -2231,18 +2231,18 @@ fn c_month_days_in(y: i64, m: u32) -> u32 {
     }
 }
 
-fn cal_month_days(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 日历_月天数(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let (y, m) = want_year_month(&args)?;
     Ok(Value::Int(c_month_days_in(y, m) as i64))
 }
 
-fn cal_year_days(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 日历_一年天数(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let y = int(&args, 0)?;
     let leap = (y % 4 == 0 && y % 100 != 0) || y % 400 == 0;
     Ok(Value::Int(if leap { 366 } else { 365 }))
 }
 
-fn cal_first_weekday(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 日历_月首星期(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let (y, m) = want_year_month(&args)?;
     let days = days_from_civil(y, m, 1);
     // 1970-01-01 是星期四，按「周一 = 0」的 CPython 约定换算。
@@ -2250,7 +2250,7 @@ fn cal_first_weekday(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeErr
     Ok(Value::Int(wd))
 }
 
-fn cal_weekday(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 日历_星期几(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let y = int(&args, 0)?;
     let m = int(&args, 1)?;
     let d = int(&args, 2)?;
@@ -2259,7 +2259,7 @@ fn cal_weekday(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
 }
 
 
-fn cal_month_weeks(year: i64, month: i64) -> Vec<String> {
+fn 日历_月各周(year: i64, month: i64) -> Vec<String> {
     let first = days_from_civil(year, month as u32, 1);
     let start = (first + 3).rem_euclid(7) as usize;
     let dim = c_month_days_in(year, month as u32) as usize;
@@ -2285,7 +2285,7 @@ fn cal_month_weeks(year: i64, month: i64) -> Vec<String> {
     weeks
 }
 
-fn cal_month_blocks(year: i64, month: i64) -> Vec<String> {
+fn 日历_月块(year: i64, month: i64) -> Vec<String> {
     let names = [
         "January", "February", "March", "April", "May", "June",
         "July", "August", "September", "October", "November", "December",
@@ -2293,25 +2293,25 @@ fn cal_month_blocks(year: i64, month: i64) -> Vec<String> {
     let title = format!("{} {}", names[(month - 1) as usize], year);
     let mut blocks = vec![format!("{:^20}", title)];
     blocks.push("Mo Tu We Th Fr Sa Su".to_string());
-    blocks.extend(cal_month_weeks(year, month));
+    blocks.extend(日历_月各周(year, month));
     blocks
 }
 
-fn cal_month_text(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 日历_月历文本(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let year = want(&args, 0)?.as_int().unwrap_or(1970);
     let month = want(&args, 1)?.as_int().unwrap_or(1);
     if !(1..=12).contains(&month) {
         return Err(RuntimeError::new("ValueError", "月份必须在 1 到 12 之间"));
     }
     let mut out = String::new();
-    for line in cal_month_blocks(year, month) {
+    for line in 日历_月块(year, month) {
         out.push_str(line.trim_end());
         out.push('\n');
     }
     Ok(text_value(out))
 }
 
-fn cal_year_text(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 日历_年历文本(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let year = want(&args, 0)?.as_int().unwrap_or(1970);
     let names = [
         "January", "February", "March", "April", "May", "June",
@@ -2326,7 +2326,7 @@ fn cal_year_text(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> 
             .map(|m| {
                 let mut b = vec![format!("{:^20}", names[(*m - 1) as usize])];
                 b.push("Mo Tu We Th Fr Sa Su".to_string());
-                b.extend(cal_month_weeks(year, *m));
+                b.extend(日历_月各周(year, *m));
                 b
             })
             .collect();
@@ -2380,12 +2380,12 @@ fn c_year_days(y: i64) -> i64 {
 
 fn 建日历() -> Value {
     let mut b = ModBuilder::new();
-    b.func("月天数", "month_days", cal_month_days);
-    b.func("一年天数", "year_days", cal_year_days);
-    b.func("月首星期", "first_weekday", cal_first_weekday);
-    b.func("星期几", "weekday", cal_weekday);
-    b.func("月历文本", "month_text", cal_month_text);
-    b.func("年历文本", "year_text", cal_year_text);
+    b.func("月天数", "month_days", 日历_月天数);
+    b.func("一年天数", "year_days", 日历_一年天数);
+    b.func("月首星期", "first_weekday", 日历_月首星期);
+    b.func("星期几", "weekday", 日历_星期几);
+    b.func("月历文本", "month_text", 日历_月历文本);
+    b.func("年历文本", "year_text", 日历_年历文本);
     b.finish("日历")
 }
 
@@ -5629,7 +5629,7 @@ impl ReParser {
     }
 }
 
-fn re_ends(node: &ReNode, t: &[char], pos: usize) -> Vec<usize> {
+fn 正则_结束位置(node: &ReNode, t: &[char], pos: usize) -> Vec<usize> {
     match node {
         ReNode::CharCi(c) => {
             if pos < t.len() && t[pos].to_lowercase().eq(c.to_lowercase()) {
@@ -5694,11 +5694,11 @@ fn re_ends(node: &ReNode, t: &[char], pos: usize) -> Vec<usize> {
                 Vec::new()
             }
         }
-        ReNode::Group(inner) => re_ends(inner, t, pos),
+        ReNode::Group(inner) => 正则_结束位置(inner, t, pos),
         ReNode::Alt(alts) => {
             let mut out = Vec::new();
             for a in alts {
-                out.extend(re_ends(a, t, pos));
+                out.extend(正则_结束位置(a, t, pos));
             }
             out
         }
@@ -5707,7 +5707,7 @@ fn re_ends(node: &ReNode, t: &[char], pos: usize) -> Vec<usize> {
             for part in parts {
                 let mut next = Vec::new();
                 for q in &cur {
-                    next.extend(re_ends(part, t, *q));
+                    next.extend(正则_结束位置(part, t, *q));
                 }
                 next.sort_unstable();
                 next.dedup();
@@ -5732,7 +5732,7 @@ fn re_ends(node: &ReNode, t: &[char], pos: usize) -> Vec<usize> {
                 }
                 let mut next = Vec::new();
                 for q in &level {
-                    for e in re_ends(inner, t, *q) {
+                    for e in 正则_结束位置(inner, t, *q) {
                         if e > *q {
                             next.push(e);
                         }
@@ -5751,7 +5751,7 @@ fn re_ends(node: &ReNode, t: &[char], pos: usize) -> Vec<usize> {
     }
 }
 
-fn re_compile(pattern: &str) -> Result<ReNode, RuntimeError> {
+fn 正则_编译(pattern: &str) -> Result<ReNode, RuntimeError> {
     let mut pat = pattern.to_string();
     let mut icase = false;
     let mut multiline = false;
@@ -5776,10 +5776,10 @@ fn re_compile(pattern: &str) -> Result<ReNode, RuntimeError> {
 }
 
 /// 从 `from` 开始找最左匹配（贪婪：取最远结束位置）。
-fn re_find(pat: &ReNode, t: &[char], from: usize) -> Option<(usize, usize)> {
+fn 正则_查找(pat: &ReNode, t: &[char], from: usize) -> Option<(usize, usize)> {
     let mut i = from;
     while i <= t.len() {
-        if let Some(end) = re_ends(pat, t, i).into_iter().max() {
+        if let Some(end) = 正则_结束位置(pat, t, i).into_iter().max() {
             return Some((i, end));
         }
         i += 1;
@@ -5787,26 +5787,26 @@ fn re_find(pat: &ReNode, t: &[char], from: usize) -> Option<(usize, usize)> {
     None
 }
 
-fn re_search(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 正则_搜索(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let pattern = string(&args, 0)?;
     let subject = string(&args, 1)?;
-    let pat = re_compile(&pattern)?;
+    let pat = 正则_编译(&pattern)?;
     let chars: Vec<char> = subject.chars().collect();
-    match re_find(&pat, &chars, 0) {
+    match 正则_查找(&pat, &chars, 0) {
         Some((s, e)) => Ok(text_value(chars[s..e].iter().collect::<String>())),
         None => Ok(Value::None),
     }
 }
 
-fn re_findall(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 正则_全部匹配(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let pattern = string(&args, 0)?;
     let subject = string(&args, 1)?;
-    let pat = re_compile(&pattern)?;
+    let pat = 正则_编译(&pattern)?;
     let chars: Vec<char> = subject.chars().collect();
     let mut out = Vec::new();
     let mut from = 0usize;
     while from <= chars.len() {
-        match re_find(&pat, &chars, from) {
+        match 正则_查找(&pat, &chars, from) {
             Some((s, e)) => {
                 out.push(text_value(chars[s..e].iter().collect::<String>()));
                 from = if e > s { e } else { s + 1 };
@@ -5817,17 +5817,17 @@ fn re_findall(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(Value::List(Rc::new(RefCell::new(out))))
 }
 
-fn re_sub(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 正则_替换(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let pattern = string(&args, 0)?;
     let repl = string(&args, 1)?;
     let subject = string(&args, 2)?;
-    let pat = re_compile(&pattern)?;
+    let pat = 正则_编译(&pattern)?;
     let chars: Vec<char> = subject.chars().collect();
     let mut out = String::new();
     let mut last = 0usize;
     let mut pos = 0usize;
     while pos <= chars.len() {
-        match re_find(&pat, &chars, pos) {
+        match 正则_查找(&pat, &chars, pos) {
             Some((s, e)) => {
                 out.extend(chars[last..s].iter());
                 out.push_str(&repl);
@@ -5841,16 +5841,16 @@ fn re_sub(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(text_value(out))
 }
 
-fn re_split(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 正则_分割(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let pattern = string(&args, 0)?;
     let subject = string(&args, 1)?;
-    let pat = re_compile(&pattern)?;
+    let pat = 正则_编译(&pattern)?;
     let chars: Vec<char> = subject.chars().collect();
     let mut out = Vec::new();
     let mut last = 0usize;
     let mut pos = 0usize;
     while pos <= chars.len() {
-        match re_find(&pat, &chars, pos) {
+        match 正则_查找(&pat, &chars, pos) {
             Some((s, e)) => {
                 out.push(text_value(chars[last..s].iter().collect::<String>()));
                 last = e;
@@ -5863,26 +5863,26 @@ fn re_split(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(Value::List(Rc::new(RefCell::new(out))))
 }
 
-fn re_is_match(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 正则_是否匹配(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let pattern = string(&args, 0)?;
     let subject = string(&args, 1)?;
-    let pat = re_compile(&pattern)?;
+    let pat = 正则_编译(&pattern)?;
     let chars: Vec<char> = subject.chars().collect();
-    Ok(Value::Bool(re_find(&pat, &chars, 0).is_some()))
+    Ok(Value::Bool(正则_查找(&pat, &chars, 0).is_some()))
 }
 
-fn re_fullmatch(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 正则_全匹配(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let pattern = string(&args, 0)?;
     let subject = string(&args, 1)?;
-    let pat = re_compile(&pattern)?;
+    let pat = 正则_编译(&pattern)?;
     let chars: Vec<char> = subject.chars().collect();
     Ok(Value::Bool(
-        re_ends(&pat, &chars, 0).into_iter().any(|e| e == chars.len()),
+        正则_结束位置(&pat, &chars, 0).into_iter().any(|e| e == chars.len()),
     ))
 }
 
 /// `正则.转义(text)`：把正则元字符转义，返回可直接当字面量用的模式。
-fn re_escape(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 正则_转义(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let text = string(&args, 0)?;
     let mut out = String::new();
     for c in text.chars() {
@@ -5894,11 +5894,11 @@ fn re_escape(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(text_value(out))
 }
 
-fn re_subn(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 正则_替换计数(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let pattern = string(&args, 0)?;
     let repl = string(&args, 1)?;
     let subject = string(&args, 2)?;
-    let pat = re_compile(&pattern)?;
+    let pat = 正则_编译(&pattern)?;
     let repl_chars: Vec<char> = repl.chars().collect();
     let chars: Vec<char> = subject.chars().collect();
     let limit = match args.get(3) {
@@ -5913,7 +5913,7 @@ fn re_subn(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
         if limit > 0 && done >= limit {
             break;
         }
-        match re_find(&pat, &chars, pos) {
+        match 正则_查找(&pat, &chars, pos) {
             Some((s, e)) => {
                 done += 1;
                 out.extend(chars[last..s].iter());
@@ -5931,15 +5931,15 @@ fn re_subn(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     ]))))
 }
 
-fn re_finditer(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 正则_查找全部(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let pattern = string(&args, 0)?;
     let subject = string(&args, 1)?;
-    let pat = re_compile(&pattern)?;
+    let pat = 正则_编译(&pattern)?;
     let chars: Vec<char> = subject.chars().collect();
     let mut out = Vec::new();
     let mut pos = 0usize;
     while pos <= chars.len() {
-        match re_find(&pat, &chars, pos) {
+        match 正则_查找(&pat, &chars, pos) {
             Some((s, e)) => {
                 out.push(text_value(chars[s..e].iter().collect::<String>()));
                 pos = if e > s { e } else { s + 1 };
@@ -5953,14 +5953,14 @@ fn re_finditer(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
 #[allow(dead_code)]
 fn 建正则_旧() -> Value {
     let mut b = ModBuilder::new();
-    b.func("搜索", "search", re_search);
-    b.func("全部匹配", "findall", re_findall);
-    b.func("替换", "sub", re_sub);
-    b.func("分割", "split", re_split);
-    b.func("是否匹配", "ismatch", re_is_match);
-    b.func("全匹配", "fullmatch", re_fullmatch);
-    b.func("替换计数", "subn", re_subn);
-    b.func("查找全部", "finditer", re_finditer);
+    b.func("搜索", "search", 正则_搜索);
+    b.func("全部匹配", "findall", 正则_全部匹配);
+    b.func("替换", "sub", 正则_替换);
+    b.func("分割", "split", 正则_分割);
+    b.func("是否匹配", "ismatch", 正则_是否匹配);
+    b.func("全匹配", "fullmatch", 正则_全匹配);
+    b.func("替换计数", "subn", 正则_替换计数);
+    b.func("查找全部", "finditer", 正则_查找全部);
     b.finish("正则")
 }
 
