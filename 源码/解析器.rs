@@ -195,23 +195,23 @@ impl 解析器对象 {
     }
 
     /// 当前记号是否是指定运算符。
-    fn at_op(&self, op: &str) -> bool {
+    fn 在运算符(&self, op: &str) -> bool {
         matches!(&self.预看().种类, 记号种类::操作(o) if o == op)
     }
 
     /// 当前记号是否是指定关键字。
-    fn at_kw(&self, kw: 关键字种类) -> bool {
+    fn 在关键字(&self, kw: 关键字种类) -> bool {
         matches!(&self.预看().种类, 记号种类::关键字实参(k) if *k == kw)
     }
 
     /// 当前记号是否是指定名字（用于 `不是` / `不在` 这类非关键字写法）。
-    fn at_name(&self, 名称: &str) -> bool {
+    fn 在名字(&self, 名称: &str) -> bool {
         matches!(&self.预看().种类, 记号种类::名字(n) if n == 名称)
     }
 
     /// 消费指定运算符，成功返回 `true`。
     fn eat_op(&mut self, op: &str) -> bool {
-        if self.at_op(op) {
+        if self.在运算符(op) {
             self.前进();
             true
         } else {
@@ -221,7 +221,7 @@ impl 解析器对象 {
 
     /// 消费指定关键字，成功返回 `true`。
     fn eat_kw(&mut self, kw: 关键字种类) -> bool {
-        if self.at_kw(kw) {
+        if self.在关键字(kw) {
             self.前进();
             true
         } else {
@@ -252,28 +252,28 @@ impl 解析器对象 {
     }
 
     /// 当前是否已经到文件末尾。
-    fn at_end(&self) -> bool {
+    fn 在结尾(&self) -> bool {
         matches!(self.预看().种类, 记号种类::结束标记)
     }
 
     /// 当前是否是逻辑行结束。
-    fn at_newline(&self) -> bool {
+    fn 在换行(&self) -> bool {
         matches!(self.预看().种类, 记号种类::换行)
     }
 
     /// 当前是否是缩进。
-    fn at_indent(&self) -> bool {
+    fn 在缩进(&self) -> bool {
         matches!(self.预看().种类, 记号种类::缩进)
     }
 
     /// 当前是否是反缩进。
-    fn at_dedent(&self) -> bool {
+    fn 在取消缩进(&self) -> bool {
         matches!(self.预看().种类, 记号种类::取消缩进)
     }
 
     /// 消费一个逻辑行结束。
     fn eat_newline(&mut self) -> bool {
-        if self.at_newline() {
+        if self.在换行() {
             self.前进();
             true
         } else {
@@ -286,7 +286,7 @@ impl 解析器对象 {
         if self.eat_newline() {
             return Ok(());
         }
-        if self.at_end() {
+        if self.在结尾() {
             return Ok(());
         }
         Err(self.错误(format!("语法错误：期望换行，却遇到 '{}'", self.describe())))
@@ -345,9 +345,9 @@ impl 解析器对象 {
     /// 解析整个模块。
     fn 解析_模块(&mut self) -> Result<语法树::模块节点, 编译错误> {
         let mut body = Vec::new();
-        while !self.at_end() {
+        while !self.在结尾() {
             self.skip_newlines();
-            if self.at_end() {
+            if self.在结尾() {
                 break;
             }
             if self.is_compound_start() {
@@ -365,7 +365,7 @@ impl 解析器对象 {
     /// 词法层已经吞掉了纯注释行与空行，正常不会留下孤立换行；
     /// 这里再兜一层，避免外部构造的记号流把解析器带进死路。
     fn skip_newlines(&mut self) {
-        while self.at_newline() {
+        while self.在换行() {
             self.前进();
         }
     }
@@ -397,16 +397,16 @@ impl 解析器对象 {
 
     /// 语句块的实际内容。
     fn 解析_块体(&mut self) -> Result<Vec<语法树::语句节点>, 编译错误> {
-        if self.at_newline() {
+        if self.在换行() {
             self.前进();
-            if !self.at_indent() {
+            if !self.在缩进() {
                 return Err(self.错误("语法错误：期望缩进的语句块"));
             }
             self.前进();
             let mut stmts = Vec::new();
-            while !self.at_dedent() && !self.at_end() {
+            while !self.在取消缩进() && !self.在结尾() {
                 self.skip_newlines();
-                if self.at_dedent() || self.at_end() {
+                if self.在取消缩进() || self.在结尾() {
                     break;
                 }
                 if self.is_compound_start() {
@@ -416,7 +416,7 @@ impl 解析器对象 {
                     stmts.extend(line);
                 }
             }
-            if self.at_dedent() {
+            if self.在取消缩进() {
                 self.前进();
             } else {
                 return Err(self.错误("语法错误：语句块缺少反缩进"));
@@ -436,7 +436,7 @@ impl 解析器对象 {
             stmts.push(self.解析_简单语句()?);
             if self.eat_op(";") {
                 // 行尾分号是允许的
-                if self.at_newline() || self.at_end() {
+                if self.在换行() || self.在结尾() {
                     break;
                 }
                 continue;
@@ -455,7 +455,7 @@ impl 解析器对象 {
             记号种类::关键字实参(kw) => match kw {
                 关键字种类::返回 => {
                     self.前进();
-                    let 值 = if self.at_expr_start() {
+                    let 值 = if self.在表达式开头() {
                         Some(self.解析_表达式列表()?)
                     } else {
                         None
@@ -487,7 +487,7 @@ impl 解析器对象 {
                 }
                 关键字种类::抛出 => {
                     self.前进();
-                    let exc = if self.at_expr_start() {
+                    let exc = if self.在表达式开头() {
                         Some(self.解析_表达式()?)
                     } else {
                         None
@@ -533,7 +533,7 @@ impl 解析器对象 {
         let first = self.解析_表达式列表()?;
 
         // 注解赋值 `x: int = 5`
-        if self.at_op(":") {
+        if self.在运算符(":") {
             self.前进();
             let annotation = self.解析_表达式()?;
             let 值 = if self.eat_op("=") {
@@ -552,13 +552,13 @@ impl 解析器对象 {
         }
 
         // 普通赋值（含多目标 `a = b = c`）
-        if self.at_op("=") {
+        if self.在运算符("=") {
             let mut targets = vec![first];
             let 值;
             loop {
                 self.前进(); // '='
                 let e = self.解析_表达式列表()?;
-                if self.at_op("=") {
+                if self.在运算符("=") {
                     targets.push(e);
                 } else {
                     值 = e;
@@ -636,7 +636,7 @@ impl 解析器对象 {
     /// 解析一条复合语句（含装饰器）。
     fn 解析_复合语句(&mut self) -> Result<语法树::语句节点, 编译错误> {
         // 装饰器
-        if self.at_op("@") {
+        if self.在运算符("@") {
             // 装饰器属于同一条语句，位置取第一个记号 `@`。
             let 位置 = self.预看位置();
             let mut decorators = Vec::new();
@@ -670,7 +670,7 @@ impl 解析器对象 {
     fn 解析_如果语句(&mut self) -> Result<语法树::语句节点, 编译错误> {
         let 位置 = self.预看位置();
         self.前进(); // 如果
-        if !self.at_expr_start() {
+        if !self.在表达式开头() {
             return Err(self.错误("语法错误：'如果' 语句缺少条件表达式"));
         }
         let test = self.解析_表达式()?;
@@ -681,7 +681,7 @@ impl 解析器对象 {
 
     /// `或如` / `否则` 分支。
     fn 解析_或如否则(&mut self) -> Result<Vec<语法树::语句节点>, 编译错误> {
-        if self.at_kw(关键字种类::Elif) {
+        if self.在关键字(关键字种类::Elif) {
             let 位置 = self.预看位置();
             self.前进(); // 或如
             let test = self.解析_表达式()?;
@@ -780,7 +780,7 @@ impl 解析器对象 {
         let mut seen_star = false;
 
         loop {
-            if self.at_op(")") {
+            if self.在运算符(")") {
                 break;
             }
             if self.eat_op("/") {
@@ -792,9 +792,9 @@ impl 解析器对象 {
                 normal.clear();
                 normal_defaults.clear();
                 // TODO(ast)：位置限定参数的默认值在 `形参表` 里无处存放，此处丢弃。
-            } else if self.at_op("*") {
+            } else if self.在运算符("*") {
                 self.前进();
-                if self.at_op(",") || self.at_op(")") {
+                if self.在运算符(",") || self.在运算符(")") {
                     // 裸 `*`：其后全是仅关键字参数
                     seen_star = true;
                 } else {
@@ -864,7 +864,7 @@ impl 解析器对象 {
         let mut 关键字表 = Vec::new();
         if self.eat_op("(") {
             loop {
-                if self.at_op(")") {
+                if self.在运算符(")") {
                     break;
                 }
                 // 形如 `元类=类型` 的关键字实参
@@ -907,11 +907,11 @@ impl 解析器对象 {
         self.前进(); // 尝试
         let body = self.解析_块()?;
         let mut 处理器 = Vec::new();
-        while self.at_kw(关键字种类::Except) {
+        while self.在关键字(关键字种类::Except) {
             self.前进();
             // `捕获* 类别:` —— `except*`（星号紧跟在关键字之后）。
             let 是组 = self.eat_op("*");
-            let 类型 = if self.at_op(":") {
+            let 类型 = if self.在运算符(":") {
                 None
             } else {
                 Some(self.解析_表达式()?)
@@ -978,16 +978,16 @@ impl 解析器对象 {
     /// `异步`：`异步 定义` / `异步 循环` / `异步 使用`
     fn 解析_异步语句(&mut self) -> Result<语法树::语句节点, 编译错误> {
         self.前进(); // 异步
-        if self.at_kw(关键字种类::Def) {
+        if self.在关键字(关键字种类::Def) {
             return self.解析_函数定义(Vec::new(), None, true);
         }
         // 本实现里 `等待` 是把子协程一路驱动到结束，没有真正的调度器，
         // 所以「异步迭代 / 异步上下文」与普通迭代 / 普通上下文行为一致，
         // 这里直接按普通语句解析，而不是报错。
-        if self.at_kw(关键字种类::循环) {
+        if self.在关键字(关键字种类::循环) {
             return self.解析_循环语句(true);
         }
-        if self.at_kw(关键字种类::使用) {
+        if self.在关键字(关键字种类::使用) {
             return self.解析_使用语句(true);
         }
         Err(self.错误("语法错误：'异步' 之后只能是 '定义' / '循环' / '使用'"))
@@ -1000,12 +1000,12 @@ impl 解析器对象 {
         let subject = self.解析_表达式列表()?;
         self.expect_op(":")?;
         self.expect_newline()?;
-        if !self.at_indent() {
+        if !self.在缩进() {
             return Err(self.错误("语法错误：'匹配' 语句缺少缩进的分支"));
         }
         self.前进();
         let mut cases = Vec::new();
-        while !self.at_dedent() && !self.at_end() {
+        while !self.在取消缩进() && !self.在结尾() {
             self.expect_kw(关键字种类::Case)?;
             let 模式 = self.解析_模式()?;
             let 守卫 = if self.eat_kw(关键字种类::如果) {
@@ -1020,7 +1020,7 @@ impl 解析器对象 {
                 函数体: body,
             });
         }
-        if self.at_dedent() {
+        if self.在取消缩进() {
             self.前进();
         } else {
             return Err(self.错误("语法错误：'匹配' 语句缺少反缩进"));
@@ -1037,7 +1037,7 @@ impl 解析器对象 {
         let mut names = Vec::new();
         loop {
             let mut path = self.解析_标识符()?;
-            while self.at_op(".") {
+            while self.在运算符(".") {
                 self.前进();
                 path.push('.');
                 path.push_str(&self.解析_标识符()?);
@@ -1060,14 +1060,14 @@ impl 解析器对象 {
         let 位置 = self.预看位置();
         self.前进(); // 从
         let mut level = 0usize;
-        while self.at_op(".") {
+        while self.在运算符(".") {
             self.前进();
             level += 1;
         }
         let mut module = String::new();
-        if !self.at_kw(关键字种类::导入) {
+        if !self.在关键字(关键字种类::导入) {
             module.push_str(&self.解析_标识符()?);
-            while self.at_op(".") {
+            while self.在运算符(".") {
                 self.前进();
                 module.push('.');
                 module.push_str(&self.解析_标识符()?);
@@ -1153,7 +1153,7 @@ impl 解析器对象 {
     fn 解析_表达式内层(&mut self) -> Result<语法树::表达式, 编译错误> {
         let body = self.解析_或表达式()?;
         // 条件表达式 `a 如果 c 否则 b`
-        if self.at_kw(关键字种类::如果) {
+        if self.在关键字(关键字种类::如果) {
             self.前进();
             let test = self.解析_或表达式()?;
             self.expect_kw(关键字种类::Else)?;
@@ -1165,7 +1165,7 @@ impl 解析器对象 {
             });
         }
         // 海象 `名字 := 值`
-        if self.at_op(":=") {
+        if self.在运算符(":=") {
             self.前进();
             let 值 = self.解析_表达式()?;
             return match body {
@@ -1231,37 +1231,37 @@ impl 解析器对象 {
         loop {
             // `extra` 表示该运算符额外占用的记号数：`是 非` / `非 在`
             // 这类两词写法要吃掉两个记号。
-            let (op, extra) = if self.at_op("==") {
+            let (op, extra) = if self.在运算符("==") {
                 (Some(语法树::比较运算::相等), 0)
-            } else if self.at_op("!=") {
+            } else if self.在运算符("!=") {
                 (Some(语法树::比较运算::不等), 0)
-            } else if self.at_op("<=") {
+            } else if self.在运算符("<=") {
                 (Some(语法树::比较运算::小于等于), 0)
-            } else if self.at_op(">=") {
+            } else if self.在运算符(">=") {
                 (Some(语法树::比较运算::大于等于), 0)
-            } else if self.at_op("<") {
+            } else if self.在运算符("<") {
                 (Some(语法树::比较运算::小于), 0)
-            } else if self.at_op(">") {
+            } else if self.在运算符(">") {
                 (Some(语法树::比较运算::大于), 0)
-            } else if self.at_kw(关键字种类::是) {
+            } else if self.在关键字(关键字种类::是) {
                 // `是 非`（is not）
                 if self.预看是关键字(1, 关键字种类::非) {
                     (Some(语法树::比较运算::不是), 1)
                 } else {
                     (Some(语法树::比较运算::是), 0)
                 }
-            } else if self.at_kw(关键字种类::在) {
+            } else if self.在关键字(关键字种类::在) {
                 (Some(语法树::比较运算::在), 0)
-            } else if self.at_kw(关键字种类::非) {
+            } else if self.在关键字(关键字种类::非) {
                 // `非 在`（not in）
                 if self.预看是关键字(1, 关键字种类::在) {
                     (Some(语法树::比较运算::不在), 1)
                 } else {
                     (None, 0)
                 }
-            } else if self.at_kw(关键字种类::不是) {
+            } else if self.在关键字(关键字种类::不是) {
                 (Some(语法树::比较运算::不是), 0)
-            } else if self.at_kw(关键字种类::不在) {
+            } else if self.在关键字(关键字种类::不在) {
                 (Some(语法树::比较运算::不在), 0)
             } else {
                 (None, 0)
@@ -1296,7 +1296,7 @@ impl 解析器对象 {
     /// 按位或。
     fn 解析_按位或(&mut self) -> Result<语法树::表达式, 编译错误> {
         let mut left = self.解析_按位异或()?;
-        while self.at_op("|") {
+        while self.在运算符("|") {
             self.前进();
             let right = self.解析_按位异或()?;
             left = 语法树::表达式::二元运算 {
@@ -1311,7 +1311,7 @@ impl 解析器对象 {
     /// 按位异或。
     fn 解析_按位异或(&mut self) -> Result<语法树::表达式, 编译错误> {
         let mut left = self.解析_按位与()?;
-        while self.at_op("^") {
+        while self.在运算符("^") {
             self.前进();
             let right = self.解析_按位与()?;
             left = 语法树::表达式::二元运算 {
@@ -1326,7 +1326,7 @@ impl 解析器对象 {
     /// 按位与。
     fn 解析_按位与(&mut self) -> Result<语法树::表达式, 编译错误> {
         let mut left = self.解析_移位()?;
-        while self.at_op("&") {
+        while self.在运算符("&") {
             self.前进();
             let right = self.解析_移位()?;
             left = 语法树::表达式::二元运算 {
@@ -1342,9 +1342,9 @@ impl 解析器对象 {
     fn 解析_移位(&mut self) -> Result<语法树::表达式, 编译错误> {
         let mut left = self.解析_算术表达式()?;
         loop {
-            let op = if self.at_op("<<") {
+            let op = if self.在运算符("<<") {
                 语法树::二元运算::左移
-            } else if self.at_op(">>") {
+            } else if self.在运算符(">>") {
                 语法树::二元运算::右移
             } else {
                 break;
@@ -1364,9 +1364,9 @@ impl 解析器对象 {
     fn 解析_算术表达式(&mut self) -> Result<语法树::表达式, 编译错误> {
         let mut left = self.解析_项()?;
         loop {
-            let op = if self.at_op("+") {
+            let op = if self.在运算符("+") {
                 语法树::二元运算::加
-            } else if self.at_op("-") {
+            } else if self.在运算符("-") {
                 语法树::二元运算::减
             } else {
                 break;
@@ -1386,15 +1386,15 @@ impl 解析器对象 {
     fn 解析_项(&mut self) -> Result<语法树::表达式, 编译错误> {
         let mut left = self.解析_一元()?;
         loop {
-            let op = if self.at_op("*") {
+            let op = if self.在运算符("*") {
                 语法树::二元运算::乘
-            } else if self.at_op("//") {
+            } else if self.在运算符("//") {
                 语法树::二元运算::整除
-            } else if self.at_op("/") {
+            } else if self.在运算符("/") {
                 语法树::二元运算::除
-            } else if self.at_op("%") {
+            } else if self.在运算符("%") {
                 语法树::二元运算::取模
-            } else if self.at_op("@") {
+            } else if self.在运算符("@") {
                 语法树::二元运算::矩阵乘
             } else {
                 break;
@@ -1412,11 +1412,11 @@ impl 解析器对象 {
 
     /// 一元运算。
     fn 解析_一元(&mut self) -> Result<语法树::表达式, 编译错误> {
-        let op = if self.at_op("-") {
+        let op = if self.在运算符("-") {
             Some(语法树::一元运算::负)
-        } else if self.at_op("+") {
+        } else if self.在运算符("+") {
             Some(语法树::一元运算::正)
-        } else if self.at_op("~") {
+        } else if self.在运算符("~") {
             Some(语法树::一元运算::按位取反)
         } else {
             None
@@ -1435,7 +1435,7 @@ impl 解析器对象 {
     /// 幂运算（右结合）。
     fn 解析_乘方(&mut self) -> Result<语法树::表达式, 编译错误> {
         let base = self.解析_后缀()?;
-        if self.at_op("**") {
+        if self.在运算符("**") {
             self.前进();
             // 右操作数允许是一元表达式（`2 ** -1`），并因此右结合。
             let right = self.解析_一元()?;
@@ -1452,7 +1452,7 @@ impl 解析器对象 {
     fn 解析_后缀(&mut self) -> Result<语法树::表达式, 编译错误> {
         let mut e = self.解析_原子()?;
         loop {
-            if self.at_op(".") {
+            if self.在运算符(".") {
                 self.前进();
                 // 点号后面允许直接写关键字：`文件.删除(...)`、`对象.全局`。
                 // CPython 不允许 `对象.class`，但中文关键字里恰好有 `删除`/`空`/`真` 这些
@@ -1468,14 +1468,14 @@ impl 解析器对象 {
                     值: Box::new(e),
                     attr,
                 };
-            } else if self.at_op("(") {
+            } else if self.在运算符("(") {
                 let (实参, 关键字表) = self.解析_调用实参()?;
                 e = 语法树::表达式::调用 {
                     函数: Box::new(e),
                     实参,
                     关键字表,
                 };
-            } else if self.at_op("[") {
+            } else if self.在运算符("[") {
                 match self.解析_下标()? {
                     下标形式::Index(index) => {
                         e = 语法树::表达式::下标形式 {
@@ -1509,7 +1509,7 @@ impl 解析器对象 {
         let mut 实参 = Vec::new();
         let mut 关键字表 = Vec::new();
         loop {
-            if self.at_op(")") {
+            if self.在运算符(")") {
                 break;
             }
             // 关键字实参 `名字=值`
@@ -1577,20 +1577,20 @@ impl 解析器对象 {
     /// | `a[:]` | `下标形式 { 值: a, index: Slice{lower: None, upper: None, step: None} }` |
     fn 解析_下标(&mut self) -> Result<下标形式, 编译错误> {
         self.expect_op("[")?;
-        let lower = if self.at_op(":") {
+        let lower = if self.在运算符(":") {
             None
         } else {
             Some(self.解析_表达式()?)
         };
-        if self.at_op(":") {
+        if self.在运算符(":") {
             self.前进();
-            let upper = if self.at_op(":") || self.at_op("]") {
+            let upper = if self.在运算符(":") || self.在运算符("]") {
                 None
             } else {
                 Some(self.解析_表达式()?)
             };
             let step = if self.eat_op(":") {
-                if self.at_op("]") {
+                if self.在运算符("]") {
                     None
                 } else {
                     Some(self.解析_表达式()?)
@@ -1777,7 +1777,7 @@ impl 解析器对象 {
             return Ok(语法树::表达式::元组(Vec::new()));
         }
         let first = self.解析_表达式或星号()?;
-        if self.at_kw(关键字种类::循环) {
+        if self.在关键字(关键字种类::循环) {
             let generators = self.解析_推导子句()?;
             self.expect_op(")")?;
             return Ok(语法树::表达式::推导 {
@@ -1787,10 +1787,10 @@ impl 解析器对象 {
                 generators,
             });
         }
-        if self.at_op(",") {
+        if self.在运算符(",") {
             let mut elts = vec![first];
             while self.eat_op(",") {
-                if self.at_list_end() {
+                if self.在列表结尾() {
                     break;
                 }
                 elts.push(self.解析_表达式或星号()?);
@@ -1809,7 +1809,7 @@ impl 解析器对象 {
             return Ok(语法树::表达式::列表(Vec::new()));
         }
         let first = self.解析_表达式或星号()?;
-        if self.at_kw(关键字种类::循环) {
+        if self.在关键字(关键字种类::循环) {
             let generators = self.解析_推导子句()?;
             self.expect_op("]")?;
             return Ok(语法树::表达式::推导 {
@@ -1821,7 +1821,7 @@ impl 解析器对象 {
         }
         let mut elts = vec![first];
         while self.eat_op(",") {
-            if self.at_list_end() {
+            if self.在列表结尾() {
                 break;
             }
             elts.push(self.解析_表达式或星号()?);
@@ -1837,10 +1837,10 @@ impl 解析器对象 {
             return Ok(语法树::表达式::字典(Vec::new()));
         }
         // 以 `**` 开头只能是字典
-        if self.at_op("**") {
+        if self.在运算符("**") {
             let mut 项目 = Vec::new();
             loop {
-                if self.at_op("}") {
+                if self.在运算符("}") {
                     break;
                 }
                 if self.eat_op("**") {
@@ -1860,10 +1860,10 @@ impl 解析器对象 {
             return Ok(语法树::表达式::字典(项目));
         }
         let first = self.解析_表达式()?;
-        if self.at_op(":") {
+        if self.在运算符(":") {
             self.前进();
             let 值 = self.解析_表达式()?;
-            if self.at_kw(关键字种类::循环) {
+            if self.在关键字(关键字种类::循环) {
                 let generators = self.解析_推导子句()?;
                 self.expect_op("}")?;
                 return Ok(语法树::表达式::推导 {
@@ -1875,7 +1875,7 @@ impl 解析器对象 {
             }
             let mut 项目 = vec![(Some(first), 值)];
             while self.eat_op(",") {
-                if self.at_list_end() {
+                if self.在列表结尾() {
                     break;
                 }
                 if self.eat_op("**") {
@@ -1892,7 +1892,7 @@ impl 解析器对象 {
             return Ok(语法树::表达式::字典(项目));
         }
         // 集合
-        if self.at_kw(关键字种类::循环) {
+        if self.在关键字(关键字种类::循环) {
             let generators = self.解析_推导子句()?;
             self.expect_op("}")?;
             return Ok(语法树::表达式::推导 {
@@ -1904,7 +1904,7 @@ impl 解析器对象 {
         }
         let mut elts = vec![first];
         while self.eat_op(",") {
-            if self.at_list_end() {
+            if self.在列表结尾() {
                 break;
             }
             elts.push(self.解析_表达式()?);
@@ -1917,7 +1917,7 @@ impl 解析器对象 {
     fn 解析_推导子句(&mut self) -> Result<Vec<语法树::推导>, 编译错误> {
         let mut generators = Vec::new();
         loop {
-            let is_async = if self.at_kw(关键字种类::Async) {
+            let is_async = if self.在关键字(关键字种类::Async) {
                 self.前进();
                 true
             } else {
@@ -1933,7 +1933,7 @@ impl 解析器对象 {
             self.expect_kw(关键字种类::在)?;
             let 迭代器 = self.解析_或表达式()?;
             let mut 如果表 = Vec::new();
-            while self.at_kw(关键字种类::如果) {
+            while self.在关键字(关键字种类::如果) {
                 self.前进();
                 如果表.push(self.解析_或表达式()?);
             }
@@ -1943,7 +1943,7 @@ impl 解析器对象 {
                 如果表,
                 是异步: is_async,
             });
-            if !(self.at_kw(关键字种类::循环) || self.at_kw(关键字种类::Async)) {
+            if !(self.在关键字(关键字种类::循环) || self.在关键字(关键字种类::Async)) {
                 break;
             }
         }
@@ -1955,15 +1955,15 @@ impl 解析器对象 {
         self.前进(); // 匿名
         let mut 实参 = 语法树::形参表::default();
         loop {
-            if self.at_op(":") {
+            if self.在运算符(":") {
                 break;
             }
-            if self.at_op("*") {
+            if self.在运算符("*") {
                 self.前进();
-                if !self.at_op(",") && !self.at_op(":") {
+                if !self.在运算符(",") && !self.在运算符(":") {
                     实参.可变参数 = Some(self.解析_标识符()?);
                 }
-            } else if self.at_op("**") {
+            } else if self.在运算符("**") {
                 self.前进();
                 实参.关键字参数 = Some(self.解析_标识符()?);
             } else {
@@ -1993,14 +1993,14 @@ impl 解析器对象 {
     /// `让出`（yield）
     fn 解析_让出(&mut self) -> Result<语法树::表达式, 编译错误> {
         self.前进(); // 让出
-        let is_from = self.at_kw(关键字种类::From)
+        let is_from = self.在关键字(关键字种类::From)
             || matches!(&self.预看().种类, 记号种类::名字(n) if n == "自");
         if is_from {
             self.前进();
             let e = self.解析_表达式()?;
             return Ok(语法树::表达式::让出自(Box::new(e)));
         }
-        if self.at_expr_start() {
+        if self.在表达式开头() {
             let 值 = self.解析_表达式列表()?;
             return Ok(语法树::表达式::让出(Some(Box::new(值))));
         }
@@ -2011,7 +2011,7 @@ impl 解析器对象 {
 
     /// 解析一个表达式，允许 `*` 解包。
     fn 解析_表达式或星号(&mut self) -> Result<语法树::表达式, 编译错误> {
-        if self.at_op("*") {
+        if self.在运算符("*") {
             self.前进();
             let e = self.解析_表达式()?;
             return Ok(语法树::表达式::星号(Box::new(e)));
@@ -2022,12 +2022,12 @@ impl 解析器对象 {
     /// 解析逗号分隔的表达式列表，逗号存在时组成元组。
     fn 解析_表达式列表(&mut self) -> Result<语法树::表达式, 编译错误> {
         let first = self.解析_表达式或星号()?;
-        if !self.at_op(",") {
+        if !self.在运算符(",") {
             return Ok(first);
         }
         let mut elts = vec![first];
         while self.eat_op(",") {
-            if self.at_list_end() {
+            if self.在列表结尾() {
                 break;
             }
             elts.push(self.解析_表达式或星号()?);
@@ -2043,12 +2043,12 @@ impl 解析器对象 {
     /// 找不到 `在` 了。CPython 的 `star_targets` 也是同样的做法。
     fn 解析_目标列表(&mut self) -> Result<语法树::表达式, 编译错误> {
         let first = self.解析_目标项()?;
-        if !self.at_op(",") {
+        if !self.在运算符(",") {
             return Ok(first);
         }
         let mut elts = vec![first];
         while self.eat_op(",") {
-            if self.at_list_end() {
+            if self.在列表结尾() {
                 break;
             }
             elts.push(self.解析_目标项()?);
@@ -2058,7 +2058,7 @@ impl 解析器对象 {
 
     /// 单个赋值目标项（允许 `*` 解包）。
     fn 解析_目标项(&mut self) -> Result<语法树::表达式, 编译错误> {
-        if self.at_op("*") {
+        if self.在运算符("*") {
             self.前进();
             let e = self.解析_目标表达式()?;
             return Ok(语法树::表达式::星号(Box::new(e)));
@@ -2073,7 +2073,7 @@ impl 解析器对象 {
     }
 
     /// 当前记号是否可以结束一个表达式列表。
-    fn at_list_end(&self) -> bool {
+    fn 在列表结尾(&self) -> bool {
         match &self.预看().种类 {
             记号种类::换行 | 记号种类::结束标记 | 记号种类::缩进 | 记号种类::取消缩进 => true,
             记号种类::操作(o) => matches!(o.as_str(), ")" | "]" | "}" | "=" | ":" | ";"),
@@ -2082,7 +2082,7 @@ impl 解析器对象 {
     }
 
     /// 当前记号是否可以开始一个表达式。
-    fn at_expr_start(&self) -> bool {
+    fn 在表达式开头(&self) -> bool {
         match &self.预看().种类 {
             记号种类::名字(_) | 记号种类::整数(_) | 记号种类::浮点(_) | 记号种类::文本(_) => true,
             记号种类::格式文本(_) => true,
@@ -2113,17 +2113,17 @@ impl 解析器对象 {
     /// 解析不能含 `|` 的模式。
     fn 解析_闭合模式(&mut self) -> Result<语法树::模式节点, 编译错误> {
         // 星号捕获 `*名字`
-        if self.at_op("*") {
+        if self.在运算符("*") {
             self.前进();
             let 名称 = self.解析_标识符()?;
             // TODO(ast)：`模式节点` 没有星号捕获的表示，用 "*名字" 标记。
             return Ok(语法树::模式节点::捕获(format!("*{}", 名称)));
         }
         // 序列模式 `[a, b]`
-        if self.at_op("[") {
+        if self.在运算符("[") {
             self.前进();
             let mut 项目 = Vec::new();
-            while !self.at_op("]") {
+            while !self.在运算符("]") {
                 项目.push(self.解析_模式()?);
                 if !self.eat_op(",") {
                     break;
@@ -2133,10 +2133,10 @@ impl 解析器对象 {
             return Ok(语法树::模式节点::序列(项目));
         }
         // 序列模式 `(a, b)`
-        if self.at_op("(") {
+        if self.在运算符("(") {
             self.前进();
             let mut 项目 = Vec::new();
-            while !self.at_op(")") {
+            while !self.在运算符(")") {
                 项目.push(self.解析_模式()?);
                 if !self.eat_op(",") {
                     break;
@@ -2146,11 +2146,11 @@ impl 解析器对象 {
             return Ok(语法树::模式节点::序列(项目));
         }
         // 映射模式 `{"键": 模式}`
-        if self.at_op("{") {
+        if self.在运算符("{") {
             self.前进();
             let mut 项目 = Vec::new();
             let mut rest = None;
-            while !self.at_op("}") {
+            while !self.在运算符("}") {
                 if self.eat_op("**") {
                     rest = Some(Box::new(self.解析_模式()?));
                 } else {
@@ -2178,7 +2178,7 @@ impl 解析器对象 {
                 self.expect_op("(")?;
                 let mut 实参 = Vec::new();
                 let mut kwd_attrs = Vec::new();
-                while !self.at_op(")") {
+                while !self.在运算符(")") {
                     if let 记号种类::名字(n) = self.预看().种类.clone() {
                         if matches!(&self.在位置预看(1).种类, 记号种类::操作(o) if o == "=") {
                             self.前进();
@@ -2219,7 +2219,7 @@ impl 解析器对象 {
     /// 解析点号连接的名称（值模式与类模式都用它）。
     fn 解析_点分名(&mut self) -> Result<语法树::表达式, 编译错误> {
         let mut expr = 语法树::表达式::名字(self.解析_标识符()?);
-        while self.at_op(".") {
+        while self.在运算符(".") {
             self.前进();
             let attr = self.解析_标识符()?;
             expr = 语法树::表达式::属性 {
