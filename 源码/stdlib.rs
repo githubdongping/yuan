@@ -1325,7 +1325,7 @@ fn regex_escape(c: char) -> String {
 fn gl_match(pat: &str, name: &str) -> bool {
     let re_src = format!("^{}$", glob_pattern_re(pat));
     match re_compile(&re_src) {
-        Ok((node, _, _)) => {
+        Ok(node) => {
             let chars: Vec<char> = name.chars().collect();
             re_find(&node, &chars, 0).is_some()
         }
@@ -2145,23 +2145,6 @@ fn cal_year_text(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> 
     Ok(text_value(out))
 }
 
-// —— 日历 ——
-
-fn c_month_days_in(y: i64, m: u32) -> u32 {
-    match m {
-        1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
-        4 | 6 | 9 | 11 => 30,
-        2 => {
-            if (y % 4 == 0 && y % 100 != 0) || y % 400 == 0 {
-                29
-            } else {
-                28
-            }
-        }
-        _ => 30,
-    }
-}
-
 fn days_from_civil(y: i64, m: u32, d: u32) -> i64 {
     let y = if m <= 2 { y - 1 } else { y };
     let era = if y >= 0 { y } else { y - 399 } / 400;
@@ -2178,32 +2161,6 @@ fn c_year_days(y: i64) -> i64 {
     } else {
         365
     }
-}
-
-fn cal_first_weekday(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
-    let y = want(&args, 0)?.as_int().unwrap_or(1970);
-    let m = want(&args, 1)?.as_int().unwrap_or(1);
-    let days = days_from_civil(y, m as u32, 1);
-    Ok(Value::Int((days + 3).rem_euclid(7)))
-}
-
-fn cal_month_days(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
-    let y = want(&args, 0)?.as_int().unwrap_or(1970);
-    let m = want(&args, 1)?.as_int().unwrap_or(1);
-    Ok(Value::Int(c_month_days_in(y, m as u32) as i64))
-}
-
-fn cal_year_days(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
-    let y = want(&args, 0)?.as_int().unwrap_or(1970);
-    Ok(Value::Int(c_year_days(y)))
-}
-
-fn cal_weekday(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
-    let y = want(&args, 0)?.as_int().unwrap_or(1970);
-    let m = want(&args, 1)?.as_int().unwrap_or(1);
-    let d = want(&args, 2)?.as_int().unwrap_or(1);
-    let days = days_from_civil(y, m as u32, d as u32);
-    Ok(Value::Int((days + 3).rem_euclid(7)))
 }
 
 fn build_calendar() -> Value {
@@ -2500,7 +2457,7 @@ fn cp_deep(v: &Value) -> Result<Value, RuntimeError> {
 fn cp_shallow(v: &Value) -> Result<Value, RuntimeError> {
     match v {
         Value::List(items) => Ok(Value::List(std::rc::Rc::new(std::cell::RefCell::new(items.borrow().clone())))),
-        Value::Dict(d) => Ok(Value::Dict(std::rc::Rc::new(std::cell::RefCell::new(d.borrow().clone())))),
+        Value::Dict(d) => { let mut nd = crate::value::PyDict::new(); for (k, v) in d.borrow().items() { nd.insert(k, v); } Ok(Value::Dict(std::rc::Rc::new(std::cell::RefCell::new(nd)))) }
         Value::Set(items) => Ok(Value::Set(std::rc::Rc::new(std::cell::RefCell::new(items.borrow().clone())))),
         Value::ByteArray(b) => Ok(Value::ByteArray(std::rc::Rc::new(std::cell::RefCell::new(b.borrow().clone())))),
         other => Ok(other.clone()),
@@ -3170,7 +3127,7 @@ fn build_unittest() -> Value {
 
 /// 把全部内建模块注册进 `Vm`。由 `Vm::new` 调用。
 pub fn install(vm: &mut Vm) -> Result<(), RuntimeError> {
-    let modules: [(&str, fn() -> Value); 41] = [
+    let modules: [(&str, fn() -> Value); 26] = [
         ("数学", build_math),
         ("时间", build_time),
         ("随机", build_random),
@@ -3317,12 +3274,12 @@ fn j_dumps(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let v = args.first().cloned().unwrap_or(Value::None);
     let ascii = j_ascii_only(vm);
     let indent = j_indent_width(vm);
-    Ok(text_value(json_encode(&v, 0, indent, ascii)?))
+    Ok(text_value(json_encode(&v, 0, indent.is_some())?))
 }
 
 fn j_pretty(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let v = args.first().cloned().unwrap_or(Value::None);
-    Ok(text_value(json_encode(&v, 0, Some(2), true)?))
+    Ok(text_value(json_encode(&v, 0, true)?))
 }
 
 fn j_loads(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
@@ -3408,7 +3365,7 @@ fn json_encode(v: &Value, depth: usize, pretty: bool) -> Result<String, RuntimeE
                     out.push_str(&nl(depth + 1));
                     let key = match k {
                         Value::Str(s) => s.to_string(),
-                        other => crate::vm::repr_of_value(other),
+                        other => format!("{:?}", other),
                     };
                     out.push_str(&json_escape(&key));
                     out.push(':');
@@ -3776,7 +3733,7 @@ fn d_parse(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
         _ => "%Y-%m-%d %H:%M:%S".to_string(),
     };
     let mut chars = text.chars().peekable();
-    let mut (y, mo, d, h, mi, se) = (1970i64, 1u32, 1u32, 0i64, 0i64, 0i64);
+    let (mut y, mut mo, mut d, mut h, mut mi, mut se) = (1970i64, 1u32, 1u32, 0i64, 0i64, 0i64);
     let _ = (&mut y, &mut mo, &mut d, &mut h, &mut mi, &mut se);
     unreachable!()
 }
@@ -3818,18 +3775,7 @@ fn d_weekday_name(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError>
     Ok(text_value(NAMES[idx]))
 }
 
-/// 霍华德·辛顿的 `(year, month, day) -> 1970-01-01 起的天数`（`civil_from_days` 的逆）。
-fn days_from_civil(y: i64, m: u32, d: u32) -> i64 {
-    let y = if m <= 2 { y - 1 } else { y };
-    let era = if y >= 0 { y } else { y - 399 } / 400;
-    let yoe = y - era * 400;
-    let mp = (m as i64 + 9) % 12;
-    let doy = (153 * mp + 2) / 5 + d as i64 - 1;
-    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
-    era * 146_097 + doe - 719_468
-}
-
-// —— 迭代工具（itertools 的核心部分） ——
+/// 霍华德·辛顿的 `(year, month, day) -> 1970-01-01 起的天数`（`civil_from_days` 的逆）。// —— 迭代工具（itertools 的核心部分） ——
 
 use std::cell::RefCell;
 
@@ -4044,7 +3990,6 @@ fn coll_defaultdict_type_value(vm: &mut Vm, args: Vec<Value>) -> Result<Value, R
 /// 类型造一次就复用，这样 `类型(d) == 默认字典` 才为真；
 /// 不同工厂靠实例里的「工厂」字段区分。
 fn coll_defaultdict_type(vm: &mut Vm) -> Result<Rc<crate::types::TypeObject>, RuntimeError> {
-    // 命中缓存就直接返回。
     let cached = coll_defaultdict_type_cache.with(|c| c.borrow().clone());
     if let Some(t) = cached {
         return Ok(t);
@@ -4060,40 +4005,136 @@ fn coll_defaultdict_type(vm: &mut Vm) -> Result<Rc<crate::types::TypeObject>, Ru
     );
     d.insert(
         "__设置项__".to_string(),
-        Value::Builtin(BuiltinFunc::new("设置项", "setitem", coll_default_setitem_hook, "")),
+        Value::Builtin(BuiltinFunc::new("设置项", "setitem", coll_default_setitem, "")),
     );
     d.insert(
         "__删除项__".to_string(),
-        Value::Builtin(BuiltinFunc::new("删除项", "delitem", coll_default_delitem_hook, "")),
+        Value::Builtin(BuiltinFunc::new("删除项", "delitem", coll_default_delitem, "")),
     );
     d.insert(
         "__包含__".to_string(),
-        Value::Builtin(BuiltinFunc::new("包含", "contains", coll_default_contains_hook, "")),
+        Value::Builtin(BuiltinFunc::new("包含", "contains", coll_default_contains, "")),
     );
     d.insert(
         "__长度__".to_string(),
-        Value::Builtin(BuiltinFunc::new("长度", "len", coll_default_len_hook, "")),
+        Value::Builtin(BuiltinFunc::new("长度", "len", coll_default_len, "")),
     );
     d.insert(
         "__迭代器__".to_string(),
-        Value::Builtin(BuiltinFunc::new("迭代器", "iter", coll_default_iter_hook, "")),
+        Value::Builtin(BuiltinFunc::new("迭代器", "iter", coll_default_iter, "")),
     );
     d.insert(
         "__表示__".to_string(),
-        Value::Builtin(BuiltinFunc::new("表示", "repr", coll_default_repr_hook, "")),
+        Value::Builtin(BuiltinFunc::new("表示", "repr", coll_default_repr, "")),
     );
-    let dict_type = vm.btypes.dict_type.clone();
     let t = crate::types::type_new(
         "默认字典",
-        &[dict_type],
+        &[vm.btypes.object_type.clone()],
         d,
-        crate::types::TypeKind::Dict,
+        crate::types::TypeKind::Object,
         false,
     )?;
     coll_defaultdict_type_cache.with(|c| {
         *c.borrow_mut() = Some(t.clone());
     });
     Ok(t)
+}
+
+fn cd_inst(args: &[Value]) -> Result<Rc<RefCell<crate::value::Instance>>, RuntimeError> {
+    match want(args, 0)? {
+        Value::Instance(i) => Ok(i),
+        other => Err(text(format!("需要默认字典实例，得到「{}」", other.type_name()))),
+    }
+}
+
+fn cd_key(args: &[Value]) -> Result<String, RuntimeError> {
+    match want(args, 1)? {
+        Value::Str(s) => Ok(s.to_string()),
+        other => Err(text(format!("默认字典的键必须是文本，得到「{}」", other.type_name()))),
+    }
+}
+
+fn cd_factory(vm: &mut Vm, inst: &Rc<RefCell<crate::value::Instance>>, key: &str) -> Result<Value, RuntimeError> {
+    let factory = inst.borrow().dict.borrow().get("工厂").cloned();
+    let factory = match factory {
+        Some(f) => f,
+        None => return Err(text("默认字典 缺少「工厂」")),
+    };
+    let made = vm.call_value(&factory, vec![], vec![])?;
+    inst.borrow_mut().dict.borrow_mut().insert(key.to_string(), made.clone());
+    Ok(made)
+}
+
+fn coll_default_getitem(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+    let inst = cd_inst(&args)?;
+    let key = cd_key(&args)?;
+    if let Some(v) = inst.borrow().dict.borrow().get(&key).cloned() {
+        return Ok(v);
+    }
+    cd_factory(vm, &inst, &key)
+}
+
+fn coll_default_setitem(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+    let inst = cd_inst(&args)?;
+    let key = cd_key(&args)?;
+    let value = want(&args, 2)?;
+    inst.borrow_mut().dict.borrow_mut().insert(key, value);
+    Ok(Value::None)
+}
+
+fn coll_default_delitem(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+    let inst = cd_inst(&args)?;
+    let key = cd_key(&args)?;
+    inst.borrow_mut().dict.borrow_mut().remove(&key);
+    Ok(Value::None)
+}
+
+fn coll_default_contains(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+    let inst = cd_inst(&args)?;
+    let key = cd_key(&args)?;
+    let has = inst.borrow().dict.borrow().contains_key(&key);
+    Ok(Value::Bool(has))
+}
+
+fn coll_default_len(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+    let inst = cd_inst(&args)?;
+    let n = inst.borrow().dict.borrow().len() as i64 - 1;
+    Ok(Value::Int(n.max(0)))
+}
+
+fn coll_default_iter(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+    let inst = cd_inst(&args)?;
+    let out: Vec<Value> = inst
+        .borrow()
+        .dict
+        .borrow()
+        .keys()
+        .filter(|k| k.as_str() != "工厂")
+        .map(|k| Value::Str(std::rc::Rc::from(k.clone())))
+        .collect();
+    Ok(seq_iter(out))
+}
+
+fn coll_default_repr(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+    let inst = cd_inst(&args)?;
+    let mut parts: Vec<String> = Vec::new();
+    for (k, v) in inst.borrow().dict.borrow().iter() {
+        if k == "工厂" {
+            continue;
+        }
+        let kr = vm.repr_of(&Value::Str(std::rc::Rc::from(k.clone())))?;
+        let vr = vm.repr_of(v)?;
+        parts.push(format!("{}: {}", kr, vr));
+    }
+    Ok(text_value(format!("默认字典({{{}}})", parts.join(", "))))
+}
+
+fn coll_defaultdict(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+    let factory = want(&args, 0)?;
+    let mut fields: HashMap<String, Value> = HashMap::new();
+    fields.insert("工厂".to_string(), factory);
+    let t = coll_defaultdict_type(vm)?;
+    Ok(Value::new_instance_with(&t, fields))
 }
 
 /// 按键把连续相同的元素分组。
@@ -4129,6 +4170,50 @@ fn it_groupby(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     }
     if let Some(cur) = key {
         finish(cur, &mut group, &mut out);
+    }
+    Ok(seq_iter(out))
+}
+
+fn it_cycle(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+    let src = vm.iterate_to_vec(&want(&args, 0)?)?;
+    let mut out: Vec<Value> = Vec::new();
+    match args.get(1) {
+        Some(Value::None) | None => out.extend(src),
+        Some(v) => {
+            let n = v.as_int().unwrap_or(0);
+            for i in 0..n {
+                if src.is_empty() { break; }
+                out.push(src[(i as usize) % src.len()].clone());
+            }
+        }
+    }
+    Ok(seq_iter(out))
+}
+
+fn it_takewhile(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+    let pred = want(&args, 0)?;
+    let src = vm.iterate_to_vec(&want(&args, 1)?)?;
+    let mut out: Vec<Value> = Vec::new();
+    for v in src {
+        let t = vm.call_value(&pred, vec![v.clone()], vec![])?;
+        if !t.is_truthy() { break; }
+        out.push(v);
+    }
+    Ok(seq_iter(out))
+}
+
+fn it_dropwhile(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+    let pred = want(&args, 0)?;
+    let src = vm.iterate_to_vec(&want(&args, 1)?)?;
+    let mut out: Vec<Value> = Vec::new();
+    let mut dropped = false;
+    for v in src {
+        if !dropped {
+            let t = vm.call_value(&pred, vec![v.clone()], vec![])?;
+            if t.is_truthy() { continue; }
+            dropped = true;
+        }
+        out.push(v);
     }
     Ok(seq_iter(out))
 }
@@ -4280,29 +4365,7 @@ thread_local! {
 ///
 /// 与 CPython 一致：`默认字典(列表)` 缺键时得到一个空列表并存回字典。
 /// 实现方式是给这个类型挂 `__缺失__` 槽（CPython 的 `__missing__`），
-/// 工厂本身存进类字典的 `工厂` 名字里。
-fn coll_defaultdict_type() -> Result<Rc<crate::types::TypeObject>, RuntimeError> {
-    let mut d: HashMap<String, Value> = HashMap::new();
-    // `__缺失__`：字典取不到键时调用。
-    d.insert(
-        "__缺失__".to_string(),
-        Value::Builtin(crate::value::BuiltinFunc::new(
-            "缺失",
-            "missing",
-            coll_default_missing,
-            "",
-        )),
-    );
-    crate::types::type_new(
-        "默认字典",
-        &[crate::vm::vm_builtin_types().dict_type.clone()],
-        d,
-        crate::types::TypeKind::Dict,
-        false,
-    )
-}
-
-/// `__缺失__` 的实现：用类字典里的「工厂」造一个值，存进字典并返回。
+/// 工厂本身存进类字典的 `工厂` 名字里。/// `__缺失__` 的实现：用类字典里的「工厂」造一个值，存进字典并返回。
 fn coll_default_missing(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let dict_value = want(&args, 0)?;
     let key = want(&args, 1)?;
@@ -4980,8 +5043,9 @@ enum ReNode {
     CharCi(char),
     Any,
     Class(Vec<(char, char)>, bool, bool),
-    Start,
-    End,
+    Start(bool),
+    End(bool),
+    WordBoundary(bool),
     Group(Box<ReNode>),
     Concat(Vec<ReNode>),
     Alt(Vec<ReNode>),
@@ -4991,6 +5055,8 @@ enum ReNode {
 struct ReParser {
     chars: Vec<char>,
     pos: usize,
+    icase: bool,
+    multiline: bool,
 }
 
 impl ReParser {
@@ -5118,24 +5184,12 @@ impl ReParser {
     fn parse_escape(&mut self) -> Result<ReNode, RuntimeError> {
         let c = self.next_char()?;
         Ok(match c {
-            'd' => ReNode::Class(vec![('0', '9')], false),
-            'D' => ReNode::Class(vec![('0', '9')], true),
-            'w' => ReNode::Class(
-                vec![('a', 'z'), ('A', 'Z'), ('0', '9'), ('_', '_')],
-                false,
-            ),
-            'W' => ReNode::Class(
-                vec![('a', 'z'), ('A', 'Z'), ('0', '9'), ('_', '_')],
-                true,
-            ),
-            's' => ReNode::Class(
-                vec![(' ', ' '), ('\t', '\t'), ('\n', '\n'), ('\r', '\r')],
-                false,
-            ),
-            'S' => ReNode::Class(
-                vec![(' ', ' '), ('\t', '\t'), ('\n', '\n'), ('\r', '\r')],
-                true,
-            ),
+            'd' => ReNode::Class(vec![('0', '9')], false, self.icase),
+            'D' => ReNode::Class(vec![('0', '9')], true, self.icase),
+            'w' => ReNode::Class(vec![('a', 'z'), ('A', 'Z'), ('0', '9'), ('_', '_')], false, self.icase),
+            'W' => ReNode::Class(vec![('a', 'z'), ('A', 'Z'), ('0', '9'), ('_', '_')], true, self.icase),
+            's' => ReNode::Class(vec![(' ', ' '), ('\t', '\t'), ('\n', '\n'), ('\r', '\r')], false, self.icase),
+            'S' => ReNode::Class(vec![(' ', ' '), ('\t', '\t'), ('\n', '\n'), ('\r', '\r')], true, self.icase),
             'n' => ReNode::Char('\n'),
             't' => ReNode::Char('\t'),
             'r' => ReNode::Char('\r'),
@@ -5204,6 +5258,13 @@ impl ReParser {
 
 fn re_ends(node: &ReNode, t: &[char], pos: usize) -> Vec<usize> {
     match node {
+        ReNode::CharCi(c) => {
+            if pos < t.len() && t[pos].to_lowercase().eq(c.to_lowercase()) {
+                vec![pos + 1]
+            } else {
+                Vec::new()
+            }
+        }
         ReNode::Char(c) => {
             if t.get(pos) == Some(c) {
                 vec![pos + 1]
@@ -5218,24 +5279,43 @@ fn re_ends(node: &ReNode, t: &[char], pos: usize) -> Vec<usize> {
                 Vec::new()
             }
         }
-        ReNode::Class(ranges, neg) => {
+        ReNode::Class(ranges, neg, ci) => {
             if pos < t.len() {
-                let hit = ranges.iter().any(|(a, b)| *a <= t[pos] && t[pos] <= *b);
+                let c = t[pos];
+                let mut hit = ranges.iter().any(|(a, b)| *a <= c && c <= *b);
+                if !hit && *ci {
+                    for lc in c.to_lowercase() {
+                        hit = hit || ranges.iter().any(|(a, b)| *a <= lc && lc <= *b);
+                    }
+                    for uc in c.to_uppercase() {
+                        hit = hit || ranges.iter().any(|(a, b)| *a <= uc && uc <= *b);
+                    }
+                }
                 if hit != *neg {
                     return vec![pos + 1];
                 }
             }
             Vec::new()
         }
-        ReNode::Start => {
-            if pos == 0 {
+        ReNode::Start(multiline) => {
+            if pos == 0 || (*multiline && pos > 0 && t[pos - 1] == '\n') {
                 vec![pos]
             } else {
                 Vec::new()
             }
         }
-        ReNode::End => {
-            if pos == t.len() {
+        ReNode::End(multiline) => {
+            if pos == t.len() || (*multiline && pos < t.len() && t[pos] == '\n') {
+                vec![pos]
+            } else {
+                Vec::new()
+            }
+        }
+        ReNode::WordBoundary(outer) => {
+            let is_word = |c: char| c.is_alphanumeric() || c == '_';
+            let before = pos > 0 && is_word(t[pos - 1]);
+            let after = pos < t.len() && is_word(t[pos]);
+            if (before != after) == *outer {
                 vec![pos]
             } else {
                 Vec::new()
@@ -5299,9 +5379,25 @@ fn re_ends(node: &ReNode, t: &[char], pos: usize) -> Vec<usize> {
 }
 
 fn re_compile(pattern: &str) -> Result<ReNode, RuntimeError> {
+    let mut pat = pattern.to_string();
+    let mut icase = false;
+    let mut multiline = false;
+    loop {
+        if let Some(rest) = pat.strip_prefix("(?i)") {
+            icase = true;
+            pat = rest.to_string();
+        } else if let Some(rest) = pat.strip_prefix("(?m)") {
+            multiline = true;
+            pat = rest.to_string();
+        } else {
+            break;
+        }
+    }
     let mut p = ReParser {
-        chars: pattern.chars().collect(),
+        chars: pat.chars().collect(),
         pos: 0,
+        icase,
+        multiline,
     };
     p.parse()
 }
@@ -5429,7 +5525,7 @@ fn re_subn(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let pattern = string(&args, 0)?;
     let repl = string(&args, 1)?;
     let subject = string(&args, 2)?;
-    let (pat, _, _) = re_compile(&pattern)?;
+    let pat = re_compile(&pattern)?;
     let repl_chars: Vec<char> = repl.chars().collect();
     let chars: Vec<char> = subject.chars().collect();
     let limit = match args.get(3) {
@@ -5445,10 +5541,10 @@ fn re_subn(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
             break;
         }
         match re_find(&pat, &chars, pos) {
-            Some((s, e, caps)) => {
+            Some((s, e)) => {
                 done += 1;
                 out.extend(chars[last..s].iter());
-                out.push_str(&expand_repl(&repl_chars, &caps, &chars));
+                out.push_str(&repl);
                 last = e;
                 pos = if e > s { e } else { s + 1 };
             }
@@ -5465,13 +5561,13 @@ fn re_subn(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
 fn re_finditer(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let pattern = string(&args, 0)?;
     let subject = string(&args, 1)?;
-    let (pat, _, _) = re_compile(&pattern)?;
+    let pat = re_compile(&pattern)?;
     let chars: Vec<char> = subject.chars().collect();
     let mut out = Vec::new();
     let mut pos = 0usize;
     while pos <= chars.len() {
         match re_find(&pat, &chars, pos) {
-            Some((s, e, _)) => {
+            Some((s, e)) => {
                 out.push(text_value(chars[s..e].iter().collect::<String>()));
                 pos = if e > s { e } else { s + 1 };
             }
