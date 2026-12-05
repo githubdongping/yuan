@@ -1,7 +1,7 @@
 // 标记：html 转义（html.escape/unescape）+ XML 元素树最小子集（xml.etree.ElementTree）。
 // 文本模板：string.Template 的 `$名` / `${名}` / `$$` 子集。
 // 注意：本文件由 stdlib.rs 用 include! 展开，父模块已导入
-// 运行时错误 / Value / PyDict / Vm / ModBuilder / string，不要重复 use。
+// 运行时错误 / Value / 字典 / Vm / ModBuilder / string，不要重复 use。
 
 // ---------------------------------------------------------------- 取值工具
 
@@ -23,7 +23,7 @@ fn 取字段(v: &Value, name: &str) -> Option<Value> {
 }
 
 fn 建字典(项: &[(&str, Value)]) -> Value {
-    let mut d = PyDict::new();
+    let mut d = 字典::new();
     for (k, v) in 项 {
         d.insert(Value::Str((*k).into()), v.clone());
     }
@@ -213,7 +213,7 @@ fn 解析元素(ch: &[char], pos: &mut usize) -> Result<元素, String> {
 
 fn 元素到值(e: &元素) -> Value {
     let 属性 = {
-        let mut d = PyDict::new();
+        let mut d = 字典::new();
         for (k, v) in &e.属性 {
             d.insert(Value::Str(k.as_str().into()), Value::Str(v.as_str().into()));
         }

@@ -2,7 +2,7 @@
 // 枚举 / 数据类（第 87 轮：恢复后的补回实现）
 // ———————————————————————————————————————————————————————————
 
-fn 枚举成员字典(v: &Value) -> Result<Rc<RefCell<PyDict>>, 运行时错误> {
+fn 枚举成员字典(v: &Value) -> Result<Rc<RefCell<字典>>, 运行时错误> {
     if let Value::Dict(d) = v {
         Ok(d.clone())
     } else {
@@ -21,7 +21,7 @@ fn 枚举构造(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, 运行时错误
         Value::Dict(d) => d.borrow().items(),
         _ => return Err(文本错误("枚举() 的成员必须是字典")),
     };
-    let mut d = PyDict::new();
+    let mut d = 字典::new();
     for (k, v) in items {
         d.insert(k, v);
     }
@@ -62,7 +62,7 @@ fn 建枚举() -> Value {
 
 // —— 数据类 ——
 
-fn 字段名列表(t: &Rc<crate::类型对象::TypeObject>) -> Vec<String> {
+fn 字段名列表(t: &Rc<crate::类型对象::类型对象>) -> Vec<String> {
     let d = t.dict.borrow();
     match d.get("__字段__") {
         Some(Value::List(l)) => l
@@ -74,9 +74,9 @@ fn 字段名列表(t: &Rc<crate::类型对象::TypeObject>) -> Vec<String> {
     }
 }
 
-fn 数据类实例(args: &[Value]) -> Result<Rc<RefCell<crate::值::Instance>>, 运行时错误> {
+fn 数据类实例(args: &[Value]) -> Result<Rc<RefCell<crate::值::实例>>, 运行时错误> {
     match 取实参(args, 0)? {
-        Value::Instance(i) => Ok(i),
+        Value::实例(i) => Ok(i),
         other => Err(文本错误(format!("需要数据类实例，得到「{}」", other.type_name()))),
     }
 }

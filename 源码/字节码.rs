@@ -358,7 +358,7 @@ pub struct 代码对象 {
     /// 起始行号。
     pub firstlineno: u32,
     /// 定义它的类（只有直接写在 `类` 体里的函数才有，供零参 `超级()` 使用）。
-    pub defining_class: std::cell::RefCell<Option<Rc<crate::类型对象::TypeObject>>>,
+    pub defining_class: std::cell::RefCell<Option<Rc<crate::类型对象::类型对象>>>,
     /// 常量池。
     pub consts: Vec<Value>,
     /// 嵌套代码对象池（函数体、类体）。

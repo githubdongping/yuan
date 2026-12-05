@@ -1,4 +1,4 @@
-//! 内建类型与中文方法表 —— 对应 CPython 的 `Objects/*.c` 里的 `PyTypeObject`。
+//! 内建类型与中文方法表 —— 对应 CPython 的 `Objects/*.c` 里的 `Py类型对象`。
 //!
 //! 每个类型都向自己的 `dict` 里注册**中英双名**的方法：
 //! `"大写" -> unicode_upper` 与 `"upper" -> unicode_upper` 指向同一个
@@ -12,56 +12,56 @@ use std::collections::HashMap;
 use std::rc::Rc;
 
 use crate::错误::运行时错误;
-use crate::类型对象::{type_new, TypeKind, TypeObject};
+use crate::类型对象::{type_new, TypeKind, 类型对象};
 use crate::虚拟机::Vm;
-use crate::值::{BoundMethod, BuiltinFunc, 原生函数, PyDict, PyIterator, Value};
+use crate::值::{BoundMethod, BuiltinFunc, 原生函数, 字典, PyIterator, Value};
 
 /// 内建类型集合。
 pub struct BuiltinTypes {
-    pub object_type: Rc<TypeObject>,
-    pub none_type: Rc<TypeObject>,
-    pub bool_type: Rc<TypeObject>,
-    pub int_type: Rc<TypeObject>,
-    pub float_type: Rc<TypeObject>,
+    pub object_type: Rc<类型对象>,
+    pub none_type: Rc<类型对象>,
+    pub bool_type: Rc<类型对象>,
+    pub int_type: Rc<类型对象>,
+    pub float_type: Rc<类型对象>,
     /// 复数。
-    pub complex_type: Rc<TypeObject>,
-    pub fraction_type: Rc<TypeObject>,
-    pub decimal_type: Rc<TypeObject>,
-    pub memoryview_type: Rc<TypeObject>,
-    pub str_type: Rc<TypeObject>,
-    pub bytes_type: Rc<TypeObject>,
+    pub complex_type: Rc<类型对象>,
+    pub fraction_type: Rc<类型对象>,
+    pub decimal_type: Rc<类型对象>,
+    pub memoryview_type: Rc<类型对象>,
+    pub str_type: Rc<类型对象>,
+    pub bytes_type: Rc<类型对象>,
     /// 字节数组（可变字节序列 `bytearray`）。
-    pub bytearray_type: Rc<TypeObject>,
-    pub list_type: Rc<TypeObject>,
-    pub tuple_type: Rc<TypeObject>,
-    pub dict_type: Rc<TypeObject>,
-    pub dict_keys_type: Rc<TypeObject>,
-    pub dict_values_type: Rc<TypeObject>,
-    pub dict_items_type: Rc<TypeObject>,
-    pub set_type: Rc<TypeObject>,
+    pub bytearray_type: Rc<类型对象>,
+    pub list_type: Rc<类型对象>,
+    pub tuple_type: Rc<类型对象>,
+    pub dict_type: Rc<类型对象>,
+    pub dict_keys_type: Rc<类型对象>,
+    pub dict_values_type: Rc<类型对象>,
+    pub dict_items_type: Rc<类型对象>,
+    pub set_type: Rc<类型对象>,
     /// 冻结集合（不可变集合 `frozenset`）。
-    pub frozen_set_type: Rc<TypeObject>,
-    pub range_type: Rc<TypeObject>,
-    pub type_type: Rc<TypeObject>,
-    pub function_type: Rc<TypeObject>,
-    pub builtin_type: Rc<TypeObject>,
-    pub method_type: Rc<TypeObject>,
-    pub module_type: Rc<TypeObject>,
-    pub iterator_type: Rc<TypeObject>,
+    pub frozen_set_type: Rc<类型对象>,
+    pub range_type: Rc<类型对象>,
+    pub type_type: Rc<类型对象>,
+    pub function_type: Rc<类型对象>,
+    pub builtin_type: Rc<类型对象>,
+    pub method_type: Rc<类型对象>,
+    pub module_type: Rc<类型对象>,
+    pub iterator_type: Rc<类型对象>,
     /// 生成器类型（`让出` 产生的惰性序列）。
-    pub generator_type: Rc<TypeObject>,
+    pub generator_type: Rc<类型对象>,
     /// 协程（`异步 定义` 的函数调用结果）。
-    pub coroutine_type: Rc<TypeObject>,
+    pub coroutine_type: Rc<类型对象>,
     /// 未来（事件循环里「还没完成的事情」）。
-    pub future_type: Rc<TypeObject>,
+    pub future_type: Rc<类型对象>,
     /// 回溯（异常实例的 `__回溯__` 链上的一层）。
-    pub traceback_type: Rc<TypeObject>,
+    pub traceback_type: Rc<类型对象>,
     /// 属性（property）：把获取器/设置器包装成描述符。
-    pub property_type: Rc<TypeObject>,
+    pub property_type: Rc<类型对象>,
     /// 类方法（classmethod）：描述符，把函数绑定到类。
-    pub classmethod_type: Rc<TypeObject>,
+    pub classmethod_type: Rc<类型对象>,
     /// 静态方法（staticmethod）：描述符，原样返回函数。
-    pub staticmethod_type: Rc<TypeObject>,
+    pub staticmethod_type: Rc<类型对象>,
 }
 
 // ———————————————————————————————————————————————————————————
@@ -132,11 +132,11 @@ pub fn fmt_float(f: f64) -> String {
 
 fn make(
     name: &str,
-    base: Option<Rc<TypeObject>>,
+    base: Option<Rc<类型对象>>,
     dict: HashMap<String, Value>,
     kind: TypeKind,
-) -> Result<Rc<TypeObject>, 运行时错误> {
-    let bases: Vec<Rc<TypeObject>> = match base {
+) -> Result<Rc<类型对象>, 运行时错误> {
+    let bases: Vec<Rc<类型对象>> = match base {
         Some(b) => vec![b],
         None => Vec::new(),
     };
@@ -1297,7 +1297,7 @@ fn str_istitle(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value
 }
 fn str_maketrans(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, 运行时错误> {
     // 实例调用时 args[0] 是 self，跳过它；`x` 是第一个真正的参数。
-    let mut d = crate::值::PyDict::new();
+    let mut d = crate::值::字典::new();
     let x = if args.len() > 1 {
         arg(&args, 1, "maketrans")?
     } else {
@@ -1593,7 +1593,7 @@ fn list_copy(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, 
 // 字典方法
 // ———————————————————————————————————————————————————————————
 
-fn a_dict(args: &[Value], i: usize, en: &str) -> Result<Rc<std::cell::RefCell<PyDict>>, 运行时错误> {
+fn a_dict(args: &[Value], i: usize, en: &str) -> Result<Rc<std::cell::RefCell<字典>>, 运行时错误> {
     match arg(args, i, en)? {
         Value::Dict(d) => Ok(d.clone()),
         other => Err(typo(
@@ -1689,7 +1689,7 @@ fn dict_items(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value,
 }
 fn dict_copy(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, 运行时错误> {
     let d = a_dict(&args, 0, "copy")?;
-    let mut out = PyDict::new();
+    let mut out = 字典::new();
     for (k, v) in d.borrow().items() {
         out.insert(k, v);
     }
@@ -1698,7 +1698,7 @@ fn dict_copy(_vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, 
 fn dict_fromkeys(vm: &mut crate::虚拟机::Vm, args: Vec<Value>) -> Result<Value, 运行时错误> {
     let keys = vm.iterate_to_vec(arg(&args, 1, "fromkeys")?)?;
     let dflt = args.get(2).cloned().unwrap_or(Value::None);
-    let mut out = PyDict::new();
+    let mut out = 字典::new();
     for k in keys {
         out.insert(k, dflt.clone());
     }
@@ -3464,7 +3464,7 @@ pub fn prop_get(vm: &mut Vm, args: Vec<Value>) -> Result<Value, 运行时错误>
     let this = args.first().cloned().unwrap_or(Value::None);
     let inst = args.get(1).cloned().unwrap_or(Value::None);
     let getter = match &this {
-        Value::Instance(i) => i.borrow().dict.borrow().get("获取器").cloned(),
+        Value::实例(i) => i.borrow().dict.borrow().get("获取器").cloned(),
         _ => None,
     };
     match getter {
@@ -3479,7 +3479,7 @@ pub fn prop_set(vm: &mut Vm, args: Vec<Value>) -> Result<Value, 运行时错误>
     let inst = args.get(1).cloned().unwrap_or(Value::None);
     let value = args.get(2).cloned().unwrap_or(Value::None);
     let setter = match &this {
-        Value::Instance(i) => i.borrow().dict.borrow().get("设置器").cloned(),
+        Value::实例(i) => i.borrow().dict.borrow().get("设置器").cloned(),
         _ => None,
     };
     match setter {
@@ -3496,7 +3496,7 @@ pub fn prop_set(vm: &mut Vm, args: Vec<Value>) -> Result<Value, 运行时错误>
 /// 取出描述符实例字典里保存的「函数」。
 fn descriptor_func(v: &Value) -> Option<Value> {
     match v {
-        Value::Instance(i) => i.borrow().dict.borrow().get("函数").cloned(),
+        Value::实例(i) => i.borrow().dict.borrow().get("函数").cloned(),
         _ => None,
     }
 }

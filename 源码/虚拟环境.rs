@@ -33,7 +33,7 @@ fn 虚拟环境创建(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, 运行时
     );
     std::fs::write(&cfg, body).map_err(|e| 文本错误(format!("写配置文件失败：{}", e)))?;
     let scripts_written = 写激活脚本(&root, &scripts)?;
-    let mut d = PyDict::new();
+    let mut d = 字典::new();
     d.insert(
         Value::Str(Rc::from("目录")),
         文本值(root.display().to_string()),

@@ -19,7 +19,7 @@ use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::rc::{Rc, Weak};
 
-use crate::值::{Instance, PyDict, Value};
+use crate::值::{实例, 字典, Value};
 
 /// 默认阈值：容器分配数超过它以后，在下一个安全点做一次收集。
 pub const DEFAULT_THRESHOLD: usize = 50_000;
@@ -30,9 +30,9 @@ const PRUNE_INTERVAL: usize = 4096;
 #[derive(Default)]
 struct Registry {
     lists: Vec<Weak<RefCell<Vec<Value>>>>,
-    dicts: Vec<Weak<RefCell<PyDict>>>,
+    dicts: Vec<Weak<RefCell<字典>>>,
     sets: Vec<Weak<RefCell<crate::值::集合值>>>,
-    instances: Vec<Weak<RefCell<Instance>>>,
+    instances: Vec<Weak<RefCell<实例>>>,
     generators: Vec<Weak<RefCell<crate::虚拟机::Generator>>>,
     /// 自上次收集以来的容器分配数。
     allocs: usize,
@@ -65,7 +65,7 @@ pub fn register_list(rc: &Rc<RefCell<Vec<Value>>>) {
 }
 
 /// 登记一个字典。
-pub fn register_dict(rc: &Rc<RefCell<PyDict>>) {
+pub fn register_dict(rc: &Rc<RefCell<字典>>) {
     REG.with(|reg| {
         let mut r = reg.borrow_mut();
         r.dicts.push(Rc::downgrade(rc));
@@ -101,7 +101,7 @@ pub fn register_generator(rc: &Rc<RefCell<crate::虚拟机::Generator>>) {
 }
 
 /// 登记一个实例。
-pub fn register_instance(rc: &Rc<RefCell<Instance>>) {
+pub fn register_instance(rc: &Rc<RefCell<实例>>) {
     REG.with(|reg| {
         let mut r = reg.borrow_mut();
         r.instances.push(Rc::downgrade(rc));
@@ -166,7 +166,7 @@ fn kind_of(v: &Value) -> Option<(u8, usize)> {
         Value::List(r) => (0, Rc::as_ptr(r) as *const () as usize),
         Value::Dict(r) => (1, Rc::as_ptr(r) as *const () as usize),
         Value::Set(r) => (2, Rc::as_ptr(r) as *const () as usize),
-        Value::Instance(r) => (3, Rc::as_ptr(r) as *const () as usize),
+        Value::实例(r) => (3, Rc::as_ptr(r) as *const () as usize),
         Value::Type(r) => (4, Rc::as_ptr(r) as *const () as usize),
         Value::Function(r) => (5, Rc::as_ptr(r) as *const () as usize),
         Value::Module(r) => (6, Rc::as_ptr(r) as *const () as usize),
@@ -201,7 +201,7 @@ fn children_of(v: &Value, out: &mut Vec<Value>) {
                 }
             }
         }
-        Value::Instance(r) => {
+        Value::实例(r) => {
             if let Ok(i) = r.try_borrow() {
                 for val in i.dict.borrow().values() {
                     out.push(val.clone());
@@ -272,10 +272,10 @@ pub fn collect(roots: &[Value]) -> usize {
         r.allocs = 0;
         let lists: Vec<Rc<RefCell<Vec<Value>>>> =
             r.lists.iter().filter_map(|w| w.upgrade()).collect();
-        let dicts: Vec<Rc<RefCell<PyDict>>> = r.dicts.iter().filter_map(|w| w.upgrade()).collect();
+        let dicts: Vec<Rc<RefCell<字典>>> = r.dicts.iter().filter_map(|w| w.upgrade()).collect();
         let sets: Vec<Rc<RefCell<crate::值::集合值>>> =
             r.sets.iter().filter_map(|w| w.upgrade()).collect();
-        let insts: Vec<Rc<RefCell<Instance>>> =
+        let insts: Vec<Rc<RefCell<实例>>> =
             r.instances.iter().filter_map(|w| w.upgrade()).collect();
         let gens: Vec<Rc<RefCell<crate::虚拟机::Generator>>> =
             r.generators.iter().filter_map(|w| w.upgrade()).collect();
@@ -426,7 +426,7 @@ mod 测试 {
             true,
         )
         .unwrap();
-        Value::new_instance(Instance {
+        Value::new_instance(实例 {
             class: t,
             dict: RefCell::new(std::collections::HashMap::new()),
             payload: RefCell::new(None),
@@ -462,7 +462,7 @@ mod 测试 {
         let a = 空实例();
         let b = 空实例();
         let (ia, ib) = match (&a, &b) {
-            (Value::Instance(x), Value::Instance(y)) => (x.clone(), y.clone()),
+            (Value::实例(x), Value::实例(y)) => (x.clone(), y.clone()),
             _ => unreachable!(),
         };
         ia.borrow().dict.borrow_mut().insert("下一个".to_string(), b.clone());
@@ -475,7 +475,7 @@ mod 测试 {
 
     #[test]
     fn 字典里的环会被回收() {
-        let d = Value::new_dict(PyDict::new());
+        let d = Value::new_dict(字典::new());
         if let Value::Dict(rc) = &d {
             rc.borrow_mut().insert(Value::Str(std::rc::Rc::from("我")), d.clone());
         }

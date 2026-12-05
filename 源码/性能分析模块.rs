@@ -34,7 +34,7 @@ fn 性能分析停止(vm: &mut Vm, _args: Vec<Value>) -> Result<Value, 运行时
     };
     let mut out = Vec::new();
     for (name, calls, ns) in report.entries {
-        let mut d = crate::值::PyDict::new();
+        let mut d = crate::值::字典::new();
         d.insert(文本值("函数"), 文本值(name));
         d.insert(文本值("调用次数"), Value::Int(calls as i64));
         d.insert(文本值("累计毫秒"), Value::Float(ns as f64 / 1_000_000.0));

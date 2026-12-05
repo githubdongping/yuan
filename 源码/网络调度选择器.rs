@@ -7,7 +7,7 @@ use std::net::TcpStream;
 use std::time::Duration;
 
 fn 网络字典(pairs: Vec<(&str, Value)>) -> Value {
-    let mut d = PyDict::new();
+    let mut d = 字典::new();
     for (k, v) in pairs {
         d.insert(Value::Str(Rc::from(k)), v);
     }
@@ -145,7 +145,7 @@ fn 调度项(v: &Value) -> Result<Rc<RefCell<Vec<Value>>>, 运行时错误> {
 }
 
 fn 调度新建(_vm: &mut Vm, _args: Vec<Value>) -> Result<Value, 运行时错误> {
-    let mut d = PyDict::new();
+    let mut d = 字典::new();
     d.insert(Value::Str(Rc::from("任务")), Value::new_list(Vec::new()));
     Ok(Value::new_dict(d))
 }
@@ -229,7 +229,7 @@ fn 选择器项(v: &Value) -> Result<Rc<RefCell<Vec<Value>>>, 运行时错误> {
 }
 
 fn 选择器新建(_vm: &mut Vm, _args: Vec<Value>) -> Result<Value, 运行时错误> {
-    let mut d = PyDict::new();
+    let mut d = 字典::new();
     d.insert(Value::Str(Rc::from("项")), Value::new_list(Vec::new()));
     Ok(Value::new_dict(d))
 }

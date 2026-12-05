@@ -14,7 +14,7 @@ use std::rc::Rc;
 
 use crate::字节码::代码对象;
 use crate::错误::运行时错误;
-use crate::类型对象::TypeObject;
+use crate::类型对象::类型对象;
 
 /// 内建函数与内建方法的统一调用约定：**第一个实参是 `self`**。
 ///
@@ -440,17 +440,17 @@ pub enum Value {
     /// 元组（不可变）。
     Tuple(Rc<Vec<Value>>),
     /// 字典（可变，保持插入顺序）。
-    Dict(Rc<RefCell<PyDict>>),
+    Dict(Rc<RefCell<字典>>),
     /// 字典视图（`d.键视图()` / `值视图` / `项视图`；第二项 0 键 1 值 2 项）。
-    DictView(Rc<RefCell<PyDict>>, u8),
+    DictView(Rc<RefCell<字典>>, u8),
     /// 集合（可变，保持插入顺序）。
     Set(Rc<RefCell<集合值>>),
     /// 冻结集合（不可变集合 `frozenset`）。
     FrozenSet(Rc<Vec<Value>>),
     /// 用户定义类的实例。
-    Instance(Rc<RefCell<Instance>>),
+    实例(Rc<RefCell<实例>>),
     /// 类对象本身。
-    Type(Rc<TypeObject>),
+    Type(Rc<类型对象>),
     /// 函数。
     Function(Rc<Function>),
     /// 内建函数或内建方法。
@@ -502,9 +502,9 @@ pub struct PyIterator {
 
 /// 用户定义类的实例。
 #[derive(Debug)]
-pub struct Instance {
+pub struct 实例 {
     /// 所属类。
-    pub class: Rc<TypeObject>,
+    pub class: Rc<类型对象>,
     /// 实例属性字典，对应 CPython 的 `tp_dictoffset` 指向的 `__dict__`。
     pub dict: RefCell<HashMap<String, Value>>,
     /// 内建基类的存储（继承自 列表/文本/字典/集合 时使用）。
@@ -586,14 +586,14 @@ pub struct Module {
 /// CPython 3.7+ 的字典保证插入顺序，这里用「哈希表 + 顺序表」复刻：
 /// 查找走哈希表，遍历走顺序表。
 #[derive(Default, Debug)]
-pub struct PyDict {
+pub struct 字典 {
     entries: Vec<(Value, Value)>,
     index: HashMap<Value, usize>,
 }
 
-impl PyDict {
+impl 字典 {
     pub fn new() -> Self {
-        PyDict::default()
+        字典::default()
     }
 
     pub fn len(&self) -> usize {
@@ -680,7 +680,7 @@ impl Value {
     }
 
     /// 新建字典（会登记进垃圾回收器）。
-    pub fn new_dict(d: PyDict) -> Value {
+    pub fn new_dict(d: 字典) -> Value {
         let rc = Rc::new(RefCell::new(d));
         crate::回收器::register_dict(&rc);
         Value::Dict(rc)
@@ -688,10 +688,10 @@ impl Value {
 
     /// 造一个实例并直接带上初始字段（描述符、super 这类内建对象用）。
     pub fn new_instance_with(
-        class: &Rc<TypeObject>,
+        class: &Rc<类型对象>,
         dict: std::collections::HashMap<String, Value>,
     ) -> Value {
-        Value::new_instance(Instance {
+        Value::new_instance(实例 {
             class: class.clone(),
             dict: std::cell::RefCell::new(dict),
             payload: std::cell::RefCell::new(None),
@@ -699,10 +699,10 @@ impl Value {
     }
 
     /// 新建实例（会登记进垃圾回收器）。
-    pub fn new_instance(i: Instance) -> Value {
+    pub fn new_instance(i: 实例) -> Value {
         let rc = Rc::new(RefCell::new(i));
         crate::回收器::register_instance(&rc);
-        Value::Instance(rc)
+        Value::实例(rc)
     }
     /// 真值判定，对应 CPython 的 `PyObject_IsTrue`。
     pub fn is_truthy(&self) -> bool {
@@ -728,7 +728,7 @@ impl Value {
             Value::FrozenSet(s) => !s.is_empty(),
             // 自定义对象的真值由 `__布尔__` 槽决定；这里拿不到虚拟机，
             // 交由 `虚拟机::Vm::is_truthy` 处理，此处只做保守判断。
-            Value::Instance(_) => true,
+            Value::实例(_) => true,
             _ => true,
         }
     }
@@ -758,7 +758,7 @@ impl Value {
             Value::DictView(_, _) => "字典项视图",
             Value::Set(_) => "集合",
             Value::FrozenSet(_) => "冻结集合",
-            Value::Instance(_) => "对象",
+            Value::实例(_) => "对象",
             Value::Type(_) => "类型",
             Value::Function(_) => "函数",
             Value::Builtin(_) => "内建函数",
@@ -826,14 +826,14 @@ impl Value {
     pub fn is_hashable(&self) -> bool {
         !matches!(
             self,
-            Value::List(_) | Value::Dict(_) | Value::DictView(_, _) | Value::Set(_) | Value::Instance(_)
+            Value::List(_) | Value::Dict(_) | Value::DictView(_, _) | Value::Set(_) | Value::实例(_)
         )
     }
 }
 
 
 /// 字典视图的内容：0 键、1 值、2 （键, 值）元组。
-pub fn dict_view_items(d: &Rc<RefCell<PyDict>>, kind: u8) -> Vec<Value> {
+pub fn dict_view_items(d: &Rc<RefCell<字典>>, kind: u8) -> Vec<Value> {
     let d = d.borrow();
     match kind {
         0 => d.keys(),
@@ -985,7 +985,7 @@ impl PartialEq for Value {
             (Value::FrozenSet(a), Value::FrozenSet(b)) => {
                 a.len() == b.len() && a.iter().all(|x| b.contains(x))
             }
-            (Value::Instance(a), Value::Instance(b)) => Rc::ptr_eq(a, b),
+            (Value::实例(a), Value::实例(b)) => Rc::ptr_eq(a, b),
             (Value::Type(a), Value::Type(b)) => Rc::ptr_eq(a, b),
             (Value::Function(a), Value::Function(b)) => Rc::ptr_eq(a, b),
             (Value::Builtin(a), Value::Builtin(b)) => Rc::ptr_eq(a, b),
@@ -1114,7 +1114,7 @@ impl Hash for Value {
                     v.hash(state);
                 }
             }
-            Value::Instance(i) => {
+            Value::实例(i) => {
                 state.write_u8(9);
                 state.write_usize(Rc::as_ptr(i) as usize);
             }
@@ -1184,7 +1184,7 @@ impl std::fmt::Debug for Value {
             }
             Value::Set(s) => write!(fmt, "集合({:?})", s.borrow().entries),
             Value::FrozenSet(s) => write!(fmt, "冻结集合({:?})", s),
-            Value::Instance(i) => {
+            Value::实例(i) => {
                 write!(fmt, "实例<{}>", i.borrow().class.name.borrow())
             }
             Value::Type(t) => write!(fmt, "<类型 {}>", t.name.borrow()),

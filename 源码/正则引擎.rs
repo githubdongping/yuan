@@ -1023,7 +1023,7 @@ fn 新正则_分组字典(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, 运�
     let 文本错误 = rx_str(&取实参(&args, 1)?, "分组字典")?;
     let c = 新正则_编译(&pat)?;
     let t: Vec<char> = 文本错误.chars().collect();
-    let mut d = crate::值::PyDict::new();
+    let mut d = crate::值::字典::new();
     if let Some(h) = 新正则_查找(&c, &t, 0) {
         for (name, idx) in &c.names {
             d.insert(
@@ -1043,7 +1043,7 @@ fn 新正则_搜索对象(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, 运�
     let Some(h) = 新正则_查找(&c, &t, 0) else {
         return Ok(Value::None);
     };
-    let mut d = crate::值::PyDict::new();
+    let mut d = crate::值::字典::new();
     d.insert(文本值("文本"), 文本值(rx_text(&t, &h)));
     d.insert(文本值("起始"), Value::Int(h.start as i64));
     d.insert(文本值("结束"), Value::Int(h.end as i64));

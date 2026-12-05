@@ -13,7 +13,7 @@ use crate::语法树::CmpOp;
 use crate::内建类型::BuiltinTypes;
 use crate::错误::运行时错误;
 use crate::类型对象::TypeKind;
-use crate::值::{BuiltinFunc, Instance, 原生函数, PyDict, Value};
+use crate::值::{BuiltinFunc, 实例, 原生函数, 字典, Value};
 use crate::虚拟机::Vm;
 
 // ———————————————————————————————————————————————————————————
@@ -51,7 +51,7 @@ fn reg_func(
 }
 
 /// 注册一个类型对象（中文名 + 英文名）。
-fn reg_type(map: &mut HashMap<String, Value>, cn: &str, en: &str, t: &Rc<crate::类型对象::TypeObject>) {
+fn reg_type(map: &mut HashMap<String, Value>, cn: &str, en: &str, t: &Rc<crate::类型对象::类型对象>) {
     crate::语法规范::register_chinese_alias(en, cn);
     let v = Value::Type(t.clone());
     map.entry(cn.to_string()).or_insert(v);
@@ -433,7 +433,7 @@ fn bi_len(vm: &mut Vm, args: Vec<Value>) -> Result<Value, 运行时错误> {
         Value::DictView(d, _) => d.borrow().len() as i64,
         Value::Set(s) => s.borrow().len() as i64,
         Value::FrozenSet(s) => s.len() as i64,
-        Value::Instance(i) => {
+        Value::实例(i) => {
             let t = i.borrow().class.clone();
             match t.lookup_special("__长度__", "__len__") {
                 Some(f) => {
@@ -510,7 +510,7 @@ fn bi_tuple(vm: &mut Vm, args: Vec<Value>) -> Result<Value, 运行时错误> {
 }
 
 fn bi_dict(vm: &mut Vm, args: Vec<Value>) -> Result<Value, 运行时错误> {
-    let mut d = PyDict::new();
+    let mut d = 字典::new();
     if let Some(v) = args.first() {
         match v {
             Value::Dict(other) => {
@@ -595,14 +595,14 @@ fn bi_object_new(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, 运行时错�
         Some(Value::Type(t)) => t.clone(),
         _ => return Err(typo("对象.__新建__() 的第一个参数必须是类型")),
     };
-    Ok(Value::new_instance(crate::值::Instance {
+    Ok(Value::new_instance(crate::值::实例 {
         class: cls,
         dict: RefCell::new(HashMap::new()),
         payload: RefCell::new(None),
     }))
 }
 
-fn as_type(v: &Value) -> Option<Rc<crate::类型对象::TypeObject>> {
+fn as_type(v: &Value) -> Option<Rc<crate::类型对象::类型对象>> {
     match v {
         Value::Type(t) => Some(t.clone()),
         _ => None,
@@ -612,7 +612,7 @@ fn as_type(v: &Value) -> Option<Rc<crate::类型对象::TypeObject>> {
 fn bi_isinstance(vm: &mut Vm, args: Vec<Value>) -> Result<Value, 运行时错误> {
     let obj = arg(&args, 0, "isinstance")?;
     let cls = arg(&args, 1, "isinstance")?;
-    let targets: Vec<Rc<crate::类型对象::TypeObject>> = match cls {
+    let targets: Vec<Rc<crate::类型对象::类型对象>> = match cls {
         Value::Tuple(t) => t.iter().filter_map(as_type).collect(),
         other => match as_type(other) {
             Some(t) => vec![t],
@@ -653,7 +653,7 @@ fn bi_callable(vm: &mut Vm, args: Vec<Value>) -> Result<Value, 运行时错误> 
     let ok = matches!(
         v,
         Value::Function(_) | Value::Builtin(_) | Value::BoundMethod(_) | Value::Type(_)
-    ) || matches!(v, Value::Instance(i) if i.borrow().class.lookup_special("__调用__", "__call__").is_some());
+    ) || matches!(v, Value::实例(i) if i.borrow().class.lookup_special("__调用__", "__call__").is_some());
     Ok(Value::Bool(ok))
 }
 
@@ -669,7 +669,7 @@ fn bi_abs(vm: &mut Vm, args: Vec<Value>) -> Result<Value, 运行时错误> {
         Value::Complex(re, im) => Ok(Value::Float(re.hypot(*im))),
         Value::Big(b) => Ok(if b.负 { Value::整数(b.取负()) } else { Value::Big(b.clone()) }),
         Value::Bool(b) => Ok(Value::Int(if *b { 1 } else { 0 })),
-        Value::Instance(_) => {
+        Value::实例(_) => {
             let t = vm.type_of(v);
             match t.lookup_special("__绝对值__", "__abs__") {
                 Some(f) => vm.call_value(&f, vec![v.clone()], vec![]),
@@ -902,7 +902,7 @@ fn bi_hash(vm: &mut Vm, args: Vec<Value>) -> Result<Value, 运行时错误> {
     use std::hash::{Hash, Hasher};
     let v = arg(&args, 0, "hash")?;
     // 自定义对象的哈希走 `__哈希__` 槽；其余按值本身。
-    if let Value::Instance(i) = v {
+    if let Value::实例(i) = v {
         let t = i.borrow().class.clone();
         if let Some(f) = t.lookup_special("__哈希__", "__hash__") {
             let r = vm.call_value(&f, vec![v.clone()], vec![])?;
@@ -1065,8 +1065,8 @@ fn bi_vars(vm: &mut Vm, args: Vec<Value>) -> Result<Value, 运行时错误> {
     match args.first() {
         None => bi_locals(vm, args),
         Some(Value::Dict(d)) => Ok(Value::Dict(d.clone())),
-        Some(Value::Instance(inst)) => {
-            let mut out = PyDict::new();
+        Some(Value::实例(inst)) => {
+            let mut out = 字典::new();
             let pairs: Vec<(String, Value)> = inst
                 .borrow()
                 .dict
@@ -1080,7 +1080,7 @@ fn bi_vars(vm: &mut Vm, args: Vec<Value>) -> Result<Value, 运行时错误> {
             Ok(Value::Dict(Rc::new(RefCell::new(out))))
         }
         Some(Value::Type(t)) => {
-            let mut out = PyDict::new();
+            let mut out = 字典::new();
             let pairs: Vec<(String, Value)> = t
                 .dict
                 .borrow()
@@ -1117,7 +1117,7 @@ fn 标识值(v: &Value) -> i64 {
         Value::DictView(r, _) => thin(Rc::as_ptr(r) as *const u8),
         Value::Set(r) => thin(Rc::as_ptr(r) as *const u8),
         Value::FrozenSet(r) => thin(Rc::as_ptr(r) as *const u8),
-        Value::Instance(r) => thin(Rc::as_ptr(r) as *const u8),
+        Value::实例(r) => thin(Rc::as_ptr(r) as *const u8),
         Value::Type(r) => thin(Rc::as_ptr(r) as *const u8),
         Value::Function(r) => thin(Rc::as_ptr(r) as *const u8),
         Value::Builtin(r) => thin(Rc::as_ptr(r) as *const u8),
@@ -1159,7 +1159,7 @@ fn bi_slice(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, 运行时错误> {
 }
 
 fn bi_globals(vm: &mut Vm, _args: Vec<Value>) -> Result<Value, 运行时错误> {
-    let mut d = PyDict::new();
+    let mut d = 字典::new();
     let pairs: Vec<(String, Value)> = vm
         .globals
         .borrow()
@@ -1173,7 +1173,7 @@ fn bi_globals(vm: &mut Vm, _args: Vec<Value>) -> Result<Value, 运行时错误> 
 }
 
 fn bi_locals(vm: &mut Vm, _args: Vec<Value>) -> Result<Value, 运行时错误> {
-    let mut d = PyDict::new();
+    let mut d = 字典::new();
     let pairs: Vec<(String, Value)> = match vm.frames.last() {
         Some(f) => f
             .code
@@ -1190,7 +1190,7 @@ fn bi_locals(vm: &mut Vm, _args: Vec<Value>) -> Result<Value, 运行时错误> {
     Ok(Value::Dict(Rc::new(RefCell::new(d))))
 }
 
-fn 收集类名(cls: &Rc<crate::类型对象::TypeObject>, out: &mut Vec<String>) {
+fn 收集类名(cls: &Rc<crate::类型对象::类型对象>, out: &mut Vec<String>) {
     for t in cls.mro.borrow().iter() {
         out.extend(t.dict.borrow().keys().cloned());
     }
@@ -1198,7 +1198,7 @@ fn 收集类名(cls: &Rc<crate::类型对象::TypeObject>, out: &mut Vec<String>
 
 fn 目录项(对象: &Value) -> Vec<String> {
     match 对象 {
-        Value::Instance(inst) => {
+        Value::实例(inst) => {
             let (cls, keys) = {
                 let i = inst.borrow();
                 let keys: Vec<String> = i.dict.borrow().keys().cloned().collect();
@@ -1434,7 +1434,7 @@ fn bf(cn: &str, en: &str, f: crate::值::原生函数) -> Value {
 /// 读描述符实例上的一个字段。
 fn prop_field(v: &Value, key: &str) -> Value {
     match v {
-        Value::Instance(i) => i
+        Value::实例(i) => i
             .borrow()
             .dict
             .borrow()
@@ -1448,7 +1448,7 @@ fn prop_field(v: &Value, key: &str) -> Value {
 /// 复制描述符实例并替换一个字段（`.设置器(...)` 这种链式用法）。
 fn prop_with(v: &Value, key: &str, val: Value) -> Value {
     match v {
-        Value::Instance(i) => {
+        Value::实例(i) => {
             let class = i.borrow().class.clone();
             let mut d = i.borrow().dict.borrow().clone();
             d.insert(key.to_string(), val);
@@ -1595,7 +1595,7 @@ fn bi_property(vm: &mut Vm, args: Vec<Value>) -> Result<Value, 运行时错误> 
         "设置器".to_string(),
         args.get(1).cloned().unwrap_or(Value::None),
     );
-    Ok(Value::new_instance(Instance {
+    Ok(Value::new_instance(实例 {
         class: pt,
         dict: RefCell::new(dict),
         payload: RefCell::new(None),
@@ -1608,7 +1608,7 @@ fn bi_classmethod(vm: &mut Vm, args: Vec<Value>) -> Result<Value, 运行时错�
     let t = vm.btypes.classmethod_type.clone();
     let mut dict = HashMap::new();
     dict.insert("函数".to_string(), f);
-    Ok(Value::new_instance(Instance {
+    Ok(Value::new_instance(实例 {
         class: t,
         dict: RefCell::new(dict),
         payload: RefCell::new(None),
@@ -1624,7 +1624,7 @@ fn bi_staticmethod(vm: &mut Vm, args: Vec<Value>) -> Result<Value, 运行时错�
     let t = vm.btypes.staticmethod_type.clone();
     let mut dict = HashMap::new();
     dict.insert("函数".to_string(), f);
-    Ok(Value::new_instance(Instance {
+    Ok(Value::new_instance(实例 {
         class: t,
         dict: RefCell::new(dict),
         payload: RefCell::new(None),

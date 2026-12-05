@@ -403,7 +403,7 @@ fn 时间_世界时(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, 运行时�
     let (y, mo, d, h, mi, se, days) = 数据类_字段(secs);
     let yday = days - 日期转天数(y, 1, 1) + 1;
     let wday = (days + 3).rem_euclid(7);
-    let mut dict: crate::值::PyDict = Default::default();
+    let mut dict: crate::值::字典 = Default::default();
     dict.insert(文本值("年"), Value::Int(y));
     dict.insert(文本值("月"), Value::Int(mo as i64));
     dict.insert(文本值("日"), Value::Int(d as i64));
@@ -595,7 +595,7 @@ fn 时间_解析时间(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, 运行�
     let days = 日期转天数(年, 月 as u32, 日 as u32);
     let yday = days - 日期转天数(年, 1, 1) + 1;
     let wday = (days + 3).rem_euclid(7);
-    let mut dict: crate::值::PyDict = Default::default();
+    let mut dict: crate::值::字典 = Default::default();
     dict.insert(文本值("年"), Value::Int(年));
     dict.insert(文本值("月"), Value::Int(月));
     dict.insert(文本值("日"), Value::Int(日));
@@ -2653,7 +2653,7 @@ fn 复制_深拷贝(v: &Value) -> Result<Value, 运行时错误> {
             Ok(Value::Tuple(std::rc::Rc::new(out)))
         }
         Value::Dict(d) => {
-            let mut out = crate::值::PyDict::new();
+            let mut out = crate::值::字典::new();
             for (k, val) in d.borrow().items() {
                 out.insert(复制_深拷贝(&k)?, 复制_深拷贝(&val)?);
             }
@@ -2672,7 +2672,7 @@ fn 复制_深拷贝(v: &Value) -> Result<Value, 运行时错误> {
 fn 复制_浅拷贝(v: &Value) -> Result<Value, 运行时错误> {
     match v {
         Value::List(items) => Ok(Value::List(std::rc::Rc::new(std::cell::RefCell::new(items.borrow().clone())))),
-        Value::Dict(d) => { let mut nd = crate::值::PyDict::new(); for (k, v) in d.borrow().items() { nd.insert(k, v); } Ok(Value::Dict(std::rc::Rc::new(std::cell::RefCell::new(nd)))) }
+        Value::Dict(d) => { let mut nd = crate::值::字典::new(); for (k, v) in d.borrow().items() { nd.insert(k, v); } Ok(Value::Dict(std::rc::Rc::new(std::cell::RefCell::new(nd)))) }
         Value::Set(items) => Ok(Value::new_set(items.borrow().to_vec())),
         Value::ByteArray(b) => Ok(Value::ByteArray(std::rc::Rc::new(std::cell::RefCell::new(b.borrow().clone())))),
         other => Ok(other.clone()),
@@ -2791,7 +2791,7 @@ impl PyLitParser {
         }
         if c == '{' {
             self.pos += 1;
-            let mut d = crate::值::PyDict::new();
+            let mut d = crate::值::字典::new();
             loop {
                 if self.吃掉('}') { break; }
                 let k = self.parse()?;
@@ -2949,7 +2949,7 @@ fn 日志_取记录器(vm: &mut Vm, args: Vec<Value>) -> Result<Value, 运行时
 }
 
 /// 造（并缓存）记录器的类型。
-fn 日志_记录器类型(vm: &mut Vm) -> Result<Rc<crate::类型对象::TypeObject>, 运行时错误> {
+fn 日志_记录器类型(vm: &mut Vm) -> Result<Rc<crate::类型对象::类型对象>, 运行时错误> {
     let mut d: HashMap<String, Value> = HashMap::new();
     d.insert(
         "记录".to_string(),
@@ -3074,7 +3074,7 @@ fn 命令行解析_构造(vm: &mut Vm, args: Vec<Value>) -> Result<Value, 运行
             }
         }
     }
-    let mut d = crate::值::PyDict::new();
+    let mut d = crate::值::字典::new();
     d.insert(文本值("程序名"), 文本值(prog));
     d.insert(文本值("位置参数"), Value::new_list(positionals));
     d.insert(文本值("选项"), Value::new_list(options));
@@ -3093,7 +3093,7 @@ fn 命令行解析_已知参数(vm: &mut Vm, args: Vec<Value>) -> Result<Value, 
     } else {
         std::env::args().skip(1).map(文本值).collect()
     };
-    let mut d = crate::值::PyDict::new();
+    let mut d = crate::值::字典::new();
     let mut positionals: Vec<Value> = Vec::new();
     let mut options: Vec<Value> = Vec::new();
     if let Value::Dict(specd) = &spec {
@@ -3203,7 +3203,7 @@ fn 命令行解析_已知参数(vm: &mut Vm, args: Vec<Value>) -> Result<Value, 
         let val = rest.get(idx).cloned().unwrap_or(Value::None);
         pos_map.push((name, val));
     }
-    let mut out = crate::值::PyDict::new();
+    let mut out = crate::值::字典::new();
     for (k, v) in pos_map {
         out.insert(文本值(k), v);
     }
@@ -3865,7 +3865,7 @@ impl JsonParser {
 
     fn object(&mut self) -> Result<Value, 运行时错误> {
         self.pos += 1; // {
-        let mut d = crate::值::PyDict::new();
+        let mut d = crate::值::字典::new();
         self.skip_ws();
         if self.peek() == Some('}') {
             self.pos += 1;
@@ -4257,7 +4257,7 @@ fn 默认字典类型值(vm: &mut Vm, args: Vec<Value>) -> Result<Value, 运行�
 ///
 /// 类型造一次就复用，这样 `类型(d) == 默认字典` 才为真；
 /// 不同工厂靠实例里的「工厂」字段区分。
-fn 默认字典类型(vm: &mut Vm) -> Result<Rc<crate::类型对象::TypeObject>, 运行时错误> {
+fn 默认字典类型(vm: &mut Vm) -> Result<Rc<crate::类型对象::类型对象>, 运行时错误> {
     let cached = coll_defaultdict_type_cache.with(|c| c.borrow().clone());
     if let Some(t) = cached {
         return Ok(t);
@@ -4308,9 +4308,9 @@ fn 默认字典类型(vm: &mut Vm) -> Result<Rc<crate::类型对象::TypeObject>
     Ok(t)
 }
 
-fn 默认字典_实例(args: &[Value]) -> Result<Rc<RefCell<crate::值::Instance>>, 运行时错误> {
+fn 默认字典_实例(args: &[Value]) -> Result<Rc<RefCell<crate::值::实例>>, 运行时错误> {
     match 取实参(args, 0)? {
-        Value::Instance(i) => Ok(i),
+        Value::实例(i) => Ok(i),
         other => Err(文本错误(format!("需要默认字典实例，得到「{}」", other.type_name()))),
     }
 }
@@ -4322,7 +4322,7 @@ fn 默认字典_键(args: &[Value]) -> Result<String, 运行时错误> {
     }
 }
 
-fn 默认字典_工厂(vm: &mut Vm, inst: &Rc<RefCell<crate::值::Instance>>, key: &str) -> Result<Value, 运行时错误> {
+fn 默认字典_工厂(vm: &mut Vm, inst: &Rc<RefCell<crate::值::实例>>, key: &str) -> Result<Value, 运行时错误> {
     let factory = inst.borrow().dict.borrow().get("工厂").cloned();
     let factory = match factory {
         Some(f) => f,
@@ -4337,7 +4337,7 @@ fn 默认字典_工厂(vm: &mut Vm, inst: &Rc<RefCell<crate::值::Instance>>, ke
     Ok(made)
 }
 
-fn 默认字典_顺序(inst: &Rc<RefCell<crate::值::Instance>>) -> Vec<String> {
+fn 默认字典_顺序(inst: &Rc<RefCell<crate::值::实例>>) -> Vec<String> {
     let d = inst.borrow();
     let dict = d.dict.borrow();
     match dict.get("键序") {
@@ -4350,7 +4350,7 @@ fn 默认字典_顺序(inst: &Rc<RefCell<crate::值::Instance>>) -> Vec<String> 
     }
 }
 
-fn 默认字典_标记(inst: &Rc<RefCell<crate::值::Instance>>, key: &str) {
+fn 默认字典_标记(inst: &Rc<RefCell<crate::值::实例>>, key: &str) {
     let mut order = 默认字典_顺序(inst);
     if !order.iter().any(|k| k == key) {
         order.push(key.to_string());
@@ -4611,7 +4611,7 @@ fn 建迭代工具() -> Value {
 
 // —— 集合工具（collections 的核心部分） ——
 
-use crate::值::PyDict;
+use crate::值::字典;
 
 fn want_list(a: &Value, en: &str) -> Result<Rc<RefCell<Vec<Value>>>, 运行时错误> {
     match a {
@@ -4622,7 +4622,7 @@ fn want_list(a: &Value, en: &str) -> Result<Rc<RefCell<Vec<Value>>>, 运行时�
 
 fn 建计数器(vm: &mut Vm, args: Vec<Value>) -> Result<Value, 运行时错误> {
     let items = vm.iterate_to_vec(&取实参(&args, 0)?)?;
-    let mut d = PyDict::new();
+    let mut d = 字典::new();
     for it in items {
         let n = match d.get(&it) {
             Some(Value::Int(n)) => *n + 1,
@@ -4730,7 +4730,7 @@ fn 队列轮转(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, 运行时错误
 
 // 「默认字典」类型的缓存（造一次就复用）。
 thread_local! {
-    static coll_defaultdict_type_cache: RefCell<Option<Rc<crate::类型对象::TypeObject>>> =
+    static coll_defaultdict_type_cache: RefCell<Option<Rc<crate::类型对象::类型对象>>> =
         RefCell::new(None);
 }
 
@@ -4748,7 +4748,7 @@ fn 默认字典缺失(vm: &mut Vm, args: Vec<Value>) -> Result<Value, 运行时�
             let _ = t;
             d.borrow().get(&文本值("工厂")).cloned()
         }
-        Value::Instance(inst) => inst.borrow().dict.borrow().get("工厂").cloned(),
+        Value::实例(inst) => inst.borrow().dict.borrow().get("工厂").cloned(),
         _ => None,
     };
     let factory = match factory {
@@ -4762,7 +4762,7 @@ fn 默认字典缺失(vm: &mut Vm, args: Vec<Value>) -> Result<Value, 运行时�
         Value::Dict(d) => {
             d.borrow_mut().insert(key, made.clone());
         }
-        Value::Instance(inst) => {
+        Value::实例(inst) => {
             inst.borrow_mut().dict.borrow_mut().insert("工厂".to_string(), factory);
         }
         _ => {}
@@ -4770,10 +4770,10 @@ fn 默认字典缺失(vm: &mut Vm, args: Vec<Value>) -> Result<Value, 运行时�
     Ok(made)
 }
 
-/// 有序字典：保留插入顺序（底层 `PyDict` 已经是顺序表，这里是同义别名，
+/// 有序字典：保留插入顺序（底层 `字典` 已经是顺序表，这里是同义别名，
 /// 额外提供 `移动到末尾`/`移动到开头`）。
 fn 建有序字典(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, 运行时错误> {
-    let mut d = PyDict::new();
+    let mut d = 字典::new();
     if let Some(init) = args.first() {
         if !matches!(init, Value::None) {
             match init {
@@ -4915,7 +4915,7 @@ fn 命名元组新建(vm: &mut Vm, args: Vec<Value>) -> Result<Value, 运行时�
 }
 
 /// 取命名元组的字段名列表。
-fn 命名元组字段名(t: &Rc<crate::类型对象::TypeObject>) -> Vec<String> {
+fn 命名元组字段名(t: &Rc<crate::类型对象::类型对象>) -> Vec<String> {
     match t.lookup_in_mro("字段名") {
         Some(Value::List(l)) => l
             .borrow()
@@ -4929,7 +4929,7 @@ fn 命名元组字段名(t: &Rc<crate::类型对象::TypeObject>) -> Vec<String>
 /// 取命名元组实例的字段值（按字段顺序）。
 fn 命名元组值(obj: &Value) -> Vec<Value> {
     match obj {
-        Value::Instance(inst) => {
+        Value::实例(inst) => {
             let names: Vec<String> = {
                 let cls = inst.borrow().class.clone();
                 命名元组字段名(&cls)
@@ -4962,7 +4962,7 @@ fn 命名元组取项(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, 运行时
         Value::Str(s) => {
             // `点["字段名"]` 也允许。
             let names: Vec<String> = match &obj {
-                Value::Instance(inst) => {
+                Value::实例(inst) => {
                     let cls = inst.borrow().class.clone();
                     命名元组字段名(&cls)
                 }
@@ -4998,7 +4998,7 @@ fn 命名元组迭代(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, 运行时
 fn 命名元组表示(vm: &mut Vm, args: Vec<Value>) -> Result<Value, 运行时错误> {
     let obj = 取实参(&args, 0)?;
     let (name, names) = match &obj {
-        Value::Instance(inst) => {
+        Value::实例(inst) => {
             let cls = inst.borrow().class.clone();
             let nm = cls.name.borrow().clone();
             (nm, 命名元组字段名(&cls))
@@ -5022,7 +5022,7 @@ fn 命名元组表示(vm: &mut Vm, args: Vec<Value>) -> Result<Value, 运行时�
 fn 命名元组字段(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, 运行时错误> {
     let obj = 取实参(&args, 0)?;
     let names = match &obj {
-        Value::Instance(inst) => {
+        Value::实例(inst) => {
             let cls = inst.borrow().class.clone();
             命名元组字段名(&cls)
         }
@@ -5037,14 +5037,14 @@ fn 命名元组字段(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, 运行时
 fn 命名元组转字典(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, 运行时错误> {
     let obj = 取实参(&args, 0)?;
     let names = match &obj {
-        Value::Instance(inst) => {
+        Value::实例(inst) => {
             let cls = inst.borrow().class.clone();
             命名元组字段名(&cls)
         }
         _ => Vec::new(),
     };
     let values = 命名元组值(&obj);
-    let mut d = PyDict::new();
+    let mut d = 字典::new();
     for (i, n) in names.iter().enumerate() {
         d.insert(文本值(n.clone()), values.get(i).cloned().unwrap_or(Value::None));
     }
@@ -5056,7 +5056,7 @@ fn 命名元组替换(vm: &mut Vm, args: Vec<Value>) -> Result<Value, 运行时�
     let obj = 取实参(&args, 0)?;
     let changes = 取实参(&args, 1)?;
     let names = match &obj {
-        Value::Instance(inst) => {
+        Value::实例(inst) => {
             let cls = inst.borrow().class.clone();
             命名元组字段名(&cls)
         }
@@ -5064,7 +5064,7 @@ fn 命名元组替换(vm: &mut Vm, args: Vec<Value>) -> Result<Value, 运行时�
     };
     let mut values = 命名元组值(&obj);
     let cls = match &obj {
-        Value::Instance(inst) => inst.borrow().class.clone(),
+        Value::实例(inst) => inst.borrow().class.clone(),
         _ => return Err(文本错误("替换 只能用在命名元组上")),
     };
     if let Value::Dict(d) = &changes {
@@ -6002,11 +6002,11 @@ fn 函数工具_部分(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, 运行�
 }
 
 thread_local! {
-    static FT_MEMO_TYPE: std::cell::RefCell<Option<Rc<crate::类型对象::TypeObject>>> =
+    static FT_MEMO_TYPE: std::cell::RefCell<Option<Rc<crate::类型对象::类型对象>>> =
         std::cell::RefCell::new(None);
 }
 
-fn 函数工具_缓存类型(vm: &mut Vm) -> Result<Rc<crate::类型对象::TypeObject>, 运行时错误> {
+fn 函数工具_缓存类型(vm: &mut Vm) -> Result<Rc<crate::类型对象::类型对象>, 运行时错误> {
     if let Some(t) = FT_MEMO_TYPE.with(|c| c.borrow().clone()) {
         return Ok(t);
     }
@@ -6032,7 +6032,7 @@ fn 函数工具_缓存(vm: &mut Vm, args: Vec<Value>) -> Result<Value, 运行时
     let f = 取实参(&args, 0)?;
     let mut fields: HashMap<String, Value> = HashMap::new();
     fields.insert("被包装".to_string(), f);
-    fields.insert("缓存".to_string(), Value::new_dict(crate::值::PyDict::new()));
+    fields.insert("缓存".to_string(), Value::new_dict(crate::值::字典::new()));
     fields.insert("顺序".to_string(), Value::new_list(Vec::new()));
     fields.insert("上限".to_string(), Value::None);
     let t = 函数工具_缓存类型(vm)?;
@@ -6045,7 +6045,7 @@ fn 函数工具_最近最少使用(vm: &mut Vm, args: Vec<Value>) -> Result<Valu
         Some(Value::Int(i)) => *i,
         _ => -1,
     };
-    if let Value::Instance(inst) = &v {
+    if let Value::实例(inst) = &v {
         inst.borrow_mut()
             .dict
             .borrow_mut()
@@ -6056,7 +6056,7 @@ fn 函数工具_最近最少使用(vm: &mut Vm, args: Vec<Value>) -> Result<Valu
 
 fn 函数工具_缓存调用(vm: &mut Vm, args: Vec<Value>) -> Result<Value, 运行时错误> {
     let inst = match 取实参(&args, 0)? {
-        Value::Instance(i) => i,
+        Value::实例(i) => i,
         _ => return Err(文本错误("缓存函数调用需要实例")),
     };
     let call_args = args[1..].to_vec();
@@ -6232,7 +6232,7 @@ fn 调试_设置断点(vm: &mut Vm, args: Vec<Value>) -> Result<Value, 运行时
 // ———————————————————————————————————————————————————————————
 //
 // 一个 INI 配置对象就是一个普通字典：段名 → 段字典（键 → 值，全是文本）。
-// 段与键都保留插入顺序（底层 `PyDict` 是顺序表）。
+// 段与键都保留插入顺序（底层 `字典` 是顺序表）。
 //
 // CPython 的 configparser 会把键名小写化（optionxform），这里保持原样——
 // 中文字典键本来就不分大小写，英文键小写的差异在文档里注明。
@@ -6253,7 +6253,7 @@ fn 建配置() -> Value {
 }
 
 fn 配置_新建(_vm: &mut Vm, _args: Vec<Value>) -> Result<Value, 运行时错误> {
-    Ok(Value::new_dict(crate::值::PyDict::new()))
+    Ok(Value::new_dict(crate::值::字典::new()))
 }
 
 fn 配置_读(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, 运行时错误> {
@@ -6267,8 +6267,8 @@ fn 配置_读(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, 运行时错误> 
 }
 
 fn 配置_解析(文本错误: &str) -> Value {
-    let cfg = Value::new_dict(crate::值::PyDict::new());
-    let mut cur: Option<Rc<RefCell<crate::值::PyDict>>> = None;
+    let cfg = Value::new_dict(crate::值::字典::new());
+    let mut cur: Option<Rc<RefCell<crate::值::字典>>> = None;
     for raw in 文本错误.lines() {
         let line = raw.trim();
         if line.is_empty() || line.starts_with('#') || line.starts_with(';') {
@@ -6276,7 +6276,7 @@ fn 配置_解析(文本错误: &str) -> Value {
         }
         if line.starts_with('[') && line.ends_with(']') {
             let name = line[1..line.len() - 1].trim().to_string();
-            let sec = Rc::new(RefCell::new(crate::值::PyDict::new()));
+            let sec = Rc::new(RefCell::new(crate::值::字典::new()));
             if let Value::Dict(d) = &cfg {
                 d.borrow_mut().insert(文本值(name), Value::Dict(sec.clone()));
             }
@@ -6326,7 +6326,7 @@ fn 配置_转文本(v: &Value) -> String {
     }
 }
 
-fn 配置_段(cfg: &Value, name: &str) -> Option<Rc<RefCell<crate::值::PyDict>>> {
+fn 配置_段(cfg: &Value, name: &str) -> Option<Rc<RefCell<crate::值::字典>>> {
     let Value::Dict(d) = cfg else { return None };
     let b = d.borrow();
     match b.get(&Value::Str(Rc::from(name))) {
@@ -6371,7 +6371,7 @@ fn 配置_设(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, 运行时错误> 
     let sec_dict = match 配置_段(&cfg, &sec) {
         Some(s) => s,
         None => {
-            let s = Rc::new(RefCell::new(crate::值::PyDict::new()));
+            let s = Rc::new(RefCell::new(crate::值::字典::new()));
             d.borrow_mut()
                 .insert(Value::Str(Rc::from(sec.as_str())), Value::Dict(s.clone()));
             s
@@ -6395,7 +6395,7 @@ fn 配置_项(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, 运行时错误> 
     let sec = string(&args, 1)?;
     match 配置_段(&cfg, &sec) {
         Some(s) => {
-            let mut out = crate::值::PyDict::new();
+            let mut out = crate::值::字典::new();
             for (k, v) in s.borrow().items() {
                 out.insert(k, v);
             }
@@ -6693,7 +6693,7 @@ fn 美化打印_排版(
 
 fn 美化打印_字典单行(
     vm: &mut Vm,
-    d: &Rc<RefCell<crate::值::PyDict>>,
+    d: &Rc<RefCell<crate::值::字典>>,
 ) -> Result<String, 运行时错误> {
     let mut keyed: Vec<(String, (Value, Value))> = Vec::new();
     for (k, v) in d.borrow().items() {
@@ -6783,7 +6783,7 @@ fn 建队列() -> Value {
 }
 
 fn 队列_新建(_vm: &mut Vm, _args: Vec<Value>) -> Result<Value, 运行时错误> {
-    let mut d = crate::值::PyDict::new();
+    let mut d = crate::值::字典::new();
     d.insert(文本值("类型"), 文本值("先进先出"));
     d.insert(文本值("数据"), Value::new_list(Vec::new()));
     Ok(Value::new_dict(d))

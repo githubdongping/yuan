@@ -71,7 +71,7 @@ pub enum Ty {
     /// 联合类型 `A | B`。
     Union(Vec<Ty>),
     /// 用户类实例。
-    Instance(String),
+    实例(String),
     /// 函数。
     Func(Vec<Ty>, Box<Ty>),
     /// 协程。
@@ -131,7 +131,7 @@ impl fmt::Display for Ty {
                 }
                 Ok(())
             }
-            Ty::Instance(n) => write!(f, "{}", n),
+            Ty::实例(n) => write!(f, "{}", n),
             Ty::Func(ps, r) => {
                 write!(f, "函数[[")?;
                 for (i, p) in ps.iter().enumerate() {
@@ -327,7 +327,7 @@ impl Checker {
                         }
                     }
                     self.classes.insert(cd.name.clone(), info);
-                    self.declare(&cd.name, Ty::Instance(cd.name.clone()));
+                    self.declare(&cd.name, Ty::实例(cd.name.clone()));
                 }
                 StmtNode::Assign { targets, value } => {
                     let ty = self.expr(value);
@@ -508,7 +508,7 @@ impl Checker {
                     }
                     self.push_scope();
                     if let Some(n) = &h.name {
-                        self.declare(n, Ty::Instance("异常".to_string()));
+                        self.declare(n, Ty::实例("异常".to_string()));
                     }
                     self.body(&h.body);
                     self.pop_scope();
@@ -538,7 +538,7 @@ impl Checker {
                 for it in items {
                     let ctx = self.expr(&it.context);
                     let inner = match &ctx {
-                        Ty::Instance(_) => Ty::Any,
+                        Ty::实例(_) => Ty::Any,
                         _ => Ty::Any,
                     };
                     if let Some(t) = &it.optional_vars {
@@ -870,7 +870,7 @@ impl Checker {
     /// `值.属性` 的类型。
     fn member_ty(&mut self, recv: &Ty, attr: &str) -> Ty {
         match recv {
-            Ty::Instance(cls) => {
+            Ty::实例(cls) => {
                 if let Some(info) = self.classes.get(cls) {
                     if let Some(t) = info.members.get(attr) {
                         return t.clone();
@@ -919,7 +919,7 @@ impl Checker {
                 for k in keywords {
                     self.expr(&k.value);
                 }
-                return Ty::Instance(n.clone());
+                return Ty::实例(n.clone());
             }
         }
 
@@ -928,7 +928,7 @@ impl Checker {
             Expr::Attribute { value, attr } => {
                 let recv = self.expr(value);
                 match &recv {
-                    Ty::Instance(cls) => self
+                    Ty::实例(cls) => self
                         .classes
                         .get(cls)
                         .and_then(|i| i.methods.get(attr))
@@ -1034,7 +1034,7 @@ fn comparable(a: &Ty, b: &Ty) -> bool {
 fn binop_ty(op: &BinOp, l: &Ty, r: &Ty) -> Result<Ty, String> {
     // 自定义类型可以重载运算符（`__加法__` 等），静态表里没有这些信息，
     // 一律当作 `任意`，避免把 `向量 + 向量` 这类合法代码报成「不能做加法」。
-    if matches!(l, Ty::Instance(_)) || matches!(r, Ty::Instance(_)) {
+    if matches!(l, Ty::实例(_)) || matches!(r, Ty::实例(_)) {
         return Ok(Ty::Any);
     }
 
@@ -1227,7 +1227,7 @@ pub fn parse_ty(e: &Expr) -> Ty {
             "浮点数" | "float" | "Float" => Ty::Float,
             "文本" | "字符串" | "str" | "Str" => Ty::Str,
             "字节串" | "bytes" | "Bytes" => Ty::Bytes,
-            _ => Ty::Instance(n.clone()),
+            _ => Ty::实例(n.clone()),
         },
         Expr::Str(s) => match s.as_str() {
             "整数" | "int" => Ty::Int,

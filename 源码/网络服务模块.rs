@@ -18,7 +18,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
 fn 服务字典(pairs: Vec<(&str, Value)>) -> Value {
-    let mut d = PyDict::new();
+    let mut d = 字典::new();
     for (k, v) in pairs {
         d.insert(Value::Str(Rc::from(k)), v);
     }

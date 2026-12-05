@@ -18,7 +18,7 @@ use std::rc::Rc;
 use crate::错误::运行时错误;
 use crate::值::Value;
 
-/// 类型种类 —— 对应 CPython 的 `PyTypeObject` 中的固定槽位组合。
+/// 类型种类 —— 对应 CPython 的 `Py类型对象` 中的固定槽位组合。
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum TypeKind {
     Object,
@@ -68,7 +68,7 @@ pub enum PayloadKind {
 
 macro_rules! define_slots {
     ($($field:ident => ($cn:literal, $en:literal)),* $(,)?) => {
-        /// 特殊方法槽表 —— 对应 CPython 的 `slotdefs` + `PyTypeObject` 各槽位。
+        /// 特殊方法槽表 —— 对应 CPython 的 `slotdefs` + `Py类型对象` 各槽位。
         ///
         /// 每个槽记录该类型当前生效的特殊方法（Python 层函数或内建原生实现）。
         #[derive(Default, Clone, Debug)]
@@ -82,7 +82,7 @@ macro_rules! define_slots {
             /// 中文名优先于英文名：先在整个 MRO 里找中文名，找不到再找英文名。
             /// 这让 `class 我的列表(列表): def __长度__(self): ...` 之类的
             /// 重写自然生效（子类的字典在 MRO 中排前面）。
-            pub fn fill(&mut self, t: &Rc<TypeObject>) {
+            pub fn fill(&mut self, t: &Rc<类型对象>) {
                 $(
                     self.$field = t.lookup_special($cn, $en);
                 )*
@@ -197,14 +197,14 @@ define_slots! {
     aexit         => ("__异步退出__", "__aexit__"),
 }
 
-/// 类型对象 —— 对应 CPython 的 `PyTypeObject`。
-pub struct TypeObject {
+/// 类型对象 —— 对应 CPython 的 `Py类型对象`。
+pub struct 类型对象 {
     /// 类型名（中文）。
     pub name: RefCell<String>,
     /// 直接基类。
-    pub bases: RefCell<Vec<Rc<TypeObject>>>,
+    pub bases: RefCell<Vec<Rc<类型对象>>>,
     /// 方法解析顺序（C3 线性化），第一个是自身。
-    pub mro: RefCell<Vec<Rc<TypeObject>>>,
+    pub mro: RefCell<Vec<Rc<类型对象>>>,
     /// 类型自己的命名空间。
     pub dict: RefCell<HashMap<String, Value>>,
     /// 特殊方法槽表。
@@ -212,14 +212,14 @@ pub struct TypeObject {
     /// 类型种类。
     pub kind: TypeKind,
     /// 元类：创建本类型的那个类。`空` 表示内建 `类型`。
-    pub metaclass: RefCell<Option<Rc<TypeObject>>>,
+    pub metaclass: RefCell<Option<Rc<类型对象>>>,
     /// 是否为用户用 `类` 语句定义的类。
     pub is_user_defined: bool,
     /// 是否为异常类。
     pub is_exception: bool,
 }
 
-impl TypeObject {
+impl 类型对象 {
     /// 在 MRO 中按名字查找（对应 `_PyType_Lookup`）。
     pub fn lookup_in_mro(&self, name: &str) -> Option<Value> {
         for t in self.mro.borrow().iter() {
@@ -240,7 +240,7 @@ impl TypeObject {
 
     /// 自身在 MRO 中的位置（0 表示自身）。
     pub fn mro_index(&self) -> Option<usize> {
-        let me = self as *const TypeObject;
+        let me = self as *const 类型对象;
         self.mro
             .borrow()
             .iter()
@@ -249,16 +249,16 @@ impl TypeObject {
 }
 
 /// 计算 C3 线性化 —— 对应 CPython 的 `type_new` 中的 `mro_implementation` / `mro_internal`。
-pub fn c3_merge(seqs: Vec<Vec<Rc<TypeObject>>>) -> Option<Vec<Rc<TypeObject>>> {
-    let mut seqs: Vec<Vec<Rc<TypeObject>>> = seqs.into_iter().filter(|s| !s.is_empty()).collect();
-    let mut result: Vec<Rc<TypeObject>> = Vec::new();
+pub fn c3_merge(seqs: Vec<Vec<Rc<类型对象>>>) -> Option<Vec<Rc<类型对象>>> {
+    let mut seqs: Vec<Vec<Rc<类型对象>>> = seqs.into_iter().filter(|s| !s.is_empty()).collect();
+    let mut result: Vec<Rc<类型对象>> = Vec::new();
     loop {
         seqs.retain(|s| !s.is_empty());
         if seqs.is_empty() {
             break;
         }
         // 选取「不出现在任何其它序列尾部」的首元素。
-        let mut candidate: Option<Rc<TypeObject>> = None;
+        let mut candidate: Option<Rc<类型对象>> = None;
         'outer: for seq in &seqs {
             let head = &seq[0];
             let in_tail = seqs.iter().any(|s| {
@@ -285,12 +285,12 @@ pub fn c3_merge(seqs: Vec<Vec<Rc<TypeObject>>>) -> Option<Vec<Rc<TypeObject>>> {
 /// 创建一个类型对象并计算 MRO。
 pub fn type_new(
     name: &str,
-    bases: &[Rc<TypeObject>],
+    bases: &[Rc<类型对象>],
     dict: HashMap<String, Value>,
     kind: TypeKind,
     is_user_defined: bool,
-) -> Result<Rc<TypeObject>, 运行时错误> {
-    let t = Rc::new(TypeObject {
+) -> Result<Rc<类型对象>, 运行时错误> {
+    let t = Rc::new(类型对象 {
         name: RefCell::new(name.to_string()),
         bases: RefCell::new(bases.to_vec()),
         mro: RefCell::new(Vec::new()),
@@ -303,7 +303,7 @@ pub fn type_new(
     });
 
     // MRO = [自身] + C3(bases 的 MRO 序列)
-    let mut seqs: Vec<Vec<Rc<TypeObject>>> = Vec::new();
+    let mut seqs: Vec<Vec<Rc<类型对象>>> = Vec::new();
     for b in bases {
         seqs.push(b.mro.borrow().clone());
     }
@@ -326,7 +326,7 @@ pub fn type_new(
 ///
 /// 对应 CPython 的 `_PyObject_HasLen` 判定与 `tp_descr_set` 存在性检查。
 pub fn is_data_descriptor(v: &Value) -> bool {
-    if let Value::Instance(inst) = v {
+    if let Value::实例(inst) = v {
         let t = &inst.borrow().class;
         return t.lookup_special("__设置描述器__", "__set__").is_some()
             || t.lookup_special("__删除描述器__", "__delete__").is_some();
@@ -339,7 +339,7 @@ pub fn is_descriptor(v: &Value) -> bool {
     matches!(v, Value::Function(_) | Value::Builtin(_)) || is_data_descriptor(v)
 }
 
-impl std::fmt::Debug for TypeObject {
+impl std::fmt::Debug for 类型对象 {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(f, "<类型 {}>", self.name.borrow())
     }

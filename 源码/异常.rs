@@ -29,8 +29,8 @@ use std::rc::Rc;
 
 use crate::错误::运行时错误;
 use crate::语法规范;
-use crate::类型对象::{type_new, TypeKind, TypeObject};
-use crate::值::{Instance, Value};
+use crate::类型对象::{type_new, TypeKind, 类型对象};
+use crate::值::{实例, Value};
 
 /// 异常层级（英文名 -> 直接基类英文名）。
 ///
@@ -221,9 +221,9 @@ const DOCS: &[(&str, &str)] = &[
 /// 就拿到 `值错误` 这个类型对象。
 pub struct ExceptionRegistry {
     /// 键：英文异常名（`"ValueError"`）。
-    types: HashMap<String, Rc<TypeObject>>,
+    types: HashMap<String, Rc<类型对象>>,
     /// 键：中文异常名（`"值错误"`）。
-    by_chinese: HashMap<String, Rc<TypeObject>>,
+    by_chinese: HashMap<String, Rc<类型对象>>,
     /// 中文名 → 英文名：内部比较（`exc_type == "ValueError"`）用。
     en_of_chinese: HashMap<String, String>,
 }
@@ -232,7 +232,7 @@ pub struct ExceptionRegistry {
 ///
 /// 中英文名字都指向类型自身：`捕获 值错误:` 与 `捕获 ValueError:`
 /// 找到的是同一个类型对象。
-fn install_names(t: &Rc<TypeObject>, en: &str) {
+fn install_names(t: &Rc<类型对象>, en: &str) {
     let zh = 语法规范::exception_chinese(en).unwrap_or(en);
     语法规范::register_chinese_alias(en, zh);
     let doc = doc_of(en);
@@ -262,7 +262,7 @@ impl ExceptionRegistry {
 
         for &(en, parent_en) in HIERARCHY {
             // 根节点（BaseException）没有基类，其余取直接基类。
-            let bases: Vec<Rc<TypeObject>> = if parent_en == en {
+            let bases: Vec<Rc<类型对象>> = if parent_en == en {
                 Vec::new()
             } else {
                 match reg.types.get(parent_en) {
@@ -311,14 +311,14 @@ impl ExceptionRegistry {
     }
 
     /// 按英文名查（也接受中文名，两者等价）。
-    pub fn get(&self, name: &str) -> Option<&Rc<TypeObject>> {
+    pub fn get(&self, name: &str) -> Option<&Rc<类型对象>> {
         self.types
             .get(name)
             .or_else(|| self.by_chinese.get(name))
     }
 
     /// 按中文名查。
-    pub fn get_chinese(&self, name: &str) -> Option<&Rc<TypeObject>> {
+    pub fn get_chinese(&self, name: &str) -> Option<&Rc<类型对象>> {
         self.by_chinese.get(name)
     }
 
@@ -363,7 +363,7 @@ impl ExceptionRegistry {
             Value::Tuple(Rc::new(vec![Value::Str(Rc::from(message))])),
         );
 
-        Ok(Value::new_instance(Instance {
+        Ok(Value::new_instance(实例 {
             class: t.clone(),
             dict: RefCell::new(dict),
             payload: RefCell::new(None),
@@ -499,7 +499,7 @@ mod tests {
         let reg = ExceptionRegistry::new();
         let v = reg.make_instance("ValueError", "值不合适").unwrap();
         let (class_name, message, args) = match &v {
-            Value::Instance(i) => {
+            Value::实例(i) => {
                 let inst = i.borrow();
                 let class_name = inst.class.name.borrow().clone();
                 let message = match inst.dict.borrow().get("__消息__") {

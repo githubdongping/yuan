@@ -32,7 +32,7 @@ use crate::错误::{运行时错误, TraceEntry};
 use crate::异常::ExceptionRegistry;
 use crate::值::{
     decimal_align, decimal_cmp_parts, decimal_parse, decimal_to_string, BoundMethod, Function,
-    Instance, IteratorSource, Module, PyDict, PyIterator, Value,
+    实例, IteratorSource, Module, 字典, PyIterator, Value,
 };
 
 /// 一次执行的控制流。
@@ -316,7 +316,7 @@ impl Vm {
     /// 真值判定（会查自定义对象的 `__布尔__` 槽）。
     pub fn is_truthy(&mut self, v: &Value) -> Result<bool, 运行时错误> {
         match v {
-            Value::Instance(i) => {
+            Value::实例(i) => {
                 let t = i.borrow().class.clone();
                 if let Some(f) = t.lookup_special("__布尔__", "__bool__") {
                     let r = self.call_value(&f, vec![v.clone()], vec![])?;
@@ -367,7 +367,7 @@ impl Vm {
     }
 
     /// 取值的类型对象。
-    pub fn type_of(&self, v: &Value) -> Rc<crate::类型对象::TypeObject> {
+    pub fn type_of(&self, v: &Value) -> Rc<crate::类型对象::类型对象> {
         let b = &self.btypes;
         match v {
             Value::None => b.none_type.clone(),
@@ -392,7 +392,7 @@ impl Vm {
             Value::DictView(_, _) => b.dict_items_type.clone(),
             Value::Set(_) => b.set_type.clone(),
             Value::FrozenSet(_) => b.frozen_set_type.clone(),
-            Value::Instance(i) => i.borrow().class.clone(),
+            Value::实例(i) => i.borrow().class.clone(),
             // 类对象是它元类的实例：`类型(整数)` 是 `类型`，而 `元类(某类)`
             // 返回用户定义的元类。没登记元类时退回内建 `类型`。
             Value::Type(t) => t
@@ -901,7 +901,7 @@ impl Vm {
             d.insert("行号".to_string(), Value::Int(line as i64));
             d.insert("函数名".to_string(), Value::Str(Rc::from(func.as_str())));
             d.insert("下一层".to_string(), next);
-            next = Value::new_instance(Instance {
+            next = Value::new_instance(实例 {
                 class: self.btypes.traceback_type.clone(),
                 dict: RefCell::new(d),
                 payload: RefCell::new(None),
@@ -922,7 +922,7 @@ impl Vm {
         // 异常实例上的 `__回溯__`：把错误里收集到的帧链物化成 `回溯` 对象。
         // 跨帧传播时回溯条目才逐渐齐全；每次覆盖成更完整的一条链。
         if !err.traceback.is_empty() {
-            if let Value::Instance(i) = &exc_value {
+            if let Value::实例(i) = &exc_value {
                 let tb = self.traceback_chain(&err.traceback);
                 let inst = i.borrow();
                 let mut d = inst.dict.borrow_mut();
@@ -963,7 +963,7 @@ impl Vm {
                     f.handled_exc.push(exc_value.clone());
                     f.stack.push(exc_value.clone());
                     // 同一帧内抛出并捕获时没有跨帧条目，就用当前帧补一层。
-                    if let Value::Instance(i) = &exc_value {
+                    if let Value::实例(i) = &exc_value {
                         let inst = i.borrow();
                         if !inst.dict.borrow().contains_key("__回溯__") {
                             let mut d = inst.dict.borrow_mut();
@@ -987,7 +987,7 @@ impl Vm {
                         None => continue,
                     };
                     let exc_type = match &exc_value {
-                        Value::Instance(i) => Value::Type(i.borrow().class.clone()),
+                        Value::实例(i) => Value::Type(i.borrow().class.clone()),
                         _ => Value::None,
                     };
                     let r = self.call_value(&exit, vec![exc_type, exc_value.clone(), Value::None], vec![])?;
@@ -1006,7 +1006,7 @@ impl Vm {
                         None => continue,
                     };
                     let exc_type = match &exc_value {
-                        Value::Instance(i) => Value::Type(i.borrow().class.clone()),
+                        Value::实例(i) => Value::Type(i.borrow().class.clone()),
                         _ => Value::None,
                     };
                     let r = self.call_value(&exit, vec![exc_type, exc_value.clone(), Value::None], vec![])?;
@@ -1309,7 +1309,7 @@ impl Vm {
             }
             Op::BuildDict(n) => {
                 let items = popn!(n * 2);
-                let mut d = PyDict::new();
+                let mut d = 字典::new();
                 let mut i = 0;
                 while i + 1 < items.len() {
                     d.insert(items[i].clone(), items[i + 1].clone());
@@ -1601,7 +1601,7 @@ impl Vm {
                 self.attach_implicit_context(&mut err);
                 // 显式原因：写入 `__原因__`，并标记「抑制上下文」——
                 // 对应 CPython 的 `raise ... from ...`（含 `from None`）。
-                if let Value::Instance(i) = &exc {
+                if let Value::实例(i) = &exc {
                     let inst = i.borrow();
                     let mut d = inst.dict.borrow_mut();
                     d.insert("__原因__".to_string(), cause.clone());
@@ -1949,7 +1949,7 @@ impl Vm {
                 let ns = match meta.lookup_special("__准备__", "__prepare__") {
                     Some(mut prep) => {
                         let cm_func = match &prep {
-                            Value::Instance(i) => {
+                            Value::实例(i) => {
                                 let is_cm =
                                     i.borrow().class.name.borrow().as_str() == "类方法";
                                 if is_cm {
@@ -1973,11 +1973,11 @@ impl Vm {
                             kwargs.clone(),
                         )?
                     }
-                    None => Value::new_dict(PyDict::new()),
+                    None => Value::new_dict(字典::new()),
                 };
                 match &ns {
                     Value::Dict(_) => {}
-                    Value::Instance(i) => {
+                    Value::实例(i) => {
                         let has = i
                             .borrow()
                             .class
@@ -2055,7 +2055,7 @@ impl Vm {
             }
             Op::ToDict => {
                 let v = pop!();
-                let mut d = PyDict::new();
+                let mut d = 字典::new();
                 if let Value::Dict(src) = &v {
                     for (k, val) in src.borrow().items() {
                         d.insert(k, val);
@@ -2066,7 +2066,7 @@ impl Vm {
             Op::DictMerge => {
                 let b = pop!();
                 let a = pop!();
-                let mut d = PyDict::new();
+                let mut d = 字典::new();
                 if let Value::Dict(x) = &a {
                     for (k, v) in x.borrow().items() {
                         d.insert(k, v);
@@ -2295,7 +2295,7 @@ impl Vm {
                 let key = Value::Str(Rc::from(name));
                 Ok(d.borrow().get(&key).cloned())
             }
-            Value::Instance(inst) => {
+            Value::实例(inst) => {
                 let t = inst.borrow().class.clone();
                 if let Some(f) = t.lookup_special("__获取项__", "__getitem__") {
                     let key = Value::Str(Rc::from(name));
@@ -2320,7 +2320,7 @@ impl Vm {
                 d.borrow_mut().insert(key, value.clone());
                 Ok(())
             }
-            Value::Instance(inst) => {
+            Value::实例(inst) => {
                 let t = inst.borrow().class.clone();
                 if let Some(f) = t.lookup_special("__设置项__", "__setitem__") {
                     let key = Value::Str(Rc::from(name));
@@ -2348,7 +2348,7 @@ impl Vm {
                 d.borrow_mut().remove(&key);
                 Ok(())
             }
-            Value::Instance(inst) => {
+            Value::实例(inst) => {
                 let t = inst.borrow().class.clone();
                 if let Some(f) = t.lookup_special("__删除项__", "__delitem__") {
                     let key = Value::Str(Rc::from(name));
@@ -2366,7 +2366,7 @@ impl Vm {
     /// 取属性。
     pub fn get_attr(&mut self, obj: &Value, name: &str) -> Result<Value, 运行时错误> {
         match obj {
-            Value::Instance(inst) => {
+            Value::实例(inst) => {
                 let t = inst.borrow().class.clone();
                 if t.name.borrow().as_str() == "超级" {
                     return self.super_attr(inst, name);
@@ -2374,7 +2374,7 @@ impl Vm {
                 match name {
                     "__类__" => return Ok(Value::Type(t.clone())),
                     "__字典__" => {
-                        let mut d = PyDict::new();
+                        let mut d = 字典::new();
                         for (k, v) in inst.borrow().dict.borrow().iter() {
                             d.insert(Value::Str(Rc::from(k.as_str())), v.clone());
                         }
@@ -2490,7 +2490,7 @@ impl Vm {
                 if let Some(v) = t.lookup_in_mro(name) {
                     // 类上访问描述符：`__获取描述器__(描述符, 空, 类)`。
                     // 这样 `类.类方法` 绑定到类、`类.静态方法` 原样返回、`类.属性` 返回属性对象。
-                    if let Value::Instance(_) = v {
+                    if let Value::实例(_) = v {
                         let dt = self.type_of(&v);
                         if let Some(g) = dt.lookup_special("__获取描述器__", "__get__") {
                             return self.call_value(
@@ -2622,7 +2622,7 @@ impl Vm {
     /// 设属性。
     pub fn set_attr(&mut self, obj: &Value, name: &str, value: Value) -> Result<(), 运行时错误> {
         match obj {
-            Value::Instance(inst) => {
+            Value::实例(inst) => {
                 let t = inst.borrow().class.clone();
                 // 数据描述符优先。
                 if let Some(desc) = t.lookup_in_mro(name) {
@@ -2682,7 +2682,7 @@ impl Vm {
     /// 删属性。
     pub fn del_attr(&mut self, obj: &Value, name: &str) -> Result<(), 运行时错误> {
         match obj {
-            Value::Instance(inst) => {
+            Value::实例(inst) => {
                 inst.borrow_mut().dict.borrow_mut().remove(name);
                 Ok(())
             }
@@ -2704,7 +2704,7 @@ impl Vm {
                 func: desc.clone(),
                 self_obj: obj.clone(),
             }))),
-            Value::Instance(i) => {
+            Value::实例(i) => {
                 let t = i.borrow().class.clone();
                 if let Some(getter) = t.lookup_special("__获取描述器__", "__get__") {
                     // 槽的第一个参数恒是「描述符自己」，之后才是 (对象, 属主)。
@@ -2724,7 +2724,7 @@ impl Vm {
     /// `超级` 对象的属性访问：从指定类的**下一个**类型开始沿 MRO 找。
     fn super_attr(
         &mut self,
-        inst: &Rc<RefCell<crate::值::Instance>>,
+        inst: &Rc<RefCell<crate::值::实例>>,
         name: &str,
     ) -> Result<Value, 运行时错误> {
         let (cls, obj) = {
@@ -2815,7 +2815,7 @@ impl Vm {
         match idx {
             Value::Int(_) => Ok(idx.clone()),
             Value::Bool(b) => Ok(Value::Int(*b as i64)),
-            Value::Instance(i) => {
+            Value::实例(i) => {
                 let t = i.borrow().class.clone();
                 if let Some(f) = t.lookup_special("__索引__", "__index__") {
                     let r = self.call_value(&f, vec![idx.clone()], vec![])?;
@@ -3076,7 +3076,7 @@ impl Vm {
                     Err(self.runtime_error("KeyError", format!("字典里没有键 {}", shown)))
                 }
             }
-            Value::Instance(inst) => {
+            Value::实例(inst) => {
                 let t = inst.borrow().class.clone();
                 if let Some(f) = t.lookup_special("__获取项__", "__getitem__") {
                     return self.call_value(&f, vec![obj.clone(), idx.clone()], vec![]);
@@ -3214,7 +3214,7 @@ impl Vm {
                 d.borrow_mut().insert(idx.clone(), value);
                 Ok(())
             }
-            Value::Instance(inst) => {
+            Value::实例(inst) => {
                 let t = inst.borrow().class.clone();
                 if let Some(f) = t.lookup_special("__设置项__", "__setitem__") {
                     self.call_value(&f, vec![obj.clone(), idx.clone(), value], vec![])?;
@@ -3263,7 +3263,7 @@ impl Vm {
                 }
                 Ok(())
             }
-            Value::Instance(inst) => {
+            Value::实例(inst) => {
                 let t = inst.borrow().class.clone();
                 if let Some(f) = t.lookup_special("__删除项__", "__delitem__") {
                     self.call_value(&f, vec![obj.clone(), idx.clone()], vec![])?;
@@ -3454,7 +3454,7 @@ impl Vm {
                     index: 0,
                 },
             }))),
-            Value::Instance(inst) => {
+            Value::实例(inst) => {
                 let t = inst.borrow().class.clone();
                 // 优先用 `__迭代器__`。
                 if let Some(f) = t.lookup_special("__迭代器__", "__iter__") {
@@ -3982,7 +3982,7 @@ impl Vm {
                 return self.percent_format(f, other);
             }
             (BitOr, Value::Dict(x), Value::Dict(y)) => {
-                let mut d = crate::值::PyDict::new();
+                let mut d = crate::值::字典::new();
                 for (k, v) in x.borrow().items() {
                     d.insert(k, v);
                 }
@@ -4904,7 +4904,7 @@ impl Vm {
             _ => {}
         }
         // 自定义对象的比较走槽。
-        if let Value::Instance(i) = a {
+        if let Value::实例(i) = a {
             let t = i.borrow().class.clone();
             let (cn, en) = match op {
                 Eq => ("__等于__", "__eq__"),
@@ -5053,7 +5053,7 @@ impl Vm {
                     .any(|v| v.as_int() == Some(x))),
                 None => Ok(false),
             },
-            Value::Instance(inst) => {
+            Value::实例(inst) => {
                 let t = inst.borrow().class.clone();
                 if let Some(f) = t.lookup_special("__包含__", "__contains__") {
                     let r = self.call_value(&f, vec![container.clone(), item.clone()], vec![])?;
@@ -5123,7 +5123,7 @@ impl Vm {
                 }
                 self.instantiate(t, args, kwargs)
             }
-            Value::Instance(inst) => {
+            Value::实例(inst) => {
                 let t = inst.borrow().class.clone();
                 let f = t.lookup_special("__调用__", "__call__");
                 match f {
@@ -5307,7 +5307,7 @@ impl Vm {
             ));
         }
         if let Some(ka) = code.kwargname.clone() {
-            let mut d = PyDict::new();
+            let mut d = 字典::new();
             for (k, v) in extra_kwargs {
                 d.insert(Value::Str(Rc::from(k.as_str())), v);
             }
@@ -5350,7 +5350,7 @@ impl Vm {
     /// 实例化一个类。
     fn instantiate(
         &mut self,
-        t: &Rc<crate::类型对象::TypeObject>,
+        t: &Rc<crate::类型对象::类型对象>,
         args: Vec<Value>,
         kwargs: Vec<(String, Value)>,
     ) -> Result<Value, 运行时错误> {
@@ -5384,9 +5384,9 @@ impl Vm {
         }
         // 自定义对象先交给它的转换魔术方法（`__整数__`/`__字符串__` 等），
         // 这样 `整数(数(42))` 才会走 `__整数__` 而不是把对象当成 0。
-        if let Some(v @ Value::Instance(_)) = args.first().cloned() {
+        if let Some(v @ Value::实例(_)) = args.first().cloned() {
             let class = match &v {
-                Value::Instance(i) => i.borrow().class.clone(),
+                Value::实例(i) => i.borrow().class.clone(),
                 _ => unreachable!(),
             };
             let slot = match name.as_str() {
@@ -5707,7 +5707,7 @@ impl Vm {
                 return Ok(Value::Tuple(Rc::new(items)));
             }
             "字典" => {
-                let mut d = PyDict::new();
+                let mut d = 字典::new();
                 if let Some(v) = args.first() {
                     if let Value::Dict(src) = v {
                         for (k, val) in src.borrow().items() {
@@ -5780,7 +5780,7 @@ impl Vm {
                     }
                 }
             }
-            return Ok(Value::new_instance(Instance {
+            return Ok(Value::new_instance(实例 {
                 class: t.clone(),
                 dict: RefCell::new(dict),
                 payload: RefCell::new(None),
@@ -5826,7 +5826,7 @@ impl Vm {
                 }
                 v
             }
-            None => Value::new_instance(Instance {
+            None => Value::new_instance(实例 {
                 class: t.clone(),
                 dict: RefCell::new(HashMap::new()),
                 payload: RefCell::new(None),
@@ -5841,7 +5841,7 @@ impl Vm {
     }
 
     /// `t` 是不是元类（`类型` 或它的子类）。
-    fn is_metaclass(&self, t: &Rc<crate::类型对象::TypeObject>) -> bool {
+    fn is_metaclass(&self, t: &Rc<crate::类型对象::类型对象>) -> bool {
         if Rc::ptr_eq(t, &self.btypes.type_type) {
             return true;
         }
@@ -5859,7 +5859,7 @@ impl Vm {
     }
 
     /// `v` 是不是类型 `t` 的实例——包含「类对象是元类实例」这一层。
-    fn value_is_instance_of(&self, v: &Value, t: &Rc<crate::类型对象::TypeObject>) -> bool {
+    fn value_is_instance_of(&self, v: &Value, t: &Rc<crate::类型对象::类型对象>) -> bool {
         match v {
             Value::Type(tt) => {
                 let meta = tt
@@ -5884,7 +5884,7 @@ impl Vm {
     /// `__初始化子类__` 的额外参数）从参数里传进来，`元类` 本身由调用方剔除。
     pub fn create_class_value(
         &mut self,
-        meta: &Rc<crate::类型对象::TypeObject>,
+        meta: &Rc<crate::类型对象::类型对象>,
         args: &[Value],
         kwargs: &[(String, Value)],
     ) -> Result<Value, 运行时错误> {
@@ -6043,7 +6043,7 @@ impl Vm {
     /// 把异常值转成运行时错误。
     fn exception_value_to_error(&mut self, v: &Value) -> Result<运行时错误, 运行时错误> {
         match v {
-            Value::Instance(inst) => {
+            Value::实例(inst) => {
                 let t = inst.borrow().class.clone();
                 let exc_type = self.exceptions.english_name(&t.name.borrow());
                 let message = inst
@@ -6101,7 +6101,7 @@ impl Vm {
         if depth > 32 {
             return 运行时错误::new("RecursionError", "异常链过深");
         }
-        let Value::Instance(inst) = v else {
+        let Value::实例(inst) = v else {
             return 运行时错误::new("Exception", self.to_str(v).unwrap_or_default());
         };
         let t = inst.borrow().class.clone();
@@ -6142,7 +6142,7 @@ impl Vm {
 
     /// 把实例上已有的 `__原因__`/`__上下文__` 同步进 `运行时错误`（抛出时补挂后调用）。
     fn sync_chain_from_instance(&mut self, err: &mut 运行时错误, exc: &Value) {
-        let Value::Instance(i) = exc else {
+        let Value::实例(i) = exc else {
             return;
         };
         let (cause, context, suppress) = {
@@ -6176,7 +6176,7 @@ impl Vm {
         let mut out = Vec::new();
         let mut cur = tb.cloned();
         let mut depth = 0;
-        while let Some(Value::Instance(i)) = cur {
+        while let Some(Value::实例(i)) = cur {
             if depth > 64 {
                 break;
             }
@@ -6213,21 +6213,21 @@ impl Vm {
     /// CPython 会记住前一个。显式的 `从` 原因由 `RaiseFrom` 另写入 `__原因__`。
     fn attach_implicit_context(&mut self, err: &mut 运行时错误) {
         let victim = match err.payload.as_ref() {
-            Some(v @ Value::Instance(_)) => v.clone(),
+            Some(v @ Value::实例(_)) => v.clone(),
             _ => return,
         };
         let cur = match self.frames.last().and_then(|f| f.handled_exc.last()) {
-            Some(v @ Value::Instance(_)) => v.clone(),
+            Some(v @ Value::实例(_)) => v.clone(),
             _ => return,
         };
         let same = match (&victim, &cur) {
-            (Value::Instance(a), Value::Instance(b)) => Rc::ptr_eq(a, b),
+            (Value::实例(a), Value::实例(b)) => Rc::ptr_eq(a, b),
             _ => false,
         };
         if same {
             return;
         }
-        if let Value::Instance(i) = &victim {
+        if let Value::实例(i) = &victim {
             let inst = i.borrow();
             let mut d = inst.dict.borrow_mut();
             if !d.contains_key("__上下文__") && !d.contains_key("__context__") {
@@ -6241,7 +6241,7 @@ impl Vm {
     fn exception_matches(&mut self, exc: &Value, typ: &Value) -> Result<bool, 运行时错误> {
         match typ {
             Value::Type(t) => {
-                if let Value::Instance(i) = exc {
+                if let Value::实例(i) = exc {
                     let cls = i.borrow().class.clone();
                     for m in cls.mro.borrow().iter() {
                         if Rc::ptr_eq(m, t) {
@@ -6291,7 +6291,7 @@ impl Vm {
             }
             Value::ByteArray(b) => Ok(bytearray_repr(&b.borrow())),
             _ => {
-                if let Value::Instance(i) = v {
+                if let Value::实例(i) = v {
                     let t = i.borrow().class.clone();
                     if t.is_exception {
                         let msg = self.exception_message(v)?;
@@ -6313,7 +6313,7 @@ impl Vm {
 
     /// 异常实例携带的消息文本。
     pub fn exception_message(&mut self, v: &Value) -> Result<Value, 运行时错误> {
-        if let Value::Instance(i) = v {
+        if let Value::实例(i) = v {
             let stored = i.borrow().dict.borrow().get("__消息__").cloned();
             if let Some(m) = stored {
                 return Ok(m);
@@ -6323,7 +6323,7 @@ impl Vm {
     }
 
     /// 类型的中文显示名（异常类型按其中文名显示）。
-    pub fn display_type_name(&self, t: &Rc<crate::类型对象::TypeObject>) -> String {
+    pub fn display_type_name(&self, t: &Rc<crate::类型对象::类型对象>) -> String {
         let en = t.name.borrow().clone();
         if t.is_exception {
             if let Some(cn) = crate::语法规范::exception_chinese(&en) {
@@ -6428,7 +6428,7 @@ impl Vm {
                     Ok(format!("冻结集合({{{}}})", parts.join(", ")))
                 }
             }
-            Value::Instance(i) => {
+            Value::实例(i) => {
                 let t = i.borrow().class.clone();
                 if let Some(f) = t.lookup_special("__表示__", "__repr__") {
                     let r = self.call_value(&f, vec![v.clone()], vec![])?;
@@ -6909,7 +6909,7 @@ pub fn value_identical(a: &Value, b: &Value) -> bool {
         (Value::Tuple(x), Value::Tuple(y)) => Rc::ptr_eq(x, y),
         (Value::Dict(x), Value::Dict(y)) => Rc::ptr_eq(x, y),
         (Value::Set(x), Value::Set(y)) => Rc::ptr_eq(x, y),
-        (Value::Instance(x), Value::Instance(y)) => Rc::ptr_eq(x, y),
+        (Value::实例(x), Value::实例(y)) => Rc::ptr_eq(x, y),
         (Value::Type(x), Value::Type(y)) => Rc::ptr_eq(x, y),
         (Value::Function(x), Value::Function(y)) => Rc::ptr_eq(x, y),
         (Value::Builtin(x), Value::Builtin(y)) => Rc::ptr_eq(x, y),
@@ -6985,7 +6985,7 @@ fn push_frame_roots(f: &Frame, out: &mut Vec<Value>) {
 }
 
 /// 收集一个类型（沿 MRO）声明的 `__槽__`；没有任何类型声明过就返回 `None`。
-fn slots_of(t: &Rc<crate::类型对象::TypeObject>) -> Option<Vec<String>> {
+fn slots_of(t: &Rc<crate::类型对象::类型对象>) -> Option<Vec<String>> {
     let mut out: Vec<String> = Vec::new();
     let mut found = false;
     for ty in t.mro.borrow().iter() {

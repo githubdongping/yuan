@@ -1,7 +1,7 @@
 // 输入输出（io）模块：内存里的文本/字节缓冲（StringIO / BytesIO 子集）。
 
 fn 输入输出新建(kind: &str) -> Value {
-    let mut d = PyDict::new();
+    let mut d = 字典::new();
     d.insert(文本值(kind), Value::Bool(true));
     d.insert(文本值("数据"), 文本值(""));
     d.insert(文本值("字节数据"), Value::Bytes(std::rc::Rc::new(Vec::new())));
@@ -11,16 +11,16 @@ fn 输入输出新建(kind: &str) -> Value {
 }
 
 /// 取出字典字段。
-fn 输入输出取(d: &std::rc::Rc<std::cell::RefCell<PyDict>>, key: &str) -> Option<Value> {
+fn 输入输出取(d: &std::rc::Rc<std::cell::RefCell<字典>>, key: &str) -> Option<Value> {
     d.borrow().get(&文本值(key)).cloned()
 }
 
 /// 写入字典字段。
-fn 输入输出写入(d: &std::rc::Rc<std::cell::RefCell<PyDict>>, key: &str, v: Value) {
+fn 输入输出写入(d: &std::rc::Rc<std::cell::RefCell<字典>>, key: &str, v: Value) {
     d.borrow_mut().insert(文本值(key), v);
 }
 
-fn 输入输出缓冲(args: &[Value], en: &str) -> Result<std::rc::Rc<std::cell::RefCell<PyDict>>, 运行时错误> {
+fn 输入输出缓冲(args: &[Value], en: &str) -> Result<std::rc::Rc<std::cell::RefCell<字典>>, 运行时错误> {
     match args.first() {
         Some(Value::Dict(d)) => Ok(d.clone()),
         None => Err(运行时错误::new("TypeError", format!("{}() 缺少缓冲对象", en))),
@@ -31,25 +31,25 @@ fn 输入输出缓冲(args: &[Value], en: &str) -> Result<std::rc::Rc<std::cell:
     }
 }
 
-fn 输入输出取文本(d: &std::rc::Rc<std::cell::RefCell<PyDict>>) -> String {
+fn 输入输出取文本(d: &std::rc::Rc<std::cell::RefCell<字典>>) -> String {
     match 输入输出取(d, "数据") {
         Some(Value::Str(s)) => s.to_string(),
         _ => String::new(),
     }
 }
 
-fn 输入输出取字节(d: &std::rc::Rc<std::cell::RefCell<PyDict>>) -> Vec<u8> {
+fn 输入输出取字节(d: &std::rc::Rc<std::cell::RefCell<字典>>) -> Vec<u8> {
     match 输入输出取(d, "字节数据") {
         Some(Value::Bytes(b)) => b.as_ref().clone(),
         _ => Vec::new(),
     }
 }
 
-fn 输入输出是否关闭(d: &std::rc::Rc<std::cell::RefCell<PyDict>>) -> bool {
+fn 输入输出是否关闭(d: &std::rc::Rc<std::cell::RefCell<字典>>) -> bool {
     matches!(输入输出取(d, "关闭"), Some(Value::Bool(true)))
 }
 
-fn 输入输出检查(d: &std::rc::Rc<std::cell::RefCell<PyDict>>) -> Result<(), 运行时错误> {
+fn 输入输出检查(d: &std::rc::Rc<std::cell::RefCell<字典>>) -> Result<(), 运行时错误> {
     if 输入输出是否关闭(d) {
         return Err(运行时错误::new("ValueError", "对已关闭的缓冲进行读写"));
     }
