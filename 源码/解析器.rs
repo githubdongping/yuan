@@ -56,13 +56,13 @@ impl From<编译错误> for 解析失败 {
 }
 
 /// 从源码直接解析成模块 AST。
-pub fn 解析_源码(src: &str, filename: &str) -> Result<语法树::模块节点, 编译错误> {
-    let src = src.to_string();
+pub fn 解析_源码(来源: &str, filename: &str) -> Result<语法树::模块节点, 编译错误> {
+    let 来源 = 来源.to_string();
     let filename = filename.to_string();
     let 名称 = filename.clone();
     以大栈运行(
         move || {
-            let 记号表 = 词法器::词法分析(&src, &filename).map_err(解析失败::from)?;
+            let 记号表 = 词法器::词法分析(&来源, &filename).map_err(解析失败::from)?;
             解析_内层(记号表, &filename)
         },
         &名称,
@@ -390,9 +390,9 @@ impl 解析器对象 {
             self.depth -= 1;
             return Err(self.错误("语法错误：语句嵌套层级过深"));
         }
-        let result = self.解析_块体();
+        let 结果 = self.解析_块体();
         self.depth -= 1;
-        result
+        结果
     }
 
     /// 语句块的实际内容。
@@ -1144,9 +1144,9 @@ impl 解析器对象 {
             self.depth -= 1;
             return Err(self.错误("语法错误：表达式嵌套层级过深"));
         }
-        let result = self.解析_表达式内层();
+        let 结果 = self.解析_表达式内层();
         self.depth -= 1;
-        result
+        结果
     }
 
     /// 表达式入口的实际内容。
@@ -1434,18 +1434,18 @@ impl 解析器对象 {
 
     /// 幂运算（右结合）。
     fn 解析_乘方(&mut self) -> Result<语法树::表达式, 编译错误> {
-        let base = self.解析_后缀()?;
+        let 基准 = self.解析_后缀()?;
         if self.在运算符("**") {
             self.前进();
             // 右操作数允许是一元表达式（`2 ** -1`），并因此右结合。
             let right = self.解析_一元()?;
             return Ok(语法树::表达式::二元运算 {
-                left: Box::new(base),
+                left: Box::new(基准),
                 op: 语法树::二元运算::幂,
                 right: Box::new(right),
             });
         }
-        Ok(base)
+        Ok(基准)
     }
 
     /// 后缀：属性、下标、调用。
@@ -1671,7 +1671,7 @@ impl 解析器对象 {
 
     /// 字符串字面量（含隐式拼接）。
     fn 解析_文本字面量(&mut self) -> Result<语法树::表达式, 编译错误> {
-        let mut parts: Vec<语法树::格式化部分> = Vec::new();
+        let mut 片段: Vec<语法树::格式化部分> = Vec::new();
         let mut lit = String::new();
         let mut has_fstring = false;
         loop {
@@ -1684,10 +1684,10 @@ impl 解析器对象 {
                     let tok = self.前进();
                     has_fstring = true;
                     if !lit.is_empty() {
-                        parts.push(语法树::格式化部分::字面(std::mem::take(&mut lit)));
+                        片段.push(语法树::格式化部分::字面(std::mem::take(&mut lit)));
                     }
                     let converted = self.转换格式串(&segs, tok.行, tok.列)?;
-                    parts.extend(converted);
+                    片段.extend(converted);
                 }
                 _ => break,
             }
@@ -1696,9 +1696,9 @@ impl 解析器对象 {
             return Ok(语法树::表达式::文本(lit));
         }
         if !lit.is_empty() {
-            parts.push(语法树::格式化部分::字面(lit));
+            片段.push(语法树::格式化部分::字面(lit));
         }
-        Ok(语法树::表达式::格式文本(parts))
+        Ok(语法树::表达式::格式文本(片段))
     }
 
     /// 把词法层的 f-字符串 片段转换成 AST 片段。
@@ -1711,10 +1711,10 @@ impl 解析器对象 {
         line: u32,
         col: u32,
     ) -> Result<Vec<语法树::格式化部分>, 编译错误> {
-        let mut parts = Vec::new();
+        let mut 片段 = Vec::new();
         for seg in segs {
             match &seg.种类 {
-                格式化段种类::字面(s) => parts.push(语法树::格式化部分::字面(s.clone())),
+                格式化段种类::字面(s) => 片段.push(语法树::格式化部分::字面(s.clone())),
                 格式化段种类::表达式 {
                     记号表,
                     conv,
@@ -1724,17 +1724,17 @@ impl 解析器对象 {
                     match (conv, spec) {
                         // 转换符与格式规格同时出现时优先保留转换符
                         // TODO(ast)：`格式化部分` 无法同时表达转换符与格式规格。
-                        (Some(c), _) => parts.push(语法树::格式化部分::表达式转换(expr, *c)),
+                        (Some(c), _) => 片段.push(语法树::格式化部分::表达式转换(expr, *c)),
                         (None, Some(spec)) => {
                             let text = 渲染说明符(spec);
-                            parts.push(语法树::格式化部分::表达式格式(expr, text));
+                            片段.push(语法树::格式化部分::表达式格式(expr, text));
                         }
-                        (None, None) => parts.push(语法树::格式化部分::表达式(expr)),
+                        (None, None) => 片段.push(语法树::格式化部分::表达式(expr)),
                     }
                 }
             }
         }
-        Ok(parts)
+        Ok(片段)
     }
 
     /// 用一段记号流解析出一个表达式（f-字符串 字段用）。
@@ -1847,10 +1847,10 @@ impl 解析器对象 {
                     let 值 = self.解析_表达式()?;
                     项目.push((None, 值));
                 } else {
-                    let key = self.解析_表达式()?;
+                    let 键 = self.解析_表达式()?;
                     self.期待运算符(":")?;
                     let 值 = self.解析_表达式()?;
-                    项目.push((Some(key), 值));
+                    项目.push((Some(键), 值));
                 }
                 if !self.吃运算符(",") {
                     break;
@@ -1882,10 +1882,10 @@ impl 解析器对象 {
                     let v = self.解析_表达式()?;
                     项目.push((None, v));
                 } else {
-                    let key = self.解析_表达式()?;
+                    let 键 = self.解析_表达式()?;
                     self.期待运算符(":")?;
                     let v = self.解析_表达式()?;
-                    项目.push((Some(key), v));
+                    项目.push((Some(键), v));
                 }
             }
             self.期待运算符("}")?;
@@ -2149,22 +2149,22 @@ impl 解析器对象 {
         if self.在运算符("{") {
             self.前进();
             let mut 项目 = Vec::new();
-            let mut rest = None;
+            let mut 其余 = None;
             while !self.在运算符("}") {
                 if self.吃运算符("**") {
-                    rest = Some(Box::new(self.解析_模式()?));
+                    其余 = Some(Box::new(self.解析_模式()?));
                 } else {
-                    let key = self.解析_表达式()?;
+                    let 键 = self.解析_表达式()?;
                     self.期待运算符(":")?;
                     let 值 = self.解析_模式()?;
-                    项目.push((key, 值));
+                    项目.push((键, 值));
                 }
                 if !self.吃运算符(",") {
                     break;
                 }
             }
             self.期待运算符("}")?;
-            return Ok(语法树::模式节点::映射(项目, rest));
+            return Ok(语法树::模式节点::映射(项目, 其余));
         }
         // 名字：通配 / 捕获 / 值模式 / 类模式
         if let 记号种类::名字(名称) = self.预看().种类.clone() {

@@ -67,13 +67,13 @@ pub enum 载荷种类 {
 }
 
 macro_rules! 定义槽位 {
-    ($($field:ident => ($cn:literal, $en:literal)),* $(,)?) => {
+    ($($字段:ident => ($cn:literal, $en:literal)),* $(,)?) => {
         /// 特殊方法槽表 —— 对应 CPython 的 `slotdefs` + `Py类型对象` 各槽位。
         ///
         /// 每个槽记录该类型当前生效的特殊方法（Python 层函数或内建原生实现）。
         #[derive(Default, Clone, Debug)]
         pub struct 槽位表 {
-            $(pub $field: Option<值>,)*
+            $(pub $字段: Option<值>,)*
         }
 
         impl 槽位表 {
@@ -84,7 +84,7 @@ macro_rules! 定义槽位 {
             /// 重写自然生效（子类的字典在 MRO 中排前面）。
             pub fn 填充(&mut self, t: &Rc<类型对象>) {
                 $(
-                    self.$field = t.查特殊方法($cn, $en);
+                    self.$字段 = t.查特殊方法($cn, $en);
                 )*
             }
         }
@@ -251,7 +251,7 @@ impl 类型对象 {
 /// 计算 C3 线性化 —— 对应 CPython 的 `新建类型` 中的 `mro_implementation` / `mro_internal`。
 pub fn 线性化合并(seqs: Vec<Vec<Rc<类型对象>>>) -> Option<Vec<Rc<类型对象>>> {
     let mut seqs: Vec<Vec<Rc<类型对象>>> = seqs.into_iter().filter(|s| !s.is_empty()).collect();
-    let mut result: Vec<Rc<类型对象>> = Vec::new();
+    let mut 结果: Vec<Rc<类型对象>> = Vec::new();
     loop {
         seqs.retain(|s| !s.is_empty());
         if seqs.is_empty() {
@@ -259,27 +259,27 @@ pub fn 线性化合并(seqs: Vec<Vec<Rc<类型对象>>>) -> Option<Vec<Rc<类型
         }
         // 选取「不出现在任何其它序列尾部」的首元素。
         let mut candidate: Option<Rc<类型对象>> = None;
-        'outer: for seq in &seqs {
-            let head = &seq[0];
+        'outer: for 序列值 in &seqs {
+            let 头部 = &序列值[0];
             let in_tail = seqs.iter().any(|s| {
                 s[1..]
                     .iter()
-                    .any(|t| Rc::ptr_eq(t, head))
+                    .any(|t| Rc::ptr_eq(t, 头部))
             });
             if !in_tail {
-                candidate = Some(head.clone());
+                candidate = Some(头部.clone());
                 break 'outer;
             }
         }
         let c = candidate?;
-        result.push(c.clone());
-        for seq in seqs.iter_mut() {
-            if Rc::ptr_eq(&seq[0], &c) {
-                seq.remove(0);
+        结果.push(c.clone());
+        for 序列值 in seqs.iter_mut() {
+            if Rc::ptr_eq(&序列值[0], &c) {
+                序列值.remove(0);
             }
         }
     }
-    Some(result)
+    Some(结果)
 }
 
 /// 创建一个类型对象并计算 MRO。

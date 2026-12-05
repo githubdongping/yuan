@@ -61,15 +61,15 @@ impl 内存视图对象 {
         itemsize: usize,
         shape: Vec<usize>,
     ) -> Self {
-        let total: usize = shape.iter().product();
-        let nbytes = total * itemsize;
+        let 合计: usize = shape.iter().product();
+        let nbytes = 合计 * itemsize;
         let mut strides = vec![0isize; shape.len().max(1)];
-        let mut acc = itemsize as isize;
+        let mut 累加器 = itemsize as isize;
         for i in (0..shape.len()).rev() {
-            strides[i] = acc;
-            acc *= shape[i] as isize;
+            strides[i] = 累加器;
+            累加器 *= shape[i] as isize;
         }
-        let shape = if shape.is_empty() { vec![total] } else { shape };
+        let shape = if shape.is_empty() { vec![合计] } else { shape };
         内存视图对象 {
             缓冲: buf,
             偏移: off,
@@ -122,14 +122,14 @@ impl 内存视图对象 {
         self.在位置解码(self.字节位置(i))
     }
 
-    fn 在位置解码(&self, start: usize) -> Option<值> {
-        let end = start + self.项大小;
+    fn 在位置解码(&self, 起点: usize) -> Option<值> {
+        let end = 起点 + self.项大小;
         if end > self.缓冲.borrow().len() {
             return None;
         }
         let buf = self.缓冲.borrow();
         let le = self.小端();
-        let b = |k: usize| buf[start + k];
+        let b = |k: usize| buf[起点 + k];
         Some(match (self.格式字符(), self.项大小) {
             ('b', 1) => 值::整数(b(0) as i8 as i64),
             ('B', 1) | ('c', 1) => 值::整数(b(0) as i64),
@@ -185,8 +185,8 @@ impl 内存视图对象 {
         self.在位置编码(self.字节位置(i), v)
     }
 
-    fn 在位置编码(&self, start: usize, v: &值) -> bool {
-        let end = start + self.项大小;
+    fn 在位置编码(&self, 起点: usize, v: &值) -> bool {
+        let end = 起点 + self.项大小;
         if end > self.缓冲.borrow().len() {
             return false;
         }
@@ -198,9 +198,9 @@ impl 内存视图对象 {
                     let mut buf = self.缓冲.borrow_mut();
                     if self.格式字符() == 'f' && self.项大小 == 4 {
                         let b = (*f as f32).to_le_bytes();
-                        if le { buf[start..end].copy_from_slice(&b[..4]); } else { buf[start..end].copy_from_slice(&(*f as f32).to_be_bytes()[..4]); }
+                        if le { buf[起点..end].copy_from_slice(&b[..4]); } else { buf[起点..end].copy_from_slice(&(*f as f32).to_be_bytes()[..4]); }
                     } else if self.格式字符() == 'd' && self.项大小 == 8 {
-                        if le { buf[start..end].copy_from_slice(&f.to_le_bytes()); } else { buf[start..end].copy_from_slice(&f.to_be_bytes()); }
+                        if le { buf[起点..end].copy_from_slice(&f.to_le_bytes()); } else { buf[起点..end].copy_from_slice(&f.to_be_bytes()); }
                     } else {
                         return false;
                     }
@@ -211,13 +211,13 @@ impl 内存视图对象 {
         };
         let mut buf = self.缓冲.borrow_mut();
         match (self.格式字符(), self.项大小) {
-            ('b', 1) | ('B', 1) | ('c', 1) => buf[start] = n as u8,
-            ('h', 2) => { let b = (n as i16).to_le_bytes(); if le { buf[start..end].copy_from_slice(&b); } else { buf[start..end].copy_from_slice(&(n as i16).to_be_bytes()); } }
-            ('H', 2) => { if le { buf[start..end].copy_from_slice(&(n as u16).to_le_bytes()); } else { buf[start..end].copy_from_slice(&(n as u16).to_be_bytes()); } }
-            ('i' | 'l', 4) => { if le { buf[start..end].copy_from_slice(&(n as i32).to_le_bytes()); } else { buf[start..end].copy_from_slice(&(n as i32).to_be_bytes()); } }
-            ('I' | 'L', 4) => { if le { buf[start..end].copy_from_slice(&(n as u32).to_le_bytes()); } else { buf[start..end].copy_from_slice(&(n as u32).to_be_bytes()); } }
-            ('q', 8) => { if le { buf[start..end].copy_from_slice(&n.to_le_bytes()); } else { buf[start..end].copy_from_slice(&n.to_be_bytes()); } }
-            ('Q', 8) => { if le { buf[start..end].copy_from_slice(&(n as u64).to_le_bytes()); } else { buf[start..end].copy_from_slice(&(n as u64).to_be_bytes()); } }
+            ('b', 1) | ('B', 1) | ('c', 1) => buf[起点] = n as u8,
+            ('h', 2) => { let b = (n as i16).to_le_bytes(); if le { buf[起点..end].copy_from_slice(&b); } else { buf[起点..end].copy_from_slice(&(n as i16).to_be_bytes()); } }
+            ('H', 2) => { if le { buf[起点..end].copy_from_slice(&(n as u16).to_le_bytes()); } else { buf[起点..end].copy_from_slice(&(n as u16).to_be_bytes()); } }
+            ('i' | 'l', 4) => { if le { buf[起点..end].copy_from_slice(&(n as i32).to_le_bytes()); } else { buf[起点..end].copy_from_slice(&(n as i32).to_be_bytes()); } }
+            ('I' | 'L', 4) => { if le { buf[起点..end].copy_from_slice(&(n as u32).to_le_bytes()); } else { buf[起点..end].copy_from_slice(&(n as u32).to_be_bytes()); } }
+            ('q', 8) => { if le { buf[起点..end].copy_from_slice(&n.to_le_bytes()); } else { buf[起点..end].copy_from_slice(&n.to_be_bytes()); } }
+            ('Q', 8) => { if le { buf[起点..end].copy_from_slice(&(n as u64).to_le_bytes()); } else { buf[起点..end].copy_from_slice(&(n as u64).to_be_bytes()); } }
             _ => return false,
         }
         true
@@ -242,28 +242,28 @@ impl 内存视图对象 {
     }
 
     /// 对第一维做切片（`step` 可为负），产生带 stride 的新视图。
-    pub fn 首维切片(&self, start: usize, stop: isize, step: isize) -> 内存视图对象 {
+    pub fn 首维切片(&self, 起点: usize, stop: isize, step: isize) -> 内存视图对象 {
         let stride0 = self.步长.first().copied().unwrap_or(1);
-        let off = (self.偏移 as isize + start as isize * stride0).max(0) as usize;
+        let off = (self.偏移 as isize + 起点 as isize * stride0).max(0) as usize;
         let mut shape = self.形状.clone();
         if shape.is_empty() {
             shape.push(0);
         }
-        let mut count = 0usize;
+        let mut 计数 = 0usize;
         if step > 0 {
-            let mut i = start as isize;
+            let mut i = 起点 as isize;
             while i < stop {
-                count += 1;
+                计数 += 1;
                 i += step;
             }
         } else if step < 0 {
-            let mut i = start as isize;
+            let mut i = 起点 as isize;
             while i > stop {
-                count += 1;
+                计数 += 1;
                 i += step;
             }
         }
-        shape[0] = count;
+        shape[0] = 计数;
         let mut strides = self.步长.clone();
         if strides.is_empty() {
             strides.push(self.项大小 as isize);
@@ -833,9 +833,9 @@ impl 值 {
 
 
 /// 字典视图的内容：0 键、1 值、2 （键, 值）元组。
-pub fn 字典视图项目(d: &Rc<RefCell<字典>>, kind: u8) -> Vec<值> {
+pub fn 字典视图项目(d: &Rc<RefCell<字典>>, 种类2: u8) -> Vec<值> {
     let d = d.borrow();
-    match kind {
+    match 种类2 {
         0 => d.键(),
         1 => d.值(),
         _ => d
@@ -1245,19 +1245,19 @@ pub fn 十进制比较部分(
 
 /// 对齐两个十进制数到公共小数位数，返回 `(系数甲, 系数乙, 小数位数)`。
 pub fn 十进制对齐(a: i128, sa: u32, b: i128, sb: u32) -> Option<(i128, i128, u32)> {
-    let target = sa.max(sb);
-    let x = 十进制重标度(a, sa, target)?;
-    let y = 十进制重标度(b, sb, target)?;
-    Some((x, y, target))
+    let 目标 = sa.max(sb);
+    let x = 十进制重标度(a, sa, 目标)?;
+    let y = 十进制重标度(b, sb, 目标)?;
+    Some((x, y, 目标))
 }
 
 /// 把十进制数重新缩放到目标小数位数（只放大）。
-pub fn 十进制重标度(值: i128, scale: u32, target: u32) -> Option<i128> {
-    if target < scale {
+pub fn 十进制重标度(值: i128, scale: u32, 目标: u32) -> Option<i128> {
+    if 目标 < scale {
         return None;
     }
     let mut v = 值;
-    let mut k = target - scale;
+    let mut k = 目标 - scale;
     while k > 0 {
         v = v.checked_mul(10)?;
         k -= 1;
@@ -1267,7 +1267,7 @@ pub fn 十进制重标度(值: i128, scale: u32, target: u32) -> Option<i128> {
 
 /// 十进制数的文本形式（如 `1.5`、`-0.25`、`3`）。
 pub fn 十进制转文本(值: i128, scale: u32) -> String {
-    let neg = 值 < 0;
+    let 负值 = 值 < 0;
     let digits = 值.unsigned_abs().to_string();
     let s = scale as usize;
     let body = if s == 0 {
@@ -1283,7 +1283,7 @@ pub fn 十进制转文本(值: i128, scale: u32) -> String {
         let split = digits.len() - s;
         format!("{}.{}", &digits[..split], &digits[split..])
     };
-    if neg {
+    if 负值 {
         format!("-{}", body)
     } else {
         body
@@ -1296,29 +1296,29 @@ pub fn 十进制解析(text: &str) -> Option<(i128, u32)> {
     if t.is_empty() {
         return None;
     }
-    let mut it = t.chars().peekable();
-    let mut neg = false;
-    if it.peek() == Some(&'+') {
-        it.next();
-    } else if it.peek() == Some(&'-') {
-        neg = true;
-        it.next();
+    let mut 迭代项 = t.chars().peekable();
+    let mut 负值 = false;
+    if 迭代项.peek() == Some(&'+') {
+        迭代项.next();
+    } else if 迭代项.peek() == Some(&'-') {
+        负值 = true;
+        迭代项.next();
     }
     let mut digits = String::new();
     let mut scale: i32 = 0;
     let mut seen_dot = false;
     let mut seen_digit = false;
-    while let Some(&c) = it.peek() {
+    while let Some(&c) = 迭代项.peek() {
         if c.is_ascii_digit() {
             digits.push(c);
             seen_digit = true;
             if seen_dot {
                 scale += 1;
             }
-            it.next();
+            迭代项.next();
         } else if c == '.' && !seen_dot {
             seen_dot = true;
-            it.next();
+            迭代项.next();
         } else {
             break;
         }
@@ -1326,22 +1326,22 @@ pub fn 十进制解析(text: &str) -> Option<(i128, u32)> {
     if !seen_digit {
         return None;
     }
-    if it.peek() == Some(&'e') || it.peek() == Some(&'E') {
-        it.next();
+    if 迭代项.peek() == Some(&'e') || 迭代项.peek() == Some(&'E') {
+        迭代项.next();
         let mut eneg = false;
-        if it.peek() == Some(&'+') {
-            it.next();
-        } else if it.peek() == Some(&'-') {
+        if 迭代项.peek() == Some(&'+') {
+            迭代项.next();
+        } else if 迭代项.peek() == Some(&'-') {
             eneg = true;
-            it.next();
+            迭代项.next();
         }
         let mut exp: i32 = 0;
         let mut ed = false;
-        while let Some(&c) = it.peek() {
+        while let Some(&c) = 迭代项.peek() {
             if let Some(d) = c.to_digit(10) {
                 exp = exp.checked_mul(10)?.checked_add(d as i32)?;
                 ed = true;
-                it.next();
+                迭代项.next();
             } else {
                 return None;
             }
@@ -1351,7 +1351,7 @@ pub fn 十进制解析(text: &str) -> Option<(i128, u32)> {
         }
         scale += if eneg { exp } else { -exp };
     }
-    if it.next().is_some() {
+    if 迭代项.next().is_some() {
         return None;
     }
     let mut coeff: i128 = 0;
@@ -1359,7 +1359,7 @@ pub fn 十进制解析(text: &str) -> Option<(i128, u32)> {
         let d = c.to_digit(10)? as i128;
         coeff = coeff.checked_mul(10)?.checked_add(d)?;
     }
-    if neg {
+    if 负值 {
         coeff = -coeff;
     }
     if scale < 0 {

@@ -254,7 +254,7 @@ impl 异常登记表 {
     /// - `__名字__` / `__名称__` / `__限定名__` → 英文名字符串；
     /// - `__文档__` → 一句中文说明。
     pub fn 新建() -> Self {
-        let mut reg = 异常登记表 {
+        let mut 寄存器 = 异常登记表 {
             类型表: HashMap::new(),
             按中文索引: HashMap::new(),
             英文名: HashMap::new(),
@@ -265,7 +265,7 @@ impl 异常登记表 {
             let bases: Vec<Rc<类型对象>> = if parent_en == en {
                 Vec::new()
             } else {
-                match reg.类型表.get(parent_en) {
+                match 寄存器.类型表.get(parent_en) {
                     Some(p) => vec![p.clone()],
                     None => panic!("异常层级表顺序有误：{} 的基类 {} 尚未建立", en, parent_en),
                 }
@@ -281,17 +281,17 @@ impl 异常登记表 {
             // 字典补齐后再算一次槽表，`__名称__`、`__文档__` 等槽才有效。
             t.槽位表.borrow_mut().填充(&t);
 
-            reg.类型表.insert(en.to_string(), t.clone());
-            reg.按中文索引.insert(zh.to_string(), t);
-            reg.英文名.insert(zh.to_string(), en.to_string());
+            寄存器.类型表.insert(en.to_string(), t.clone());
+            寄存器.按中文索引.insert(zh.to_string(), t);
+            寄存器.英文名.insert(zh.to_string(), en.to_string());
         }
 
         // `ExceptionGroup` 在 CPython 里是 `class ExceptionGroup(BaseExceptionGroup, Exception)`
         // ——同时是「异常」和「基础异常组」。单基类的层级表表达不了，
         // 这里按 CPython 的 MRO 重建一次，其余元数据保持不变。
         {
-            let base_group = reg.类型表.get("BaseExceptionGroup").unwrap().clone();
-            let exception = reg.类型表.get("Exception").unwrap().clone();
+            let base_group = 寄存器.类型表.get("BaseExceptionGroup").unwrap().clone();
+            let exception = 寄存器.类型表.get("Exception").unwrap().clone();
             let t = 新建类型(
                 "异常组",
                 &[base_group, exception],
@@ -302,12 +302,12 @@ impl 异常登记表 {
             .unwrap_or_else(|e| panic!("重建异常类型 ExceptionGroup 失败：{}", e));
             安装名字(&t, "ExceptionGroup");
             t.槽位表.borrow_mut().填充(&t);
-            reg.类型表.insert("ExceptionGroup".to_string(), t.clone());
-            reg.按中文索引.insert("异常组".to_string(), t);
-            reg.英文名.insert("异常组".to_string(), "ExceptionGroup".to_string());
+            寄存器.类型表.insert("ExceptionGroup".to_string(), t.clone());
+            寄存器.按中文索引.insert("异常组".to_string(), t);
+            寄存器.英文名.insert("异常组".to_string(), "ExceptionGroup".to_string());
         }
 
-        reg
+        寄存器
     }
 
     /// 按英文名查（也接受中文名，两者等价）。
@@ -404,22 +404,22 @@ mod tests {
 
     #[test]
     fn 全部异常都能建出来() {
-        let reg = 异常登记表::新建();
+        let 寄存器 = 异常登记表::新建();
         // 规格表里的异常必须一条不多一条不少地建出来。
-        assert_eq!(reg.名字表().len(), 语法规范::异常表.len());
-        assert_eq!(reg.名字表().len(), 67);
+        assert_eq!(寄存器.名字表().len(), 语法规范::异常表.len());
+        assert_eq!(寄存器.名字表().len(), 67);
         for &(en, _) in 语法规范::异常表 {
-            assert!(reg.取(en).is_some(), "缺少异常类型 {}", en);
-            assert!(reg.取中文(语法规范::异常中文名(en).unwrap()).is_some());
+            assert!(寄存器.取(en).is_some(), "缺少异常类型 {}", en);
+            assert!(寄存器.取中文(语法规范::异常中文名(en).unwrap()).is_some());
         }
     }
 
     #[test]
     fn 中文名与英文名等价() {
-        let reg = 异常登记表::新建();
+        let 寄存器 = 异常登记表::新建();
         for &(en, zh) in 语法规范::异常表 {
-            let by_en = reg.取(en).unwrap();
-            let by_zh = reg.取中文(zh).unwrap();
+            let by_en = 寄存器.取(en).unwrap();
+            let by_zh = 寄存器.取中文(zh).unwrap();
             assert!(Rc::ptr_eq(by_en, by_zh), "{} 与 {} 不是同一个类型", en, zh);
 
             // 运行时 API 只保留中文名：类型字典里只有中文名指向自身。
@@ -434,14 +434,14 @@ mod tests {
 
     #[test]
     fn 层级与项目约定一致() {
-        let reg = 异常登记表::新建();
+        let 寄存器 = 异常登记表::新建();
         let zh = |en: &str| -> String {
             crate::语法规范::异常中文名(en)
                 .map(|s| s.to_string())
                 .unwrap_or_else(|| en.to_string())
         };
         let base_of = |名称: &str| -> String {
-            let t = reg.取(名称).unwrap();
+            let t = 寄存器.取(名称).unwrap();
             let bases = t.基类.borrow();
             assert_eq!(bases.len(), 1, "{} 应当恰有一个直接基类", 名称);
             let base_name = bases[0].名称.borrow().clone();
@@ -465,19 +465,19 @@ mod tests {
         assert_eq!(base_of("DeprecationWarning"), zh("Exception"));
 
         // 根节点没有基类。
-        assert!(reg.取("BaseException").unwrap().基类.borrow().is_empty());
+        assert!(寄存器.取("BaseException").unwrap().基类.borrow().is_empty());
 
         // 表里的每一条都指向真实存在的基类。
         for &(en, base) in 异常层级 {
             if en == "BaseException" {
                 continue;
             }
-            assert!(reg.取(base).is_some(), "{} 的基类 {} 不存在", en, base);
+            assert!(寄存器.取(base).is_some(), "{} 的基类 {} 不存在", en, base);
         }
 
         // MRO 里能看到祖先，捕获取代异常时才能被 `捕获 异常:` 接住。
         let mro_names: Vec<String> = {
-            let t = reg.取("UnicodeDecodeError").unwrap();
+            let t = 寄存器.取("UnicodeDecodeError").unwrap();
             let mro = t.方法解析顺序.borrow();
             mro.iter().map(|t| t.名称.borrow().clone()).collect()
         };
@@ -486,7 +486,7 @@ mod tests {
 
         // 分层的异常也能沿 MRO 被祖先接住。
         let mro_names: Vec<String> = {
-            let t = reg.取("BrokenPipeError").unwrap();
+            let t = 寄存器.取("BrokenPipeError").unwrap();
             let mro = t.方法解析顺序.borrow();
             mro.iter().map(|t| t.名称.borrow().clone()).collect()
         };
@@ -496,8 +496,8 @@ mod tests {
 
     #[test]
     fn 实例带着消息与参数() {
-        let reg = 异常登记表::新建();
-        let v = reg.创建实例("ValueError", "值不合适").unwrap();
+        let 寄存器 = 异常登记表::新建();
+        let v = 寄存器.创建实例("ValueError", "值不合适").unwrap();
         let (class_name, message, 实参) = match &v {
             值::实例(i) => {
                 let 实例 = i.borrow();
@@ -509,8 +509,8 @@ mod tests {
                 let 实参 = match 实例.字典字段.borrow().get("实参") {
                     Some(值::元组(项目)) => {
                         let mut v = Vec::new();
-                        for item in 项目.iter() {
-                            match item {
+                        for 条目 in 项目.iter() {
+                            match 条目 {
                                 值::文本(s) => v.push(s.to_string()),
                                 _ => v.push(String::new()),
                             }
@@ -530,8 +530,8 @@ mod tests {
 
     #[test]
     fn 未知异常类型报名称错误() {
-        let reg = 异常登记表::新建();
-        let e = reg.创建实例("不存在的异常", "消息").unwrap_err();
+        let 寄存器 = 异常登记表::新建();
+        let e = 寄存器.创建实例("不存在的异常", "消息").unwrap_err();
         assert_eq!(&*e.异常类型, "NameError");
         assert!(e.消息.contains("不存在的异常"));
     }

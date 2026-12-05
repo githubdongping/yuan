@@ -132,9 +132,9 @@ mod tests {
         let mut a = 汇编::新建();
         a.移动立即64(寄存器::累加寄存器, 7);
         a.返回();
-        let buf = 可执行缓冲::新建(a.字节序列()).expect("装载失败");
-        assert!(buf.已分配() >= 1);
-        let f: extern "system" fn() -> i64 = unsafe { std::mem::transmute(buf.入口()) };
+        let 缓冲 = 可执行缓冲::新建(a.字节序列()).expect("装载失败");
+        assert!(缓冲.已分配() >= 1);
+        let f: extern "system" fn() -> i64 = unsafe { std::mem::transmute(缓冲.入口()) };
         assert_eq!(f(), 7);
     }
 

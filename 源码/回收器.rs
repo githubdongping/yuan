@@ -54,8 +54,8 @@ thread_local! {
 
 /// 登记一个列表。
 pub fn 登记列表(rc: &Rc<RefCell<Vec<值>>>) {
-    寄存器表.with(|reg| {
-        let mut r = reg.borrow_mut();
+    寄存器表.with(|寄存器| {
+        let mut r = 寄存器.borrow_mut();
         r.列表集.push(Rc::downgrade(rc));
         r.分配集 += 1;
         if r.分配集 % 清理间隔 == 0 {
@@ -66,8 +66,8 @@ pub fn 登记列表(rc: &Rc<RefCell<Vec<值>>>) {
 
 /// 登记一个字典。
 pub fn 登记字典(rc: &Rc<RefCell<字典>>) {
-    寄存器表.with(|reg| {
-        let mut r = reg.borrow_mut();
+    寄存器表.with(|寄存器| {
+        let mut r = 寄存器.borrow_mut();
         r.字典集.push(Rc::downgrade(rc));
         r.分配集 += 1;
         if r.分配集 % 清理间隔 == 0 {
@@ -78,8 +78,8 @@ pub fn 登记字典(rc: &Rc<RefCell<字典>>) {
 
 /// 登记一个集合。
 pub fn 登记集合(rc: &Rc<RefCell<crate::值模块::集合值>>) {
-    寄存器表.with(|reg| {
-        let mut r = reg.borrow_mut();
+    寄存器表.with(|寄存器| {
+        let mut r = 寄存器.borrow_mut();
         r.集合集.push(Rc::downgrade(rc));
         r.分配集 += 1;
         if r.分配集 % 清理间隔 == 0 {
@@ -90,8 +90,8 @@ pub fn 登记集合(rc: &Rc<RefCell<crate::值模块::集合值>>) {
 
 /// 登记一个生成器。
 pub fn 登记生成器(rc: &Rc<RefCell<crate::虚拟机::生成器对象>>) {
-    寄存器表.with(|reg| {
-        let mut r = reg.borrow_mut();
+    寄存器表.with(|寄存器| {
+        let mut r = 寄存器.borrow_mut();
         r.生成器集.push(Rc::downgrade(rc));
         r.分配集 += 1;
         if r.分配集 % 清理间隔 == 0 {
@@ -102,8 +102,8 @@ pub fn 登记生成器(rc: &Rc<RefCell<crate::虚拟机::生成器对象>>) {
 
 /// 登记一个实例。
 pub fn 登记实例(rc: &Rc<RefCell<实例>>) {
-    寄存器表.with(|reg| {
-        let mut r = reg.borrow_mut();
+    寄存器表.with(|寄存器| {
+        let mut r = 寄存器.borrow_mut();
         r.实例集.push(Rc::downgrade(rc));
         r.分配集 += 1;
         if r.分配集 % 清理间隔 == 0 {
@@ -122,16 +122,16 @@ fn 清理(r: &mut 登记表) {
 
 /// 是否到了该做一次收集的时候（供解释循环的安全点查询）。
 pub fn 到期() -> bool {
-    寄存器表.with(|reg| {
-        let r = reg.borrow();
+    寄存器表.with(|寄存器| {
+        let r = 寄存器.borrow();
         r.已启用 && r.阈值 > 0 && r.分配集 >= r.阈值
     })
 }
 
 /// 打开/关闭自动回收，并设置阈值。
 pub fn 配置(已启用: bool, 阈值: usize) {
-    寄存器表.with(|reg| {
-        let mut r = reg.borrow_mut();
+    寄存器表.with(|寄存器| {
+        let mut r = 寄存器.borrow_mut();
         r.已启用 = 已启用;
         r.阈值 = 阈值;
     });
@@ -139,18 +139,18 @@ pub fn 配置(已启用: bool, 阈值: usize) {
 
 /// 累计收集到的垃圾对象数。
 pub fn 已回收总数() -> usize {
-    寄存器表.with(|reg| reg.borrow().已回收)
+    寄存器表.with(|寄存器| 寄存器.borrow().已回收)
 }
 
 /// 累计收集次数。
 pub fn 轮数() -> usize {
-    寄存器表.with(|reg| reg.borrow().轮数)
+    寄存器表.with(|寄存器| 寄存器.borrow().轮数)
 }
 
 /// 登记表里当前还活着的容器数（调试 / 测试用）。
 pub fn 已跟踪() -> usize {
-    寄存器表.with(|reg| {
-        let r = reg.borrow();
+    寄存器表.with(|寄存器| {
+        let r = 寄存器.borrow();
         r.列表集.iter().filter(|w| w.strong_count() > 0).count()
             + r.字典集.iter().filter(|w| w.strong_count() > 0).count()
             + r.集合集.iter().filter(|w| w.strong_count() > 0).count()
@@ -195,16 +195,16 @@ fn 子项(v: &值, 输出: &mut Vec<值>) {
         值::元组(r) => 输出.extend(r.iter().cloned()),
         值::字典(r) => {
             if let Ok(b) = r.try_borrow() {
-                for (k, val) in b.项() {
+                for (k, 值项) in b.项() {
                     输出.push(k);
-                    输出.push(val);
+                    输出.push(值项);
                 }
             }
         }
         值::实例(r) => {
             if let Ok(i) = r.try_borrow() {
-                for val in i.字典字段.borrow().values() {
-                    输出.push(val.clone());
+                for 值项 in i.字典字段.borrow().values() {
+                    输出.push(值项.clone());
                 }
                 if let Some(p) = i.载荷.borrow().as_ref() {
                     输出.push(p.clone());
@@ -213,8 +213,8 @@ fn 子项(v: &值, 输出: &mut Vec<值>) {
             }
         }
         值::类型(t) => {
-            for val in t.字典字段.borrow().values() {
-                输出.push(val.clone());
+            for 值项 in t.字典字段.borrow().values() {
+                输出.push(值项.clone());
             }
             for b in t.基类.borrow().iter() {
                 输出.push(值::类型(b.clone()));
@@ -231,8 +231,8 @@ fn 子项(v: &值, 输出: &mut Vec<值>) {
         }
         值::模块(m) => {
             if let Ok(md) = m.try_borrow() {
-                for val in md.字典字段.borrow().values() {
-                    输出.push(val.clone());
+                for 值项 in md.字典字段.borrow().values() {
+                    输出.push(值项.clone());
                 }
             }
         }
@@ -240,8 +240,8 @@ fn 子项(v: &值, 输出: &mut Vec<值>) {
             输出.push(bm.函数值.clone());
             输出.push(bm.自身对象.clone());
         }
-        值::迭代器(it) => {
-            if let Ok(i) = it.try_borrow() {
+        值::迭代器(迭代项) => {
+            if let Ok(i) = 迭代项.try_borrow() {
                 match &i.来源 {
                     crate::值模块::迭代来源::序列 { 项目, .. } => {
                         输出.extend(项目.iter().cloned());
@@ -267,8 +267,8 @@ fn 子项(v: &值, 输出: &mut Vec<值>) {
 /// 从给定的根出发做一次收集，返回这次清掉的垃圾对象数。
 pub fn 回收(roots: &[值]) -> usize {
     // 1. 升级登记表，同时把这一轮的分配计数清零。
-    let (列表集, 字典集, 集合集, insts, gens) = 寄存器表.with(|reg| {
-        let mut r = reg.borrow_mut();
+    let (列表集, 字典集, 集合集, insts, gens) = 寄存器表.with(|寄存器| {
+        let mut r = 寄存器.borrow_mut();
         r.分配集 = 0;
         let 列表集: Vec<Rc<RefCell<Vec<值>>>> =
             r.列表集.iter().filter_map(|w| w.upgrade()).collect();
@@ -317,9 +317,9 @@ pub fn 回收(roots: &[值]) -> usize {
             },
         );
     }
-    for it in &insts {
+    for 迭代项 in &insts {
         index.insert(
-            (3, Rc::as_ptr(it) as *const () as usize),
+            (3, Rc::as_ptr(迭代项) as *const () as usize),
             {
                 let i = n;
                 n += 1;
@@ -342,7 +342,7 @@ pub fn 回收(roots: &[值]) -> usize {
     let mut marked = vec![false; n];
     let mut seen: HashSet<(u8, usize)> = HashSet::new();
     let mut 栈: Vec<值> = roots.to_vec();
-    let mut buf: Vec<值> = Vec::new();
+    let mut 缓冲: Vec<值> = Vec::new();
     while let Some(v) = 栈.pop() {
         // 先把自己标上：根本身可能就是登记过的容器（比如一个全局列表），
         // 只标「子节点」会把它误当成垃圾清掉。
@@ -354,9 +354,9 @@ pub fn 回收(roots: &[值]) -> usize {
                 marked[i] = true;
             }
         }
-        buf.clear();
-        子项(&v, &mut buf);
-        for child in buf.iter() {
+        缓冲.clear();
+        子项(&v, &mut 缓冲);
+        for child in 缓冲.iter() {
             栈.push(child.clone());
         }
     }
@@ -369,32 +369,32 @@ pub fn 回收(roots: &[值]) -> usize {
             removed += 1;
         }
     }
-    let base = 列表集.len();
+    let 基准 = 列表集.len();
     for (i, d) in 字典集.iter().enumerate() {
-        if !marked[base + i] {
+        if !marked[基准 + i] {
             d.borrow_mut().清空();
             removed += 1;
         }
     }
-    let base = base + 字典集.len();
+    let 基准 = 基准 + 字典集.len();
     for (i, s) in 集合集.iter().enumerate() {
-        if !marked[base + i] {
+        if !marked[基准 + i] {
             s.borrow_mut().清空();
             removed += 1;
         }
     }
-    let base = base + 集合集.len();
-    for (i, it) in insts.iter().enumerate() {
-        if !marked[base + i] {
-            it.borrow_mut().字典字段.borrow_mut().clear();
-            *it.borrow_mut().载荷.borrow_mut() = None;
+    let 基准 = 基准 + 集合集.len();
+    for (i, 迭代项) in insts.iter().enumerate() {
+        if !marked[基准 + i] {
+            迭代项.borrow_mut().字典字段.borrow_mut().clear();
+            *迭代项.borrow_mut().载荷.borrow_mut() = None;
             removed += 1;
         }
     }
 
-    let base = base + insts.len();
+    let 基准 = 基准 + insts.len();
     for (i, g) in gens.iter().enumerate() {
-        if !marked[base + i] {
+        if !marked[基准 + i] {
             let mut b = g.borrow_mut();
             b.帧 = None;
             b.返回值 = None;
@@ -404,8 +404,8 @@ pub fn 回收(roots: &[值]) -> usize {
         }
     }
 
-    寄存器表.with(|reg| {
-        let mut r = reg.borrow_mut();
+    寄存器表.with(|寄存器| {
+        let mut r = 寄存器.borrow_mut();
         r.已回收 += removed;
         r.轮数 += 1;
     });

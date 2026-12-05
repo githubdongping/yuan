@@ -346,7 +346,7 @@ fn 读代码对象(r: &mut 读器<'_>) -> Result<Rc<代码对象>, String> {
     let kwdefault_names = 读列表(r)?;
     let varargname = if r.读u8()? == 0 { None } else { Some(r.读文本()?) };
     let kwargname = if r.读u8()? == 0 { None } else { Some(r.读文本()?) };
-    let flags = r.变量()? as u32;
+    let 标志集 = r.变量()? as u32;
     Ok(Rc::new(代码对象 {
         名称: 名称,
         限定名: qualname,
@@ -368,7 +368,7 @@ fn 读代码对象(r: &mut 读器<'_>) -> Result<Rc<代码对象>, String> {
         关键字默认名表: kwdefault_names,
         可变参数名: varargname,
         可变关键字参数名: kwargname,
-        标志: flags,
+        标志: 标志集,
     }))
 }
 
@@ -408,10 +408,10 @@ pub fn 读缓存(path: &Path, src: &[u8]) -> Option<Rc<代码对象>> {
             Some(s)
         }
     };
-    let size = u64::from_le_bytes(take(8)?.try_into().ok()?);
+    let 大小 = u64::from_le_bytes(take(8)?.try_into().ok()?);
     let hash = u64::from_le_bytes(take(8)?.try_into().ok()?);
     let version = u32::from_le_bytes(take(4)?.try_into().ok()?);
-    if version != 格式版本 || size != src.len() as u64 || hash != 源哈希(src) {
+    if version != 格式版本 || 大小 != src.len() as u64 || hash != 源哈希(src) {
         return None;
     }
     let mut r = 读器::新建(&buf[p..]);
@@ -434,9 +434,9 @@ pub fn 写缓存(path: &Path, src: &[u8], code: &代码对象) {
     输出.写u64(源哈希(src));
     输出.写u32(格式版本);
     输出.写u64(payload.len() as u64);
-    let mut all = 输出.完成();
-    all.extend_from_slice(&payload);
-    let _ = std::fs::write(path, all);
+    let mut 全部 = 输出.完成();
+    全部.extend_from_slice(&payload);
+    let _ = std::fs::write(path, 全部);
 }
 
 include!("字节码缓存_操作码.rs");

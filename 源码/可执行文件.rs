@@ -47,26 +47,26 @@ pub struct 可执行文件布局 {
     pub 可选头大小: u16,
 }
 
-fn 读16(b: &[u8], at: usize) -> Result<u16, String> {
-    b.get(at..at + 2)
+fn 读16(b: &[u8], 位置: usize) -> Result<u16, String> {
+    b.get(位置..位置 + 2)
         .map(|s| u16::from_le_bytes([s[0], s[1]]))
-        .ok_or_else(|| format!("PE 头部越界（读 u16 @ {}）", at))
+        .ok_or_else(|| format!("PE 头部越界（读 u16 @ {}）", 位置))
 }
 
-fn 读32(b: &[u8], at: usize) -> Result<u32, String> {
-    b.get(at..at + 4)
+fn 读32(b: &[u8], 位置: usize) -> Result<u32, String> {
+    b.get(位置..位置 + 4)
         .map(|s| u32::from_le_bytes([s[0], s[1], s[2], s[3]]))
-        .ok_or_else(|| format!("PE 头部越界（读 u32 @ {}）", at))
+        .ok_or_else(|| format!("PE 头部越界（读 u32 @ {}）", 位置))
 }
 
-fn 读64(b: &[u8], at: usize) -> Result<u64, String> {
-    b.get(at..at + 8)
+fn 读64(b: &[u8], 位置: usize) -> Result<u64, String> {
+    b.get(位置..位置 + 8)
         .map(|s| u64::from_le_bytes([s[0], s[1], s[2], s[3], s[4], s[5], s[6], s[7]]))
-        .ok_or_else(|| format!("PE 头部越界（读 u64 @ {}）", at))
+        .ok_or_else(|| format!("PE 头部越界（读 u64 @ {}）", 位置))
 }
 
-fn 写32(b: &mut [u8], at: usize, v: u32) {
-    b[at..at + 4].copy_from_slice(&v.to_le_bytes());
+fn 写32(b: &mut [u8], 位置: usize, v: u32) {
+    b[位置..位置 + 4].copy_from_slice(&v.to_le_bytes());
 }
 
 fn 向上对齐(v: u32, a: u32) -> u32 {
@@ -88,32 +88,32 @@ pub fn 解析为(字节: &[u8]) -> Result<可执行文件布局, String> {
     let coff = 可执行头 + 4;
     let 节数 = 读16(字节, coff + 2)?;
     let 可选头大小 = 读16(字节, coff + 16)?;
-    let opt = coff + 20;
-    let magic = 读16(字节, opt)?;
+    let 选项 = coff + 20;
+    let magic = 读16(字节, 选项)?;
     if magic != 0x20b {
         return Err(format!("只支持 PE32+（64 位），这个文件的 magic 是 0x{:x}", magic));
     }
-    let 条目 = 读32(字节, opt + 16)?;
-    let 映像基址 = 读64(字节, opt + 24)?;
-    let 节对齐 = 读32(字节, opt + 32)?;
-    let 文件对齐 = 读32(字节, opt + 36)?;
-    let 映像大小 = 读32(字节, opt + 56)?;
-    let 头大小 = 读32(字节, opt + 60)?;
+    let 条目 = 读32(字节, 选项 + 16)?;
+    let 映像基址 = 读64(字节, 选项 + 24)?;
+    let 节对齐 = 读32(字节, 选项 + 32)?;
+    let 文件对齐 = 读32(字节, 选项 + 36)?;
+    let 映像大小 = 读32(字节, 选项 + 56)?;
+    let 头大小 = 读32(字节, 选项 + 60)?;
 
-    let 节区表 = opt + 可选头大小 as usize;
+    let 节区表 = 选项 + 可选头大小 as usize;
     let mut 区段 = Vec::with_capacity(节数 as usize);
     for i in 0..节数 as usize {
-        let at = 节区表 + i * 40;
-        let raw_name = 字节.get(at..at + 8).ok_or_else(|| "节表越界".to_string())?;
+        let 位置 = 节区表 + i * 40;
+        let raw_name = 字节.get(位置..位置 + 8).ok_or_else(|| "节表越界".to_string())?;
         let end = raw_name.iter().position(|&c| c == 0).unwrap_or(8);
         let 名称 = String::from_utf8_lossy(&raw_name[..end]).to_string();
         区段.push(节区 {
             名称: 名称,
-            虚拟大小: 读32(字节, at + 8)?,
-            虚拟地址: 读32(字节, at + 12)?,
-            原始大小: 读32(字节, at + 16)?,
-            原始偏移: 读32(字节, at + 20)?,
-            特性: 读32(字节, at + 36)?,
+            虚拟大小: 读32(字节, 位置 + 8)?,
+            虚拟地址: 读32(字节, 位置 + 12)?,
+            原始大小: 读32(字节, 位置 + 16)?,
+            原始偏移: 读32(字节, 位置 + 20)?,
+            特性: 读32(字节, 位置 + 36)?,
         });
     }
     Ok(可执行文件布局 {
@@ -132,13 +132,13 @@ pub fn 解析为(字节: &[u8]) -> Result<可执行文件布局, String> {
 
 /// 取一个节区在文件里的原始字节。
 pub fn 节区字节<'a>(字节: &'a [u8], s: &节区) -> &'a [u8] {
-    let start = s.原始偏移 as usize;
+    let 起点 = s.原始偏移 as usize;
     let len = s.原始大小 as usize;
-    if start >= 字节.len() {
+    if 起点 >= 字节.len() {
         return &[];
     }
-    let end = (start + len).min(字节.len());
-    &字节[start..end]
+    let end = (起点 + len).min(字节.len());
+    &字节[起点..end]
 }
 
 /// 按名字找一个节区。
@@ -193,18 +193,18 @@ pub fn 追加节区(
     输出.resize(原始偏移 as usize + new_raw_size as usize, 0);
 
     // 写节表项。
-    let at = table_end;
+    let 位置 = table_end;
     let mut nm = [0u8; 8];
     nm[..名称.len()].copy_from_slice(名称.as_bytes());
-    输出[at..at + 8].copy_from_slice(&nm);
-    写32(&mut 输出, at + 8, 数据.len() as u32);
-    写32(&mut 输出, at + 12, new_rva);
-    写32(&mut 输出, at + 16, new_raw_size);
-    写32(&mut 输出, at + 20, 原始偏移);
-    写32(&mut 输出, at + 24, 0); // 无重定位
-    写32(&mut 输出, at + 28, 0);
-    写32(&mut 输出, at + 32, 0);
-    写32(&mut 输出, at + 36, 特性);
+    输出[位置..位置 + 8].copy_from_slice(&nm);
+    写32(&mut 输出, 位置 + 8, 数据.len() as u32);
+    写32(&mut 输出, 位置 + 12, new_rva);
+    写32(&mut 输出, 位置 + 16, new_raw_size);
+    写32(&mut 输出, 位置 + 20, 原始偏移);
+    写32(&mut 输出, 位置 + 24, 0); // 无重定位
+    写32(&mut 输出, 位置 + 28, 0);
+    写32(&mut 输出, 位置 + 32, 0);
+    写32(&mut 输出, 位置 + 36, 特性);
 
     // 节数 +1。
     let coff = 读32(字节, 0x3C)? as usize + 4;
@@ -212,8 +212,8 @@ pub fn 追加节区(
     输出[coff + 2..coff + 4].copy_from_slice(&n.to_le_bytes());
 
     // 更新 SizeOfImage。
-    let opt = coff + 20;
-    写32(&mut 输出, opt + 56, new_rva + new_vsize);
+    let 选项 = coff + 20;
+    写32(&mut 输出, 选项 + 56, new_rva + new_vsize);
 
     可执行头.节数 = n;
     可执行头.映像大小 = new_rva + new_vsize;
@@ -231,11 +231,11 @@ pub fn 追加节区(
 /// 改入口点（RVA）。
 pub fn 设入口(字节: &mut [u8], rva: u32) -> Result<(), String> {
     let 可执行头 = 读32(字节, 0x3C)? as usize;
-    let opt = 可执行头 + 4 + 20;
-    if opt + 20 > 字节.len() {
+    let 选项 = 可执行头 + 4 + 20;
+    if 选项 + 20 > 字节.len() {
         return Err("可选头越界".to_string());
     }
-    写32(字节, opt + 16, rva);
+    写32(字节, 选项 + 16, rva);
     Ok(())
 }
 
@@ -246,8 +246,8 @@ pub fn 设入口(字节: &mut [u8], rva: u32) -> Result<(), String> {
 /// 清掉这两个位就等于告诉加载器「老老实实按 ImageBase 放」。
 pub fn 强制固定基址(字节: &mut [u8]) -> Result<(), String> {
     let 可执行头 = 读32(字节, 0x3C)? as usize;
-    let opt = 可执行头 + 4 + 20;
-    let dll_flags_at = opt + 70;
+    let 选项 = 可执行头 + 4 + 20;
+    let dll_flags_at = 选项 + 70;
     let v = 读16(字节, dll_flags_at)?;
     let cleared = v & !(0x0040u16 | 0x0020u16);
     字节[dll_flags_at..dll_flags_at + 2].copy_from_slice(&cleared.to_le_bytes());
@@ -272,8 +272,8 @@ mod tests {
 
     #[test]
     fn 解析自己的可执行文件() {
-        let exe = std::env::current_exe().expect("取不到自身路径");
-        let 字节 = std::fs::read(exe).expect("读不到自身");
+        let 可执行文件 = std::env::current_exe().expect("取不到自身路径");
+        let 字节 = std::fs::read(可执行文件).expect("读不到自身");
         let 可执行头 = 解析为(&字节).expect("解析失败");
         assert!(可执行头.映像基址 >= 0x1000_0000, "ImageBase 看着不对：{:#x}", 可执行头.映像基址);
         assert!(可执行头.节数 >= 3, "节区数太少：{}", 可执行头.节数);
@@ -286,17 +286,17 @@ mod tests {
         // 注意：`cargo test --lib` 跑的是**库的**测试可执行文件，
         // 而 `.zhsym` 是 `main.rs`（bin）里的静态量，测试体里天然没有。
         // 所以这里「有就校验、没有就跳过」，不要断言它一定存在。
-        let exe = std::env::current_exe().expect("取不到自身路径");
-        let 字节 = std::fs::read(exe).expect("读不到自身");
+        let 可执行文件 = std::env::current_exe().expect("取不到自身路径");
+        let 字节 = std::fs::read(可执行文件).expect("读不到自身");
         let 可执行头 = 解析为(&字节).expect("解析失败");
         match 找节区(&字节, &可执行头, ".zhsym") {
             None => {}
             Some((s, 数据)) => {
                 assert_eq!(数据.len() % 40, 0, ".zhsym 长度不是 40 的倍数");
                 assert!(s.特性 & IMAGE_SCN_MEM_READ != 0);
-                let raw = &数据[0..32];
-                let end = raw.iter().position(|&c| c == 0).unwrap_or(32);
-                let 名称 = String::from_utf8_lossy(&raw[..end]).to_string();
+                let 原文 = &数据[0..32];
+                let end = 原文.iter().position(|&c| c == 0).unwrap_or(32);
+                let 名称 = String::from_utf8_lossy(&原文[..end]).to_string();
                 assert!(名称.starts_with("源语言_"), "第一个符号名不对：{:?}", 名称);
             }
         }
@@ -304,8 +304,8 @@ mod tests {
 
     #[test]
     fn 追加节区后能读回() {
-        let exe = std::env::current_exe().expect("取不到自身路径");
-        let 字节 = std::fs::read(exe).expect("读不到自身");
+        let 可执行文件 = std::env::current_exe().expect("取不到自身路径");
+        let 字节 = std::fs::read(可执行文件).expect("读不到自身");
         let mut pel = 解析为(&字节).expect("解析失败");
         let before = pel.节数;
         let 数据 = vec![0x90u8; 37];

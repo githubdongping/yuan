@@ -146,10 +146,10 @@ impl 汇编 {
     }
 
     /// REX 前缀：`0100WRXB`。三个扩展位和 W 位都为 0 时不输出。
-    fn REX前缀(&mut self, w: bool, reg: u8, index: u8, base: u8) {
+    fn REX前缀(&mut self, w: bool, reg: u8, index: u8, 基准: u8) {
         let r = (reg & 8) >> 1;
         let x = (index & 8) >> 2;
-        let b = (base & 8) >> 3;
+        let b = (基准 & 8) >> 3;
         let 取字节 = 0x40 | ((w as u8) << 3) | r | x | b;
         if 取字节 != 0x40 {
             self.取字节(取字节);
@@ -162,8 +162,8 @@ impl 汇编 {
     }
 
     /// MOD=10（`[base + disp32]`）的 MOD/RM 字节。
-    fn 模组位移32(reg: u8, base: u8) -> u8 {
-        0x80 | ((reg & 7) << 3) | (base & 7)
+    fn 模组位移32(reg: u8, 基准: u8) -> u8 {
+        0x80 | ((reg & 7) << 3) | (基准 & 7)
     }
 
     // ---- 数据搬运 ------------------------------------------------------
@@ -215,8 +215,8 @@ impl 汇编 {
     }
 
     /// `mov [base + disp], src`
-    pub fn 存基址(&mut self, base: 寄存器, disp: i32, src: 寄存器) {
-        let (s, b) = (src.数值实参(), base.数值实参());
+    pub fn 存基址(&mut self, 基准: 寄存器, disp: i32, src: 寄存器) {
+        let (s, b) = (src.数值实参(), 基准.数值实参());
         self.REX前缀(true, s, 0, b);
         self.取字节(0x89);
         self.取字节(Self::模组位移32(s, b));
@@ -224,8 +224,8 @@ impl 汇编 {
     }
 
     /// `mov dst, [base + disp]`
-    pub fn 取基址(&mut self, dst: 寄存器, base: 寄存器, disp: i32) {
-        let (d, b) = (dst.数值实参(), base.数值实参());
+    pub fn 取基址(&mut self, dst: 寄存器, 基准: 寄存器, disp: i32) {
+        let (d, b) = (dst.数值实参(), 基准.数值实参());
         self.REX前缀(true, d, 0, b);
         self.取字节(0x8B);
         self.取字节(Self::模组位移32(d, b));
@@ -233,8 +233,8 @@ impl 汇编 {
     }
 
     /// `取地址 dst, [base + disp]`
-    pub fn 取地址(&mut self, dst: 寄存器, base: 寄存器, disp: i32) {
-        let (d, b) = (dst.数值实参(), base.数值实参());
+    pub fn 取地址(&mut self, dst: 寄存器, 基准: 寄存器, disp: i32) {
+        let (d, b) = (dst.数值实参(), 基准.数值实参());
         self.REX前缀(true, d, 0, b);
         self.取字节(0x8D);
         self.取字节(Self::模组位移32(d, b));
@@ -436,39 +436,39 @@ impl 汇编 {
     /// `call rel32`，返回待回填的 disp 位置。
     pub fn 调用占位(&mut self) -> usize {
         self.取字节(0xE8);
-        let at = self.字节序列.len();
+        let 位置 = self.字节序列.len();
         self.写i32(0);
-        at
+        位置
     }
 
     /// `jmp rel32`，返回待回填的 disp 位置。
     pub fn 跳转占位(&mut self) -> usize {
         self.取字节(0xE9);
-        let at = self.字节序列.len();
+        let 位置 = self.字节序列.len();
         self.写i32(0);
-        at
+        位置
     }
 
     /// `jcc rel32`，返回待回填的 disp 位置。
     pub fn 条件跳转占位(&mut self, cond: 条件) -> usize {
         self.取字节(0x0F);
         self.取字节(0x80 + cond as u8);
-        let at = self.字节序列.len();
+        let 位置 = self.字节序列.len();
         self.写i32(0);
-        at
+        位置
     }
 
     /// 把 `at` 处的 rel32 回填到**当前位置**。
-    pub fn 补丁此处(&mut self, at: usize) {
-        self.补丁到(at, self.字节序列.len());
+    pub fn 补丁此处(&mut self, 位置: usize) {
+        self.补丁到(位置, self.字节序列.len());
     }
 
     /// 把 `at` 处的 rel32 回填到 `target`。
-    pub fn 补丁到(&mut self, at: usize, target: usize) {
-        let rel = target as i64 - (at as i64 + 4);
+    pub fn 补丁到(&mut self, 位置: usize, 目标: usize) {
+        let rel = 目标 as i64 - (位置 as i64 + 4);
         debug_assert!(rel >= i32::MIN as i64 && rel <= i32::MAX as i64, "跳转距离超出 rel32");
         let b = (rel as i32).to_le_bytes();
-        self.字节序列[at..at + 4].copy_from_slice(&b);
+        self.字节序列[位置..位置 + 4].copy_from_slice(&b);
     }
 
     /// 当前偏移，用作标签。
@@ -507,10 +507,10 @@ mod tests {
     /// 这里刻意 `mem::forget` 掉缓冲区：函数指针活的比 `可执行缓冲`
     /// 的局部作用域长，一旦它被释放，后续调用就是在已释放内存上跑。
     fn 运行<F: Copy>(code: &汇编) -> F {
-        let buf = Box::leak(Box::new(
+        let 缓冲 = Box::leak(Box::new(
             可执行缓冲::新建(code.字节序列()).expect("申请可执行内存失败"),
         ));
-        unsafe { std::mem::transmute_copy(&buf.入口()) }
+        unsafe { std::mem::transmute_copy(&缓冲.入口()) }
     }
 
     #[test]
@@ -616,7 +616,7 @@ mod tests {
         a.存基址指针(-8, 寄存器::累加寄存器); // 累加器
         a.移动立即32(寄存器::累加寄存器, 1);
         a.存基址指针(-16, 寄存器::累加寄存器); // 计数器
-        let top = a.当前位置();
+        let 栈顶 = a.当前位置();
         a.取基址指针(寄存器::累加寄存器, -16);
         a.比较指令(寄存器::累加寄存器, 寄存器::计数寄存器);
         let exit = a.条件跳转占位(条件::大于);
@@ -628,7 +628,7 @@ mod tests {
         a.加立即(寄存器::累加寄存器, 1);
         a.存基址指针(-16, 寄存器::累加寄存器);
         let back = a.跳转占位();
-        a.补丁到(back, top);
+        a.补丁到(back, 栈顶);
         a.补丁此处(exit);
         a.取基址指针(寄存器::累加寄存器, -8);
         尾声(&mut a);

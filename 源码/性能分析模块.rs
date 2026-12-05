@@ -6,29 +6,29 @@
 use crate::虚拟机::{性能数据, 性能报告};
 
 /// 生成只读快照。
-fn 快照(vm: &虚拟机) -> Option<性能报告> {
-    let p = vm.性能.as_ref()?;
-    let total = p.开始时刻.map(|s| s.elapsed().as_nanos() as u64).unwrap_or(0);
+fn 快照(虚机: &虚拟机) -> Option<性能报告> {
+    let p = 虚机.性能.as_ref()?;
+    let 合计 = p.开始时刻.map(|s| s.elapsed().as_nanos() as u64).unwrap_or(0);
     let mut entries: Vec<(String, u64, u64)> = p
         .调用记录
         .iter()
         .map(|(k, c)| (k.clone(), *c, *p.累计纳秒.get(k).unwrap_or(&0)))
         .collect();
     entries.sort_by(|a, b| b.2.cmp(&a.2));
-    Some(性能报告 { 条目: entries, 总纳秒: total })
+    Some(性能报告 { 条目: entries, 总纳秒: 合计 })
 }
 
-fn 性能分析开始(vm: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行时错误> {
-    vm.性能 = Some(性能数据 {
+fn 性能分析开始(虚机: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行时错误> {
+    虚机.性能 = Some(性能数据 {
         开始时刻: Some(std::time::Instant::now()),
         ..Default::default()
     });
     Ok(值::空)
 }
 
-fn 性能分析停止(vm: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行时错误> {
-    let report = 快照(vm);
-    vm.性能 = None;
+fn 性能分析停止(虚机: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行时错误> {
+    let report = 快照(虚机);
+    虚机.性能 = None;
     let Some(report) = report else {
         return Ok(值::新建列表(Vec::new()));
     };
@@ -43,8 +43,8 @@ fn 性能分析停止(vm: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行
     Ok(值::新建列表(输出))
 }
 
-fn 性能分析报告(vm: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行时错误> {
-    let Some(report) = 快照(vm) else {
+fn 性能分析报告(虚机: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行时错误> {
+    let Some(report) = 快照(虚机) else {
         return Ok(值::空);
     };
     let mut s = String::new();
@@ -59,12 +59,12 @@ fn 性能分析报告(vm: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行
     Ok(文本值(s))
 }
 
-fn 性能分析是否启用(vm: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行时错误> {
-    Ok(值::布尔(vm.性能.is_some()))
+fn 性能分析是否启用(虚机: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行时错误> {
+    Ok(值::布尔(虚机.性能.is_some()))
 }
 
-fn 性能分析重置(vm: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行时错误> {
-    if let Some(p) = vm.性能.as_mut() {
+fn 性能分析重置(虚机: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行时错误> {
+    if let Some(p) = 虚机.性能.as_mut() {
         p.调用记录.clear();
         p.累计纳秒.clear();
         p.开始时刻 = Some(std::time::Instant::now());
@@ -73,16 +73,16 @@ fn 性能分析重置(vm: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行
 }
 
 /// 报告里指定函数的调用次数（按键名后缀匹配，便于用例做确定性断言）。
-fn 性能分析调用次数(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+fn 性能分析调用次数(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 名称 = 字符串(&实参, 0)?;
-    let Some(report) = 快照(vm) else {
+    let Some(report) = 快照(虚机) else {
         return Ok(值::整数(0));
     };
-    let suffix = format!(":{}", 名称);
+    let 后缀 = format!(":{}", 名称);
     let n = report
         .条目
         .iter()
-        .find(|(k, _, _)| k.ends_with(&suffix))
+        .find(|(k, _, _)| k.ends_with(&后缀))
         .map(|(_, c, _)| *c as i64)
         .unwrap_or(0);
     Ok(值::整数(n))

@@ -83,7 +83,7 @@ impl 正则式解析器 {
     }
 
     fn 解析连接(&mut self) -> Result<正则式, 运行时错误> {
-        let mut parts: Vec<正则式> = Vec::new();
+        let mut 片段: Vec<正则式> = Vec::new();
         loop {
             match self.预看() {
                 None | Some('|') | Some(')') => break,
@@ -91,14 +91,14 @@ impl 正则式解析器 {
             }
             let atom = self.解析原子()?;
             let atom = self.解析重复(atom)?;
-            parts.push(atom);
+            片段.push(atom);
         }
-        if parts.is_empty() {
+        if 片段.is_empty() {
             Ok(正则式::Empty)
-        } else if parts.len() == 1 {
-            Ok(parts.pop().unwrap())
+        } else if 片段.len() == 1 {
+            Ok(片段.pop().unwrap())
         } else {
-            Ok(正则式::Concat(parts))
+            Ok(正则式::Concat(片段))
         }
     }
 
@@ -178,60 +178,60 @@ impl 正则式解析器 {
                     match self.预看() {
                         Some(':') => {
                             self.位置 += 1;
-                            let inner = self.解析备选()?;
+                            let 内部 = self.解析备选()?;
                             self.期待(')')?;
-                            return Ok(inner);
+                            return Ok(内部);
                         }
                         Some('=') => {
                             self.位置 += 1;
-                            let inner = self.解析备选()?;
+                            let 内部 = self.解析备选()?;
                             self.期待(')')?;
-                            return Ok(正则式::Ahead(Box::new(inner), false));
+                            return Ok(正则式::Ahead(Box::new(内部), false));
                         }
                         Some('!') => {
                             self.位置 += 1;
-                            let inner = self.解析备选()?;
+                            let 内部 = self.解析备选()?;
                             self.期待(')')?;
-                            return Ok(正则式::Ahead(Box::new(inner), true));
+                            return Ok(正则式::Ahead(Box::new(内部), true));
                         }
                         Some('<') => {
                             self.位置 += 1;
                             match self.预看() {
                                 Some('=') => {
                                     self.位置 += 1;
-                                    let inner = self.解析备选()?;
+                                    let 内部 = self.解析备选()?;
                                     self.期待(')')?;
-                                    return Ok(正则式::Behind(Box::new(inner), false));
+                                    return Ok(正则式::Behind(Box::new(内部), false));
                                 }
                                 Some('!') => {
                                     self.位置 += 1;
-                                    let inner = self.解析备选()?;
+                                    let 内部 = self.解析备选()?;
                                     self.期待(')')?;
-                                    return Ok(正则式::Behind(Box::new(inner), true));
+                                    return Ok(正则式::Behind(Box::new(内部), true));
                                 }
                                 _ => {
                                     let mut 名称 = String::new();
                                     loop {
-                                        let ch = self.下一个字符()?;
-                                        if ch == '>' {
+                                        let 字符 = self.下一个字符()?;
+                                        if 字符 == '>' {
                                             break;
                                         }
-                                        名称.push(ch);
+                                        名称.push(字符);
                                     }
                                     self.分组 += 1;
-                                    let idx = self.分组;
-                                    self.名称表.push((名称, idx));
-                                    let inner = self.解析备选()?;
+                                    let 下标 = self.分组;
+                                    self.名称表.push((名称, 下标));
+                                    let 内部 = self.解析备选()?;
                                     self.期待(')')?;
-                                    return Ok(正则式::Group(idx, Box::new(inner)));
+                                    return Ok(正则式::Group(下标, Box::new(内部)));
                                 }
                             }
                         }
                         Some('>') => {
                             self.位置 += 1;
-                            let inner = self.解析备选()?;
+                            let 内部 = self.解析备选()?;
                             self.期待(')')?;
-                            return Ok(正则式::Atomic(Box::new(inner)));
+                            return Ok(正则式::Atomic(Box::new(内部)));
                         }
                         Some('P') => {
                             self.位置 += 1;
@@ -240,30 +240,30 @@ impl 正则式解析器 {
                                     self.位置 += 1;
                                     let mut 名称 = String::new();
                                     loop {
-                                        let ch = self.下一个字符()?;
-                                        if ch == '>' {
+                                        let 字符 = self.下一个字符()?;
+                                        if 字符 == '>' {
                                             break;
                                         }
-                                        名称.push(ch);
+                                        名称.push(字符);
                                     }
                                     self.分组 += 1;
-                                    let idx = self.分组;
-                                    self.名称表.push((名称, idx));
-                                    let inner = self.解析备选()?;
+                                    let 下标 = self.分组;
+                                    self.名称表.push((名称, 下标));
+                                    let 内部 = self.解析备选()?;
                                     self.期待(')')?;
-                                    return Ok(正则式::Group(idx, Box::new(inner)));
+                                    return Ok(正则式::Group(下标, Box::new(内部)));
                                 }
                                 Some('=') => {
                                     self.位置 += 1;
                                     let mut 名称 = String::new();
                                     loop {
-                                        let ch = self.下一个字符()?;
-                                        if ch == ')' {
+                                        let 字符 = self.下一个字符()?;
+                                        if 字符 == ')' {
                                             break;
                                         }
-                                        名称.push(ch);
+                                        名称.push(字符);
                                     }
-                                    let idx = self
+                                    let 下标 = self
                                         .名称表
                                         .iter()
                                         .rev()
@@ -272,7 +272,7 @@ impl 正则式解析器 {
                                         .ok_or_else(|| {
                                             运行时错误::新建("RegexError", "未知的命名分组")
                                         })?;
-                                    return Ok(正则式::BackRef(idx));
+                                    return Ok(正则式::BackRef(下标));
                                 }
                                 _ => {
                                     return Err(运行时错误::新建(
@@ -284,21 +284,21 @@ impl 正则式解析器 {
                         }
                         Some('(') => {
                             self.位置 += 1;
-                            let mut token = String::new();
+                            let mut 记号 = String::new();
                             loop {
-                                let ch = self.下一个字符()?;
-                                if ch == ')' {
+                                let 字符 = self.下一个字符()?;
+                                if 字符 == ')' {
                                     break;
                                 }
-                                token.push(ch);
+                                记号.push(字符);
                             }
-                            let idx = if let Ok(n) = token.parse::<usize>() {
+                            let 下标 = if let Ok(n) = 记号.parse::<usize>() {
                                 n
                             } else {
                                 self.名称表
                                     .iter()
                                     .rev()
-                                    .find(|(n, _)| *n == token)
+                                    .find(|(n, _)| *n == 记号)
                                     .map(|(_, i)| *i)
                                     .ok_or_else(|| {
                                         运行时错误::新建("RegexError", "未知的命名分组")
@@ -313,7 +313,7 @@ impl 正则式解析器 {
                             };
                             self.期待(')')?;
                             return Ok(正则式::条件(
-                                idx,
+                                下标,
                                 Box::new(yes),
                                 Box::new(no.unwrap_or(正则式::Empty)),
                             ));
@@ -324,10 +324,10 @@ impl 正则式解析器 {
                     }
                 }
                 self.分组 += 1;
-                let idx = self.分组;
-                let inner = self.解析备选()?;
+                let 下标 = self.分组;
+                let 内部 = self.解析备选()?;
                 self.期待(')')?;
-                Ok(正则式::Group(idx, Box::new(inner)))
+                Ok(正则式::Group(下标, Box::new(内部)))
             }
             '[' => self.解析字符类(),
             '.' => Ok(正则式::Any),
@@ -377,9 +377,9 @@ impl 正则式解析器 {
             '0' if !in_class => self.字面量('\0'),
             d if !in_class && d.is_ascii_digit() => {
                 let mut n = d.to_digit(10).unwrap() as usize;
-                while let Some(ch) = self.预看() {
-                    if ch.is_ascii_digit() {
-                        n = n * 10 + ch.to_digit(10).unwrap() as usize;
+                while let Some(字符) = self.预看() {
+                    if 字符.is_ascii_digit() {
+                        n = n * 10 + 字符.to_digit(10).unwrap() as usize;
                         self.位置 += 1;
                     } else {
                         break;
@@ -434,10 +434,10 @@ impl 正则式解析器 {
     }
 
     fn 解析字符类(&mut self) -> Result<正则式, 运行时错误> {
-        let mut neg = false;
+        let mut 负值 = false;
         if self.预看() == Some('^') {
             self.位置 += 1;
-            neg = true;
+            负值 = true;
         }
         let mut ranges: Vec<(char, char)> = Vec::new();
         let mut first = true;
@@ -464,7 +464,7 @@ impl 正则式解析器 {
                 ranges.push((c, c));
             }
         }
-        Ok(正则式::类(ranges, neg, self.忽略大小写))
+        Ok(正则式::类(ranges, 负值, self.忽略大小写))
     }
 }
 
@@ -481,8 +481,8 @@ fn 新正则_结束位置(节点: &正则式, t: &[char], 位置: usize, 捕获:
             }
         }
         正则式::CharCi(c) => {
-            if let Some(ch) = t.get(位置) {
-                if ch.to_lowercase().eq(c.to_lowercase()) {
+            if let Some(字符) = t.get(位置) {
+                if 字符.to_lowercase().eq(c.to_lowercase()) {
                     return vec![(位置 + 1, 捕获.clone())];
                 }
             }
@@ -495,11 +495,11 @@ fn 新正则_结束位置(节点: &正则式, t: &[char], 位置: usize, 捕获:
                 Vec::new()
             }
         }
-        正则式::Word(neg) => {
+        正则式::Word(负值) => {
             if 位置 < t.len() {
                 let c = t[位置];
                 let hit = c.is_alphanumeric() || c == '_';
-                if hit != *neg {
+                if hit != *负值 {
                     vec![(位置 + 1, 捕获.clone())]
                 } else {
                     Vec::new()
@@ -508,7 +508,7 @@ fn 新正则_结束位置(节点: &正则式, t: &[char], 位置: usize, 捕获:
                 Vec::new()
             }
         }
-        正则式::类(ranges, neg, ci) => {
+        正则式::类(ranges, 负值, ci) => {
             if 位置 >= t.len() {
                 return Vec::new();
             }
@@ -522,7 +522,7 @@ fn 新正则_结束位置(节点: &正则式, t: &[char], 位置: usize, 捕获:
                     hit = hit || ranges.iter().any(|(a, b)| *a <= uc && uc <= *b);
                 }
             }
-            if hit != *neg {
+            if hit != *负值 {
                 vec![(位置 + 1, 捕获.clone())]
             } else {
                 Vec::new()
@@ -552,11 +552,11 @@ fn 新正则_结束位置(节点: &正则式, t: &[char], 位置: usize, 捕获:
                 Vec::new()
             }
         }
-        正则式::Group(idx, inner) => {
+        正则式::Group(下标, 内部) => {
             let mut 输出 = Vec::new();
-            for (e, mut c) in 新正则_结束位置(inner, t, 位置, 捕获) {
-                if *idx < c.len() {
-                    c[*idx] = Some((位置, e));
+            for (e, mut c) in 新正则_结束位置(内部, t, 位置, 捕获) {
+                if *下标 < c.len() {
+                    c[*下标] = Some((位置, e));
                 }
                 输出.push((e, c));
             }
@@ -569,7 +569,7 @@ fn 新正则_结束位置(节点: &正则式, t: &[char], 位置: usize, 捕获:
             }
             输出
         }
-        正则式::BackRef(idx) => match 捕获.get(*idx).and_then(|c| *c) {
+        正则式::BackRef(下标) => match 捕获.get(*下标).and_then(|c| *c) {
             Some((s, e)) => {
                 let len = e.saturating_sub(s);
                 if 位置 + len <= t.len() && t[位置..位置 + len] == t[s..e] {
@@ -580,36 +580,36 @@ fn 新正则_结束位置(节点: &正则式, t: &[char], 位置: usize, 捕获:
             }
             None => Vec::new(),
         },
-        正则式::条件(idx, yes, no) => {
-            let taken = 捕获.get(*idx).map(|c| c.is_some()).unwrap_or(false);
+        正则式::条件(下标, yes, no) => {
+            let taken = 捕获.get(*下标).map(|c| c.is_some()).unwrap_or(false);
             if taken {
                 新正则_结束位置(yes, t, 位置, 捕获)
             } else {
                 新正则_结束位置(no, t, 位置, 捕获)
             }
         }
-        正则式::Concat(parts) => {
-            let mut cur = vec![(位置, 捕获.clone())];
-            for part in parts {
+        正则式::Concat(片段) => {
+            let mut 当前 = vec![(位置, 捕获.clone())];
+            for 部分 in 片段 {
                 let mut next: Vec<(usize, 分组表)> = Vec::new();
-                for (p, c) in cur {
-                    next.extend(新正则_结束位置(part, t, p, &c));
+                for (p, c) in 当前 {
+                    next.extend(新正则_结束位置(部分, t, p, &c));
                 }
-                cur = next;
-                if cur.is_empty() {
+                当前 = next;
+                if 当前.is_empty() {
                     break;
                 }
             }
-            cur
+            当前
         }
-        正则式::Repeat(inner, min, max, lazy) => {
-            let limit = max.unwrap_or(t.len() + 1);
+        正则式::Repeat(内部, min, max, lazy) => {
+            let 限制 = max.unwrap_or(t.len() + 1);
             let mut levels: Vec<Vec<(usize, 分组表)>> = vec![vec![(位置, 捕获.clone())]];
-            let mut count = 1usize;
-            while count <= limit {
+            let mut 计数 = 1usize;
+            while 计数 <= 限制 {
                 let mut next: Vec<(usize, 分组表)> = Vec::new();
                 for (p, c) in levels.last().unwrap() {
-                    for (e, c2) in 新正则_结束位置(inner, t, *p, c) {
+                    for (e, c2) in 新正则_结束位置(内部, t, *p, c) {
                         if e > *p {
                             next.push((e, c2));
                         }
@@ -619,7 +619,7 @@ fn 新正则_结束位置(节点: &正则式, t: &[char], 位置: usize, 捕获:
                     break;
                 }
                 levels.push(next);
-                count += 1;
+                计数 += 1;
             }
             let mut 输出: Vec<(usize, 分组表)> = Vec::new();
             if *lazy {
@@ -639,17 +639,17 @@ fn 新正则_结束位置(节点: &正则式, t: &[char], 位置: usize, 捕获:
             }
             输出
         }
-        正则式::Atomic(inner) | 正则式::Possessive(inner) => {
+        正则式::Atomic(内部) | 正则式::Possessive(内部) => {
             // 原子组/占有量词：只保留第一个（最长）结束位置，后续不再回溯进入。
-            let mut r = 新正则_结束位置(inner, t, 位置, 捕获);
+            let mut r = 新正则_结束位置(内部, t, 位置, 捕获);
             r.truncate(1);
             r
         }
-        正则式::Ahead(inner, neg) => {
-            let results = 新正则_结束位置(inner, t, 位置, 捕获);
+        正则式::Ahead(内部, 负值) => {
+            let results = 新正则_结束位置(内部, t, 位置, 捕获);
             let hit = !results.is_empty();
-            if hit != *neg {
-                if *neg {
+            if hit != *负值 {
+                if *负值 {
                     vec![(位置, 捕获.clone())]
                 } else {
                     // 正向环视匹配成功：把环视内部捕获组的结果带出来（CPython 语义）。
@@ -659,20 +659,20 @@ fn 新正则_结束位置(节点: &正则式, t: &[char], 位置: usize, 捕获:
                 Vec::new()
             }
         }
-        正则式::Behind(inner, neg) => {
-            let mut res: Vec<(usize, 分组表)> = Vec::new();
+        正则式::Behind(内部, 负值) => {
+            let mut 结果2: Vec<(usize, 分组表)> = Vec::new();
             for s in 0..=位置 {
-                for (e, c) in 新正则_结束位置(inner, t, s, 捕获) {
+                for (e, c) in 新正则_结束位置(内部, t, s, 捕获) {
                     if e == 位置 {
-                        res.push((位置, c));
+                        结果2.push((位置, c));
                     }
                 }
             }
-            if !res.is_empty() != *neg {
-                if *neg {
+            if !结果2.is_empty() != *负值 {
+                if *负值 {
                     vec![(位置, 捕获.clone())]
                 } else {
-                    res
+                    结果2
                 }
             } else {
                 Vec::new()
@@ -835,8 +835,8 @@ fn 正则替换串(
         值::文本(s) => {
             let mut 输出 = String::new();
             let mut chars = s.chars().peekable();
-            while let Some(ch) = chars.next() {
-                if ch == '\\' {
+            while let Some(字符) = chars.next() {
+                if 字符 == '\\' {
                     match chars.next() {
                         Some(d) if d.is_ascii_digit() => {
                             let mut n = d.to_digit(10).unwrap() as usize;
@@ -855,27 +855,27 @@ fn 正则替换串(
                             }
                         }
                         Some('g') => {
-                            let mut token = String::new();
+                            let mut 记号 = String::new();
                             if chars.next() == Some('<') {
                                 loop {
                                     match chars.next() {
                                         Some('>') | None => break,
-                                        Some(x) => token.push(x),
+                                        Some(x) => 记号.push(x),
                                     }
                                 }
-                                let idx = if let Ok(n) = token.parse::<usize>() {
+                                let 下标 = if let Ok(n) = 记号.parse::<usize>() {
                                     Some(n)
                                 } else {
                                     编译体.名称表
                                         .iter()
                                         .rev()
-                                        .find(|(n, _)| *n == token)
+                                        .find(|(n, _)| *n == 记号)
                                         .map(|(_, i)| *i)
                                 };
-                                if let Some(idx) = idx {
-                                    if idx == 0 {
+                                if let Some(下标) = 下标 {
+                                    if 下标 == 0 {
                                         输出.push_str(&正则文本(原串, 命中));
-                                    } else if let Some(Some(span)) = 命中.捕获.get(idx) {
+                                    } else if let Some(Some(span)) = 命中.捕获.get(下标) {
                                         输出.push_str(&捕获组文本(原串, Some(*span)));
                                     }
                                 }
@@ -887,7 +887,7 @@ fn 正则替换串(
                         None => 输出.push('\\'),
                     }
                 } else {
-                    输出.push(ch);
+                    输出.push(字符);
                 }
             }
             Ok(输出)
@@ -908,14 +908,14 @@ fn 正则替换实现(
     let pat = 正则串(&取实参(&实参, 0)?, "替换")?;
     let 交互解释器 = 取实参(&实参, 1)?;
     let 文本错误 = 正则串(&取实参(&实参, 2)?, "替换")?;
-    let limit = 新正则_计数参数(&实参).unwrap_or(usize::MAX);
+    let 限制 = 新正则_计数参数(&实参).unwrap_or(usize::MAX);
     let c = 新正则_编译(&pat)?;
     let t: Vec<char> = 文本错误.chars().collect();
     let mut 输出 = String::new();
     let mut last = 0usize;
     let mut n = 0usize;
     for h in 新正则_查找全部位置(&c, &t) {
-        if n >= limit {
+        if n >= 限制 {
             break;
         }
         输出.extend(&t[last..h.起点]);
@@ -1025,10 +1025,10 @@ fn 新正则_分组字典(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Resul
     let t: Vec<char> = 文本错误.chars().collect();
     let mut d = crate::值模块::字典::新建();
     if let Some(h) = 新正则_查找(&c, &t, 0) {
-        for (名称, idx) in &c.名称表 {
+        for (名称, 下标) in &c.名称表 {
             d.插入(
                 文本值(名称.clone()),
-                文本值(捕获组文本(&t, h.捕获.get(*idx).copied().flatten())),
+                文本值(捕获组文本(&t, h.捕获.get(*下标).copied().flatten())),
             );
         }
     }
@@ -1058,11 +1058,11 @@ fn 新正则_搜索对象(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Resul
 fn 新正则_转义(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 文本错误 = 正则串(&取实参(&实参, 0)?, "转义")?;
     let mut 输出 = String::new();
-    for ch in 文本错误.chars() {
-        if "\\^$.|?*+()[]{}".contains(ch) {
+    for 字符 in 文本错误.chars() {
+        if "\\^$.|?*+()[]{}".contains(字符) {
             输出.push('\\');
         }
-        输出.push(ch);
+        输出.push(字符);
     }
     Ok(文本值(输出))
 }

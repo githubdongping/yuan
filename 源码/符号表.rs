@@ -85,9 +85,9 @@ pub struct 作用域 {
 }
 
 impl 作用域 {
-    fn 新建(kind: 作用域种类, 名称: String, 父: Option<usize>) -> Self {
+    fn 新建(种类2: 作用域种类, 名称: String, 父: Option<usize>) -> Self {
         作用域 {
-            种类: kind,
+            种类: 种类2,
             名称: 名称,
             父,
             子项: Vec::new(),
@@ -120,8 +120,8 @@ pub struct 符号表对象 {
 
 impl 符号表对象 {
     /// 取作用域。
-    pub fn 作用域(&self, idx: usize) -> &作用域 {
-        &self.作用域[idx]
+    pub fn 作用域(&self, 下标: usize) -> &作用域 {
+        &self.作用域[下标]
     }
 
     /// 查名字的归属。
@@ -164,13 +164,13 @@ pub fn 构建(mod_ast: &模块节点) -> 符号表对象 {
     for stmt in &mod_ast.函数体 {
         b.访问语句(stmt);
     }
-    let mut table = 符号表对象 {
+    let mut 表 = 符号表对象 {
         作用域: b.作用域,
         根: 0,
         节点作用域: b.节点作用域,
     };
-    解析(&mut table);
-    table
+    解析(&mut 表);
+    表
 }
 
 struct 构建器 {
@@ -184,13 +184,13 @@ impl 构建器 {
         *self.栈.last().unwrap()
     }
 
-    fn 压入作用域(&mut self, kind: 作用域种类, 名称: String) -> usize {
+    fn 压入作用域(&mut self, 种类2: 作用域种类, 名称: String) -> usize {
         let 父 = self.当前();
-        let idx = self.作用域.len();
-        self.作用域.push(作用域::新建(kind, 名称, Some(父)));
-        self.作用域[父].子项.push(idx);
-        self.栈.push(idx);
-        idx
+        let 下标 = self.作用域.len();
+        self.作用域.push(作用域::新建(种类2, 名称, Some(父)));
+        self.作用域[父].子项.push(下标);
+        self.栈.push(下标);
+        下标
     }
 
     fn 弹出作用域(&mut self) {
@@ -216,7 +216,7 @@ impl 构建器 {
     // —— 语句 ——
 
     fn 访问语句(&mut self, stmt: &语句节点) {
-        let key = stmt as *const 语句节点 as usize;
+        let 键 = stmt as *const 语句节点 as usize;
         match &stmt.节点 {
             语句::表达式(e) => self.访问表达式(e),
             语句::赋值 { targets, 值 } => {
@@ -287,8 +287,8 @@ impl 构建器 {
                     self.访问语句(s);
                 }
             }
-            语句::函数定义(f) => self.访问函数定义(f, key),
-            语句::类定义(c) => self.访问类定义(c, key),
+            语句::函数定义(f) => self.访问函数定义(f, 键),
+            语句::类定义(c) => self.访问类定义(c, 键),
             语句::导入 { names } => {
                 for alias in names {
                     let bind_name = alias.别名.clone().unwrap_or_else(|| {
@@ -364,9 +364,9 @@ impl 构建器 {
                 }
             }
             语句::使用 { 项目, body, .. } => {
-                for item in 项目 {
-                    self.访问表达式(&item.上下文);
-                    if let Some(v) = &item.可选变量 {
+                for 条目 in 项目 {
+                    self.访问表达式(&条目.上下文);
+                    if let Some(v) = &条目.可选变量 {
                         self.访问目标(v);
                     }
                 }
@@ -389,7 +389,7 @@ impl 构建器 {
         }
     }
 
-    fn 访问函数定义(&mut self, f: &函数定义, key: usize) {
+    fn 访问函数定义(&mut self, f: &函数定义, 键: usize) {
         // 装饰器与默认值在**定义处**作用域求值
         for d in &f.装饰器 {
             self.访问表达式(d);
@@ -406,8 +406,8 @@ impl 构建器 {
             self.访问表达式(r);
         }
         self.绑定(&f.名称);
-        let idx = self.压入作用域(作用域种类::函数对象, f.名称.clone());
-        self.节点作用域.insert(key, idx);
+        let 下标 = self.压入作用域(作用域种类::函数对象, f.名称.clone());
+        self.节点作用域.insert(键, 下标);
         self.绑定参数(&f.实参);
         for s in &f.函数体 {
             self.访问语句(s);
@@ -433,7 +433,7 @@ impl 构建器 {
         }
     }
 
-    fn 访问类定义(&mut self, c: &类定义, key: usize) {
+    fn 访问类定义(&mut self, c: &类定义, 键: usize) {
         for d in &c.装饰器 {
             self.访问表达式(d);
         }
@@ -444,8 +444,8 @@ impl 构建器 {
             self.访问表达式(&k.值项);
         }
         self.绑定(&c.名称);
-        let idx = self.压入作用域(作用域种类::类, c.名称.clone());
-        self.节点作用域.insert(key, idx);
+        let 下标 = self.压入作用域(作用域种类::类, c.名称.clone());
+        self.节点作用域.insert(键, 下标);
         for s in &c.函数体 {
             self.访问语句(s);
         }
@@ -536,9 +536,9 @@ impl 构建器 {
                 self.访问表达式(orelse);
             }
             表达式::匿名函数 { 实参, body } => {
-                let key = e as *const 表达式 as usize;
-                let idx = self.压入作用域(作用域种类::匿名函数, "<匿名函数>".into());
-                self.节点作用域.insert(key, idx);
+                let 键 = e as *const 表达式 as usize;
+                let 下标 = self.压入作用域(作用域种类::匿名函数, "<匿名函数>".into());
+                self.节点作用域.insert(键, 下标);
                 self.绑定参数(实参);
                 self.访问表达式(body);
                 self.弹出作用域();
@@ -549,9 +549,9 @@ impl 构建器 {
                 值,
                 generators,
             } => {
-                let key = e as *const 表达式 as usize;
-                let idx = self.压入作用域(作用域种类::推导, "<推导式>".into());
-                self.节点作用域.insert(key, idx);
+                let 键 = e as *const 表达式 as usize;
+                let 下标 = self.压入作用域(作用域种类::推导, "<推导式>".into());
+                self.节点作用域.insert(键, 下标);
                 self.访问生成器(generators);
                 self.访问表达式(elt);
                 if let Some(v) = 值 {
@@ -591,8 +591,8 @@ impl 构建器 {
                 self.访问表达式(&g.迭代器);
             }
             self.访问目标(&g.目标);
-            for cond in &g.如果表 {
-                self.访问表达式(cond);
+            for 条件 in &g.如果表 {
+                self.访问表达式(条件);
             }
         }
     }
@@ -696,8 +696,8 @@ fn 找归属(作用域: &[作用域], from: usize, 名称: &str) -> Option<usize
 }
 
 /// 判定每个作用域里每个名字的归属，并整理槽位顺序。
-fn 解析(table: &mut 符号表对象) {
-    let n = table.作用域.len();
+fn 解析(表: &mut 符号表对象) {
+    let n = 表.作用域.len();
 
     // 需要升级为闭包单元的名字：needed[作用域] = { 被内层捕获的名字 }
     let mut needed: Vec<HashSet<String>> = vec![HashSet::new(); n];
@@ -706,11 +706,11 @@ fn 解析(table: &mut 符号表对象) {
 
     // —— 第一遍：判定归属 ——
     for i in 0..n {
-        let mut names: Vec<String> = table.作用域[i]
+        let mut names: Vec<String> = 表.作用域[i]
             .已使用
             .iter()
-            .chain(table.作用域[i].绑定.iter())
-            .chain(table.作用域[i].非局部.iter())
+            .chain(表.作用域[i].绑定.iter())
+            .chain(表.作用域[i].非局部.iter())
             .cloned()
             .collect();
         names.sort();
@@ -718,16 +718,16 @@ fn 解析(table: &mut 符号表对象) {
 
         let mut kinds: HashMap<String, 符号种类> = HashMap::new();
         for 名称 in names {
-            let s = &table.作用域[i];
+            let s = &表.作用域[i];
             // 模块作用域：所有名字都走全局命名空间
             if s.种类 == 作用域种类::模块对象 {
                 kinds.insert(名称, 符号种类::全局);
                 continue;
             }
-            let kind = if s.全局变量表.contains(&名称) {
+            let 种类2 = if s.全局变量表.contains(&名称) {
                 符号种类::全局
             } else if s.非局部.contains(&名称) {
-                match 找归属(&table.作用域, i, &名称) {
+                match 找归属(&表.作用域, i, &名称) {
                     Some(h) => {
                         needed[h].insert(名称.clone());
                         origin[i].insert(名称.clone(), h);
@@ -738,7 +738,7 @@ fn 解析(table: &mut 符号表对象) {
             } else if s.绑定.contains(&名称) {
                 符号种类::局部
             } else {
-                match 找归属(&table.作用域, i, &名称) {
+                match 找归属(&表.作用域, i, &名称) {
                     Some(h) => {
                         needed[h].insert(名称.clone());
                         origin[i].insert(名称.clone(), h);
@@ -747,9 +747,9 @@ fn 解析(table: &mut 符号表对象) {
                     None => 符号种类::全局,
                 }
             };
-            kinds.insert(名称, kind);
+            kinds.insert(名称, 种类2);
         }
-        table.作用域[i].符号表 = kinds;
+        表.作用域[i].符号表 = kinds;
     }
 
     // —— 第二遍：闭包链传播 ——
@@ -766,7 +766,7 @@ fn 解析(table: &mut 符号表对象) {
                 .map(|(k, v)| (k.clone(), *v))
                 .collect();
             for (名称, h) in 项目 {
-                let mut j = table.作用域[i].父;
+                let mut j = 表.作用域[i].父;
                 while let Some(jj) = j {
                     if jj == h {
                         break;
@@ -775,12 +775,12 @@ fn 解析(table: &mut 符号表对象) {
                         origin[jj].insert(名称.clone(), h);
                         needed[h].insert(名称.clone());
                         // 中间作用域不得把这个名字当成局部变量
-                        if table.作用域[jj].符号表.get(&名称) != Some(&符号种类::全局) {
-                            table.作用域[jj].符号表.insert(名称.clone(), 符号种类::自由);
+                        if 表.作用域[jj].符号表.get(&名称) != Some(&符号种类::全局) {
+                            表.作用域[jj].符号表.insert(名称.clone(), 符号种类::自由);
                         }
                         changed = true;
                     }
-                    j = table.作用域[jj].父;
+                    j = 表.作用域[jj].父;
                 }
             }
         }
@@ -790,15 +790,15 @@ fn 解析(table: &mut 符号表对象) {
     for i in 0..n {
         let names: Vec<String> = needed[i].iter().cloned().collect();
         for 名称 in names {
-            if table.作用域[i].符号表.get(&名称) == Some(&符号种类::局部) {
-                table.作用域[i].符号表.insert(名称, 符号种类::单元);
+            if 表.作用域[i].符号表.get(&名称) == Some(&符号种类::局部) {
+                表.作用域[i].符号表.insert(名称, 符号种类::单元);
             }
         }
     }
 
     // —— 第三遍：整理 varnames / cellvars / freevars ——
     for i in 0..n {
-        let s = &table.作用域[i];
+        let s = &表.作用域[i];
         let mut names: Vec<&String> = s.符号表.keys().collect();
         names.sort();
         let mut varnames = Vec::new();
@@ -814,7 +814,7 @@ fn 解析(table: &mut 符号表对象) {
                 符号种类::全局 => {}
             }
         }
-        let 作用域 = &mut table.作用域[i];
+        let 作用域 = &mut 表.作用域[i];
         作用域.变量名表 = varnames;
         作用域.单元变量表 = cellvars;
         作用域.自由变量表 = freevars;

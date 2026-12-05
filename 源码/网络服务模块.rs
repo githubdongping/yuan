@@ -17,38 +17,38 @@ use std::net::TcpListener;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
-fn 服务字典(pairs: Vec<(&str, 值)>) -> 值 {
+fn 服务字典(对组: Vec<(&str, 值)>) -> 值 {
     let mut d = 字典::新建();
-    for (k, v) in pairs {
+    for (k, v) in 对组 {
         d.插入(值::文本(Rc::from(k)), v);
     }
     值::新建字典(d)
 }
 
-fn 响应(stream: &mut TcpStream, code: u16, reason: &str, body: &[u8]) {
-    let head = format!(
+fn 响应(stream: &mut TcpStream, 代码: u16, reason: &str, body: &[u8]) {
+    let 头部 = format!(
         "HTTP/1.1 {} {}\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
-        code,
+        代码,
         reason,
         body.len()
     );
-    let _ = stream.write_all(head.as_bytes());
+    let _ = stream.write_all(头部.as_bytes());
     let _ = stream.write_all(body);
     let _ = stream.flush();
 }
 
 fn 处理连接(stream: &mut TcpStream, 目录: &str) {
     let _ = stream.set_read_timeout(Some(Duration::from_millis(2000)));
-    let mut buf = [0u8; 4096];
-    let n = match stream.read(&mut buf) {
+    let mut 缓冲 = [0u8; 4096];
+    let n = match stream.read(&mut 缓冲) {
         Ok(n) => n,
         Err(_) => return,
     };
-    let req = String::from_utf8_lossy(&buf[..n]).to_string();
-    let line = req.lines().next().unwrap_or("");
-    let mut parts = line.split_whitespace();
-    let method = parts.next().unwrap_or("");
-    let path = parts.next().unwrap_or("/");
+    let req = String::from_utf8_lossy(&缓冲[..n]).to_string();
+    let 行 = req.lines().next().unwrap_or("");
+    let mut 片段 = 行.split_whitespace();
+    let method = 片段.next().unwrap_or("");
+    let path = 片段.next().unwrap_or("/");
     if method != "GET" {
         return 响应(stream, 405, "Method Not Allowed", b"method not allowed");
     }
@@ -68,20 +68,20 @@ fn 处理连接(stream: &mut TcpStream, 目录: &str) {
 /// `静态服务器(目录, 端口?)` → `{地址, 端口, 目录}`。
 fn 服务启动(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let dir = 字符串(&实参, 0)?;
-    let port = match 实参.get(1) {
+    let 端口2 = match 实参.get(1) {
         Some(值::整数(n)) => *n as u16,
         _ => 0u16,
     };
-    let listener = match TcpListener::bind(("127.0.0.1", port)) {
+    let listener = match TcpListener::bind(("127.0.0.1", 端口2)) {
         Ok(l) => l,
         Err(e) => {
             return Err(运行时错误::新建(
                 "OSError",
-                format!("无法监听 127.0.0.1:{}：{}", port, e),
+                format!("无法监听 127.0.0.1:{}：{}", 端口2, e),
             ))
         }
     };
-    let real_port = listener.local_addr().map(|a| a.port()).unwrap_or(port);
+    let real_port = listener.local_addr().map(|a| a.port()).unwrap_or(端口2);
     let 停止 = Arc::new(AtomicBool::new(false));
     let 停止2 = 停止.clone();
     let dir2 = dir.clone();

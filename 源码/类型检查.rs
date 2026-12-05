@@ -307,12 +307,12 @@ impl 检查器 {
                     self.声明(&f.名称, 类型项::函数(tys, Box::new(sig.返回类型.clone())));
                 }
                 语句::类定义(cd) => {
-                    let mut info = 类信息::default();
+                    let mut 信息 = 类信息::default();
                     for s in &cd.函数体 {
                         match &s.节点 {
                             语句::注解赋值 { 目标, annotation, .. } => {
                                 if let 表达式::名字(n) = 目标 {
-                                    info.成员.insert(n.clone(), 解析_类型(annotation));
+                                    信息.成员.insert(n.clone(), 解析_类型(annotation));
                                 }
                             }
                             语句::函数定义(f) => {
@@ -321,12 +321,12 @@ impl 检查器 {
                                 if !sig.参数.is_empty() {
                                     sig.参数.remove(0);
                                 }
-                                info.方法表.insert(f.名称.clone(), sig);
+                                信息.方法表.insert(f.名称.clone(), sig);
                             }
                             _ => {}
                         }
                     }
-                    self.类表.insert(cd.名称.clone(), info);
+                    self.类表.insert(cd.名称.clone(), 信息);
                     self.声明(&cd.名称, 类型项::实例(cd.名称.clone()));
                 }
                 语句::赋值 { targets, 值 } => {
@@ -343,11 +343,11 @@ impl 检查器 {
                         self.声明(n, ty);
                     }
                     if let Some(v) = 值 {
-                        let vt = self.表达式(v);
+                        let 值类型 = self.表达式(v);
                         let et = 解析_类型(annotation);
-                        if !接受(&et, &vt) {
+                        if !接受(&et, &值类型) {
                             let 位置 = self.位置();
-                            self.在位置错误(位置, &et, &vt);
+                            self.在位置错误(位置, &et, &值类型);
                         }
                     }
                 }
@@ -372,9 +372,9 @@ impl 检查器 {
                 self.表达式(e);
             }
             语句::赋值 { targets, 值 } => {
-                let vt = self.表达式(值);
+                let 值类型 = self.表达式(值);
                 for t in targets {
-                    self.赋值目标(t, &vt);
+                    self.赋值目标(t, &值类型);
                 }
             }
             语句::增强赋值 { 目标, op, 值 } => {
@@ -393,10 +393,10 @@ impl 检查器 {
             语句::注解赋值 { 目标, annotation, 值 } => {
                 let declared = 解析_类型(annotation);
                 if let Some(v) = 值 {
-                    let vt = self.表达式(v);
-                    if !接受(&declared, &vt) {
+                    let 值类型 = self.表达式(v);
+                    if !接受(&declared, &值类型) {
                         let p = self.位置();
-                        self.在位置错误(p, &declared, &vt);
+                        self.在位置错误(p, &declared, &值类型);
                     }
                 }
                 if let 表达式::名字(n) = 目标 {
@@ -409,10 +409,10 @@ impl 检查器 {
                 let expect = self.返回表.last().cloned().unwrap_or(类型项::任意);
                 match 值 {
                     Some(v) => {
-                        let vt = self.表达式(v);
-                        if !接受(&expect, &vt) {
+                        let 值类型 = self.表达式(v);
+                        if !接受(&expect, &值类型) {
                             let p = self.位置();
-                            self.在位置错误(p, &expect, &vt);
+                            self.在位置错误(p, &expect, &值类型);
                         }
                     }
                     None => {
@@ -454,8 +454,8 @@ impl 检查器 {
                 self.弹出作用域();
             }
             语句::循环 { 目标, 迭代器, body, orelse, .. } => {
-                let it = self.表达式(迭代器);
-                let elem = 元素类型(&it);
+                let 迭代项 = self.表达式(迭代器);
+                let elem = 元素类型(&迭代项);
                 self.赋值目标(目标, &elem);
                 self.循环数 += 1;
                 self.压入作用域();
@@ -535,14 +535,14 @@ impl 检查器 {
                 }
             }
             语句::使用 { 项目, body, .. } => {
-                for it in 项目 {
-                    let ctx = self.表达式(&it.上下文);
-                    let inner = match &ctx {
+                for 迭代项 in 项目 {
+                    let ctx = self.表达式(&迭代项.上下文);
+                    let 内部 = match &ctx {
                         类型项::实例(_) => 类型项::任意,
                         _ => 类型项::任意,
                     };
-                    if let Some(t) = &it.可选变量 {
-                        self.赋值目标(t, &inner);
+                    if let Some(t) = &迭代项.可选变量 {
+                        self.赋值目标(t, &内部);
                     }
                 }
                 self.压入作用域();
@@ -577,21 +577,21 @@ impl 检查器 {
                 self.表达式(值);
             }
             表达式::下标形式 { 值, index } => {
-                let vt = self.表达式(值);
-                let it = self.表达式(index);
-                match &vt {
+                let 值类型 = self.表达式(值);
+                let 迭代项 = self.表达式(index);
+                match &值类型 {
                     类型项::列表(elem) => {
-                        if !接受(&类型项::整数, &it) && !it.是任意() {
-                            self.错误(self.位置(), format!("列表下标必须是 整数，得到 {}", it));
+                        if !接受(&类型项::整数, &迭代项) && !迭代项.是任意() {
+                            self.错误(self.位置(), format!("列表下标必须是 整数，得到 {}", 迭代项));
                         }
                         if !接受(elem, ty) && !elem.是任意() {
                             self.错误(self.位置(), format!("列表元素应是 {}，得到 {}", elem, ty));
                         }
                     }
                     类型项::字典(k, v) => {
-                        if !接受(k, &it) && !k.是任意() && !it.是任意() {
+                        if !接受(k, &迭代项) && !k.是任意() && !迭代项.是任意() {
                             let p = self.位置();
-                            self.在位置错误(p, k, &it);
+                            self.在位置错误(p, k, &迭代项);
                         }
                         if !接受(v, ty) && !v.是任意() {
                             self.错误(self.位置(), format!("字典值应是 {}，得到 {}", v, ty));
@@ -611,7 +611,7 @@ impl 检查器 {
                     self.赋值目标(t, &et);
                 }
             }
-            表达式::星号(inner) => self.赋值目标(inner, ty),
+            表达式::星号(内部) => self.赋值目标(内部, ty),
             _ => {
                 self.表达式(target);
             }
@@ -627,8 +627,8 @@ impl 检查器 {
             表达式::整数(_) => 类型项::整数,
             表达式::浮点(_) => 类型项::浮点,
             表达式::文本(_) => 类型项::文本,
-            表达式::格式文本(parts) => {
-                for p in parts {
+            表达式::格式文本(片段) => {
+                for p in 片段 {
                     match p {
                         语法树::格式化部分::表达式(x) => {
                             self.表达式(x);
@@ -646,18 +646,18 @@ impl 检查器 {
             }
             表达式::名字(n) => self.查找(n).unwrap_or(类型项::任意),
             表达式::属性 { 值, attr } => {
-                let vt = self.表达式(值);
-                self.成员类型(&vt, attr)
+                let 值类型 = self.表达式(值);
+                self.成员类型(&值类型, attr)
             }
             表达式::调用 { 函数, 实参, 关键字表 } => self.调用(函数, 实参, 关键字表),
             表达式::下标形式 { 值, index } => {
-                let vt = self.表达式(值);
-                let it = self.表达式(index);
-                match &vt {
+                let 值类型 = self.表达式(值);
+                let 迭代项 = self.表达式(index);
+                match &值类型 {
                     类型项::列表(t) | 类型项::集合(t) => {
-                        if !接受(&类型项::整数, &it) && !it.是任意() {
+                        if !接受(&类型项::整数, &迭代项) && !迭代项.是任意() {
                             let p = self.位置();
-                            self.在位置错误(p, &类型项::整数, &it);
+                            self.在位置错误(p, &类型项::整数, &迭代项);
                             类型项::任意
                         } else {
                             (**t).clone()
@@ -671,19 +671,19 @@ impl 检查器 {
                         }
                     }
                     类型项::字典(k, v) => {
-                        if !接受(k, &it) && !k.是任意() && !it.是任意() {
+                        if !接受(k, &迭代项) && !k.是任意() && !迭代项.是任意() {
                             let p = self.位置();
                             let kk = (**k).clone();
-                            self.在位置错误(p, &kk, &it);
+                            self.在位置错误(p, &kk, &迭代项);
                         }
                         (**v).clone()
                     }
                     类型项::文本 | 类型项::字节 => {
-                        if !接受(&类型项::整数, &it) && !it.是任意() {
+                        if !接受(&类型项::整数, &迭代项) && !迭代项.是任意() {
                             let p = self.位置();
-                            self.在位置错误(p, &类型项::整数, &it);
+                            self.在位置错误(p, &类型项::整数, &迭代项);
                         }
-                        vt.clone()
+                        值类型.clone()
                     }
                     _ => 类型项::任意,
                 }
@@ -734,12 +734,12 @@ impl 检查器 {
                 }
             }
             表达式::布尔运算 { values, .. } => {
-                let mut acc = 类型项::任意;
+                let mut 累加器 = 类型项::任意;
                 for v in values {
                     let t = self.表达式(v);
-                    acc = 统一(&acc, &t);
+                    累加器 = 统一(&累加器, &t);
                 }
-                acc
+                累加器
             }
             表达式::比较 { left, ops, comparators } => {
                 let mut prev = self.表达式(left);
@@ -785,8 +785,8 @@ impl 检查器 {
             表达式::推导 { 种类, elt, 值, generators } => {
                 self.压入作用域();
                 for g in generators {
-                    let it = self.表达式(&g.迭代器);
-                    let elem = 元素类型(&it);
+                    let 迭代项 = self.表达式(&g.迭代器);
+                    let elem = 元素类型(&迭代项);
                     self.赋值目标(&g.目标, &elem);
                     for cond in &g.如果表 {
                         self.条件(cond);
@@ -804,8 +804,8 @@ impl 检查器 {
                     推导种类::生成器对象 => 类型项::生成器(Box::new(et)),
                 }
             }
-            表达式::星号(inner) => {
-                self.表达式(inner);
+            表达式::星号(内部) => {
+                self.表达式(内部);
                 类型项::任意
             }
             表达式::让出(v) => {
@@ -815,24 +815,24 @@ impl 检查器 {
                 类型项::任意
             }
             // `让出自 生成器` —— 委托给另一个迭代器，元素类型应当一致。
-            表达式::让出自(inner) => {
-                let t = self.表达式(inner);
+            表达式::让出自(内部) => {
+                let t = self.表达式(内部);
                 match t {
                     类型项::生成器(e) => 类型项::生成器(e),
                     _ => 类型项::任意,
                 }
             }
-            表达式::等待(inner) => {
-                let t = self.表达式(inner);
+            表达式::等待(内部) => {
+                let t = self.表达式(内部);
                 match t {
-                    类型项::协程(inner) => (*inner).clone(),
+                    类型项::协程(内部) => (*内部).clone(),
                     _ => 类型项::任意,
                 }
             }
             表达式::命名表达式 { 目标, 值 } => {
-                let vt = self.表达式(值);
-                self.赋值目标(目标, &vt);
-                vt
+                let 值类型 = self.表达式(值);
+                self.赋值目标(目标, &值类型);
+                值类型
             }
             表达式::元组(项目) => 类型项::元组(项目.iter().map(|x| self.表达式(x)).collect()),
             表达式::列表(项目) => {
@@ -853,16 +853,16 @@ impl 检查器 {
             }
             表达式::字典(pairs) => {
                 let mut kt = 类型项::任意;
-                let mut vt = 类型项::任意;
+                let mut 值类型 = 类型项::任意;
                 for (k, v) in pairs {
                     if let Some(k) = k {
                         let t = self.表达式(k);
                         kt = 统一(&kt, &t);
                     }
                     let t = self.表达式(v);
-                    vt = 统一(&vt, &t);
+                    值类型 = 统一(&值类型, &t);
                 }
-                类型项::字典(Box::new(kt), Box::new(vt))
+                类型项::字典(Box::new(kt), Box::new(值类型))
             }
         }
     }
@@ -871,11 +871,11 @@ impl 检查器 {
     fn 成员类型(&mut self, recv: &类型项, attr: &str) -> 类型项 {
         match recv {
             类型项::实例(类) => {
-                if let Some(info) = self.类表.get(类) {
-                    if let Some(t) = info.成员.get(attr) {
+                if let Some(信息) = self.类表.get(类) {
+                    if let Some(t) = 信息.成员.get(attr) {
                         return t.clone();
                     }
-                    if info.方法表.contains_key(attr) {
+                    if 信息.方法表.contains_key(attr) {
                         return 类型项::任意;
                     }
                 }
@@ -1126,11 +1126,11 @@ fn 元素类型(t: &类型项) -> 类型项 {
             if ts.is_empty() {
                 类型项::任意
             } else {
-                let mut acc = 类型项::任意;
+                let mut 累加器 = 类型项::任意;
                 for t in ts {
-                    acc = 统一(&acc, t);
+                    累加器 = 统一(&累加器, t);
                 }
-                acc
+                累加器
             }
         }
         类型项::字典(k, _) => (**k).clone(),
@@ -1159,35 +1159,35 @@ pub fn 统一(a: &类型项, b: &类型项) -> 类型项 {
     if *b == 类型项::空值 {
         return 类型项::可选(Box::new(a.clone()));
     }
-    if let 类型项::可选(inner) = a {
-        if **inner == *b {
+    if let 类型项::可选(内部) = a {
+        if **内部 == *b {
             return a.clone();
         }
     }
-    if let 类型项::可选(inner) = b {
-        if **inner == *a {
+    if let 类型项::可选(内部) = b {
+        if **内部 == *a {
             return b.clone();
         }
     }
     // 合并成联合类型。
-    let mut parts: Vec<类型项> = Vec::new();
+    let mut 片段: Vec<类型项> = Vec::new();
     for t in [a, b] {
         match t {
             类型项::联合(ts) => {
                 for x in ts {
-                    if !parts.contains(x) {
-                        parts.push(x.clone());
+                    if !片段.contains(x) {
+                        片段.push(x.clone());
                     }
                 }
             }
             其他 => {
-                if !parts.contains(其他) {
-                    parts.push(其他.clone());
+                if !片段.contains(其他) {
+                    片段.push(其他.clone());
                 }
             }
         }
     }
-    类型项::联合(parts)
+    类型项::联合(片段)
 }
 
 /// `actual` 能否当作 `expected` 用。
@@ -1206,7 +1206,7 @@ pub fn 接受(expected: &类型项, actual: &类型项) -> bool {
         return true;
     }
     match expected {
-        类型项::可选(inner) => *actual == 类型项::空值 || 接受(inner, actual),
+        类型项::可选(内部) => *actual == 类型项::空值 || 接受(内部, actual),
         类型项::联合(ts) => ts.iter().any(|t| 接受(t, actual)),
         类型项::浮点 => matches!(actual, 类型项::整数 | 类型项::布尔),
         类型项::列表(e) => matches!(actual, 类型项::列表(a) if 接受(e, a)),
@@ -1237,11 +1237,11 @@ pub fn 解析_类型(e: &表达式) -> 类型项 {
             _ => 类型项::任意,
         },
         表达式::下标形式 { 值, index } => {
-            let head = match &**值 {
+            let 头部 = match &**值 {
                 表达式::名字(n) => n.as_str(),
                 _ => return 类型项::任意,
             };
-            match head {
+            match 头部 {
                 "列表" | "list" | "List" => 类型项::列表(Box::new(解析_类型(index))),
                 "集合" | "set" | "Set" => 类型项::集合(Box::new(解析_类型(index))),
                 "可空" | "可选" | "optional" => 类型项::可选(Box::new(解析_类型(index))),
@@ -1263,14 +1263,14 @@ pub fn 解析_类型(e: &表达式) -> 类型项 {
         表达式::二元运算 { op: 二元运算::按位或, left, right } => {
             let a = 解析_类型(left);
             let b = 解析_类型(right);
-            let mut parts = Vec::new();
+            let mut 片段 = Vec::new();
             for t in [a, b] {
                 match t {
-                    类型项::联合(ts) => parts.extend(ts),
-                    其他 => parts.push(其他),
+                    类型项::联合(ts) => 片段.extend(ts),
+                    其他 => 片段.push(其他),
                 }
             }
-            类型项::联合(parts)
+            类型项::联合(片段)
         }
         表达式::元组(ts) => 类型项::元组(ts.iter().map(解析_类型).collect()),
         _ => 类型项::任意,
@@ -1310,7 +1310,7 @@ fn 签名(实参: &语法树::形参表, 返回表: Option<&表达式>, is_async
 /// —— 不剥掉这一层，每个异步函数的 `返回` 都会被误报成类型不符。
 fn 值返回类型(返回类型: &类型项) -> 类型项 {
     match 返回类型 {
-        类型项::协程(inner) => (**inner).clone(),
+        类型项::协程(内部) => (**内部).clone(),
         其他 => 其他.clone(),
     }
 }

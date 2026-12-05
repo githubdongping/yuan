@@ -3,28 +3,28 @@
 // 由 `源码/stdlib.rs` 末尾 include! 进来，直接用那里的辅助函数。
 // ———————————————————————————————————————————————————————————
 
-fn 反汇编源码文本(src: &str) -> Result<值, 运行时错误> {
-    let module = crate::解析器::解析_源码(src, "<反汇编>")
+fn 反汇编源码文本(来源: &str) -> Result<值, 运行时错误> {
+    let module = crate::解析器::解析_源码(来源, "<反汇编>")
         .map_err(|e| 运行时错误::新建("SyntaxError", e.to_string()))?;
-    let table = crate::符号表::构建(&module);
-    let code = crate::编译器::编译器对象::新建(table, "<反汇编>")
+    let 表 = crate::符号表::构建(&module);
+    let code = crate::编译器::编译器对象::新建(表, "<反汇编>")
         .编译源码(&module)
         .map_err(|e| 运行时错误::新建("SyntaxError", e.to_string()))?;
     Ok(文本值(code.反汇编文本()))
 }
 
 /// `反汇编(源码文本或函数)`：返回字节码清单。
-fn 反汇编模块(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+fn 反汇编模块(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let arg = 取实参(&实参, 0)?;
     match &arg {
-        值::文本(src) => 反汇编源码文本(src),
+        值::文本(来源) => 反汇编源码文本(来源),
         值::函数(f) => {
             let code = f.代码.clone();
             Ok(文本值(code.反汇编文本()))
         }
         其他 => {
-            let shown = vm.表示(其他)?;
-            Err(文本错误(format!("反汇编 只接受源码文本或函数，得到的是 {}", shown)))
+            let 已显示 = 虚机.表示(其他)?;
+            Err(文本错误(format!("反汇编 只接受源码文本或函数，得到的是 {}", 已显示)))
         }
     }
 }

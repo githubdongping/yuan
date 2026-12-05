@@ -135,16 +135,16 @@ struct 函数编译器<'基址> {
 
 impl<'基址> 函数编译器<'基址> {
     fn 新建(f: &'基址 函数定义) -> 函数编译器<'基址> {
-        let mut slots = HashMap::new();
+        let mut 槽位集 = HashMap::new();
         let mut 元数 = 0;
         for p in f.实参.仅位置.iter().chain(f.实参.实参.iter()) {
-            slots.insert(p.clone(), 元数);
+            槽位集.insert(p.clone(), 元数);
             元数 += 1;
         }
         函数编译器 {
             f,
             基址: 汇编::新建(),
-            槽位表: slots,
+            槽位表: 槽位集,
             槽数: 元数,
             元数,
             尾声跳转: Vec::new(),
@@ -248,37 +248,37 @@ impl<'基址> 函数编译器<'基址> {
                     // 第一版先不接，免得编出「跳出也执行」的错误行为。
                     return Err("`当 … 否则` 暂不原生编译".to_string());
                 }
-                let top = self.基址.当前位置();
+                let 栈顶 = self.基址.当前位置();
                 self.条件跳转若假(test)?;
                 let to_end = self.基址.条件跳转占位(条件::相等);
-                self.循环栈.push(循环上下文 { 继续目标: top, 跳出表: Vec::new() });
+                self.循环栈.push(循环上下文 { 继续目标: 栈顶, 跳出表: Vec::new() });
                 self.循环体(body)?;
-                let ctx = self.循环栈.pop().unwrap();
+                let 上下文 = self.循环栈.pop().unwrap();
                 let to_top = self.基址.跳转占位();
-                self.基址.补丁到(to_top, ctx.继续目标);
+                self.基址.补丁到(to_top, 上下文.继续目标);
                 self.基址.补丁此处(to_end);
-                for b in ctx.跳出表 {
+                for b in 上下文.跳出表 {
                     self.基址.补丁此处(b);
                 }
                 Ok(())
             }
             语句::跳出 => {
-                let ctx = self
+                let 上下文 = self
                     .循环栈
                     .last_mut()
                     .ok_or_else(|| "`跳出` 只能出现在循环里".to_string())?;
                 let j = self.基址.跳转占位();
-                ctx.跳出表.push(j);
+                上下文.跳出表.push(j);
                 Ok(())
             }
             语句::继续 => {
-                let ctx = self
+                let 上下文 = self
                     .循环栈
                     .last()
                     .ok_or_else(|| "`继续` 只能出现在循环里".to_string())?;
-                let to = ctx.继续目标;
+                let 终点 = 上下文.继续目标;
                 let j = self.基址.跳转占位();
-                self.基址.补丁到(j, to);
+                self.基址.补丁到(j, 终点);
                 Ok(())
             }
             语句::赋值 { targets, 值 } => {
@@ -300,14 +300,14 @@ impl<'基址> 函数编译器<'基址> {
                     表达式::名字(n) => n.clone(),
                     _ => return Err("增强赋值的目标必须是变量".to_string()),
                 };
-                let slot = self.槽读(&名称)?;
-                self.基址.取基址指针(寄存器::累加寄存器, -(8 * (slot as i32 + 1)));
+                let 槽位 = self.槽读(&名称)?;
+                self.基址.取基址指针(寄存器::累加寄存器, -(8 * (槽位 as i32 + 1)));
                 self.基址.压入(寄存器::累加寄存器);
                 self.表达式(值)?;
                 self.基址.移动寄存器(寄存器::计数寄存器, 寄存器::累加寄存器);
                 self.基址.弹出元素(寄存器::累加寄存器);
                 self.算术(*op)?;
-                self.基址.存基址指针(-(8 * (slot as i32 + 1)), 寄存器::累加寄存器);
+                self.基址.存基址指针(-(8 * (槽位 as i32 + 1)), 寄存器::累加寄存器);
                 Ok(())
             }
             其他 => Err(format!("暂不原生编译的语句：{}", 语句名(其他))),
@@ -325,8 +325,8 @@ impl<'基址> 函数编译器<'基址> {
     fn 存储目标(&mut self, t: &表达式) -> Result<(), String> {
         match t {
             表达式::名字(n) => {
-                let slot = self.槽写(n);
-                self.基址.存基址指针(-(8 * (slot as i32 + 1)), 寄存器::累加寄存器);
+                let 槽位 = self.槽写(n);
+                self.基址.存基址指针(-(8 * (槽位 as i32 + 1)), 寄存器::累加寄存器);
                 Ok(())
             }
             _ => Err("赋值目标只能是变量".to_string()),
@@ -402,8 +402,8 @@ impl<'基址> 函数编译器<'基址> {
                 Ok(())
             }
             表达式::名字(n) => {
-                let slot = self.槽读(n)?;
-                self.基址.取基址指针(寄存器::累加寄存器, -(8 * (slot as i32 + 1)));
+                let 槽位 = self.槽读(n)?;
+                self.基址.取基址指针(寄存器::累加寄存器, -(8 * (槽位 as i32 + 1)));
                 Ok(())
             }
             表达式::二元运算 { left, op, right } => {
@@ -610,15 +610,15 @@ pub struct 布局 {
 /// 排布模块，并校验跨函数调用的目标与实参个数。
 pub fn 布局(m: &原生模块) -> Result<布局, String> {
     let mut 偏移 = Vec::with_capacity(m.函数.len());
-    let mut total = 0usize;
+    let mut 合计 = 0usize;
     for f in &m.函数 {
-        偏移.push(total);
-        total += f.代码.len();
+        偏移.push(合计);
+        合计 += f.代码.len();
     }
-    if total == 0 {
+    if 合计 == 0 {
         return Err("没有可原生编译的函数".to_string());
     }
-    let mut 数据块 = vec![0u8; total];
+    let mut 数据块 = vec![0u8; 合计];
     for (i, f) in m.函数.iter().enumerate() {
         数据块[偏移[i]..偏移[i] + f.代码.len()].copy_from_slice(&f.代码);
     }
@@ -646,9 +646,9 @@ impl 即时编译模块 {
     pub fn 加载(m: &原生模块) -> Result<即时编译模块, String> {
         let l = 布局(m)?;
         let buf = crate::后端::即时编译::可执行缓冲::新建(&l.数据块)?;
-        let base = buf.入口() as usize;
+        let 基准 = buf.入口() as usize;
         for &(位置, ti) in &l.修补 {
-            let 地址 = (base + l.偏移[ti]) as u64;
+            let 地址 = (基准 + l.偏移[ti]) as u64;
             let at = buf.入口().wrapping_add(位置) as *mut u64;
             unsafe {
                 std::ptr::write_unaligned(at, 地址);
@@ -656,7 +656,7 @@ impl 即时编译模块 {
         }
         let mut 地址表 = HashMap::new();
         for (i, f) in m.函数.iter().enumerate() {
-            地址表.insert(f.名称.clone(), base + l.偏移[i]);
+            地址表.insert(f.名称.clone(), 基准 + l.偏移[i]);
         }
         Ok(即时编译模块 { 缓冲: buf, 地址表 })
     }
@@ -699,23 +699,23 @@ mod tests {
     use super::*;
 
     /// 用解释器算一遍同一个函数，作为对拍基准。
-    fn 解释(src: &str, 名称: &str, 实参: &[i64]) -> i64 {
-        let module = crate::解析器::解析_源码(src, "测试").expect("解析失败");
-        let table = crate::符号表::构建(&module);
-        let code = crate::编译器::编译器对象::新建(table, "测试")
+    fn 解释(来源: &str, 名称: &str, 实参: &[i64]) -> i64 {
+        let module = crate::解析器::解析_源码(来源, "测试").expect("解析失败");
+        let 表 = crate::符号表::构建(&module);
+        let code = crate::编译器::编译器对象::新建(表, "测试")
             .编译源码(&module)
             .expect("编译失败");
-        let mut vm = crate::虚拟机::虚拟机::新建().expect("初始化失败");
-        vm.运行代码(code).expect("解释失败");
-        let f = vm
+        let mut 虚机 = crate::虚拟机::虚拟机::新建().expect("初始化失败");
+        虚机.运行代码(code).expect("解释失败");
+        let f = 虚机
             .全局变量表
             .borrow()
             .get(名称)
             .cloned()
             .unwrap_or_else(|| panic!("全局里没有 `{}`", 名称));
-        let vals: Vec<crate::值模块::值> =
+        let 值集: Vec<crate::值模块::值> =
             实参.iter().map(|x| crate::值模块::值::整数(*x)).collect();
-        match vm.调用值(&f, vals, Vec::new()).expect("调用失败") {
+        match 虚机.调用值(&f, 值集, Vec::new()).expect("调用失败") {
             crate::值模块::值::整数(i) => i,
             // 比较运算在解释器里产出的是 `布尔值`，原生侧是 0/1 —— 统一成整数再比。
             crate::值模块::值::布尔(b) => b as i64,
@@ -723,69 +723,69 @@ mod tests {
         }
     }
 
-    fn 原生(src: &str, 名称: &str, 实参: &[i64]) -> i64 {
-        let module = crate::解析器::解析_源码(src, "测试").expect("解析失败");
+    fn 原生(来源: &str, 名称: &str, 实参: &[i64]) -> i64 {
+        let module = crate::解析器::解析_源码(来源, "测试").expect("解析失败");
         let (m, skipped) = 编译模块(&module);
         assert!(skipped.is_empty(), "有函数没能原生编译：{:?}", skipped);
         let jit = 即时编译模块::加载(&m).expect("装载失败");
         unsafe { jit.取调用(名称, 实参).expect("调用失败") }
     }
 
-    fn 对拍(src: &str, 名称: &str, cases: &[&[i64]]) {
+    fn 对拍(来源: &str, 名称: &str, cases: &[&[i64]]) {
         for case in cases {
-            let 取实参 = 解释(src, 名称, case);
-            let got = 原生(src, 名称, case);
+            let 取实参 = 解释(来源, 名称, case);
+            let got = 原生(来源, 名称, case);
             assert_eq!(got, 取实参, "`{}` 在实参 {:?} 上不一致", 名称, case);
         }
     }
 
     #[test]
     fn 常量与算术() {
-        let src = "定义 加(甲: 整数, 乙: 整数) -> 整数:\n    返回 甲 + 乙\n";
-        对拍(src, "加", &[&[1, 2], &[-5, 3], &[0, 0]]);
-        let src = "定义 算(甲: 整数, 乙: 整数) -> 整数:\n    返回 (甲 + 乙) * 2 - 甲\n";
-        对拍(src, "算", &[&[3, 4], &[10, -2]]);
+        let 来源 = "定义 加(甲: 整数, 乙: 整数) -> 整数:\n    返回 甲 + 乙\n";
+        对拍(来源, "加", &[&[1, 2], &[-5, 3], &[0, 0]]);
+        let 来源 = "定义 算(甲: 整数, 乙: 整数) -> 整数:\n    返回 (甲 + 乙) * 2 - 甲\n";
+        对拍(来源, "算", &[&[3, 4], &[10, -2]]);
     }
 
     #[test]
     fn 取整除法与取模的负数语义() {
-        let src = "定义 商(甲: 整数, 乙: 整数) -> 整数:\n    返回 甲 // 乙\n";
-        对拍(src, "商", &[&[7, 2], &[-7, 2], &[7, -2], &[-7, -2], &[6, 3], &[-6, 3]]);
-        let src = "定义 余(甲: 整数, 乙: 整数) -> 整数:\n    返回 甲 % 乙\n";
-        对拍(src, "余", &[&[7, 2], &[-7, 2], &[7, -2], &[-7, -2]]);
+        let 来源 = "定义 商(甲: 整数, 乙: 整数) -> 整数:\n    返回 甲 // 乙\n";
+        对拍(来源, "商", &[&[7, 2], &[-7, 2], &[7, -2], &[-7, -2], &[6, 3], &[-6, 3]]);
+        let 来源 = "定义 余(甲: 整数, 乙: 整数) -> 整数:\n    返回 甲 % 乙\n";
+        对拍(来源, "余", &[&[7, 2], &[-7, 2], &[7, -2], &[-7, -2]]);
     }
 
     #[test]
     fn 比较与布尔() {
-        let src = "定义 比(甲: 整数, 乙: 整数) -> 整数:\n    返回 甲 > 乙\n";
-        对拍(src, "比", &[&[2, 1], &[1, 2], &[1, 1]]);
-        let src = "定义 且(甲: 整数, 乙: 整数) -> 整数:\n    返回 甲 > 0 与 乙 > 0\n";
-        对拍(src, "且", &[&[1, 1], &[1, 0], &[0, 1]]);
+        let 来源 = "定义 比(甲: 整数, 乙: 整数) -> 整数:\n    返回 甲 > 乙\n";
+        对拍(来源, "比", &[&[2, 1], &[1, 2], &[1, 1]]);
+        let 来源 = "定义 且(甲: 整数, 乙: 整数) -> 整数:\n    返回 甲 > 0 与 乙 > 0\n";
+        对拍(来源, "且", &[&[1, 1], &[1, 0], &[0, 1]]);
     }
 
     #[test]
     fn 分支与循环() {
-        let src = "\
+        let 来源 = "\
 定义 绝对值(甲: 整数) -> 整数:
     如果 甲 < 0:
         返回 0 - 甲
     返回 甲
 ";
-        对拍(src, "绝对值", &[&[5], &[-5], &[0]]);
+        对拍(来源, "绝对值", &[&[5], &[-5], &[0]]);
 
-        let src = "\
+        let 来源 = "\
 定义 累加(到: 整数) -> 整数:
     和: 整数 = 0
     当 和 < 到:
         和 = 和 + 1
     返回 和
 ";
-        对拍(src, "累加", &[&[5], &[0], &[100]]);
+        对拍(来源, "累加", &[&[5], &[0], &[100]]);
     }
 
     #[test]
     fn 跳出与继续() {
-        let src = "\
+        let 来源 = "\
 定义 找(限: 整数) -> 整数:
     当 真:
         限 = 限 + 1
@@ -793,9 +793,9 @@ mod tests {
             跳出
     返回 限
 ";
-        对拍(src, "找", &[&[0], &[20]]);
+        对拍(来源, "找", &[&[0], &[20]]);
 
-        let src = "\
+        let 来源 = "\
 定义 偶数和(到: 整数) -> 整数:
     和: 整数 = 0
     数: 整数 = 0
@@ -806,23 +806,23 @@ mod tests {
         和 = 和 + 数
     返回 和
 ";
-        对拍(src, "偶数和", &[&[10], &[1]]);
+        对拍(来源, "偶数和", &[&[10], &[1]]);
     }
 
     #[test]
     fn 递归与跨函数调用() {
-        let src = "\
+        let 来源 = "\
 定义 阶乘(甲: 整数) -> 整数:
     如果 甲 <= 1:
         返回 1
     返回 甲 * 阶乘(甲 - 1)
 ";
-        对拍(src, "阶乘", &[&[1], &[5], &[10]]);
+        对拍(来源, "阶乘", &[&[1], &[5], &[10]]);
     }
 
     #[test]
     fn 三个函数互相调用() {
-        let src = "\
+        let 来源 = "\
 定义 甲(数: 整数) -> 整数:
     返回 数 + 1
 
@@ -832,28 +832,28 @@ mod tests {
 定义 丙(数: 整数) -> 整数:
     返回 乙(数) + 甲(数)
 ";
-        对拍(src, "丙", &[&[1], &[10]]);
+        对拍(来源, "丙", &[&[1], &[10]]);
     }
 
     #[test]
     fn 条件表达式() {
-        let src = "\
+        let 来源 = "\
 定义 选(甲: 整数) -> 整数:
     返回 1 如果 甲 > 0 否则 0
 ";
-        对拍(src, "选", &[&[5], &[-5]]);
+        对拍(来源, "选", &[&[5], &[-5]]);
     }
 
     #[test]
     fn 非整数函数被跳过() {
-        let src = "\
+        let 来源 = "\
 定义 文本函数(名: 文本) -> 文本:
     返回 名
 
 定义 整数函数(数: 整数) -> 整数:
     返回 数 * 3
 ";
-        let module = crate::解析器::解析_源码(src, "测试").expect("解析失败");
+        let module = crate::解析器::解析_源码(来源, "测试").expect("解析失败");
         let (m, skipped) = 编译模块(&module);
         assert_eq!(m.函数.len(), 1, "应当只编出一个函数");
         assert_eq!(m.函数[0].名称, "整数函数");

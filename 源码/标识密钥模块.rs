@@ -5,8 +5,8 @@ fn 随机字节(n: usize) -> Vec<u8> {
     let mut 输出: Vec<u8> = Vec::with_capacity(n + 8);
     let mut counter: u64 = 0;
     while 输出.len() < n {
-        let st = std::collections::hash_map::RandomState::new();
-        let mut h = st.build_hasher();
+        let 状态 = std::collections::hash_map::RandomState::new();
+        let mut h = 状态.build_hasher();
         h.write_u64(counter);
         let nanos = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
@@ -35,8 +35,8 @@ fn 生成唯一标识四(_虚拟机: &mut 虚拟机, _args: Vec<值>) -> Result<
     )))
 }
 
-fn 密钥令牌十六进制(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let _ = vm;
+fn 密钥令牌十六进制(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let _ = 虚机;
     let n = match 实参.first() {
         Some(值::整数(n)) => (*n).max(0) as usize,
         _ => 32,
@@ -46,8 +46,8 @@ fn 密钥令牌十六进制(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值,
     Ok(文本值(&hex))
 }
 
-fn 密钥令牌字节(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let _ = vm;
+fn 密钥令牌字节(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let _ = 虚机;
     let n = match 实参.first() {
         Some(值::整数(n)) => (*n).max(0) as usize,
         _ => 32,
@@ -55,9 +55,9 @@ fn 密钥令牌字节(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运�
     Ok(值::字节串(std::rc::Rc::new(随机字节(n))))
 }
 
-fn 密钥选择(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+fn 密钥选择(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 项目 = match 实参.first() {
-        Some(v) => vm.迭代为列表(v)?,
+        Some(v) => 虚机.迭代为列表(v)?,
         None => return Err(运行时错误::新建("TypeError", "选择元素() 需要序列")),
     };
     if 项目.is_empty() {

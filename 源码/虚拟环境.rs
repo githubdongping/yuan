@@ -5,30 +5,30 @@
 
 /// `创建(目录)` → `{目录, 解释器}`；已存在则直接复用（存在 `Scripts\源语言.exe` 时）。
 fn 虚拟环境创建(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let dir = 字符串(&实参, 0)?;
-    let 根 = std::path::PathBuf::from(&dir);
+    let 目录 = 字符串(&实参, 0)?;
+    let 根 = std::path::PathBuf::from(&目录);
     let 脚本目录 = 根.join("Scripts");
     std::fs::create_dir_all(&脚本目录)
         .map_err(|e| 文本错误(format!("创建虚拟环境目录失败：{}", e)))?;
-    let exe = std::env::current_exe()
+    let 可执行文件 = std::env::current_exe()
         .map_err(|e| 文本错误(format!("取不到解释器路径：{}", e)))?;
-    let target = 脚本目录.join("源语言.exe");
-    let copied = if target.exists() {
+    let 目标 = 脚本目录.join("源语言.exe");
+    let copied = if 目标.exists() {
         true
     } else {
-        std::fs::copy(&exe, &target).is_ok()
+        std::fs::copy(&可执行文件, &目标).is_ok()
     };
     if !copied {
         return Err(文本错误(format!(
             "复制解释器失败：{} → {}",
-            exe.display(),
-            target.display()
+            可执行文件.display(),
+            目标.display()
         )));
     }
     let cfg = 根.join("源语言虚拟环境.cfg");
     let body = format!(
         "home = {}\ninclude-system-site-packages = false\nversion = {}\n",
-        exe.parent().map(|p| p.display().to_string()).unwrap_or_default(),
+        可执行文件.parent().map(|p| p.display().to_string()).unwrap_or_default(),
         env!("CARGO_PKG_VERSION")
     );
     std::fs::write(&cfg, body).map_err(|e| 文本错误(format!("写配置文件失败：{}", e)))?;
@@ -40,7 +40,7 @@ fn 虚拟环境创建(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<�
     );
     d.插入(
         值::文本(Rc::from("解释器")),
-        文本值(target.display().to_string()),
+        文本值(目标.display().to_string()),
     );
     d.插入(
         值::文本(Rc::from("激活脚本")),
@@ -77,8 +77,8 @@ fn 写激活脚本(
 
 /// `激活脚本(目录)` → `[.bat, .ps1]` 路径列表；缺失则 `值错误`。
 fn 虚拟环境脚本(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let dir = 字符串(&实参, 0)?;
-    let 脚本目录 = std::path::PathBuf::from(&dir).join("Scripts");
+    let 目录 = 字符串(&实参, 0)?;
+    let 脚本目录 = std::path::PathBuf::from(&目录).join("Scripts");
     let bat = 脚本目录.join("激活.bat");
     let ps1 = 脚本目录.join("Activate.ps1");
     if !bat.is_file() || !ps1.is_file() {
@@ -92,13 +92,13 @@ fn 虚拟环境脚本(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<�
 
 /// `是虚拟环境(目录?)`：目录里有 `Scripts\源语言.exe` 就算。
 fn 虚拟环境是否(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let dir = match 实参.first() {
+    let 目录 = match 实参.first() {
         Some(值::文本(s)) => s.to_string(),
         _ => std::env::current_dir()
             .map(|p| p.display().to_string())
             .unwrap_or_default(),
     };
-    let ok = std::path::Path::new(&dir)
+    let ok = std::path::Path::new(&目录)
         .join("Scripts")
         .join("源语言.exe")
         .is_file();

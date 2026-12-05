@@ -6,9 +6,9 @@ use std::io::{Read, Write};
 use std::net::TcpStream;
 use std::time::Duration;
 
-fn 网络字典(pairs: Vec<(&str, 值)>) -> 值 {
+fn 网络字典(对组: Vec<(&str, 值)>) -> 值 {
     let mut d = 字典::新建();
-    for (k, v) in pairs {
+    for (k, v) in 对组 {
         d.插入(值::文本(Rc::from(k)), v);
     }
     值::新建字典(d)
@@ -23,14 +23,14 @@ fn 网络文本(v: &值) -> Result<String, 运行时错误> {
 
 /// `解析网址("http://example.com:8080/a/b?q=1")` → `{方案, 主机, 端口, 路径, 查询}`。
 fn 网络解析网址(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let url = 字符串(&实参, 0)?;
-    let (scheme, rest) = match url.find("://") {
-        Some(i) => (url[..i].to_string(), url[i + 3..].to_string()),
-        None => (String::new(), url.clone()),
+    let 网址 = 字符串(&实参, 0)?;
+    let (scheme, 其余) = match 网址.find("://") {
+        Some(i) => (网址[..i].to_string(), 网址[i + 3..].to_string()),
+        None => (String::new(), 网址.clone()),
     };
-    let (authority, path_part) = match rest.find('/') {
-        Some(i) => (rest[..i].to_string(), rest[i..].to_string()),
-        None => (rest.clone(), "/".to_string()),
+    let (authority, path_part) = match 其余.find('/') {
+        Some(i) => (其余[..i].to_string(), 其余[i..].to_string()),
+        None => (其余.clone(), "/".to_string()),
     };
     let (host, port) = match authority.rfind(':') {
         Some(i) => (
@@ -61,29 +61,29 @@ fn 网络解析网址(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<�
 }
 
 fn 网络打开(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let url = 字符串(&实参, 0)?;
+    let 网址 = 字符串(&实参, 0)?;
     let timeout_ms = match 实参.get(1) {
         Some(值::整数(n)) => *n,
         _ => 5000,
     };
-    if !url.starts_with("http://") {
+    if !网址.starts_with("http://") {
         return Err(运行时错误::新建(
             "OSError",
-            format!("只支持 http:// 网址：{}", url),
+            format!("只支持 http:// 网址：{}", 网址),
         ));
     }
-    let rest = &url[7..];
-    let (authority, path) = match rest.find('/') {
-        Some(i) => (&rest[..i], &rest[i..]),
-        None => (rest, "/"),
+    let 其余 = &网址[7..];
+    let (authority, path) = match 其余.find('/') {
+        Some(i) => (&其余[..i], &其余[i..]),
+        None => (其余, "/"),
     };
     let (host, port) = match authority.rfind(':') {
         Some(i) => (&authority[..i], authority[i + 1..].parse::<u16>().unwrap_or(80)),
         None => (authority, 80),
     };
-    let addr = format!("{}:{}", host, port);
-    let mut stream = TcpStream::connect(&addr)
-        .map_err(|e| 运行时错误::新建("OSError", format!("连接 {} 失败：{}", addr, e)))?;
+    let 地址 = format!("{}:{}", host, port);
+    let mut stream = TcpStream::connect(&地址)
+        .map_err(|e| 运行时错误::新建("OSError", format!("连接 {} 失败：{}", 地址, e)))?;
     let _ = stream.set_read_timeout(Some(Duration::from_millis(timeout_ms as u64)));
     let _ = stream.set_write_timeout(Some(Duration::from_millis(timeout_ms as u64)));
     let req = format!(
@@ -93,11 +93,11 @@ fn 网络打开(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运
     stream
         .write_all(req.as_bytes())
         .map_err(|e| 运行时错误::新建("OSError", format!("发送请求失败：{}", e)))?;
-    let mut buf: Vec<u8> = Vec::new();
+    let mut 缓冲: Vec<u8> = Vec::new();
     stream
-        .read_to_end(&mut buf)
+        .read_to_end(&mut 缓冲)
         .map_err(|e| 运行时错误::新建("OSError", format!("读取响应失败：{}", e)))?;
-    let 文本错误 = String::from_utf8_lossy(&buf).to_string();
+    let 文本错误 = String::from_utf8_lossy(&缓冲).to_string();
     let (head, body) = match 文本错误.find("\r\n\r\n") {
         Some(i) => (文本错误[..i].to_string(), 文本错误[i + 4..].to_string()),
         None => (文本错误.clone(), String::new()),
@@ -115,8 +115,8 @@ fn 网络打开(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运
     ]))
 }
 
-fn 网络获取(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let r = 网络打开(vm, 实参)?;
+fn 网络获取(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let r = 网络打开(虚机, 实参)?;
     if let 值::字典(d) = &r {
         if let Some(v) = d.borrow().取(&值::文本(Rc::from("正文"))) {
             return Ok(v.clone());
@@ -171,7 +171,7 @@ fn 调度进入(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运
     Ok(值::空)
 }
 
-fn 调度运行(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+fn 调度运行(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let sched = 取实参(&实参, 0)?;
     let 项目 = 调度项(&sched)?;
     let mut tasks: Vec<值> = 项目.borrow().clone();
@@ -195,7 +195,7 @@ fn 调度运行(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时�
                 _ => Vec::new(),
             };
             drop(d);
-            vm.调用值(&函数, params, Vec::new())?;
+            虚机.调用值(&函数, params, Vec::new())?;
         }
     }
     Ok(值::空)
@@ -239,9 +239,9 @@ fn 选择器注册(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 
     let 项目 = 选择器项(&sel)?;
     let 对象 = 取实参(&实参, 1)?;
     let ev = 实参.get(2).cloned().unwrap_or(值::文本(Rc::from("读")));
-    let key = 网络字典(vec![("对象", 对象), ("事件", ev)]);
-    项目.borrow_mut().push(key.clone());
-    Ok(key)
+    let 键 = 网络字典(vec![("对象", 对象), ("事件", ev)]);
+    项目.borrow_mut().push(键.clone());
+    Ok(键)
 }
 
 fn 选择器选择(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {

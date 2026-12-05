@@ -99,11 +99,11 @@ struct 元素 {
     子: Vec<元素>,
 }
 
-fn 解析元素(ch: &[char], 位置: &mut usize) -> Result<元素, String> {
+fn 解析元素(字符: &[char], 位置: &mut usize) -> Result<元素, String> {
     *位置 += 1; // '<'
     let mut 标签 = String::new();
-    while *位置 < ch.len() {
-        let c = ch[*位置];
+    while *位置 < 字符.len() {
+        let c = 字符[*位置];
         if c == '>' || c == '/' || c.is_whitespace() {
             break;
         }
@@ -115,44 +115,44 @@ fn 解析元素(ch: &[char], 位置: &mut usize) -> Result<元素, String> {
     }
     let mut 属性 = Vec::new();
     loop {
-        while *位置 < ch.len() && ch[*位置].is_whitespace() {
+        while *位置 < 字符.len() && 字符[*位置].is_whitespace() {
             *位置 += 1;
         }
-        if *位置 >= ch.len() {
+        if *位置 >= 字符.len() {
             return Err("元素未闭合".into());
         }
-        if ch[*位置] == '/' {
+        if 字符[*位置] == '/' {
             *位置 += 1;
-            if *位置 < ch.len() && ch[*位置] == '>' {
+            if *位置 < 字符.len() && 字符[*位置] == '>' {
                 *位置 += 1;
             }
             return Ok(元素 { 标签, 属性, 文本: String::new(), 子: Vec::new() });
         }
-        if ch[*位置] == '>' {
+        if 字符[*位置] == '>' {
             *位置 += 1;
             break;
         }
         let mut 名 = String::new();
-        while *位置 < ch.len() && ch[*位置] != '=' && ch[*位置] != '>' && !ch[*位置].is_whitespace() {
-            名.push(ch[*位置]);
+        while *位置 < 字符.len() && 字符[*位置] != '=' && 字符[*位置] != '>' && !字符[*位置].is_whitespace() {
+            名.push(字符[*位置]);
             *位置 += 1;
         }
-        while *位置 < ch.len() && ch[*位置].is_whitespace() {
+        while *位置 < 字符.len() && 字符[*位置].is_whitespace() {
             *位置 += 1;
         }
         let mut 值 = String::new();
-        if *位置 < ch.len() && ch[*位置] == '=' {
+        if *位置 < 字符.len() && 字符[*位置] == '=' {
             *位置 += 1;
-            while *位置 < ch.len() && ch[*位置].is_whitespace() {
+            while *位置 < 字符.len() && 字符[*位置].is_whitespace() {
                 *位置 += 1;
             }
-            let quote = if *位置 < ch.len() { ch[*位置] } else { '"' };
+            let 引号 = if *位置 < 字符.len() { 字符[*位置] } else { '"' };
             *位置 += 1;
-            while *位置 < ch.len() && ch[*位置] != quote {
-                值.push(ch[*位置]);
+            while *位置 < 字符.len() && 字符[*位置] != 引号 {
+                值.push(字符[*位置]);
                 *位置 += 1;
             }
-            if *位置 < ch.len() {
+            if *位置 < 字符.len() {
                 *位置 += 1;
             }
         }
@@ -161,51 +161,51 @@ fn 解析元素(ch: &[char], 位置: &mut usize) -> Result<元素, String> {
     let mut 文本 = String::new();
     let mut 子 = Vec::new();
     loop {
-        if *位置 >= ch.len() {
+        if *位置 >= 字符.len() {
             return Err("元素内容未闭合".into());
         }
-        if ch[*位置] == '<' {
-            if ch.get(*位置 + 1) == Some(&'/') {
+        if 字符[*位置] == '<' {
+            if 字符.get(*位置 + 1) == Some(&'/') {
                 *位置 += 2;
-                while *位置 < ch.len() && ch[*位置] != '>' {
+                while *位置 < 字符.len() && 字符[*位置] != '>' {
                     *位置 += 1;
                 }
-                if *位置 < ch.len() {
+                if *位置 < 字符.len() {
                     *位置 += 1;
                 }
                 break;
             }
-            if ch.get(*位置 + 1) == Some(&'!') {
+            if 字符.get(*位置 + 1) == Some(&'!') {
                 // 注释或 CDATA
-                if ch.get(*位置 + 2) == Some(&'-') {
-                    while *位置 + 2 < ch.len()
-                        && !(ch[*位置] == '-' && ch[*位置 + 1] == '-' && ch[*位置 + 2] == '>')
+                if 字符.get(*位置 + 2) == Some(&'-') {
+                    while *位置 + 2 < 字符.len()
+                        && !(字符[*位置] == '-' && 字符[*位置 + 1] == '-' && 字符[*位置 + 2] == '>')
                     {
                         *位置 += 1;
                     }
-                    *位置 = (*位置 + 3).min(ch.len());
+                    *位置 = (*位置 + 3).min(字符.len());
                 } else {
                     *位置 += 2;
-                    while *位置 < ch.len() && ch[*位置] != '>' {
+                    while *位置 < 字符.len() && 字符[*位置] != '>' {
                         *位置 += 1;
                     }
-                    if *位置 < ch.len() {
+                    if *位置 < 字符.len() {
                         *位置 += 1;
                     }
                 }
                 continue;
             }
-            if ch.get(*位置 + 1) == Some(&'?') {
-                while *位置 + 1 < ch.len() && !(ch[*位置] == '?' && ch[*位置 + 1] == '>') {
+            if 字符.get(*位置 + 1) == Some(&'?') {
+                while *位置 + 1 < 字符.len() && !(字符[*位置] == '?' && 字符[*位置 + 1] == '>') {
                     *位置 += 1;
                 }
-                *位置 = (*位置 + 2).min(ch.len());
+                *位置 = (*位置 + 2).min(字符.len());
                 continue;
             }
-            子.push(解析元素(ch, 位置)?);
+            子.push(解析元素(字符, 位置)?);
             continue;
         }
-        文本.push(ch[*位置]);
+        文本.push(字符[*位置]);
         *位置 += 1;
     }
     Ok(元素 { 标签, 属性, 文本: 文本.trim().to_string(), 子 })
@@ -232,15 +232,15 @@ fn 元素到值(e: &元素) -> 值 {
 
 fn 标记解析(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 文本错误 = 字符串(&实参, 0)?;
-    let ch: Vec<char> = 文本错误.chars().collect();
+    let 字符: Vec<char> = 文本错误.chars().collect();
     let mut 位置 = 0;
-    while 位置 < ch.len() && ch[位置] != '<' {
+    while 位置 < 字符.len() && 字符[位置] != '<' {
         位置 += 1;
     }
-    if 位置 >= ch.len() {
+    if 位置 >= 字符.len() {
         return Err(运行时错误::新建("ValueError", "没有找到元素"));
     }
-    let 根 = 解析元素(&ch, &mut 位置).map_err(|m| 运行时错误::新建("ValueError", &m))?;
+    let 根 = 解析元素(&字符, &mut 位置).map_err(|m| 运行时错误::新建("ValueError", &m))?;
     Ok(元素到值(&根))
 }
 
@@ -274,16 +274,16 @@ fn 收集(v: &值, 名称: &str, 输出: &mut Vec<值>) {
 }
 
 fn 标记查找(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let tree = 实参.get(0).cloned().ok_or_else(|| 运行时错误::新建("TypeError", "查找 需要两个参数（元素, 标签）"))?;
+    let 树 = 实参.get(0).cloned().ok_or_else(|| 运行时错误::新建("TypeError", "查找 需要两个参数（元素, 标签）"))?;
     let 名称 = 字符串(&实参, 1)?;
-    Ok(查找(&tree, &名称).unwrap_or(值::空))
+    Ok(查找(&树, &名称).unwrap_or(值::空))
 }
 
 fn 标记查找全部(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let tree = 实参.get(0).cloned().ok_or_else(|| 运行时错误::新建("TypeError", "查找全部 需要两个参数（元素, 标签）"))?;
+    let 树 = 实参.get(0).cloned().ok_or_else(|| 运行时错误::新建("TypeError", "查找全部 需要两个参数（元素, 标签）"))?;
     let 名称 = 字符串(&实参, 1)?;
     let mut 输出 = Vec::new();
-    收集(&tree, &名称, &mut 输出);
+    收集(&树, &名称, &mut 输出);
     Ok(值::列表(std::rc::Rc::new(std::cell::RefCell::new(输出))))
 }
 
@@ -305,7 +305,7 @@ fn 标记取(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行
 }
 
 fn 标记找文本(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let tree = 实参
+    let 树 = 实参
         .get(0)
         .cloned()
         .ok_or_else(|| 运行时错误::新建("TypeError", "找文本 需要至少两个参数（元素, 标签）"))?;
@@ -314,7 +314,7 @@ fn 标记找文本(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 
         Some(v) => v.clone(),
         None => 值::文本("".into()),
     };
-    match 查找(&tree, &名称) {
+    match 查找(&树, &名称) {
         Some(e) => match 取字段(&e, "文本") {
             Some(t) => Ok(t),
             None => Ok(default),
@@ -340,12 +340,12 @@ fn 收集文本(v: &值, 输出: &mut Vec<值>) {
 }
 
 fn 标记遍历文本(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let tree = 实参
+    let 树 = 实参
         .get(0)
         .cloned()
         .ok_or_else(|| 运行时错误::新建("TypeError", "遍历文本 需要一个元素"))?;
     let mut 输出 = Vec::new();
-    收集文本(&tree, &mut 输出);
+    收集文本(&树, &mut 输出);
     Ok(值::列表(std::rc::Rc::new(std::cell::RefCell::new(输出))))
 }
 
@@ -411,12 +411,12 @@ fn 序列化(e: &值, 输出: &mut String) {
 }
 
 fn 标记转文本(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let tree = 实参
+    let 树 = 实参
         .get(0)
         .cloned()
         .ok_or_else(|| 运行时错误::新建("TypeError", "转文本 需要一个元素"))?;
     let mut 输出 = String::new();
-    序列化(&tree, &mut 输出);
+    序列化(&树, &mut 输出);
     Ok(值::文本(输出.into()))
 }
 
@@ -425,12 +425,12 @@ fn 标记添加(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运
         .get(0)
         .cloned()
         .ok_or_else(|| 运行时错误::新建("TypeError", "添加子元素 需要两个参数（父元素, 子元素）"))?;
-    let child = 实参
+    let 子项 = 实参
         .get(1)
         .cloned()
         .ok_or_else(|| 运行时错误::新建("TypeError", "添加子元素 需要两个参数（父元素, 子元素）"))?;
     if let Some(值::列表(l)) = 取字段(&父, "子元素") {
-        l.borrow_mut().push(child);
+        l.borrow_mut().push(子项);
     }
     Ok(父)
 }
@@ -539,12 +539,12 @@ fn 替换核心(_虚拟机: &mut 虚拟机, 实参: Vec<值>, safe: bool) -> Res
     Ok(值::文本(输出.into()))
 }
 
-fn 标记替换(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    替换核心(vm, 实参, false)
+fn 标记替换(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    替换核心(虚机, 实参, false)
 }
 
-fn 标记安全替换(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    替换核心(vm, 实参, true)
+fn 标记安全替换(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    替换核心(虚机, 实参, true)
 }
 
 pub fn 建文本模板() -> 值 {

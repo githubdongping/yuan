@@ -177,16 +177,16 @@ impl 事件循环对象 {
                 }
             }
         };
-        let id = self.下一个编号;
+        let 标识 = self.下一个编号;
         self.下一个编号 += 1;
         let 名称 = 帧.名称.clone();
         if handle.borrow().是待定() {
             // 交进来的把手还没完成，任务结束后由 loop 完成它。
         }
         self.任务表.insert(
-            id,
+            标识,
             Rc::new(RefCell::new(任务 {
-                编号: id,
+                编号: 标识,
                 名称: 名称,
                 帧列表: vec![帧],
                 等待中: None,
@@ -195,19 +195,19 @@ impl 事件循环对象 {
                 句柄: handle.clone(),
             })),
         );
-        self.就绪.push_back(id);
+        self.就绪.push_back(标识);
         Ok(())
     }
 
     /// 未来完成：把它名下的任务放回就绪队列。
     pub fn 唤醒(&mut self, waiters: Vec<u64>) {
-        for id in waiters {
-            self.就绪.push_back(id);
+        for 标识 in waiters {
+            self.就绪.push_back(标识);
         }
     }
 
     /// 走一步。返回 `false` 表示既没有可跑的任务，也没有还没到点的定时器。
-    fn 步进(&mut self, vm: &mut 虚拟机) -> Result<bool, 运行时错误> {
+    fn 步进(&mut self, 虚机: &mut 虚拟机) -> Result<bool, 运行时错误> {
         self.步数 += 1;
         if self.步数 > self.步数上限 {
             return Err(运行时错误::新建(
@@ -217,22 +217,22 @@ impl 事件循环对象 {
         }
 
         // 0. 任务运行期间用 `创建任务` / `睡眠` / `完成` 登记的东西，先收进来。
-        if !vm.待定唤醒.is_empty() {
-            let ids: Vec<u64> = vm.待定唤醒.drain(..).collect();
-            for id in ids {
-                self.就绪.push_back(id);
+        if !虚机.待定唤醒.is_empty() {
+            let ids: Vec<u64> = 虚机.待定唤醒.drain(..).collect();
+            for 标识 in ids {
+                self.就绪.push_back(标识);
             }
             return Ok(true);
         }
-        if !vm.待定提交.is_empty() {
-            let submits: Vec<_> = vm.待定提交.drain(..).collect();
+        if !虚机.待定提交.is_empty() {
+            let submits: Vec<_> = 虚机.待定提交.drain(..).collect();
             for (coro, handle) in submits {
                 self.接管(&coro, handle)?;
             }
             return Ok(true);
         }
-        if !vm.待定定时器.is_empty() {
-            let timers: Vec<_> = vm.待定定时器.drain(..).collect();
+        if !虚机.待定定时器.is_empty() {
+            let timers: Vec<_> = 虚机.待定定时器.drain(..).collect();
             for (at, f) in timers {
                 self.定时器表.push((at, f));
             }
@@ -259,8 +259,8 @@ impl 事件循环对象 {
         }
 
         // 2. 有就绪任务就跑一个。
-        if let Some(id) = self.就绪.pop_front() {
-            self.恢复(vm, id)?;
+        if let Some(标识) = self.就绪.pop_front() {
+            self.恢复(虚机, 标识)?;
             return Ok(true);
         }
 
@@ -275,15 +275,15 @@ impl 事件循环对象 {
         Ok(false)
     }
 
-    fn 恢复(&mut self, vm: &mut 虚拟机, id: u64) -> Result<(), 运行时错误> {
-        let task = match self.任务表.get(&id) {
+    fn 恢复(&mut self, 虚机: &mut 虚拟机, 标识: u64) -> Result<(), 运行时错误> {
+        let task = match self.任务表.get(&标识) {
             Some(t) => t.clone(),
             None => return Ok(()),
         };
         if task.borrow().已完成 {
             return Ok(());
         }
-        vm.恢复任务(&task)?;
+        虚机.恢复任务(&task)?;
         let (done, waiting, result) = {
             let t = task.borrow();
             (t.已完成, t.等待中.clone(), t.结果值.clone())
@@ -298,17 +298,17 @@ impl 事件循环对象 {
         }
         if let Some(f) = waiting {
             if f.borrow().是待定() {
-                f.borrow_mut().等待者.push(id);
+                f.borrow_mut().等待者.push(标识);
             } else {
-                self.就绪.push_back(id);
+                self.就绪.push_back(标识);
             }
         }
         Ok(())
     }
 
     /// 跑到所有任务结束、所有定时器到点为止。
-    pub fn 运行(&mut self, vm: &mut 虚拟机) -> Result<(), 运行时错误> {
-        while self.步进(vm)? {}
+    pub fn 运行(&mut self, 虚机: &mut 虚拟机) -> Result<(), 运行时错误> {
+        while self.步进(虚机)? {}
         // 剩下的都是「等一个永远不会被完成的未来」。
         let stuck: Vec<String> = self
             .任务表

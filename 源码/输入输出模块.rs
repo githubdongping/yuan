@@ -1,8 +1,8 @@
 // 输入输出（io）模块：内存里的文本/字节缓冲（StringIO / BytesIO 子集）。
 
-fn 输入输出新建(kind: &str) -> 值 {
+fn 输入输出新建(种类2: &str) -> 值 {
     let mut d = 字典::新建();
-    d.插入(文本值(kind), 值::布尔(true));
+    d.插入(文本值(种类2), 值::布尔(true));
     d.插入(文本值("数据"), 文本值(""));
     d.插入(文本值("字节数据"), 值::字节串(std::rc::Rc::new(Vec::new())));
     d.插入(文本值("位置"), 值::整数(0));
@@ -11,13 +11,13 @@ fn 输入输出新建(kind: &str) -> 值 {
 }
 
 /// 取出字典字段。
-fn 输入输出取(d: &std::rc::Rc<std::cell::RefCell<字典>>, key: &str) -> Option<值> {
-    d.borrow().取(&文本值(key)).cloned()
+fn 输入输出取(d: &std::rc::Rc<std::cell::RefCell<字典>>, 键: &str) -> Option<值> {
+    d.borrow().取(&文本值(键)).cloned()
 }
 
 /// 写入字典字段。
-fn 输入输出写入(d: &std::rc::Rc<std::cell::RefCell<字典>>, key: &str, v: 值) {
-    d.borrow_mut().插入(文本值(key), v);
+fn 输入输出写入(d: &std::rc::Rc<std::cell::RefCell<字典>>, 键: &str, v: 值) {
+    d.borrow_mut().插入(文本值(键), v);
 }
 
 fn 输入输出缓冲(实参: &[值], en: &str) -> Result<std::rc::Rc<std::cell::RefCell<字典>>, 运行时错误> {
@@ -64,7 +64,7 @@ fn 字节缓冲构造(_虚拟机: &mut 虚拟机, _args: Vec<值>) -> Result<值
     Ok(输入输出新建("字节"))
 }
 
-fn 输入输出写(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+fn 输入输出写(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let d = 输入输出缓冲(&实参, "write")?;
     输入输出检查(&d)?;
     let v = 实参
@@ -74,12 +74,12 @@ fn 输入输出写(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行�
     let n: i64 = if matches!(输入输出取(&d, "文本"), Some(值::布尔(true))) {
         let s = match &v {
             值::文本(s) => s.to_string(),
-            其他 => vm.转文本(其他)?,
+            其他 => 虚机.转文本(其他)?,
         };
         let cnt = s.chars().count() as i64;
-        let mut buf = 输入输出取文本(&d);
-        buf.push_str(&s);
-        输入输出写入(&d, "数据", 文本值(&buf));
+        let mut 缓冲 = 输入输出取文本(&d);
+        缓冲.push_str(&s);
+        输入输出写入(&d, "数据", 文本值(&缓冲));
         cnt
     } else {
         let b = match &v {
@@ -92,22 +92,22 @@ fn 输入输出写(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行�
                 ))
             }
         };
-        let mut buf = 输入输出取字节(&d);
-        buf.extend_from_slice(&b);
-        输入输出写入(&d, "字节数据", 值::字节串(std::rc::Rc::new(buf)));
+        let mut 缓冲 = 输入输出取字节(&d);
+        缓冲.extend_from_slice(&b);
+        输入输出写入(&d, "字节数据", 值::字节串(std::rc::Rc::new(缓冲)));
         b.len() as i64
     };
-    let cur = match 输入输出取(&d, "位置") {
+    let 当前 = match 输入输出取(&d, "位置") {
         Some(值::整数(x)) => x,
         _ => 0,
     };
-    输入输出写入(&d, "位置", 值::整数(cur + n));
+    输入输出写入(&d, "位置", 值::整数(当前 + n));
     Ok(值::整数(n))
 }
 
-fn 输入输出取值(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+fn 输入输出取值(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let d = 输入输出缓冲(&实参, "getvalue")?;
-    let _ = vm;
+    let _ = 虚机;
     if matches!(输入输出取(&d, "文本"), Some(值::布尔(true))) {
         Ok(文本值(&输入输出取文本(&d)))
     } else {
@@ -134,79 +134,79 @@ fn 输入输出查找(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<�
     Ok(值::整数(位置))
 }
 
-fn 输入输出读(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+fn 输入输出读(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let d = 输入输出缓冲(&实参, "read")?;
     输入输出检查(&d)?;
-    let _ = vm;
-    let start = match 输入输出取(&d, "位置") {
+    let _ = 虚机;
+    let 起点 = match 输入输出取(&d, "位置") {
         Some(值::整数(n)) => n.max(0) as usize,
         _ => 0,
     };
-    let limit = match 实参.get(1) {
+    let 限制 = match 实参.get(1) {
         Some(值::整数(n)) => Some((*n).max(0) as usize),
         _ => None,
     };
     if matches!(输入输出取(&d, "文本"), Some(值::布尔(true))) {
-        let buf: Vec<char> = 输入输出取文本(&d).chars().collect();
-        let end = match limit {
-            Some(n) => (start + n).min(buf.len()),
-            None => buf.len(),
+        let 缓冲: Vec<char> = 输入输出取文本(&d).chars().collect();
+        let end = match 限制 {
+            Some(n) => (起点 + n).min(缓冲.len()),
+            None => 缓冲.len(),
         };
-        let 输出: String = buf[start.min(buf.len())..end].iter().collect();
+        let 输出: String = 缓冲[起点.min(缓冲.len())..end].iter().collect();
         输入输出写入(&d, "位置", 值::整数(end as i64));
         Ok(文本值(&输出))
     } else {
-        let buf = 输入输出取字节(&d);
-        let end = match limit {
-            Some(n) => (start + n).min(buf.len()),
-            None => buf.len(),
+        let 缓冲 = 输入输出取字节(&d);
+        let end = match 限制 {
+            Some(n) => (起点 + n).min(缓冲.len()),
+            None => 缓冲.len(),
         };
-        let 输出 = buf[start.min(buf.len())..end].to_vec();
+        let 输出 = 缓冲[起点.min(缓冲.len())..end].to_vec();
         输入输出写入(&d, "位置", 值::整数(end as i64));
         Ok(值::字节串(std::rc::Rc::new(输出)))
     }
 }
 
-fn 输入输出读行(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+fn 输入输出读行(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let d = 输入输出缓冲(&实参, "readline")?;
     输入输出检查(&d)?;
-    let _ = vm;
-    let start = match 输入输出取(&d, "位置") {
+    let _ = 虚机;
+    let 起点 = match 输入输出取(&d, "位置") {
         Some(值::整数(n)) => n.max(0) as usize,
         _ => 0,
     };
     if matches!(输入输出取(&d, "文本"), Some(值::布尔(true))) {
-        let buf: Vec<char> = 输入输出取文本(&d).chars().collect();
-        let s = start.min(buf.len());
+        let 缓冲: Vec<char> = 输入输出取文本(&d).chars().collect();
+        let s = 起点.min(缓冲.len());
         let mut i = s;
-        while i < buf.len() && buf[i] != '\n' {
+        while i < 缓冲.len() && 缓冲[i] != '\n' {
             i += 1;
         }
-        if i < buf.len() {
+        if i < 缓冲.len() {
             i += 1;
         }
-        let 输出: String = buf[s..i].iter().collect();
+        let 输出: String = 缓冲[s..i].iter().collect();
         输入输出写入(&d, "位置", 值::整数(i as i64));
         Ok(文本值(&输出))
     } else {
-        let buf = 输入输出取字节(&d);
-        let s = start.min(buf.len());
+        let 缓冲 = 输入输出取字节(&d);
+        let s = 起点.min(缓冲.len());
         let mut i = s;
-        while i < buf.len() && buf[i] != b'\n' {
+        while i < 缓冲.len() && 缓冲[i] != b'\n' {
             i += 1;
         }
-        if i < buf.len() {
+        if i < 缓冲.len() {
             i += 1;
         }
-        let 输出 = buf[s..i].to_vec();
+        let 输出 = 缓冲[s..i].to_vec();
         输入输出写入(&d, "位置", 值::整数(i as i64));
         Ok(值::字节串(std::rc::Rc::new(输出)))
     }
 }
 
-fn 输入输出关闭(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+fn 输入输出关闭(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let d = 输入输出缓冲(&实参, "close")?;
-    let _ = vm;
+    let _ = 虚机;
     输入输出写入(&d, "关闭", 值::布尔(true));
     Ok(值::空)
 }

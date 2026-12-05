@@ -1,0 +1,216 @@
+import io, os, re, sys, collections
+
+# 自动把自有英文标识符改成中文。
+# 规则：① 局部变量/参数按文件处理，目标中文名若在同文件已存在则跳过；
+#       ② 结构体/枚举字段名跨文件统一改名（定义 + 所有使用点）；
+#       ③ 跳过 Rust 宏调用（名字后面跟 '!'）与标准库 API。
+ROOT = r'D:\8\源语言'; SRC = os.path.join(ROOT, '源码')
+
+MAP = {
+ 'vm': '虚机', 'it': '迭代项', 'idx': '下标', 'src': '来源', 'parts': '片段',
+ 'part': '部分', 'piece': '块', 'pieces': '片段集', 'key': '键', 'keys': '键集', 'name': '名称',
+ 'names': '名称集', 'end': '结束', 'ends': '结束集', 'pat': '模式', 'data': '数据',
+ 'base': '基准', 'buf': '缓冲', 'cur': '当前', 'start': '起点', 'line': '行',
+ 'lines': '行集', 'body': '主体', 'result': '结果', 'res': '结果2', 'reg': '寄存器', 'regs': '寄存器集',
+ 'sep': '分隔符', 'inner': '内部', 'code': '代码', 'target': '目标', 'lst': '列表值', 'list': '列表项',
+ 'module': '模块', 'acc': '累加器', 'fields': '字段集', 'field': '字段', 'slot': '槽位', 'slots': '槽位集',
+ 'this': '自身', 'vals': '值集', 'val': '值项', 'at': '位置', 'pairs': '对组',
+ 'pair': '对', 'bv': '字节值', 'ch': '字符', 'raw': '原文',
+ 'count': '计数', 'table': '表', 'tables': '表集', 'rest': '其余', 'total': '合计', 'op': '操作',
+ 'width': '宽度', 'all': '全部', 'st': '状态', 'vt': '值类型', 'dir': '目录',
+ 'exe': '可执行文件', 'kw': '关键字', 'row': '行项', 'rows': '行集', 'exc': '异常', 'days': '天数',
+ 'subject': '主体文本', 'shown': '已显示', 'den': '分母', 'num': '分子', 'hit': '命中',
+ 'addr': '地址', 'sec': '秒', 'secs': '秒集', 'head': '头部', 'to': '终点', 'child': '子项',
+ 'item': '条目', 'items': '条目集', 'limit': '限制', 'cond': '条件', 'ctx': '上下文', 'text': '文本',
+ 'msg': '消息', 'err': '错误', 'tmp': '临时', 'pos': '位置2',
+ 'n': '数量', 'size': '大小', 'off': '偏移', 'step': '步长',
+ 'first': '首项', 'last': '末项', 'next': '下一项', 'prev': '上一项',
+ 'top': '栈顶', 'bottom': '栈底', 'depth': '深度值', 'level': '层级值', 'index': '下标2',
+ 'found': '已找到', 'out': '输出', 'input': '输入', 'mode': '模式2', 'kind': '种类2',
+ 'type': '类型2', 'id': '标识', 'ident': '标识2', 'tag': '标签', 'node': '节点',
+ 'nodes': '节点集', 'tree': '树', 'parent': '父节点', 'leaf': '叶节点',
+ 'stmt': '语句', 'expr': '表达式', 'ret': '返回值',
+ 'spec': '说明', 'fmt': '格式2', 'prefix': '前缀', 'suffix': '后缀', 'root': '根',
+ 'col': '列', 'sp': '空格', 'ws': '空白', 'nl': '换行', 'tab': '制表符', 'quote': '引号',
+ 'arg': '实参', 'param': '形参', 'other': '对方', 'lhs': '左侧', 'rhs': '右侧',
+ 'neg': '负值', 'zero': '零值', 'arr': '数组值', 'vec': '向量值',
+ 'obj': '对象值', 'inst': '实例值', 'cls': '类值', 'func': '函数值', 'args': '实参集',
+ 'kwargs': '关键字实参', 'opt': '选项', 'opts': '选项集', 'flag': '标志', 'flags': '标志集',
+ 'min': '最小值', 'max': '最大值', 'avg': '平均值', 'sum': '求和值', 'prod': '乘积值',
+ 'seq': '序列值', 'path': '路径', 'file': '文件', 'url': '网址', 'host': '主机', 'port': '端口2',
+ 'bits': '位集', 'bytes': '字节集', 'word': '词', 'words': '词集', 'token': '记号', 'tokens': '记号集',
+ 'lex': '词法', 'parse': '解析结果', 'frame': '帧值', 'pc': '程序计数器',
+ 'tbl': '表值', 'map': '映射值', 'set': '集合值', 'left': '左侧值', 'right': '右侧值',
+ 'val2': '值项4', 'loc': '位置3', 'src2': '来源2', 'def': '默认', 'default': '默认值',
+ 'opt2': '选项2', 'info': '信息', 'msg2': '消息2', 'err2': '错误2', 'buf2': '缓冲2',
+}
+
+RE_COMMENT = re.compile(r'//[^\n]*', re.M)
+RE_STR_D = re.compile(r'"(?:\\.|[^"\\\n])*"')
+RE_STR_S = re.compile(r"'(?:\\.|[^'\\\n])*'")
+RE_LIFE = re.compile(r"'[A-Za-z_][A-Za-z0-9_]*")
+STD = set('''self super crate let mut pub fn impl match if else for while loop return struct enum trait type const static use mod async await move dyn ref where unsafe extern true false
+Some None Ok Err Vec String Rc RefCell HashMap HashSet Box Option Result usize u8 u32 u64 i64 i128 f32 f64 bool str char isize i8 i16 i32 u16
+vec println print format write writeln panic assert dbg include_str include_bytes env std core alloc io fs path thread time collections process net sync mem ptr slice iter into from new fmt ops cmp hash error cell rc any num unicode
+clone into_iter from_iter eq ne cmp partial_cmp hash ord partial_ord fmt default drop as_ref as_mut borrow borrow_mut deref deref_mut try_into unwrap unwrap_or unwrap_or_else expect map map_err ok_or ok_or_else
+len is_empty push pop insert remove contains get get_mut iter iter_mut keys values entries clone_into to_owned to_string as_str as_slice as_mut split_at strip_prefix strip_suffix truncate retain resize extend extend_from_slice clear first last push_str write_str
+finish build with_capacity capacity into_bytes into_inner send recv try_recv spawn join is_finished await take put get_or_insert_with get_or_insert_default min max next prev step advance nth send_oneshot
+abs ceil floor trunc round sqrt powf powi exp ln log log2 log10 sin cos tan asin acos atan atan2 hypot radians degrees gcd lcm factorial isnan isinf isfinite signum copysign fmod frexp ldexp
+to_f64 to_f32 to_i64 to_i32 to_u32 to_usize chars bytes lines char_indices clone_from
+'''.split())
+
+RE_LET = re.compile(r'\blet\s+(?:mut\s+)?([a-z_][a-z0-9_]*)')
+RE_FOR = re.compile(r'\bfor\s+([a-z_][a-z0-9_]*)\s+in\b')
+RE_CLOSURE = re.compile(r'\|([a-z_][a-z0-9_]*)\|')
+RE_ARG = re.compile(r'\b([a-z_][a-z0-9_]*)\s*:\s*&?(?:mut\s+)?[A-Za-z_]')
+RE_MACRO = re.compile(r'\b([a-z_][a-z0-9_]*)!')
+
+def scan(text):
+    """一次扫描，标出注释 / 字符串 / 字符字面量 的区间（生命周期不算字面量）。"""
+    spans = []
+    i = 0
+    n = len(text)
+    while i < n:
+        c = text[i]
+        if c == '/' and i + 1 < n and text[i + 1] == '/':
+            j = text.find('\n', i)
+            if j == -1:
+                j = n
+            spans.append((i, j))
+            i = j
+            continue
+        if c == '"':
+            j = i + 1
+            while j < n:
+                if text[j] == '\\':
+                    j += 2
+                    continue
+                if text[j] == '"':
+                    j += 1
+                    break
+                j += 1
+            spans.append((i, j))
+            i = j
+            continue
+        if c == "'":
+            m = re.match(r"'[A-Za-z_][A-Za-z0-9_]*", text[i:])
+            if m and not (i + m.end() < n and text[i + m.end()] == "'"):
+                i += m.end()          # 生命周期
+                continue
+            j = i + 1
+            while j < n:
+                if text[j] == '\\':
+                    j += 2
+                    continue
+                if text[j] == "'":
+                    j += 1
+                    break
+                j += 1
+            spans.append((i, j))
+            i = j
+            continue
+        i += 1
+    return spans
+
+def spans_of(text):
+    return scan(text)
+
+def mask_text(text):
+    spans = scan(text)
+    out = list(text)
+    for a, b in spans:
+        for k in range(a, b):
+            out[k] = ' '
+    return ''.join(out)
+
+def apply_rename(text, old, new, skip_macro=True, skip_dot=False):
+    spans = spans_of(text)
+    def lit(pos):
+        return any(a <= pos < b for a, b in spans)
+    pat = re.compile(r'(?<![\w\u4e00-\u9fff])' + re.escape(old) + r'(?![\w])')
+    out = []; last = 0
+    for m in pat.finditer(text):
+        if lit(m.start()):
+            continue
+        if skip_macro and text[m.end():m.end()+1] == '!':
+            continue
+        if skip_dot and m.start() >= 1 and text[m.start()-1] == '.':
+            # 范围运算符 .. 里的名字要改；其余「.名字」多半是方法调用，跳过
+            if not (m.start() >= 2 and text[m.start()-2] == '.'):
+                continue
+        out.append(text[last:m.start()])
+        out.append(m.group(0).replace(old, new))
+        last = m.end()
+    out.append(text[last:])
+    return ''.join(out)
+
+def plain_text(raw):
+    t = mask_text(raw)
+    return t
+
+# —— 收集结构体/枚举字段名（跨文件共享，必须统一改） ——
+RE_FIELD = re.compile(r'^\s*(?:pub(?:\([^)]*\))?\s+)?([a-z_][a-z0-9_]*)\s*:')
+field_names = collections.Counter()
+files = []
+for dp, _, fs in os.walk(SRC):
+    for f in sorted(fs):
+        if f.endswith('.rs'):
+            p = os.path.join(dp, f)
+            files.append(p)
+            raw = io.open(p, encoding='utf-8').read()
+            in_struct = False
+            for line in raw.split('\n'):
+                if re.match(r'\s*(pub\s+)?(struct|enum)\s+\w', line):
+                    in_struct = True; continue
+                if in_struct:
+                    if line.strip() == '}':
+                        in_struct = False; continue
+                    m = RE_FIELD.match(line)
+                    if m:
+                        field_names[m.group(1)] += 1
+
+mode = sys.argv[1] if len(sys.argv) > 1 else 'local'
+if mode == 'local':
+    for p in files:
+        raw = io.open(p, encoding='utf-8').read()
+        plain = plain_text(raw)
+        names = set()
+        for rx in (RE_LET, RE_FOR, RE_CLOSURE, RE_ARG):
+            for m in rx.finditer(plain):
+                names.add(m.group(1))
+        macros = set(m.group(1) for m in RE_MACRO.finditer(plain))
+        cand = [n for n in names if n not in STD and n not in macros and n in MAP and len(n) >= 2 and n not in field_names]
+        # 内联格式捕获：字符串里出现 {名字} 时不改名（否则 format!("{raw}") 失效）
+        inline = set()
+        for m in RE_STR_D.finditer(plain_text(raw)):
+            for cap in re.finditer(r'\{([a-z_][a-z0-9_]*)\}', m.group(0)):
+                inline.add(cap.group(1))
+        cand = [n for n in cand if n not in inline]
+        ok = []
+        for n in sorted(cand, key=lambda x: -len(x)):
+            zh = MAP[n]
+            if re.search(r'(?<![\w\u4e00-\u9fff])' + re.escape(zh) + r'(?![\w])', plain):
+                continue
+            ok.append((n, zh))
+        if not ok:
+            continue
+        s = raw
+        for n, zh in ok:
+            s = apply_rename(s, n, zh, skip_dot=True)
+        if s != raw:
+            io.open(p, 'w', encoding='utf-8', newline='').write(s)
+            print('  ', os.path.relpath(p, ROOT), len(ok))
+elif mode == 'field':
+    name = sys.argv[2]
+    zh = MAP[name]
+    for p in files:
+        raw = io.open(p, encoding='utf-8').read()
+        s = apply_rename(raw, name, zh, skip_macro=True)
+        if s != raw:
+            io.open(p, 'w', encoding='utf-8', newline='').write(s)
+    print('field renamed', name, '->', zh)
+elif mode == 'list':
+    print('英文结构字段：')
+    for n, c in field_names.most_common():
+        if n not in STD:
+            print('  ', n, c, '->', MAP.get(n, '(无映射)'))
