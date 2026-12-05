@@ -45,14 +45,14 @@ fn 注册函数(
     en: &str,
     f: 原生函数,
 ) {
-    crate::语法规范::register_chinese_alias(en, cn);
+    crate::语法规范::登记中文别名(en, cn);
     let v = 值::内建(内建函数对象::新建(cn, en, f, ""));
     map.entry(cn.to_string()).or_insert(v);
 }
 
 /// 注册一个类型对象（中文名 + 英文名）。
 fn 注册类型(map: &mut HashMap<String, 值>, cn: &str, en: &str, t: &Rc<crate::类型对象::类型对象>) {
-    crate::语法规范::register_chinese_alias(en, cn);
+    crate::语法规范::登记中文别名(en, cn);
     let v = 值::类型(t.clone());
     map.entry(cn.to_string()).or_insert(v);
 }
@@ -63,7 +63,7 @@ fn 注册类型(map: &mut HashMap<String, 值>, cn: &str, en: &str, t: &Rc<crate
 
 /// 把内建函数与内建类型装入 `vm.内建表`。
 pub fn 安装(vm: &mut 虚拟机) -> Result<(), 运行时错误> {
-    crate::语法规范::seed_chinese_aliases();
+    crate::语法规范::植入中文别名();
     let bt: Rc<内建类型表> = vm.内建类型表.clone();
     let mut b: HashMap<String, 值> = HashMap::new();
 
@@ -181,7 +181,7 @@ pub fn 安装(vm: &mut 虚拟机) -> Result<(), 运行时错误> {
     // —— 异常类型（中文名与英文名指向同一类型对象）——
     for en in vm.异常项.名字表() {
         if let Some(t) = vm.异常项.取(&en) {
-            let cn = crate::语法规范::exception_chinese(&en)
+            let cn = crate::语法规范::异常中文名(&en)
                 .map(|s| s.to_string())
                 .unwrap_or_else(|| en.clone());
             b.entry(cn).or_insert_with(|| 值::类型(t.clone()));
@@ -1420,7 +1420,7 @@ fn 退出(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> 
 
 /// 让 `类型种类` 在本模块被引用（避免未使用导入告警）。
 #[allow(dead_code)]
-fn _kind_hint(_: 类型种类) {}
+fn _种类提示(_: 类型种类) {}
 
 // ———————————————————————————————————————————————————————————
 // 描述符：属性 / 类方法 / 静态方法 / 超级

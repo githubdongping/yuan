@@ -72,7 +72,7 @@ impl 运行时错误 {
 
     /// 中文类名（若规格表里有登记）。
     pub fn 显示名(&self) -> &str {
-        crate::语法规范::exception_chinese(&self.异常类型).unwrap_or(&self.异常类型)
+        crate::语法规范::异常中文名(&self.异常类型).unwrap_or(&self.异常类型)
     }
 }
 
@@ -102,4 +102,4 @@ impl fmt::Display for 编译错误 {
 }
 
 /// 求值器的通用错误信封：要么拿到值，要么拿到错误。
-pub type EvalResult<T> = Result<T, 运行时错误>;
+pub type 求值结果<T> = Result<T, 运行时错误>;

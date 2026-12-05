@@ -84,27 +84,27 @@ pub fn 从中文关键字(s: &str) -> Option<关键字种类> {
 ///
 /// 英文关键字（`if`/`for`/`def`/`True`/`None` 等）已移除：这些单词现在
 /// 只是普通标识符。`从英文关键字` 仅作内部映射（中文表 → 关键字种类）使用。
-pub fn kw_of(s: &str) -> Option<关键字种类> {
+pub fn 关键字自(s: &str) -> Option<关键字种类> {
     从中文关键字(s)
 }
 
 /// 中文魔术方法 → 英文魔术方法。
-pub fn dunder_english(zh: &str) -> Option<&'static str> {
+pub fn 双下划线英文(zh: &str) -> Option<&'static str> {
     双下划线表.iter().find(|(z, _)| *z == zh).map(|(_, e)| *e)
 }
 
 /// 英文魔术方法 → 中文魔术方法。
-pub fn dunder_chinese(en: &str) -> Option<&'static str> {
+pub fn 双下划线中文(en: &str) -> Option<&'static str> {
     双下划线表.iter().find(|(_, e)| *e == en).map(|(z, _)| *z)
 }
 
 /// 异常类英文名 → 中文名。
-pub fn exception_chinese(en: &str) -> Option<&'static str> {
+pub fn 异常中文名(en: &str) -> Option<&'static str> {
     异常表.iter().find(|(e, _)| *e == en).map(|(_, z)| *z)
 }
 
 /// 异常类中文名 → 英文名。
-pub fn exception_english(zh: &str) -> Option<&'static str> {
+pub fn 异常英文名(zh: &str) -> Option<&'static str> {
     异常表.iter().find(|(_, z)| *z == zh).map(|(e, _)| *e)
 }
 
@@ -116,7 +116,7 @@ use std::sync::{Mutex, OnceLock};
 static 中文别名: OnceLock<Mutex<HashMap<String, String>>> = OnceLock::new();
 
 /// 登记「英文名 → 中文名」，供「没有属性/没有定义/模块未找到」等错误提示用。
-pub fn register_chinese_alias(en: &str, cn: &str) {
+pub fn 登记中文别名(en: &str, cn: &str) {
     if en.is_empty() || cn.is_empty() || en == cn {
         return;
     }
@@ -127,14 +127,14 @@ pub fn register_chinese_alias(en: &str, cn: &str) {
 }
 
 /// 查英文名对应的中文名。
-pub fn chinese_alias(en: &str) -> Option<String> {
+pub fn 取中文别名(en: &str) -> Option<String> {
     let m = 中文别名.get()?;
     m.lock().ok()?.get(en).cloned()
 }
 
 /// 错误信息后缀：`（中文名是 “大写”）`；没有对应中文名时为空串。
-pub fn hint_suffix(名称: &str) -> String {
-    match chinese_alias(名称) {
+pub fn 提示后缀(名称: &str) -> String {
+    match 取中文别名(名称) {
         Some(cn) if cn != 名称 => format!("（中文名是 “{}”）", cn),
         _ => String::new(),
     }
@@ -195,23 +195,23 @@ pub const 模块提示: &[(&str, &str)] = &[
 ];
 
 /// 模块名提示：英文模块名 → 中文模块名。
-pub fn module_chinese_hint(en: &str) -> Option<&'static str> {
+pub fn 模块中文提示(en: &str) -> Option<&'static str> {
     模块提示.iter().find(|(e, _)| *e == en).map(|(_, z)| *z)
 }
 
 /// 启动时把静态表里的英文名灌进别名表（关键字/异常/魔术方法/模块）。
-pub fn seed_chinese_aliases() {
+pub fn 植入中文别名() {
     for (cn, en) in 关键字表 {
-        register_chinese_alias(en, cn);
+        登记中文别名(en, cn);
     }
     for (en, cn) in 异常表 {
-        register_chinese_alias(en, cn);
+        登记中文别名(en, cn);
     }
     for (cn, en) in 双下划线表 {
-        register_chinese_alias(en, cn);
+        登记中文别名(en, cn);
     }
     for (en, cn) in 模块提示 {
-        register_chinese_alias(en, cn);
+        登记中文别名(en, cn);
     }
 }
 

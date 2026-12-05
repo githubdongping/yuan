@@ -2280,7 +2280,7 @@ impl 虚拟机 {
             format!(
                 "名字 “{}” 没有定义{}",
                 名称,
-                crate::语法规范::hint_suffix(名称)
+                crate::语法规范::提示后缀(名称)
             ),
         ))
     }
@@ -2431,7 +2431,7 @@ impl 虚拟机 {
                 "{} 没有属性 “{}”{}",
                 对象.类型名(),
                 名称,
-                crate::语法规范::hint_suffix(名称)
+                crate::语法规范::提示后缀(名称)
             ),
                 ))
             }
@@ -2512,7 +2512,7 @@ impl 虚拟机 {
                 "类型 “{}” 没有属性 “{}”{}",
                 t.名称.borrow(),
                 名称,
-                crate::语法规范::hint_suffix(名称)
+                crate::语法规范::提示后缀(名称)
             ),
                 ))
             }
@@ -2526,7 +2526,7 @@ impl 虚拟机 {
                 "模块 “{}” 没有属性 “{}”{}",
                 m.borrow().名称,
                 名称,
-                crate::语法规范::hint_suffix(名称)
+                crate::语法规范::提示后缀(名称)
             ),
                 ))
             }
@@ -2544,7 +2544,7 @@ impl 虚拟机 {
                         format!(
                 "复数 没有属性 “{}”{}",
                 名称,
-                crate::语法规范::hint_suffix(名称)
+                crate::语法规范::提示后缀(名称)
             ),
                     ))
                 }
@@ -2562,7 +2562,7 @@ impl 虚拟机 {
                         format!(
                 "分数 没有属性 “{}”{}",
                 名称,
-                crate::语法规范::hint_suffix(名称)
+                crate::语法规范::提示后缀(名称)
             ),
                     ))
                 }
@@ -2584,7 +2584,7 @@ impl 虚拟机 {
                     format!(
                 "字典 没有属性 “{}”{}",
                 名称,
-                crate::语法规范::hint_suffix(名称)
+                crate::语法规范::提示后缀(名称)
             ),
                 ))
             }
@@ -2603,7 +2603,7 @@ impl 虚拟机 {
                 "{} 没有属性 “{}”{}",
                 对象.类型名(),
                 名称,
-                crate::语法规范::hint_suffix(名称)
+                crate::语法规范::提示后缀(名称)
             ),
                 ))
             }
@@ -2613,7 +2613,7 @@ impl 虚拟机 {
                 "{} 没有属性 “{}”{}",
                 其他.类型名(),
                 名称,
-                crate::语法规范::hint_suffix(名称)
+                crate::语法规范::提示后缀(名称)
             ),
             )),
         }
@@ -2774,7 +2774,7 @@ impl 虚拟机 {
                 "超级({}) 没有属性 “{}”{}",
                 类.名称.borrow(),
                 名称,
-                crate::语法规范::hint_suffix(名称)
+                crate::语法规范::提示后缀(名称)
             ),
         ))
     }
@@ -6326,7 +6326,7 @@ impl 虚拟机 {
     pub fn 显示类型名(&self, t: &Rc<crate::类型对象::类型对象>) -> String {
         let en = t.名称.borrow().clone();
         if t.是异常 {
-            if let Some(cn) = crate::语法规范::exception_chinese(&en) {
+            if let Some(cn) = crate::语法规范::异常中文名(&en) {
                 return cn.to_string();
             }
         }
@@ -6435,7 +6435,7 @@ impl 虚拟机 {
                     return self.转文本(&r);
                 }
                 if t.是异常 {
-                    let cn = crate::语法规范::exception_chinese(&t.名称.borrow())
+                    let cn = crate::语法规范::异常中文名(&t.名称.borrow())
                         .map(|s| s.to_string())
                         .unwrap_or_else(|| t.名称.borrow().clone());
                     let msg = self.异常消息(v)?;
@@ -6515,7 +6515,7 @@ impl 虚拟机 {
                     format!(
                         "没有找到模块 “{}”{}（找过：{}）",
                         名称,
-                        match crate::语法规范::module_chinese_hint(&名称) {
+                        match crate::语法规范::模块中文提示(&名称) {
                             Some(cn) => format!("（中文名是 “{}”）", cn),
                             None => String::new(),
                         },
@@ -6727,7 +6727,7 @@ impl 虚拟机 {
                 "模块 “{}” 既没有属性 “{}”，也不是它的子模块{}",
                 module,
                 attr,
-                crate::语法规范::hint_suffix(attr)
+                crate::语法规范::提示后缀(attr)
             ),
             )),
         }

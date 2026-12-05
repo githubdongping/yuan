@@ -435,21 +435,21 @@ fn 打包原生(src_path: &str, out_path: &str) -> Result<(), i32> {
     // 对齐的 SSE 指令（Rust 的 std 到处都在用）就是访问冲突。
     // 顺带留出 48 字节：32 字节影子空间 + 16 字节余量。
     a.压入(寄存器::帧指针);
-    a.mov_reg(寄存器::帧指针, 寄存器::栈指针);
-    a.sub_imm(寄存器::栈指针, 48);
-    let call_entry = a.call_placeholder();
-    a.mov_reg(寄存器::计数寄存器, 寄存器::累加寄存器);
-    let imm_print = a.here() + 2;
-    a.mov_imm64(寄存器::寄存器十, 0);
-    a.call_reg(寄存器::寄存器十);
-    a.mov_imm32(寄存器::计数寄存器, 0);
-    let imm_exit = a.here() + 2;
-    a.mov_imm64(寄存器::寄存器十, 0);
-    a.call_reg(寄存器::寄存器十);
-    a.nop();
+    a.移动寄存器(寄存器::帧指针, 寄存器::栈指针);
+    a.减立即(寄存器::栈指针, 48);
+    let call_entry = a.调用占位();
+    a.移动寄存器(寄存器::计数寄存器, 寄存器::累加寄存器);
+    let imm_print = a.当前位置() + 2;
+    a.移动立即64(寄存器::寄存器十, 0);
+    a.调用寄存器(寄存器::寄存器十);
+    a.移动立即32(寄存器::计数寄存器, 0);
+    let imm_exit = a.当前位置() + 2;
+    a.移动立即64(寄存器::寄存器十, 0);
+    a.调用寄存器(寄存器::寄存器十);
+    a.空操作();
     let stub_len = a.长度();
-    a.patch_to(call_entry, stub_len + l.偏移[entry_idx]);
-    let stub = a.into_bytes();
+    a.补丁到(call_entry, stub_len + l.偏移[entry_idx]);
+    let stub = a.转入字节();
 
     let mut code = stub;
     code.extend_from_slice(&l.数据块);
@@ -564,7 +564,7 @@ fn 运行原生(src: &str, filename: &str) -> Result<(), i32> {
     };
 
     let np = unsafe {
-        match jit.call(&条目, &[]) {
+        match jit.取调用(&条目, &[]) {
             Ok(v) => v,
             Err(e) => {
                 eprintln!("原生调用失败：{}", e);
@@ -1278,7 +1278,7 @@ fn 运行交互片段(vm: &mut yuanyu::虚拟机::虚拟机, src: &str) {
 
 /// 让 `Read` 被引用（保留标准输入的扩展点）。
 #[allow(dead_code)]
-fn _read_hint() {
+fn _读提示() {
     let mut s = String::new();
     let _ = io::stdin().read_to_string(&mut s);
 }

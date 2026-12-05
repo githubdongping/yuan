@@ -233,8 +233,8 @@ pub struct 异常登记表 {
 /// 中英文名字都指向类型自身：`捕获 值错误:` 与 `捕获 ValueError:`
 /// 找到的是同一个类型对象。
 fn 安装名字(t: &Rc<类型对象>, en: &str) {
-    let zh = 语法规范::exception_chinese(en).unwrap_or(en);
-    语法规范::register_chinese_alias(en, zh);
+    let zh = 语法规范::异常中文名(en).unwrap_or(en);
+    语法规范::登记中文别名(en, zh);
     let doc = 文档(en);
     let mut d = t.字典字段.borrow_mut();
     d.insert(zh.to_string(), 值::类型(t.clone()));
@@ -272,7 +272,7 @@ impl 异常登记表 {
             };
 
             // 类型名用中文（用户可见）；英文名只留在注册表里做内部查找。
-            let zh = 语法规范::exception_chinese(en).unwrap_or(en);
+            let zh = 语法规范::异常中文名(en).unwrap_or(en);
             let t = match 新建类型(zh, &bases, HashMap::new(), 类型种类::异常, false) {
                 Ok(t) => t,
                 Err(e) => panic!("创建异常类型 {} 失败：{}", en, e),
@@ -384,7 +384,7 @@ pub fn 错误(异常类型: &str, message: impl Into<String>) -> 运行时错误
 
 /// 中文异常名（未知则回退英文名）。
 pub fn 中文名(异常类型: &str) -> String {
-    语法规范::exception_chinese(异常类型)
+    语法规范::异常中文名(异常类型)
         .unwrap_or(异常类型)
         .to_string()
 }
@@ -410,7 +410,7 @@ mod tests {
         assert_eq!(reg.名字表().len(), 67);
         for &(en, _) in 语法规范::异常表 {
             assert!(reg.取(en).is_some(), "缺少异常类型 {}", en);
-            assert!(reg.取中文(语法规范::exception_chinese(en).unwrap()).is_some());
+            assert!(reg.取中文(语法规范::异常中文名(en).unwrap()).is_some());
         }
     }
 
@@ -436,7 +436,7 @@ mod tests {
     fn 层级与项目约定一致() {
         let reg = 异常登记表::新建();
         let zh = |en: &str| -> String {
-            crate::语法规范::exception_chinese(en)
+            crate::语法规范::异常中文名(en)
                 .map(|s| s.to_string())
                 .unwrap_or_else(|| en.to_string())
         };

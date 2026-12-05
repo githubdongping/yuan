@@ -560,7 +560,7 @@ pub fn 描述操作(op: &操作, consts: &[值], names: &[String]) -> String {
 }
 
 /// 便捷别名：代码对象的共享引用。
-pub type Code = Rc<代码对象>;
+pub type 代码引用 = Rc<代码对象>;
 
 impl std::fmt::Debug for 代码对象 {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {

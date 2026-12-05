@@ -462,7 +462,7 @@ impl 词法分析器 {
             }
         }
         let 文本错误: String = self.chars[start..self.位置].iter().collect();
-        match 语法规范::kw_of(&文本错误) {
+        match 语法规范::关键字自(&文本错误) {
             Some(kw) => self.压入(记号种类::关键字实参(kw)),
             None => self.压入(记号种类::名字(文本错误)),
         }

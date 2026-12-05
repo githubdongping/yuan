@@ -130,9 +130,9 @@ mod tests {
     #[test]
     fn 装载并调用() {
         let mut a = 汇编::新建();
-        a.mov_imm64(寄存器::累加寄存器, 7);
-        a.ret();
-        let buf = 可执行缓冲::新建(a.bytes()).expect("装载失败");
+        a.移动立即64(寄存器::累加寄存器, 7);
+        a.返回();
+        let buf = 可执行缓冲::新建(a.字节序列()).expect("装载失败");
         assert!(buf.已分配() >= 1);
         let f: extern "system" fn() -> i64 = unsafe { std::mem::transmute(buf.入口()) };
         assert_eq!(f(), 7);
@@ -146,13 +146,13 @@ mod tests {
     #[test]
     fn 多段机器码互不干扰() {
         let mut a = 汇编::新建();
-        a.mov_imm64(寄存器::累加寄存器, 1);
-        a.ret();
+        a.移动立即64(寄存器::累加寄存器, 1);
+        a.返回();
         let mut b = 汇编::新建();
-        b.mov_imm64(寄存器::累加寄存器, 2);
-        b.ret();
-        let ba = 可执行缓冲::新建(a.bytes()).unwrap();
-        let bb = 可执行缓冲::新建(b.bytes()).unwrap();
+        b.移动立即64(寄存器::累加寄存器, 2);
+        b.返回();
+        let ba = 可执行缓冲::新建(a.字节序列()).unwrap();
+        let bb = 可执行缓冲::新建(b.字节序列()).unwrap();
         let fa: extern "system" fn() -> i64 = unsafe { std::mem::transmute(ba.入口()) };
         let fb: extern "system" fn() -> i64 = unsafe { std::mem::transmute(bb.入口()) };
         assert_eq!(fa(), 1);

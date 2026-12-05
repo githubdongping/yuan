@@ -468,9 +468,9 @@ impl 正则式解析器 {
     }
 }
 
-type Caps = Vec<Option<(usize, usize)>>;
+type 分组表 = Vec<Option<(usize, usize)>>;
 
-fn 新正则_结束位置(节点: &正则式, t: &[char], 位置: usize, caps: &Caps) -> Vec<(usize, Caps)> {
+fn 新正则_结束位置(节点: &正则式, t: &[char], 位置: usize, caps: &分组表) -> Vec<(usize, 分组表)> {
     match 节点 {
         正则式::Empty => vec![(位置, caps.clone())],
         正则式::Char(c) => {
@@ -591,7 +591,7 @@ fn 新正则_结束位置(节点: &正则式, t: &[char], 位置: usize, caps: &
         正则式::Concat(parts) => {
             let mut cur = vec![(位置, caps.clone())];
             for part in parts {
-                let mut next: Vec<(usize, Caps)> = Vec::new();
+                let mut next: Vec<(usize, 分组表)> = Vec::new();
                 for (p, c) in cur {
                     next.extend(新正则_结束位置(part, t, p, &c));
                 }
@@ -604,10 +604,10 @@ fn 新正则_结束位置(节点: &正则式, t: &[char], 位置: usize, caps: &
         }
         正则式::Repeat(inner, min, max, lazy) => {
             let limit = max.unwrap_or(t.len() + 1);
-            let mut levels: Vec<Vec<(usize, Caps)>> = vec![vec![(位置, caps.clone())]];
+            let mut levels: Vec<Vec<(usize, 分组表)>> = vec![vec![(位置, caps.clone())]];
             let mut count = 1usize;
             while count <= limit {
-                let mut next: Vec<(usize, Caps)> = Vec::new();
+                let mut next: Vec<(usize, 分组表)> = Vec::new();
                 for (p, c) in levels.last().unwrap() {
                     for (e, c2) in 新正则_结束位置(inner, t, *p, c) {
                         if e > *p {
@@ -621,7 +621,7 @@ fn 新正则_结束位置(节点: &正则式, t: &[char], 位置: usize, caps: &
                 levels.push(next);
                 count += 1;
             }
-            let mut 输出: Vec<(usize, Caps)> = Vec::new();
+            let mut 输出: Vec<(usize, 分组表)> = Vec::new();
             if *lazy {
                 for (i, level) in levels.iter().enumerate() {
                     if i < *min {
@@ -660,7 +660,7 @@ fn 新正则_结束位置(节点: &正则式, t: &[char], 位置: usize, caps: &
             }
         }
         正则式::Behind(inner, neg) => {
-            let mut res: Vec<(usize, Caps)> = Vec::new();
+            let mut res: Vec<(usize, 分组表)> = Vec::new();
             for s in 0..=位置 {
                 for (e, c) in 新正则_结束位置(inner, t, s, caps) {
                     if e == 位置 {
@@ -690,7 +690,7 @@ struct 正则编译体 {
 struct 正则命中 {
     start: usize,
     end: usize,
-    caps: Caps,
+    caps: 分组表,
 }
 
 fn 新正则_编译(模式: &str) -> Result<正则编译体, 运行时错误> {
@@ -721,7 +721,7 @@ fn 新正则_编译(模式: &str) -> Result<正则编译体, 运行时错误> {
 
 fn 新正则_查找(c: &正则编译体, t: &[char], from: usize) -> Option<正则命中> {
     for s in from..=t.len() {
-        let caps: Caps = vec![None; c.groups + 1];
+        let caps: 分组表 = vec![None; c.groups + 1];
         if let Some((e, caps2)) = 新正则_结束位置(&c.节点, t, s, &caps).into_iter().next() {
             return Some(正则命中 {
                 start: s,
@@ -969,7 +969,7 @@ fn 新正则_全匹配(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<�
     let 文本错误 = 正则串(&取实参(&实参, 1)?, "全匹配")?;
     let c = 新正则_编译(&pat)?;
     let t: Vec<char> = 文本错误.chars().collect();
-    let caps: Caps = vec![None; c.groups + 1];
+    let caps: 分组表 = vec![None; c.groups + 1];
     let ok = 新正则_结束位置(&c.节点, &t, 0, &caps)
         .iter()
         .any(|(e, _)| *e == t.len());

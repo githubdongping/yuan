@@ -148,7 +148,7 @@ macro_rules! 方法表 {
     ($字典:ident, [ $( ($cn:literal, $en:literal, $f:path) ),* $(,)? ]) => {
         $(
             {
-                crate::语法规范::register_chinese_alias($en, $cn);
+                crate::语法规范::登记中文别名($en, $cn);
                 let f = 值::内建(内建函数对象::新建($cn, $en, $f as 原生函数, ""));
                 $字典.entry($cn.to_string()).or_insert(f);
             }
@@ -1242,7 +1242,7 @@ fn 文本_是标识符(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec
     let ok = match it.next() {
         Some(c) => (c.is_alphabetic() || c == '_')
             && it.all(|c| c.is_alphanumeric() || c == '_')
-            && crate::语法规范::kw_of(&s).is_none(),
+            && crate::语法规范::关键字自(&s).is_none(),
         None => false,
     };
     Ok(值::布尔(ok))
@@ -3097,7 +3097,7 @@ fn 浮点数_转文本(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec
 
 // 让迭代器的类型在 `type_of` 里可用。
 #[allow(dead_code)]
-fn _iterator_hint(_: &迭代器对象) {}
+fn _迭代器提示(_: &迭代器对象) {}
 
 // ———————————————————————————————————————————————————————————
 // 生成器方法（`发送` / `抛入` / `关闭`）

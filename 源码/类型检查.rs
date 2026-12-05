@@ -358,7 +358,7 @@ impl 检查器 {
 
     // ---- 语句 ----------------------------------------------------------
 
-    fn body(&mut self, stmts: &[语句节点]) {
+    fn 取主体(&mut self, stmts: &[语句节点]) {
         for s in stmts {
             self.语句(s);
         }
@@ -436,21 +436,21 @@ impl 检查器 {
             语句::如果 { test, body, orelse } => {
                 self.条件(test);
                 self.压入作用域();
-                self.body(body);
+                self.取主体(body);
                 self.弹出作用域();
                 self.压入作用域();
-                self.body(orelse);
+                self.取主体(orelse);
                 self.弹出作用域();
             }
             语句::当 { test, body, orelse } => {
                 self.条件(test);
                 self.loops += 1;
                 self.压入作用域();
-                self.body(body);
+                self.取主体(body);
                 self.弹出作用域();
                 self.loops -= 1;
                 self.压入作用域();
-                self.body(orelse);
+                self.取主体(orelse);
                 self.弹出作用域();
             }
             语句::循环 { 目标, 迭代器, body, orelse, .. } => {
@@ -459,11 +459,11 @@ impl 检查器 {
                 self.赋值目标(目标, &elem);
                 self.loops += 1;
                 self.压入作用域();
-                self.body(body);
+                self.取主体(body);
                 self.弹出作用域();
                 self.loops -= 1;
                 self.压入作用域();
-                self.body(orelse);
+                self.取主体(orelse);
                 self.弹出作用域();
             }
             语句::函数定义(f) => {
@@ -483,7 +483,7 @@ impl 检查器 {
                 self.返回表.push(值返回类型(&sig.ret));
                 let saved_loops = self.loops;
                 self.loops = 0;
-                self.body(&f.函数体);
+                self.取主体(&f.函数体);
                 self.loops = saved_loops;
                 self.返回表.pop();
                 self.弹出作用域();
@@ -493,14 +493,14 @@ impl 检查器 {
                     self.表达式(b);
                 }
                 self.压入作用域();
-                self.body(&cd.函数体);
+                self.取主体(&cd.函数体);
                 self.弹出作用域();
             }
             语句::导入 { .. } | 语句::从导入 { .. } => {}
             语句::全局(_) | 语句::非局部(_) => {}
             语句::尝试 { body, 处理器, orelse, finalbody } => {
                 self.压入作用域();
-                self.body(body);
+                self.取主体(body);
                 self.弹出作用域();
                 for h in 处理器 {
                     if let Some(t) = &h.类型 {
@@ -510,14 +510,14 @@ impl 检查器 {
                     if let Some(n) = &h.名称 {
                         self.声明(n, 类型项::实例("异常".to_string()));
                     }
-                    self.body(&h.函数体);
+                    self.取主体(&h.函数体);
                     self.弹出作用域();
                 }
                 self.压入作用域();
-                self.body(orelse);
+                self.取主体(orelse);
                 self.弹出作用域();
                 self.压入作用域();
-                self.body(finalbody);
+                self.取主体(finalbody);
                 self.弹出作用域();
             }
             语句::抛出 { exc, 原因 } => {
@@ -546,7 +546,7 @@ impl 检查器 {
                     }
                 }
                 self.压入作用域();
-                self.body(body);
+                self.取主体(body);
                 self.弹出作用域();
             }
             语句::匹配 { subject, cases } => {
@@ -556,7 +556,7 @@ impl 检查器 {
                     if let Some(g) = &c.守卫 {
                         self.条件(g);
                     }
-                    self.body(&c.函数体);
+                    self.取主体(&c.函数体);
                     self.弹出作用域();
                 }
             }

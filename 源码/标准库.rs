@@ -3298,7 +3298,7 @@ fn 单元测试_断言抛出(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值
 
 /// 英文异常名转中文名。
 fn 异常名中文(en: &str) -> String {
-    crate::语法规范::chinese_alias(en).unwrap_or_else(|| en.to_string())
+    crate::语法规范::取中文别名(en).unwrap_or_else(|| en.to_string())
 }
 
 /// 记录一次通过的断言。
@@ -4827,7 +4827,7 @@ fn 建命名元组(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行�
     }
     // 字段名不能是关键字，否则 `点.字段` 会解析不出来。
     for f in &fields {
-        if crate::语法规范::kw_of(f).is_some() {
+        if crate::语法规范::关键字自(f).is_some() {
             return Err(文本错误(format!("命名元组 的字段名 “{}” 是关键字", f)));
         }
     }

@@ -1047,6 +1047,14 @@ P7：六批（默认字典/命名元组/双端队列 → shutil/tempfile/glob �
 - `标准库.rs` 内部 `sha256→计算sha256`；`类型对象.rs` 的 `c3→c3线性化`；`编译器.rs` 的 `build_→构建_`；`后端/代码生成.rs` 的 `layout→布局`、`load→加载`（`主程序.rs` 的 `即时编译模块::加载`、`代码生成::{编译模块, 布局}` 同步）。
 - `cargo test` 44 + 1 全绿；剩余英文函数名约 50 个，集中在 `源码/后端/汇编.rs`（x86 指令名，保留并在 README 注明）与 `extern "C"` 导出符号 `yuanyu_print_i64`/`yuanyu_exit`（ASCII 必需）。
 
+### 第 200 轮：汇编指令方法、别名辅助与类型别名中文化（收官）
+
+- `后端/汇编.rs` 的 x86 指令构造方法全部中文化：`mov_imm64/mov_imm32/mov_reg→移动立即64/移动立即32/移动寄存器`、`store_rbp/load_rbp/store_base/load_base→存基址指针/取基址指针/存基址/取基址`、`lea→取地址`、`imul/idiv→有符号乘/有符号除`、`shl_cl/sar_cl→左移计数/算术右移计数`、`add_imm/sub_imm/cmp_imm/alu_imm→加立即/减立即/比较立即/算术立即`、`setcc→设置条件码`、`call_reg→调用寄存器`、`cqo→符号扩展`、`*_placeholder→*占位`、`patch_here/patch_to→补丁此处/补丁到`、`here→当前位置`、`prologue/epilogue→序言/尾声`、`rex→rex前缀`、`modrm_reg/modrm_disp32→模组寄存器/模组位移32`、`byte/bytes/into_bytes/i32/i64→取字节/字节序列/转入字节/写i32/写i64`、`add/sub/and/or/xor/neg/not/cmp→加法/减法/按位与/按位或/按位异或/取负值/取反值/比较指令`、`ret/nop/test→返回/空操作/测试`；调用方（`代码生成.rs`、`主程序.rs`）同步。
+- `语法/模块.rs` 的别名辅助中文化：`chinese_alias→取中文别名`、`register_chinese_alias→登记中文别名`、`seed_chinese_aliases→植入中文别名`、`module_chinese_hint→模块中文提示`、`exception_chinese/exception_english→异常中文名/异常英文名`、`dunder_chinese/dunder_english→双下划线中文/双下划线英文`、`hint_suffix→提示后缀`、`kw_of→关键字自`；`内建函数.rs`/`内建类型.rs`/`主程序.rs` 的 `_*_hint` 改 `_*提示`。
+- 类型别名：`Code→代码引用`、`Caps→分组表`、`EvalResult→求值结果`。
+- 排错记录：`#[cfg(test)]` 一度被改成 `#[cfg(测试)]` 导致 8 个单测静默消失（已还原，`cargo test` 44+1 恢复）；测试辅助 `Box::leak` 被误改成 `Box::new` 导致释放可执行内存后访问违例（已还原）。
+- 收尾判据：`fn` 名剩余 ASCII 仅 `extern "C"` 导出符号（`yuanyu_print_i64`/`yuanyu_exit`）与 Windows API（`CreateToolhelp32Snapshot`/`VirtualAlloc` 等，必须 ASCII）；`结构体/枚举/类型别名/字段` 无英文名；剩余 1,099 个英文标识符全部是 Rust 标准库方法调用（`clone/push/len/borrow/...`）。`cargo test` 44 + 1（125 个一致性用例）全绿。
+
 ### P4 小结
 
 P4「内建类型清点」收尾完成：`字节数组`、`冻结集合`、`字节串`/`字节数组` 方法补全、`复数`、`分数`、`十进制`、`内存视图` 全部落地并有 12 个一致性用例覆盖（`10_回溯`–`19_内存视图`）。
