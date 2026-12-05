@@ -248,6 +248,7 @@ fn 运行源码参数(
             return Err(1);
         }
     };
+    装载扩展(&mut 虚机);
     // 脚本所在目录优先作为模块搜索目录。
     if 调试模式() {
         let 说明集: Vec<String> = 调试断点表()
@@ -886,6 +887,17 @@ fn 运行() -> ExitCode {
                     }
                 };
             }
+            "--扩展" | "--extension" => {
+                if 下标 + 1 >= 实参.len() {
+                    eprintln!("错误：--扩展 需要动态库路径");
+                    return ExitCode::FAILURE;
+                }
+                扩展路径表()
+                    .lock()
+                    .map(|mut v| v.push(实参[下标 + 1].clone()))
+                    .ok();
+                下标 += 2;
+            }
             s if s.starts_with("--类型=") || s.starts_with("--type=") => {
                 let v = s.splitn(2, '=').nth(1).unwrap_or("");
                 match 模式::解析为(v) {
@@ -1055,6 +1067,38 @@ fn 打包可执行(src_path: &str, out_path: &str) -> Result<(), String> {
     Ok(())
 }
 
+/// 加载 C 扩展（窄 ABI v1）：先扫 `<exe目录>\扩展\*.dll`，再看命令行 `--扩展 路径`。
+/// 命令行 `--扩展` 指定的动态库路径。
+fn 扩展路径表() -> &'static std::sync::Mutex<Vec<String>> {
+    static 表: std::sync::OnceLock<std::sync::Mutex<Vec<String>>> = std::sync::OnceLock::new();
+    表.get_or_init(|| std::sync::Mutex::new(Vec::new()))
+}
+
+fn 装载扩展(虚机: &mut yuanyu::虚拟机::虚拟机) {
+    let mut 模块集 = Vec::new();
+    if let Ok(自身路径) = std::env::current_exe() {
+        if let Some(目录) = 自身路径.parent() {
+            模块集.extend(yuanyu::扩展加载::加载目录(&目录.join("扩展")));
+        }
+    }
+    let 命令行: Vec<String> = 扩展路径表()
+        .lock()
+        .map(|v| v.clone())
+        .unwrap_or_default();
+    let 环境集: Vec<String> = std::env::var("源语言扩展")
+        .map(|s| s.split(';').map(|x| x.trim().to_string()).filter(|x| !x.is_empty()).collect())
+        .unwrap_or_default();
+    for 路径文本 in 命令行.into_iter().chain(环境集) {
+        match yuanyu::扩展加载::加载扩展(std::path::Path::new(&路径文本)) {
+            Ok(集) => 模块集.extend(集),
+            Err(e) => eprintln!("[扩展] {}", e),
+        }
+    }
+    for (名称, 模块值) in 模块集 {
+        虚机.模块表.borrow_mut().insert(名称, 模块值);
+    }
+}
+
 fn 打印用法() {
     println!("源语言 —— 一门完全支持中文的、仿 CPython 架构的动态语言");
     println!();
@@ -1094,6 +1138,7 @@ fn 交互解释器() -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
+    装载扩展(&mut 虚机);
     loop {
         if 交互式 {
             print!("{}", yuanyu::界面::提示符(!缓冲区.is_empty()));

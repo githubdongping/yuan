@@ -74,6 +74,10 @@ pub use 错误::{编译错误, 运行时错误, 回溯项};
 pub use 值模块::值;
 #[path = "包管理.rs"]
 pub mod 包管理;
+#[path = "窄接口.rs"]
+pub mod 窄接口;
+#[path = "扩展加载.rs"]
+pub mod 扩展加载;
 #[path = "语言服务.rs"]
 pub mod 语言服务;
 #[path = "界面.rs"]

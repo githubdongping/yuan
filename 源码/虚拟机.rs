@@ -413,6 +413,7 @@ impl 虚拟机 {
                 .unwrap_or_else(|| b.类型类型.clone()),
             值::函数(_) => b.函数类型.clone(),
             值::内建(_) => b.内建函数类型.clone(),
+            值::扩展函数(_) => b.内建函数类型.clone(),
             值::绑定方法(_) => b.方法类型.clone(),
             值::模块(_) => b.模块类型.clone(),
             值::迭代器(迭代项) => {
@@ -5108,6 +5109,49 @@ impl 虚拟机 {
                 self.待定关键字 = 已保存值;
                 r
             }
+            值::扩展函数(f) => {
+                let 个数 = 实参.len() as u32;
+                let 上限 = if f.最多 == u32::MAX { u32::MAX } else { f.最多 };
+                if 个数 < f.最少 || 个数 > 上限 {
+                    return Err(self.构造运行时错误(
+                        "TypeError",
+                        format!(
+                            "扩展函数 {} 需要 {}..{} 个参数，给了 {} 个",
+                            f.中文名, f.最少, f.最多, 个数
+                        ),
+                    ));
+                }
+                let mut 句柄集: Vec<*mut std::ffi::c_void> = 实参
+                    .iter()
+                    .map(|v| crate::窄接口::句柄(v.clone()))
+                    .collect();
+                let 运行时 = crate::窄接口::运行时表();
+                crate::窄接口::设置当前虚拟机(Some(self as *mut 虚拟机));
+                let 结果 = (f.调用)(
+                    运行时,
+                    std::ptr::null_mut(),
+                    个数,
+                    句柄集.as_mut_ptr(),
+                );
+                crate::窄接口::设置当前虚拟机(None);
+                for 句柄 in 句柄集.iter() {
+                    crate::窄接口::释放句柄(*句柄);
+                }
+                if 结果.is_null() {
+                    let (异常名, 消息) = crate::窄接口::取走异常().unwrap_or_else(|| {
+                        (
+                            "RuntimeError".to_string(),
+                            format!("扩展函数 {} 没有返回值", f.中文名),
+                        )
+                    });
+                    return Err(运行时错误::新建(&异常名, 消息));
+                }
+                let 返回值 = unsafe { crate::窄接口::从句柄(结果) }.ok_or_else(|| {
+                    self.构造运行时错误("TypeError", "扩展函数返回了无法识别的句柄")
+                })?;
+                crate::窄接口::释放句柄(结果);
+                Ok(返回值)
+            }
             值::绑定方法(m) => {
                 let mut 全部 = Vec::with_capacity(实参.len() + 1);
                 全部.push(m.自身对象.clone());
@@ -6475,6 +6519,7 @@ impl 虚拟机 {
             }
             值::函数(f) => Ok(format!("<函数 {}>", f.名称)),
             值::内建(f) => Ok(format!("<内建函数 {}>", f.名称)),
+            值::扩展函数(f) => Ok(format!("<扩展函数 {}>", f.中文名)),
             值::绑定方法(_) => Ok("<绑定方法>".into()),
             值::模块(m) => Ok(format!("<模块 {}>", m.borrow().名称)),
             值::生成器(g) => {
