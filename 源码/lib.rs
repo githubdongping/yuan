@@ -1,4 +1,4 @@
-//! 源语言 —— 一门仿照 CPython 架构、完全以中文为母语的动态语言。
+﻿//! 源语言 —— 一门仿照 CPython 架构、完全以中文为母语的动态语言。
 //!
 //! 模块划分刻意对齐 CPython 源码树：
 //!
@@ -64,7 +64,6 @@ pub mod 类型检查;
 #[path = "类型对象.rs"]
 pub mod 类型对象;
 #[path = "值.rs"]
-#[path = "值.rs"]
 pub mod 值模块;
 #[path = "虚拟机.rs"]
 pub mod 虚拟机;
@@ -73,3 +72,5 @@ pub mod 回收器;
 
 pub use 错误::{编译错误, 运行时错误, 回溯项};
 pub use 值模块::值;
+#[path = "语言服务.rs"]
+pub mod 语言服务;

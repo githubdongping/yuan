@@ -1,0 +1,34 @@
+{
+  "comments": {
+    "lineComment": "#"
+  },
+  "brackets": [
+    ["{", "}"],
+    ["[", "]"],
+    ["(", ")"]
+  ],
+  "autoClosingPairs": [
+    { "open": "{", "close": "}" },
+    { "open": "[", "close": "]" },
+    { "open": "(", "close": ")" },
+    { "open": "\"", "close": "\"", "notIn": ["string"] },
+    { "open": "'", "close": "'", "notIn": ["string"] }
+  ],
+  "surroundingPairs": [
+    ["{", "}"],
+    ["[", "]"],
+    ["(", ")"],
+    ["\"", "\""],
+    ["'", "'"]
+  ],
+  "indentationRules": {
+    "increaseIndentPattern": "^\\s*(定义|类|如果|否则|或如|当|循环|匹配|为|尝试|捕获|捕获\\*|最终|使用|异步)\\b.*[:：]\\s*$",
+    "decreaseIndentPattern": "^\\s*(否则|或如|最终|捕获|捕获\\*)\\b"
+  },
+  "folding": {
+    "markers": {
+      "start": "^\\s*#\\s*折叠开始",
+      "end": "^\\s*#\\s*折叠结束"
+    }
+  }
+}

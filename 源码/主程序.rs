@@ -718,6 +718,9 @@ fn 运行() -> ExitCode {
         运行值();
     }
     let 实参: Vec<String> = std::env::args().skip(1).collect();
+    if 实参.iter().any(|a| a == "--lsp" || a == "--语言服务" || a == "--lsp-server") {
+        return yuanyu::语言服务::运行();
+    }
 
     // 排查用：把启动时看到的「父进程 / 是否在终端里 / 参数」写进临时目录的日志，
     // 便于定位「双击没有在 Windows Terminal 里打开」这类问题。

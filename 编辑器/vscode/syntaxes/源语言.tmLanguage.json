@@ -1,0 +1,56 @@
+{
+  "name": "源语言",
+  "scopeName": "source.yuanyu",
+  "fileTypes": ["y"],
+  "patterns": [
+    { "include": "#注释" },
+    { "include": "#文本" },
+    { "include": "#数字" },
+    { "include": "#关键字" },
+    { "include": "#内建名" },
+    { "include": "#定义名" },
+    { "include": "#装饰器" },
+    { "include": "#运算符" }
+  ],
+  "repository": {
+    "注释": {
+      "match": "#.*$",
+      "name": "comment.line.number-sign.yuanyu"
+    },
+    "文本": {
+      "patterns": [
+        { "begin": "\"", "end": "\"", "name": "string.quoted.double.yuanyu", "patterns": [{ "match": "\\\\.", "name": "constant.character.escape.yuanyu" }] },
+        { "begin": "'", "end": "'", "name": "string.quoted.single.yuanyu", "patterns": [{ "match": "\\\\.", "name": "constant.character.escape.yuanyu" }] }
+      ]
+    },
+    "数字": {
+      "patterns": [
+        { "match": "\\b[0-9]+\\.[0-9]+([eE][+-]?[0-9]+)?\\b", "name": "constant.numeric.float.yuanyu" },
+        { "match": "\\b0[xX][0-9a-fA-F]+\\b", "name": "constant.numeric.hex.yuanyu" },
+        { "match": "\\b[0-9]+\\b", "name": "constant.numeric.integer.yuanyu" }
+      ]
+    },
+    "关键字": {
+      "match": "(?<![\\w一-鿿])(定义|类|返回|让出 从|让出|匿名|如果|或如|否则|匹配|循环|当|跳出|继续|尝试|捕获\\*|捕获|最终|抛出|导入|从|作为|使用|全局|非局部|删除|断言|异步|等待|不是|不在|在|与|或|非|是|为|真|假|空值|空语句|空|外层|无操作)(?![\\w一-鿿])",
+      "name": "keyword.control.yuanyu"
+    },
+    "内建名": {
+      "match": "(?<![\\w一-鿿])(打印|长度|范围|列表|元组|字典|集合|字节串|字节数组|整数|浮点数|文本|布尔|类型|是否实例|迭代器|排序|求和|最大|最小|绝对值|舍入|开启|关闭|输入|输出|枚举|获取|设置|删除|文件|路径|时间|数学|随机|正则|数据交换|表格|迭代工具|集合工具|函数工具|哈希|编码|统计|日历|结构化|复制|序列化|压缩包|压缩|数据库|线程|网络套接字|子进程|网络请求|调度|选择器|输入输出|超文本标记|可扩展标记|文本模板|反汇编|性能分析|唯一标识|密钥|标记|虚拟环境|网络服务)(?![\\w一-鿿])",
+      "name": "support.function.builtin.yuanyu"
+    },
+    "定义名": {
+      "match": "(?<=定义\\s)([一-鿿\\w]+)",
+      "name": "entity.name.function.yuanyu"
+    },
+    "装饰器": {
+      "match": "@[一-鿿\\w.]+",
+      "name": "meta.decorator.yuanyu"
+    },
+    "运算符": {
+      "patterns": [
+        { "match": "==|!=|<=|>=|\\*\\*|//|<<|>>|:=|\\+=|-=|\\*=|/=|//=|%=|\\|=|&=|\\^=|->", "name": "keyword.operator.yuanyu" },
+        { "match": "[+\\-*/%<>=!&|^~]", "name": "keyword.operator.yuanyu" }
+      ]
+    }
+  }
+}

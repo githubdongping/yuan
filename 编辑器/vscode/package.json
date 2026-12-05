@@ -1,0 +1,42 @@
+{
+  "name": "yuanyu-vscode",
+  "displayName": "源语言",
+  "description": "源语言（.y）的语法高亮与语言服务（LSP）",
+  "version": "0.1.0",
+  "publisher": "yuanyu",
+  "license": "MIT",
+  "engines": {
+    "vscode": "^1.60.0"
+  },
+  "categories": ["Programming Languages"],
+  "activationEvents": ["onLanguage:源语言"],
+  "main": "./extension.js",
+  "contributes": {
+    "languages": [
+      {
+        "id": "源语言",
+        "aliases": ["源语言", "yuanyu"],
+        "extensions": [".y"],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "源语言",
+        "scopeName": "source.yuanyu",
+        "path": "./syntaxes/源语言.tmLanguage.json"
+      }
+    ],
+    "configuration": {
+      "type": "object",
+      "title": "源语言",
+      "properties": {
+        "源语言.可执行文件": {
+          "type": "string",
+          "default": "",
+          "description": "源语言.exe 的路径；留空则依次尝试工作区 target/debug、target/release 与 PATH"
+        }
+      }
+    }
+  }
+}
