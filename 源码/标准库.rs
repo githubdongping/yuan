@@ -294,7 +294,7 @@ fn gamma_lanczos(x: f64) -> f64 {
 
 /// 精确求和（Kahan 补偿，`数学.fsum([0.1, 0.2, 0.3]) == 0.6`）。
 fn m_fsum(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
-    let items = coll_items(vm, args.get(0).ok_or_else(|| RuntimeError::new("TypeError", "精确求和 需要一个可迭代对象"))?)?;
+    let items = 取迭代项(vm, args.get(0).ok_or_else(|| RuntimeError::new("TypeError", "精确求和 需要一个可迭代对象"))?)?;
     let mut s = 0.0f64;
     let mut c = 0.0f64;
     for it in &items {
@@ -4248,8 +4248,8 @@ fn 迭代工具_星图(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeEr
 }
 
 /// 取出「默认字典」这个类型本身。
-fn coll_defaultdict_type_value(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
-    let t = coll_defaultdict_type(vm)?;
+fn 默认字典类型值(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+    let t = 默认字典类型(vm)?;
     Ok(Value::Type(t))
 }
 
@@ -4257,7 +4257,7 @@ fn coll_defaultdict_type_value(vm: &mut Vm, args: Vec<Value>) -> Result<Value, R
 ///
 /// 类型造一次就复用，这样 `类型(d) == 默认字典` 才为真；
 /// 不同工厂靠实例里的「工厂」字段区分。
-fn coll_defaultdict_type(vm: &mut Vm) -> Result<Rc<crate::类型对象::TypeObject>, RuntimeError> {
+fn 默认字典类型(vm: &mut Vm) -> Result<Rc<crate::类型对象::TypeObject>, RuntimeError> {
     let cached = coll_defaultdict_type_cache.with(|c| c.borrow().clone());
     if let Some(t) = cached {
         return Ok(t);
@@ -4265,35 +4265,35 @@ fn coll_defaultdict_type(vm: &mut Vm) -> Result<Rc<crate::类型对象::TypeObje
     let mut d: HashMap<String, Value> = HashMap::new();
     d.insert(
         "__缺失__".to_string(),
-        Value::Builtin(BuiltinFunc::new("缺失", "missing", coll_default_missing, "")),
+        Value::Builtin(BuiltinFunc::new("缺失", "missing", 默认字典缺失, "")),
     );
     d.insert(
         "__获取项__".to_string(),
-        Value::Builtin(BuiltinFunc::new("获取项", "getitem", coll_default_getitem, "")),
+        Value::Builtin(BuiltinFunc::new("获取项", "getitem", 默认字典取项, "")),
     );
     d.insert(
         "__设置项__".to_string(),
-        Value::Builtin(BuiltinFunc::new("设置项", "setitem", coll_default_setitem, "")),
+        Value::Builtin(BuiltinFunc::new("设置项", "setitem", 默认字典设项, "")),
     );
     d.insert(
         "__删除项__".to_string(),
-        Value::Builtin(BuiltinFunc::new("删除项", "delitem", coll_default_delitem, "")),
+        Value::Builtin(BuiltinFunc::new("删除项", "delitem", 默认字典删项, "")),
     );
     d.insert(
         "__包含__".to_string(),
-        Value::Builtin(BuiltinFunc::new("包含", "contains", coll_default_contains, "")),
+        Value::Builtin(BuiltinFunc::new("包含", "contains", 默认字典包含, "")),
     );
     d.insert(
         "__长度__".to_string(),
-        Value::Builtin(BuiltinFunc::new("长度", "len", coll_default_len, "")),
+        Value::Builtin(BuiltinFunc::new("长度", "len", 默认字典长度, "")),
     );
     d.insert(
         "__迭代器__".to_string(),
-        Value::Builtin(BuiltinFunc::new("迭代器", "iter", coll_default_iter, "")),
+        Value::Builtin(BuiltinFunc::new("迭代器", "iter", 默认字典迭代, "")),
     );
     d.insert(
         "__表示__".to_string(),
-        Value::Builtin(BuiltinFunc::new("表示", "repr", coll_default_repr, "")),
+        Value::Builtin(BuiltinFunc::new("表示", "repr", 默认字典表示, "")),
     );
     let t = crate::类型对象::type_new(
         "默认字典",
@@ -4365,7 +4365,7 @@ fn cd_mark(inst: &Rc<RefCell<crate::值::Instance>>, key: &str) {
         .insert("键序".to_string(), Value::new_list(vals));
 }
 
-fn coll_default_getitem(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 默认字典取项(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let inst = cd_inst(&args)?;
     let key = cd_key(&args)?;
     if let Some(v) = inst.borrow().dict.borrow().get(&key).cloned() {
@@ -4374,7 +4374,7 @@ fn coll_default_getitem(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeE
     cd_factory(vm, &inst, &key)
 }
 
-fn coll_default_setitem(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 默认字典设项(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let inst = cd_inst(&args)?;
     let key = cd_key(&args)?;
     let value = want(&args, 2)?;
@@ -4386,7 +4386,7 @@ fn coll_default_setitem(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, Runtime
     Ok(Value::None)
 }
 
-fn coll_default_delitem(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 默认字典删项(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let inst = cd_inst(&args)?;
     let key = cd_key(&args)?;
     inst.borrow_mut().dict.borrow_mut().remove(&key);
@@ -4403,19 +4403,19 @@ fn coll_default_delitem(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, Runtime
     Ok(Value::None)
 }
 
-fn coll_default_contains(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 默认字典包含(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let inst = cd_inst(&args)?;
     let key = cd_key(&args)?;
     let has = inst.borrow().dict.borrow().contains_key(&key);
     Ok(Value::Bool(has))
 }
 
-fn coll_default_len(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 默认字典长度(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let inst = cd_inst(&args)?;
     Ok(Value::Int(cd_order(&inst).len() as i64))
 }
 
-fn coll_default_iter(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 默认字典迭代(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let inst = cd_inst(&args)?;
     let out: Vec<Value> = cd_order(&inst)
         .iter()
@@ -4424,7 +4424,7 @@ fn coll_default_iter(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeErr
     Ok(seq_iter(out))
 }
 
-fn coll_default_repr(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 默认字典表示(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let inst = cd_inst(&args)?;
     let factory = inst.borrow().dict.borrow().get("工厂").cloned();
     let fname = match factory {
@@ -4452,12 +4452,12 @@ fn coll_default_repr(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeErro
     Ok(text_value(format!("默认字典({}, {{{}}})", fname, parts.join(", "))))
 }
 
-fn coll_defaultdict(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 建默认字典(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let factory = want(&args, 0)?;
     let mut fields: HashMap<String, Value> = HashMap::new();
     fields.insert("工厂".to_string(), factory);
     fields.insert("键序".to_string(), Value::new_list(Vec::new()));
-    let t = coll_defaultdict_type(vm)?;
+    let t = 默认字典类型(vm)?;
     Ok(Value::new_instance_with(&t, fields))
 }
 
@@ -4620,7 +4620,7 @@ fn want_list(a: &Value, en: &str) -> Result<Rc<RefCell<Vec<Value>>>, RuntimeErro
     }
 }
 
-fn coll_counter(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 建计数器(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let items = vm.iterate_to_vec(&want(&args, 0)?)?;
     let mut d = PyDict::new();
     for it in items {
@@ -4633,7 +4633,7 @@ fn coll_counter(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(Value::new_dict(d))
 }
 
-fn coll_most_common(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 计数器最常见(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let v = want(&args, 0)?;
     let d = match &v {
         Value::Dict(d) => d.clone(),
@@ -4668,7 +4668,7 @@ fn coll_most_common(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeErro
     ))))
 }
 
-fn coll_deque(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 双端队列构造(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     match args.first() {
         Some(v) if !matches!(v, Value::None) => {
             let items = vm.iterate_to_vec(v)?;
@@ -4678,14 +4678,14 @@ fn coll_deque(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     }
 }
 
-fn coll_appendleft(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 队列左添加(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let lst = want_list(&want(&args, 0)?, "左添加")?;
     let v = want(&args, 1)?;
     lst.borrow_mut().insert(0, v);
     Ok(Value::None)
 }
 
-fn coll_popleft(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 队列左弹出(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let lst = want_list(&want(&args, 0)?, "左弹出")?;
     let mut b = lst.borrow_mut();
     if b.is_empty() {
@@ -4694,7 +4694,7 @@ fn coll_popleft(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(b.remove(0))
 }
 
-fn coll_extendleft(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 队列左扩展(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let lst = want_list(&want(&args, 0)?, "左扩展")?;
     let items = vm.iterate_to_vec(&want(&args, 1)?)?;
     for it in items {
@@ -4703,7 +4703,7 @@ fn coll_extendleft(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError>
     Ok(Value::None)
 }
 
-fn coll_rotate(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 队列轮转(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let lst = want_list(&want(&args, 0)?, "轮转")?;
     let n = match args.get(1) {
         Some(v) => v.as_int().unwrap_or(0),
@@ -4739,7 +4739,7 @@ thread_local! {
 /// 与 CPython 一致：`默认字典(列表)` 缺键时得到一个空列表并存回字典。
 /// 实现方式是给这个类型挂 `__缺失__` 槽（CPython 的 `__missing__`），
 /// 工厂本身存进类字典的 `工厂` 名字里。/// `__缺失__` 的实现：用类字典里的「工厂」造一个值，存进字典并返回。
-fn coll_default_missing(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 默认字典缺失(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let dict_value = want(&args, 0)?;
     let key = want(&args, 1)?;
     let factory = match &dict_value {
@@ -4772,7 +4772,7 @@ fn coll_default_missing(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeE
 
 /// 有序字典：保留插入顺序（底层 `PyDict` 已经是顺序表，这里是同义别名，
 /// 额外提供 `移动到末尾`/`移动到开头`）。
-fn coll_ordereddict(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 建有序字典(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let mut d = PyDict::new();
     if let Some(init) = args.first() {
         if !matches!(init, Value::None) {
@@ -4799,7 +4799,7 @@ fn coll_ordereddict(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeErro
 /// CPython 的 `namedtuple` 用 `type` 现场造一个元组子类，字段可以
 /// `点.甲` 访问。这里返回的是这个**类型**（`Value::Type`），
 /// 之后 `点(1, 2)` 就能造出带字段的元组实例。
-fn coll_namedtuple(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 建命名元组(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let name = string(&args, 0)?;
     let fields: Vec<String> = match args.get(1) {
         Some(Value::Str(s)) => s
@@ -4840,35 +4840,35 @@ fn coll_namedtuple(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError>
     // 元组协议：取项、长度、迭代、表示都走元组语义。
     d.insert(
         "__获取项__".to_string(),
-        Value::Builtin(BuiltinFunc::new("获取项", "getitem", coll_nt_getitem, "")),
+        Value::Builtin(BuiltinFunc::new("获取项", "getitem", 命名元组取项, "")),
     );
     d.insert(
         "__长度__".to_string(),
-        Value::Builtin(BuiltinFunc::new("长度", "len", coll_nt_len, "")),
+        Value::Builtin(BuiltinFunc::new("长度", "len", 命名元组长度, "")),
     );
     d.insert(
         "__迭代器__".to_string(),
-        Value::Builtin(BuiltinFunc::new("迭代器", "iter", coll_nt_iter, "")),
+        Value::Builtin(BuiltinFunc::new("迭代器", "iter", 命名元组迭代, "")),
     );
     d.insert(
         "__表示__".to_string(),
-        Value::Builtin(BuiltinFunc::new("表示", "repr", coll_nt_repr, "")),
+        Value::Builtin(BuiltinFunc::new("表示", "repr", 命名元组表示, "")),
     );
     d.insert(
         "__新建__".to_string(),
-        Value::Builtin(BuiltinFunc::new("新建", "new", coll_nt_new, "")),
+        Value::Builtin(BuiltinFunc::new("新建", "new", 命名元组新建, "")),
     );
     d.insert(
         "字段".to_string(),
-        Value::Builtin(BuiltinFunc::new("字段", "fields", coll_nt_fields, "")),
+        Value::Builtin(BuiltinFunc::new("字段", "fields", 命名元组字段, "")),
     );
     d.insert(
         "转字典".to_string(),
-        Value::Builtin(BuiltinFunc::new("转字典", "asdict", coll_nt_asdict, "")),
+        Value::Builtin(BuiltinFunc::new("转字典", "asdict", 命名元组转字典, "")),
     );
     d.insert(
         "替换".to_string(),
-        Value::Builtin(BuiltinFunc::new("替换", "replace", coll_nt_replace, "")),
+        Value::Builtin(BuiltinFunc::new("替换", "replace", 命名元组替换, "")),
     );
     // 元组基类：命名元组仍然是元组。
     let tuple_type = vm.btypes.tuple_type.clone();
@@ -4884,7 +4884,7 @@ fn coll_namedtuple(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError>
 
 
 /// 命名元组实例的 `__新建__`：按字段顺序接收实参并存进实例字典。
-fn coll_nt_new(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 命名元组新建(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     // 第一个实参是类型本身（`__新建__` 的调用约定）。
     let t = want(&args, 0)?;
     let rest: Vec<Value> = args[1..].to_vec();
@@ -4897,7 +4897,7 @@ fn coll_nt_new(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
             )))
         }
     };
-    let names = coll_nt_field_names(&cls);
+    let names = 命名元组字段名(&cls);
     if rest.len() != names.len() {
         return Err(text(format!(
             "{} 需要 {} 个字段，却给了 {} 个",
@@ -4915,7 +4915,7 @@ fn coll_nt_new(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
 }
 
 /// 取命名元组的字段名列表。
-fn coll_nt_field_names(t: &Rc<crate::类型对象::TypeObject>) -> Vec<String> {
+fn 命名元组字段名(t: &Rc<crate::类型对象::TypeObject>) -> Vec<String> {
     match t.lookup_in_mro("字段名") {
         Some(Value::List(l)) => l
             .borrow()
@@ -4927,12 +4927,12 @@ fn coll_nt_field_names(t: &Rc<crate::类型对象::TypeObject>) -> Vec<String> {
 }
 
 /// 取命名元组实例的字段值（按字段顺序）。
-fn coll_nt_values(obj: &Value) -> Vec<Value> {
+fn 命名元组值(obj: &Value) -> Vec<Value> {
     match obj {
         Value::Instance(inst) => {
             let names: Vec<String> = {
                 let cls = inst.borrow().class.clone();
-                coll_nt_field_names(&cls)
+                命名元组字段名(&cls)
             };
             let fields = inst.borrow().dict.borrow().clone();
             names
@@ -4946,10 +4946,10 @@ fn coll_nt_values(obj: &Value) -> Vec<Value> {
 }
 
 /// 命名元组的 `__获取项__`：整数下标取字段值，文本下标取字段名。
-fn coll_nt_getitem(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 命名元组取项(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let obj = want(&args, 0)?;
     let idx = want(&args, 1)?;
-    let values = coll_nt_values(&obj);
+    let values = 命名元组值(&obj);
     match &idx {
         Value::Int(i) => {
             let n = values.len() as i64;
@@ -4964,7 +4964,7 @@ fn coll_nt_getitem(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError
             let names: Vec<String> = match &obj {
                 Value::Instance(inst) => {
                     let cls = inst.borrow().class.clone();
-                    coll_nt_field_names(&cls)
+                    命名元组字段名(&cls)
                 }
                 _ => Vec::new(),
             };
@@ -4983,29 +4983,29 @@ fn coll_nt_getitem(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError
 }
 
 /// 命名元组的 `__长度__`。
-fn coll_nt_len(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 命名元组长度(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let obj = want(&args, 0)?;
-    Ok(Value::Int(coll_nt_values(&obj).len() as i64))
+    Ok(Value::Int(命名元组值(&obj).len() as i64))
 }
 
 /// 命名元组的 `__迭代器__`。
-fn coll_nt_iter(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 命名元组迭代(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let obj = want(&args, 0)?;
-    Ok(seq_iter(coll_nt_values(&obj)))
+    Ok(seq_iter(命名元组值(&obj)))
 }
 
 /// 命名元组的 `__表示__`：显示成 `名称(甲=1, 乙=2)`（与 CPython 一致）。
-fn coll_nt_repr(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 命名元组表示(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let obj = want(&args, 0)?;
     let (name, names) = match &obj {
         Value::Instance(inst) => {
             let cls = inst.borrow().class.clone();
             let nm = cls.name.borrow().clone();
-            (nm, coll_nt_field_names(&cls))
+            (nm, 命名元组字段名(&cls))
         }
         _ => ("命名元组".to_string(), Vec::new()),
     };
-    let values = coll_nt_values(&obj);
+    let values = 命名元组值(&obj);
     let mut parts: Vec<String> = Vec::new();
     for (i, v) in values.iter().enumerate() {
         let vs = vm.repr_of(v)?;
@@ -5019,12 +5019,12 @@ fn coll_nt_repr(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
 }
 
 /// 命名元组的「字段」属性：返回字段名元组。
-fn coll_nt_fields(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 命名元组字段(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let obj = want(&args, 0)?;
     let names = match &obj {
         Value::Instance(inst) => {
             let cls = inst.borrow().class.clone();
-            coll_nt_field_names(&cls)
+            命名元组字段名(&cls)
         }
         _ => Vec::new(),
     };
@@ -5034,16 +5034,16 @@ fn coll_nt_fields(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError>
 }
 
 /// 命名元组的「转字典」：返回字段名字典。
-fn coll_nt_asdict(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 命名元组转字典(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let obj = want(&args, 0)?;
     let names = match &obj {
         Value::Instance(inst) => {
             let cls = inst.borrow().class.clone();
-            coll_nt_field_names(&cls)
+            命名元组字段名(&cls)
         }
         _ => Vec::new(),
     };
-    let values = coll_nt_values(&obj);
+    let values = 命名元组值(&obj);
     let mut d = PyDict::new();
     for (i, n) in names.iter().enumerate() {
         d.insert(text_value(n.clone()), values.get(i).cloned().unwrap_or(Value::None));
@@ -5052,17 +5052,17 @@ fn coll_nt_asdict(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError>
 }
 
 /// 命名元组的「替换」：返回改了指定字段的新实例。
-fn coll_nt_replace(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 命名元组替换(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let obj = want(&args, 0)?;
     let changes = want(&args, 1)?;
     let names = match &obj {
         Value::Instance(inst) => {
             let cls = inst.borrow().class.clone();
-            coll_nt_field_names(&cls)
+            命名元组字段名(&cls)
         }
         _ => Vec::new(),
     };
-    let mut values = coll_nt_values(&obj);
+    let mut values = 命名元组值(&obj);
     let cls = match &obj {
         Value::Instance(inst) => inst.borrow().class.clone(),
         _ => return Err(text("替换 只能用在命名元组上")),
@@ -5095,7 +5095,7 @@ fn coll_nt_replace(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError>
 /// 真正的双端队列：两端都能进出，元素从哪端进出有区别。
 ///
 /// 用「列表 + 头指针」实现，追加到左端时把元素插到列表头。
-fn coll_deque2(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 建双端队列(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let items = match args.first() {
         Some(v) if !matches!(v, Value::None) => vm.iterate_to_vec(v)?,
         _ => Vec::new(),
@@ -5104,7 +5104,7 @@ fn coll_deque2(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
 }
 
 /// 队列右端追加（`deque.append`）。
-fn coll_deque_append(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 双端队列右添加(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let lst = want_list(&want(&args, 0)?, "队列追加")?;
     let v = want(&args, 1)?;
     lst.borrow_mut().push(v);
@@ -5112,7 +5112,7 @@ fn coll_deque_append(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeErr
 }
 
 /// 队列左端弹出（`deque.popleft`）。
-fn coll_deque_popleft(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 双端队列左弹出(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let lst = want_list(&want(&args, 0)?, "队列左弹出")?;
     let mut b = lst.borrow_mut();
     if b.is_empty() {
@@ -5122,7 +5122,7 @@ fn coll_deque_popleft(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeEr
 }
 
 /// 队列右端弹出（`deque.pop`）。
-fn coll_deque_pop(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 双端队列右弹出(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let lst = want_list(&want(&args, 0)?, "队列右弹出")?;
     let mut b = lst.borrow_mut();
     if b.is_empty() {
@@ -5132,7 +5132,7 @@ fn coll_deque_pop(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError>
 }
 
 /// 队列左端追加（`deque.appendleft`）。
-fn coll_deque_appendleft(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 双端队列左添加(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let lst = want_list(&want(&args, 0)?, "队列左追加")?;
     let v = want(&args, 1)?;
     lst.borrow_mut().insert(0, v);
@@ -5140,7 +5140,7 @@ fn coll_deque_appendleft(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, Runtim
 }
 
 /// 队列右端查看（`deque[-1]` 的函数形式）。
-fn coll_deque_right(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 双端队列右端(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let lst = want_list(&want(&args, 0)?, "队列右端")?;
     let b = lst.borrow();
     match b.last() {
@@ -5150,7 +5150,7 @@ fn coll_deque_right(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeErro
 }
 
 /// 队列左端查看。
-fn coll_deque_left(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 双端队列左端(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let lst = want_list(&want(&args, 0)?, "队列左端")?;
     let b = lst.borrow();
     match b.first() {
@@ -5160,14 +5160,14 @@ fn coll_deque_left(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError
 }
 
 /// 队列清空。
-fn coll_deque_clear(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 双端队列清空(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let lst = want_list(&want(&args, 0)?, "队列清空")?;
     lst.borrow_mut().clear();
     Ok(Value::None)
 }
 
 /// 队列反转（返回新列表）。
-fn coll_deque_reverse(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 双端队列反转(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let lst = want_list(&want(&args, 0)?, "队列反转")?;
     let out: Vec<Value> = lst.borrow().iter().rev().cloned().collect();
     // 原地替换内容（CPython 的 `deque.reverse()` 返回 None）。
@@ -5176,7 +5176,7 @@ fn coll_deque_reverse(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeEr
 }
 
 /// 队列计数（数某个值出现几次）。
-fn coll_deque_count(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 双端队列计数(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let lst = want_list(&want(&args, 0)?, "队列计数")?;
     let target = want(&args, 1)?;
     let n = lst.borrow().iter().filter(|v| **v == target).count();
@@ -5184,7 +5184,7 @@ fn coll_deque_count(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeErro
 }
 
 /// 队列移除（删掉第一个等于给定值的元素）。
-fn coll_deque_remove(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 双端队列移除(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let lst = want_list(&want(&args, 0)?, "队列移除")?;
     let target = want(&args, 1)?;
     let mut b = lst.borrow_mut();
@@ -5198,9 +5198,9 @@ fn coll_deque_remove(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeErr
 }
 
 /// 队列扩展（左扩展按 CPython 语义：越靠前的元素越靠左）。
-fn coll_deque_extendleft(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 双端队列左扩展(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let lst = want_list(&want(&args, 0)?, "队列左扩展")?;
-    let items = coll_items(vm, &want(&args, 1)?)?;
+    let items = 取迭代项(vm, &want(&args, 1)?)?;
     // CPython 的 `extendleft` 是「越靠前的元素越靠左」：
     // 传 [10, 20] 得到 [20, 10, ...]。
     // 逐个插到最左端：第一个元素最后插，所以顺序会反过来。
@@ -5211,46 +5211,46 @@ fn coll_deque_extendleft(vm: &mut Vm, args: Vec<Value>) -> Result<Value, Runtime
 }
 
 /// 队列右扩展。
-fn coll_deque_extend(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn 双端队列扩展(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let lst = want_list(&want(&args, 0)?, "队列右扩展")?;
-    let items = coll_items(vm, &want(&args, 1)?)?;
+    let items = 取迭代项(vm, &want(&args, 1)?)?;
     lst.borrow_mut().extend(items);
     Ok(Value::None)
 }
 
 /// 把任意可迭代对象变成值列表。
-fn coll_items(vm: &mut Vm, v: &Value) -> Result<Vec<Value>, RuntimeError> {
+fn 取迭代项(vm: &mut Vm, v: &Value) -> Result<Vec<Value>, RuntimeError> {
     vm.iterate_to_vec(v)
 }
 
 fn 建集合工具() -> Value {
     let mut b = ModBuilder::new();
-    b.func("计数器", "counter", coll_counter);
-    b.func("最常见", "most_common", coll_most_common);
-    b.func("双端队列", "deque", coll_deque);
-    b.func("左添加", "appendleft", coll_appendleft);
-    b.func("左弹出", "popleft", coll_popleft);
-    b.func("左扩展", "extendleft", coll_extendleft);
-    b.func("轮转", "rotate", coll_rotate);
+    b.func("计数器", "counter", 建计数器);
+    b.func("最常见", "most_common", 计数器最常见);
+    b.func("双端队列", "deque", 双端队列构造);
+    b.func("左添加", "appendleft", 队列左添加);
+    b.func("左弹出", "popleft", 队列左弹出);
+    b.func("左扩展", "extendleft", 队列左扩展);
+    b.func("轮转", "rotate", 队列轮转);
     // —— 第二批 ——
-    b.func("默认字典", "defaultdict", coll_defaultdict);
+    b.func("默认字典", "defaultdict", 建默认字典);
     // 「默认字典类型」是类型本身，方便比较 `类型(d) == 默认字典类型`。
-    b.func("默认字典类型", "defaultdict_type", coll_defaultdict_type_value);
-    b.func("有序字典", "ordereddict", coll_ordereddict);
-    b.func("命名元组", "namedtuple", coll_namedtuple);
-    b.func("队列", "deque", coll_deque2);
-    b.func("队列追加", "deque_append", coll_deque_append);
-    b.func("队列左追加", "deque_appendleft", coll_deque_appendleft);
-    b.func("队列弹出", "deque_pop", coll_deque_pop);
-    b.func("队列左弹出", "deque_popleft", coll_deque_popleft);
-    b.func("队列右端", "deque_right", coll_deque_right);
-    b.func("队列左端", "deque_left", coll_deque_left);
-    b.func("队列清空", "deque_clear", coll_deque_clear);
-    b.func("队列反转", "deque_reverse", coll_deque_reverse);
-    b.func("队列计数", "deque_count", coll_deque_count);
-    b.func("队列移除", "deque_remove", coll_deque_remove);
-    b.func("队列左扩展", "deque_extendleft", coll_deque_extendleft);
-    b.func("队列右扩展", "deque_extend", coll_deque_extend);
+    b.func("默认字典类型", "defaultdict_type", 默认字典类型值);
+    b.func("有序字典", "ordereddict", 建有序字典);
+    b.func("命名元组", "namedtuple", 建命名元组);
+    b.func("队列", "deque", 建双端队列);
+    b.func("队列追加", "deque_append", 双端队列右添加);
+    b.func("队列左追加", "deque_appendleft", 双端队列左添加);
+    b.func("队列弹出", "deque_pop", 双端队列右弹出);
+    b.func("队列左弹出", "deque_popleft", 双端队列左弹出);
+    b.func("队列右端", "deque_right", 双端队列右端);
+    b.func("队列左端", "deque_left", 双端队列左端);
+    b.func("队列清空", "deque_clear", 双端队列清空);
+    b.func("队列反转", "deque_reverse", 双端队列反转);
+    b.func("队列计数", "deque_count", 双端队列计数);
+    b.func("队列移除", "deque_remove", 双端队列移除);
+    b.func("队列左扩展", "deque_extendleft", 双端队列左扩展);
+    b.func("队列右扩展", "deque_extend", 双端队列扩展);
     b.finish("集合工具")
 }
 
