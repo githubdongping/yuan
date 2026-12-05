@@ -3919,6 +3919,51 @@ impl Vm {
             }
             _ => {}
         }
+        // 集合类运算：`集合`/`冻结集合`/字典视图（与 CPython 的 Set 抽象一致）。
+        if matches!(op, BitOr | BitAnd | BitXor | Sub) {
+            let sa = set_like_items(a);
+            let sb = set_like_items(b);
+            if let (Some(xs), Some(ys)) = (sa, sb) {
+                let mut out: Vec<Value> = Vec::new();
+                match op {
+                    BitOr => {
+                        for x in xs.iter().chain(ys.iter()) {
+                            if !out.contains(x) {
+                                out.push(x.clone());
+                            }
+                        }
+                    }
+                    BitAnd => {
+                        for x in xs.iter() {
+                            if ys.contains(x) && !out.contains(x) {
+                                out.push(x.clone());
+                            }
+                        }
+                    }
+                    Sub => {
+                        for x in xs.iter() {
+                            if !ys.contains(x) && !out.contains(x) {
+                                out.push(x.clone());
+                            }
+                        }
+                    }
+                    BitXor => {
+                        for x in xs.iter() {
+                            if !ys.contains(x) && !out.contains(x) {
+                                out.push(x.clone());
+                            }
+                        }
+                        for y in ys.iter() {
+                            if !xs.contains(y) && !out.contains(y) {
+                                out.push(y.clone());
+                            }
+                        }
+                    }
+                    _ => unreachable!(),
+                }
+                return Ok(Value::Set(Rc::new(RefCell::new(out))));
+            }
+        }
         if matches!(a, Value::Decimal(_, _)) || matches!(b, Value::Decimal(_, _)) {
             let (x, y) = match (as_decimal(a), as_decimal(b)) {
                 (Some(x), Some(y)) => (x, y),
@@ -6853,3 +6898,12 @@ fn as_decimal(v: &Value) -> Option<(i128, u32)> {
     }
 }
 
+/// 把「集合类」值取成元素列表：集合、冻结集合、字典视图。
+fn set_like_items(v: &Value) -> Option<Vec<Value>> {
+    match v {
+        Value::Set(s) => Some(s.borrow().clone()),
+        Value::FrozenSet(s) => Some(s.as_ref().clone()),
+        Value::DictView(d, k) => Some(crate::value::dict_view_items(d, *k)),
+        _ => None,
+    }
+}
