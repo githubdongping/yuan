@@ -122,6 +122,66 @@ pub fn 卸载从(根: &Path, 名称: &str) -> Result<String, String> {
     Ok(format!("已卸载 {}", 名称))
 }
 
+/// 锁定：按 `项目锁.json` 复核已安装版本（可重复构建的最小检查）。
+///
+/// 锁文件格式与 `冻结` 一致：`{"锁版本": 1, "包": {"名": "版本", …}}`。
+pub fn 锁定(根: &Path) -> Result<(), String> {
+    let 原文 = std::fs::read_to_string("项目锁.json")
+        .map_err(|e| format!("读 项目锁.json 失败：{}", e))?;
+    let 期望 = 锁内版本表(&原文).ok_or_else(|| "项目锁.json 缺少「包」字段".to_string())?;
+    let 已装 = 列出(根);
+    let mut 问题 = 0usize;
+    for (名称, 要版本) in &期望 {
+        match 已装.iter().find(|(名, _)| 名 == 名称) {
+            Some((_, 版本)) if 版本 == 要版本 => {}
+            Some((_, 版本)) => {
+                println!("版本不符：{} 已装 {}，锁为 {}", 名称, 版本, 要版本);
+                问题 += 1;
+            }
+            None => {
+                println!("缺少包：{}（应装 {}）", 名称, 要版本);
+                问题 += 1;
+            }
+        }
+    }
+    if 问题 == 0 {
+        Ok(())
+    } else {
+        Err(format!("锁定不一致：{} 个包", 问题))
+    }
+}
+
+/// 从锁文件文本里扫出 `名称 -> 版本` 表（只读「包」段内的 `"名": "版本"`）。
+fn 锁内版本表(原文: &str) -> Option<Vec<(String, String)>> {
+    let 包起 = 原文.find("\"包\"")? + "\"包\"".len();
+    let 段起 = 包起 + 原文[包起..].find('{')? + 1;
+    let mut 位置 = 段起;
+    let mut 表 = Vec::new();
+    loop {
+        let 甲 = 原文[位置..].find('"')? + 位置;
+        let 名止 = 原文[甲 + 1..].find('"')? + 甲 + 1;
+        let 名称 = 原文[甲 + 1..名止].to_string();
+        let 冒号 = 原文[名止..].find(':')? + 名止;
+        let 值起 = 原文[冒号..].find('"')? + 冒号 + 1;
+        let 值止 = 原文[值起..].find('"')? + 值起;
+        表.push((名称, 原文[值起..值止].to_string()));
+        位置 = 值止 + 1;
+        // 后面若只有空白和右花括号，就结束。
+        let 尾 = &原文[位置..];
+        if let Some(花) = 尾.find(['}', ',']) {
+            if 尾[..花].trim().is_empty() {
+                if 尾.as_bytes()[花] == b'}' {
+                    break;
+                }
+                位置 = 位置 + 花 + 1;
+                continue;
+            }
+        }
+        break;
+    }
+    if 表.is_empty() { None } else { Some(表) }
+}
+
 /// 生成/更新 `项目锁.json`（当前全部包的精确版本）。
 pub fn 冻结(根: &Path) -> Result<String, String> {
     let 包集 = 列出(根);
@@ -169,7 +229,12 @@ pub fn 命令(参数: &[String]) -> Result<(), String> {
             println!("{}", 冻结(&根)?);
             Ok(())
         }
-        _ => Err("用法：源语言 包 安装|列表|卸载|冻结 …".to_string()),
+        "锁定" | "lock" => {
+            锁定(&根)?;
+            println!("锁定：项目锁.json 与已安装版本一致");
+            Ok(())
+        }
+        _ => Err("用法：源语言 包 安装|列表|卸载|冻结|锁定 …".to_string()),
     }
 }
 
@@ -213,6 +278,36 @@ mod 测试 {
         assert!(卸载从(&根, "问候").unwrap().contains("问候"));
         assert!(列出(&根).is_empty());
         let _ = std::fs::remove_dir_all(&根);
+    }
+
+    #[test]
+    fn 锁定检查版本一致与不一致() {
+        let 根 = 临时根("锁定");
+        let 来源 = 根.join("来源").join("问候");
+        造包(&来源, "问候", "1.0.0");
+        let 安装根 = 根.join("包根");
+        安装到(&安装根, &来源).unwrap();
+        let 旧目录 = std::env::current_dir().unwrap();
+        std::env::set_current_dir(&根).unwrap();
+        std::fs::write("项目锁.json", 格式锁(&[("问候", "1.0.0")])).unwrap();
+        let 一致 = 锁定(&安装根);
+        std::fs::write("项目锁.json", 格式锁(&[("问候", "9.9.9")])).unwrap();
+        let 不一致 = 锁定(&安装根);
+        std::fs::write("项目锁.json", 格式锁(&[("别的包", "1.0.0")])).unwrap();
+        let 缺包 = 锁定(&安装根);
+        std::env::set_current_dir(旧目录).unwrap();
+        let _ = std::fs::remove_dir_all(&根);
+        assert!(一致.is_ok(), "一致应通过：{:?}", 一致);
+        assert!(不一致.is_err());
+        assert!(缺包.is_err());
+    }
+
+    fn 格式锁(项: &[(&str, &str)]) -> String {
+        let 包: Vec<String> = 项
+            .iter()
+            .map(|(名, 版本)| format!("\"{}\": \"{}\"", 名, 版本))
+            .collect();
+        format!("{{ \"锁版本\": 1, \"包\": {{ {} }} }}", 包.join(", "))
     }
 
     #[test]
