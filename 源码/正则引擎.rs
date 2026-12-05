@@ -894,7 +894,7 @@ fn rx_replacement(
         }
         func => {
             let m = 文本值(rx_text(t, h));
-            let r = vm.call_value(func, vec![m], vec![])?;
+            let r = vm.调用值(func, vec![m], vec![])?;
             Ok(rx_str(&r, "替换")?)
         }
     }

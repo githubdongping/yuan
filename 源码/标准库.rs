@@ -1680,10 +1680,10 @@ fn 表格_转义字段(field: &str, delim: char) -> String {
 
 fn 表格_格式化(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     let delim = 表格_分隔符(&args);
-    let outer = vm.iterate_to_vec(&取实参(&args, 0)?)?;
+    let outer = vm.迭代为列表(&取实参(&args, 0)?)?;
     let mut out = String::new();
     for r in outer {
-        let fields = vm.iterate_to_vec(&r)?;
+        let fields = vm.迭代为列表(&r)?;
         let mut parts: Vec<String> = Vec::new();
         for f in fields {
             parts.push(表格_转义字段(match &f { 值::文本(s) => s.as_ref(), other => return Err(文本错误(format!("CSV 生成 的字段必须是文本，却得到 {}", other.类型名()))) }, delim));
@@ -2087,7 +2087,7 @@ fn 建编码() -> 值 {
 // —— 统计（statistics 的常用函数） ——
 
 fn stat_values(vm: &mut 虚拟机, v: &值) -> Result<Vec<f64>, 运行时错误> {
-    let items = vm.iterate_to_vec(v)?;
+    let items = vm.迭代为列表(v)?;
     let mut out = Vec::with_capacity(items.len());
     for it in &items {
         let f = match it {
@@ -2179,7 +2179,7 @@ fn 统计_总体标准差(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运
 }
 
 fn 统计_众数(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
-    let items: Vec<值> = vm.iterate_to_vec(&取实参(&args, 0)?)?;
+    let items: Vec<值> = vm.迭代为列表(&取实参(&args, 0)?)?;
     if items.is_empty() {
         return Err(运行时错误::new("StatisticsError", "空序列没有众数"));
     }
@@ -3280,7 +3280,7 @@ fn 单元测试_断言假(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运
 fn 单元测试_断言抛出(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     let exc_name = string(&args, 0)?;
     let f = 取实参(&args, 1)?;
-    let r = vm.call_value(&f, vec![], vec![]);
+    let r = vm.调用值(&f, vec![], vec![]);
     match r {
         Ok(_) => Err(运行时错误::new("AssertionError", format!("断言失败：应该抛出 {}，却没有抛", exc_name))),
         Err(e) => {
@@ -3320,7 +3320,7 @@ thread_local! {
 /// 测试用例：注册一个测试函数并立刻运行。
 fn 单元测试_用例(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     let f = 取实参(&args, 0)?;
-    let r = vm.call_value(&f, vec![], vec![]);
+    let r = vm.调用值(&f, vec![], vec![]);
     match r {
         Ok(_) => {
             单元测试_计数(true);
@@ -4059,13 +4059,13 @@ fn seq_iter(items: Vec<值>) -> 值 {
 fn 迭代工具_链(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     let mut out = Vec::new();
     for a in args.iter() {
-        out.extend(vm.iterate_to_vec(a)?);
+        out.extend(vm.迭代为列表(a)?);
     }
     Ok(seq_iter(out))
 }
 
 fn 迭代工具_切片(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
-    let items = vm.iterate_to_vec(&取实参(&args, 0)?)?;
+    let items = vm.迭代为列表(&取实参(&args, 0)?)?;
     let n = items.len() as i64;
     let (start, stop, step) = match args.len() {
         2 => (0, 整数实参(&args, 1)?, 1),
@@ -4095,7 +4095,7 @@ fn 迭代工具_重复(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运�
 }
 
 fn 迭代工具_累加(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
-    let items = vm.iterate_to_vec(&取实参(&args, 0)?)?;
+    let items = vm.迭代为列表(&取实参(&args, 0)?)?;
     let func = args.get(1).cloned().filter(|v| !matches!(v, 值::空));
     let mut out = Vec::with_capacity(items.len());
     let mut acc: Option<值> = None;
@@ -4103,7 +4103,7 @@ fn 迭代工具_累加(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行
         acc = Some(match acc {
             None => it,
             Some(prev) => match &func {
-                Some(f) => vm.call_value(f, vec![prev, it], vec![])?,
+                Some(f) => vm.调用值(f, vec![prev, it], vec![])?,
                 None => vm.binary_op(二元运算::Add, &prev, &it)?,
             },
         });
@@ -4125,7 +4125,7 @@ fn 迭代工具_压缩(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行
     }
     let mut lists: Vec<Vec<值>> = Vec::new();
     for a in args.iter() {
-        lists.push(vm.iterate_to_vec(a)?);
+        lists.push(vm.迭代为列表(a)?);
     }
     let n = lists.iter().map(|l| l.len()).max().unwrap_or(0);
     let mut out = Vec::new();
@@ -4140,7 +4140,7 @@ fn 迭代工具_压缩(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行
 }
 
 fn 迭代工具_组合(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
-    let items = vm.iterate_to_vec(&取实参(&args, 0)?)?;
+    let items = vm.迭代为列表(&取实参(&args, 0)?)?;
     let r = 整数实参(&args, 1)?;
     if r < 0 || r as usize > items.len() {
         return Ok(seq_iter(Vec::new()));
@@ -4175,7 +4175,7 @@ fn 迭代工具_组合(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行
 }
 
 fn 迭代工具_排列(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
-    let items = vm.iterate_to_vec(&取实参(&args, 0)?)?;
+    let items = vm.迭代为列表(&取实参(&args, 0)?)?;
     let r = match args.get(1) {
         Some(v) => v.as_int().unwrap_or(items.len() as i64),
         None => items.len() as i64,
@@ -4215,7 +4215,7 @@ fn 迭代工具_排列(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行
 fn 迭代工具_乘积(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     let mut lists: Vec<Vec<值>> = Vec::new();
     for a in args.iter() {
-        lists.push(vm.iterate_to_vec(a)?);
+        lists.push(vm.迭代为列表(a)?);
     }
     let mut rows: Vec<Vec<值>> = vec![Vec::new()];
     for l in &lists {
@@ -4238,11 +4238,11 @@ fn 迭代工具_乘积(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行
 
 fn 迭代工具_星图(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     let f = 取实参(&args, 0)?;
-    let rows = vm.iterate_to_vec(&取实参(&args, 1)?)?;
+    let rows = vm.迭代为列表(&取实参(&args, 1)?)?;
     let mut out = Vec::new();
     for row in rows {
-        let items = vm.iterate_to_vec(&row)?;
-        out.push(vm.call_value(&f, items, vec![])?);
+        let items = vm.迭代为列表(&row)?;
+        out.push(vm.调用值(&f, items, vec![])?);
     }
     Ok(seq_iter(out))
 }
@@ -4328,7 +4328,7 @@ fn 默认字典_工厂(vm: &mut 虚拟机, inst: &Rc<RefCell<crate::值模块::�
         Some(f) => f,
         None => return Err(文本错误("默认字典 缺少「工厂」")),
     };
-    let made = vm.call_value(&factory, vec![], vec![])?;
+    let made = vm.调用值(&factory, vec![], vec![])?;
     inst.borrow_mut()
         .dict
         .borrow_mut()
@@ -4463,7 +4463,7 @@ fn 建默认字典(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时�
 
 /// 按键把连续相同的元素分组。
 fn 迭代工具_分组连续(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
-    let items = vm.iterate_to_vec(&取实参(&args, 0)?)?;
+    let items = vm.迭代为列表(&取实参(&args, 0)?)?;
     let key_fn = args.get(1).cloned();
     let mut out: Vec<值> = Vec::new();
     let mut key: Option<值> = None;
@@ -4474,7 +4474,7 @@ fn 迭代工具_分组连续(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 
     }
     for item in items {
         let k = match &key_fn {
-            Some(f) => vm.call_value(f, vec![item.clone()], vec![])?,
+            Some(f) => vm.调用值(f, vec![item.clone()], vec![])?,
             None => item.clone(),
         };
         let same = match &key {
@@ -4499,7 +4499,7 @@ fn 迭代工具_分组连续(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 
 }
 
 fn 迭代工具_循环(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
-    let src = vm.iterate_to_vec(&取实参(&args, 0)?)?;
+    let src = vm.迭代为列表(&取实参(&args, 0)?)?;
     let n = match args.get(1) {
         Some(值::空) | None => 1i64,
         Some(v) => v.as_int().unwrap_or(0),
@@ -4513,10 +4513,10 @@ fn 迭代工具_循环(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行
 
 fn 迭代工具_取到(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     let pred = 取实参(&args, 0)?;
-    let src = vm.iterate_to_vec(&取实参(&args, 1)?)?;
+    let src = vm.迭代为列表(&取实参(&args, 1)?)?;
     let mut out: Vec<值> = Vec::new();
     for v in src {
-        let t = vm.call_value(&pred, vec![v.clone()], vec![])?;
+        let t = vm.调用值(&pred, vec![v.clone()], vec![])?;
         if !t.为真() { break; }
         out.push(v);
     }
@@ -4525,12 +4525,12 @@ fn 迭代工具_取到(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行
 
 fn 迭代工具_丢弃到(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     let pred = 取实参(&args, 0)?;
-    let src = vm.iterate_to_vec(&取实参(&args, 1)?)?;
+    let src = vm.迭代为列表(&取实参(&args, 1)?)?;
     let mut out: Vec<值> = Vec::new();
     let mut dropped = false;
     for v in src {
         if !dropped {
-            let t = vm.call_value(&pred, vec![v.clone()], vec![])?;
+            let t = vm.调用值(&pred, vec![v.clone()], vec![])?;
             if t.为真() { continue; }
             dropped = true;
         }
@@ -4540,7 +4540,7 @@ fn 迭代工具_丢弃到(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运
 }
 
 fn 迭代工具_配对(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
-    let src = vm.iterate_to_vec(&取实参(&args, 0)?)?;
+    let src = vm.迭代为列表(&取实参(&args, 0)?)?;
     let mut out: Vec<值> = Vec::new();
     for w in src.windows(2) {
         out.push(值::元组(std::rc::Rc::new(vec![w[0].clone(), w[1].clone()])));
@@ -4549,7 +4549,7 @@ fn 迭代工具_配对(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行
 }
 
 fn 迭代工具_分叉(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
-    let src = vm.iterate_to_vec(&取实参(&args, 0)?)?;
+    let src = vm.迭代为列表(&取实参(&args, 0)?)?;
     let n = match args.get(1) {
         Some(值::空) | None => 2i64,
         Some(v) => v.as_int().unwrap_or(2),
@@ -4564,10 +4564,10 @@ fn 迭代工具_分叉(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行
 
 fn 迭代工具_过滤假(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     let pred = 取实参(&args, 0)?;
-    let src = vm.iterate_to_vec(&取实参(&args, 1)?)?;
+    let src = vm.迭代为列表(&取实参(&args, 1)?)?;
     let mut out: Vec<值> = Vec::new();
     for v in src {
-        let t = vm.call_value(&pred, vec![v.clone()], vec![])?;
+        let t = vm.调用值(&pred, vec![v.clone()], vec![])?;
         if !t.为真() {
             out.push(v);
         }
@@ -4576,8 +4576,8 @@ fn 迭代工具_过滤假(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运
 }
 
 fn 迭代工具_压缩选择(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
-    let data = vm.iterate_to_vec(&取实参(&args, 0)?)?;
-    let sel = vm.iterate_to_vec(&取实参(&args, 1)?)?;
+    let data = vm.迭代为列表(&取实参(&args, 0)?)?;
+    let sel = vm.迭代为列表(&取实参(&args, 1)?)?;
     let mut out: Vec<值> = Vec::new();
     for (d, s) in data.into_iter().zip(sel.into_iter()) {
         if s.为真() {
@@ -4621,7 +4621,7 @@ fn want_list(a: &值, en: &str) -> Result<Rc<RefCell<Vec<值>>>, 运行时错误
 }
 
 fn 建计数器(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
-    let items = vm.iterate_to_vec(&取实参(&args, 0)?)?;
+    let items = vm.迭代为列表(&取实参(&args, 0)?)?;
     let mut d = 字典::new();
     for it in items {
         let n = match d.get(&it) {
@@ -4671,7 +4671,7 @@ fn 计数器最常见(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行
 fn 双端队列构造(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     match args.first() {
         Some(v) if !matches!(v, 值::空) => {
-            let items = vm.iterate_to_vec(v)?;
+            let items = vm.迭代为列表(v)?;
             Ok(值::列表(Rc::new(RefCell::new(items))))
         }
         _ => Ok(值::列表(Rc::new(RefCell::new(Vec::new())))),
@@ -4696,7 +4696,7 @@ fn 队列左弹出(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时
 
 fn 队列左扩展(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     let lst = want_list(&取实参(&args, 0)?, "左扩展")?;
-    let items = vm.iterate_to_vec(&取实参(&args, 1)?)?;
+    let items = vm.迭代为列表(&取实参(&args, 1)?)?;
     for it in items {
         lst.borrow_mut().insert(0, it);
     }
@@ -4757,7 +4757,7 @@ fn 默认字典缺失(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行�
             return Err(文本错误("默认字典 缺少「工厂」"));
         }
     };
-    let made = vm.call_value(&factory, vec![], vec![])?;
+    let made = vm.调用值(&factory, vec![], vec![])?;
     match &dict_value {
         值::字典(d) => {
             d.borrow_mut().insert(key, made.clone());
@@ -5097,7 +5097,7 @@ fn 命名元组替换(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行�
 /// 用「列表 + 头指针」实现，追加到左端时把元素插到列表头。
 fn 建双端队列(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     let items = match args.first() {
-        Some(v) if !matches!(v, 值::空) => vm.iterate_to_vec(v)?,
+        Some(v) if !matches!(v, 值::空) => vm.迭代为列表(v)?,
         _ => Vec::new(),
     };
     Ok(值::new_list(items))
@@ -5220,7 +5220,7 @@ fn 双端队列扩展(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行�
 
 /// 把任意可迭代对象变成值列表。
 fn 取迭代项(vm: &mut 虚拟机, v: &值) -> Result<Vec<值>, 运行时错误> {
-    vm.iterate_to_vec(v)
+    vm.迭代为列表(v)
 }
 
 fn 建集合工具() -> 值 {
@@ -5333,7 +5333,7 @@ fn 数学_排列数(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行�
 }
 
 fn 数学_连乘(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
-    let items = vm.iterate_to_vec(&取实参(&args, 0)?)?;
+    let items = vm.迭代为列表(&取实参(&args, 0)?)?;
     let mut acc = 值::整数(1);
     for it in items {
         acc = vm.binary_op(二元运算::Mul, &acc, &it)?;
@@ -5357,8 +5357,8 @@ fn 数学_复制符号(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运�
 }
 
 fn 数学_欧几里得距离(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
-    let p = vm.iterate_to_vec(&取实参(&args, 0)?)?;
-    let q = vm.iterate_to_vec(&取实参(&args, 1)?)?;
+    let p = vm.迭代为列表(&取实参(&args, 0)?)?;
+    let q = vm.迭代为列表(&取实参(&args, 1)?)?;
     if p.len() != q.len() {
         return Err(文本错误("dist: 两个点必须维数相同"));
     }
@@ -5968,7 +5968,7 @@ fn 建正则_旧() -> 值 {
 
 fn 函数工具_归约(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     let f = 取实参(&args, 0)?;
-    let items = vm.iterate_to_vec(&取实参(&args, 1)?)?;
+    let items = vm.迭代为列表(&取实参(&args, 1)?)?;
     let mut acc = match args.get(2) {
         Some(init) => init.clone(),
         None => {
@@ -5978,7 +5978,7 @@ fn 函数工具_归约(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行
                     let rest: Vec<值> = it.collect();
                     let mut acc = v;
                     for x in rest {
-                        acc = vm.call_value(&f, vec![acc, x], vec![])?;
+                        acc = vm.调用值(&f, vec![acc, x], vec![])?;
                     }
                     return Ok(acc);
                 }
@@ -5987,7 +5987,7 @@ fn 函数工具_归约(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行
         }
     };
     for x in items {
-        acc = vm.call_value(&f, vec![acc, x], vec![])?;
+        acc = vm.调用值(&f, vec![acc, x], vec![])?;
     }
     Ok(acc)
 }
@@ -6087,7 +6087,7 @@ fn 函数工具_缓存调用(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 
         o.push(kv);
         return Ok(v);
     }
-    let result = vm.call_value(&wrapped, call_args, vec![])?;
+    let result = vm.调用值(&wrapped, call_args, vec![])?;
     cache.borrow_mut().insert(kv.clone(), result.clone());
     {
         let mut o = order.borrow_mut();

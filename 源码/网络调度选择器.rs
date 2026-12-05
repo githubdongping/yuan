@@ -195,7 +195,7 @@ fn 调度运行(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错�
                 _ => Vec::new(),
             };
             drop(d);
-            vm.call_value(&func, params, Vec::new())?;
+            vm.调用值(&func, params, Vec::new())?;
         }
     }
     Ok(值::空)

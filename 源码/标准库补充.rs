@@ -687,7 +687,7 @@ fn 线程启动(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错
 
 fn 线程运行一个(vm: &mut 虚拟机, idx: usize) -> Result<(String, 值), 运行时错误> {
     let task = THREAD_TASKS.with(|c| c.borrow_mut().remove(idx));
-    let r = vm.call_value(&task.func, task.args, vec![])?;
+    let r = vm.调用值(&task.func, task.args, vec![])?;
     THREAD_DONE.with(|c| c.borrow_mut().push((task.name.clone(), r.clone())));
     Ok((task.name, r))
 }

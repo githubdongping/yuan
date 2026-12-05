@@ -651,7 +651,7 @@ fn str_splitlines(_vm: &mut crate::虚拟机::虚拟机, args: Vec<值>) -> Resu
 }
 fn str_join(vm: &mut crate::虚拟机::虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     let sep = a_str(&args, 0, "join")?;
-    let items = vm.iterate_to_vec(arg(&args, 1, "join")?)?;
+    let items = vm.迭代为列表(arg(&args, 1, "join")?)?;
     let mut out: Vec<String> = Vec::with_capacity(items.len());
     for it in &items {
         match it {
@@ -794,7 +794,7 @@ fn str_format(vm: &mut crate::虚拟机::虚拟机, args: Vec<值>) -> Result<�
                             name.push(rc[k]);
                             k += 1;
                         }
-                        v = vm.get_attr(&v, &name)?;
+                        v = vm.取属性(&v, &name)?;
                     } else if rc[k] == '[' {
                         k += 1;
                         let mut key = String::new();
@@ -810,7 +810,7 @@ fn str_format(vm: &mut crate::虚拟机::虚拟机, args: Vec<值>) -> Result<�
                         } else {
                             值::文本(Rc::from(key.as_str()))
                         };
-                        v = vm.get_item(&v, &idx)?;
+                        v = vm.取项(&v, &idx)?;
                     } else {
                         k += 1;
                     }
@@ -1457,7 +1457,7 @@ fn list_append(_vm: &mut crate::虚拟机::虚拟机, args: Vec<值>) -> Result<
 }
 fn list_extend(vm: &mut crate::虚拟机::虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     let l = a_list(&args, 0, "extend")?;
-    let items = vm.iterate_to_vec(arg(&args, 1, "extend")?)?;
+    let items = vm.迭代为列表(arg(&args, 1, "extend")?)?;
     l.borrow_mut().extend(items);
     Ok(值::空)
 }
@@ -1554,7 +1554,7 @@ fn list_sort(vm: &mut crate::虚拟机::虚拟机, args: Vec<值>) -> Result<值
     let mut pairs: Vec<(值, 值)> = Vec::with_capacity(n);
     for it in items.iter() {
         let key = match &key_fn {
-            Some(f) => vm.call_value(f, vec![it.clone()], vec![])?,
+            Some(f) => vm.调用值(f, vec![it.clone()], vec![])?,
             None => it.clone(),
         };
         pairs.push((key, it.clone()));
@@ -1619,9 +1619,9 @@ fn dict_update(vm: &mut crate::虚拟机::虚拟机, args: Vec<值>) -> Result<�
             }
         }
         值::列表(_) | 值::元组(_) | 值::集合(_) => {
-            let items = vm.iterate_to_vec(arg(&args, 1, "update")?)?;
+            let items = vm.迭代为列表(arg(&args, 1, "update")?)?;
             for it in items {
-                let pair = vm.iterate_to_vec(&it)?;
+                let pair = vm.迭代为列表(&it)?;
                 if pair.len() != 2 {
                     return Err(运行时错误::new("ValueError", "更新：元素不是键值对"));
                 }
@@ -1696,7 +1696,7 @@ fn dict_copy(_vm: &mut crate::虚拟机::虚拟机, args: Vec<值>) -> Result<�
     Ok(值::字典(Rc::new(std::cell::RefCell::new(out))))
 }
 fn dict_fromkeys(vm: &mut crate::虚拟机::虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
-    let keys = vm.iterate_to_vec(arg(&args, 1, "fromkeys")?)?;
+    let keys = vm.迭代为列表(arg(&args, 1, "fromkeys")?)?;
     let dflt = args.get(2).cloned().unwrap_or(值::空);
     let mut out = 字典::new();
     for k in keys {
@@ -1762,7 +1762,7 @@ fn set_clear(_vm: &mut crate::虚拟机::虚拟机, args: Vec<值>) -> Result<�
 }
 fn set_update(vm: &mut crate::虚拟机::虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     let s = a_set(&args, 0, "update")?;
-    let items = vm.iterate_to_vec(arg(&args, 1, "update")?)?;
+    let items = vm.迭代为列表(arg(&args, 1, "update")?)?;
     let mut b = s.borrow_mut();
     for v in items {
         b.insert(v);
@@ -1771,13 +1771,13 @@ fn set_update(vm: &mut crate::虚拟机::虚拟机, args: Vec<值>) -> Result<�
 }
 fn set_intersection_update(vm: &mut crate::虚拟机::虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     let s = a_set(&args, 0, "intersection_update")?;
-    let other = vm.iterate_to_vec(arg(&args, 1, "intersection_update")?)?;
+    let other = vm.迭代为列表(arg(&args, 1, "intersection_update")?)?;
     s.borrow_mut().retain(|x| set_contains(&other, x));
     Ok(值::空)
 }
 fn set_difference_update(vm: &mut crate::虚拟机::虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     let s = a_set(&args, 0, "difference_update")?;
-    let other = vm.iterate_to_vec(arg(&args, 1, "difference_update")?)?;
+    let other = vm.迭代为列表(arg(&args, 1, "difference_update")?)?;
     s.borrow_mut().retain(|x| !set_contains(&other, x));
     Ok(值::空)
 }
@@ -1786,7 +1786,7 @@ fn set_symmetric_difference_update(
     args: Vec<值>,
 ) -> Result<值, 运行时错误> {
     let s = a_set(&args, 0, "symmetric_difference_update")?;
-    let other = vm.iterate_to_vec(arg(&args, 1, "symmetric_difference_update")?)?;
+    let other = vm.迭代为列表(arg(&args, 1, "symmetric_difference_update")?)?;
     let out = sym_diff(&s.borrow().to_vec(), &other);
     s.borrow_mut().replace(out);
     Ok(值::空)
@@ -1807,25 +1807,25 @@ fn sym_diff(a: &[值], b: &[值]) -> Vec<值> {
 }
 fn set_issubset(vm: &mut crate::虚拟机::虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     let s = a_set(&args, 0, "issubset")?;
-    let other = vm.iterate_to_vec(arg(&args, 1, "issubset")?)?;
+    let other = vm.迭代为列表(arg(&args, 1, "issubset")?)?;
     let b = s.borrow();
     Ok(值::布尔(b.iter().all(|x| set_contains(&other, x))))
 }
 fn set_issuperset(vm: &mut crate::虚拟机::虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     let s = a_set(&args, 0, "issuperset")?;
-    let other = vm.iterate_to_vec(arg(&args, 1, "issuperset")?)?;
+    let other = vm.迭代为列表(arg(&args, 1, "issuperset")?)?;
     let b = s.borrow();
     Ok(值::布尔(other.iter().all(|x| b.contains(x))))
 }
 fn set_isdisjoint(vm: &mut crate::虚拟机::虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     let s = a_set(&args, 0, "isdisjoint")?;
-    let other = vm.iterate_to_vec(arg(&args, 1, "isdisjoint")?)?;
+    let other = vm.迭代为列表(arg(&args, 1, "isdisjoint")?)?;
     let b = s.borrow();
     Ok(值::布尔(other.iter().all(|x| !b.contains(x))))
 }
 fn set_union(vm: &mut crate::虚拟机::虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     let s = a_set(&args, 0, "union")?;
-    let other = vm.iterate_to_vec(arg(&args, 1, "union")?)?;
+    let other = vm.迭代为列表(arg(&args, 1, "union")?)?;
     let mut out = s.borrow().to_vec();
     for v in other {
         if !set_contains(&out, &v) {
@@ -1836,21 +1836,21 @@ fn set_union(vm: &mut crate::虚拟机::虚拟机, args: Vec<值>) -> Result<值
 }
 fn set_intersection(vm: &mut crate::虚拟机::虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     let s = a_set(&args, 0, "intersection")?;
-    let other = vm.iterate_to_vec(arg(&args, 1, "intersection")?)?;
+    let other = vm.迭代为列表(arg(&args, 1, "intersection")?)?;
     let b = s.borrow();
     let out: Vec<值> = b.iter().filter(|x| set_contains(&other, x)).cloned().collect();
     Ok(值::new_set(out))
 }
 fn set_difference(vm: &mut crate::虚拟机::虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     let s = a_set(&args, 0, "difference")?;
-    let other = vm.iterate_to_vec(arg(&args, 1, "difference")?)?;
+    let other = vm.迭代为列表(arg(&args, 1, "difference")?)?;
     let b = s.borrow();
     let out: Vec<值> = b.iter().filter(|x| !set_contains(&other, x)).cloned().collect();
     Ok(值::new_set(out))
 }
 fn set_symmetric_difference(vm: &mut crate::虚拟机::虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     let s = a_set(&args, 0, "symmetric_difference")?;
-    let other = vm.iterate_to_vec(arg(&args, 1, "symmetric_difference")?)?;
+    let other = vm.迭代为列表(arg(&args, 1, "symmetric_difference")?)?;
     let out = sym_diff(&s.borrow().to_vec(), &other);
     Ok(值::new_set(out))
 }
@@ -2221,7 +2221,7 @@ fn bytes_isspace(_vm: &mut crate::虚拟机::虚拟机, args: Vec<值>) -> Resul
 }
 fn bytes_join(vm: &mut crate::虚拟机::虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     let sep = a_bytes(&args, 0, "join")?;
-    let items = vm.iterate_to_vec(arg(&args, 1, "join")?)?;
+    let items = vm.迭代为列表(arg(&args, 1, "join")?)?;
     let mut out: Vec<u8> = Vec::new();
     for (i, it) in items.iter().enumerate() {
         if i > 0 {
@@ -2518,7 +2518,7 @@ fn ba_append(_vm: &mut crate::虚拟机::虚拟机, args: Vec<值>) -> Result<�
 
 fn ba_extend(vm: &mut crate::虚拟机::虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     let b = a_ba(&args, "extend")?;
-    let items = vm.iterate_to_vec(arg(&args, 1, "extend")?)?;
+    let items = vm.迭代为列表(arg(&args, 1, "extend")?)?;
     let mut out: Vec<u8> = Vec::with_capacity(items.len());
     for it in items {
         out.push(vm.byte_from_value(&it)?);
@@ -2841,7 +2841,7 @@ fn fs_copy(_vm: &mut crate::虚拟机::虚拟机, args: Vec<值>) -> Result<值,
 
 fn fs_union(vm: &mut crate::虚拟机::虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     let s = a_fs(&args, "union")?;
-    let other = vm.iterate_to_vec(arg(&args, 1, "union")?)?;
+    let other = vm.迭代为列表(arg(&args, 1, "union")?)?;
     let mut out: Vec<值> = s.as_ref().clone();
     for it in other {
         if !out.contains(&it) {
@@ -2853,14 +2853,14 @@ fn fs_union(vm: &mut crate::虚拟机::虚拟机, args: Vec<值>) -> Result<值,
 
 fn fs_intersection(vm: &mut crate::虚拟机::虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     let s = a_fs(&args, "intersection")?;
-    let other = vm.iterate_to_vec(arg(&args, 1, "intersection")?)?;
+    let other = vm.迭代为列表(arg(&args, 1, "intersection")?)?;
     let out: Vec<值> = s.iter().filter(|x| other.contains(x)).cloned().collect();
     Ok(值::冻结集合(Rc::new(out)))
 }
 
 fn fs_difference(vm: &mut crate::虚拟机::虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     let s = a_fs(&args, "difference")?;
-    let other = vm.iterate_to_vec(arg(&args, 1, "difference")?)?;
+    let other = vm.迭代为列表(arg(&args, 1, "difference")?)?;
     let out: Vec<值> = s.iter().filter(|x| !other.contains(x)).cloned().collect();
     Ok(值::冻结集合(Rc::new(out)))
 }
@@ -2870,7 +2870,7 @@ fn fs_symmetric_difference(
     args: Vec<值>,
 ) -> Result<值, 运行时错误> {
     let s = a_fs(&args, "symmetric_difference")?;
-    let other = vm.iterate_to_vec(arg(&args, 1, "symmetric_difference")?)?;
+    let other = vm.迭代为列表(arg(&args, 1, "symmetric_difference")?)?;
     let mut out: Vec<值> = s.iter().filter(|x| !other.contains(x)).cloned().collect();
     for it in other {
         if !s.contains(&it) && !out.contains(&it) {
@@ -2882,19 +2882,19 @@ fn fs_symmetric_difference(
 
 fn fs_issubset(vm: &mut crate::虚拟机::虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     let s = a_fs(&args, "issubset")?;
-    let other = vm.iterate_to_vec(arg(&args, 1, "issubset")?)?;
+    let other = vm.迭代为列表(arg(&args, 1, "issubset")?)?;
     Ok(值::布尔(s.iter().all(|x| other.contains(x))))
 }
 
 fn fs_issuperset(vm: &mut crate::虚拟机::虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     let s = a_fs(&args, "issuperset")?;
-    let other = vm.iterate_to_vec(arg(&args, 1, "issuperset")?)?;
+    let other = vm.迭代为列表(arg(&args, 1, "issuperset")?)?;
     Ok(值::布尔(other.iter().all(|x| s.contains(x))))
 }
 
 fn fs_isdisjoint(vm: &mut crate::虚拟机::虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     let s = a_fs(&args, "isdisjoint")?;
-    let other = vm.iterate_to_vec(arg(&args, 1, "isdisjoint")?)?;
+    let other = vm.迭代为列表(arg(&args, 1, "isdisjoint")?)?;
     Ok(值::布尔(!other.iter().any(|x| s.contains(x))))
 }
 
@@ -3119,19 +3119,19 @@ fn gen_send(vm: &mut crate::虚拟机::虚拟机, args: Vec<值>) -> Result<值,
     }
     match vm.resume_generator_ex(&g, Some(sent), None)? {
         Some(v) => Ok(v),
-        None => Err(vm.runtime_error("StopIteration", "生成器已经结束")),
+        None => Err(vm.构造运行时错误("StopIteration", "生成器已经结束")),
     }
 }
 
 fn gen_throw(vm: &mut crate::虚拟机::虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     let g = a_generator(&args, "throw")?;
     let exc = match args.get(1).cloned().unwrap_or(值::空) {
-        值::类型(t) if t.is_exception => vm.call_value(&值::类型(t), vec![], vec![])?,
+        值::类型(t) if t.is_exception => vm.调用值(&值::类型(t), vec![], vec![])?,
         other => other,
     };
     match vm.resume_generator_ex(&g, None, Some(exc))? {
         Some(v) => Ok(v),
-        None => Err(vm.runtime_error("StopIteration", "生成器已经结束")),
+        None => Err(vm.构造运行时错误("StopIteration", "生成器已经结束")),
     }
 }
 
@@ -3143,7 +3143,7 @@ fn gen_close(vm: &mut crate::虚拟机::虚拟机, args: Vec<值>) -> Result<值
     let exc = vm.exceptions.make_instance("GeneratorExit", "")?;
     match vm.resume_generator_ex(&g, None, Some(exc)) {
         // 生成器接住 GeneratorExit 之后还继续让出：CPython 报 运行时错误。
-        Ok(Some(_)) => Err(vm.runtime_error("RuntimeError", "生成器忽略了 GeneratorExit")),
+        Ok(Some(_)) => Err(vm.构造运行时错误("RuntimeError", "生成器忽略了 GeneratorExit")),
         Ok(None) => Ok(值::空),
         Err(e) if e.exc_type.as_ref() == "GeneratorExit" => Ok(值::空),
         Err(e) => Err(e),
@@ -3468,7 +3468,7 @@ pub fn prop_get(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错�
         _ => None,
     };
     match getter {
-        Some(g) if !matches!(g, 值::空) => vm.call_value(&g, vec![inst], vec![]),
+        Some(g) if !matches!(g, 值::空) => vm.调用值(&g, vec![inst], vec![]),
         _ => Err(运行时错误::new("AttributeError", "属性没有获取器".to_string())),
     }
 }
@@ -3484,7 +3484,7 @@ pub fn prop_set(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错�
     };
     match setter {
         Some(s) if !matches!(s, 值::空) => {
-            vm.call_value(&s, vec![inst, value], vec![])
+            vm.调用值(&s, vec![inst, value], vec![])
         }
         _ => Err(运行时错误::new(
             "AttributeError",

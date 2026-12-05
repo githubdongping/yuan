@@ -614,7 +614,7 @@ fn 运行解释(src: &str, filename: &str, entry: &str) -> Result<i64, i32> {
             return Err(1);
         }
     };
-    match vm.call_value(&f, Vec::new(), Vec::new()) {
+    match vm.调用值(&f, Vec::new(), Vec::new()) {
         Ok(值::整数(i)) => Ok(i),
         Ok(值::布尔(b)) => Ok(b as i64),
         Ok(other) => {

@@ -57,7 +57,7 @@ fn 密钥令牌字节(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行�
 
 fn 密钥选择(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     let items = match args.first() {
-        Some(v) => vm.iterate_to_vec(v)?,
+        Some(v) => vm.迭代为列表(v)?,
         None => return Err(运行时错误::new("TypeError", "选择元素() 需要序列")),
     };
     if items.is_empty() {
