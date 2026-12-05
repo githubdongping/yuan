@@ -1956,6 +1956,18 @@ print((0).bit_count())
 print(int.from_bytes((258).to_bytes(2, "big"), "big"))
 '''
 
+# 第 119 轮：浮点数 hex / as_integer_ratio / is_integer / is_nan。
+CASES['119_浮点方法'] = r'''
+print((1.5).hex())
+print((0.0).hex())
+print((-2.0).hex())
+print((0.5).as_integer_ratio())
+print((0.1).as_integer_ratio())
+print((1.0).is_integer())
+print((1.5).is_integer())
+print(float("nan") != float("nan"))
+'''
+
 for name, code in CASES.items():
     src = os.path.join(tmp, name + '.py')
     io.open(src, 'w', encoding='utf-8', newline='').write(code)

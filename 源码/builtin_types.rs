@@ -385,7 +385,10 @@ impl BuiltinTypes {
         methods!(d, [
             ("是否为有限", "is_finite", float_is_finite),
             ("是否为整数", "is_integer", float_is_integer),
+            ("是否为非数值", "is_nan", float_is_nan),
             ("转为文本", "to_string", float_to_string),
+            ("十六进制", "hex", float_hex),
+            ("整数比", "as_integer_ratio", float_integer_ratio),
         ]);
         let float_type = make("浮点数", Some(object_type.clone()), d, TypeKind::Float)?;
 
@@ -3021,6 +3024,72 @@ fn float_is_finite(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, R
 fn float_is_integer(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(Value::Bool(a_float(&args, "is_integer")?.fract() == 0.0))
 }
+fn float_is_nan(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+    let f = a_float(&args, "is_nan")?;
+    Ok(Value::Bool(f.is_nan()))
+}
+
+fn float_hex(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+    let f = a_float(&args, "hex")?;
+    if !f.is_finite() {
+        return Ok(Value::Str(
+            if f.is_nan() {
+                "nan"
+            } else if f > 0.0 {
+                "inf"
+            } else {
+                "-inf"
+            }
+            .into(),
+        ));
+    }
+    // 与 CPython 的 float.hex 一致：0x1.<尾数>p±<指数>，尾数去掉末尾 0。
+    let sign = if f.is_sign_negative() { "-" } else { "" };
+    let bits = f.abs().to_bits();
+    let exp = ((bits >> 52) & 0x7ff) as i64;
+    let mant = bits & ((1u64 << 52) - 1);
+    if f == 0.0 {
+        return Ok(Value::Str(format!("{}0x0.0p+0", sign).into()));
+    }
+    let (lead, e) = if exp == 0 {
+        (0u64, -1022i64)
+    } else {
+        (1u64, exp - 1023)
+    };
+    let mut frac = format!("{:013x}", mant);
+    if mant == 0 && lead == 0 {
+        frac = "0".to_string();
+    }
+    Ok(Value::Str(format!("{}0x{}.{}p{}{}", sign, lead, frac, if e < 0 { "-" } else { "+" }, e.abs()).into()))
+}
+
+fn float_integer_ratio(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+    let f = a_float(&args, "as_integer_ratio")?;
+    if !f.is_finite() {
+        return Err(RuntimeError::new("OverflowError", "不能把无穷大或非数值转换为整数比"));
+    }
+    let mut num = f;
+    let mut den = 1.0f64;
+    while num.fract() != 0.0 && den < 1e18 {
+        num *= 2.0;
+        den *= 2.0;
+    }
+    let n = num as i64;
+    let mut d = den as i64;
+    let mut a = n.abs();
+    let mut b = d;
+    while b != 0 {
+        let r = a % b;
+        a = b;
+        b = r;
+    }
+    let g = if a == 0 { 1 } else { a };
+    Ok(Value::Tuple(std::rc::Rc::new(vec![
+        Value::Int(n / g),
+        Value::Int(d / g),
+    ])))
+}
+
 fn float_to_string(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let f = a_float(&args, "to_string")?;
     Ok(text(fmt_float(f)))
