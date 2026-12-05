@@ -2,7 +2,7 @@
 use crate::语法树::{二元运算, 比较运算, 一元运算};
 use crate::字节码::{处理器种类, 操作};
 
-fn binop_id(x: &二元运算) -> u8 {
+fn 二元运算编号(x: &二元运算) -> u8 {
     match x {
         二元运算::加 => 0,
         二元运算::减 => 1,
@@ -20,7 +20,7 @@ fn binop_id(x: &二元运算) -> u8 {
     }
 }
 
-fn binop_from(id: u8) -> Option<二元运算> {
+fn 二元运算自编号(id: u8) -> Option<二元运算> {
     Some(match id {
         0 => 二元运算::加,
         1 => 二元运算::减,
@@ -39,7 +39,7 @@ fn binop_from(id: u8) -> Option<二元运算> {
     })
 }
 
-fn unop_id(x: &一元运算) -> u8 {
+fn 一元运算编号(x: &一元运算) -> u8 {
     match x {
         一元运算::非 => 0,
         一元运算::正 => 1,
@@ -48,7 +48,7 @@ fn unop_id(x: &一元运算) -> u8 {
     }
 }
 
-fn unop_from(id: u8) -> Option<一元运算> {
+fn 一元运算自编号(id: u8) -> Option<一元运算> {
     Some(match id {
         0 => 一元运算::非,
         1 => 一元运算::正,
@@ -58,7 +58,7 @@ fn unop_from(id: u8) -> Option<一元运算> {
     })
 }
 
-fn cmpop_id(x: &比较运算) -> u8 {
+fn 比较运算编号(x: &比较运算) -> u8 {
     match x {
         比较运算::相等 => 0,
         比较运算::不等 => 1,
@@ -73,7 +73,7 @@ fn cmpop_id(x: &比较运算) -> u8 {
     }
 }
 
-fn cmpop_from(id: u8) -> Option<比较运算> {
+fn 比较运算自编号(id: u8) -> Option<比较运算> {
     Some(match id {
         0 => 比较运算::相等,
         1 => 比较运算::不等,
@@ -89,7 +89,7 @@ fn cmpop_from(id: u8) -> Option<比较运算> {
     })
 }
 
-fn handlerkind_id(x: &处理器种类) -> u8 {
+fn 处理器种类编号(x: &处理器种类) -> u8 {
     match x {
         处理器种类::捕获 => 0,
         处理器种类::最终 => 1,
@@ -98,7 +98,7 @@ fn handlerkind_id(x: &处理器种类) -> u8 {
     }
 }
 
-fn handlerkind_from(id: u8) -> Option<处理器种类> {
+fn 处理器种类自编号(id: u8) -> Option<处理器种类> {
     Some(match id {
         0 => 处理器种类::捕获,
         1 => 处理器种类::最终,
@@ -206,15 +206,15 @@ impl 操作 {
             }
             操作::二元运算(v0) => {
                 w.写u16(23);
-                w.写u8(binop_id(v0));
+                w.写u8(二元运算编号(v0));
             }
             操作::一元运算(v0) => {
                 w.写u16(24);
-                w.写u8(unop_id(v0));
+                w.写u8(一元运算编号(v0));
             }
             操作::比较(v0) => {
                 w.写u16(25);
-                w.写u8(cmpop_id(v0));
+                w.写u8(比较运算编号(v0));
             }
             操作::构建列表(v0) => {
                 w.写u16(26);
@@ -284,7 +284,7 @@ impl 操作 {
             操作::压入处理器 { 目标, 种类, 槽位 } => {
                 w.写u16(44);
                 w.变量(*目标 as u64);
-                w.写u8(handlerkind_id(种类));
+                w.写u8(处理器种类编号(种类));
                 w.写u8(if 槽位.is_some() { 1 } else { 0 });
                 if let Some(x) = 槽位 { w.变量(*x as u64); }
             }
@@ -500,9 +500,9 @@ pub fn op_解码(r: &mut 读器<'_>) -> Result<操作, String> {
         20 => 操作::调用(r.变量()? as usize),
         21 => 操作::调用方法(r.变量()? as usize, r.变量()? as usize),
         22 => 操作::调用方法带关键字(r.变量()? as usize, r.变量()? as usize, r.变量()? as usize),
-        23 => 操作::二元运算(binop_from(r.读u8()?).ok_or_else(|| format!("未知 二元运算 编号"))?),
-        24 => 操作::一元运算(unop_from(r.读u8()?).ok_or_else(|| format!("未知 一元运算 编号"))?),
-        25 => 操作::比较(cmpop_from(r.读u8()?).ok_or_else(|| format!("未知 比较运算 编号"))?),
+        23 => 操作::二元运算(二元运算自编号(r.读u8()?).ok_or_else(|| format!("未知 二元运算 编号"))?),
+        24 => 操作::一元运算(一元运算自编号(r.读u8()?).ok_or_else(|| format!("未知 一元运算 编号"))?),
+        25 => 操作::比较(比较运算自编号(r.读u8()?).ok_or_else(|| format!("未知 比较运算 编号"))?),
         26 => 操作::构建列表(r.变量()? as usize),
         27 => 操作::构建元组(r.变量()? as usize),
         28 => 操作::构建集合(r.变量()? as usize),
@@ -521,7 +521,7 @@ pub fn op_解码(r: &mut 读器<'_>) -> Result<操作, String> {
         41 => 操作::等待值,
         42 => 操作::让出,
         43 => 操作::让出自,
-        44 => 操作::压入处理器 { 目标: r.变量()? as usize, 种类: handlerkind_from(r.读u8()?).ok_or_else(|| format!("未知 处理器种类 编号"))?, 槽位: (if r.读u8()? == 0 { None } else { Some(r.变量()? as usize) }) },
+        44 => 操作::压入处理器 { 目标: r.变量()? as usize, 种类: 处理器种类自编号(r.读u8()?).ok_or_else(|| format!("未知 处理器种类 编号"))?, 槽位: (if r.读u8()? == 0 { None } else { Some(r.变量()? as usize) }) },
         45 => 操作::弹出处理器,
         46 => 操作::弹出异常,
         47 => 操作::最终块结束 { 待返回值: r.变量()? as usize, 有待返回值: r.变量()? as usize, 待跳转目标: r.变量()? as usize, 下一个最终块: (if r.读u8()? == 0 { None } else { Some(r.变量()? as usize) }) },

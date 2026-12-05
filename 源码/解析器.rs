@@ -460,7 +460,7 @@ impl 解析器对象 {
                     } else {
                         None
                     };
-                    Ok(stmt(语法树::语句::返回(值), 位置))
+                    Ok(语句(语法树::语句::返回(值), 位置))
                 }
                 关键字种类::Del => {
                     self.前进();
@@ -471,19 +471,19 @@ impl 解析器对象 {
                             break;
                         }
                     }
-                    Ok(stmt(语法树::语句::删除(targets), 位置))
+                    Ok(语句(语法树::语句::删除(targets), 位置))
                 }
                 关键字种类::空语句 => {
                     self.前进();
-                    Ok(stmt(语法树::语句::空语句, 位置))
+                    Ok(语句(语法树::语句::空语句, 位置))
                 }
                 关键字种类::跳出 => {
                     self.前进();
-                    Ok(stmt(语法树::语句::跳出, 位置))
+                    Ok(语句(语法树::语句::跳出, 位置))
                 }
                 关键字种类::继续 => {
                     self.前进();
-                    Ok(stmt(语法树::语句::继续, 位置))
+                    Ok(语句(语法树::语句::继续, 位置))
                 }
                 关键字种类::抛出 => {
                     self.前进();
@@ -497,7 +497,7 @@ impl 解析器对象 {
                     } else {
                         None
                     };
-                    Ok(stmt(语法树::语句::抛出 { exc, 原因 }, 位置))
+                    Ok(语句(语法树::语句::抛出 { exc, 原因 }, 位置))
                 }
                 关键字种类::断言 => {
                     self.前进();
@@ -507,7 +507,7 @@ impl 解析器对象 {
                     } else {
                         None
                     };
-                    Ok(stmt(语法树::语句::断言 { test, msg }, 位置))
+                    Ok(语句(语法树::语句::断言 { test, msg }, 位置))
                 }
                 关键字种类::Case => Err(self.错误("语法错误：'为' 分句只能出现在 '匹配' 语句中")),
                 关键字种类::导入 => self.解析_导入语句(),
@@ -541,7 +541,7 @@ impl 解析器对象 {
             } else {
                 None
             };
-            return Ok(stmt(
+            return Ok(语句(
                 语法树::语句::注解赋值 {
                     目标: first,
                     annotation,
@@ -568,14 +568,14 @@ impl 解析器对象 {
             for t in &targets {
                 self.check_assignable(t)?;
             }
-            return Ok(stmt(语法树::语句::赋值 { targets, 值 }, 位置));
+            return Ok(语句(语法树::语句::赋值 { targets, 值 }, 位置));
         }
 
         // 增强赋值 `x += 1`
         if let Some(op) = self.aug_op() {
             self.前进();
             let 值 = self.解析_表达式列表()?;
-            return Ok(stmt(
+            return Ok(语句(
                 语法树::语句::增强赋值 {
                     目标: first,
                     op,
@@ -585,7 +585,7 @@ impl 解析器对象 {
             ));
         }
 
-        Ok(stmt(语法树::语句::表达式(first), 位置))
+        Ok(语句(语法树::语句::表达式(first), 位置))
     }
 
     /// 当前记号是否是增强赋值运算符，返回对应二元运算符。
@@ -676,7 +676,7 @@ impl 解析器对象 {
         let test = self.解析_表达式()?;
         let body = self.解析_块()?;
         let orelse = self.解析_或如否则()?;
-        Ok(stmt(语法树::语句::如果 { test, body, orelse }, 位置))
+        Ok(语句(语法树::语句::如果 { test, body, orelse }, 位置))
     }
 
     /// `或如` / `否则` 分支。
@@ -687,7 +687,7 @@ impl 解析器对象 {
             let test = self.解析_表达式()?;
             let body = self.解析_块()?;
             let orelse = self.解析_或如否则()?;
-            Ok(vec![stmt(语法树::语句::如果 { test, body, orelse }, 位置)])
+            Ok(vec![语句(语法树::语句::如果 { test, body, orelse }, 位置)])
         } else if self.eat_kw(关键字种类::Else) {
             self.解析_块()
         } else {
@@ -706,7 +706,7 @@ impl 解析器对象 {
         } else {
             Vec::new()
         };
-        Ok(stmt(语法树::语句::当 { test, body, orelse }, 位置))
+        Ok(语句(语法树::语句::当 { test, body, orelse }, 位置))
     }
 
     /// `循环`（for）
@@ -722,7 +722,7 @@ impl 解析器对象 {
         } else {
             Vec::new()
         };
-        Ok(stmt(
+        Ok(语句(
             语法树::语句::循环 {
                 目标: target,
                 迭代器,
@@ -753,7 +753,7 @@ impl 解析器对象 {
             None
         };
         let (body, doc) = split_doc(self.解析_块()?);
-        Ok(stmt(
+        Ok(语句(
             语法树::语句::函数定义(语法树::函数定义 {
                 是异步: is_async,
                 名称: 名称,
@@ -888,7 +888,7 @@ impl 解析器对象 {
             self.expect_op(")")?;
         }
         let (body, doc) = split_doc(self.解析_块()?);
-        Ok(stmt(
+        Ok(语句(
             语法树::语句::类定义(语法树::类定义 {
                 名称: 名称,
                 基类: bases,
@@ -939,7 +939,7 @@ impl 解析器对象 {
         } else {
             Vec::new()
         };
-        Ok(stmt(
+        Ok(语句(
             语法树::语句::尝试 {
                 body,
                 处理器,
@@ -972,7 +972,7 @@ impl 解析器对象 {
             }
         }
         let body = self.解析_块()?;
-        Ok(stmt(语法树::语句::使用 { 项目, body, is_async }, 位置))
+        Ok(语句(语法树::语句::使用 { 项目, body, is_async }, 位置))
     }
 
     /// `异步`：`异步 定义` / `异步 循环` / `异步 使用`
@@ -1025,7 +1025,7 @@ impl 解析器对象 {
         } else {
             return Err(self.错误("语法错误：'匹配' 语句缺少反缩进"));
         }
-        Ok(stmt(语法树::语句::匹配 { subject, cases }, 位置))
+        Ok(语句(语法树::语句::匹配 { subject, cases }, 位置))
     }
 
     // -- 导入与作用域 ----------------------------------------------------
@@ -1052,7 +1052,7 @@ impl 解析器对象 {
                 break;
             }
         }
-        Ok(stmt(语法树::语句::导入 { names }, 位置))
+        Ok(语句(语法树::语句::导入 { names }, 位置))
     }
 
     /// `从 ... 导入 ...`
@@ -1094,7 +1094,7 @@ impl 解析器对象 {
                 break;
             }
         }
-        Ok(stmt(
+        Ok(语句(
             语法树::语句::从导入 {
                 module,
                 names,
@@ -1115,7 +1115,7 @@ impl 解析器对象 {
                 break;
             }
         }
-        Ok(stmt(语法树::语句::全局(names), 位置))
+        Ok(语句(语法树::语句::全局(names), 位置))
     }
 
     /// `外层`（nonlocal）
@@ -1129,7 +1129,7 @@ impl 解析器对象 {
                 break;
             }
         }
-        Ok(stmt(语法树::语句::非局部(names), 位置))
+        Ok(语句(语法树::语句::非局部(names), 位置))
     }
 
     // -- 表达式 ---------------------------------------------------------
@@ -2255,7 +2255,7 @@ fn split_doc(body: Vec<语法树::语句节点>) -> (Vec<语法树::语句节点
 }
 
 /// 造一条带位置信息的语句。
-fn stmt(节点: 语法树::语句, 位置: 语法树::位置) -> 语法树::语句节点 {
+fn 语句(节点: 语法树::语句, 位置: 语法树::位置) -> 语法树::语句节点 {
     语法树::语句节点 { 节点, 位置: 位置 }
 }
 

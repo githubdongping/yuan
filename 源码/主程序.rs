@@ -676,11 +676,11 @@ fn 编译源码(
     // 类型检查在符号表之后、编译之前 —— 它需要的名字归属信息正是符号表算出来的。
     let mode = 类型模式();
     if mode != 模式::关闭 {
-        let diags = yuanyu::类型检查::check(&module, filename);
+        let diags = yuanyu::类型检查::检查(&module, filename);
         for d in &diags {
             match mode {
                 模式::警告 => eprintln!("{}", d),
-                模式::错误 => return Err(d.to_compile_error()),
+                模式::错误 => return Err(d.转编译错误()),
                 模式::关闭 => {}
             }
         }

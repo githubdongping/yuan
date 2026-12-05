@@ -457,7 +457,7 @@ impl 虚拟机 {
                 return Ok(result);
             }
             // 安全点：这里处在指令边界上，做循环垃圾回收是安全的。
-            if crate::回收器::due() {
+            if crate::回收器::到期() {
                 self.回收垃圾();
             }
             let instr = {
@@ -3839,7 +3839,7 @@ impl 虚拟机 {
             开始时刻: false,
             委托: None,
         }));
-        crate::回收器::register_generator(&g);
+        crate::回收器::登记生成器(&g);
         Ok(值::生成器(g))
     }
 

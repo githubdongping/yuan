@@ -668,21 +668,21 @@ impl 值 {
     /// 新建列表（会登记进垃圾回收器）。
     pub fn 新建列表(项目: Vec<值>) -> 值 {
         let rc = Rc::new(RefCell::new(项目));
-        crate::回收器::register_list(&rc);
+        crate::回收器::登记列表(&rc);
         值::列表(rc)
     }
 
     /// 新建集合（会登记进垃圾回收器）。
     pub fn 新建集合(项目: Vec<值>) -> 值 {
         let rc = Rc::new(RefCell::new(集合值::从向量(项目)));
-        crate::回收器::register_set(&rc);
+        crate::回收器::登记集合(&rc);
         值::集合(rc)
     }
 
     /// 新建字典（会登记进垃圾回收器）。
     pub fn 新建字典(d: 字典) -> 值 {
         let rc = Rc::new(RefCell::new(d));
-        crate::回收器::register_dict(&rc);
+        crate::回收器::登记字典(&rc);
         值::字典(rc)
     }
 
@@ -701,7 +701,7 @@ impl 值 {
     /// 新建实例（会登记进垃圾回收器）。
     pub fn 新建实例(i: 实例) -> 值 {
         let rc = Rc::new(RefCell::new(i));
-        crate::回收器::register_instance(&rc);
+        crate::回收器::登记实例(&rc);
         值::实例(rc)
     }
     /// 真值判定，对应 CPython 的 `PyObject_IsTrue`。

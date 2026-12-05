@@ -41,7 +41,7 @@ struct 登记表 {
     /// 累计收集到的垃圾对象数（给 `垃圾回收()` 内建函数用）。
     collected: usize,
     /// 累计收集次数。
-    rounds: usize,
+    轮数: usize,
 }
 
 thread_local! {
@@ -53,66 +53,66 @@ thread_local! {
 }
 
 /// 登记一个列表。
-pub fn register_list(rc: &Rc<RefCell<Vec<值>>>) {
+pub fn 登记列表(rc: &Rc<RefCell<Vec<值>>>) {
     寄存器表.with(|reg| {
         let mut r = reg.borrow_mut();
         r.lists.push(Rc::downgrade(rc));
         r.allocs += 1;
         if r.allocs % 清理间隔 == 0 {
-            prune(&mut r);
+            清理(&mut r);
         }
     });
 }
 
 /// 登记一个字典。
-pub fn register_dict(rc: &Rc<RefCell<字典>>) {
+pub fn 登记字典(rc: &Rc<RefCell<字典>>) {
     寄存器表.with(|reg| {
         let mut r = reg.borrow_mut();
         r.dicts.push(Rc::downgrade(rc));
         r.allocs += 1;
         if r.allocs % 清理间隔 == 0 {
-            prune(&mut r);
+            清理(&mut r);
         }
     });
 }
 
 /// 登记一个集合。
-pub fn register_set(rc: &Rc<RefCell<crate::值模块::集合值>>) {
+pub fn 登记集合(rc: &Rc<RefCell<crate::值模块::集合值>>) {
     寄存器表.with(|reg| {
         let mut r = reg.borrow_mut();
         r.sets.push(Rc::downgrade(rc));
         r.allocs += 1;
         if r.allocs % 清理间隔 == 0 {
-            prune(&mut r);
+            清理(&mut r);
         }
     });
 }
 
 /// 登记一个生成器。
-pub fn register_generator(rc: &Rc<RefCell<crate::虚拟机::生成器对象>>) {
+pub fn 登记生成器(rc: &Rc<RefCell<crate::虚拟机::生成器对象>>) {
     寄存器表.with(|reg| {
         let mut r = reg.borrow_mut();
         r.generators.push(Rc::downgrade(rc));
         r.allocs += 1;
         if r.allocs % 清理间隔 == 0 {
-            prune(&mut r);
+            清理(&mut r);
         }
     });
 }
 
 /// 登记一个实例。
-pub fn register_instance(rc: &Rc<RefCell<实例>>) {
+pub fn 登记实例(rc: &Rc<RefCell<实例>>) {
     寄存器表.with(|reg| {
         let mut r = reg.borrow_mut();
         r.instances.push(Rc::downgrade(rc));
         r.allocs += 1;
         if r.allocs % 清理间隔 == 0 {
-            prune(&mut r);
+            清理(&mut r);
         }
     });
 }
 
-fn prune(r: &mut 登记表) {
+fn 清理(r: &mut 登记表) {
     r.lists.retain(|w| w.strong_count() > 0);
     r.dicts.retain(|w| w.strong_count() > 0);
     r.sets.retain(|w| w.strong_count() > 0);
@@ -121,7 +121,7 @@ fn prune(r: &mut 登记表) {
 }
 
 /// 是否到了该做一次收集的时候（供解释循环的安全点查询）。
-pub fn due() -> bool {
+pub fn 到期() -> bool {
     寄存器表.with(|reg| {
         let r = reg.borrow();
         r.enabled && r.threshold > 0 && r.allocs >= r.threshold
@@ -129,7 +129,7 @@ pub fn due() -> bool {
 }
 
 /// 打开/关闭自动回收，并设置阈值。
-pub fn configure(enabled: bool, threshold: usize) {
+pub fn 配置(enabled: bool, threshold: usize) {
     寄存器表.with(|reg| {
         let mut r = reg.borrow_mut();
         r.enabled = enabled;
@@ -138,17 +138,17 @@ pub fn configure(enabled: bool, threshold: usize) {
 }
 
 /// 累计收集到的垃圾对象数。
-pub fn collected_total() -> usize {
+pub fn 已回收总数() -> usize {
     寄存器表.with(|reg| reg.borrow().collected)
 }
 
 /// 累计收集次数。
-pub fn rounds() -> usize {
-    寄存器表.with(|reg| reg.borrow().rounds)
+pub fn 轮数() -> usize {
+    寄存器表.with(|reg| reg.borrow().轮数)
 }
 
 /// 登记表里当前还活着的容器数（调试 / 测试用）。
-pub fn tracked() -> usize {
+pub fn 已跟踪() -> usize {
     寄存器表.with(|reg| {
         let r = reg.borrow();
         r.lists.iter().filter(|w| w.strong_count() > 0).count()
@@ -161,7 +161,7 @@ pub fn tracked() -> usize {
 // —— 可达性 ——
 
 /// 所有可能形成环的堆对象的类别号。
-fn kind_of(v: &值) -> Option<(u8, usize)> {
+fn 种类(v: &值) -> Option<(u8, usize)> {
     Some(match v {
         值::列表(r) => (0, Rc::as_ptr(r) as *const () as usize),
         值::字典(r) => (1, Rc::as_ptr(r) as *const () as usize),
@@ -180,7 +180,7 @@ fn kind_of(v: &值) -> Option<(u8, usize)> {
 }
 
 /// 一个值**强引用**着哪些值（用于追踪可达性）。
-fn children_of(v: &值, 输出: &mut Vec<值>) {
+fn 子项(v: &值, 输出: &mut Vec<值>) {
     match v {
         值::列表(r) => {
             if let Ok(b) = r.try_borrow() {
@@ -280,7 +280,7 @@ pub fn 回收(roots: &[值]) -> usize {
         let gens: Vec<Rc<RefCell<crate::虚拟机::生成器对象>>> =
             r.generators.iter().filter_map(|w| w.upgrade()).collect();
         // 顺手清掉已释放的弱引用，免得登记表无限长。
-        prune(&mut r);
+        清理(&mut r);
         (lists, dicts, sets, insts, gens)
     });
 
@@ -346,7 +346,7 @@ pub fn 回收(roots: &[值]) -> usize {
     while let Some(v) = 栈.pop() {
         // 先把自己标上：根本身可能就是登记过的容器（比如一个全局列表），
         // 只标「子节点」会把它误当成垃圾清掉。
-        if let Some(key) = kind_of(&v) {
+        if let Some(key) = 种类(&v) {
             if !seen.insert(key) {
                 continue; // 已经处理过，不必再展开
             }
@@ -355,7 +355,7 @@ pub fn 回收(roots: &[值]) -> usize {
             }
         }
         buf.clear();
-        children_of(&v, &mut buf);
+        子项(&v, &mut buf);
         for child in buf.iter() {
             栈.push(child.clone());
         }
@@ -407,7 +407,7 @@ pub fn 回收(roots: &[值]) -> usize {
     寄存器表.with(|reg| {
         let mut r = reg.borrow_mut();
         r.collected += removed;
-        r.rounds += 1;
+        r.轮数 += 1;
     });
     removed
 }
