@@ -52,7 +52,7 @@ pub struct 处理器 {
 #[derive(Clone, Debug)]
 pub struct 指令 {
     /// 操作码。
-    pub op: 操作,
+    pub 操作码: 操作,
     /// 源码行号（用于回溯）。
     pub 行: u32,
     /// 源码列号。
@@ -61,7 +61,7 @@ pub struct 指令 {
 
 impl 指令 {
     pub fn 新建(op: 操作, line: u32, col: u32) -> Self {
-        指令 { op, 行: line, 列: col }
+        指令 { 操作码: op, 行: line, 列: col }
     }
 }
 
@@ -352,61 +352,61 @@ pub struct 代码对象 {
     /// 代码名（函数名 / `<模块>`）。
     pub 名称: String,
     /// 限定名。
-    pub qualname: String,
+    pub 限定名: String,
     /// 源文件名。
-    pub filename: String,
+    pub 文件名: String,
     /// 起始行号。
-    pub firstlineno: u32,
+    pub 首行号: u32,
     /// 定义它的类（只有直接写在 `类` 体里的函数才有，供零参 `超级()` 使用）。
-    pub defining_class: std::cell::RefCell<Option<Rc<crate::类型对象::类型对象>>>,
+    pub 所属类: std::cell::RefCell<Option<Rc<crate::类型对象::类型对象>>>,
     /// 常量池。
-    pub consts: Vec<值>,
+    pub 常量表: Vec<值>,
     /// 嵌套代码对象池（函数体、类体）。
     pub codes: Vec<Rc<代码对象>>,
     /// 名字池。
-    pub names: Vec<String>,
+    pub 名称表: Vec<String>,
     /// 局部变量名（按索引）。
-    pub varnames: Vec<String>,
+    pub 变量名表: Vec<String>,
     /// 闭包单元名（本作用域定义、被内层捕获）。
-    pub cellvars: Vec<String>,
+    pub 单元变量表: Vec<String>,
     /// 自由变量名（来自外层作用域）。
-    pub freevars: Vec<String>,
+    pub 自由变量表: Vec<String>,
     /// 指令序列。
-    pub instrs: Vec<指令>,
+    pub 指令表: Vec<指令>,
     /// 位置参数个数。
-    pub argcount: usize,
+    pub 参数个数: usize,
     /// 仅位置参数个数。
-    pub posonlyargcount: usize,
+    pub 位置参数个数: usize,
     /// 仅关键字参数个数。
-    pub kwonlyargcount: usize,
+    pub 仅关键字参数个数: usize,
     /// 位置参数名（仅位置 + 位置或关键字，按顺序）。
-    pub argnames: Vec<String>,
+    pub 参数名表: Vec<String>,
     /// 仅关键字参数名（按顺序）。
-    pub kwonlynames: Vec<String>,
+    pub 仅关键字参数名表: Vec<String>,
     /// 带默认值的仅关键字参数名（按 `MakeFunction` 默认值压栈顺序）。
-    pub kwdefault_names: Vec<String>,
+    pub 关键字默认名表: Vec<String>,
     /// `*args` 的名字。
-    pub varargname: Option<String>,
+    pub 可变参数名: Option<String>,
     /// `**kwargs` 的名字。
-    pub kwargname: Option<String>,
+    pub 可变关键字参数名: Option<String>,
     /// 标志位。
-    pub flags: u32,
+    pub 标志: u32,
 }
 
 impl 代码对象 {
     /// 是否为生成器函数。
     pub fn is_generator(&self) -> bool {
-        self.flags & flags::生成器标志 != 0
+        self.标志 & flags::生成器标志 != 0
     }
 
     /// 是否含 `**kwargs`。
     pub fn has_varkw(&self) -> bool {
-        self.flags & flags::可变关键字参数标志 != 0
+        self.标志 & flags::可变关键字参数标志 != 0
     }
 
     /// 是否含 `*args`。
     pub fn has_varargs(&self) -> bool {
-        self.flags & flags::可变参数标志 != 0
+        self.标志 & flags::可变参数标志 != 0
     }
 
     /// 反汇编（用于调试与教学）。
@@ -414,20 +414,20 @@ impl 代码对象 {
         let mut out = String::new();
         out.push_str(&format!(
             "代码对象 {} ({})\n",
-            self.qualname, self.filename
+            self.限定名, self.文件名
         ));
-        if !self.varnames.is_empty() || !self.cellvars.is_empty() || !self.freevars.is_empty() {
+        if !self.变量名表.is_empty() || !self.单元变量表.is_empty() || !self.自由变量表.is_empty() {
             out.push_str(&format!(
                 "      局部={:?} 单元={:?} 自由={:?}\n",
-                self.varnames, self.cellvars, self.freevars
+                self.变量名表, self.单元变量表, self.自由变量表
             ));
         }
-        for (i, ins) in self.instrs.iter().enumerate() {
+        for (i, ins) in self.指令表.iter().enumerate() {
             out.push_str(&format!(
                 "{:>4} L{:<4} {}\n",
                 i,
                 ins.行,
-                describe_op(&ins.op, &self.consts, &self.names)
+                describe_op(&ins.操作码, &self.常量表, &self.名称表)
             ));
         }
         for c in &self.codes {
@@ -564,6 +564,6 @@ pub type Code = Rc<代码对象>;
 
 impl std::fmt::Debug for 代码对象 {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "<代码 {}>", self.qualname)
+        write!(f, "<代码 {}>", self.限定名)
     }
 }

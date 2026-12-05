@@ -86,21 +86,21 @@ struct 单元 {
     /// 代码名。
     名称: String,
     /// 限定名。
-    qualname: String,
+    限定名: String,
     /// 起始行号。
-    firstlineno: u32,
+    首行号: u32,
     /// 常量池。
-    consts: Vec<值>,
+    常量表: Vec<值>,
     /// 名字池。
-    names: Vec<String>,
+    名称表: Vec<String>,
     /// 局部变量名（下标即槽位，与符号表一致）。
-    varnames: Vec<String>,
+    变量名表: Vec<String>,
     /// 闭包单元名（本作用域定义、被内层捕获）。
-    cellvars: Vec<String>,
+    单元变量表: Vec<String>,
     /// 自由变量名（来自外层）。
-    freevars: Vec<String>,
+    自由变量表: Vec<String>,
     /// 指令序列。
-    instrs: Vec<指令>,
+    指令表: Vec<指令>,
     /// 嵌套代码对象池。
     children: Vec<Rc<代码对象>>,
     /// 编译期栈深。
@@ -123,29 +123,29 @@ struct 单元 {
     loops: Vec<循环上下文>,
     // —— 形参信息（函数单元用）——
     /// 位置形参名（位置或关键字均可）。
-    argnames: Vec<String>,
+    参数名表: Vec<String>,
     /// 仅关键字形参名。
-    kwonlynames: Vec<String>,
+    仅关键字参数名表: Vec<String>,
     /// 带默认值的仅关键字形参名（顺序即 `MakeFunction` 压栈顺序）。
-    kwdefault_names: Vec<String>,
+    关键字默认名表: Vec<String>,
     /// `*args` 的名字。
-    varargname: Option<String>,
+    可变参数名: Option<String>,
     /// `**kwargs` 的名字。
-    kwargname: Option<String>,
+    可变关键字参数名: Option<String>,
     /// 位置形参数。
-    argcount: usize,
+    参数个数: usize,
     /// 仅位置形参数。
-    posonlyargcount: usize,
+    位置参数个数: usize,
     /// 仅关键字形参数。
-    kwonlyargcount: usize,
+    仅关键字参数个数: usize,
     /// 标志位。
-    flags: u32,
+    标志: u32,
 }
 
 impl 单元 {
     /// 帧单元数组的长度（自由变量 + 闭包单元）。
     fn n_cells(&self) -> usize {
-        self.freevars.len() + self.cellvars.len()
+        self.自由变量表.len() + self.单元变量表.len()
     }
 }
 
@@ -166,7 +166,7 @@ pub struct 编译器对象 {
     /// 单元栈。
     units: Vec<单元>,
     /// 文件名。
-    filename: String,
+    文件名: String,
 }
 
 impl 编译器对象 {
@@ -175,7 +175,7 @@ impl 编译器对象 {
         编译器对象 {
             sym,
             units: Vec::new(),
-            filename: filename.to_string(),
+            文件名: filename.to_string(),
         }
     }
 
@@ -198,15 +198,15 @@ impl 编译器对象 {
         单元 {
             scope,
             名称: name.to_string(),
-            qualname: qualname.to_string(),
-            firstlineno,
-            consts: Vec::new(),
-            names: Vec::new(),
+            限定名: qualname.to_string(),
+            首行号: firstlineno,
+            常量表: Vec::new(),
+            名称表: Vec::new(),
             // 局部变量顺序必须与符号表完全一致（运行时按名字查槽位）。
-            varnames: sc.varnames.clone(),
-            cellvars: sc.cellvars.clone(),
-            freevars: sc.freevars.clone(),
-            instrs: Vec::new(),
+            变量名表: sc.变量名表.clone(),
+            单元变量表: sc.单元变量表.clone(),
+            自由变量表: sc.自由变量表.clone(),
+            指令表: Vec::new(),
             children: Vec::new(),
             depth: 0,
             handler_depth: 0,
@@ -216,15 +216,15 @@ impl 编译器对象 {
             overlays: Vec::new(),
             has_yield: false,
             loops: Vec::new(),
-            argnames: Vec::new(),
-            kwonlynames: Vec::new(),
-            kwdefault_names: Vec::new(),
-            varargname: None,
-            kwargname: None,
-            argcount: 0,
-            posonlyargcount: 0,
-            kwonlyargcount: 0,
-            flags: 0,
+            参数名表: Vec::new(),
+            仅关键字参数名表: Vec::new(),
+            关键字默认名表: Vec::new(),
+            可变参数名: None,
+            可变关键字参数名: None,
+            参数个数: 0,
+            位置参数个数: 0,
+            仅关键字参数个数: 0,
+            标志: 0,
         }
     }
 
@@ -244,27 +244,27 @@ impl 编译器对象 {
     fn build_unit_code(&mut self) -> Result<Rc<代码对象>, 编译错误> {
         let u = self.units.pop().expect("单元栈为空");
         let code = Rc::new(代码对象 {
-            defining_class: std::cell::RefCell::new(None),
+            所属类: std::cell::RefCell::new(None),
             名称: u.名称,
-            qualname: u.qualname,
-            filename: self.filename.clone(),
-            firstlineno: u.firstlineno,
-            consts: u.consts,
+            限定名: u.限定名,
+            文件名: self.文件名.clone(),
+            首行号: u.首行号,
+            常量表: u.常量表,
             codes: u.children,
-            names: u.names,
-            varnames: u.varnames,
-            cellvars: u.cellvars,
-            freevars: u.freevars,
-            instrs: u.instrs,
-            argcount: u.argcount,
-            posonlyargcount: u.posonlyargcount,
-            kwonlyargcount: u.kwonlyargcount,
-            argnames: u.argnames,
-            kwonlynames: u.kwonlynames,
-            kwdefault_names: u.kwdefault_names,
-            varargname: u.varargname,
-            kwargname: u.kwargname,
-            flags: if u.has_yield { u.flags | crate::字节码::flags::生成器标志 } else { u.flags },
+            名称表: u.名称表,
+            变量名表: u.变量名表,
+            单元变量表: u.单元变量表,
+            自由变量表: u.自由变量表,
+            指令表: u.指令表,
+            参数个数: u.参数个数,
+            位置参数个数: u.位置参数个数,
+            仅关键字参数个数: u.仅关键字参数个数,
+            参数名表: u.参数名表,
+            仅关键字参数名表: u.仅关键字参数名表,
+            关键字默认名表: u.关键字默认名表,
+            可变参数名: u.可变参数名,
+            可变关键字参数名: u.可变关键字参数名,
+            标志: if u.has_yield { u.标志 | crate::字节码::flags::生成器标志 } else { u.标志 },
         });
         Ok(code)
     }
@@ -281,27 +281,27 @@ impl 编译器对象 {
 
     fn intern_name(&mut self, name: &str) -> usize {
         let u = self.unit_mut();
-        if let Some(i) = u.names.iter().position(|n| n == name) {
+        if let Some(i) = u.名称表.iter().position(|n| n == name) {
             return i;
         }
-        u.names.push(name.to_string());
-        u.names.len() - 1
+        u.名称表.push(name.to_string());
+        u.名称表.len() - 1
     }
 
     fn intern_const(&mut self, v: 值) -> usize {
         let u = self.unit_mut();
-        if let Some(i) = u.consts.iter().position(|c| 常量相等(c, &v)) {
+        if let Some(i) = u.常量表.iter().position(|c| 常量相等(c, &v)) {
             return i;
         }
-        u.consts.push(v);
-        u.consts.len() - 1
+        u.常量表.push(v);
+        u.常量表.len() - 1
     }
 
     /// 追加一个**不复用**的常量（用于关键字名元组等）。
     fn fresh_const(&mut self, v: 值) -> usize {
         let u = self.unit_mut();
-        u.consts.push(v);
-        u.consts.len() - 1
+        u.常量表.push(v);
+        u.常量表.len() - 1
     }
 
     /// 申请一个隐藏局部变量槽位。
@@ -309,8 +309,8 @@ impl 编译器对象 {
         let u = self.unit_mut();
         u.hidden += 1;
         let name = format!("<{}·{}>", tag, u.hidden);
-        u.varnames.push(name);
-        u.varnames.len() - 1
+        u.变量名表.push(name);
+        u.变量名表.len() - 1
     }
 
     // —— 指令发射 ——
@@ -320,15 +320,15 @@ impl 编译器对象 {
         let u = self.unit_mut();
         u.depth -= pops;
         u.depth += pushes;
-        u.instrs.push(指令 {
-            op,
+        u.指令表.push(指令 {
+            操作码: op,
             行: pos.行,
             列: pos.列,
         });
     }
 
     fn here(&self) -> usize {
-        self.unit().instrs.len()
+        self.unit().指令表.len()
     }
 
     /// 发射一条跳转指令，返回它的下标（待回填）。
@@ -340,7 +340,7 @@ impl 编译器对象 {
     /// 回填跳转目标。
     fn patch(&mut self, idx: usize, target: usize) {
         let u = self.unit_mut();
-        match &mut u.instrs[idx].op {
+        match &mut u.指令表[idx].操作码 {
             操作::Jump(t)
             | 操作::PopJumpIfFalse(t)
             | 操作::PopJumpIfTrue(t)
@@ -355,7 +355,7 @@ impl 编译器对象 {
     /// 回填 `CheckExcept` 的「不匹配」目标。
     fn patch_check_fail(&mut self, idx: usize, target: usize) {
         let u = self.unit_mut();
-        match &mut u.instrs[idx].op {
+        match &mut u.指令表[idx].操作码 {
             操作::CheckExcept { fail, .. } => *fail = target,
             操作::CheckStar { fail, .. } => *fail = target,
             _ => panic!("不是异常匹配指令"),
@@ -365,7 +365,7 @@ impl 编译器对象 {
     /// 回填 `PushHandler` 的目标地址。
     fn patch_handler(&mut self, idx: usize, target: usize) {
         let u = self.unit_mut();
-        match &mut u.instrs[idx].op {
+        match &mut u.指令表[idx].操作码 {
             操作::PushHandler { target: t, .. } => *t = target,
             _ => panic!("不是处理器指令"),
         }
@@ -413,7 +413,7 @@ impl 编译器对象 {
                     .cellvar_index(scope, name)
                     .expect("闭包单元缺失");
                 // 帧单元数组：自由变量在前，闭包单元在后。
-                名字位置::Cell(u.n_cells() - self.sym.scope(scope).cellvars.len() + idx)
+                名字位置::Cell(u.n_cells() - self.sym.scope(scope).单元变量表.len() + idx)
             }
             符号种类::Free => 名字位置::Free(
                 self.sym
@@ -1267,14 +1267,14 @@ impl 编译器对象 {
         if kwargname.is_some() {
             fl |= flags::可变关键字参数标志;
         }
-        unit.argnames = argnames;
-        unit.kwonlynames = kwonlynames;
-        unit.varargname = varargname;
-        unit.kwargname = kwargname;
-        unit.argcount = argcount;
-        unit.posonlyargcount = posonlyargcount;
-        unit.kwonlyargcount = kwonlyargcount;
-        unit.flags = fl;
+        unit.参数名表 = argnames;
+        unit.仅关键字参数名表 = kwonlynames;
+        unit.可变参数名 = varargname;
+        unit.可变关键字参数名 = kwargname;
+        unit.参数个数 = argcount;
+        unit.位置参数个数 = posonlyargcount;
+        unit.仅关键字参数个数 = kwonlyargcount;
+        unit.标志 = fl;
 
         self.units.push(unit);
         self.compile_stmts(&f.body)?;
@@ -1293,11 +1293,11 @@ impl 编译器对象 {
         };
         let parent = self.sym.scope(parent_idx);
         let mut out = Vec::new();
-        for name in &child.freevars {
-            let idx = if let Some(p) = parent.freevars.iter().position(|n| n == name) {
+        for name in &child.自由变量表 {
+            let idx = if let Some(p) = parent.自由变量表.iter().position(|n| n == name) {
                 p
-            } else if let Some(p) = parent.cellvars.iter().position(|n| n == name) {
-                parent.freevars.len() + p
+            } else if let Some(p) = parent.单元变量表.iter().position(|n| n == name) {
+                parent.自由变量表.len() + p
             } else {
                 // 理论上不会发生：符号表保证父作用域持有该名字。
                 0
@@ -2102,14 +2102,14 @@ impl 编译器对象 {
         if kwargname.is_some() {
             fl |= flags::可变关键字参数标志;
         }
-        unit.argnames = argnames;
-        unit.kwonlynames = kwonlynames;
-        unit.varargname = varargname;
-        unit.kwargname = kwargname;
-        unit.argcount = argcount;
-        unit.posonlyargcount = posonlyargcount;
-        unit.kwonlyargcount = kwonlyargcount;
-        unit.flags = fl;
+        unit.参数名表 = argnames;
+        unit.仅关键字参数名表 = kwonlynames;
+        unit.可变参数名 = varargname;
+        unit.可变关键字参数名 = kwargname;
+        unit.参数个数 = argcount;
+        unit.位置参数个数 = posonlyargcount;
+        unit.仅关键字参数个数 = kwonlyargcount;
+        unit.标志 = fl;
         self.units.push(unit);
         self.compile_expr(body, pos)?;
         self.emit(操作::Return, pos);
@@ -2190,12 +2190,12 @@ impl 编译器对象 {
 
         // 隐式生成器函数：一个形参接住外层求好的第一个可迭代对象。
         let mut unit = self.new_unit(scope, "<生成器表达式>", "<生成器表达式>", pos.行);
-        unit.argcount = 1;
+        unit.参数个数 = 1;
         unit.has_yield = true;
         self.units.push(unit);
         let param = self.new_hidden("迭代对象");
-        let pname = self.unit().varnames[param].clone();
-        self.unit_mut().argnames = vec![pname];
+        let pname = self.unit().变量名表[param].clone();
+        self.unit_mut().参数名表 = vec![pname];
 
         self.emit(操作::LoadFast(param), pos);
         self.emit(操作::GetIter, pos);
@@ -2213,7 +2213,7 @@ impl 编译器对象 {
                 code: code_idx,
                 ndefaults: 0,
                 nkwdefaults: 0,
-                flags: flags::生成器标志,
+                flags: crate::字节码::flags::生成器标志,
                 closure,
             },
             pos,
@@ -2356,7 +2356,7 @@ impl 编译器对象 {
     fn err_at(&self, pos: 位置, message: String) -> 编译错误 {
         编译错误 {
             message,
-            file: self.filename.clone().into(),
+            file: self.文件名.clone().into(),
             行: pos.行,
             列: pos.列,
         }

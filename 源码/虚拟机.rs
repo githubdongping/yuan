@@ -119,10 +119,10 @@ impl 帧 {
         closure: Vec<Rc<RefCell<值>>>,
     ) -> 帧 {
         let mut cells = closure;
-        for _ in 0..code.cellvars.len() {
+        for _ in 0..code.单元变量表.len() {
             cells.push(Rc::new(RefCell::new(值::空)));
         }
-        let locals_len = code.varnames.len();
+        let locals_len = code.变量名表.len();
         帧 {
             名称: code.名称.clone(),
             代码: code,
@@ -462,10 +462,10 @@ impl 虚拟机 {
             }
             let instr = {
                 let f = self.frames.last().unwrap();
-                if f.pc >= f.代码.instrs.len() {
+                if f.pc >= f.代码.指令表.len() {
                     return Err(self.构造运行时错误("SystemError", "代码对象意外结束"));
                 }
-                f.代码.instrs[f.pc].clone()
+                f.代码.指令表[f.pc].clone()
             };
             {
                 let f = self.frames.last_mut().unwrap();
@@ -478,7 +478,7 @@ impl 虚拟机 {
             // 快路径：最常见的几条指令直接在这里处理，省掉一次函数调用与完整分发。
             let fast_done = {
                 let f = self.frames.last_mut().unwrap();
-                match &instr.op {
+                match &instr.操作码 {
                     crate::字节码::操作::LoadFast(i) => {
                         let v = f.locals.get(*i).cloned().unwrap_or(值::空);
                         f.stack.push(v);
@@ -492,7 +492,7 @@ impl 虚拟机 {
                         true
                     }
                     crate::字节码::操作::LoadConst(i) => {
-                        let v = f.代码.consts.get(*i).cloned().unwrap_or(值::空);
+                        let v = f.代码.常量表.get(*i).cloned().unwrap_or(值::空);
                         f.stack.push(v);
                         true
                     }
@@ -616,7 +616,7 @@ impl 虚拟机 {
         let (file, line, func, depth) = {
             let f = self.frames.last().unwrap();
             (
-                f.代码.filename.clone(),
+                f.代码.文件名.clone(),
                 instr.行,
                 f.名称.clone(),
                 self.frames.len(),
@@ -660,11 +660,11 @@ impl 虚拟机 {
             Some(f) => {
                 let line = f
                     .代码
-                    .instrs
+                    .指令表
                     .get(f.pc.saturating_sub(1))
                     .map(|i| i.行)
-                    .unwrap_or(f.代码.firstlineno);
-                (f.代码.filename.clone(), line, f.名称.clone(), self.frames.len())
+                    .unwrap_or(f.代码.首行号);
+                (f.代码.文件名.clone(), line, f.名称.clone(), self.frames.len())
             }
             None => return Ok(()),
         };
@@ -788,18 +788,18 @@ impl 虚拟机 {
             let f = &self.frames[i];
             let line = f
                 .代码
-                .instrs
+                .指令表
                 .get(f.pc.saturating_sub(1))
                 .map(|x| x.行)
-                .unwrap_or(f.代码.firstlineno);
-            println!("  #{} {}:{} 在 {}", i, f.代码.filename, line, f.名称);
+                .unwrap_or(f.代码.首行号);
+            println!("  #{} {}:{} 在 {}", i, f.代码.文件名, line, f.名称);
         }
     }
 
     /// 当前帧的局部变量文本。
     fn 调试局部文本(&mut self) -> Result<String, 运行时错误> {
         let (names, vals) = match self.frames.last() {
-            Some(f) => (f.代码.varnames.clone(), f.locals.clone()),
+            Some(f) => (f.代码.变量名表.clone(), f.locals.clone()),
             None => return Ok("（没有帧）\n".into()),
         };
         let mut out = String::new();
@@ -818,7 +818,7 @@ impl 虚拟机 {
         for i in (0..self.frames.len()).rev() {
             let v = {
                 let f = &self.frames[i];
-                match f.代码.varnames.iter().position(|n| n == name) {
+                match f.代码.变量名表.iter().position(|n| n == name) {
                     Some(pos) => Some(f.locals[pos].clone()),
                     None => None,
                 }
@@ -840,12 +840,12 @@ impl 虚拟机 {
         if let Some(f) = self.frames.last() {
             let line = f
                 .代码
-                .instrs
+                .指令表
                 .get(f.pc.saturating_sub(1))
                 .map(|i| i.行)
-                .unwrap_or(f.代码.firstlineno);
+                .unwrap_or(f.代码.首行号);
             e.traceback.push(回溯项 {
-                file: Rc::from(f.代码.filename.as_str()),
+                file: Rc::from(f.代码.文件名.as_str()),
                 行: line,
                 func: Rc::from(f.名称.as_str()),
             });
@@ -858,12 +858,12 @@ impl 虚拟机 {
         if let Some(f) = self.frames.last() {
             let line = f
                 .代码
-                .instrs
+                .指令表
                 .get(f.pc.saturating_sub(1))
                 .map(|i| i.行)
-                .unwrap_or(f.代码.firstlineno);
+                .unwrap_or(f.代码.首行号);
             let entry = 回溯项 {
-                file: Rc::from(f.代码.filename.as_str()),
+                file: Rc::from(f.代码.文件名.as_str()),
                 行: line,
                 func: Rc::from(f.名称.as_str()),
             };
@@ -882,11 +882,11 @@ impl 虚拟机 {
             if let Some(f) = self.frames.last() {
                 let line = f
                     .代码
-                    .instrs
+                    .指令表
                     .get(f.pc.saturating_sub(1))
                     .map(|i| i.行)
-                    .unwrap_or(f.代码.firstlineno);
-                frames.push((f.代码.filename.to_string(), line as usize, f.名称.to_string()));
+                    .unwrap_or(f.代码.首行号);
+                frames.push((f.代码.文件名.to_string(), line as usize, f.名称.to_string()));
             }
         } else {
             for e in entries {
@@ -1023,7 +1023,7 @@ impl 虚拟机 {
     }
 
     /// 执行一条指令。
-    fn exec(&mut self, instr: crate::字节码::指令) -> Result<流程, 运行时错误> {        let op = instr.op;
+    fn exec(&mut self, instr: crate::字节码::指令) -> Result<流程, 运行时错误> {        let op = instr.操作码;
         let line = instr.行;
         let _ = line;
         macro_rules! 帧 {
@@ -1047,7 +1047,7 @@ impl 虚拟机 {
 
         match op {
             操作::LoadConst(i) => {
-                let v = 帧!().代码.consts.get(i).cloned().unwrap_or(值::空);
+                let v = 帧!().代码.常量表.get(i).cloned().unwrap_or(值::空);
                 帧!().stack.push(v);
             }
             // 模块作用域的名字就是模块的全局命名空间；类体帧有 `class_ns`，
@@ -1059,9 +1059,9 @@ impl 虚拟机 {
                         .class_entries
                         .iter()
                         .rev()
-                        .find(|(n, _)| n == &f.代码.names[i])
+                        .find(|(n, _)| n == &f.代码.名称表[i])
                         .map(|(_, v)| v.clone());
-                    (f.代码.names[i].clone(), f.class_ns.clone(), recorded)
+                    (f.代码.名称表[i].clone(), f.class_ns.clone(), recorded)
                 };
                 let mut value = recorded;
                 if value.is_none() {
@@ -1081,7 +1081,7 @@ impl 虚拟机 {
             操作::StoreName(i) => {
                 let (name, class_ns, globals) = {
                     let f = 帧!();
-                    (f.代码.names[i].clone(), f.class_ns.clone(), f.globals.clone())
+                    (f.代码.名称表[i].clone(), f.class_ns.clone(), f.globals.clone())
                 };
                 let v = 弹出!();
                 match class_ns {
@@ -1098,7 +1098,7 @@ impl 虚拟机 {
             操作::DeleteName(i) => {
                 let (name, class_ns, globals) = {
                     let f = 帧!();
-                    (f.代码.names[i].clone(), f.class_ns.clone(), f.globals.clone())
+                    (f.代码.名称表[i].clone(), f.class_ns.clone(), f.globals.clone())
                 };
                 match class_ns {
                     Some(ns) => {
@@ -1112,19 +1112,19 @@ impl 虚拟机 {
                 }
             }
             操作::LoadGlobal(i) => {
-                let name = 帧!().代码.names[i].clone();
+                let name = 帧!().代码.名称表[i].clone();
                 let g = 帧!().globals.clone();
                 let v = self.lookup_in(&g, &name)?;
                 帧!().stack.push(v);
             }
             操作::StoreGlobal(i) => {
-                let name = 帧!().代码.names[i].clone();
+                let name = 帧!().代码.名称表[i].clone();
                 let v = 弹出!();
                 let g = 帧!().globals.clone();
                 g.borrow_mut().insert(name, v);
             }
             操作::DeleteGlobal(i) => {
-                let name = 帧!().代码.names[i].clone();
+                let name = 帧!().代码.名称表[i].clone();
                 let g = 帧!().globals.clone();
                 g.borrow_mut().remove(&name);
             }
@@ -1190,19 +1190,19 @@ impl 虚拟机 {
                 }
             }
             操作::LoadAttr(i) => {
-                let name = 帧!().代码.names[i].clone();
+                let name = 帧!().代码.名称表[i].clone();
                 let obj = 弹出!();
                 let v = self.取属性(&obj, &name)?;
                 帧!().stack.push(v);
             }
             操作::StoreAttr(i) => {
-                let name = 帧!().代码.names[i].clone();
+                let name = 帧!().代码.名称表[i].clone();
                 let value = 弹出!();
                 let obj = 弹出!();
                 self.设属性(&obj, &name, value)?;
             }
             操作::DeleteAttr(i) => {
-                let name = 帧!().代码.names[i].clone();
+                let name = 帧!().代码.名称表[i].clone();
                 let obj = 弹出!();
                 self.del_attr(&obj, &name)?;
             }
@@ -1213,7 +1213,7 @@ impl 虚拟机 {
                 帧!().stack.push(v);
             }
             操作::CallKw { nargs, nkw, kwnames } => {
-                let kwnames_v = 帧!().代码.consts.get(kwnames).cloned();
+                let kwnames_v = 帧!().代码.常量表.get(kwnames).cloned();
                 let names: Vec<String> = match kwnames_v {
                     Some(值::元组(t)) => t.iter().filter_map(|v| v.as_str().map(|s| s.to_string())).collect(),
                     _ => Vec::new(),
@@ -1249,7 +1249,7 @@ impl 虚拟机 {
                 帧!().stack.push(v);
             }
             操作::CallMethod(name_i, n) => {
-                let name = 帧!().代码.names[name_i].clone();
+                let name = 帧!().代码.名称表[name_i].clone();
                 let args = 弹出多个!(n);
                 let obj = 弹出!();
                 let m = self.取属性(&obj, &name)?;
@@ -1257,8 +1257,8 @@ impl 虚拟机 {
                 帧!().stack.push(v);
             }
             操作::CallMethodKw(name_i, n, kwnames_i) => {
-                let name = 帧!().代码.names[name_i].clone();
-                let kwnames_v = 帧!().代码.consts.get(kwnames_i).cloned();
+                let name = 帧!().代码.名称表[name_i].clone();
+                let kwnames_v = 帧!().代码.常量表.get(kwnames_i).cloned();
                 let names: Vec<String> = match kwnames_v {
                     Some(值::元组(t)) => t.iter().filter_map(|v| v.as_str().map(|s| s.to_string())).collect(),
                     _ => Vec::new(),
@@ -1623,7 +1623,7 @@ impl 虚拟机 {
                 帧!().stack.pop();
             }
             操作::Import(i) => {
-                let name = 帧!().代码.names[i].clone();
+                let name = 帧!().代码.名称表[i].clone();
                 // 导入 包.子 要先把整条链都导进来，但**绑定的名字是顶层包**
                 // （与 Python 一致：import a.b 之后只有  可见）。
                 let full = self.import_module(&name)?;
@@ -1636,11 +1636,11 @@ impl 虚拟机 {
                 name,
                 level,
             } => {
-                let mname = match 帧!().代码.consts.get(module) {
+                let mname = match 帧!().代码.常量表.get(module) {
                     Some(值::文本(s)) => s.to_string(),
                     _ => String::new(),
                 };
-                let attr = match 帧!().代码.consts.get(name) {
+                let attr = match 帧!().代码.常量表.get(name) {
                     Some(值::文本(s)) => s.to_string(),
                     _ => String::new(),
                 };
@@ -1649,7 +1649,7 @@ impl 虚拟机 {
                 帧!().stack.push(v);
             }
             操作::ImportStar { module, level } => {
-                let mname = match 帧!().代码.consts.get(module) {
+                let mname = match 帧!().代码.常量表.get(module) {
                     Some(值::文本(s)) => s.to_string(),
                     _ => String::new(),
                 };
@@ -1674,7 +1674,7 @@ impl 虚拟机 {
                 let v = 弹出!();
                 if !self.为真(&v)? {
                     let 文本错误 = match msg {
-                        Some(i) => match 帧!().代码.consts.get(i) {
+                        Some(i) => match 帧!().代码.常量表.get(i) {
                             Some(值::文本(s)) => s.to_string(),
                             _ => String::new(),
                         },
@@ -1851,14 +1851,14 @@ impl 虚拟机 {
                 };
                 // 仅关键字参数的默认值：按 `code.kwdefault_names` 的顺序配对。
                 let mut kwdefaults: Vec<(String, 值)> = Vec::new();
-                for (i, name) in code_obj.kwdefault_names.iter().enumerate() {
+                for (i, name) in code_obj.关键字默认名表.iter().enumerate() {
                     if let Some(v) = kwdefaults_v.get(i) {
                         kwdefaults.push((name.clone(), v.clone()));
                     }
                 }
                 let f = 函数对象 {
                     名称: code_obj.名称.clone(),
-                    qualname: code_obj.qualname.clone(),
+                    限定名: code_obj.限定名.clone(),
                     代码: code_obj,
                     globals: 帧!().globals.clone(),
                     closure: cells,
@@ -1883,13 +1883,13 @@ impl 虚拟机 {
                 };
                 let (cname, kw_names) = {
                     let f = 帧!();
-                    let cname = match f.代码.consts.get(name) {
+                    let cname = match f.代码.常量表.get(name) {
                         Some(值::文本(s)) => s.to_string(),
                         _ => code_obj.名称.clone(),
                     };
                     let kws: Vec<String> = kwnames
                         .iter()
-                        .map(|i| f.代码.names[*i].clone())
+                        .map(|i| f.代码.名称表[*i].clone())
                         .collect();
                     (cname, kws)
                 };
@@ -2013,7 +2013,7 @@ impl 虚拟机 {
                 // 让直接写在类体里的函数知道「自己定义在哪个类」，零参 `超级()` 要用。
                 if let 值::类型(t) = &result {
                     for child in &code_obj.codes {
-                        *child.defining_class.borrow_mut() = Some(t.clone());
+                        *child.所属类.borrow_mut() = Some(t.clone());
                     }
                 }
                 帧!().stack.push(result);
@@ -2789,14 +2789,14 @@ impl 虚拟机 {
             Some(f) => f,
             None => return Err(self.构造运行时错误("RuntimeError", "当前没有正在执行的帧")),
         };
-        if let Some(i) = code.varnames.iter().position(|n| n == name) {
+        if let Some(i) = code.变量名表.iter().position(|n| n == name) {
             return Ok(f.locals.get(i).cloned().unwrap_or(值::空));
         }
-        if let Some(i) = code.cellvars.iter().position(|n| n == name) {
-            let idx = code.freevars.len() + i;
+        if let Some(i) = code.单元变量表.iter().position(|n| n == name) {
+            let idx = code.自由变量表.len() + i;
             return Ok(f.cells.get(idx).map(|c| c.borrow().clone()).unwrap_or(值::空));
         }
-        if let Some(i) = code.freevars.iter().position(|n| n == name) {
+        if let Some(i) = code.自由变量表.iter().position(|n| n == name) {
             return Ok(f.cells.get(i).map(|c| c.borrow().clone()).unwrap_or(值::空));
         }
         Ok(值::空)
@@ -3833,9 +3833,9 @@ impl 虚拟机 {
         let g = Rc::new(RefCell::new(生成器对象 {
             frame: Some(frame),
             done: false,
-            名称: f.qualname.clone(),
+            名称: f.限定名.clone(),
             return_value: None,
-            is_coroutine: code.flags & crate::字节码::flags::协程标志 != 0,
+            is_coroutine: code.标志 & crate::字节码::flags::协程标志 != 0,
             started: false,
             delegate: None,
         }));
@@ -5082,7 +5082,7 @@ impl 虚拟机 {
         }
         match callable {
             值::函数(f) => {
-                if f.代码.flags & crate::字节码::flags::生成器标志 != 0 {
+                if f.代码.标志 & crate::字节码::flags::生成器标志 != 0 {
                     self.make_generator(f, args, kwargs)
                 } else {
                     self.调用函数(f, args, kwargs)
@@ -5157,7 +5157,7 @@ impl 虚拟机 {
         let mut frame = 帧::新建(code.clone(), f.globals.clone(), f.closure.clone());
         self.bind_arguments(&code, &f.defaults, args, kwargs, &mut frame)?;
                 let profile_started = if self.profile.is_some() { Some(std::time::Instant::now()) } else { None };
-        let profile_key = format!("{}:{}", code.filename, code.名称);
+        let profile_key = format!("{}:{}", code.文件名, code.名称);
         let base = self.frames.len();
         self.frames.push(frame);
         // 函数断点：进入该函数时立刻停下（在跑第一行之前）。
@@ -5167,8 +5167,8 @@ impl 虚拟机 {
             .map(|st| st.断点函数.iter().any(|n| n == &code.名称))
             .unwrap_or(false);
         if hit_func {
-            let host = code.filename.clone();
-            let ln = code.firstlineno;
+            let host = code.文件名.clone();
+            let ln = code.首行号;
             let nm = code.名称.clone();
             self.调试会话(&host, ln, &nm, base)?;
         }
@@ -5185,12 +5185,12 @@ impl 虚拟机 {
                 if let Some(caller) = self.frames.last() {
                     let line = caller
                         .代码
-                        .instrs
+                        .指令表
                         .get(caller.pc.saturating_sub(1))
                         .map(|i| i.行)
-                        .unwrap_or(caller.代码.firstlineno);
+                        .unwrap_or(caller.代码.首行号);
                     let entry = crate::错误::回溯项 {
-                        file: Rc::from(caller.代码.filename.as_str()),
+                        file: Rc::from(caller.代码.文件名.as_str()),
                         行: line,
                         func: Rc::from(caller.名称.as_str()),
                     };
@@ -5221,10 +5221,10 @@ impl 虚拟机 {
             Cell(usize),
         }
         fn slot_of(code: &代码对象, name: &str) -> Option<槽> {
-            if let Some(i) = code.varnames.iter().position(|n| n == name) {
+            if let Some(i) = code.变量名表.iter().position(|n| n == name) {
                 return Some(槽::Local(i));
             }
-            if let Some(i) = code.cellvars.iter().position(|n| n == name) {
+            if let Some(i) = code.单元变量表.iter().position(|n| n == name) {
                 return Some(槽::Cell(i));
             }
             None
@@ -5237,7 +5237,7 @@ impl 虚拟机 {
                 }
                 Some(槽::Cell(i)) => {
                     // 帧单元数组布局是 `[自由变量..., 闭包单元...]`，形参落单元时要跳过自由变量。
-                    *frame.cells[code.freevars.len() + i].borrow_mut() = v;
+                    *frame.cells[code.自由变量表.len() + i].borrow_mut() = v;
                     true
                 }
                 None => false,
@@ -5245,8 +5245,8 @@ impl 虚拟机 {
         }
 
         let mut assigned: Vec<String> = Vec::new();
-        let npos = code.argcount;
-        if args.len() > npos && code.varargname.is_none() {
+        let npos = code.参数个数;
+        if args.len() > npos && code.可变参数名.is_none() {
             return Err(self.构造运行时错误(
                 "TypeError",
                 format!(
@@ -5258,13 +5258,13 @@ impl 虚拟机 {
             ));
         }
         for i in 0..npos.min(args.len()) {
-            let name = code.argnames[i].clone();
+            let name = code.参数名表[i].clone();
             if put(frame, code, &name, args[i].clone()) {
                 assigned.push(name);
             }
         }
         // 多余的位置参数 → `*args`。
-        if let Some(va) = code.varargname.clone() {
+        if let Some(va) = code.可变参数名.clone() {
             let extra: Vec<值> = if args.len() > npos {
                 args[npos..].to_vec()
             } else {
@@ -5278,7 +5278,7 @@ impl 虚拟机 {
         let mut extra_kwargs: Vec<(String, 值)> = Vec::new();
         for (k, v) in kwargs {
             let mut hit = false;
-            for (i, an) in code.argnames.iter().enumerate() {
+            for (i, an) in code.参数名表.iter().enumerate() {
                 if an == &k && i < npos {
                     if put(frame, code, an, v.clone()) {
                         assigned.push(an.clone());
@@ -5290,14 +5290,14 @@ impl 虚拟机 {
             if hit {
                 continue;
             }
-            if let Some(i) = code.kwonlynames.iter().position(|n| n == &k) {
-                let kn = code.kwonlynames[i].clone();
+            if let Some(i) = code.仅关键字参数名表.iter().position(|n| n == &k) {
+                let kn = code.仅关键字参数名表[i].clone();
                 if put(frame, code, &kn, v.clone()) {
                     assigned.push(kn);
                 }
                 continue;
             }
-            if code.kwargname.is_some() {
+            if code.可变关键字参数名.is_some() {
                 extra_kwargs.push((k, v));
                 continue;
             }
@@ -5306,7 +5306,7 @@ impl 虚拟机 {
                 format!("函数 “{}” 没有名为 “{}” 的参数", code.名称, k),
             ));
         }
-        if let Some(ka) = code.kwargname.clone() {
+        if let Some(ka) = code.可变关键字参数名.clone() {
             let mut d = 字典::新建();
             for (k, v) in extra_kwargs {
                 d.插入(值::文本(Rc::from(k.as_str())), v);
@@ -5316,7 +5316,7 @@ impl 虚拟机 {
             }
         }
         // 仅关键字参数的默认值。
-        for kn in &code.kwonlynames {
+        for kn in &code.仅关键字参数名表 {
             if slot_of(code, kn).is_some() && !assigned.iter().any(|n| n == kn) {
                 return Err(self.构造运行时错误(
                     "TypeError",
@@ -5328,7 +5328,7 @@ impl 虚拟机 {
         let ndef = defaults.len();
         if ndef > 0 {
             for i in (npos - ndef)..npos {
-                let name = code.argnames[i].clone();
+                let name = code.参数名表[i].clone();
                 if slot_of(code, &name).is_some() && !assigned.iter().any(|n| n == &name) {
                     let v = defaults[i - (npos - ndef)].clone();
                     if put(frame, code, &name, v) {
@@ -5338,7 +5338,7 @@ impl 虚拟机 {
             }
         }
         // 未赋值的参数（仅关键字）→ 用 None。
-        for kn in &code.kwonlynames {
+        for kn in &code.仅关键字参数名表 {
             let name = kn.clone();
             if slot_of(code, &name).is_some() && !assigned.iter().any(|n| n == &name) {
                 put(frame, code, &name, 值::空);

@@ -77,11 +77,11 @@ pub struct 作用域 {
     /// 最终的名字归属表。
     pub symbols: HashMap<String, 符号种类>,
     /// 局部变量顺序（索引即槽位）。
-    pub varnames: Vec<String>,
+    pub 变量名表: Vec<String>,
     /// 闭包单元顺序（本作用域定义、被内层捕获）。
-    pub cellvars: Vec<String>,
+    pub 单元变量表: Vec<String>,
     /// 自由变量顺序（来自外层）。
-    pub freevars: Vec<String>,
+    pub 自由变量表: Vec<String>,
 }
 
 impl 作用域 {
@@ -96,9 +96,9 @@ impl 作用域 {
             globals: HashSet::new(),
             nonlocals: HashSet::new(),
             symbols: HashMap::new(),
-            varnames: Vec::new(),
-            cellvars: Vec::new(),
-            freevars: Vec::new(),
+            变量名表: Vec::new(),
+            单元变量表: Vec::new(),
+            自由变量表: Vec::new(),
         }
     }
 }
@@ -135,17 +135,17 @@ impl 符号表对象 {
 
     /// 局部变量下标。
     pub fn varname_index(&self, scope: usize, name: &str) -> Option<usize> {
-        self.scopes[scope].varnames.iter().position(|n| n == name)
+        self.scopes[scope].变量名表.iter().position(|n| n == name)
     }
 
     /// 闭包单元下标（本作用域定义）。
     pub fn cellvar_index(&self, scope: usize, name: &str) -> Option<usize> {
-        self.scopes[scope].cellvars.iter().position(|n| n == name)
+        self.scopes[scope].单元变量表.iter().position(|n| n == name)
     }
 
     /// 自由变量下标（来自外层）。
     pub fn freevar_index(&self, scope: usize, name: &str) -> Option<usize> {
-        self.scopes[scope].freevars.iter().position(|n| n == name)
+        self.scopes[scope].自由变量表.iter().position(|n| n == name)
     }
 
     /// 取某个 AST 节点引入的作用域下标。
@@ -815,8 +815,8 @@ fn resolve(table: &mut 符号表对象) {
             }
         }
         let scope = &mut table.scopes[i];
-        scope.varnames = varnames;
-        scope.cellvars = cellvars;
-        scope.freevars = freevars;
+        scope.变量名表 = varnames;
+        scope.单元变量表 = cellvars;
+        scope.自由变量表 = freevars;
     }
 }

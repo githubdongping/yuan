@@ -163,7 +163,7 @@ struct 文本前缀 {
 /// 词法分析器内部状态。
 struct 词法分析器 {
     /// 报错时使用的文件名。
-    filename: Rc<str>,
+    文件名: Rc<str>,
     /// 源码字符（已把 `\r\n` / `\r` 统一成 `\n`）。
     chars: Vec<char>,
     /// 当前游标。
@@ -205,7 +205,7 @@ impl 词法分析器 {
             }
         }
         词法分析器 {
-            filename: Rc::from(filename),
+            文件名: Rc::from(filename),
             chars,
             pos: 0,
             行: 1,
@@ -249,7 +249,7 @@ impl 词法分析器 {
     fn err(&self, message: impl Into<String>) -> 编译错误 {
         编译错误 {
             message: message.into(),
-            file: self.filename.clone(),
+            file: self.文件名.clone(),
             行: self.行 + self.line_base - 1,
             列: self.列,
         }
@@ -961,7 +961,7 @@ impl 词法分析器 {
         let expr_end = expr_end.unwrap_or(self.pos);
         let expr_src: String = self.chars[expr_start..expr_end].iter().collect();
         // 递归调用同一个词法器：字段内部因此支持中文关键字与嵌套 f-string。
-        let mut tokens = lex_at(&expr_src, &self.filename, field_line + self.line_base - 1)?;
+        let mut tokens = lex_at(&expr_src, &self.文件名, field_line + self.line_base - 1)?;
         if matches!(tokens.last().map(|t| &t.种类), Some(记号种类::EndMarker)) {
             tokens.pop();
         }

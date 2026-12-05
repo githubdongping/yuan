@@ -266,48 +266,48 @@ fn 读列表(r: &mut 读器<'_>) -> Result<Vec<String>, String> {
 
 fn 写代码对象(w: &mut 写器, c: &代码对象) -> Result<(), String> {
     w.str(&c.名称);
-    w.str(&c.qualname);
-    w.str(&c.filename);
-    w.var(c.firstlineno as u64);
-    w.var(c.consts.len() as u64);
-    for v in &c.consts {
+    w.str(&c.限定名);
+    w.str(&c.文件名);
+    w.var(c.首行号 as u64);
+    w.var(c.常量表.len() as u64);
+    for v in &c.常量表 {
         写值(w, v)?;
     }
     w.var(c.codes.len() as u64);
     for sub in &c.codes {
         写代码对象(w, sub)?;
     }
-    写列表(w, &c.names);
-    写列表(w, &c.varnames);
-    写列表(w, &c.cellvars);
-    写列表(w, &c.freevars);
-    w.var(c.instrs.len() as u64);
-    for ins in &c.instrs {
-        ins.op.编码(w);
+    写列表(w, &c.名称表);
+    写列表(w, &c.变量名表);
+    写列表(w, &c.单元变量表);
+    写列表(w, &c.自由变量表);
+    w.var(c.指令表.len() as u64);
+    for ins in &c.指令表 {
+        ins.操作码.编码(w);
         w.var(ins.行 as u64);
         w.var(ins.列 as u64);
     }
-    w.var(c.argcount as u64);
-    w.var(c.posonlyargcount as u64);
-    w.var(c.kwonlyargcount as u64);
-    写列表(w, &c.argnames);
-    写列表(w, &c.kwonlynames);
-    写列表(w, &c.kwdefault_names);
-    match &c.varargname {
+    w.var(c.参数个数 as u64);
+    w.var(c.位置参数个数 as u64);
+    w.var(c.仅关键字参数个数 as u64);
+    写列表(w, &c.参数名表);
+    写列表(w, &c.仅关键字参数名表);
+    写列表(w, &c.关键字默认名表);
+    match &c.可变参数名 {
         Some(s) => {
             w.u8(1);
             w.str(s);
         }
         None => w.u8(0),
     }
-    match &c.kwargname {
+    match &c.可变关键字参数名 {
         Some(s) => {
             w.u8(1);
             w.str(s);
         }
         None => w.u8(0),
     }
-    w.var(c.flags as u64);
+    w.var(c.标志 as u64);
     Ok(())
 }
 
@@ -349,26 +349,26 @@ fn 读代码对象(r: &mut 读器<'_>) -> Result<Rc<代码对象>, String> {
     let flags = r.var()? as u32;
     Ok(Rc::new(代码对象 {
         名称: name,
-        qualname,
-        filename,
-        firstlineno,
-        defining_class: std::cell::RefCell::new(None),
-        consts,
+        限定名: qualname,
+        文件名: filename,
+        首行号: firstlineno,
+        所属类: std::cell::RefCell::new(None),
+        常量表: consts,
         codes,
-        names,
-        varnames,
-        cellvars,
-        freevars,
-        instrs,
-        argcount,
-        posonlyargcount,
-        kwonlyargcount,
-        argnames,
-        kwonlynames,
-        kwdefault_names,
-        varargname,
-        kwargname,
-        flags,
+        名称表: names,
+        变量名表: varnames,
+        单元变量表: cellvars,
+        自由变量表: freevars,
+        指令表: instrs,
+        参数个数: argcount,
+        位置参数个数: posonlyargcount,
+        仅关键字参数个数: kwonlyargcount,
+        参数名表: argnames,
+        仅关键字参数名表: kwonlynames,
+        关键字默认名表: kwdefault_names,
+        可变参数名: varargname,
+        可变关键字参数名: kwargname,
+        标志: flags,
     }))
 }
 

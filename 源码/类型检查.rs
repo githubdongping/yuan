@@ -151,7 +151,7 @@ impl fmt::Display for 类型项 {
 /// 一条类型诊断。
 #[derive(Clone, Debug)]
 pub struct 诊断 {
-    pub filename: String,
+    pub 文件名: String,
     pub pos: 语法树::位置,
     pub message: String,
 }
@@ -161,7 +161,7 @@ impl 诊断 {
     pub fn to_compile_error(&self) -> 编译错误 {
         编译错误 {
             message: self.message.clone(),
-            file: std::rc::Rc::from(self.filename.as_str()),
+            file: std::rc::Rc::from(self.文件名.as_str()),
             行: self.pos.行,
             列: self.pos.列,
         }
@@ -173,7 +173,7 @@ impl fmt::Display for 诊断 {
         write!(
             f,
             "文件 \"{}\", 第 {} 行, 第 {} 列\n{}",
-            self.filename, self.pos.行, self.pos.列, self.message
+            self.文件名, self.pos.行, self.pos.列, self.message
         )
     }
 }
@@ -207,7 +207,7 @@ struct 类信息 {
 /// 检查入口：返回全部诊断（空 = 通过）。
 pub fn check(module: &模块节点, filename: &str) -> Vec<诊断> {
     let mut c = 检查器 {
-        filename: filename.to_string(),
+        文件名: filename.to_string(),
         diags: Vec::new(),
         classes: HashMap::new(),
         funcs: HashMap::new(),
@@ -224,7 +224,7 @@ pub fn check(module: &模块节点, filename: &str) -> Vec<诊断> {
 }
 
 struct 检查器 {
-    filename: String,
+    文件名: String,
     diags: Vec<诊断>,
     classes: HashMap<String, 类信息>,
     funcs: HashMap<String, 函数签名>,
@@ -245,7 +245,7 @@ impl 检查器 {
 
     fn err(&mut self, pos: 语法树::位置, msg: impl Into<String>) {
         self.diags.push(诊断 {
-            filename: self.filename.clone(),
+            文件名: self.文件名.clone(),
             pos,
             message: format!("类型错误: {}", msg.into()),
         });

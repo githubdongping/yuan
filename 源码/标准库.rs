@@ -6216,7 +6216,7 @@ fn 调试_设置断点(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行
     let file = vm
         .frames
         .last()
-        .map(|f| f.代码.filename.clone())
+        .map(|f| f.代码.文件名.clone())
         .unwrap_or_default();
     if vm.调试.is_none() {
         vm.启用调试(Vec::new());

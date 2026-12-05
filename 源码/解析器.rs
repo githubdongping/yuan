@@ -139,7 +139,7 @@ struct 解析器对象 {
     /// 当前游标。
     pos: usize,
     /// 报错时使用的文件名。
-    filename: Rc<str>,
+    文件名: Rc<str>,
     /// 记号流耗尽时的兜底记号。
     end: 记号,
     /// 当前嵌套深度（表达式与语句共用），用于防止栈溢出。
@@ -158,7 +158,7 @@ impl 解析器对象 {
         解析器对象 {
             tokens,
             pos: 0,
-            filename: file,
+            文件名: file,
             end,
             depth: 0,
         }
@@ -299,7 +299,7 @@ impl 解析器对象 {
         let (line, col) = if t.行 == 0 { (1, 1) } else { (t.行, t.列) };
         编译错误 {
             message: message.into(),
-            file: self.filename.clone(),
+            file: self.文件名.clone(),
             行: line,
             列: col,
         }
@@ -1750,17 +1750,17 @@ impl 解析器对象 {
         if tokens.is_empty() {
             return Err(编译错误 {
                 message: "语法错误：f-string 的替换字段为空".to_string(),
-                file: self.filename.clone(),
+                file: self.文件名.clone(),
                 行: line,
                 列: col,
             });
         }
-        let mut sub = 解析器对象::新建(tokens.to_vec(), &self.filename);
+        let mut sub = 解析器对象::新建(tokens.to_vec(), &self.文件名);
         sub.解析_表达式().map_err(|e| {
             if e.行 == 0 {
                 编译错误 {
                     message: e.message,
-                    file: self.filename.clone(),
+                    file: self.文件名.clone(),
                     行: line,
                     列: col,
                 }

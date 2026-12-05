@@ -520,7 +520,7 @@ pub struct 函数对象 {
     /// 函数名。
     pub 名称: String,
     /// 限定名（`类.方法`）。
-    pub qualname: String,
+    pub 限定名: String,
     /// 编译产物。
     pub 代码: Rc<代码对象>,
     /// 定义处的全局命名空间。

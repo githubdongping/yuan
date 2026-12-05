@@ -31,7 +31,7 @@ struct 正则式解析器 {
     icase: bool,
     multiline: bool,
     groups: usize,
-    names: Vec<(String, usize)>,
+    名称表: Vec<(String, usize)>,
 }
 
 impl 正则式解析器 {
@@ -42,7 +42,7 @@ impl 正则式解析器 {
             icase: false,
             multiline: false,
             groups: 0,
-            names: Vec::new(),
+            名称表: Vec::new(),
         }
     }
 
@@ -66,7 +66,7 @@ impl 正则式解析器 {
         if self.pos < self.chars.len() {
             return Err(运行时错误::新建("RegexError", "正则表达式有多余的字符"));
         }
-        Ok((node, self.groups, self.names))
+        Ok((node, self.groups, self.名称表))
     }
 
     fn 解析备选(&mut self) -> Result<正则式, 运行时错误> {
@@ -220,7 +220,7 @@ impl 正则式解析器 {
                                     }
                                     self.groups += 1;
                                     let idx = self.groups;
-                                    self.names.push((name, idx));
+                                    self.名称表.push((name, idx));
                                     let inner = self.解析备选()?;
                                     self.expect(')')?;
                                     return Ok(正则式::Group(idx, Box::new(inner)));
@@ -248,7 +248,7 @@ impl 正则式解析器 {
                                     }
                                     self.groups += 1;
                                     let idx = self.groups;
-                                    self.names.push((name, idx));
+                                    self.名称表.push((name, idx));
                                     let inner = self.解析备选()?;
                                     self.expect(')')?;
                                     return Ok(正则式::Group(idx, Box::new(inner)));
@@ -264,7 +264,7 @@ impl 正则式解析器 {
                                         name.push(ch);
                                     }
                                     let idx = self
-                                        .names
+                                        .名称表
                                         .iter()
                                         .rev()
                                         .find(|(n, _)| *n == name)
@@ -295,7 +295,7 @@ impl 正则式解析器 {
                             let idx = if let Ok(n) = token.parse::<usize>() {
                                 n
                             } else {
-                                self.names
+                                self.名称表
                                     .iter()
                                     .rev()
                                     .find(|(n, _)| *n == token)
@@ -684,7 +684,7 @@ fn 新正则_结束位置(node: &正则式, t: &[char], pos: usize, caps: &Caps)
 struct 正则编译体 {
     node: 正则式,
     groups: usize,
-    names: Vec<(String, usize)>,
+    名称表: Vec<(String, usize)>,
 }
 
 struct 正则命中 {
@@ -715,7 +715,7 @@ fn 新正则_编译(pattern: &str) -> Result<正则编译体, 运行时错误> {
     Ok(正则编译体 {
         node,
         groups,
-        names,
+        名称表: names,
     })
 }
 
@@ -866,7 +866,7 @@ fn rx_replacement(
                                 let idx = if let Ok(n) = token.parse::<usize>() {
                                     Some(n)
                                 } else {
-                                    c.names
+                                    c.名称表
                                         .iter()
                                         .rev()
                                         .find(|(n, _)| *n == token)
@@ -1025,7 +1025,7 @@ fn 新正则_分组字典(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, �
     let t: Vec<char> = 文本错误.chars().collect();
     let mut d = crate::值模块::字典::新建();
     if let Some(h) = 新正则_查找(&c, &t, 0) {
-        for (name, idx) in &c.names {
+        for (name, idx) in &c.名称表 {
             d.插入(
                 文本值(name.clone()),
                 文本值(捕获组文本(&t, h.caps.get(*idx).copied().flatten())),

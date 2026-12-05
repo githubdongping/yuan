@@ -1177,7 +1177,7 @@ fn bi_locals(vm: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行时错误
     let pairs: Vec<(String, 值)> = match vm.frames.last() {
         Some(f) => f
             .代码
-            .varnames
+            .变量名表
             .iter()
             .cloned()
             .zip(f.locals.iter().cloned())
@@ -1231,7 +1231,7 @@ fn bi_dir(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
         None => {
             let mut out: Vec<String> = Vec::new();
             if let Some(f) = vm.frames.last() {
-                out.extend(f.代码.varnames.iter().cloned());
+                out.extend(f.代码.变量名表.iter().cloned());
             }
             out.extend(vm.globals.borrow().keys().cloned());
             out
@@ -1539,7 +1539,7 @@ fn bi_super(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> 
                         return Err(vm.构造运行时错误("RuntimeError", "超级() 只能在方法里调用"))
                     }
                 };
-                let first = match f.代码.argnames.first() {
+                let first = match f.代码.参数名表.first() {
                     Some(n) => n.clone(),
                     None => {
                         return Err(vm.构造运行时错误("RuntimeError", "超级() 只能在方法里调用"))
@@ -1547,7 +1547,7 @@ fn bi_super(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> 
                 };
                 (f.代码.clone(), first)
             };
-            let t = match code.defining_class.borrow().clone() {
+            let t = match code.所属类.borrow().clone() {
                 Some(t) => t,
                 None => {
                     return Err(
