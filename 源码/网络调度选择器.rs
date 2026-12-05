@@ -127,9 +127,9 @@ fn 网络获取(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时�
 
 fn 建网络请求() -> 值 {
     let mut b = 模块构建器::新建();
-    b.func("解析网址", "urlparse", 网络解析网址)
-        .func("打开", "urlopen", 网络打开)
-        .func("获取", "get", 网络获取);
+    b.函数("解析网址", "urlparse", 网络解析网址)
+        .函数("打开", "urlopen", 网络打开)
+        .函数("获取", "get", 网络获取);
     b.finish("网络请求")
 }
 
@@ -158,14 +158,14 @@ fn 调度进入(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运
         值::浮点(f) => f as i64,
         other => return Err(文本错误(format!("延迟必须是数字，得到「{}」", other.类型名()))),
     };
-    let func = 取实参(&实参, 2)?;
+    let 函数 = 取实参(&实参, 2)?;
     let mut params = Vec::new();
     for a in 实参.iter().skip(3) {
         params.push(a.clone());
     }
     items.borrow_mut().push(网络字典(vec![
         ("时间", 值::整数(delay)),
-        ("函数", func),
+        ("函数", 函数),
         ("参数", 值::new_list(params)),
     ]));
     Ok(值::空)
@@ -186,7 +186,7 @@ fn 调度运行(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时�
     for t in tasks {
         if let 值::字典(d) = &t {
             let d = d.borrow();
-            let func = d
+            let 函数 = d
                 .取(&值::文本(Rc::from("函数")))
                 .cloned()
                 .unwrap_or(值::空);
@@ -195,7 +195,7 @@ fn 调度运行(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时�
                 _ => Vec::new(),
             };
             drop(d);
-            vm.调用值(&func, params, Vec::new())?;
+            vm.调用值(&函数, params, Vec::new())?;
         }
     }
     Ok(值::空)
@@ -210,10 +210,10 @@ fn 调度空(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行
 
 fn 建调度() -> 值 {
     let mut b = 模块构建器::新建();
-    b.func("调度器", "scheduler", 调度新建)
-        .func("进入", "enter", 调度进入)
-        .func("运行", "run", 调度运行)
-        .func("空", "empty", 调度空);
+    b.函数("调度器", "scheduler", 调度新建)
+        .函数("进入", "enter", 调度进入)
+        .函数("运行", "run", 调度运行)
+        .函数("空", "empty", 调度空);
     b.finish("调度")
 }
 
@@ -265,9 +265,9 @@ fn 选择器注销(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 
 
 fn 建选择器() -> 值 {
     let mut b = 模块构建器::新建();
-    b.func("默认", "DefaultSelector", 选择器新建)
-        .func("注册", "register", 选择器注册)
-        .func("选择", "select", 选择器选择)
-        .func("注销", "unregister", 选择器注销);
+    b.函数("默认", "DefaultSelector", 选择器新建)
+        .函数("注册", "register", 选择器注册)
+        .函数("选择", "select", 选择器选择)
+        .函数("注销", "unregister", 选择器注销);
     b.finish("选择器")
 }

@@ -478,11 +478,11 @@ impl 构建器 {
                 self.visit_expr(index);
             }
             表达式::调用 {
-                func,
+                函数,
                 实参,
                 keywords,
             } => {
-                self.visit_expr(func);
+                self.visit_expr(函数);
                 for a in 实参 {
                     self.visit_expr(&a.值项);
                 }

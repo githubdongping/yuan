@@ -107,8 +107,8 @@ fn 虚拟环境是否(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<�
 
 fn 建虚拟环境() -> 值 {
     let mut b = 模块构建器::新建();
-    b.func("创建", "create", 虚拟环境创建);
-    b.func("是虚拟环境", "is_venv", 虚拟环境是否);
-    b.func("激活脚本", "activation_scripts", 虚拟环境脚本);
+    b.函数("创建", "create", 虚拟环境创建);
+    b.函数("是虚拟环境", "is_venv", 虚拟环境是否);
+    b.函数("激活脚本", "activation_scripts", 虚拟环境脚本);
     b.finish("虚拟环境")
 }

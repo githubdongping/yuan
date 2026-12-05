@@ -649,7 +649,7 @@ impl 检查器 {
                 let vt = self.expr(value);
                 self.member_ty(&vt, attr)
             }
-            表达式::调用 { func, 实参, keywords } => self.call(func, 实参, keywords),
+            表达式::调用 { 函数, 实参, keywords } => self.call(函数, 实参, keywords),
             表达式::下标形式 { value, index } => {
                 let vt = self.expr(value);
                 let it = self.expr(index);
@@ -891,13 +891,13 @@ impl 检查器 {
     }
 
     /// 调用表达式的类型。
-    fn call(&mut self, func: &表达式, 实参: &[语法树::实参节点], keywords: &[语法树::关键字实参]) -> 类型项 {
+    fn call(&mut self, 函数: &表达式, 实参: &[语法树::实参节点], keywords: &[语法树::关键字实参]) -> 类型项 {
         // 构造一个本模块的类：`点(3, 4)` 实际调 `__初始化__`，而 `self` 不占实参，
         // 按普通函数签名去数参数必然错位（`属性(取, 设)` 这类内建类型同理）。
         // 构造调用只检查实参表达式本身的错误，不做元数/类型比对。
         // `类.方法(...)` 同理：方法名可能在类体里被 `类方法(...)`/`静态方法(...)` 重新绑定，
         // 静态表里记的签名不一定对得上，元数比对只会产生误报。
-        if let 表达式::属性 { value, .. } = func {
+        if let 表达式::属性 { value, .. } = 函数 {
             if let 表达式::名字(n) = value.as_ref() {
                 if self.classes.contains_key(n) {
                     for a in 实参 {
@@ -911,7 +911,7 @@ impl 检查器 {
             }
         }
 
-        if let 表达式::名字(n) = func {
+        if let 表达式::名字(n) = 函数 {
             if self.classes.contains_key(n) {
                 for a in 实参 {
                     self.expr(&a.值项);
@@ -923,7 +923,7 @@ impl 检查器 {
             }
         }
 
-        let sig = match func {
+        let sig = match 函数 {
             表达式::名字(n) if self.funcs.contains_key(n) => self.funcs.get(n).cloned(),
             表达式::属性 { value, attr } => {
                 let recv = self.expr(value);

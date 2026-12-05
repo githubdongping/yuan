@@ -774,19 +774,19 @@ fn 新正则_计数参数(实参: &[值]) -> Option<usize> {
 
 fn build_re() -> 值 {
     let mut b = 模块构建器::新建();
-    b.func("搜索", "search", 新正则_搜索)
-        .func("全部匹配", "findall", 新正则_全部匹配)
-        .func("替换", "sub", rx_sub)
-        .func("分割", "split", rx_split)
-        .func("是否匹配", "ismatch", rx_is_match)
-        .func("全匹配", "fullmatch", 新正则_全匹配)
-        .func("替换计数", "subn", rx_subn)
-        .func("查找全部", "finditer", 新正则_查找全部)
-        .func("搜索组", "search_groups", 新正则_搜索组)
-        .func("全部匹配组", "findall_groups", 新正则_全部匹配组)
-        .func("分组字典", "groupdict", 新正则_分组字典)
-        .func("搜索对象", "search_object", 新正则_搜索对象)
-        .func("转义", "escape", 新正则_转义);
+    b.函数("搜索", "search", 新正则_搜索)
+        .函数("全部匹配", "findall", 新正则_全部匹配)
+        .函数("替换", "sub", rx_sub)
+        .函数("分割", "split", rx_split)
+        .函数("是否匹配", "ismatch", rx_is_match)
+        .函数("全匹配", "fullmatch", 新正则_全匹配)
+        .函数("替换计数", "subn", rx_subn)
+        .函数("查找全部", "finditer", 新正则_查找全部)
+        .函数("搜索组", "search_groups", 新正则_搜索组)
+        .函数("全部匹配组", "findall_groups", 新正则_全部匹配组)
+        .函数("分组字典", "groupdict", 新正则_分组字典)
+        .函数("搜索对象", "search_object", 新正则_搜索对象)
+        .函数("转义", "escape", 新正则_转义);
     b.finish("正则")
 }
 
@@ -892,9 +892,9 @@ fn rx_replacement(
             }
             Ok(输出)
         }
-        func => {
+        函数 => {
             let m = 文本值(rx_text(t, h));
-            let r = vm.调用值(func, vec![m], vec![])?;
+            let r = vm.调用值(函数, vec![m], vec![])?;
             Ok(rx_str(&r, "替换")?)
         }
     }

@@ -479,8 +479,8 @@ impl<'a> 函数编译器<'a> {
                 self.a.patch_here(to_end);
                 Ok(())
             }
-            表达式::调用 { func, 实参, keywords } => {
-                let name = match func.as_ref() {
+            表达式::调用 { 函数, 实参, keywords } => {
+                let name = match 函数.as_ref() {
                     表达式::名字(n) => n.clone(),
                     _ => return Err("只支持调用具名函数".to_string()),
                 };

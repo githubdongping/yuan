@@ -122,10 +122,10 @@ fn 解压数据(data: &[u8]) -> Result<Vec<u8>, 运行时错误> {
 
 fn 建压缩() -> 值 {
     let mut b = 模块构建器::新建();
-    b.func("压缩", "compress", 压缩函数)
-        .func("解压", "decompress", 解压函数)
-        .func("压缩文件", "compress_file", 压缩文件)
-        .func("解压文件", "decompress_file", 解压文件);
+    b.函数("压缩", "compress", 压缩函数)
+        .函数("解压", "decompress", 解压函数)
+        .函数("压缩文件", "compress_file", 压缩文件)
+        .函数("解压文件", "decompress_file", 解压文件);
     b.finish("压缩")
 }
 
@@ -293,10 +293,10 @@ fn 压缩包条目(data: &[u8]) -> Result<Vec<(String, Vec<u8>)>, 运行时错�
 
 fn 建压缩包() -> 值 {
     let mut b = 模块构建器::新建();
-    b.func("打包", "make_archive", 压缩包打包到)
-        .func("条目", "namelist", 压缩包列表)
-        .func("读条目", "read", 压缩包读)
-        .func("写入文件", "write_archive", 压缩包写文件);
+    b.函数("打包", "make_archive", 压缩包打包到)
+        .函数("条目", "namelist", 压缩包列表)
+        .函数("读条目", "read", 压缩包读)
+        .函数("写入文件", "write_archive", 压缩包写文件);
     b.finish("压缩包")
 }
 
@@ -578,9 +578,9 @@ fn 数据库执行语句(state: &mut 数据库状态, sql: &str) -> Result<值, 
 
 fn 建数据库() -> 值 {
     let mut b = 模块构建器::新建();
-    b.func("连接", "connect", 数据库连接)
-        .func("执行", "execute", 数据库执行)
-        .func("表名", "tables", 数据库表名);
+    b.函数("连接", "connect", 数据库连接)
+        .函数("执行", "execute", 数据库执行)
+        .函数("表名", "tables", 数据库表名);
     b.finish("数据库")
 }
 
@@ -657,19 +657,19 @@ thread_local! {
 
 fn 建线程() -> 值 {
     let mut b = 模块构建器::新建();
-    b.func("起线程", "Thread", 线程启动)
-        .func("等待全部", "join_all", 线程等待全部)
-        .func("等待线程", "join", 线程等待)
-        .func("待运行", "pending", 线程待运行)
-        .func("已结束", "finished", 线程已结束)
-        .func("线程数", "active_count", 线程数)
-        .func("睡眠", "sleep", 线程睡眠)
-        .func("加锁", "Lock", 线程加锁);
+    b.函数("起线程", "Thread", 线程启动)
+        .函数("等待全部", "join_all", 线程等待全部)
+        .函数("等待线程", "join", 线程等待)
+        .函数("待运行", "pending", 线程待运行)
+        .函数("已结束", "finished", 线程已结束)
+        .函数("线程数", "active_count", 线程数)
+        .函数("睡眠", "sleep", 线程睡眠)
+        .函数("加锁", "Lock", 线程加锁);
     b.finish("线程")
 }
 
 fn 线程启动(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let func = 取实参(&实参, 0)?;
+    let 函数 = 取实参(&实参, 0)?;
     let name = match 实参.get(1) {
         Some(值::文本(s)) => s.to_string(),
         _ => format!("线程{}", THREAD_TASKS.with(|c| c.borrow().len() + 1)),
@@ -678,7 +678,7 @@ fn 线程启动(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运
     THREAD_TASKS.with(|c| {
         c.borrow_mut().push(任务 {
             名称: name.clone(),
-            函数值: func,
+            函数值: 函数,
             实参: call_args,
         })
     });
@@ -799,13 +799,13 @@ fn 套接字查找(name: &str) -> Option<Rc<std::cell::RefCell<套接字状态>>
 
 fn 建套接字() -> 值 {
     let mut b = 模块构建器::新建();
-    b.func("套接字", "socket", 套接字新建)
-        .func("绑定", "bind", 套接字绑定)
-        .func("连接", "connect", 套接字连接)
-        .func("发送", "send", 套接字发送)
-        .func("接收", "recv", 套接字接收)
-        .func("取地址", "getsockname", 套接字取地址)
-        .func("关闭", "close", 套接字关闭);
+    b.函数("套接字", "socket", 套接字新建)
+        .函数("绑定", "bind", 套接字绑定)
+        .函数("连接", "connect", 套接字连接)
+        .函数("发送", "send", 套接字发送)
+        .函数("接收", "recv", 套接字接收)
+        .函数("取地址", "getsockname", 套接字取地址)
+        .函数("关闭", "close", 套接字关闭);
     b.finish("网络套接字")
 }
 
@@ -914,9 +914,9 @@ fn 套接字关闭(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 
 
 fn 建子进程() -> 值 {
     let mut b = 模块构建器::新建();
-    b.func("运行", "run", 子进程运行)
-        .func("调用", "call", 子进程调用)
-        .func("启动", "Popen", 子进程启动);
+    b.函数("运行", "run", 子进程运行)
+        .函数("调用", "call", 子进程调用)
+        .函数("启动", "Popen", 子进程启动);
     b.finish("子进程")
 }
 

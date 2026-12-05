@@ -87,7 +87,7 @@ impl 模块构建器 {
         }
     }
 
-    fn func(&mut self, cn: &str, en: &str, f: 原生函数) -> &mut Self {
+    fn 函数(&mut self, cn: &str, en: &str, f: 原生函数) -> &mut Self {
         let b = Rc::new(内建函数对象 {
             名称: cn.to_string(),
             英文名: en.to_string(),
@@ -314,44 +314,44 @@ fn 建数学() -> 值 {
         .value("无穷", "inf", 浮点值(f64::INFINITY))
         .value("非数值", "nan", 浮点值(f64::NAN))
         .value("二倍圆周率", "tau", 浮点值(std::f64::consts::TAU))
-        .func("开方", "sqrt", 数学_平方根)
-        .func("幂", "pow", 数学_乘方)
-        .func("截断", "trunc", 数学_截断)
-        .func("向上取整", "ceil", 数学_向上取整)
-        .func("向下取整", "floor", 数学_向下取整)
-        .func("绝对值", "fabs", 数学_绝对值)
-        .func("对数", "log", 数学_对数)
-        .func("以二为底对数", "log2", 数学_对数2)
-        .func("以十为底对数", "log10", 数学_对数10)
-        .func("正弦", "sin", 数学_正弦)
-        .func("余弦", "cos", 数学_余弦)
-        .func("正切", "tan", 数学_正切)
-        .func("反正弦", "asin", 数学_反正弦)
-        .func("反余弦", "acos", 数学_反余弦)
-        .func("反正切", "atan", 数学_反正切)
-        .func("反正切2", "atan2", 数学_反正切2)
-        .func("勾股", "hypot", 数学_斜边)
-        .func("度转弧度", "radians", 数学_弧度)
-        .func("弧度转度", "degrees", 数学_角度)
-        .func("最大公约数", "gcd", 数学_最大公约数)
-        .func("阶乘", "factorial", 数学_阶乘)
-        .func("是否有限", "isfinite", 数学_有限)
-        .func("是否非数值", "isnan", 数学_非数值)
-        .func("是否无穷", "isinf", 数学_无穷)
-        .func("是否近似", "isclose", 数学_相等近似)
-        .func("整数开方", "isqrt", 数学_整数开方)
-        .func("组合数", "comb", 数学_组合数)
-        .func("排列数", "perm", 数学_排列数)
-        .func("连乘", "prod", 数学_连乘)
-        .func("浮点余数", "fmod", 数学_浮点余数)
-        .func("复制符号", "copysign", 数学_复制符号)
-        .func("欧几里得距离", "dist", 数学_欧几里得距离)
-        .func("最小公倍数", "lcm", 数学_最小公倍数)
-        .func("对数1加", "log1p", 数学_对数1加)
-        .func("自然幂减一", "expm1", 数学_自然幂减一)
-        .func("指数", "exp", 数学_指数)
-        .func("伽马", "gamma", 数学_伽马)
-        .func("精确求和", "fsum", 数学_精确求和);
+        .函数("开方", "sqrt", 数学_平方根)
+        .函数("幂", "pow", 数学_乘方)
+        .函数("截断", "trunc", 数学_截断)
+        .函数("向上取整", "ceil", 数学_向上取整)
+        .函数("向下取整", "floor", 数学_向下取整)
+        .函数("绝对值", "fabs", 数学_绝对值)
+        .函数("对数", "log", 数学_对数)
+        .函数("以二为底对数", "log2", 数学_对数2)
+        .函数("以十为底对数", "log10", 数学_对数10)
+        .函数("正弦", "sin", 数学_正弦)
+        .函数("余弦", "cos", 数学_余弦)
+        .函数("正切", "tan", 数学_正切)
+        .函数("反正弦", "asin", 数学_反正弦)
+        .函数("反余弦", "acos", 数学_反余弦)
+        .函数("反正切", "atan", 数学_反正切)
+        .函数("反正切2", "atan2", 数学_反正切2)
+        .函数("勾股", "hypot", 数学_斜边)
+        .函数("度转弧度", "radians", 数学_弧度)
+        .函数("弧度转度", "degrees", 数学_角度)
+        .函数("最大公约数", "gcd", 数学_最大公约数)
+        .函数("阶乘", "factorial", 数学_阶乘)
+        .函数("是否有限", "isfinite", 数学_有限)
+        .函数("是否非数值", "isnan", 数学_非数值)
+        .函数("是否无穷", "isinf", 数学_无穷)
+        .函数("是否近似", "isclose", 数学_相等近似)
+        .函数("整数开方", "isqrt", 数学_整数开方)
+        .函数("组合数", "comb", 数学_组合数)
+        .函数("排列数", "perm", 数学_排列数)
+        .函数("连乘", "prod", 数学_连乘)
+        .函数("浮点余数", "fmod", 数学_浮点余数)
+        .函数("复制符号", "copysign", 数学_复制符号)
+        .函数("欧几里得距离", "dist", 数学_欧几里得距离)
+        .函数("最小公倍数", "lcm", 数学_最小公倍数)
+        .函数("对数1加", "log1p", 数学_对数1加)
+        .函数("自然幂减一", "expm1", 数学_自然幂减一)
+        .函数("指数", "exp", 数学_指数)
+        .函数("伽马", "gamma", 数学_伽马)
+        .函数("精确求和", "fsum", 数学_精确求和);
     b.finish("数学")
 }
 
@@ -609,17 +609,17 @@ fn 时间_解析时间(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<�
 
 fn 建时间() -> 值 {
     let mut b = 模块构建器::新建();
-    b.func("时间戳", "time", 时间_当前时间)
-        .func("单调时钟", "monotonic", 时间_单调)
-        .func("性能计数", "perf_counter", 时间_性能计数)
-        .func("睡眠", "sleep", 时间_睡眠)
-        .func("格式化时间", "strftime", 时间_格式化时间)
-        .func("世界时", "gmtime", 时间_世界时)
-        .func("纳秒时间戳", "time_ns", 时间_纳秒时间戳)
-        .func("单调纳秒", "monotonic_ns", 时间_单调纳秒)
-        .func("性能计数纳秒", "perf_counter_ns", 时间_性能计数纳秒)
-        .func("解析时间", "strptime", 时间_解析时间)
-        .func("时间文本", "ctime", 时间_时间文本);
+    b.函数("时间戳", "time", 时间_当前时间)
+        .函数("单调时钟", "monotonic", 时间_单调)
+        .函数("性能计数", "perf_counter", 时间_性能计数)
+        .函数("睡眠", "sleep", 时间_睡眠)
+        .函数("格式化时间", "strftime", 时间_格式化时间)
+        .函数("世界时", "gmtime", 时间_世界时)
+        .函数("纳秒时间戳", "time_ns", 时间_纳秒时间戳)
+        .函数("单调纳秒", "monotonic_ns", 时间_单调纳秒)
+        .函数("性能计数纳秒", "perf_counter_ns", 时间_性能计数纳秒)
+        .函数("解析时间", "strptime", 时间_解析时间)
+        .函数("时间文本", "ctime", 时间_时间文本);
     b.finish("时间")
 }
 
@@ -787,14 +787,14 @@ fn 随机_种子(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, �
 
 fn 建随机() -> 值 {
     let mut b = 模块构建器::新建();
-    b.func("随机浮点", "random", 随机_随机浮点)
-        .func("随机整数", "randint", 随机_随机整数)
-        .func("随机范围", "randrange", 随机_随机整数范围)
-        .func("均匀", "uniform", 随机_均匀)
-        .func("选择", "choice", 随机_选择)
-        .func("打乱", "shuffle", 随机_打乱)
-        .func("抽样", "sample", 随机_抽样)
-        .func("种子", "seed", 随机_种子);
+    b.函数("随机浮点", "random", 随机_随机浮点)
+        .函数("随机整数", "randint", 随机_随机整数)
+        .函数("随机范围", "randrange", 随机_随机整数范围)
+        .函数("均匀", "uniform", 随机_均匀)
+        .函数("选择", "choice", 随机_选择)
+        .函数("打乱", "shuffle", 随机_打乱)
+        .函数("抽样", "sample", 随机_抽样)
+        .函数("种子", "seed", 随机_种子);
     b.finish("随机")
 }
 
@@ -982,24 +982,24 @@ fn 文件_遍历(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, �
 
 fn 建文件() -> 值 {
     let mut b = 模块构建器::新建();
-    b.func("读文件", "read", 文件_读文件)
-        .func("写文件", "write", 文件_写文件)
-        .func("追加文件", "append", 文件_追加)
-        .func("存在", "exists", 文件_存在)
-        .func("是文件", "isfile", 文件_是文件)
-        .func("是目录", "isdir", 文件_是目录)
-        .func("列表目录", "listdir", 文件_列目录)
-        .func("删除", "remove", 文件_删除)
-        .func("建目录", "mkdir", 文件_建目录)
-        .func("当前目录", "getcwd", 文件_当前目录)
-        .func("文件大小", "size", 文件_文件大小)
-        .func("按行读", "readlines", 文件_按行拆分)
-        .func("复制", "copy", 文件_复制)
-        .func("重命名", "rename", 文件_重命名)
-        .func("删除目录", "rmdir", 文件_删目录)
-        .func("遍历", "walk", 文件_遍历)
-        .func("读取字节", "read_bytes", 文件_读取字节)
-        .func("写入字节", "write_bytes", 文件_写入字节);
+    b.函数("读文件", "read", 文件_读文件)
+        .函数("写文件", "write", 文件_写文件)
+        .函数("追加文件", "append", 文件_追加)
+        .函数("存在", "exists", 文件_存在)
+        .函数("是文件", "isfile", 文件_是文件)
+        .函数("是目录", "isdir", 文件_是目录)
+        .函数("列表目录", "listdir", 文件_列目录)
+        .函数("删除", "remove", 文件_删除)
+        .函数("建目录", "mkdir", 文件_建目录)
+        .函数("当前目录", "getcwd", 文件_当前目录)
+        .函数("文件大小", "size", 文件_文件大小)
+        .函数("按行读", "readlines", 文件_按行拆分)
+        .函数("复制", "copy", 文件_复制)
+        .函数("重命名", "rename", 文件_重命名)
+        .函数("删除目录", "rmdir", 文件_删目录)
+        .函数("遍历", "walk", 文件_遍历)
+        .函数("读取字节", "read_bytes", 文件_读取字节)
+        .函数("写入字节", "write_bytes", 文件_写入字节);
     b.finish("文件")
 }
 
@@ -1146,15 +1146,15 @@ fn 路径_规范化(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值,
 fn 建路径() -> 值 {
     let mut b = 模块构建器::新建();
     b.value("分隔符", "sep", 文本值(std::path::MAIN_SEPARATOR.to_string()))
-        .func("拼接", "join", 路径_拼接)
-        .func("目录名", "dirname", 路径_目录名)
-        .func("基名", "basename", 路径_基名)
-        .func("主名", "stem", 路径_主名)
-        .func("扩展名", "suffix", 路径_后缀)
-        .func("绝对路径", "abspath", 路径_规范绝对路径)
-        .func("是绝对", "isabs", 路径_是否绝对)
-        .func("绝对路径", "abspath", 路径_绝对路径)
-        .func("规范化", "normpath", 路径_规范化);
+        .函数("拼接", "join", 路径_拼接)
+        .函数("目录名", "dirname", 路径_目录名)
+        .函数("基名", "basename", 路径_基名)
+        .函数("主名", "stem", 路径_主名)
+        .函数("扩展名", "suffix", 路径_后缀)
+        .函数("绝对路径", "abspath", 路径_规范绝对路径)
+        .函数("是绝对", "isabs", 路径_是否绝对)
+        .函数("绝对路径", "abspath", 路径_绝对路径)
+        .函数("规范化", "normpath", 路径_规范化);
     b.finish("路径")
 }
 
@@ -1234,15 +1234,15 @@ fn 路径库_是目录(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<�
 
 fn 建路径库() -> 值 {
     let mut b = 模块构建器::新建();
-    b.func("当前目录", "cwd", 路径库_当前目录)
-        .func("家目录", "home", 路径库_主目录)
-        .func("连接", "join", 路径库_拼接)
-        .func("名字", "name", 路径库_名字)
-        .func("父目录", "parent", 路径库_父目录)
-        .func("后缀", "suffix", 路径库_后缀)
-        .func("是否存在", "exists", 路径库_存在)
-        .func("是文件", "is_file", 路径库_是文件)
-        .func("是目录", "is_dir", 路径库_是目录);
+    b.函数("当前目录", "cwd", 路径库_当前目录)
+        .函数("家目录", "home", 路径库_主目录)
+        .函数("连接", "join", 路径库_拼接)
+        .函数("名字", "name", 路径库_名字)
+        .函数("父目录", "parent", 路径库_父目录)
+        .函数("后缀", "suffix", 路径库_后缀)
+        .函数("是否存在", "exists", 路径库_存在)
+        .函数("是文件", "is_file", 路径库_是文件)
+        .函数("是目录", "is_dir", 路径库_是目录);
     b.finish("路径库")
 }
 
@@ -1397,15 +1397,15 @@ fn 文件工具_是文件(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Resul
 
 fn 建文件工具() -> 值 {
     let mut b = 模块构建器::新建();
-    b.func("复制", "copy", 文件工具_复制)
-        .func("复制到", "copy2", 文件工具_复制到)
-        .func("复制目录", "copytree", 文件工具_复制树)
-        .func("删除目录", "rmtree", 文件工具_删树)
-        .func("移动", "move", 文件工具_移动)
-        .func("磁盘占用", "disk_usage", 文件工具_磁盘用量)
-        .func("存在", "exists", 文件工具_存在)
-        .func("是目录", "isdir", 文件工具_是目录)
-        .func("是文件", "isfile", 文件工具_是文件);
+    b.函数("复制", "copy", 文件工具_复制)
+        .函数("复制到", "copy2", 文件工具_复制到)
+        .函数("复制目录", "copytree", 文件工具_复制树)
+        .函数("删除目录", "rmtree", 文件工具_删树)
+        .函数("移动", "move", 文件工具_移动)
+        .函数("磁盘占用", "disk_usage", 文件工具_磁盘用量)
+        .函数("存在", "exists", 文件工具_存在)
+        .函数("是目录", "isdir", 文件工具_是目录)
+        .函数("是文件", "isfile", 文件工具_是文件);
     b.finish("文件工具")
 }
 
@@ -1457,9 +1457,9 @@ fn 临时文件_临时目录(_虚拟机: &mut 虚拟机, _args: Vec<值>) -> Res
 
 fn 建临时文件() -> 值 {
     let mut b = 模块构建器::新建();
-    b.func("建临时目录", "mkdtemp", 临时文件_建临时目录)
-        .func("建临时文件", "NamedTemporaryFile", 临时文件_命名临时文件)
-        .func("临时目录", "gettempdir", 临时文件_临时目录);
+    b.函数("建临时目录", "mkdtemp", 临时文件_建临时目录)
+        .函数("建临时文件", "NamedTemporaryFile", 临时文件_命名临时文件)
+        .函数("临时目录", "gettempdir", 临时文件_临时目录);
     b.finish("临时文件")
 }
 
@@ -1606,9 +1606,9 @@ fn 通配符_递归遍历(dir: &std::path::Path, pat: &str, 输出: &mut Vec<Str
 
 fn 建通配符() -> 值 {
     let mut b = 模块构建器::新建();
-    b.func("通配", "glob", 通配符_匹配)
-        .func("递归通配", "rglob", 通配符_递归匹配)
-        .func("匹配", "fnmatch", 通配符_文件名匹配);
+    b.函数("通配", "glob", 通配符_匹配)
+        .函数("递归通配", "rglob", 通配符_递归匹配)
+        .函数("匹配", "fnmatch", 通配符_文件名匹配);
     b.finish("通配符")
 }
 
@@ -1696,8 +1696,8 @@ fn 表格_格式化(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行�
 
 fn 建表格() -> 值 {
     let mut b = 模块构建器::新建();
-    b.func("解析", "parse", 表格_解析);
-    b.func("生成", "format", 表格_格式化);
+    b.函数("解析", "parse", 表格_解析);
+    b.函数("生成", "format", 表格_格式化);
     b.finish("表格")
 }
 
@@ -1808,22 +1808,22 @@ fn 建系统() -> 值 {
             "version",
             文本值(format!("源语言 {}", env!("CARGO_PKG_VERSION"))),
         )
-        .func("退出", "exit", 系统_退出)
-        .func("环境变量", "getenv", 系统_环境变量)
-        .func("设置环境变量", "setenv", 系统_设置环境变量)
-        .func("删除环境变量", "unsetenv", 系统_删除环境变量)
-        .func("递归限制", "getrecursionlimit", 系统_递归限制)
-        .func("设置递归限制", "setrecursionlimit", 系统_设置递归限制)
+        .函数("退出", "exit", 系统_退出)
+        .函数("环境变量", "getenv", 系统_环境变量)
+        .函数("设置环境变量", "setenv", 系统_设置环境变量)
+        .函数("删除环境变量", "unsetenv", 系统_删除环境变量)
+        .函数("递归限制", "getrecursionlimit", 系统_递归限制)
+        .函数("设置递归限制", "setrecursionlimit", 系统_设置递归限制)
         .value(
             "字节序",
             "byteorder",
             文本值(if cfg!(target_endian = "little") { "小端" } else { "大端" }),
         )
         .value("最大整数", "maxsize", 值::整数(i64::MAX))
-        .func("命令行参数", "argv", 系统_命令行参数)
-        .func("当前进程号", "getpid", 系统_进程号)
-        .func("当前目录", "getcwd", 系统_当前目录)
-        .func("设置当前目录", "chdir", 系统_切换目录)
+        .函数("命令行参数", "argv", 系统_命令行参数)
+        .函数("当前进程号", "getpid", 系统_进程号)
+        .函数("当前目录", "getcwd", 系统_当前目录)
+        .函数("设置当前目录", "chdir", 系统_切换目录)
         .value(
             "路径分隔符",
             "sep",
@@ -1839,8 +1839,8 @@ fn 建系统() -> 值 {
             "name",
             文本值(if cfg!(windows) { "nt" } else { "posix" }),
         )
-        .func("路径列表", "path", 系统_路径列表)
-        .func("列表目录", "listdir", 系统_列目录);
+        .函数("路径列表", "path", 系统_路径列表)
+        .函数("列表目录", "listdir", 系统_列目录);
     b.finish("系统")
 }
 
@@ -1954,8 +1954,8 @@ fn 哈希_摘要字节(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<�
 
 fn 建哈希() -> 值 {
     let mut b = 模块构建器::新建();
-    b.func("摘要", "sha256", 哈希_摘要);
-    b.func("摘要字节", "digest", 哈希_摘要字节);
+    b.函数("摘要", "sha256", 哈希_摘要);
+    b.函数("摘要字节", "digest", 哈希_摘要字节);
     b.finish("哈希")
 }
 
@@ -2076,10 +2076,10 @@ fn 编码_Base64解码(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<�
 
 fn 建编码() -> 值 {
     let mut b = 模块构建器::新建();
-    b.func("十六进制化", "hexlify", 编码_十六进制化);
-    b.func("从十六进制", "unhexlify", 编码_从十六进制);
-    b.func("Base64编码", "b64encode", 编码_Base64编码);
-    b.func("Base64解码", "b64decode", 编码_Base64解码);
+    b.函数("十六进制化", "hexlify", 编码_十六进制化);
+    b.函数("从十六进制", "unhexlify", 编码_从十六进制);
+    b.函数("Base64编码", "b64encode", 编码_Base64编码);
+    b.函数("Base64解码", "b64decode", 编码_Base64解码);
     b.finish("编码")
 }
 
@@ -2195,13 +2195,13 @@ fn 统计_众数(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时�
 
 fn 建统计() -> 值 {
     let mut b = 模块构建器::新建();
-    b.func("平均值", "mean", 统计_平均值);
-    b.func("中位数", "median", 统计_中位数);
-    b.func("众数", "mode", 统计_众数);
-    b.func("方差", "variance", 统计_方差);
-    b.func("总体方差", "pvariance", 统计_总体方差);
-    b.func("标准差", "stdev", 统计_标准差);
-    b.func("总体标准差", "pstdev", 统计_总体标准差);
+    b.函数("平均值", "mean", 统计_平均值);
+    b.函数("中位数", "median", 统计_中位数);
+    b.函数("众数", "mode", 统计_众数);
+    b.函数("方差", "variance", 统计_方差);
+    b.函数("总体方差", "pvariance", 统计_总体方差);
+    b.函数("标准差", "stdev", 统计_标准差);
+    b.函数("总体标准差", "pstdev", 统计_总体标准差);
     b.finish("统计")
 }
 
@@ -2380,12 +2380,12 @@ fn 日历_年总天数(y: i64) -> i64 {
 
 fn 建日历() -> 值 {
     let mut b = 模块构建器::新建();
-    b.func("月天数", "month_days", 日历_月天数);
-    b.func("一年天数", "year_days", 日历_一年天数);
-    b.func("月首星期", "first_weekday", 日历_月首星期);
-    b.func("星期几", "weekday", 日历_星期几);
-    b.func("月历文本", "month_text", 日历_月历文本);
-    b.func("年历文本", "year_text", 日历_年历文本);
+    b.函数("月天数", "month_days", 日历_月天数);
+    b.函数("一年天数", "year_days", 日历_一年天数);
+    b.函数("月首星期", "first_weekday", 日历_月首星期);
+    b.函数("星期几", "weekday", 日历_星期几);
+    b.函数("月历文本", "month_text", 日历_月历文本);
+    b.函数("年历文本", "year_text", 日历_年历文本);
     b.finish("日历")
 }
 
@@ -2633,8 +2633,8 @@ fn 结构化_解包(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值,
 
 fn 建结构化() -> 值 {
     let mut b = 模块构建器::新建();
-    b.func("打包", "打包可执行", 结构化_打包);
-    b.func("解包", "unpack", 结构化_解包);
+    b.函数("打包", "打包可执行", 结构化_打包);
+    b.函数("解包", "unpack", 结构化_解包);
     b.finish("结构化")
 }
 
@@ -2691,8 +2691,8 @@ fn 复制_浅拷贝执行(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Resul
 
 fn 建复制() -> 值 {
     let mut b = 模块构建器::新建();
-    b.func("深拷贝", "deepcopy", 复制_深拷贝执行);
-    b.func("浅拷贝", "copy", 复制_浅拷贝执行);
+    b.函数("深拷贝", "deepcopy", 复制_深拷贝执行);
+    b.函数("浅拷贝", "copy", 复制_浅拷贝执行);
     b.finish("复制")
 }
 
@@ -2924,8 +2924,8 @@ fn ser_loads(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行
 
 fn 建序列化() -> 值 {
     let mut b = 模块构建器::新建();
-    b.func("转文本", "dumps", ser_dumps);
-    b.func("从文本", "loads", ser_loads);
+    b.函数("转文本", "dumps", ser_dumps);
+    b.函数("从文本", "loads", ser_loads);
     b.finish("序列化")
 }
 
@@ -2974,9 +2974,9 @@ fn 建日志() -> 值 {
         .value("警告", "WARNING", 值::整数(30))
         .value("错误", "ERROR", 值::整数(40))
         .value("严重", "CRITICAL", 值::整数(50))
-        .func("级别名", "getLevelName", 日志_级别名)
-        .func("取记录器", "getLogger", 日志_取记录器)
-        .func("配置", "basicConfig", 日志_基础配置);
+        .函数("级别名", "getLevelName", 日志_级别名)
+        .函数("取记录器", "getLogger", 日志_取记录器)
+        .函数("配置", "basicConfig", 日志_基础配置);
     b.finish("日志")
 }
 
@@ -3225,9 +3225,9 @@ fn 命令行解析_已知参数(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<
 /// 参数解析模块。
 fn 建命令行参数() -> 值 {
     let mut b = 模块构建器::新建();
-    b.func("解析器", "ArgumentParser", 命令行解析_构造)
-        .func("解析", "parse_known_args", 命令行解析_已知参数)
-        .func("解析全部", "parse_args", 命令行解析_已知参数);
+    b.函数("解析器", "ArgumentParser", 命令行解析_构造)
+        .函数("解析", "parse_known_args", 命令行解析_已知参数)
+        .函数("解析全部", "parse_args", 命令行解析_已知参数);
     b.finish("命令行参数")
 }
 
@@ -3355,15 +3355,15 @@ fn 单元测试_重置(_虚拟机: &mut 虚拟机, _args: Vec<值>) -> Result<�
 /// 单元测试模块。
 fn 建单元测试() -> 值 {
     let mut b = 模块构建器::新建();
-    b.func("断言相等", "assertEqual", 单元测试_断言相等)
-        .func("断言不等", "assertNotEqual", 单元测试_断言不等)
-        .func("断言为真", "assertTrue", 单元测试_断言真)
-        .func("断言为假", "assertFalse", 单元测试_断言假)
-        .func("断言抛出", "assertRaises", 单元测试_断言抛出)
-        .func("测试用例", "TestCase", 单元测试_用例)
-        .func("测试集", "TestSuite", 单元测试_套件)
-        .func("统计", "count", 单元测试_结果计数)
-        .func("重置", "reset", 单元测试_重置);
+    b.函数("断言相等", "assertEqual", 单元测试_断言相等)
+        .函数("断言不等", "assertNotEqual", 单元测试_断言不等)
+        .函数("断言为真", "assertTrue", 单元测试_断言真)
+        .函数("断言为假", "assertFalse", 单元测试_断言假)
+        .函数("断言抛出", "assertRaises", 单元测试_断言抛出)
+        .函数("测试用例", "TestCase", 单元测试_用例)
+        .函数("测试集", "TestSuite", 单元测试_套件)
+        .函数("统计", "count", 单元测试_结果计数)
+        .函数("重置", "reset", 单元测试_重置);
     b.finish("单元测试")
 }
 
@@ -3486,9 +3486,9 @@ pub fn is_builtin_module(name: &str) -> bool {
 
 fn 建数据交换() -> 值 {
     let mut b = 模块构建器::新建();
-    b.func("转文本", "dumps", 数据交换_转文本)
-        .func("解析", "loads", 数据交换_从文本)
-        .func("美化", "pretty", 数据交换_美化);
+    b.函数("转文本", "dumps", 数据交换_转文本)
+        .函数("解析", "loads", 数据交换_从文本)
+        .函数("美化", "pretty", 数据交换_美化);
     b.finish("数据交换")
 }
 
@@ -3903,23 +3903,23 @@ impl 数据交换解析器 {
 
 fn 建日期() -> 值 {
     let mut b = 模块构建器::新建();
-    b.func("现在", "now", 日期_现在)
-        .func("今天", "today", 日期_今天)
-        .func("构造", "make", 日期_构造)
-        .func("格式化", "format", 日期_格式化)
-        .func("解析", "parse", 日期_解析)
-        .func("年", "year", 日期_年)
-        .func("月", "month", 日期_月)
-        .func("日", "day", 日期_日)
-        .func("时", "hour", 日期_时)
-        .func("分", "minute", 日期_分)
-        .func("秒", "second", 日期_秒)
-        .func("星期", "weekday", 日期_星期)
-        .func("星期名", "weekday_name", 日期_星期名)
-        .func("相差", "diff", 日期_差)
-        .func("加天", "add_days", 日期_加天)
-        .func("加秒", "add_seconds", 日期_加秒)
-        .func("是闰年", "is_leap", 日期_是否闰年);
+    b.函数("现在", "now", 日期_现在)
+        .函数("今天", "today", 日期_今天)
+        .函数("构造", "make", 日期_构造)
+        .函数("格式化", "format", 日期_格式化)
+        .函数("解析", "parse", 日期_解析)
+        .函数("年", "year", 日期_年)
+        .函数("月", "month", 日期_月)
+        .函数("日", "day", 日期_日)
+        .函数("时", "hour", 日期_时)
+        .函数("分", "minute", 日期_分)
+        .函数("秒", "second", 日期_秒)
+        .函数("星期", "weekday", 日期_星期)
+        .函数("星期名", "weekday_name", 日期_星期名)
+        .函数("相差", "diff", 日期_差)
+        .函数("加天", "add_days", 日期_加天)
+        .函数("加秒", "add_seconds", 日期_加秒)
+        .函数("是闰年", "is_leap", 日期_是否闰年);
     b.finish("日期")
 }
 
@@ -4096,13 +4096,13 @@ fn 迭代工具_重复(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<�
 
 fn 迭代工具_累加(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let items = vm.迭代为列表(&取实参(&实参, 0)?)?;
-    let func = 实参.get(1).cloned().filter(|v| !matches!(v, 值::空));
+    let 函数 = 实参.get(1).cloned().filter(|v| !matches!(v, 值::空));
     let mut 输出 = Vec::with_capacity(items.len());
     let mut acc: Option<值> = None;
     for it in items {
         acc = Some(match acc {
             None => it,
-            Some(prev) => match &func {
+            Some(prev) => match &函数 {
                 Some(f) => vm.调用值(f, vec![prev, it], vec![])?,
                 None => vm.binary_op(二元运算::加, &prev, &it)?,
             },
@@ -4589,23 +4589,23 @@ fn 迭代工具_压缩选择(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值
 
 fn 建迭代工具() -> 值 {
     let mut b = 模块构建器::新建();
-    b.func("链", "chain", 迭代工具_链);
-    b.func("切片迭代", "islice", 迭代工具_切片);
-    b.func("重复", "repeat", 迭代工具_重复);
-    b.func("累加", "accumulate", 迭代工具_累加);
-    b.func("压缩", "zip_longest", 迭代工具_压缩);
-    b.func("组合", "combinations", 迭代工具_组合);
-    b.func("排列", "permutations", 迭代工具_排列);
-    b.func("乘积", "product", 迭代工具_乘积);
-    b.func("星图", "starmap", 迭代工具_星图);
-    b.func("循环", "cycle", 迭代工具_循环);
-    b.func("取到", "takewhile", 迭代工具_取到);
-    b.func("丢弃到", "dropwhile", 迭代工具_丢弃到);
-    b.func("分组连续", "groupby", 迭代工具_分组连续);
-    b.func("配对", "pairwise", 迭代工具_配对);
-    b.func("分叉", "tee", 迭代工具_分叉);
-    b.func("过滤假", "filterfalse", 迭代工具_过滤假);
-    b.func("压缩选择", "compress", 迭代工具_压缩选择);
+    b.函数("链", "chain", 迭代工具_链);
+    b.函数("切片迭代", "islice", 迭代工具_切片);
+    b.函数("重复", "repeat", 迭代工具_重复);
+    b.函数("累加", "accumulate", 迭代工具_累加);
+    b.函数("压缩", "zip_longest", 迭代工具_压缩);
+    b.函数("组合", "combinations", 迭代工具_组合);
+    b.函数("排列", "permutations", 迭代工具_排列);
+    b.函数("乘积", "product", 迭代工具_乘积);
+    b.函数("星图", "starmap", 迭代工具_星图);
+    b.函数("循环", "cycle", 迭代工具_循环);
+    b.函数("取到", "takewhile", 迭代工具_取到);
+    b.函数("丢弃到", "dropwhile", 迭代工具_丢弃到);
+    b.函数("分组连续", "groupby", 迭代工具_分组连续);
+    b.函数("配对", "pairwise", 迭代工具_配对);
+    b.函数("分叉", "tee", 迭代工具_分叉);
+    b.函数("过滤假", "filterfalse", 迭代工具_过滤假);
+    b.函数("压缩选择", "compress", 迭代工具_压缩选择);
     b.finish("迭代工具")
 }
 
@@ -5225,32 +5225,32 @@ fn 取迭代项(vm: &mut 虚拟机, v: &值) -> Result<Vec<值>, 运行时错误
 
 fn 建集合工具() -> 值 {
     let mut b = 模块构建器::新建();
-    b.func("计数器", "counter", 建计数器);
-    b.func("最常见", "most_common", 计数器最常见);
-    b.func("双端队列", "deque", 双端队列构造);
-    b.func("左添加", "appendleft", 队列左添加);
-    b.func("左弹出", "popleft", 队列左弹出);
-    b.func("左扩展", "extendleft", 队列左扩展);
-    b.func("轮转", "rotate", 队列轮转);
+    b.函数("计数器", "counter", 建计数器);
+    b.函数("最常见", "most_common", 计数器最常见);
+    b.函数("双端队列", "deque", 双端队列构造);
+    b.函数("左添加", "appendleft", 队列左添加);
+    b.函数("左弹出", "popleft", 队列左弹出);
+    b.函数("左扩展", "extendleft", 队列左扩展);
+    b.函数("轮转", "rotate", 队列轮转);
     // —— 第二批 ——
-    b.func("默认字典", "defaultdict", 建默认字典);
+    b.函数("默认字典", "defaultdict", 建默认字典);
     // 「默认字典类型」是类型本身，方便比较 `类型(d) == 默认字典类型`。
-    b.func("默认字典类型", "defaultdict_type", 默认字典类型值);
-    b.func("有序字典", "ordereddict", 建有序字典);
-    b.func("命名元组", "namedtuple", 建命名元组);
-    b.func("队列", "deque", 建双端队列);
-    b.func("队列追加", "deque_append", 双端队列右添加);
-    b.func("队列左追加", "deque_appendleft", 双端队列左添加);
-    b.func("队列弹出", "deque_pop", 双端队列右弹出);
-    b.func("队列左弹出", "deque_popleft", 双端队列左弹出);
-    b.func("队列右端", "deque_right", 双端队列右端);
-    b.func("队列左端", "deque_left", 双端队列左端);
-    b.func("队列清空", "deque_clear", 双端队列清空);
-    b.func("队列反转", "deque_reverse", 双端队列反转);
-    b.func("队列计数", "deque_count", 双端队列计数);
-    b.func("队列移除", "deque_remove", 双端队列移除);
-    b.func("队列左扩展", "deque_extendleft", 双端队列左扩展);
-    b.func("队列右扩展", "deque_extend", 双端队列扩展);
+    b.函数("默认字典类型", "defaultdict_type", 默认字典类型值);
+    b.函数("有序字典", "ordereddict", 建有序字典);
+    b.函数("命名元组", "namedtuple", 建命名元组);
+    b.函数("队列", "deque", 建双端队列);
+    b.函数("队列追加", "deque_append", 双端队列右添加);
+    b.函数("队列左追加", "deque_appendleft", 双端队列左添加);
+    b.函数("队列弹出", "deque_pop", 双端队列右弹出);
+    b.函数("队列左弹出", "deque_popleft", 双端队列左弹出);
+    b.函数("队列右端", "deque_right", 双端队列右端);
+    b.函数("队列左端", "deque_left", 双端队列左端);
+    b.函数("队列清空", "deque_clear", 双端队列清空);
+    b.函数("队列反转", "deque_reverse", 双端队列反转);
+    b.函数("队列计数", "deque_count", 双端队列计数);
+    b.函数("队列移除", "deque_remove", 双端队列移除);
+    b.函数("队列左扩展", "deque_extendleft", 双端队列左扩展);
+    b.函数("队列右扩展", "deque_extend", 双端队列扩展);
     b.finish("集合工具")
 }
 
@@ -5953,14 +5953,14 @@ fn 正则_查找全部(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<�
 #[allow(dead_code)]
 fn 建正则_旧() -> 值 {
     let mut b = 模块构建器::新建();
-    b.func("搜索", "search", 正则_搜索);
-    b.func("全部匹配", "findall", 正则_全部匹配);
-    b.func("替换", "sub", 正则_替换);
-    b.func("分割", "split", 正则_分割);
-    b.func("是否匹配", "ismatch", 正则_是否匹配);
-    b.func("全匹配", "fullmatch", 正则_全匹配);
-    b.func("替换计数", "subn", 正则_替换计数);
-    b.func("查找全部", "finditer", 正则_查找全部);
+    b.函数("搜索", "search", 正则_搜索);
+    b.函数("全部匹配", "findall", 正则_全部匹配);
+    b.函数("替换", "sub", 正则_替换);
+    b.函数("分割", "split", 正则_分割);
+    b.函数("是否匹配", "ismatch", 正则_是否匹配);
+    b.函数("全匹配", "fullmatch", 正则_全匹配);
+    b.函数("替换计数", "subn", 正则_替换计数);
+    b.函数("查找全部", "finditer", 正则_查找全部);
     b.finish("正则")
 }
 
@@ -6107,10 +6107,10 @@ fn 函数工具_缓存调用(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值
 
 fn 建函数工具() -> 值 {
     let mut b = 模块构建器::新建();
-    b.func("归约", "reduce", 函数工具_归约);
-    b.func("部分", "partial", 函数工具_部分);
-    b.func("缓存", "cache", 函数工具_缓存);
-    b.func("最近最少使用", "lru_cache", 函数工具_最近最少使用);
+    b.函数("归约", "reduce", 函数工具_归约);
+    b.函数("部分", "partial", 函数工具_部分);
+    b.函数("缓存", "cache", 函数工具_缓存);
+    b.函数("最近最少使用", "lru_cache", 函数工具_最近最少使用);
     b.finish("函数工具")
 }
 
@@ -6144,8 +6144,8 @@ fn 建类型注解() -> 值 {
         .value("冻结集合型", "FrozenSet", mk("冻结集合型"))
         .value("无类型", "NoneType", mk("无类型"))
         .value("类型", "Type", mk("类型"))
-        .func("类型变量", "TypeVar", ty_typevar)
-        .func("泛型", "Generic", ty_generic);
+        .函数("类型变量", "TypeVar", ty_typevar)
+        .函数("泛型", "Generic", ty_generic);
     b.finish("类型注解")
 }
 
@@ -6171,11 +6171,11 @@ fn ty_generic(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运�
 
 fn 建调试() -> 值 {
     let mut b = 模块构建器::新建();
-    b.func("断点", "breakpoint", 调试_断点)
-        .func("启用", "enable", 调试_启用)
-        .func("加断点", "set_breakpoint", 调试_设置断点)
-        .func("加函数断点", "break_on", 调试_断点函数)
-        .func("清除断点", "clear_breakpoints", 调试_清除);
+    b.函数("断点", "breakpoint", 调试_断点)
+        .函数("启用", "enable", 调试_启用)
+        .函数("加断点", "set_breakpoint", 调试_设置断点)
+        .函数("加函数断点", "break_on", 调试_断点函数)
+        .函数("清除断点", "clear_breakpoints", 调试_清除);
     b.finish("调试")
 }
 
@@ -6239,16 +6239,16 @@ fn 调试_设置断点(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运�
 
 fn 建配置() -> 值 {
     let mut b = 模块构建器::新建();
-    b.func("配置", "ConfigParser", 配置_新建)
-        .func("读", "read", 配置_读)
-        .func("读文本", "read_string", 配置_读)
-        .func("写", "write", 配置_写)
-        .func("取", "get", 配置_取)
-        .func("设", "set", 配置_设)
-        .func("段", "sections", 配置_段名)
-        .func("项", "items", 配置_项)
-        .func("有", "has_option", 配置_有)
-        .func("有段", "has_section", 配置_有段);
+    b.函数("配置", "ConfigParser", 配置_新建)
+        .函数("读", "read", 配置_读)
+        .函数("读文本", "read_string", 配置_读)
+        .函数("写", "write", 配置_写)
+        .函数("取", "get", 配置_取)
+        .函数("设", "set", 配置_设)
+        .函数("段", "sections", 配置_段名)
+        .函数("项", "items", 配置_项)
+        .函数("有", "has_option", 配置_有)
+        .函数("有段", "has_section", 配置_有段);
     b.finish("配置")
 }
 
@@ -6427,11 +6427,11 @@ fn 配置_有段(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, �
 
 fn 建文本包装() -> 值 {
     let mut b = 模块构建器::新建();
-    b.func("换行", "wrap", 文本包装_换行)
-        .func("填充", "fill", 文本包装_填充)
-        .func("缩进", "indent", 文本包装_缩进函数)
-        .func("去缩进", "dedent", 文本包装_去缩进函数)
-        .func("截断", "shorten", 文本包装_缩短);
+    b.函数("换行", "wrap", 文本包装_换行)
+        .函数("填充", "fill", 文本包装_填充)
+        .函数("缩进", "indent", 文本包装_缩进函数)
+        .函数("去缩进", "dedent", 文本包装_去缩进函数)
+        .函数("截断", "shorten", 文本包装_缩短);
     b.finish("文本包装")
 }
 
@@ -6591,8 +6591,8 @@ fn 文本包装_缩短(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<�
 
 fn 建美化打印() -> 值 {
     let mut b = 模块构建器::新建();
-    b.func("格式", "pformat", 美化打印_格式)
-        .func("美化", "pprint", 美化打印_美化);
+    b.函数("格式", "pformat", 美化打印_格式)
+        .函数("美化", "pprint", 美化打印_美化);
     b.finish("美化打印")
 }
 
@@ -6738,7 +6738,7 @@ fn 建字符串常量() -> 值 {
         .value("标点", "punctuation", 文本值(STRING_PUNCTUATION))
         .value("空白", "whitespace", 文本值(whitespace))
         .value("可打印", "printable", 文本值(printable))
-        .func("首字母大写", "capwords", sw_capwords);
+        .函数("首字母大写", "capwords", sw_capwords);
     b.finish("字符串常量")
 }
 
@@ -6771,14 +6771,14 @@ fn sw_capwords(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运�
 
 fn 建队列() -> 值 {
     let mut b = 模块构建器::新建();
-    b.func("队列", "Queue", 队列_新建)
-        .func("后进先出", "LifoQueue", 队列_后进先出)
-        .func("优先队列", "PriorityQueue", 队列_优先)
-        .func("入队", "put", 队列_入队)
-        .func("出队", "get", 队列_出队)
-        .func("空", "empty", 队列_空)
-        .func("大小", "qsize", 队列_大小)
-        .func("清空", "clear", 队列_清空);
+    b.函数("队列", "Queue", 队列_新建)
+        .函数("后进先出", "LifoQueue", 队列_后进先出)
+        .函数("优先队列", "PriorityQueue", 队列_优先)
+        .函数("入队", "put", 队列_入队)
+        .函数("出队", "get", 队列_出队)
+        .函数("空", "empty", 队列_空)
+        .函数("大小", "qsize", 队列_大小)
+        .函数("清空", "clear", 队列_清空);
     b.finish("队列")
 }
 

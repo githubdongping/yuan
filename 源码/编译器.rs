@@ -1743,10 +1743,10 @@ impl 编译器对象 {
                 self.emit(操作::LoadAttr(n), 位置);
             }
             表达式::调用 {
-                func,
+                函数,
                 实参,
                 keywords,
-            } => self.compile_call(func, 实参, keywords, 位置)?,
+            } => self.compile_call(函数, 实参, keywords, 位置)?,
             表达式::下标形式 { value, index } => {
                 self.compile_expr(value, 位置)?;
                 self.compile_expr(index, 位置)?;
@@ -1986,7 +1986,7 @@ impl 编译器对象 {
 
     fn compile_call(
         &mut self,
-        func: &表达式,
+        函数: &表达式,
         实参: &[实参节点],
         keywords: &[关键字实参],
         位置: 位置,
@@ -1996,7 +1996,7 @@ impl 编译器对象 {
             .any(|a| matches!(a.值项, crate::语法树::表达式::星号(_)));
         let has_dstar = keywords.iter().any(|k| k.名称 == "**");
 
-        self.compile_expr(func, 位置)?;
+        self.compile_expr(函数, 位置)?;
 
         if !has_star && !has_dstar {
             // —— 快路径 ——

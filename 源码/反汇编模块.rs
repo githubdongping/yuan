@@ -31,7 +31,7 @@ fn 反汇编模块(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行�
 
 fn 建反汇编() -> 值 {
     let mut b = 模块构建器::新建();
-    b.func("反汇编", "disassemble", 反汇编模块);
-    b.func("文本", "text", 反汇编模块);
+    b.函数("反汇编", "disassemble", 反汇编模块);
+    b.函数("文本", "text", 反汇编模块);
     b.finish("反汇编")
 }

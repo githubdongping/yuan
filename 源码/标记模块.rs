@@ -437,16 +437,16 @@ fn 标记添加(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运
 
 pub fn 建标记() -> 值 {
     let mut b = 模块构建器::新建();
-    b.func("转义", "escape", 标记转义)
-        .func("反转义", "unescape", 标记反转义)
-        .func("解析树", "fromstring", 标记解析)
-        .func("查找", "find", 标记查找)
-        .func("查找全部", "findall", 标记查找全部)
-        .func("取属性", "get", 标记取)
-        .func("找文本", "findtext", 标记找文本)
-        .func("遍历文本", "itertext", 标记遍历文本)
-        .func("转文本", "tostring", 标记转文本)
-        .func("添加子元素", "append", 标记添加);
+    b.函数("转义", "escape", 标记转义)
+        .函数("反转义", "unescape", 标记反转义)
+        .函数("解析树", "fromstring", 标记解析)
+        .函数("查找", "find", 标记查找)
+        .函数("查找全部", "findall", 标记查找全部)
+        .函数("取属性", "get", 标记取)
+        .函数("找文本", "findtext", 标记找文本)
+        .函数("遍历文本", "itertext", 标记遍历文本)
+        .函数("转文本", "tostring", 标记转文本)
+        .函数("添加子元素", "append", 标记添加);
     b.finish("标记")
 }
 
@@ -549,8 +549,8 @@ fn 标记安全替换(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运�
 
 pub fn 建文本模板() -> 值 {
     let mut b = 模块构建器::新建();
-    b.func("模板", "Template", 标记模板)
-        .func("替换", "substitute", 标记替换)
-        .func("安全替换", "safe_substitute", 标记安全替换);
+    b.函数("模板", "Template", 标记模板)
+        .函数("替换", "substitute", 标记替换)
+        .函数("安全替换", "safe_substitute", 标记安全替换);
     b.finish("文本模板")
 }

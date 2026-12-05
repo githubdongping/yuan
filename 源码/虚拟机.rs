@@ -613,7 +613,7 @@ impl 虚拟机 {
 
     /// 主循环里每条指令调用一次：只在换行时判断要不要停下。
     fn 调试检查(&mut self, instr: &指令) -> Result<(), 运行时错误> {
-        let (file, line, func, depth) = {
+        let (file, line, 函数, depth) = {
             let f = self.帧列表.last().unwrap();
             (
                 f.代码.文件名.clone(),
@@ -646,7 +646,7 @@ impl 虚拟机 {
             }
         };
         if stop {
-            return self.调试会话(&file, line, &func, depth);
+            return self.调试会话(&file, line, &函数, depth);
         }
         Ok(())
     }
@@ -656,7 +656,7 @@ impl 虚拟机 {
         if self.调试.is_none() {
             self.调试 = Some(调试状态::新建());
         }
-        let (file, line, func, depth) = match self.帧列表.last() {
+        let (file, line, 函数, depth) = match self.帧列表.last() {
             Some(f) => {
                 let line = f
                     .代码
@@ -671,7 +671,7 @@ impl 虚拟机 {
         if let Some(st) = self.调试.as_mut() {
             st.上次位置 = Some((file.clone(), line));
         }
-        self.调试会话(&file, line, &func, depth)
+        self.调试会话(&file, line, &函数, depth)
     }
 
     /// 交互式调试会话：读命令，直到「继续」或输入结束。
@@ -679,11 +679,11 @@ impl 虚拟机 {
         &mut self,
         file: &str,
         line: u32,
-        func: &str,
+        函数: &str,
         depth: usize,
     ) -> Result<(), 运行时错误> {
         println!();
-        println!("-- 调试：停在 {}:{}（{}）", file, line, func);
+        println!("-- 调试：停在 {}:{}（{}）", file, line, 函数);
         self.打印源码行(file, line);
         let mut last = String::new();
         loop {
@@ -895,11 +895,11 @@ impl 虚拟机 {
         }
         // `err.traceback` 按「最内层在最前」收集；逐层向后串，链头就是最外层。
         let mut next = 值::空;
-        for (file, line, func) in frames.into_iter() {
+        for (file, line, 函数) in frames.into_iter() {
             let mut d = HashMap::new();
             d.insert("文件名".to_string(), 值::文本(Rc::from(file.as_str())));
             d.insert("行号".to_string(), 值::整数(line as i64));
-            d.insert("函数名".to_string(), 值::文本(Rc::from(func.as_str())));
+            d.insert("函数名".to_string(), 值::文本(Rc::from(函数.as_str())));
             d.insert("下一层".to_string(), next);
             next = 值::new_instance(实例 {
                 所属类: self.btypes.traceback_type.clone(),
@@ -5089,11 +5089,11 @@ impl 虚拟机 {
                 }
             }
             值::内建(b) => {
-                let func = b.函数值;
+                let 函数 = b.函数值;
                 // 内建函数没有关键字形参，但 `类型.__新建__` 这类内建需要
                 // 看到类关键字（转发给 `__初始化子类__`），先暂存起来。
                 let saved = std::mem::replace(&mut self.pending_kwargs, kwargs);
-                let r = func(self, 实参);
+                let r = 函数(self, 实参);
                 self.pending_kwargs = saved;
                 r
             }
@@ -6180,7 +6180,7 @@ impl 虚拟机 {
             if depth > 64 {
                 break;
             }
-            let (file, line, func, next) = {
+            let (file, line, 函数, next) = {
                 let inst = i.borrow();
                 let d = inst.字典字段.borrow();
                 (
@@ -6198,7 +6198,7 @@ impl 虚拟机 {
                 Some(值::整数(n)) => n.max(0) as u32,
                 _ => 0,
             };
-            let func_s: Rc<str> = match func {
+            let func_s: Rc<str> = match 函数 {
                 Some(值::文本(s)) => s,
                 _ => Rc::from("?"),
             };
@@ -6640,11 +6640,11 @@ impl 虚拟机 {
     /// 模块对象；虚拟机按名字取函数调用，避免在 Rust 侧重复实现一遍。
     fn excgroup_call(&mut self, name: &str, 实参: Vec<值>) -> Result<值, 运行时错误> {
         let module = self.modules.borrow().get("异常组").cloned();
-        let func = match module {
+        let 函数 = match module {
             Some(值::模块(m)) => m.borrow().字典字段.borrow().get(name).cloned(),
             _ => None,
         };
-        match func {
+        match 函数 {
             Some(f) => self.调用值(&f, 实参, vec![]),
             None => Err(self.构造运行时错误(
                 "SystemError",
@@ -6931,9 +6931,9 @@ pub fn 调用可调用(
 ) -> Result<值, 运行时错误> {
     match callable {
         值::内建(b) => {
-            let func = b.函数值;
+            let 函数 = b.函数值;
             let mut vm = 虚拟机::新建()?;
-            func(&mut vm, 实参)
+            函数(&mut vm, 实参)
         }
         值::函数(f) => {
             let mut vm = 虚拟机::新建()?;

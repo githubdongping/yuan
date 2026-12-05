@@ -562,11 +562,11 @@ pub struct 内建函数对象 {
 }
 
 impl 内建函数对象 {
-    pub fn 新建(name: &str, en_name: &str, func: 原生函数, doc: &str) -> Rc<内建函数对象> {
+    pub fn 新建(name: &str, en_name: &str, 函数: 原生函数, doc: &str) -> Rc<内建函数对象> {
         Rc::new(内建函数对象 {
             名称: name.to_string(),
             英文名: en_name.to_string(),
-            函数值: func,
+            函数值: 函数,
             文档: Some(doc.to_string()),
         })
     }
@@ -1188,7 +1188,7 @@ impl std::fmt::Debug for 值 {
                 write!(fmt, "实例<{}>", i.borrow().所属类.名称.borrow())
             }
             值::类型(t) => write!(fmt, "<类型 {}>", t.名称.borrow()),
-            值::函数(func) => write!(fmt, "<函数 {}>", func.名称),
+            值::函数(函数) => write!(fmt, "<函数 {}>", 函数.名称),
             值::内建(bf) => write!(fmt, "<内建函数 {}>", bf.名称),
             值::绑定方法(m) => write!(fmt, "<方法 {:?}>", m.函数值),
             值::模块(m) => write!(fmt, "<模块 {}>", m.borrow().名称),

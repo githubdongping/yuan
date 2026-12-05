@@ -243,7 +243,7 @@ pub enum 表达式 {
         attr: String,
     },
     调用 {
-        func: Box<表达式>,
+        函数: Box<表达式>,
         实参: Vec<实参节点>,
         keywords: Vec<关键字实参>,
     },

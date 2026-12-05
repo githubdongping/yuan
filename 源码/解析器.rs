@@ -1471,7 +1471,7 @@ impl 解析器对象 {
             } else if self.at_op("(") {
                 let (实参, keywords) = self.解析_调用实参()?;
                 e = 语法树::表达式::调用 {
-                    func: Box::new(e),
+                    函数: Box::new(e),
                     实参,
                     keywords,
                 };
