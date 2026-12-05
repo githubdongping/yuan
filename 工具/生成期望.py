@@ -1872,6 +1872,15 @@ print(len(secrets.token_hex(8)), len(secrets.token_bytes(8)))
 print(secrets.choice([7]))
 '''
 
+CASES['111_文本与整数方法'] = r'''
+print("Hello World".istitle())
+print("Hello world".istitle())
+print("{名} 是 {年龄} 岁".format_map({"名": "甲", "年龄": 20}))
+print("{名:>6}|".format_map({"名": "甲"}))
+print("abc".translate(str.maketrans("abc", "abd")))
+print((255).bit_length(), (0).bit_length(), (-8).bit_length())
+'''
+
 for name, code in CASES.items():
     src = os.path.join(tmp, name + '.py')
     io.open(src, 'w', encoding='utf-8', newline='').write(code)

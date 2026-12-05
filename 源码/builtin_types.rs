@@ -207,6 +207,9 @@ impl BuiltinTypes {
             ("是否为空白字符", "isspace", str_isspace),
             ("是否可打印", "isprintable", str_isprintable),
             ("是否标识符", "isidentifier", str_isidentifier),
+            ("是否为标题", "istitle", str_istitle),
+            ("映射格式化", "format_map", str_format_map),
+            ("转换表", "maketrans", str_maketrans),
             ("是否为ASCII", "isascii", str_isascii),
             ("翻译", "translate", str_translate),
             ("转为整数", "to_int", str_to_int),
@@ -369,6 +372,8 @@ impl BuiltinTypes {
             ("是否为奇数", "is_odd", int_is_odd),
             ("转为文本", "to_string", int_to_string),
             ("绝对值", "abs", int_abs),
+            ("位长", "bit_length", int_bit_length),
+            ("是否整数", "is_integer", int_is_integer),
         ]);
         let int_type = make("整数", Some(object_type.clone()), d, TypeKind::Int)?;
 
@@ -1259,6 +1264,156 @@ fn str_translate(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, Run
                 }
             }
             Some(_) | None => out.push(c),
+        }
+    }
+    Ok(text(out))
+}
+fn str_istitle(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+    let s = a_str(&args, 0, "istitle")?;
+    let mut prev_cased = false;
+    let mut seen_cased = false;
+    for c in s.chars() {
+        if c.is_alphabetic() {
+            seen_cased = true;
+            if prev_cased {
+                if !c.is_lowercase() {
+                    return Ok(Value::Bool(false));
+                }
+            } else if !c.is_uppercase() {
+                return Ok(Value::Bool(false));
+            }
+            prev_cased = true;
+        } else {
+            prev_cased = false;
+        }
+    }
+    Ok(Value::Bool(seen_cased))
+}
+fn str_maketrans(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+    // 实例调用时 args[0] 是 self，跳过它；`x` 是第一个真正的参数。
+    let mut d = crate::value::PyDict::new();
+    let x = if args.len() > 1 {
+        arg(&args, 1, "maketrans")?
+    } else {
+        return Err(typo("maketrans", "至少需要一个参数"));
+    };
+    match x {
+        Value::Dict(src) => {
+            for (k, v) in src.borrow().items() {
+                d.insert(k, v);
+            }
+        }
+        Value::Str(s1) => {
+            let c1: Vec<char> = s1.chars().collect();
+            if args.len() > 2 {
+                let s2 = a_str(&args, 2, "maketrans")?;
+                let c2: Vec<char> = s2.chars().collect();
+                if c1.len() != c2.len() {
+                    return Err(RuntimeError::new(
+                        "ValueError",
+                        "转换表：两个字符串长度必须相同",
+                    ));
+                }
+                for (a, b) in c1.iter().zip(c2.iter()) {
+                    d.insert(Value::Int(*a as i64), Value::Int(*b as i64));
+                }
+            } else {
+                for c in c1 {
+                    d.insert(Value::Int(c as i64), Value::Int(c as i64));
+                }
+            }
+            if args.len() > 3 {
+                let s3 = a_str(&args, 3, "maketrans")?;
+                for c in s3.chars() {
+                    d.insert(Value::Int(c as i64), Value::None);
+                }
+            }
+        }
+        _ => return Err(typo("maketrans", "参数应当是字符串或字典")),
+    }
+    Ok(Value::new_dict(d))
+}
+fn str_format_map(vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+    let s = a_str(&args, 0, "format_map")?;
+    let mapping = match arg(&args, 1, "format_map")? {
+        Value::Dict(d) => d.clone(),
+        other => {
+            return Err(typo(
+                "format_map",
+                format!("应当传入字典，而得到「{}」", other.type_name()),
+            ))
+        }
+    };
+    let chars: Vec<char> = s.chars().collect();
+    let mut out = String::new();
+    let mut i = 0usize;
+    while i < chars.len() {
+        let c = chars[i];
+        if c == '{' {
+            if i + 1 < chars.len() && chars[i + 1] == '{' {
+                out.push('{');
+                i += 2;
+                continue;
+            }
+            let mut j = i + 1;
+            let mut field = String::new();
+            while j < chars.len() && chars[j] != '}' && chars[j] != ':' && chars[j] != '!' {
+                field.push(chars[j]);
+                j += 1;
+            }
+            let mut conv = 's';
+            if j < chars.len() && chars[j] == '!' {
+                j += 1;
+                if j < chars.len() {
+                    conv = chars[j];
+                    j += 1;
+                }
+            }
+            let mut spec = String::new();
+            if j < chars.len() && chars[j] == ':' {
+                j += 1;
+                while j < chars.len() && chars[j] != '}' {
+                    spec.push(chars[j]);
+                    j += 1;
+                }
+            }
+            if j >= chars.len() || chars[j] != '}' {
+                return Err(RuntimeError::new("ValueError", "映射格式化：花括号不配对"));
+            }
+            if field.is_empty() {
+                return Err(RuntimeError::new(
+                    "IndexError",
+                    "映射格式化不支持位置参数，请写字段名",
+                ));
+            }
+            let key = Value::Str(std::rc::Rc::from(field.as_str()));
+            let v = match mapping.borrow().get(&key) {
+                Some(v) => v.clone(),
+                None => {
+                    return Err(RuntimeError::new("KeyError", format!("键 “{}” 不存在", field)))
+                }
+            };
+            let v = match conv {
+                'r' => text(vm.repr_of(&v)?),
+                'a' => text(vm.repr_of(&v)?),
+                _ => v,
+            };
+            if spec.is_empty() {
+                out.push_str(&vm.to_str(&v)?);
+            } else {
+                out.push_str(&crate::builtin_types::apply_format_spec(vm, &v, &spec)?);
+            }
+            i = j + 1;
+        } else if c == '}' {
+            if i + 1 < chars.len() && chars[i + 1] == '}' {
+                out.push('}');
+                i += 2;
+                continue;
+            }
+            return Err(RuntimeError::new("ValueError", "映射格式化：花括号不配对"));
+        } else {
+            out.push(c);
+            i += 1;
         }
     }
     Ok(text(out))
@@ -2740,6 +2895,15 @@ fn int_to_string(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, Run
 }
 fn int_abs(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(Value::Int(an_int(&args, "abs")?.abs()))
+}
+fn int_bit_length(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+    let n = an_int(&args, "bit_length")?;
+    let v = (n as i128).abs();
+    Ok(Value::Int(if v == 0 { 0 } else { v.ilog2() as i64 + 1 }))
+}
+fn int_is_integer(_vm: &mut crate::vm::Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+    let _ = an_int(&args, "is_integer")?;
+    Ok(Value::Bool(true))
 }
 fn a_float(args: &[Value], en: &str) -> Result<f64, RuntimeError> {
     match arg(args, 0, en)? {

@@ -2550,7 +2550,8 @@ impl Vm {
             }
             Value::Str(_) | Value::Bytes(_) | Value::List(_) | Value::Tuple(_)
             | Value::Set(_) | Value::Generator(_) | Value::ByteArray(_) | Value::FrozenSet(_)
-            | Value::Decimal(_, _) | Value::MemoryView(_) => {
+            | Value::Decimal(_, _) | Value::MemoryView(_) | Value::Int(_) | Value::Float(_)
+            | Value::Bool(_) => {
                 // 内建类型的方法直接挂在自己的类型字典里。
                 let t = self.type_of(obj);
                 if let Some(v) = t.lookup_in_mro(name) {
