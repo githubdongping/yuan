@@ -777,25 +777,47 @@ fn bi_any(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
 
 fn bi_round(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     let v = arg(&args, 0, "round")?;
-    let nd = if args.len() > 1 {
-        match &args[1] {
-            Value::Int(n) => *n,
-            _ => 0,
+    let nd = match args.get(1) {
+        None | Some(Value::None) => None,
+        Some(Value::Int(n)) => Some(*n),
+        Some(other) => {
+            return Err(typo(format!(
+                "舍入() 的位数必须是整数，收到「{}」",
+                other.type_name()
+            )))
         }
-    } else {
-        0
     };
     let _ = vm;
     match v {
-        Value::Int(n) => Ok(Value::Int(*n)),
-        Value::Float(f) => {
-            if nd <= 0 {
-                Ok(Value::Int(f.round() as i64))
-            } else {
-                let mul = 10f64.powi(nd as i32);
-                Ok(Value::Float((f * mul).round() / mul))
+        Value::Int(n) => match nd {
+            None => Ok(Value::Int(*n)),
+            Some(d) if d >= 0 => Ok(Value::Int(*n)),
+            Some(d) => {
+                let m = 10i64.checked_pow((-d).min(18) as u32);
+                match m {
+                    Some(m) => {
+                        let q = (*n as f64) / (m as f64);
+                        Ok(Value::Int(q.round_ties_even() as i64 * m))
+                    }
+                    None => Ok(Value::Int(0)),
+                }
             }
-        }
+        },
+        Value::Float(f) => Ok(match nd {
+            None => Value::Int(f.round_ties_even() as i64),
+            Some(d) if d >= 0 => {
+                let p = d.min(17) as usize;
+                let s = format!("{:.*}", p, f);
+                match s.parse::<f64>() {
+                    Ok(x) => Value::Float(x),
+                    Err(_) => Value::Float(*f),
+                }
+            }
+            Some(d) => {
+                let m = 10f64.powi((-d).min(308) as i32);
+                Value::Int((f / m).round_ties_even() as i64 * m as i64)
+            }
+        }),
         other => Err(typo(format!("舍入()：不支持「{}」", other.type_name()))),
     }
 }

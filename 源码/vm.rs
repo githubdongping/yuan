@@ -2608,7 +2608,7 @@ impl Vm {
                         return Err(self.runtime_error(
                             "AttributeError",
                             format!(
-                                "{} 用了 __slots__，不能添加字段 “{}”（允许：{}）",
+                                "{} 用了 __槽位__，不能添加字段 “{}”（允许：{}）",
                                 t.name.borrow(),
                                 name,
                                 allowed.join("、")
@@ -3937,6 +3937,19 @@ impl Vm {
         }
         // 内建类型的快速路径。
         match (op, a, b) {
+            (Mod, Value::Str(f), other) => {
+                return self.percent_format(f, other);
+            }
+            (BitOr, Value::Dict(x), Value::Dict(y)) => {
+                let mut d = crate::value::PyDict::new();
+                for (k, v) in x.borrow().items() {
+                    d.insert(k, v);
+                }
+                for (k, v) in y.borrow().items() {
+                    d.insert(k, v);
+                }
+                return Ok(Value::new_dict(d));
+            }
             (Add, Value::Str(x), Value::Str(y)) => {
                 let mut s = String::with_capacity(x.len() + y.len());
                 s.push_str(x);
@@ -4140,6 +4153,211 @@ impl Vm {
                 b.type_name()
             ),
         ))
+    }
+
+    /// `%` 字符串格式化（CPython 风格）。
+    fn percent_format(&mut self, fmt: &str, arg: &Value) -> Result<Value, RuntimeError> {
+        let mut used = 0usize;
+        let (items, named) = match arg {
+            Value::Tuple(t) => (t.as_ref().clone(), None),
+            Value::Dict(d) => (Vec::new(), Some(d.clone())),
+            other => (vec![other.clone()], None),
+        };
+        let mut out = String::new();
+        let chars: Vec<char> = fmt.chars().collect();
+        let mut i = 0usize;
+        while i < chars.len() {
+            let c = chars[i];
+            if c != '%' {
+                out.push(c);
+                i += 1;
+                continue;
+            }
+            i += 1;
+            if i < chars.len() && chars[i] == '%' {
+                out.push('%');
+                i += 1;
+                continue;
+            }
+            let mut left = false;
+            let mut plus = false;
+            let mut space = false;
+            let mut zero = false;
+            while i < chars.len() {
+                match chars[i] {
+                    '-' => left = true,
+                    '+' => plus = true,
+                    ' ' => space = true,
+                    '0' => zero = true,
+                    '#' => {}
+                    _ => break,
+                }
+                i += 1;
+            }
+            let mut width = 0usize;
+            while i < chars.len() && chars[i].is_ascii_digit() {
+                width = width * 10 + chars[i].to_digit(10).unwrap() as usize;
+                i += 1;
+            }
+            let mut prec: Option<usize> = None;
+            if i < chars.len() && chars[i] == '.' {
+                i += 1;
+                let mut p = 0usize;
+                while i < chars.len() && chars[i].is_ascii_digit() {
+                    p = p * 10 + chars[i].to_digit(10).unwrap() as usize;
+                    i += 1;
+                }
+                prec = Some(p);
+            }
+            let mut key: Option<String> = None;
+            if i < chars.len() && chars[i] == '(' {
+                let mut k = String::new();
+                i += 1;
+                while i < chars.len() && chars[i] != ')' {
+                    k.push(chars[i]);
+                    i += 1;
+                }
+                i += 1;
+                key = Some(k);
+            }
+            if i >= chars.len() {
+                return Err(self.runtime_error("ValueError", "格式字符串在 % 处意外结束"));
+            }
+            let conv = chars[i];
+            i += 1;
+            let v = if let Some(k) = key {
+                match &named {
+                    Some(d) => {
+                        match d.borrow().get(&Value::Str(Rc::from(k.as_str()))) {
+                            Some(x) => x.clone(),
+                            None => {
+                                return Err(self.runtime_error(
+                                    "KeyError",
+                                    format!("格式字符串的键 “{}” 不存在", k),
+                                ))
+                            }
+                        }
+                    }
+                    None => {
+                        return Err(self.runtime_error(
+                            "TypeError",
+                            "命名格式需要字典参数",
+                        ))
+                    }
+                }
+            } else if used < items.len() {
+                let v = items[used].clone();
+                used += 1;
+                v
+            } else {
+                return Err(self.runtime_error("TypeError", "格式字符串的参数不足"));
+            };
+            let body = self.percent_item(conv, &v, prec)?;
+            out.push_str(&pad_text(body, width, left, zero, plus, space));
+        }
+        if named.is_none() && used < items.len() {
+            return Err(self.runtime_error("TypeError", "格式字符串还有多余参数"));
+        }
+        Ok(Value::Str(Rc::from(out.as_str())))
+    }
+
+    fn percent_item(
+        &mut self,
+        conv: char,
+        v: &Value,
+        prec: Option<usize>,
+    ) -> Result<String, RuntimeError> {
+        let as_float = |v: &Value| -> Option<f64> { v.as_number().map(|n| n.as_f64()) };
+        let as_int = |v: &Value| -> Option<i128> {
+            match v {
+                Value::Int(n) => Some(*n as i128),
+                Value::Bool(b) => Some(if *b { 1 } else { 0 }),
+                Value::Float(f) => Some(*f as i128),
+                _ => None,
+            }
+        };
+        match conv {
+            's' => {
+                let mut s = self.to_str(v)?;
+                if let Some(p) = prec {
+                    s = s.chars().take(p).collect();
+                }
+                Ok(s)
+            }
+            'r' | 'a' => self.repr_of(v),
+            'd' | 'i' | 'u' => match v {
+                Value::Big(b) => Ok(b.到文本()),
+                _ => match as_int(v) {
+                    Some(n) => Ok(n.to_string()),
+                    None => Err(self.runtime_error(
+                        "TypeError",
+                        format!("%{} 需要整数", conv),
+                    )),
+                },
+            },
+            'x' | 'X' | 'o' => match v {
+                Value::Big(_) => Err(self.runtime_error(
+                    "TypeError",
+                    "大整数的进制格式暂不支持",
+                )),
+                _ => match as_int(v) {
+                    Some(n) => Ok(match conv {
+                        'x' => format!("{:x}", n),
+                        'X' => format!("{:X}", n),
+                        _ => format!("{:o}", n),
+                    }),
+                    None => Err(self.runtime_error(
+                        "TypeError",
+                        format!("%{} 需要整数", conv),
+                    )),
+                },
+            },
+            'f' | 'F' => match as_float(v) {
+                Some(x) => {
+                    let p = prec.unwrap_or(6);
+                    Ok(format!("{:.*}", p, x))
+                }
+                None => Err(self.runtime_error("TypeError", format!("%{} 需要数字", conv))),
+            },
+            'e' | 'E' => match as_float(v) {
+                Some(x) => {
+                    let p = prec.unwrap_or(6);
+                    let s = format!("{:.*e}", p, x);
+                    let (mant, exp) = s.split_once('e').unwrap_or((s.as_str(), "0"));
+                    let e: i32 = exp.parse().unwrap_or(0);
+                    let mut out = format!(
+                        "{}e{}{:02}",
+                        mant,
+                        if e < 0 { '-' } else { '+' },
+                        e.abs()
+                    );
+                    if conv == 'E' {
+                        out = out.to_uppercase();
+                    }
+                    Ok(out)
+                }
+                None => Err(self.runtime_error("TypeError", format!("%{} 需要数字", conv))),
+            },
+            'g' | 'G' => match as_float(v) {
+                Some(x) => {
+                    let p = prec.unwrap_or(6).max(1);
+                    Ok(format_g(x, p, conv == 'G'))
+                }
+                None => Err(self.runtime_error("TypeError", format!("%{} 需要数字", conv))),
+            },
+            'c' => match v {
+                Value::Str(s) if s.chars().count() == 1 => Ok(s.to_string()),
+                Value::Int(n) => match u32::try_from(*n).ok().and_then(char::from_u32) {
+                    Some(c) => Ok(c.to_string()),
+                    None => Err(self.runtime_error("ValueError", "%c 的整数超出范围")),
+                },
+                _ => Err(self.runtime_error("TypeError", "%c 需要整数或单字符文本")),
+            },
+            other => Err(self.runtime_error(
+                "ValueError",
+                format!("不支持的格式字符 “{}”", other),
+            )),
+        }
     }
 
     fn number_op(&mut self, op: BinOp, x: crate::value::Number, y: crate::value::Number) -> Result<Value, RuntimeError> {
@@ -5128,28 +5346,47 @@ impl Vm {
         match name.as_str() {
             "整数" => {
                 let v = args.first().cloned().unwrap_or(Value::Int(0));
+                let base = match args.get(1) {
+                    Some(Value::Int(b)) => Some(*b),
+                    Some(Value::None) => None,
+                    Some(other) => {
+                        return Err(self.runtime_error(
+                            "TypeError",
+                            format!("整数() 的进制参数必须是整数，收到「{}」", other.type_name()),
+                        ))
+                    }
+                    None => None,
+                };
                 if let Value::Str(s) = &v {
                     let t = s.trim();
-                    // 允许 0x/0o/0b 前缀与十进制。
-                    let parsed = if let Some(h) = t.strip_prefix("0x").or_else(|| t.strip_prefix("0X")) {
-                        i64::from_str_radix(h, 16).ok()
-                    } else if let Some(o) = t.strip_prefix("0o").or_else(|| t.strip_prefix("0O")) {
-                        i64::from_str_radix(o, 8).ok()
-                    } else if let Some(b) = t.strip_prefix("0b").or_else(|| t.strip_prefix("0B")) {
-                        i64::from_str_radix(b, 2).ok()
-                    } else {
-                        t.parse::<i64>().ok()
-                    };
-                    return match parsed {
-                        Some(n) => Ok(Value::Int(n)),
-                        None => match crate::bigint::大整数::从文本(t) {
-                            Some(b) => Ok(Value::整数(b)),
+                    if let Some(b) = base {
+                        if b != 0 && !(2..=36).contains(&b) {
+                            return Err(self.runtime_error(
+                                "ValueError",
+                                "整数() 的进制必须在 2 到 36 之间（0 表示自动）",
+                            ));
+                        }
+                        return match parse_int_text(t, b as u32) {
+                            Some(n) => Ok(n),
                             None => Err(self.runtime_error(
                                 "ValueError",
-                                format!("无法把文本“{}”转换成整数", t),
+                                format!("无法把文本“{}”按进制 {} 转换成整数", t, b),
                             )),
-                        },
+                        };
+                    }
+                    return match parse_int_text(t, 0) {
+                        Some(n) => Ok(n),
+                        None => Err(self.runtime_error(
+                            "ValueError",
+                            format!("无法把文本“{}”转换成整数", t),
+                        )),
                     };
+                }
+                if base.is_some() {
+                    return Err(self.runtime_error(
+                        "TypeError",
+                        "整数() 带进制参数时只接受文本",
+                    ));
                 }
                 if let Value::Big(b) = &v {
                     return Ok(Value::Big(b.clone()));
@@ -6693,7 +6930,7 @@ fn slots_of(t: &Rc<crate::types::TypeObject>) -> Option<Vec<String>> {
     let mut out: Vec<String> = Vec::new();
     let mut found = false;
     for ty in t.mro.borrow().iter() {
-        let v = ty.dict.borrow().get("__槽__").cloned();
+        let v = ty.dict.borrow().get("__槽__").cloned().or_else(|| ty.dict.borrow().get("__槽位__").cloned());
         if let Some(v) = v {
             found = true;
             match v {
@@ -7001,5 +7238,119 @@ fn set_like_items(v: &Value) -> Option<Vec<Value>> {
         Value::FrozenSet(s) => Some(s.as_ref().clone()),
         Value::DictView(d, k) => Some(crate::value::dict_view_items(d, *k)),
         _ => None,
+    }
+}
+
+/// 按进制解析整数文本；`base == 0` 时按 `0x/0o/0b` 前缀推断（默认十进制）。
+fn parse_int_text(text: &str, base: u32) -> Option<Value> {
+    let t = text.trim();
+    let lower = t.to_ascii_lowercase();
+    let (neg, rest) = if let Some(r) = lower.strip_prefix('-') {
+        (true, r.to_string())
+    } else if let Some(r) = lower.strip_prefix('+') {
+        (false, r.to_string())
+    } else {
+        (false, lower.clone())
+    };
+    let rest_clean: String = rest.chars().filter(|c| *c != '_').collect();
+    let (b, digits) = if base == 0 {
+        if let Some(r) = rest_clean.strip_prefix("0x") {
+            (16u32, r.to_string())
+        } else if let Some(r) = rest_clean.strip_prefix("0o") {
+            (8u32, r.to_string())
+        } else if let Some(r) = rest_clean.strip_prefix("0b") {
+            (2u32, r.to_string())
+        } else {
+            (10u32, rest_clean.clone())
+        }
+    } else {
+        let (b, digits) = if base == 16 {
+            match rest_clean.strip_prefix("0x") {
+                Some(r) => (16u32, r.to_string()),
+                None => (16u32, rest_clean.clone()),
+            }
+        } else if base == 8 {
+            match rest_clean.strip_prefix("0o") {
+                Some(r) => (8u32, r.to_string()),
+                None => (8u32, rest_clean.clone()),
+            }
+        } else if base == 2 {
+            match rest_clean.strip_prefix("0b") {
+                Some(r) => (2u32, r.to_string()),
+                None => (2u32, rest_clean.clone()),
+            }
+        } else {
+            (base, rest_clean.clone())
+        };
+        (b, digits)
+    };
+    if digits.is_empty() {
+        return None;
+    }
+    if let Ok(n) = i64::from_str_radix(&digits, b) {
+        return Some(Value::Int(if neg { -n } else { n }));
+    }
+    let big = crate::bigint::大整数::从文本基数(&digits, b)?;
+    Some(Value::整数(if neg { big.取负() } else { big }))
+}
+
+/// `%` 格式化里按宽度/标志补齐。
+fn pad_text(body: String, width: usize, left: bool, zero: bool, plus: bool, space: bool) -> String {
+    let negative = body.starts_with('-');
+    let sign = if negative {
+        ""
+    } else if plus {
+        "+"
+    } else if space {
+        " "
+    } else {
+        ""
+    };
+    let len = body.chars().count() + sign.chars().count();
+    if len >= width {
+        return format!("{}{}", sign, body);
+    }
+    let pad = width - len;
+    if left {
+        return format!("{}{}{}", sign, body, " ".repeat(pad));
+    }
+    if !zero {
+        return format!("{}{}{}", sign, " ".repeat(pad), body);
+    }
+    if let Some(rest) = body.strip_prefix('-') {
+        format!("-{}{}", "0".repeat(pad), rest)
+    } else {
+        format!("{}{}{}", sign, "0".repeat(pad), body)
+    }
+}
+
+/// `%g` 的近似实现。
+fn format_g(x: f64, p: usize, upper: bool) -> String {
+    if x == 0.0 {
+        return "0".to_string();
+    }
+    let exp = x.abs().log10().floor() as i32;
+    let s = if exp < -4 || exp >= p as i32 {
+        let mant = format!("{:.*e}", p.saturating_sub(1), x);
+        let (m, e) = mant.split_once('e').unwrap_or((mant.as_str(), "0"));
+        let mut m = m.to_string();
+        if m.contains('.') {
+            m = m.trim_end_matches('0').trim_end_matches('.').to_string();
+        }
+        let e: i32 = e.parse().unwrap_or(0);
+        format!("{}e{}{:02}", m, if e < 0 { '-' } else { '+' }, e.abs())
+    } else {
+        let decimals = (p as i32 - 1 - exp).max(0) as usize;
+        let s = format!("{:.*}", decimals, x);
+        if s.contains('.') {
+            s.trim_end_matches('0').trim_end_matches('.').to_string()
+        } else {
+            s
+        }
+    };
+    if upper {
+        s.to_uppercase()
+    } else {
+        s
     }
 }

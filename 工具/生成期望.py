@@ -1801,6 +1801,26 @@ print(os.path.isfile(os.path.join(d, "Scripts", "python.exe")))
 shutil.rmtree(d, ignore_errors=True)
 """
 
+CASES['100_语义补全'] = r'''
+print(round(2.5), round(3.5), round(-2.5), round(2.675, 2))
+print(int("ff", 16), int("10", 2), int("0x1f", 0), int("-ff", 16))
+print("%.2f" % 1.239, "%5d" % 42, "%05d" % 42, "%x" % 255, "%c" % 65)
+print({**{"甲": 1}, **{"乙": 2}})
+print(sorted({x for x in [1, 2, 3, 4] if x % 2 == 0}))
+class 限定:
+    __slots__ = ("甲",)
+    def __init__(self):
+        self.甲 = 1
+a = 限定()
+a.甲 = 9
+print(a.甲)
+try:
+    a.乙 = 1
+except AttributeError:
+    print("槽位拒绝")
+print("%(名前)s" % {"名前": "值"})
+'''
+
 for name, code in CASES.items():
     src = os.path.join(tmp, name + '.py')
     io.open(src, 'w', encoding='utf-8', newline='').write(code)
