@@ -31,7 +31,7 @@ fn 取实参(实参: &[值], i: usize) -> Result<值, 运行时错误> {
 
 fn 数值实参(实参: &[值], i: usize) -> Result<f64, 运行时错误> {
     let v = 取实参(实参, i)?;
-    match v.as_number() {
+    match v.取数值() {
         Some(n) => Ok(n.取浮点()),
         None => Err(运行时错误::新建(
             "TypeError",
@@ -298,7 +298,7 @@ fn 数学_精确求和(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运�
     let mut s = 0.0f64;
     let mut c = 0.0f64;
     for it in &项目 {
-        let x = it.as_number().map(|n| n.取浮点()).ok_or_else(|| 运行时错误::新建("TypeError", "精确求和 的元素必须是数值"))?;
+        let x = it.取数值().map(|n| n.取浮点()).ok_or_else(|| 运行时错误::新建("TypeError", "精确求和 的元素必须是数值"))?;
         let y = x - c;
         let t = s + y;
         c = (t - s) - y;
@@ -2298,8 +2298,8 @@ fn 日历_月块(year: i64, month: i64) -> Vec<String> {
 }
 
 fn 日历_月历文本(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let year = 取实参(&实参, 0)?.as_int().unwrap_or(1970);
-    let month = 取实参(&实参, 1)?.as_int().unwrap_or(1);
+    let year = 取实参(&实参, 0)?.取整数().unwrap_or(1970);
+    let month = 取实参(&实参, 1)?.取整数().unwrap_or(1);
     if !(1..=12).contains(&month) {
         return Err(运行时错误::新建("ValueError", "月份必须在 1 到 12 之间"));
     }
@@ -2312,7 +2312,7 @@ fn 日历_月历文本(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<�
 }
 
 fn 日历_年历文本(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let year = 取实参(&实参, 0)?.as_int().unwrap_or(1970);
+    let year = 取实参(&实参, 0)?.取整数().unwrap_or(1970);
     let names = [
         "January", "February", "March", "April", "May", "June",
         "July", "August", "September", "October", "November", "December",
@@ -2448,7 +2448,7 @@ fn 结构化格式(fmt: &str) -> Result<(结构化字节序, Vec<结构化项>),
 }
 
 fn 结构化写数字(输出: &mut Vec<u8>, order: 结构化字节序, code: char, v: &值) -> Result<(), 运行时错误> {
-    let as_int = |v: &值| -> Result<i64, 运行时错误> {
+    let 取整数 = |v: &值| -> Result<i64, 运行时错误> {
         match v {
             值::整数(i) => Ok(*i),
             值::布尔(b) => Ok(if *b { 1 } else { 0 }),
@@ -2464,20 +2464,20 @@ fn 结构化写数字(输出: &mut Vec<u8>, order: 结构化字节序, code: cha
         }
     };
     match code {
-        'b' => 输出.push(as_int(v)? as i8 as u8),
-        'B' => 输出.push(as_int(v)? as u8),
+        'b' => 输出.push(取整数(v)? as i8 as u8),
+        'B' => 输出.push(取整数(v)? as u8),
         'h' | 'H' => {
-            let n = as_int(v)? as i16 as u16;
+            let n = 取整数(v)? as i16 as u16;
             let bytes = if order == 结构化字节序::Little { n.to_le_bytes() } else { n.to_be_bytes() };
             输出.extend_from_slice(&bytes);
         }
         'i' | 'I' => {
-            let n = as_int(v)? as i32 as u32;
+            let n = 取整数(v)? as i32 as u32;
             let bytes = if order == 结构化字节序::Little { n.to_le_bytes() } else { n.to_be_bytes() };
             输出.extend_from_slice(&bytes);
         }
         'q' | 'Q' => {
-            let n = as_int(v)? as u64;
+            let n = 取整数(v)? as u64;
             let bytes = if order == 结构化字节序::Little { n.to_le_bytes() } else { n.to_be_bytes() };
             输出.extend_from_slice(&bytes);
         }
@@ -3509,7 +3509,7 @@ fn 数据交换_仅ASCII(vm: &mut 虚拟机) -> bool {
 fn 数据交换_缩进宽度(vm: &mut 虚拟机) -> Option<usize> {
     match 数据交换_可选关键字(vm, "缩进", "indent") {
         Some(值::空) => None,
-        Some(v) => v.as_int().map(|n| n.max(0) as usize),
+        Some(v) => v.取整数().map(|n| n.max(0) as usize),
         None => None,
     }
 }
@@ -4177,7 +4177,7 @@ fn 迭代工具_组合(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运�
 fn 迭代工具_排列(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 项目 = vm.迭代为列表(&取实参(&实参, 0)?)?;
     let r = match 实参.get(1) {
-        Some(v) => v.as_int().unwrap_or(项目.len() as i64),
+        Some(v) => v.取整数().unwrap_or(项目.len() as i64),
         None => 项目.len() as i64,
     };
     if r < 0 || r as usize > 项目.len() {
@@ -4502,7 +4502,7 @@ fn 迭代工具_循环(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运�
     let src = vm.迭代为列表(&取实参(&实参, 0)?)?;
     let n = match 实参.get(1) {
         Some(值::空) | None => 1i64,
-        Some(v) => v.as_int().unwrap_or(0),
+        Some(v) => v.取整数().unwrap_or(0),
     };
     let mut 输出: Vec<值> = Vec::new();
     for _ in 0..n {
@@ -4552,7 +4552,7 @@ fn 迭代工具_分叉(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运�
     let src = vm.迭代为列表(&取实参(&实参, 0)?)?;
     let n = match 实参.get(1) {
         Some(值::空) | None => 2i64,
-        Some(v) => v.as_int().unwrap_or(2),
+        Some(v) => v.取整数().unwrap_or(2),
     }
     .max(0);
     let mut 输出: Vec<值> = Vec::new();
@@ -4644,13 +4644,13 @@ fn 计数器最常见(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<�
             )))
         }
     };
-    let limit = 实参.get(1).and_then(|v| v.as_int());
+    let limit = 实参.get(1).and_then(|v| v.取整数());
     let pairs: Vec<(值, i64)> = {
         let b = d.borrow();
         b.键()
             .into_iter()
             .map(|k| {
-                let n = b.取(&k).and_then(|v| v.as_int()).unwrap_or(0);
+                let n = b.取(&k).and_then(|v| v.取整数()).unwrap_or(0);
                 (k, n)
             })
             .collect()
@@ -4706,7 +4706,7 @@ fn 队列左扩展(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行�
 fn 队列轮转(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let lst = 取列表(&取实参(&实参, 0)?, "轮转")?;
     let n = match 实参.get(1) {
-        Some(v) => v.as_int().unwrap_or(0),
+        Some(v) => v.取整数().unwrap_or(0),
         None => 1,
     };
     let mut b = lst.borrow_mut();
@@ -5313,7 +5313,7 @@ fn 数学_组合数(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值,
 fn 数学_排列数(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let n = 整数实参(&实参, 0)?;
     let k = match 实参.get(1) {
-        Some(v) => v.as_int().unwrap_or(n),
+        Some(v) => v.取整数().unwrap_or(n),
         None => n,
     };
     if n < 0 || k < 0 {
@@ -5902,7 +5902,7 @@ fn 正则_替换计数(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<�
     let repl_chars: Vec<char> = 交互解释器.chars().collect();
     let chars: Vec<char> = subject.chars().collect();
     let limit = match 实参.get(3) {
-        Some(v) => v.as_int().unwrap_or(0),
+        Some(v) => v.取整数().unwrap_or(0),
         None => 0,
     };
     let mut done = 0i64;
@@ -6828,10 +6828,10 @@ fn 队列_入队(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, �
     if 队列_类型(&对象) == "优先" {
         // 优先队列：按数值升序插入（相等时保持入队顺序）。
         let mut q = q.borrow_mut();
-        let n = v.as_number().map(|n| n.取浮点()).unwrap_or(f64::INFINITY);
+        let n = v.取数值().map(|n| n.取浮点()).unwrap_or(f64::INFINITY);
         let mut i = 0;
         while i < q.len() {
-            let cur = q[i].as_number().map(|n| n.取浮点()).unwrap_or(f64::INFINITY);
+            let cur = q[i].取数值().map(|n| n.取浮点()).unwrap_or(f64::INFINITY);
             if n < cur {
                 break;
             }

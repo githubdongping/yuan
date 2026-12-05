@@ -276,7 +276,7 @@ pub fn 安装(vm: &mut 虚拟机) -> Result<(), 运行时错误> {
 /// 不在任务里等待它，循环也会按时把它完成。
 fn 睡眠(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let secs = match 实参.first() {
-        Some(v) => match v.as_number() {
+        Some(v) => match v.取数值() {
             Some(n) => n.取浮点(),
             None => {
                 return Err(vm.构造运行时错误(
@@ -763,7 +763,7 @@ fn 求和(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> 
         };
         let mut c = 0.0f64;
         for it in &项目 {
-            let x = match it.as_number() {
+            let x = match it.取数值() {
                 Some(n) => n.取浮点(),
                 None => 0.0,
             };

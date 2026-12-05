@@ -333,7 +333,7 @@ fn 读代码对象(r: &mut 读器<'_>) -> Result<Rc<代码对象>, String> {
     let ninstrs = r.变量()? as usize;
     let mut instrs = Vec::with_capacity(ninstrs);
     for _ in 0..ninstrs {
-        let op = op_解码(r)?;
+        let op = 操作_解码(r)?;
         let line = r.变量()? as u32;
         let col = r.变量()? as u32;
         instrs.push(指令::新建(op, line, col));

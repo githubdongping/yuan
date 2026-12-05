@@ -907,7 +907,7 @@ pub fn 应用格式说明(
     }
     let ty = if cs.len() - idx >= 1 { cs[idx] } else { '\0' };
 
-    let numeric = v.as_number();
+    let numeric = v.取数值();
     let mut body: String;
     let mut negative = false;
     match ty {
@@ -1772,13 +1772,13 @@ fn 集合_更新(vm: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Resu
 fn 集合_交集更新(vm: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let s = 取集合(&实参, 0, "intersection_update")?;
     let 其他 = vm.迭代为列表(取实参(&实参, 1, "intersection_update")?)?;
-    s.borrow_mut().retain(|x| 集合_包含(&其他, x));
+    s.borrow_mut().保留(|x| 集合_包含(&其他, x));
     Ok(值::空)
 }
 fn 集合_差集更新(vm: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let s = 取集合(&实参, 0, "difference_update")?;
     let 其他 = vm.迭代为列表(取实参(&实参, 1, "difference_update")?)?;
-    s.borrow_mut().retain(|x| !集合_包含(&其他, x));
+    s.borrow_mut().保留(|x| !集合_包含(&其他, x));
     Ok(值::空)
 }
 fn 集合_对称差集更新(
@@ -3370,7 +3370,7 @@ fn 内存视图_转换(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec
             let l = l.borrow();
             let mut dims = Vec::with_capacity(l.len());
             for d in l.iter() {
-                match d.as_int() {
+                match d.取整数() {
                     Some(n) if n >= 0 => dims.push(n as usize),
                     _ => {
                         return Err(运行时错误::新建(
@@ -3385,7 +3385,7 @@ fn 内存视图_转换(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec
         Some(值::元组(tup)) => {
             let mut dims = Vec::with_capacity(tup.len());
             for d in tup.iter() {
-                match d.as_int() {
+                match d.取整数() {
                     Some(n) if n >= 0 => dims.push(n as usize),
                     _ => {
                         return Err(运行时错误::新建(

@@ -474,7 +474,7 @@ impl 操作 {
     }
 }
 
-pub fn op_解码(r: &mut 读器<'_>) -> Result<操作, String> {
+pub fn 操作_解码(r: &mut 读器<'_>) -> Result<操作, String> {
     let tag = r.读u16()?;
     Ok(match tag {
         0 => 操作::装载常量(r.变量()? as usize),

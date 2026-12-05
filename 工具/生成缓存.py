@@ -103,16 +103,16 @@ def 读类型(类型):
 
 
 def 枚举函数(名, 变体):
-    短 = {"BinOp": "binop", "UnOp": "unop", "CmpOp": "cmpop", "HandlerKind": "handlerkind", "BoolOp": "boolop"}[名]
+    短 = {"BinOp": "二元运算", "UnOp": "一元运算", "CmpOp": "比较运算", "HandlerKind": "处理器种类", "BoolOp": "布尔运算"}[名]
     行 = []
-    行.append("fn %s_id(x: &%s) -> u8 {" % (短, 名))
+    行.append("fn %s编号(x: &%s) -> u8 {" % (短, 名))
     行.append("    match x {")
     for idx, (v, _) in enumerate(变体):
         行.append("        %s::%s => %d," % (名, v, idx))
     行.append("    }")
     行.append("}")
     行.append("")
-    行.append("fn %s_from(id: u8) -> Option<%s> {" % (短, 名))
+    行.append("fn %s自编号(id: u8) -> Option<%s> {" % (短, 名))
     行.append("    Some(match id {")
     for idx, (v, _) in enumerate(变体):
         行.append("        %d => %s::%s," % (idx, 名, v))
@@ -148,8 +148,8 @@ def 编码分支(名, 变体):
             elif kind == "u8":
                 行.append("                w.u8(*%s);" % fname)
             elif kind == "enum":
-                短 = {"BinOp": "binop", "UnOp": "unop", "CmpOp": "cmpop", "HandlerKind": "handlerkind", "BoolOp": "boolop"}[ftype]
-                行.append("                w.u8(%s_id(%s));" % (短, fname))
+                短 = {"BinOp": "二元运算", "UnOp": "一元运算", "CmpOp": "比较运算", "HandlerKind": "处理器种类", "BoolOp": "布尔运算"}[ftype]
+                行.append("                w.u8(%s编号(%s));" % (短, fname))
             elif kind == "opt":
                 行.append("                w.u8(if %s.is_some() { 1 } else { 0 });" % fname)
                 行.append("                if let Some(x) = %s { w.var(*x as u64); }" % fname)
@@ -176,8 +176,8 @@ def 解码分支(名, 变体):
             elif kind == "u8":
                 reads.append("r.u8()?")
             elif kind == "enum":
-                短 = {"BinOp": "binop", "UnOp": "unop", "CmpOp": "cmpop", "HandlerKind": "handlerkind", "BoolOp": "boolop"}[ftype]
-                reads.append("%s_from(r.u8()?).ok_or_else(|| format!(\"未知 %s 编号\"))?" % (短, ftype))
+                短 = {"BinOp": "二元运算", "UnOp": "一元运算", "CmpOp": "比较运算", "HandlerKind": "处理器种类", "BoolOp": "布尔运算"}[ftype]
+                reads.append("%s自编号(r.u8()?).ok_or_else(|| format!(\"未知 %s 编号\"))?" % (短, ftype))
             elif kind == "opt":
                 reads.append("(if r.u8()? == 0 { None } else { Some(r.var()? as usize) })")
             elif kind == "vec":
@@ -193,7 +193,7 @@ def 解码分支(名, 变体):
 def main():
     code = 读("源码/字节码.rs")
     ast = 读("源码/语法树.rs")
-    op = 找枚举(code, "Op")
+    op = 找枚举(code, "操作")
     binop = 找枚举(ast, "BinOp")
     unop = 找枚举(ast, "UnOp")
     cmpop = 找枚举(ast, "CmpOp")
@@ -202,24 +202,24 @@ def main():
     out = []
     out.append("// 本文件由 工具/生成缓存.py 生成，请勿手改。")
     out.append("use crate::语法树::{BinOp, CmpOp, UnOp};")
-    out.append("use crate::字节码::{HandlerKind, Op};")
+    out.append("use crate::字节码::{处理器种类, 操作};")
     out.append("")
     out.append(枚举函数("BinOp", binop))
     out.append(枚举函数("UnOp", unop))
     out.append(枚举函数("CmpOp", cmpop))
     out.append(枚举函数("HandlerKind", handler))
-    out.append("impl Op {")
+    out.append("impl 操作 {")
     out.append("    pub fn 编码(&self, w: &mut 写器) {")
     out.append("        match self {")
-    out.append(编码分支("Op", op))
+    out.append(编码分支("操作", op))
     out.append("        }")
     out.append("    }")
     out.append("}")
     out.append("")
-    out.append("pub fn op_解码(r: &mut 读器<'_>) -> Result<Op, String> {")
+    out.append("pub fn 操作_解码(r: &mut 读器<'_>) -> Result<操作, String> {")
     out.append("    let tag = r.u16()?;")
     out.append("    Ok(match tag {")
-    out.append(解码分支("Op", op))
+    out.append(解码分支("操作", op))
     out.append('        _ => return Err(format!("未知操作码：{}", tag)),')
     out.append("    })")
     out.append("}")

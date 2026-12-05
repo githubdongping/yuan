@@ -2958,7 +2958,7 @@ impl 虚拟机 {
                     值::切片 { .. } => {
                         let 输出 = self.切片项目(&项目, idx)?;
                         Ok(值::字节串(Rc::new(
-                            输出.iter().map(|v| v.as_int().unwrap_or(0) as u8).collect(),
+                            输出.iter().map(|v| v.取整数().unwrap_or(0) as u8).collect(),
                         )))
                     }
                     其他 => Err(self.构造运行时错误(
@@ -2988,7 +2988,7 @@ impl 虚拟机 {
                     值::切片 { .. } => {
                         let 输出 = self.切片项目(&项目, idx)?;
                         Ok(值::字节数组(Rc::new(RefCell::new(
-                            输出.iter().map(|v| v.as_int().unwrap_or(0) as u8).collect(),
+                            输出.iter().map(|v| v.取整数().unwrap_or(0) as u8).collect(),
                         ))))
                     }
                     其他 => Err(self.构造运行时错误(
@@ -3289,7 +3289,7 @@ impl 虚拟机 {
         };
         let n = len as i64;
         let st = match step {
-            Some(s) => s.as_int().unwrap_or(1),
+            Some(s) => s.取整数().unwrap_or(1),
             None => 1,
         };
         if st == 0 {
@@ -3297,11 +3297,11 @@ impl 虚拟机 {
         }
         if st > 0 {
             let mut start = match lower {
-                Some(v) => v.as_int().unwrap_or(0),
+                Some(v) => v.取整数().unwrap_or(0),
                 None => 0,
             };
             let mut stop = match upper {
-                Some(v) => v.as_int().unwrap_or(n),
+                Some(v) => v.取整数().unwrap_or(n),
                 None => n,
             };
             if start < 0 {
@@ -3321,12 +3321,12 @@ impl 虚拟机 {
             // Python 的规则：负步长时缺省的起点是「末尾」，缺省的终点是「0 之前」（-1）。
             // 这个 -1 是**哨兵**，绝不能被当成显式负索引去加 n —— 否则 `[::-1]` 会算成空列表。
             let mut start = match lower {
-                Some(v) => v.as_int().unwrap_or(n - 1),
+                Some(v) => v.取整数().unwrap_or(n - 1),
                 None => n - 1,
             };
             let stop = match upper {
                 Some(v) => {
-                    let mut s = v.as_int().unwrap_or(-1);
+                    let mut s = v.取整数().unwrap_or(-1);
                     if s < 0 {
                         s += n;
                         if s < 0 {
@@ -4161,7 +4161,7 @@ impl 虚拟机 {
                 ));
             }
         }
-        if let (Some(x), Some(y)) = (a.as_number(), b.as_number()) {
+        if let (Some(x), Some(y)) = (a.取数值(), b.取数值()) {
             if matches!(op, 加 | 减 | 乘 | 除 | 整除 | 取模 | 幂) {
                 return Ok(self.数值运算(op, x, y)?);
             }
@@ -4308,8 +4308,8 @@ impl 虚拟机 {
         v: &值,
         prec: Option<usize>,
     ) -> Result<String, 运行时错误> {
-        let as_float = |v: &值| -> Option<f64> { v.as_number().map(|n| n.取浮点()) };
-        let as_int = |v: &值| -> Option<i128> {
+        let as_float = |v: &值| -> Option<f64> { v.取数值().map(|n| n.取浮点()) };
+        let 取整数 = |v: &值| -> Option<i128> {
             match v {
                 值::整数(n) => Some(*n as i128),
                 值::布尔(b) => Some(if *b { 1 } else { 0 }),
@@ -4328,7 +4328,7 @@ impl 虚拟机 {
             'r' | 'a' => self.表示(v),
             'd' | 'i' | 'u' => match v {
                 值::大整数(b) => Ok(b.到文本()),
-                _ => match as_int(v) {
+                _ => match 取整数(v) {
                     Some(n) => Ok(n.to_string()),
                     None => Err(self.构造运行时错误(
                         "TypeError",
@@ -4341,7 +4341,7 @@ impl 虚拟机 {
                     "TypeError",
                     "大整数的进制格式暂不支持",
                 )),
-                _ => match as_int(v) {
+                _ => match 取整数(v) {
                     Some(n) => Ok(match conv {
                         'x' => format!("{:x}", n),
                         'X' => format!("{:X}", n),
@@ -4840,7 +4840,7 @@ impl 虚拟机 {
                 if let 值::大整数(b) = a {
                     return Ok(值::大整数(b.clone()));
                 }
-                if let Some(n) = a.as_number() {
+                if let Some(n) = a.取数值() {
                     return Ok(match n {
                         crate::值模块::数值::整数(i) => 值::整数(i),
                         crate::值模块::数值::浮点(f) => 值::浮点(f),
@@ -4861,7 +4861,7 @@ impl 虚拟机 {
                 if let 值::大整数(b) = a {
                     return Ok(值::自动整数(b.取负()));
                 }
-                if let Some(n) = a.as_number() {
+                if let Some(n) = a.取数值() {
                     return Ok(match n {
                         crate::值模块::数值::整数(i) => 值::整数(-i),
                         crate::值模块::数值::浮点(f) => 值::浮点(-f),
@@ -4875,7 +4875,7 @@ impl 虚拟机 {
                     let r = b.取负().减(&转大整数(&值::整数(1)));
                     return Ok(值::自动整数(r));
                 }
-                if let Some(crate::值模块::数值::整数(i)) = a.as_number() {
+                if let Some(crate::值模块::数值::整数(i)) = a.取数值() {
                     return Ok(值::整数(!i));
                 }
                 self.槽一元(a, "__取反__", "__invert__")
@@ -4992,7 +4992,7 @@ impl 虚拟机 {
                 "复数之间不支持大小比较（只能比较是否相等）",
             ));
         }
-        if let (Some(x), Some(y)) = (a.as_number(), b.as_number()) {
+        if let (Some(x), Some(y)) = (a.取数值(), b.取数值()) {
             return Ok(x.取浮点().partial_cmp(&y.取浮点()));
         }
         if let (值::文本(x), 值::文本(y)) = (a, b) {
@@ -5047,10 +5047,10 @@ impl 虚拟机 {
                 let 项目 = crate::值模块::字典视图项目(d, *kind);
                 Ok(项目.iter().any(|x| x == item))
             }
-            值::内存视图(m) => match item.as_int() {
+            值::内存视图(m) => match item.取整数() {
                 Some(x) => Ok((0..m.元素个数())
                     .filter_map(|i| m.解码(i))
-                    .any(|v| v.as_int() == Some(x))),
+                    .any(|v| v.取整数() == Some(x))),
                 None => Ok(false),
             },
             值::实例(实例) => {
@@ -5450,7 +5450,7 @@ impl 虚拟机 {
                 if let 值::大整数(b) = &v {
                     return Ok(值::大整数(b.clone()));
                 }
-                return Ok(match v.as_number() {
+                return Ok(match v.取数值() {
                     Some(crate::值模块::数值::整数(i)) => 值::整数(i),
                     Some(crate::值模块::数值::浮点(f)) => 值::整数(f as i64),
                     None => 值::整数(0),
@@ -5471,7 +5471,7 @@ impl 虚拟机 {
                 if let 值::大整数(b) = &v {
                     return Ok(值::浮点(b.到_f64()));
                 }
-                return Ok(值::浮点(v.as_number().map(|n| n.取浮点()).unwrap_or(0.0)));
+                return Ok(值::浮点(v.取数值().map(|n| n.取浮点()).unwrap_or(0.0)));
             }
             "复数" => {
                 if 实参.len() >= 2 {
@@ -6886,7 +6886,7 @@ fn 整除取余(a: i64, b: i64) -> (i64, i64) {
 
 /// 两个值的「小于」比较（`值` 没实现 `Ord`，只能手写）。
 fn 值小于(a: &值, b: &值) -> bool {
-    match (a.as_number(), b.as_number()) {
+    match (a.取数值(), b.取数值()) {
         (Some(x), Some(y)) => x.取浮点() < y.取浮点(),
         _ => match (a, b) {
             (值::文本(x), 值::文本(y)) => x.as_ref() < y.as_ref(),

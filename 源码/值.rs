@@ -191,7 +191,7 @@ impl 内存视图对象 {
             return false;
         }
         let le = self.小端();
-        let n = match v.as_int() {
+        let n = match v.取整数() {
             Some(n) => n,
             None => match v {
                 值::浮点(f) => {
@@ -386,7 +386,7 @@ impl 集合值 {
             self.插入(v);
         }
     }
-    pub fn retain<F: FnMut(&值) -> bool>(&mut self, mut f: F) {
+    pub fn 保留<F: FnMut(&值) -> bool>(&mut self, mut f: F) {
         let mut new = Vec::with_capacity(self.条目.len());
         for v in self.条目.drain(..) {
             if f(&v) {
@@ -804,7 +804,7 @@ impl 值 {
     }
 
     /// 取整数值（布尔按 0/1）。
-    pub fn as_int(&self) -> Option<i64> {
+    pub fn 取整数(&self) -> Option<i64> {
         match self {
             值::布尔(b) => Some(*b as i64),
             值::整数(i) => Some(*i),
@@ -813,7 +813,7 @@ impl 值 {
     }
 
     /// 数值塔：整数与浮点数互转。
-    pub fn as_number(&self) -> Option<数值> {
+    pub fn 取数值(&self) -> Option<数值> {
         match self {
             值::布尔(b) => Some(数值::整数(*b as i64)),
             值::整数(i) => Some(数值::整数(*i)),
