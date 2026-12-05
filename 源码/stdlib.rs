@@ -3224,46 +3224,7 @@ pub fn install(vm: &mut Vm) -> Result<(), RuntimeError> {
     }
     let sys = build_system();
     vm.modules.borrow_mut().insert("系统".to_string(), sys);
-    // 别名：同一个模块对象挂多个名字。
-    let aliases = [
-        ("数据交换", "JSON"),
-        ("json", "JSON"),
-        ("datetime", "日期"),
-        ("itertools", "迭代工具"),
-        ("collections", "集合工具"),
-        ("re", "正则"),
-        ("functools", "函数工具"),
-        ("csv", "CSV"),
-        ("pathlib", "路径库"),
-        ("hashlib", "哈希"),
-        ("base64", "编码"),
-        ("binascii", "编码"),
-        ("statistics", "统计"),
-        ("calendar", "日历"),
-        ("struct", "结构化"),
-        ("pickle", "序列化"),
-        ("configparser", "配置"),
-        ("textwrap", "文本包装"),
-        ("pprint", "美化打印"),
-        ("string", "字符串常量"),
-        ("queue", "队列"),
-        ("typing", "类型注解"),
-        ("debug", "调试"),
-        ("zipfile", "压缩包"),
-        ("gzip", "压缩"),
-        ("sqlite3", "数据库"),
-        ("threading", "线程"),
-        ("socket", "网络套接字"),
-        ("subprocess", "子进程"),
-    ];
-    for (alias, real) in aliases {
-        // 先取值再插入：`if let Some(m) = borrow().get(..)` 会让不可变借用
-        // 活到整个 if 体结束，里面再 borrow_mut 会 panic。
-        let found = vm.modules.borrow().get(real).cloned();
-        if let Some(m) = found {
-            vm.modules.borrow_mut().insert(alias.to_string(), m);
-        }
-    }
+    // 纯中文：不再给模块挂英文别名。
     Ok(())
 }
 
@@ -3272,68 +3233,36 @@ pub fn is_builtin_module(name: &str) -> bool {
     matches!(
         name,
         "数学"
-            | "math"
             | "结构化"
-            | "struct"
             | "日历"
-            | "calendar"
             | "统计"
-            | "statistics"
             | "编码"
-            | "base64"
-            | "binascii"
             | "哈希"
-            | "hashlib"
             | "时间"
-            | "time"
             | "随机"
-            | "random"
             | "文件"
             | "路径"
             | "系统"
             | "配置"
-            | "configparser"
             | "文本包装"
-            | "textwrap"
             | "美化打印"
-            | "pprint"
             | "字符串常量"
-            | "string"
             | "队列"
-            | "queue"
             | "类型注解"
-            | "typing"
             | "调试"
-            | "debug"
             | "压缩包"
-            | "zipfile"
             | "压缩"
-            | "gzip"
             | "数据库"
-            | "sqlite3"
             | "线程"
-            | "threading"
             | "网络套接字"
-            | "socket"
             | "子进程" | "枚举" | "数据类" | "网络请求" | "调度" | "选择器" | "反汇编" | "虚拟环境"
-            | "subprocess"
-            | "JSON"
-            | "json"
             | "数据交换"
             | "日期"
-            | "datetime"
             | "迭代工具"
-            | "itertools"
             | "集合工具"
-            | "collections"
             | "正则"
-            | "re"
             | "函数工具"
-            | "functools"
-            | "CSV"
-            | "csv"
             | "路径库"
-            | "pathlib"
     )
 }
 
