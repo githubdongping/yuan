@@ -1801,6 +1801,19 @@ print(os.path.isfile(os.path.join(d, "Scripts", "python.exe")))
 shutil.rmtree(d, ignore_errors=True)
 """
 
+CASES['101_输入输出'] = r'''
+import io
+s = io.StringIO()
+print(s.write("甲乙\n丙"))
+print(s.tell())
+print(s.readline(), s.tell())
+print(s.read())
+b = io.BytesIO()
+print(b.write(b"abc"))
+print(list(b.getvalue()))
+print(list(b.read(2)))
+'''
+
 CASES['100_语义补全'] = r'''
 print(round(2.5), round(3.5), round(-2.5), round(2.675, 2))
 print(int("ff", 16), int("10", 2), int("0x1f", 0), int("-ff", 16))
