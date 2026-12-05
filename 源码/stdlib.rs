@@ -2152,7 +2152,7 @@ fn cal_year_text(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> 
             out.push('\n');
         }
     }
-    Ok(text_value(out))
+    Ok(text_value(out.trim_end_matches('\n').to_string()))
 }
 
 fn days_from_civil(y: i64, m: u32, d: u32) -> i64 {
@@ -3170,7 +3170,7 @@ fn build_unittest() -> Value {
 
 /// 把全部内建模块注册进 `Vm`。由 `Vm::new` 调用。
 pub fn install(vm: &mut Vm) -> Result<(), RuntimeError> {
-    let modules: [(&str, fn() -> Value); 26] = [
+    let modules: [(&str, fn() -> Value); 39] = [
         ("数学", build_math),
         ("时间", build_time),
         ("随机", build_random),
@@ -3197,6 +3197,19 @@ pub fn install(vm: &mut Vm) -> Result<(), RuntimeError> {
         ("日志", build_logging),
         ("命令行参数", build_argparse),
         ("单元测试", build_unittest),
+        ("配置", build_config),
+        ("文本包装", build_textwrap),
+        ("美化打印", build_pprint),
+        ("字符串常量", build_string_consts),
+        ("队列", build_queue),
+        ("类型注解", build_typing),
+        ("调试", build_debug),
+        ("压缩包", build_zip),
+        ("压缩", build_gzip),
+        ("数据库", build_db),
+        ("线程", build_thread),
+        ("网络套接字", build_socket),
+        ("子进程", build_subprocess),
     ];
     for (name, build) in modules {
         let m = build();
@@ -3222,6 +3235,19 @@ pub fn install(vm: &mut Vm) -> Result<(), RuntimeError> {
         ("calendar", "日历"),
         ("struct", "结构化"),
         ("pickle", "序列化"),
+        ("configparser", "配置"),
+        ("textwrap", "文本包装"),
+        ("pprint", "美化打印"),
+        ("string", "字符串常量"),
+        ("queue", "队列"),
+        ("typing", "类型注解"),
+        ("debug", "调试"),
+        ("zipfile", "压缩包"),
+        ("gzip", "压缩"),
+        ("sqlite3", "数据库"),
+        ("threading", "线程"),
+        ("socket", "网络套接字"),
+        ("subprocess", "子进程"),
     ];
     for (alias, real) in aliases {
         // 先取值再插入：`if let Some(m) = borrow().get(..)` 会让不可变借用
@@ -3258,6 +3284,32 @@ pub fn is_builtin_module(name: &str) -> bool {
             | "文件"
             | "路径"
             | "系统"
+            | "配置"
+            | "configparser"
+            | "文本包装"
+            | "textwrap"
+            | "美化打印"
+            | "pprint"
+            | "字符串常量"
+            | "string"
+            | "队列"
+            | "queue"
+            | "类型注解"
+            | "typing"
+            | "调试"
+            | "debug"
+            | "压缩包"
+            | "zipfile"
+            | "压缩"
+            | "gzip"
+            | "数据库"
+            | "sqlite3"
+            | "线程"
+            | "threading"
+            | "网络套接字"
+            | "socket"
+            | "子进程"
+            | "subprocess"
             | "JSON"
             | "json"
             | "数据交换"
@@ -5697,7 +5749,8 @@ fn re_finditer(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(Value::List(Rc::new(RefCell::new(out))))
 }
 
-fn build_re() -> Value {
+#[allow(dead_code)]
+fn build_re_旧() -> Value {
     let mut b = ModBuilder::new();
     b.func("搜索", "search", re_search);
     b.func("全部匹配", "findall", re_findall);
@@ -5747,10 +5800,116 @@ fn ft_partial(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     })))
 }
 
+thread_local! {
+    static FT_MEMO_TYPE: std::cell::RefCell<Option<Rc<crate::types::TypeObject>>> =
+        std::cell::RefCell::new(None);
+}
+
+fn ft_memo_type(vm: &mut Vm) -> Result<Rc<crate::types::TypeObject>, RuntimeError> {
+    if let Some(t) = FT_MEMO_TYPE.with(|c| c.borrow().clone()) {
+        return Ok(t);
+    }
+    let mut d: HashMap<String, Value> = HashMap::new();
+    d.insert(
+        "__调用__".to_string(),
+        Value::Builtin(BuiltinFunc::new("__调用__", "__call__", ft_memo_call, "")),
+    );
+    let t = crate::types::type_new(
+        "缓存函数",
+        &[vm.btypes.object_type.clone()],
+        d,
+        crate::types::TypeKind::Object,
+        false,
+    )?;
+    FT_MEMO_TYPE.with(|c| {
+        *c.borrow_mut() = Some(t.clone());
+    });
+    Ok(t)
+}
+
+fn ft_memo(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+    let f = want(&args, 0)?;
+    let mut fields: HashMap<String, Value> = HashMap::new();
+    fields.insert("被包装".to_string(), f);
+    fields.insert("缓存".to_string(), Value::new_dict(crate::value::PyDict::new()));
+    fields.insert("顺序".to_string(), Value::new_list(Vec::new()));
+    fields.insert("上限".to_string(), Value::None);
+    let t = ft_memo_type(vm)?;
+    Ok(Value::new_instance_with(&t, fields))
+}
+
+fn ft_lru(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+    let v = ft_memo(vm, args.clone())?;
+    let n = match args.get(1) {
+        Some(Value::Int(i)) => *i,
+        _ => -1,
+    };
+    if let Value::Instance(inst) = &v {
+        inst.borrow_mut()
+            .dict
+            .borrow_mut()
+            .insert("上限".to_string(), Value::Int(n));
+    }
+    Ok(v)
+}
+
+fn ft_memo_call(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+    let inst = match want(&args, 0)? {
+        Value::Instance(i) => i,
+        _ => return Err(text("缓存函数调用需要实例")),
+    };
+    let call_args = args[1..].to_vec();
+    let key = format!("{:?}", call_args);
+    let (cache, order, limit, wrapped) = {
+        let i = inst.borrow();
+        let d = i.dict.borrow();
+        let cache = match d.get("缓存") {
+            Some(Value::Dict(v)) => Some(v.clone()),
+            _ => None,
+        };
+        let order = match d.get("顺序") {
+            Some(Value::List(v)) => Some(v.clone()),
+            _ => None,
+        };
+        let limit = d.get("上限").cloned().unwrap_or(Value::None);
+        let wrapped = d.get("被包装").cloned();
+        (cache, order, limit, wrapped)
+    };
+    let cache = cache.ok_or_else(|| text("缓存函数缺少缓存"))?;
+    let order = order.ok_or_else(|| text("缓存函数缺少顺序"))?;
+    let wrapped = wrapped.ok_or_else(|| text("缓存函数缺少被包装函数"))?;
+    let kv = Value::Str(Rc::from(key.as_str()));
+    let cached = cache.borrow().get(&kv).cloned();
+    if let Some(v) = cached {
+        let mut o = order.borrow_mut();
+        o.retain(|x| *x != kv);
+        o.push(kv);
+        return Ok(v);
+    }
+    let result = vm.call_value(&wrapped, call_args, vec![])?;
+    cache.borrow_mut().insert(kv.clone(), result.clone());
+    {
+        let mut o = order.borrow_mut();
+        o.retain(|x| *x != kv);
+        o.push(kv);
+        if let Value::Int(n) = limit {
+            if n >= 0 {
+                while o.len() > n as usize {
+                    let old = o.remove(0);
+                    cache.borrow_mut().remove(&old);
+                }
+            }
+        }
+    }
+    Ok(result)
+}
+
 fn build_functools() -> Value {
     let mut b = ModBuilder::new();
     b.func("归约", "reduce", ft_reduce);
     b.func("部分", "partial", ft_partial);
+    b.func("缓存", "cache", ft_memo);
+    b.func("最近最少使用", "lru_cache", ft_lru);
     b.finish("函数工具")
 }
 
@@ -6506,3 +6665,6 @@ fn q_clear(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
     Ok(Value::None)
 }
 
+include!("标准库补充.rs");
+
+include!("正则引擎.rs");
