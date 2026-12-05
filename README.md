@@ -23,6 +23,9 @@ cargo build --release
 # 执行一段代码
 .\target\release\源语言.exe -c "打印('你好，世界')"
 
+# 像 python -m 一样运行模块（找 模块名.y / 模块名\__main__.y / 模块名\__init__.y）
+.\target\release\源语言.exe -m 模块名 参数…
+
 # 交互式解释器（会回显表达式的值；双击 exe 打开的就是它）
 .\target\release\源语言.exe
 

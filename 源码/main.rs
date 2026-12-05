@@ -985,6 +985,39 @@ fn 运行() -> ExitCode {
         };
     }
 
+    // `-m 模块名`：按 CPython 的习惯在当前目录（以及 `源语言路径`）里
+    // 找 `模块名.y`、`模块名\__main__.y`、`模块名\__init__.y` 执行。
+    if rest[0] == "-m" {
+        if rest.len() < 2 {
+            eprintln!("错误：-m 后面缺少模块名");
+            return ExitCode::FAILURE;
+        }
+        let name = &rest[1];
+        let found = 定位模块(name);
+        let path = match found {
+            Some(p) => p,
+            None => {
+                eprintln!(
+                    "错误：找不到模块「{}」（找过当前目录与 源语言路径 下的 {}.y / {}\\__main__.y / {}\\__init__.y）",
+                    name, name, name, name
+                );
+                return ExitCode::FAILURE;
+            }
+        };
+        let src = match std::fs::read_to_string(&path) {
+            Ok(s) => s,
+            Err(e) => {
+                eprintln!("错误：无法读取模块「{}」：{}", path.display(), e);
+                return ExitCode::FAILURE;
+            }
+        };
+        let shown = path.display().to_string();
+        return match run_source_args(&src, &shown, dump, &rest[2..]) {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(_) => ExitCode::FAILURE,
+        };
+    }
+
     let path = &rest[0];
     let src = match std::fs::read_to_string(path) {
         Ok(s) => s,
@@ -999,9 +1032,37 @@ fn 运行() -> ExitCode {
     }
 }
 
+/// `-m 模块名` 的模块定位：当前目录优先，其次 `源语言路径` 里的目录。
+/// 依次尝试 `名字.y`、`名字\__main__.y`、`名字\__init__.y`。
+fn 定位模块(name: &str) -> Option<std::path::PathBuf> {
+    let mut dirs: Vec<std::path::PathBuf> = Vec::new();
+    if let Ok(cwd) = std::env::current_dir() {
+        dirs.push(cwd);
+    }
+    if let Ok(extra) = std::env::var("源语言路径") {
+        for part in extra.split(';') {
+            let p = part.trim();
+            if !p.is_empty() {
+                dirs.push(std::path::PathBuf::from(p));
+            }
+        }
+    }
+    for dir in dirs {
+        for cand in [
+            dir.join(format!("{}.y", name)),
+            dir.join(name).join("__main__.y"),
+            dir.join(name).join("__init__.y"),
+        ] {
+            if cand.is_file() {
+                return Some(cand);
+            }
+        }
+    }
+    None
+}
+
 /// 取出可执行文件尾部内嵌的源码（若本程序不是打包产物则返回 `None`）。
-fn embedded_source() -> Option<String> {
-    let exe = std::env::current_exe().ok()?;
+fn embedded_source() -> Option<String> {    let exe = std::env::current_exe().ok()?;
     let mut f = std::fs::File::open(&exe).ok()?;
     let len = f.metadata().ok()?.len();
     if len < PACK_TAIL {
