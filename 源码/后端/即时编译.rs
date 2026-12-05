@@ -45,11 +45,11 @@ const PAGE_SIZE: usize = 4096;
 /// 析构时释放内存；`入口()` 返回的地址可以直接 `transmute` 成函数指针。
 pub struct 可执行缓冲 {
     #[cfg(windows)]
-    mem: *mut u8,
+    内存: *mut u8,
     #[cfg(windows)]
-    size: usize,
+    大小: usize,
     #[cfg(not(windows))]
-    _empty: (),
+    空: (),
 }
 
 impl 可执行缓冲 {
@@ -60,23 +60,23 @@ impl 可执行缓冲 {
         }
         #[cfg(windows)]
         {
-            let size = (code.len() + PAGE_SIZE - 1) & !(PAGE_SIZE - 1);
-            let mem = unsafe {
+            let 大小 = (code.len() + PAGE_SIZE - 1) & !(PAGE_SIZE - 1);
+            let 内存 = unsafe {
                 VirtualAlloc(
                     std::ptr::null_mut(),
-                    size,
+                    大小,
                     MEM_COMMIT | MEM_RESERVE,
                     PAGE_EXECUTE_READWRITE,
                 )
             } as *mut u8;
-            if mem.is_null() {
+            if 内存.is_null() {
                 return Err("VirtualAlloc 申请可执行内存失败".to_string());
             }
             unsafe {
-                std::ptr::copy_nonoverlapping(code.as_ptr(), mem, code.len());
-                FlushInstructionCache(GetCurrentProcess(), mem as *const c_void, code.len());
+                std::ptr::copy_nonoverlapping(code.as_ptr(), 内存, code.len());
+                FlushInstructionCache(GetCurrentProcess(), 内存 as *const c_void, code.len());
             }
-            Ok(可执行缓冲 { mem, size })
+            Ok(可执行缓冲 { 内存, 大小 })
         }
         #[cfg(not(windows))]
         {
@@ -89,7 +89,7 @@ impl 可执行缓冲 {
     pub fn 入口(&self) -> *const u8 {
         #[cfg(windows)]
         {
-            self.mem
+            self.内存
         }
         #[cfg(not(windows))]
         {
@@ -101,7 +101,7 @@ impl 可执行缓冲 {
     pub fn 已分配(&self) -> usize {
         #[cfg(windows)]
         {
-            self.size
+            self.大小
         }
         #[cfg(not(windows))]
         {
@@ -113,11 +113,11 @@ impl 可执行缓冲 {
 #[cfg(windows)]
 impl Drop for 可执行缓冲 {
     fn drop(&mut self) {
-        if !self.mem.is_null() {
+        if !self.内存.is_null() {
             unsafe {
-                VirtualFree(self.mem as *mut c_void, 0, MEM_RELEASE);
+                VirtualFree(self.内存 as *mut c_void, 0, MEM_RELEASE);
             }
-            self.mem = std::ptr::null_mut();
+            self.内存 = std::ptr::null_mut();
         }
     }
 }

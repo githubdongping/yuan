@@ -62,23 +62,23 @@ pub fn 解析_源码(src: &str, filename: &str) -> Result<语法树::模块节�
     let 名称 = filename.clone();
     以大栈运行(
         move || {
-            let tokens = 词法器::词法分析(&src, &filename).map_err(解析失败::from)?;
-            解析_内层(tokens, &filename)
+            let 记号表 = 词法器::词法分析(&src, &filename).map_err(解析失败::from)?;
+            解析_内层(记号表, &filename)
         },
         &名称,
     )
 }
 
 /// 从已词法化的 token 流解析。
-pub fn 解析为(tokens: Vec<记号>, filename: &str) -> Result<语法树::模块节点, 编译错误> {
+pub fn 解析为(记号表: Vec<记号>, filename: &str) -> Result<语法树::模块节点, 编译错误> {
     let filename = filename.to_string();
     let 名称 = filename.clone();
-    以大栈运行(move || 解析_内层(tokens, &filename), &名称)
+    以大栈运行(move || 解析_内层(记号表, &filename), &名称)
 }
 
 /// 真正的解析过程（在大栈线程里跑）。
-fn 解析_内层(tokens: Vec<记号>, filename: &str) -> Result<语法树::模块节点, 解析失败> {
-    let mut p = 解析器对象::新建(tokens, filename);
+fn 解析_内层(记号表: Vec<记号>, filename: &str) -> Result<语法树::模块节点, 解析失败> {
+    let mut p = 解析器对象::新建(记号表, filename);
     p.解析_模块().map_err(解析失败::from)
 }
 
@@ -123,7 +123,7 @@ where
 /// `a[b]` 与 `a[b:]` 在 AST 里无法区分。
 enum 下标形式 {
     /// 普通下标 `a[b]`。
-    Index(语法树::表达式),
+    下标(语法树::表达式),
     /// 切片 `a[b:c]`、`a[b:]`、`a[:c]`、`a[::2]`。
     切片(Option<语法树::表达式>, Option<语法树::表达式>, Option<语法树::表达式>),
 }
@@ -135,7 +135,7 @@ enum 下标形式 {
 /// 递归下降解析器。
 struct 解析器对象 {
     /// 记号流（词法器保证以 `EndMarker` 结尾）。
-    tokens: Vec<记号>,
+    记号表: Vec<记号>,
     /// 当前游标。
     位置: usize,
     /// 报错时使用的文件名。
@@ -148,7 +148,7 @@ struct 解析器对象 {
 
 impl 解析器对象 {
     /// 新建解析器。
-    fn 新建(tokens: Vec<记号>, filename: &str) -> Self {
+    fn 新建(记号表: Vec<记号>, filename: &str) -> Self {
         let file: Rc<str> = Rc::from(filename);
         let end = 记号 {
             种类: 记号种类::结束标记,
@@ -156,7 +156,7 @@ impl 解析器对象 {
             列: 0,
         };
         解析器对象 {
-            tokens,
+            记号表,
             位置: 0,
             文件名: file,
             end,
@@ -168,12 +168,12 @@ impl 解析器对象 {
 
     /// 当前记号。
     fn 预看(&self) -> &记号 {
-        self.tokens.get(self.位置).unwrap_or(&self.end)
+        self.记号表.get(self.位置).unwrap_or(&self.end)
     }
 
     /// 从当前位置往后第 `n` 个记号。
     fn 在位置预看(&self, n: usize) -> &记号 {
-        self.tokens.get(self.位置 + n).unwrap_or(&self.end)
+        self.记号表.get(self.位置 + n).unwrap_or(&self.end)
     }
 
     /// 当前记号的位置（语句的起始位置）。
@@ -187,8 +187,8 @@ impl 解析器对象 {
 
     /// 消费当前记号并前进。
     fn 前进(&mut self) -> 记号 {
-        let tok = self.tokens.get(self.位置).cloned().unwrap_or_else(|| self.end.clone());
-        if self.位置 < self.tokens.len() {
+        let tok = self.记号表.get(self.位置).cloned().unwrap_or_else(|| self.end.clone());
+        if self.位置 < self.记号表.len() {
             self.位置 += 1;
         }
         tok
@@ -1477,7 +1477,7 @@ impl 解析器对象 {
                 };
             } else if self.在运算符("[") {
                 match self.解析_下标()? {
-                    下标形式::Index(index) => {
+                    下标形式::下标(index) => {
                         e = 语法树::表达式::下标形式 {
                             值: Box::new(e),
                             index: Box::new(index),
@@ -1603,7 +1603,7 @@ impl 解析器对象 {
         }
         self.期待运算符("]")?;
         match lower {
-            Some(e) => Ok(下标形式::Index(e)),
+            Some(e) => Ok(下标形式::下标(e)),
             None => Err(self.错误("语法错误：下标表达式缺失")),
         }
     }
@@ -1716,11 +1716,11 @@ impl 解析器对象 {
             match &seg.种类 {
                 格式化段种类::字面(s) => parts.push(语法树::格式化部分::字面(s.clone())),
                 格式化段种类::表达式 {
-                    tokens,
+                    记号表,
                     conv,
                     spec,
                 } => {
-                    let expr = self.解析_表达式记号(tokens, line, col)?;
+                    let expr = self.解析_表达式记号(记号表, line, col)?;
                     match (conv, spec) {
                         // 转换符与格式规格同时出现时优先保留转换符
                         // TODO(ast)：`格式化部分` 无法同时表达转换符与格式规格。
@@ -1743,11 +1743,11 @@ impl 解析器对象 {
     /// 字段末尾出错时，用它兜底报错位置。
     fn 解析_表达式记号(
         &self,
-        tokens: &[记号],
+        记号表: &[记号],
         line: u32,
         col: u32,
     ) -> Result<语法树::表达式, 编译错误> {
-        if tokens.is_empty() {
+        if 记号表.is_empty() {
             return Err(编译错误 {
                 消息: "语法错误：f-字符串 的替换字段为空".to_string(),
                 文件: self.文件名.clone(),
@@ -1755,7 +1755,7 @@ impl 解析器对象 {
                 列: col,
             });
         }
-        let mut sub = 解析器对象::新建(tokens.to_vec(), &self.文件名);
+        let mut sub = 解析器对象::新建(记号表.to_vec(), &self.文件名);
         sub.解析_表达式().map_err(|e| {
             if e.行 == 0 {
                 编译错误 {
@@ -2268,16 +2268,16 @@ fn 渲染说明符(spec: &[格式化段]) -> String {
     for seg in spec {
         match &seg.种类 {
             格式化段种类::字面(s) => 输出.push_str(s),
-            格式化段种类::表达式 { tokens, .. } => 输出.push_str(&渲染记号(tokens)),
+            格式化段种类::表达式 { 记号表, .. } => 输出.push_str(&渲染记号(记号表)),
         }
     }
     输出
 }
 
 /// 由记号流反推源码文本（仅用于 f-字符串 格式规格里的嵌套字段）。
-fn 渲染记号(tokens: &[记号]) -> String {
+fn 渲染记号(记号表: &[记号]) -> String {
     let mut 输出 = String::new();
-    for t in tokens {
+    for t in 记号表 {
         match &t.种类 {
             记号种类::名字(n) => 输出.push_str(n),
             记号种类::关键字实参(k) => 输出.push_str(k.英文名()),

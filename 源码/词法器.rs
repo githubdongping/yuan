@@ -65,7 +65,7 @@ pub enum 格式化段种类 {
     /// 替换字段 `{表达式}`。
     表达式 {
         /// 表达式词法分析的结果，可直接交给语法分析器。
-        tokens: Vec<记号>,
+        记号表: Vec<记号>,
         /// 转换符：`r` / `s` / `a`。
         conv: Option<char>,
         /// 格式规格 `{表达式:>10}`，同样按嵌套规则切分。
@@ -153,11 +153,11 @@ const 文本前缀: &[&str] = &[
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 struct 文本前缀 {
     /// 原始字符串：不处理转义。
-    raw: bool,
+    原文: bool,
     /// 字节串字面量。
-    bytes: bool,
+    字节: bool,
     /// f-字符串。
-    fstring: bool,
+    格式化串: bool,
 }
 
 /// 词法分析器内部状态。
@@ -173,19 +173,19 @@ struct 词法分析器 {
     /// 当前列号（1 起）。
     列: u32,
     /// 记号流。
-    tokens: Vec<记号>,
+    记号表: Vec<记号>,
     /// 缩进栈，栈底恒为 0。
-    indents: Vec<u32>,
+    缩进表: Vec<u32>,
     /// 括号深度：大于 0 时换行不产生任何记号。
-    paren_depth: u32,
+    括号深度: u32,
     /// 是否位于物理行首（用于计算缩进）。
-    at_line_start: bool,
+    行首: bool,
     /// 行号基准：嵌套词法分析（f-字符串 字段）时用来把行号对齐回原文件。
-    line_base: u32,
+    行基址: u32,
     /// 当前记号的起始行（相对 `line_base`）。
-    tok_line: u32,
+    记号行: u32,
     /// 当前记号的起始列（1 起）。
-    tok_col: u32,
+    记号列: u32,
 }
 
 impl 词法分析器 {
@@ -210,13 +210,13 @@ impl 词法分析器 {
             位置: 0,
             行: 1,
             列: 1,
-            tokens: Vec::new(),
-            indents: vec![0],
-            paren_depth: 0,
-            at_line_start: true,
-            line_base: 1,
-            tok_line: 1,
-            tok_col: 1,
+            记号表: Vec::new(),
+            缩进表: vec![0],
+            括号深度: 0,
+            行首: true,
+            行基址: 1,
+            记号行: 1,
+            记号列: 1,
         }
     }
 
@@ -250,7 +250,7 @@ impl 词法分析器 {
         编译错误 {
             消息: message.into(),
             文件: self.文件名.clone(),
-            行: self.行 + self.line_base - 1,
+            行: self.行 + self.行基址 - 1,
             列: self.列,
         }
     }
@@ -262,10 +262,10 @@ impl 词法分析器 {
     fn 压入(&mut self, kind: 记号种类) {
         let tok = 记号 {
             种类: kind,
-            行: self.tok_line + self.line_base - 1,
-            列: self.tok_col,
+            行: self.记号行 + self.行基址 - 1,
+            列: self.记号列,
         };
-        self.tokens.push(tok);
+        self.记号表.push(tok);
     }
 
     // -- 主循环 ---------------------------------------------------------
@@ -274,7 +274,7 @@ impl 词法分析器 {
     fn 运行(&mut self) -> Result<(), 编译错误> {
         loop {
             // 物理行首：先算缩进，再决定这一行是否真的开始一条语句。
-            if self.paren_depth == 0 && self.at_line_start {
+            if self.括号深度 == 0 && self.行首 {
                 let width = self.测量缩进();
                 match self.当前() {
                     // 文件结束
@@ -292,15 +292,15 @@ impl 词法分析器 {
                     }
                     _ => {}
                 }
-                self.tok_line = self.行;
-                self.tok_col = self.列;
+                self.记号行 = self.行;
+                self.记号列 = self.列;
                 self.处理缩进(width)?;
-                self.at_line_start = false;
+                self.行首 = false;
             }
 
             // 记号起点：随后所有 `push` 都用它作为行列。
-            self.tok_line = self.行;
-            self.tok_col = self.列;
+            self.记号行 = self.行;
+            self.记号列 = self.列;
 
             let c = match self.当前() {
                 None => break,
@@ -315,11 +315,11 @@ impl 词法分析器 {
                 // 换行
                 '\n' => {
                     self.前进();
-                    if self.paren_depth > 0 {
+                    if self.括号深度 > 0 {
                         // 括号内的隐式续行：不产生任何记号
                     } else {
                         self.压入(记号种类::换行);
-                        self.at_line_start = true;
+                        self.行首 = true;
                     }
                 }
                 // 注释
@@ -354,15 +354,15 @@ impl 词法分析器 {
 
     /// 收尾：补 换行、补齐 取消缩进、压入 结束标记。
     fn 完成(&mut self) {
-        let ends_with_newline = matches!(self.tokens.last().map(|t| &t.种类), Some(记号种类::换行));
+        let ends_with_newline = matches!(self.记号表.last().map(|t| &t.种类), Some(记号种类::换行));
         // 只有注释或空白的文件不产生任何语句行，也就不能有换行记号，
         // 否则解析器会把它当成一条空语句。
-        if !ends_with_newline && !self.tokens.is_empty() {
+        if !ends_with_newline && !self.记号表.is_empty() {
             self.压入(记号种类::换行);
         }
         // 栈底恒为 0，所以这里弹出的个数就是缩进层数。
-        while self.indents.len() > 1 {
-            self.indents.pop();
+        while self.缩进表.len() > 1 {
+            self.缩进表.pop();
             self.压入(记号种类::取消缩进);
         }
         self.压入(记号种类::结束标记);
@@ -396,16 +396,16 @@ impl 词法分析器 {
 
     /// 根据缩进宽度发出 缩进 / 取消缩进。
     fn 处理缩进(&mut self, width: u32) -> Result<(), 编译错误> {
-        let top = self.indents.last().copied().unwrap_or(0);
+        let top = self.缩进表.last().copied().unwrap_or(0);
         if width > top {
-            self.indents.push(width);
+            self.缩进表.push(width);
             self.压入(记号种类::缩进);
         } else if width < top {
-            while self.indents.last().copied().unwrap_or(0) > width {
-                self.indents.pop();
+            while self.缩进表.last().copied().unwrap_or(0) > width {
+                self.缩进表.pop();
                 self.压入(记号种类::取消缩进);
             }
-            if self.indents.last().copied().unwrap_or(0) != width {
+            if self.缩进表.last().copied().unwrap_or(0) != width {
                 return Err(self.错误(format!(
                     "缩进不一致：第 {} 列的缩进与任何外层缩进层级都不匹配",
                     width + 1
@@ -495,8 +495,8 @@ impl 词法分析器 {
                 }
                 // 括号深度：括号内的换行不产生 换行/缩进/取消缩进。
                 match *op {
-                    "(" | "[" | "{" => self.paren_depth += 1,
-                    ")" | "]" | "}" => self.paren_depth = self.paren_depth.saturating_sub(1),
+                    "(" | "[" | "{" => self.括号深度 += 1,
+                    ")" | "]" | "}" => self.括号深度 = self.括号深度.saturating_sub(1),
                     _ => {}
                 }
                 self.压入(记号种类::操作((*op).to_string()));
@@ -637,9 +637,9 @@ impl 词法分析器 {
             _ => return None,
         }
         let prefix = 文本前缀 {
-            raw: 文本错误.contains('r') || 文本错误.contains('R'),
-            bytes: 文本错误.contains('b') || 文本错误.contains('B'),
-            fstring: 文本错误.contains('f') || 文本错误.contains('F'),
+            原文: 文本错误.contains('r') || 文本错误.contains('R'),
+            字节: 文本错误.contains('b') || 文本错误.contains('B'),
+            格式化串: 文本错误.contains('f') || 文本错误.contains('F'),
         };
         Some((prefix, 文本错误.chars().count()))
     }
@@ -668,20 +668,20 @@ impl 词法分析器 {
             self.前进();
         }
 
-        let kind = if prefix.fstring {
-            let segs = self.词法f字符串主体(prefix.raw, triple, quote)?;
+        let kind = if prefix.格式化串 {
+            let segs = self.词法f字符串主体(prefix.原文, triple, quote)?;
             记号种类::格式文本(segs)
         } else {
-            if prefix.bytes {
+            if prefix.字节 {
                 // TODO(bytes)：字节串字面量目前按普通字符串处理并解码成文本，
                 // 等 `值::字节串` 就绪后应改为保存原始字节。
             }
-            let 文本错误 = self.词法字符串主体(prefix.raw, triple, quote)?;
+            let 文本错误 = self.词法字符串主体(prefix.原文, triple, quote)?;
             记号种类::文本(文本错误)
         };
         Ok(记号 {
             种类: kind,
-            行: line + self.line_base - 1,
+            行: line + self.行基址 - 1,
             列: col,
         })
     }
@@ -740,7 +740,7 @@ impl 词法分析器 {
     }
 
     /// 扫描普通字符串的正文（不含引号）。
-    fn 词法字符串主体(&mut self, raw: bool, triple: bool, quote: char) -> Result<String, 编译错误> {
+    fn 词法字符串主体(&mut self, 原文: bool, triple: bool, quote: char) -> Result<String, 编译错误> {
         let mut 输出 = String::new();
         loop {
             let c = match self.当前() {
@@ -764,7 +764,7 @@ impl 词法分析器 {
                 return Ok(输出);
             }
             if c == '\\' {
-                if raw {
+                if 原文 {
                     // 原始字符串：反斜杠与其后的字符都原样保留
                     输出.push('\\');
                     self.前进();
@@ -788,7 +788,7 @@ impl 词法分析器 {
     // -- f-字符串 --------------------------------------------------------
 
     /// 扫描 f-字符串 正文，返回片段序列。
-    fn 词法f字符串主体(&mut self, raw: bool, triple: bool, quote: char) -> Result<Vec<格式化段>, 编译错误> {
+    fn 词法f字符串主体(&mut self, 原文: bool, triple: bool, quote: char) -> Result<Vec<格式化段>, 编译错误> {
         let mut segs: Vec<格式化段> = Vec::new();
         let mut lit = String::new();
         loop {
@@ -816,7 +816,7 @@ impl 词法分析器 {
             match c {
                 // 转义
                 '\\' => {
-                    if raw {
+                    if 原文 {
                         lit.push('\\');
                         self.前进();
                         if let Some(c2) = self.当前() {
@@ -840,7 +840,7 @@ impl 词法分析器 {
                 }
                 // 替换字段
                 '{' => {
-                    let (seg, self_doc) = self.词法f字符串字段(raw)?;
+                    let (seg, self_doc) = self.词法f字符串字段(原文)?;
                     if !lit.is_empty() {
                         segs.push(格式化段 {
                             种类: 格式化段种类::字面(std::mem::take(&mut lit)),
@@ -874,7 +874,7 @@ impl 词法分析器 {
     ///
     /// 返回 `(字段, 自文档化前缀)`：后者只在 `f"{x=}"` 这种写法下非空，
     /// 此时 `x=` 这段字面量需要插到表达式结果之前。
-    fn 词法f字符串字段(&mut self, raw: bool) -> Result<(格式化段, Option<String>), 编译错误> {
+    fn 词法f字符串字段(&mut self, 原文: bool) -> Result<(格式化段, Option<String>), 编译错误> {
         let field_line = self.行;
         self.前进(); // '{'
         let expr_start = self.位置;
@@ -941,7 +941,7 @@ impl 词法分析器 {
                     if expr_end.is_none() {
                         expr_end = Some(self.位置);
                     }
-                    spec = Some(self.词法f字符串规格(raw)?);
+                    spec = Some(self.词法f字符串规格(原文)?);
                     break;
                 }
                 // 自文档化等号 `f"{x=}"`
@@ -961,9 +961,9 @@ impl 词法分析器 {
         let expr_end = expr_end.unwrap_or(self.位置);
         let expr_src: String = self.chars[expr_start..expr_end].iter().collect();
         // 递归调用同一个词法器：字段内部因此支持中文关键字与嵌套 f-字符串。
-        let mut tokens = 在位置词法分析(&expr_src, &self.文件名, field_line + self.line_base - 1)?;
-        if matches!(tokens.last().map(|t| &t.种类), Some(记号种类::结束标记)) {
-            tokens.pop();
+        let mut 记号表 = 在位置词法分析(&expr_src, &self.文件名, field_line + self.行基址 - 1)?;
+        if matches!(记号表.last().map(|t| &t.种类), Some(记号种类::结束标记)) {
+            记号表.pop();
         }
         let self_doc_prefix = if self_doc {
             // `f"{x=}"`：把 "x=" 作为字面量插到表达式之前
@@ -974,7 +974,7 @@ impl 词法分析器 {
         Ok((
             格式化段 {
                 种类: 格式化段种类::表达式 {
-                    tokens,
+                    记号表,
                     conv,
                     spec,
                 },
@@ -984,7 +984,7 @@ impl 词法分析器 {
     }
 
     /// 解析格式规格 `{表达式:>10}` 中的 `:...` 部分。
-    fn 词法f字符串规格(&mut self, raw: bool) -> Result<Vec<格式化段>, 编译错误> {
+    fn 词法f字符串规格(&mut self, 原文: bool) -> Result<Vec<格式化段>, 编译错误> {
         self.前进(); // ':'
         let mut segs: Vec<格式化段> = Vec::new();
         let mut lit = String::new();
@@ -1007,7 +1007,7 @@ impl 词法分析器 {
                 }
                 // 嵌套字段，例如 `f"{x:{宽度}}"`
                 '{' => {
-                    let (seg, self_doc) = self.词法f字符串字段(raw)?;
+                    let (seg, self_doc) = self.词法f字符串字段(原文)?;
                     if !lit.is_empty() {
                         segs.push(格式化段 {
                             种类: 格式化段种类::字面(std::mem::take(&mut lit)),
@@ -1031,7 +1031,7 @@ impl 词法分析器 {
                     return Ok(segs);
                 }
                 '\\' => {
-                    if raw {
+                    if 原文 {
                         lit.push('\\');
                         self.前进();
                         if let Some(c2) = self.当前() {
@@ -1088,11 +1088,11 @@ pub fn 词法分析(src: &str, filename: &str) -> Result<Vec<记号>, 编译错�
 }
 
 /// 词法分析，并指定源码首行对应的原始行号（f-字符串 嵌套时用）。
-fn 在位置词法分析(src: &str, filename: &str, line_base: u32) -> Result<Vec<记号>, 编译错误> {
+fn 在位置词法分析(src: &str, filename: &str, 行基址: u32) -> Result<Vec<记号>, 编译错误> {
     let mut lx = 词法分析器::新建(src, filename);
-    lx.line_base = line_base;
+    lx.行基址 = 行基址;
     lx.运行()?;
-    Ok(lx.tokens)
+    Ok(lx.记号表)
 }
 
 /// 标识符首字符：Unicode 字母或下划线。

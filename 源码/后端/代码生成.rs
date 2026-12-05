@@ -115,26 +115,26 @@ fn 编译函数(f: &函数定义) -> Result<原生函数, String> {
 }
 
 struct 循环上下文 {
-    continue_to: usize,
-    breaks: Vec<usize>,
+    继续目标: usize,
+    跳出表: Vec<usize>,
 }
 
-struct 函数编译器<'a> {
-    f: &'a 函数定义,
-    a: 汇编,
+struct 函数编译器<'基址> {
+    f: &'基址 函数定义,
+    基址: 汇编,
     /// 变量名 → 栈槽编号（0 起，槽 i 位于 `rbp - 8*(i+1)`）。
     槽位表: HashMap<String, usize>,
-    nslots: usize,
+    槽数: usize,
     元数: usize,
-    epilogue_jumps: Vec<usize>,
+    尾声跳转: Vec<usize>,
     修补: Vec<调用修补>,
-    loops: Vec<循环上下文>,
+    循环栈: Vec<循环上下文>,
     /// `sub rsp, imm32` 里那个 imm32 的偏移，函数体编完才知道帧多大。
-    frame_patch: usize,
+    帧补丁: usize,
 }
 
-impl<'a> 函数编译器<'a> {
-    fn 新建(f: &'a 函数定义) -> 函数编译器<'a> {
+impl<'基址> 函数编译器<'基址> {
+    fn 新建(f: &'基址 函数定义) -> 函数编译器<'基址> {
         let mut slots = HashMap::new();
         let mut 元数 = 0;
         for p in f.实参.仅位置.iter().chain(f.实参.实参.iter()) {
@@ -143,14 +143,14 @@ impl<'a> 函数编译器<'a> {
         }
         函数编译器 {
             f,
-            a: 汇编::新建(),
+            基址: 汇编::新建(),
             槽位表: slots,
-            nslots: 元数,
+            槽数: 元数,
             元数,
-            epilogue_jumps: Vec::new(),
+            尾声跳转: Vec::new(),
             修补: Vec::new(),
-            loops: Vec::new(),
-            frame_patch: 0,
+            循环栈: Vec::new(),
+            帧补丁: 0,
         }
     }
 
@@ -159,36 +159,36 @@ impl<'a> 函数编译器<'a> {
         if self.元数 > 4 {
             return Err("超过 4 个参数暂不原生编译".to_string());
         }
-        self.a.压入(寄存器::帧指针);
-        self.a.移动寄存器(寄存器::帧指针, 寄存器::栈指针);
+        self.基址.压入(寄存器::帧指针);
+        self.基址.移动寄存器(寄存器::帧指针, 寄存器::栈指针);
         // `sub rsp, imm32` 固定 7 字节（48 81 EC + imm32），先占位、后回填。
-        self.frame_patch = self.a.当前位置() + 3;
-        self.a.减立即(寄存器::栈指针, 0);
+        self.帧补丁 = self.基址.当前位置() + 3;
+        self.基址.减立即(寄存器::栈指针, 0);
         for i in 0..self.元数 {
             let r = 寄存器::实参(i).ok_or_else(|| "参数寄存器不足".to_string())?;
-            self.a.存基址指针(-(8 * (i as i32 + 1)), r);
+            self.基址.存基址指针(-(8 * (i as i32 + 1)), r);
         }
         let body: Vec<_> = self.f.函数体.clone();
         for s in &body {
             self.语句(&s.节点)?;
         }
         // 函数体自然结束：整数函数必须有返回值，这里兜个 0。
-        self.a.清零(寄存器::累加寄存器);
+        self.基址.清零(寄存器::累加寄存器);
         Ok(())
     }
 
     fn 完成(mut self) -> 原生函数 {
-        let epilogue = self.a.当前位置();
-        for at in std::mem::take(&mut self.epilogue_jumps) {
-            self.a.补丁到(at, epilogue);
+        let epilogue = self.基址.当前位置();
+        for at in std::mem::take(&mut self.尾声跳转) {
+            self.基址.补丁到(at, epilogue);
         }
-        self.a.移动寄存器(寄存器::栈指针, 寄存器::帧指针);
-        self.a.弹出元素(寄存器::帧指针);
-        self.a.返回();
+        self.基址.移动寄存器(寄存器::栈指针, 寄存器::帧指针);
+        self.基址.弹出元素(寄存器::帧指针);
+        self.基址.返回();
         // 回填帧大小（16 字节对齐）。
-        let 帧 = (8 * self.nslots + 15) & !15;
-        let mut bytes = self.a.转入字节();
-        bytes[self.frame_patch..self.frame_patch + 4].copy_from_slice(&(帧 as i32).to_le_bytes());
+        let 帧 = (8 * self.槽数 + 15) & !15;
+        let mut bytes = self.基址.转入字节();
+        bytes[self.帧补丁..self.帧补丁 + 4].copy_from_slice(&(帧 as i32).to_le_bytes());
         原生函数 {
             名称: self.f.名称.clone(),
             元数: self.元数,
@@ -208,8 +208,8 @@ impl<'a> 函数编译器<'a> {
         if let Some(i) = self.槽位表.get(名称) {
             return *i;
         }
-        let i = self.nslots;
-        self.nslots += 1;
+        let i = self.槽数;
+        self.槽数 += 1;
         self.槽位表.insert(名称.to_string(), i);
         i
     }
@@ -219,8 +219,8 @@ impl<'a> 函数编译器<'a> {
             语句::返回(v) => {
                 let v = v.as_ref().ok_or_else(|| "整数函数必须 `返回` 一个值".to_string())?;
                 self.表达式(v)?;
-                let j = self.a.跳转占位();
-                self.epilogue_jumps.push(j);
+                let j = self.基址.跳转占位();
+                self.尾声跳转.push(j);
                 Ok(())
             }
             语句::空语句 => Ok(()),
@@ -230,15 +230,15 @@ impl<'a> 函数编译器<'a> {
             }
             语句::如果 { test, body, orelse } => {
                 self.条件跳转若假(test)?;
-                let to_else = self.a.条件跳转占位(条件::相等);
+                let to_else = self.基址.条件跳转占位(条件::相等);
                 self.循环体(body)?;
                 if orelse.is_empty() {
-                    self.a.补丁此处(to_else);
+                    self.基址.补丁此处(to_else);
                 } else {
-                    let to_end = self.a.跳转占位();
-                    self.a.补丁此处(to_else);
+                    let to_end = self.基址.跳转占位();
+                    self.基址.补丁此处(to_else);
                     self.循环体(orelse)?;
-                    self.a.补丁此处(to_end);
+                    self.基址.补丁此处(to_end);
                 }
                 Ok(())
             }
@@ -248,37 +248,37 @@ impl<'a> 函数编译器<'a> {
                     // 第一版先不接，免得编出「跳出也执行」的错误行为。
                     return Err("`当 … 否则` 暂不原生编译".to_string());
                 }
-                let top = self.a.当前位置();
+                let top = self.基址.当前位置();
                 self.条件跳转若假(test)?;
-                let to_end = self.a.条件跳转占位(条件::相等);
-                self.loops.push(循环上下文 { continue_to: top, breaks: Vec::new() });
+                let to_end = self.基址.条件跳转占位(条件::相等);
+                self.循环栈.push(循环上下文 { 继续目标: top, 跳出表: Vec::new() });
                 self.循环体(body)?;
-                let ctx = self.loops.pop().unwrap();
-                let to_top = self.a.跳转占位();
-                self.a.补丁到(to_top, ctx.continue_to);
-                self.a.补丁此处(to_end);
-                for b in ctx.breaks {
-                    self.a.补丁此处(b);
+                let ctx = self.循环栈.pop().unwrap();
+                let to_top = self.基址.跳转占位();
+                self.基址.补丁到(to_top, ctx.继续目标);
+                self.基址.补丁此处(to_end);
+                for b in ctx.跳出表 {
+                    self.基址.补丁此处(b);
                 }
                 Ok(())
             }
             语句::跳出 => {
                 let ctx = self
-                    .loops
+                    .循环栈
                     .last_mut()
                     .ok_or_else(|| "`跳出` 只能出现在循环里".to_string())?;
-                let j = self.a.跳转占位();
-                ctx.breaks.push(j);
+                let j = self.基址.跳转占位();
+                ctx.跳出表.push(j);
                 Ok(())
             }
             语句::继续 => {
                 let ctx = self
-                    .loops
+                    .循环栈
                     .last()
                     .ok_or_else(|| "`继续` 只能出现在循环里".to_string())?;
-                let to = ctx.continue_to;
-                let j = self.a.跳转占位();
-                self.a.补丁到(j, to);
+                let to = ctx.继续目标;
+                let j = self.基址.跳转占位();
+                self.基址.补丁到(j, to);
                 Ok(())
             }
             语句::赋值 { targets, 值 } => {
@@ -301,13 +301,13 @@ impl<'a> 函数编译器<'a> {
                     _ => return Err("增强赋值的目标必须是变量".to_string()),
                 };
                 let slot = self.槽读(&名称)?;
-                self.a.取基址指针(寄存器::累加寄存器, -(8 * (slot as i32 + 1)));
-                self.a.压入(寄存器::累加寄存器);
+                self.基址.取基址指针(寄存器::累加寄存器, -(8 * (slot as i32 + 1)));
+                self.基址.压入(寄存器::累加寄存器);
                 self.表达式(值)?;
-                self.a.移动寄存器(寄存器::计数寄存器, 寄存器::累加寄存器);
-                self.a.弹出元素(寄存器::累加寄存器);
+                self.基址.移动寄存器(寄存器::计数寄存器, 寄存器::累加寄存器);
+                self.基址.弹出元素(寄存器::累加寄存器);
                 self.算术(*op)?;
-                self.a.存基址指针(-(8 * (slot as i32 + 1)), 寄存器::累加寄存器);
+                self.基址.存基址指针(-(8 * (slot as i32 + 1)), 寄存器::累加寄存器);
                 Ok(())
             }
             其他 => Err(format!("暂不原生编译的语句：{}", 语句名(其他))),
@@ -326,7 +326,7 @@ impl<'a> 函数编译器<'a> {
         match t {
             表达式::名字(n) => {
                 let slot = self.槽写(n);
-                self.a.存基址指针(-(8 * (slot as i32 + 1)), 寄存器::累加寄存器);
+                self.基址.存基址指针(-(8 * (slot as i32 + 1)), 寄存器::累加寄存器);
                 Ok(())
             }
             _ => Err("赋值目标只能是变量".to_string()),
@@ -336,7 +336,7 @@ impl<'a> 函数编译器<'a> {
     /// 求值条件并把 `0` 与「非零」分开：结果留在标志位上，随后用 `jcc`。
     fn 条件跳转若假(&mut self, e: &表达式) -> Result<(), String> {
         self.表达式(e)?;
-        self.a.测试(寄存器::累加寄存器, 寄存器::累加寄存器);
+        self.基址.测试(寄存器::累加寄存器, 寄存器::累加寄存器);
         Ok(())
     }
 
@@ -344,15 +344,15 @@ impl<'a> 函数编译器<'a> {
     fn 算术(&mut self, op: 二元运算) -> Result<(), String> {
         match op {
             二元运算::加 => {
-                self.a.加法(寄存器::累加寄存器, 寄存器::计数寄存器);
+                self.基址.加法(寄存器::累加寄存器, 寄存器::计数寄存器);
                 Ok(())
             }
             二元运算::减 => {
-                self.a.减法(寄存器::累加寄存器, 寄存器::计数寄存器);
+                self.基址.减法(寄存器::累加寄存器, 寄存器::计数寄存器);
                 Ok(())
             }
             二元运算::乘 => {
-                self.a.有符号乘(寄存器::累加寄存器, 寄存器::计数寄存器);
+                self.基址.有符号乘(寄存器::累加寄存器, 寄存器::计数寄存器);
                 Ok(())
             }
             二元运算::整除 => {
@@ -362,12 +362,12 @@ impl<'a> 函数编译器<'a> {
             二元运算::取模 => {
                 // `a % b` 等价于 `a - (a // b) * b`，直接借道取整除法，
                 // 这样负数的符号规则自动与 Python 一致（结果与除数同号）。
-                self.a.压入(寄存器::累加寄存器);
+                self.基址.压入(寄存器::累加寄存器);
                 self.发射地板除();
-                self.a.有符号乘(寄存器::累加寄存器, 寄存器::计数寄存器);
-                self.a.移动寄存器(寄存器::寄存器十一, 寄存器::累加寄存器);
-                self.a.弹出元素(寄存器::累加寄存器);
-                self.a.减法(寄存器::累加寄存器, 寄存器::寄存器十一);
+                self.基址.有符号乘(寄存器::累加寄存器, 寄存器::计数寄存器);
+                self.基址.移动寄存器(寄存器::寄存器十一, 寄存器::累加寄存器);
+                self.基址.弹出元素(寄存器::累加寄存器);
+                self.基址.减法(寄存器::累加寄存器, 寄存器::寄存器十一);
                 Ok(())
             }
             其他 => Err(format!("暂不原生编译的运算：{:?}", 其他)),
@@ -376,51 +376,51 @@ impl<'a> 函数编译器<'a> {
 
     /// `rax = rax // rcx`，按 Python 的**向下取整**（x86 `idiv` 是向零取整）。
     fn 发射地板除(&mut self) {
-        self.a.符号扩展();
-        self.a.有符号除(寄存器::计数寄存器);
+        self.基址.符号扩展();
+        self.基址.有符号除(寄存器::计数寄存器);
         // `idiv` 之后标志位是**未定义**的，必须自己 `test rdx, rdx`。
-        self.a.测试(寄存器::数据寄存器, 寄存器::数据寄存器);
+        self.基址.测试(寄存器::数据寄存器, 寄存器::数据寄存器);
         // 余数非零且与除数异号 ⇒ 商要再减一。
-        let skip_a = self.a.条件跳转占位(条件::相等); // rdx == 0 → 已整除
-        self.a.移动寄存器(寄存器::寄存器十一, 寄存器::数据寄存器);
-        self.a.按位异或(寄存器::寄存器十一, 寄存器::计数寄存器);
-        self.a.测试(寄存器::寄存器十一, 寄存器::寄存器十一);
-        let skip_b = self.a.条件跳转占位(条件::非符号); // 同号 → 不用调
-        self.a.减立即(寄存器::累加寄存器, 1);
-        self.a.补丁此处(skip_a);
-        self.a.补丁此处(skip_b);
+        let skip_a = self.基址.条件跳转占位(条件::相等); // rdx == 0 → 已整除
+        self.基址.移动寄存器(寄存器::寄存器十一, 寄存器::数据寄存器);
+        self.基址.按位异或(寄存器::寄存器十一, 寄存器::计数寄存器);
+        self.基址.测试(寄存器::寄存器十一, 寄存器::寄存器十一);
+        let skip_b = self.基址.条件跳转占位(条件::非符号); // 同号 → 不用调
+        self.基址.减立即(寄存器::累加寄存器, 1);
+        self.基址.补丁此处(skip_a);
+        self.基址.补丁此处(skip_b);
     }
 
     fn 表达式(&mut self, e: &表达式) -> Result<(), String> {
         match e {
             表达式::整数(i) => {
-                self.a.移动立即64(寄存器::累加寄存器, *i);
+                self.基址.移动立即64(寄存器::累加寄存器, *i);
                 Ok(())
             }
             表达式::布尔(b) => {
-                self.a.移动立即64(寄存器::累加寄存器, *b as i64);
+                self.基址.移动立即64(寄存器::累加寄存器, *b as i64);
                 Ok(())
             }
             表达式::名字(n) => {
                 let slot = self.槽读(n)?;
-                self.a.取基址指针(寄存器::累加寄存器, -(8 * (slot as i32 + 1)));
+                self.基址.取基址指针(寄存器::累加寄存器, -(8 * (slot as i32 + 1)));
                 Ok(())
             }
             表达式::二元运算 { left, op, right } => {
                 self.表达式(left)?;
-                self.a.压入(寄存器::累加寄存器);
+                self.基址.压入(寄存器::累加寄存器);
                 self.表达式(right)?;
-                self.a.移动寄存器(寄存器::计数寄存器, 寄存器::累加寄存器);
-                self.a.弹出元素(寄存器::累加寄存器);
+                self.基址.移动寄存器(寄存器::计数寄存器, 寄存器::累加寄存器);
+                self.基址.弹出元素(寄存器::累加寄存器);
                 self.算术(*op)
             }
             表达式::一元运算 { op, operand } => {
                 self.表达式(operand)?;
                 match op {
-                    一元运算::负 => self.a.取负值(寄存器::累加寄存器),
+                    一元运算::负 => self.基址.取负值(寄存器::累加寄存器),
                     一元运算::正 => {}
                     一元运算::非 => self.发射布尔来自条件(条件::相等),
-                    一元运算::按位取反 => self.a.取反值(寄存器::累加寄存器),
+                    一元运算::按位取反 => self.基址.取反值(寄存器::累加寄存器),
                 }
                 Ok(())
             }
@@ -438,11 +438,11 @@ impl<'a> 函数编译器<'a> {
                     其他 => return Err(format!("暂不原生编译的比较：{:?}", 其他)),
                 };
                 self.表达式(left)?;
-                self.a.压入(寄存器::累加寄存器);
+                self.基址.压入(寄存器::累加寄存器);
                 self.表达式(&comparators[0])?;
-                self.a.移动寄存器(寄存器::计数寄存器, 寄存器::累加寄存器);
-                self.a.弹出元素(寄存器::累加寄存器);
-                self.a.比较指令(寄存器::累加寄存器, 寄存器::计数寄存器);
+                self.基址.移动寄存器(寄存器::计数寄存器, 寄存器::累加寄存器);
+                self.基址.弹出元素(寄存器::累加寄存器);
+                self.基址.比较指令(寄存器::累加寄存器, 寄存器::计数寄存器);
                 self.发射布尔来自条件(cond);
                 Ok(())
             }
@@ -456,27 +456,27 @@ impl<'a> 函数编译器<'a> {
                 };
                 // `与`：第一项为假就假；`或`：第一项为真就真。
                 self.表达式(&values[0])?;
-                self.a.测试(寄存器::累加寄存器, 寄存器::累加寄存器);
-                let to_short = self.a.条件跳转占位(short);
+                self.基址.测试(寄存器::累加寄存器, 寄存器::累加寄存器);
+                let to_short = self.基址.条件跳转占位(short);
                 self.表达式(&values[1])?;
-                self.a.测试(寄存器::累加寄存器, 寄存器::累加寄存器);
-                let from_b = self.a.条件跳转占位(short);
-                self.a.移动立即64(寄存器::累加寄存器, 1);
-                let done = self.a.跳转占位();
-                self.a.补丁此处(to_short);
-                self.a.补丁此处(from_b);
-                self.a.移动立即64(寄存器::累加寄存器, 0);
-                self.a.补丁此处(done);
+                self.基址.测试(寄存器::累加寄存器, 寄存器::累加寄存器);
+                let from_b = self.基址.条件跳转占位(short);
+                self.基址.移动立即64(寄存器::累加寄存器, 1);
+                let done = self.基址.跳转占位();
+                self.基址.补丁此处(to_short);
+                self.基址.补丁此处(from_b);
+                self.基址.移动立即64(寄存器::累加寄存器, 0);
+                self.基址.补丁此处(done);
                 Ok(())
             }
             表达式::条件表达式 { test, body, orelse } => {
                 self.条件跳转若假(test)?;
-                let to_else = self.a.条件跳转占位(条件::相等);
+                let to_else = self.基址.条件跳转占位(条件::相等);
                 self.表达式(body)?;
-                let to_end = self.a.跳转占位();
-                self.a.补丁此处(to_else);
+                let to_end = self.基址.跳转占位();
+                self.基址.补丁此处(to_else);
                 self.表达式(orelse)?;
-                self.a.补丁此处(to_end);
+                self.基址.补丁此处(to_end);
                 Ok(())
             }
             表达式::调用 { 函数, 实参, 关键字表 } => {
@@ -487,24 +487,24 @@ impl<'a> 函数编译器<'a> {
                 if !关键字表.is_empty() {
                     return Err("关键字实参暂不原生编译".to_string());
                 }
-                if 实参.iter().any(|a| a.名称.is_some()) {
+                if 实参.iter().any(|基址| 基址.名称.is_some()) {
                     return Err("实参解包暂不原生编译".to_string());
                 }
                 if 实参.len() > 4 {
                     return Err("超过 4 个实参暂不原生编译".to_string());
                 }
                 // 逐个求值并压栈，再倒序弹进参数寄存器。
-                for a in 实参 {
-                    self.表达式(&a.值项)?;
-                    self.a.压入(寄存器::累加寄存器);
+                for 基址 in 实参 {
+                    self.表达式(&基址.值项)?;
+                    self.基址.压入(寄存器::累加寄存器);
                 }
                 for i in (0..实参.len()).rev() {
                     let r = 寄存器::实参(i).ok_or_else(|| "参数寄存器不足".to_string())?;
-                    self.a.弹出元素(r);
+                    self.基址.弹出元素(r);
                 }
-                let 位置 = self.a.当前位置() + 2;
-                self.a.移动立即64(寄存器::寄存器十, 0);
-                self.a.调用寄存器(寄存器::寄存器十);
+                let 位置 = self.基址.当前位置() + 2;
+                self.基址.移动立即64(寄存器::寄存器十, 0);
+                self.基址.调用寄存器(寄存器::寄存器十);
                 self.修补.push(调用修补 { 位置: 位置, 目标: 名称, 参数个数: 实参.len() });
                 Ok(())
             }
@@ -516,8 +516,8 @@ impl<'a> 函数编译器<'a> {
     ///
     /// `mov` 不影响标志位，所以先清 `rax` 再 `setcc`，天然把高 56 位清零。
     fn 发射布尔来自条件(&mut self, cond: 条件) {
-        self.a.移动立即32(寄存器::累加寄存器, 0);
-        self.a.设置条件码(cond, 寄存器::累加寄存器);
+        self.基址.移动立即32(寄存器::累加寄存器, 0);
+        self.基址.设置条件码(cond, 寄存器::累加寄存器);
     }
 }
 
@@ -589,7 +589,7 @@ fn 表达式名(e: &表达式) -> &'static str {
 /// 这里拿到缓冲区实际地址后一次性回填成 `基址 + 目标函数偏移`。
 pub struct 即时编译模块 {
     缓冲: crate::后端::即时编译::可执行缓冲,
-    addrs: HashMap<String, usize>,
+    地址表: HashMap<String, usize>,
 }
 
 
@@ -654,19 +654,19 @@ impl 即时编译模块 {
                 std::ptr::write_unaligned(at, 地址);
             }
         }
-        let mut addrs = HashMap::new();
+        let mut 地址表 = HashMap::new();
         for (i, f) in m.函数.iter().enumerate() {
-            addrs.insert(f.名称.clone(), base + l.偏移[i]);
+            地址表.insert(f.名称.clone(), base + l.偏移[i]);
         }
-        Ok(即时编译模块 { 缓冲: buf, addrs })
+        Ok(即时编译模块 { 缓冲: buf, 地址表 })
     }
 
     pub fn 地址(&self, 名称: &str) -> Option<usize> {
-        self.addrs.get(名称).copied()
+        self.地址表.get(名称).copied()
     }
 
     pub fn 名称表(&self) -> Vec<&str> {
-        let mut v: Vec<&str> = self.addrs.keys().map(|s| s.as_str()).collect();
+        let mut v: Vec<&str> = self.地址表.keys().map(|s| s.as_str()).collect();
         v.sort_unstable();
         v
     }
@@ -684,8 +684,8 @@ impl 即时编译模块 {
         let 地址 = self.地址(名称).ok_or_else(|| format!("没有编译过函数 `{}`", 名称))?;
         type F = extern "system" fn(i64, i64, i64, i64) -> i64;
         let f: F = std::mem::transmute(地址);
-        let a = |i: usize| 实参.get(i).copied().unwrap_or(0);
-        Ok(f(a(0), a(1), a(2), a(3)))
+        let 基址 = |i: usize| 实参.get(i).copied().unwrap_or(0);
+        Ok(f(基址(0), 基址(1), 基址(2), 基址(3)))
     }
 
     /// 缓冲区字节数（测试与诊断用）。

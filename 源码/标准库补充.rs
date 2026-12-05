@@ -358,13 +358,13 @@ fn 压缩包写文件(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<�
 
 #[derive(Clone)]
 struct 数据库表 {
-    columns: Vec<String>,
-    rows: Vec<Vec<值>>,
+    列数: Vec<String>,
+    行数: Vec<Vec<值>>,
 }
 
 #[derive(Clone, Default)]
 struct 数据库状态 {
-    tables: Vec<(String, 数据库表)>,
+    表集: Vec<(String, 数据库表)>,
 }
 
 thread_local! {
@@ -399,8 +399,8 @@ fn 数据库值(tok: &str) -> 值 {
     }
 }
 
-fn 数据行相等(row: &[值], columns: &[String], cond_col: &str, cond_val: &值) -> bool {
-    match columns.iter().position(|c| c == cond_col) {
+fn 数据行相等(row: &[值], 列数: &[String], cond_col: &str, cond_val: &值) -> bool {
+    match 列数.iter().position(|c| c == cond_col) {
         Some(i) => row.get(i).map(|v| v == cond_val).unwrap_or(false),
         None => false,
     }
@@ -417,13 +417,13 @@ fn 数据库执行语句(state: &mut 数据库状态, sql: &str) -> Result<值, 
                 return Err(运行时错误::新建("DatabaseError", "建表 语法：建表 表名 (列1, 列2, ...)"));
             }
             let 名称 = toks[1].clone();
-            let columns: Vec<String> = toks[2..].to_vec();
-            state.tables.retain(|(n, _)| *n != 名称);
-            state.tables.push((
+            let 列数: Vec<String> = toks[2..].to_vec();
+            state.表集.retain(|(n, _)| *n != 名称);
+            state.表集.push((
                 名称,
                 数据库表 {
-                    columns,
-                    rows: Vec::new(),
+                    列数,
+                    行数: Vec::new(),
                 },
             ));
             Ok(值::空)
@@ -442,23 +442,23 @@ fn 数据库执行语句(state: &mut 数据库状态, sql: &str) -> Result<值, 
             i += 1;
             let vals: Vec<值> = toks[i..].iter().map(|t| 数据库值(t)).collect();
             let table = state
-                .tables
+                .表集
                 .iter_mut()
                 .find(|(n, _)| *n == 名称)
                 .ok_or_else(|| 运行时错误::新建("DatabaseError", format!("没有表 “{}”", 名称)))?
                 .1
                 .clone();
-            let mut row: Vec<值> = vec![值::空; table.columns.len()];
+            let mut row: Vec<值> = vec![值::空; table.列数.len()];
             for (k, c) in cols.iter().enumerate() {
-                if let Some(idx) = table.columns.iter().position(|x| x == c) {
+                if let Some(idx) = table.列数.iter().position(|x| x == c) {
                     if let Some(v) = vals.get(k) {
                         row[idx] = v.clone();
                     }
                 }
             }
-            for (n, t) in state.tables.iter_mut() {
+            for (n, t) in state.表集.iter_mut() {
                 if *n == 名称 {
-                    t.rows.push(row.clone());
+                    t.行数.push(row.clone());
                 }
             }
             Ok(值::空)
@@ -481,34 +481,34 @@ fn 数据库执行语句(state: &mut 数据库状态, sql: &str) -> Result<值, 
                 cond = Some((toks[i].clone(), 数据库值(&toks[i + 2])));
             }
             let table = state
-                .tables
+                .表集
                 .iter()
                 .find(|(n, _)| *n == 名称)
                 .ok_or_else(|| 运行时错误::新建("DatabaseError", format!("没有表 “{}”", 名称)))?
                 .1
                 .clone();
-            let mut rows: Vec<值> = Vec::new();
-            for row in &table.rows {
+            let mut 行数: Vec<值> = Vec::new();
+            for row in &table.行数 {
                 let keep = match &cond {
-                    Some((c, v)) => 数据行相等(row, &table.columns, c, v),
+                    Some((c, v)) => 数据行相等(row, &table.列数, c, v),
                     None => true,
                 };
                 if !keep {
                     continue;
                 }
                 if cols.len() == 1 && (cols[0] == "*" || cols[0] == "全部") {
-                    rows.push(值::新建列表(row.clone()));
+                    行数.push(值::新建列表(row.clone()));
                 } else {
                     let mut out_row: Vec<值> = Vec::new();
                     for c in &cols {
-                        if let Some(idx) = table.columns.iter().position(|x| x == c) {
+                        if let Some(idx) = table.列数.iter().position(|x| x == c) {
                             out_row.push(row.get(idx).cloned().unwrap_or(值::空));
                         }
                     }
-                    rows.push(值::新建列表(out_row));
+                    行数.push(值::新建列表(out_row));
                 }
             }
-            Ok(值::新建列表(rows))
+            Ok(值::新建列表(行数))
         }
         "更新" | "UPDATE" => {
             if toks.len() < 4 {
@@ -535,16 +535,16 @@ fn 数据库执行语句(state: &mut 数据库状态, sql: &str) -> Result<值, 
                     i += 1;
                 }
             }
-            for (n, t) in state.tables.iter_mut() {
+            for (n, t) in state.表集.iter_mut() {
                 if *n == 名称 {
-                    for row in t.rows.iter_mut() {
+                    for row in t.行数.iter_mut() {
                         let keep = match &cond {
-                            Some((c, v)) => 数据行相等(row, &t.columns, c, v),
+                            Some((c, v)) => 数据行相等(row, &t.列数, c, v),
                             None => true,
                         };
                         if keep {
                             for (c, v) in &assigns {
-                                if let Some(idx) = t.columns.iter().position(|x| x == c) {
+                                if let Some(idx) = t.列数.iter().position(|x| x == c) {
                                     row[idx] = v.clone();
                                 }
                             }
@@ -556,7 +556,7 @@ fn 数据库执行语句(state: &mut 数据库状态, sql: &str) -> Result<值, 
         }
         "表名" | "TABLES" | "tables" => {
             let names: Vec<值> = state
-                .tables
+                .表集
                 .iter()
                 .map(|(n, _)| 文本值(n.clone()))
                 .collect();
@@ -565,7 +565,7 @@ fn 数据库执行语句(state: &mut 数据库状态, sql: &str) -> Result<值, 
         "清空" | "DROP" | "drop" => {
             if toks.len() >= 2 {
                 let 名称 = toks[1].clone();
-                state.tables.retain(|(n, _)| *n != 名称);
+                state.表集.retain(|(n, _)| *n != 名称);
             }
             Ok(值::空)
         }
@@ -632,7 +632,7 @@ fn 数据库表名(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 
             .ok_or_else(|| 运行时错误::新建("DatabaseError", "连接已经失效"))?;
         let names: Vec<值> = state
             .1
-            .tables
+            .表集
             .iter()
             .map(|(n, _)| 文本值(n.clone()))
             .collect();
@@ -759,9 +759,9 @@ fn 线程加锁(_虚拟机: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运�
 struct 套接字状态 {
     名称: String,
     地址: String,
-    port: i64,
-    inbox: Vec<Vec<u8>>,
-    peer: Option<String>,
+    端口: i64,
+    收件箱: Vec<Vec<u8>>,
+    对端: Option<String>,
 }
 
 thread_local! {
@@ -772,7 +772,7 @@ thread_local! {
 
 fn 解析地址(addr: &str) -> (String, i64) {
     match addr.rsplit_once(':') {
-        Some((host, port)) => (host.to_string(), port.parse::<i64>().unwrap_or(0)),
+        Some((host, 端口)) => (host.to_string(), 端口.parse::<i64>().unwrap_or(0)),
         None => (addr.to_string(), 0),
     }
 }
@@ -824,9 +824,9 @@ fn 套接字新建(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 
         c.borrow_mut().push(Rc::new(std::cell::RefCell::new(套接字状态 {
             名称: 名称.clone(),
             地址: String::new(),
-            port: 0,
-            inbox: Vec::new(),
-            peer: None,
+            端口: 0,
+            收件箱: Vec::new(),
+            对端: None,
         })))
     });
     let mut d = crate::值模块::字典::新建();
@@ -838,11 +838,11 @@ fn 套接字新建(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 
 fn 套接字绑定(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 名称 = 套接字名字(&实参, 0)?;
     let addr = 字符串(&实参, 1)?;
-    let (host, port) = 解析地址(&addr);
+    let (host, 端口) = 解析地址(&addr);
     if let Some(s) = 套接字查找(&名称) {
         let mut st = s.borrow_mut();
         st.地址 = host;
-        st.port = port;
+        st.端口 = 端口;
     }
     Ok(文本值(addr))
 }
@@ -851,7 +851,7 @@ fn 套接字连接(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 
     let 名称 = 套接字名字(&实参, 0)?;
     let addr = 字符串(&实参, 1)?;
     if let Some(s) = 套接字查找(&名称) {
-        s.borrow_mut().peer = Some(addr.clone());
+        s.borrow_mut().对端 = Some(addr.clone());
     }
     Ok(文本值(addr))
 }
@@ -859,20 +859,20 @@ fn 套接字连接(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 
 fn 套接字发送(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 名称 = 套接字名字(&实参, 0)?;
     let data = 字节值(&取实参(&实参, 1)?)?;
-    let peer = 套接字查找(&名称).and_then(|s| s.borrow().peer.clone());
+    let 对端 = 套接字查找(&名称).and_then(|s| s.borrow().对端.clone());
     let n = data.len() as i64;
-    if let Some(peer_addr) = peer {
+    if let Some(peer_addr) = 对端 {
         let target = 套接字表.with(|c| {
             c.borrow()
                 .iter()
                 .find(|s| {
                     let st = s.borrow();
-                    !st.地址.is_empty() && format!("{}:{}", st.地址, st.port) == peer_addr
+                    !st.地址.is_empty() && format!("{}:{}", st.地址, st.端口) == peer_addr
                 })
                 .cloned()
         });
         if let Some(t) = target {
-            t.borrow_mut().inbox.push(data);
+            t.borrow_mut().收件箱.push(data);
         }
     }
     Ok(值::整数(n))
@@ -883,10 +883,10 @@ fn 套接字接收(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 
     let s = 套接字查找(&名称).ok_or_else(|| 运行时错误::新建("OSError", "套接字已关闭"))?;
     let data = {
         let mut st = s.borrow_mut();
-        if st.inbox.is_empty() {
+        if st.收件箱.is_empty() {
             return Err(运行时错误::新建("OSError", "套接字没有可接收的数据"));
         }
-        st.inbox.remove(0)
+        st.收件箱.remove(0)
     };
     Ok(值::字节串(Rc::new(data)))
 }
@@ -894,13 +894,13 @@ fn 套接字接收(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 
 fn 套接字取地址(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 名称 = 套接字名字(&实参, 0)?;
     let s = 套接字查找(&名称).ok_or_else(|| 运行时错误::新建("OSError", "套接字已关闭"))?;
-    let (host, port) = {
+    let (host, 端口) = {
         let st = s.borrow();
-        (st.地址.clone(), st.port)
+        (st.地址.clone(), st.端口)
     };
     let mut d = crate::值模块::字典::新建();
-    d.插入(文本值("地址"), 文本值(format!("{}:{}", host, port)));
-    d.插入(文本值("端口"), 值::整数(port));
+    d.插入(文本值("地址"), 文本值(format!("{}:{}", host, 端口)));
+    d.插入(文本值("端口"), 值::整数(端口));
     Ok(值::新建字典(d))
 }
 

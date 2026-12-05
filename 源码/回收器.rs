@@ -29,25 +29,25 @@ const 清理间隔: usize = 4096;
 
 #[derive(Default)]
 struct 登记表 {
-    lists: Vec<Weak<RefCell<Vec<值>>>>,
-    dicts: Vec<Weak<RefCell<字典>>>,
-    sets: Vec<Weak<RefCell<crate::值模块::集合值>>>,
-    instances: Vec<Weak<RefCell<实例>>>,
-    generators: Vec<Weak<RefCell<crate::虚拟机::生成器对象>>>,
+    列表集: Vec<Weak<RefCell<Vec<值>>>>,
+    字典集: Vec<Weak<RefCell<字典>>>,
+    集合集: Vec<Weak<RefCell<crate::值模块::集合值>>>,
+    实例集: Vec<Weak<RefCell<实例>>>,
+    生成器集: Vec<Weak<RefCell<crate::虚拟机::生成器对象>>>,
     /// 自上次收集以来的容器分配数。
-    allocs: usize,
-    threshold: usize,
-    enabled: bool,
+    分配集: usize,
+    阈值: usize,
+    已启用: bool,
     /// 累计收集到的垃圾对象数（给 `垃圾回收()` 内建函数用）。
-    collected: usize,
+    已回收: usize,
     /// 累计收集次数。
     轮数: usize,
 }
 
 thread_local! {
     static 寄存器表: RefCell<登记表> = RefCell::new(登记表 {
-        threshold: 默认阈值,
-        enabled: true,
+        阈值: 默认阈值,
+        已启用: true,
         ..Default::default()
     });
 }
@@ -56,9 +56,9 @@ thread_local! {
 pub fn 登记列表(rc: &Rc<RefCell<Vec<值>>>) {
     寄存器表.with(|reg| {
         let mut r = reg.borrow_mut();
-        r.lists.push(Rc::downgrade(rc));
-        r.allocs += 1;
-        if r.allocs % 清理间隔 == 0 {
+        r.列表集.push(Rc::downgrade(rc));
+        r.分配集 += 1;
+        if r.分配集 % 清理间隔 == 0 {
             清理(&mut r);
         }
     });
@@ -68,9 +68,9 @@ pub fn 登记列表(rc: &Rc<RefCell<Vec<值>>>) {
 pub fn 登记字典(rc: &Rc<RefCell<字典>>) {
     寄存器表.with(|reg| {
         let mut r = reg.borrow_mut();
-        r.dicts.push(Rc::downgrade(rc));
-        r.allocs += 1;
-        if r.allocs % 清理间隔 == 0 {
+        r.字典集.push(Rc::downgrade(rc));
+        r.分配集 += 1;
+        if r.分配集 % 清理间隔 == 0 {
             清理(&mut r);
         }
     });
@@ -80,9 +80,9 @@ pub fn 登记字典(rc: &Rc<RefCell<字典>>) {
 pub fn 登记集合(rc: &Rc<RefCell<crate::值模块::集合值>>) {
     寄存器表.with(|reg| {
         let mut r = reg.borrow_mut();
-        r.sets.push(Rc::downgrade(rc));
-        r.allocs += 1;
-        if r.allocs % 清理间隔 == 0 {
+        r.集合集.push(Rc::downgrade(rc));
+        r.分配集 += 1;
+        if r.分配集 % 清理间隔 == 0 {
             清理(&mut r);
         }
     });
@@ -92,9 +92,9 @@ pub fn 登记集合(rc: &Rc<RefCell<crate::值模块::集合值>>) {
 pub fn 登记生成器(rc: &Rc<RefCell<crate::虚拟机::生成器对象>>) {
     寄存器表.with(|reg| {
         let mut r = reg.borrow_mut();
-        r.generators.push(Rc::downgrade(rc));
-        r.allocs += 1;
-        if r.allocs % 清理间隔 == 0 {
+        r.生成器集.push(Rc::downgrade(rc));
+        r.分配集 += 1;
+        if r.分配集 % 清理间隔 == 0 {
             清理(&mut r);
         }
     });
@@ -104,42 +104,42 @@ pub fn 登记生成器(rc: &Rc<RefCell<crate::虚拟机::生成器对象>>) {
 pub fn 登记实例(rc: &Rc<RefCell<实例>>) {
     寄存器表.with(|reg| {
         let mut r = reg.borrow_mut();
-        r.instances.push(Rc::downgrade(rc));
-        r.allocs += 1;
-        if r.allocs % 清理间隔 == 0 {
+        r.实例集.push(Rc::downgrade(rc));
+        r.分配集 += 1;
+        if r.分配集 % 清理间隔 == 0 {
             清理(&mut r);
         }
     });
 }
 
 fn 清理(r: &mut 登记表) {
-    r.lists.retain(|w| w.strong_count() > 0);
-    r.dicts.retain(|w| w.strong_count() > 0);
-    r.sets.retain(|w| w.strong_count() > 0);
-    r.instances.retain(|w| w.strong_count() > 0);
-    r.generators.retain(|w| w.strong_count() > 0);
+    r.列表集.retain(|w| w.strong_count() > 0);
+    r.字典集.retain(|w| w.strong_count() > 0);
+    r.集合集.retain(|w| w.strong_count() > 0);
+    r.实例集.retain(|w| w.strong_count() > 0);
+    r.生成器集.retain(|w| w.strong_count() > 0);
 }
 
 /// 是否到了该做一次收集的时候（供解释循环的安全点查询）。
 pub fn 到期() -> bool {
     寄存器表.with(|reg| {
         let r = reg.borrow();
-        r.enabled && r.threshold > 0 && r.allocs >= r.threshold
+        r.已启用 && r.阈值 > 0 && r.分配集 >= r.阈值
     })
 }
 
 /// 打开/关闭自动回收，并设置阈值。
-pub fn 配置(enabled: bool, threshold: usize) {
+pub fn 配置(已启用: bool, 阈值: usize) {
     寄存器表.with(|reg| {
         let mut r = reg.borrow_mut();
-        r.enabled = enabled;
-        r.threshold = threshold;
+        r.已启用 = 已启用;
+        r.阈值 = 阈值;
     });
 }
 
 /// 累计收集到的垃圾对象数。
 pub fn 已回收总数() -> usize {
-    寄存器表.with(|reg| reg.borrow().collected)
+    寄存器表.with(|reg| reg.borrow().已回收)
 }
 
 /// 累计收集次数。
@@ -151,10 +151,10 @@ pub fn 轮数() -> usize {
 pub fn 已跟踪() -> usize {
     寄存器表.with(|reg| {
         let r = reg.borrow();
-        r.lists.iter().filter(|w| w.strong_count() > 0).count()
-            + r.dicts.iter().filter(|w| w.strong_count() > 0).count()
-            + r.sets.iter().filter(|w| w.strong_count() > 0).count()
-            + r.instances.iter().filter(|w| w.strong_count() > 0).count()
+        r.列表集.iter().filter(|w| w.strong_count() > 0).count()
+            + r.字典集.iter().filter(|w| w.strong_count() > 0).count()
+            + r.集合集.iter().filter(|w| w.strong_count() > 0).count()
+            + r.实例集.iter().filter(|w| w.strong_count() > 0).count()
     })
 }
 
@@ -267,27 +267,27 @@ fn 子项(v: &值, 输出: &mut Vec<值>) {
 /// 从给定的根出发做一次收集，返回这次清掉的垃圾对象数。
 pub fn 回收(roots: &[值]) -> usize {
     // 1. 升级登记表，同时把这一轮的分配计数清零。
-    let (lists, dicts, sets, insts, gens) = 寄存器表.with(|reg| {
+    let (列表集, 字典集, 集合集, insts, gens) = 寄存器表.with(|reg| {
         let mut r = reg.borrow_mut();
-        r.allocs = 0;
-        let lists: Vec<Rc<RefCell<Vec<值>>>> =
-            r.lists.iter().filter_map(|w| w.upgrade()).collect();
-        let dicts: Vec<Rc<RefCell<字典>>> = r.dicts.iter().filter_map(|w| w.upgrade()).collect();
-        let sets: Vec<Rc<RefCell<crate::值模块::集合值>>> =
-            r.sets.iter().filter_map(|w| w.upgrade()).collect();
+        r.分配集 = 0;
+        let 列表集: Vec<Rc<RefCell<Vec<值>>>> =
+            r.列表集.iter().filter_map(|w| w.upgrade()).collect();
+        let 字典集: Vec<Rc<RefCell<字典>>> = r.字典集.iter().filter_map(|w| w.upgrade()).collect();
+        let 集合集: Vec<Rc<RefCell<crate::值模块::集合值>>> =
+            r.集合集.iter().filter_map(|w| w.upgrade()).collect();
         let insts: Vec<Rc<RefCell<实例>>> =
-            r.instances.iter().filter_map(|w| w.upgrade()).collect();
+            r.实例集.iter().filter_map(|w| w.upgrade()).collect();
         let gens: Vec<Rc<RefCell<crate::虚拟机::生成器对象>>> =
-            r.generators.iter().filter_map(|w| w.upgrade()).collect();
+            r.生成器集.iter().filter_map(|w| w.upgrade()).collect();
         // 顺手清掉已释放的弱引用，免得登记表无限长。
         清理(&mut r);
-        (lists, dicts, sets, insts, gens)
+        (列表集, 字典集, 集合集, insts, gens)
     });
 
     // 2. 建立「堆对象指针 → 序号」，只有登记过的容器才需要清扫。
     let mut index: HashMap<(u8, usize), usize> = HashMap::new();
     let mut n = 0;
-    for l in &lists {
+    for l in &列表集 {
         index.insert(
             (0, Rc::as_ptr(l) as *const () as usize),
             {
@@ -297,7 +297,7 @@ pub fn 回收(roots: &[值]) -> usize {
             },
         );
     }
-    for d in &dicts {
+    for d in &字典集 {
         index.insert(
             (1, Rc::as_ptr(d) as *const () as usize),
             {
@@ -307,7 +307,7 @@ pub fn 回收(roots: &[值]) -> usize {
             },
         );
     }
-    for s in &sets {
+    for s in &集合集 {
         index.insert(
             (2, Rc::as_ptr(s) as *const () as usize),
             {
@@ -363,27 +363,27 @@ pub fn 回收(roots: &[值]) -> usize {
 
     // 4. 清扫：没标上的就是环状垃圾，清空内容让它自然释放。
     let mut removed = 0usize;
-    for (i, l) in lists.iter().enumerate() {
+    for (i, l) in 列表集.iter().enumerate() {
         if !marked[i] {
             l.borrow_mut().clear();
             removed += 1;
         }
     }
-    let base = lists.len();
-    for (i, d) in dicts.iter().enumerate() {
+    let base = 列表集.len();
+    for (i, d) in 字典集.iter().enumerate() {
         if !marked[base + i] {
             d.borrow_mut().清空();
             removed += 1;
         }
     }
-    let base = base + dicts.len();
-    for (i, s) in sets.iter().enumerate() {
+    let base = base + 字典集.len();
+    for (i, s) in 集合集.iter().enumerate() {
         if !marked[base + i] {
             s.borrow_mut().清空();
             removed += 1;
         }
     }
-    let base = base + sets.len();
+    let base = base + 集合集.len();
     for (i, it) in insts.iter().enumerate() {
         if !marked[base + i] {
             it.borrow_mut().字典字段.borrow_mut().clear();
@@ -406,7 +406,7 @@ pub fn 回收(roots: &[值]) -> usize {
 
     寄存器表.with(|reg| {
         let mut r = reg.borrow_mut();
-        r.collected += removed;
+        r.已回收 += removed;
         r.轮数 += 1;
     });
     removed

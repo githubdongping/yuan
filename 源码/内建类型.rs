@@ -434,7 +434,7 @@ impl 内建类型表 {
         let none_type = 创建("空类型", Some(object_type.clone()), HashMap::new(), 类型种类::空值)?;
         let bool_type = 创建("布尔值", Some(object_type.clone()), HashMap::new(), 类型种类::布尔)?;
         let range_type = 创建("整数范围", Some(object_type.clone()), HashMap::new(), 类型种类::对象)?;
-        let type_type = 创建("类型", Some(object_type.clone()), HashMap::new(), 类型种类::Type)?;
+        let type_type = 创建("类型", Some(object_type.clone()), HashMap::new(), 类型种类::类型)?;
         let function_type = 创建("函数", Some(object_type.clone()), HashMap::new(), 类型种类::函数对象)?;
         let 内建函数类型 = 创建("内建函数", Some(object_type.clone()), HashMap::new(), 类型种类::内建)?;
         let 方法类型 = 创建("方法", Some(object_type.clone()), HashMap::new(), 类型种类::方法)?;

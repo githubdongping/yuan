@@ -221,11 +221,11 @@ const 文档表: &[(&str, &str)] = &[
 /// 就拿到 `值错误` 这个类型对象。
 pub struct 异常登记表 {
     /// 键：英文异常名（`"ValueError"`）。
-    types: HashMap<String, Rc<类型对象>>,
+    类型表: HashMap<String, Rc<类型对象>>,
     /// 键：中文异常名（`"值错误"`）。
-    by_chinese: HashMap<String, Rc<类型对象>>,
+    按中文索引: HashMap<String, Rc<类型对象>>,
     /// 中文名 → 英文名：内部比较（`异常类型 == "ValueError"`）用。
-    en_of_chinese: HashMap<String, String>,
+    英文名: HashMap<String, String>,
 }
 
 /// 给异常类型补上中英文名字与文档。
@@ -255,9 +255,9 @@ impl 异常登记表 {
     /// - `__文档__` → 一句中文说明。
     pub fn 新建() -> Self {
         let mut reg = 异常登记表 {
-            types: HashMap::new(),
-            by_chinese: HashMap::new(),
-            en_of_chinese: HashMap::new(),
+            类型表: HashMap::new(),
+            按中文索引: HashMap::new(),
+            英文名: HashMap::new(),
         };
 
         for &(en, parent_en) in 异常层级 {
@@ -265,7 +265,7 @@ impl 异常登记表 {
             let bases: Vec<Rc<类型对象>> = if parent_en == en {
                 Vec::new()
             } else {
-                match reg.types.get(parent_en) {
+                match reg.类型表.get(parent_en) {
                     Some(p) => vec![p.clone()],
                     None => panic!("异常层级表顺序有误：{} 的基类 {} 尚未建立", en, parent_en),
                 }
@@ -281,17 +281,17 @@ impl 异常登记表 {
             // 字典补齐后再算一次槽表，`__名称__`、`__文档__` 等槽才有效。
             t.槽位表.borrow_mut().填充(&t);
 
-            reg.types.insert(en.to_string(), t.clone());
-            reg.by_chinese.insert(zh.to_string(), t);
-            reg.en_of_chinese.insert(zh.to_string(), en.to_string());
+            reg.类型表.insert(en.to_string(), t.clone());
+            reg.按中文索引.insert(zh.to_string(), t);
+            reg.英文名.insert(zh.to_string(), en.to_string());
         }
 
         // `ExceptionGroup` 在 CPython 里是 `class ExceptionGroup(BaseExceptionGroup, Exception)`
         // ——同时是「异常」和「基础异常组」。单基类的层级表表达不了，
         // 这里按 CPython 的 MRO 重建一次，其余元数据保持不变。
         {
-            let base_group = reg.types.get("BaseExceptionGroup").unwrap().clone();
-            let exception = reg.types.get("Exception").unwrap().clone();
+            let base_group = reg.类型表.get("BaseExceptionGroup").unwrap().clone();
+            let exception = reg.类型表.get("Exception").unwrap().clone();
             let t = 新建类型(
                 "异常组",
                 &[base_group, exception],
@@ -302,9 +302,9 @@ impl 异常登记表 {
             .unwrap_or_else(|e| panic!("重建异常类型 ExceptionGroup 失败：{}", e));
             安装名字(&t, "ExceptionGroup");
             t.槽位表.borrow_mut().填充(&t);
-            reg.types.insert("ExceptionGroup".to_string(), t.clone());
-            reg.by_chinese.insert("异常组".to_string(), t);
-            reg.en_of_chinese.insert("异常组".to_string(), "ExceptionGroup".to_string());
+            reg.类型表.insert("ExceptionGroup".to_string(), t.clone());
+            reg.按中文索引.insert("异常组".to_string(), t);
+            reg.英文名.insert("异常组".to_string(), "ExceptionGroup".to_string());
         }
 
         reg
@@ -312,14 +312,14 @@ impl 异常登记表 {
 
     /// 按英文名查（也接受中文名，两者等价）。
     pub fn 取(&self, 名称: &str) -> Option<&Rc<类型对象>> {
-        self.types
+        self.类型表
             .get(名称)
-            .or_else(|| self.by_chinese.get(名称))
+            .or_else(|| self.按中文索引.get(名称))
     }
 
     /// 按中文名查。
     pub fn 取中文(&self, 名称: &str) -> Option<&Rc<类型对象>> {
-        self.by_chinese.get(名称)
+        self.按中文索引.get(名称)
     }
 
     /// 把用户可见的名字（中文或英文）归一成内部英文名。
@@ -327,10 +327,10 @@ impl 异常登记表 {
     /// 类型对象的名字现在是中文（用户可见），但内部大量比较依赖英文名
     /// （`StopIteration`、`GeneratorExit` 等），抛异常时必须归一。
     pub fn 英文名(&self, 名称: &str) -> String {
-        if self.types.contains_key(名称) {
+        if self.类型表.contains_key(名称) {
             return 名称.to_string();
         }
-        self.en_of_chinese
+        self.英文名
             .get(名称)
             .cloned()
             .unwrap_or_else(|| 名称.to_string())
@@ -338,7 +338,7 @@ impl 异常登记表 {
 
     /// 全部异常类名（英文），按字母序。
     pub fn 名字表(&self) -> Vec<String> {
-        let mut v: Vec<String> = self.types.keys().cloned().collect();
+        let mut v: Vec<String> = self.类型表.keys().cloned().collect();
         v.sort();
         v
     }

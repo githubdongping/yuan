@@ -36,11 +36,11 @@ use crate::值模块::值;
 #[allow(dead_code)]
 enum 名字位置 {
     /// 本地变量槽位下标。
-    Local(usize),
+    局部(usize),
     /// 本作用域定义的闭包单元下标（帧下标 = 自由变量数 + 该下标）。
-    Cell(usize),
+    单元(usize),
     /// 来自外层的自由变量下标（帧下标）。
-    Free(usize),
+    自由(usize),
     /// 全局变量（全局命名空间 → 内建命名空间）。
     全局,
     /// 普通名字（命名空间字典）。
@@ -58,7 +58,7 @@ struct 最终信息 {
 #[derive(Clone, Copy)]
 struct 使用上下文 {
     /// 退出可调用对象所在的局部槽位。
-    exit_slot: usize,
+    退出槽: usize,
     /// 是否是 `异步 使用`（退出返回值要驱动完）。
     是异步: bool,
 }
@@ -66,23 +66,23 @@ struct 使用上下文 {
 /// 循环上下文。
 #[allow(dead_code)]
 struct 循环上下文 {    /// `跳出` 的待回填跳转。
-    break_jumps: Vec<usize>,
+    跳出跳转集: Vec<usize>,
     /// `继续` 的待回填跳转。
-    continue_jumps: Vec<usize>,
+    继续跳转集: Vec<usize>,
     /// 循环体所在位置的栈深（`跳出` 时要弹回到这里）。
-    target_depth: i32,
+    目标深度: i32,
     /// 进入循环时的处理器栈深。
-    base_hd: usize,
+    基础头部: usize,
     /// 进入循环时的 `finally` 栈深。
-    base_fin: usize,
+    基础收尾: usize,
     /// `继续` 的跳转目标。
-    cont_target: usize,
+    继续目标: usize,
 }
 
 /// 一个编译单元。
 struct 单元 {
     /// 对应的符号表作用域下标。
-    scope: usize,
+    作用域: usize,
     /// 代码名。
     名称: String,
     /// 限定名。
@@ -104,23 +104,23 @@ struct 单元 {
     /// 嵌套代码对象池。
     子项: Vec<Rc<代码对象>>,
     /// 编译期栈深。
-    depth: i32,
+    深度: i32,
     /// 运行期处理器栈深（编译期记账）。
-    handler_depth: usize,
+    处理器深度: usize,
     /// 当前活跃的 `finally` 块（最内层在末尾）。
-    finally_stack: Vec<最终信息>,
+    最终栈: Vec<最终信息>,
     /// 当前活跃的 `with` 块（最内层在末尾）：退出可调用对象所在的槽位。
     ///
     /// `跳出` / `继续` 离开 `with` 块时，要先调用 `__退出__` 再跳转。
-    with_stack: Vec<使用上下文>,
+    使用栈: Vec<使用上下文>,
     /// 隐藏局部变量计数（生成不重名的内部名字）。
-    hidden: usize,
+    隐藏槽: usize,
     /// 名字覆盖层（推导式用），最内层在末尾。
-    overlays: Vec<HashMap<String, usize>>,
+    覆盖表: Vec<HashMap<String, usize>>,
     /// 本单元是否出现过 `让出`（决定是否打上生成器标志）。
-    has_yield: bool,
+    有让出: bool,
     /// 循环上下文栈。
-    loops: Vec<循环上下文>,
+    循环栈: Vec<循环上下文>,
     // —— 形参信息（函数单元用）——
     /// 位置形参名（位置或关键字均可）。
     参数名表: Vec<String>,
@@ -162,7 +162,7 @@ enum 转移 {
 /// 编译器。
 pub struct 编译器对象 {
     /// 符号表。
-    sym: 符号表对象,
+    符号表: 符号表对象,
     /// 单元栈。
     单元s: Vec<单元>,
     /// 文件名。
@@ -171,9 +171,9 @@ pub struct 编译器对象 {
 
 impl 编译器对象 {
     /// 新建编译器。
-    pub fn 新建(sym: 符号表对象, filename: &str) -> Self {
+    pub fn 新建(符号表: 符号表对象, filename: &str) -> Self {
         编译器对象 {
-            sym,
+            符号表,
             单元s: Vec::new(),
             文件名: filename.to_string(),
         }
@@ -193,10 +193,10 @@ impl 编译器对象 {
 
     // —— 单元管理 ——
 
-    fn 新建单元(&self, scope: usize, 名称: &str, qualname: &str, firstlineno: u32) -> 单元 {
-        let sc = self.sym.作用域(scope);
+    fn 新建单元(&self, 作用域: usize, 名称: &str, qualname: &str, firstlineno: u32) -> 单元 {
+        let sc = self.符号表.作用域(作用域);
         单元 {
-            scope,
+            作用域,
             名称: 名称.to_string(),
             限定名: qualname.to_string(),
             首行号: firstlineno,
@@ -208,14 +208,14 @@ impl 编译器对象 {
             自由变量表: sc.自由变量表.clone(),
             指令表: Vec::new(),
             子项: Vec::new(),
-            depth: 0,
-            handler_depth: 0,
-            finally_stack: Vec::new(),
-            with_stack: Vec::new(),
-            hidden: 0,
-            overlays: Vec::new(),
-            has_yield: false,
-            loops: Vec::new(),
+            深度: 0,
+            处理器深度: 0,
+            最终栈: Vec::new(),
+            使用栈: Vec::new(),
+            隐藏槽: 0,
+            覆盖表: Vec::new(),
+            有让出: false,
+            循环栈: Vec::new(),
             参数名表: Vec::new(),
             仅关键字参数名表: Vec::new(),
             关键字默认名表: Vec::new(),
@@ -230,18 +230,18 @@ impl 编译器对象 {
 
     /// 结束当前单元并返回代码对象（不挂到父单元）。
     fn 完成单元(&mut self) -> Result<Rc<代码对象>, 编译错误> {
-        self.build_单元_code()
+        self.构建单元代码()
     }
 
     /// 结束当前单元，把代码对象挂到父单元的 `子项` 上，返回其下标。
     fn 弹出单元(&mut self) -> Result<usize, 编译错误> {
-        let code = self.build_单元_code()?;
+        let code = self.构建单元代码()?;
         let 父 = self.单元s.last_mut().expect("父单元缺失");
         父.子项.push(code);
         Ok(父.子项.len() - 1)
     }
 
-    fn build_单元_code(&mut self) -> Result<Rc<代码对象>, 编译错误> {
+    fn 构建单元代码(&mut self) -> Result<Rc<代码对象>, 编译错误> {
         let u = self.单元s.pop().expect("单元栈为空");
         let code = Rc::new(代码对象 {
             所属类: std::cell::RefCell::new(None),
@@ -264,7 +264,7 @@ impl 编译器对象 {
             关键字默认名表: u.关键字默认名表,
             可变参数名: u.可变参数名,
             可变关键字参数名: u.可变关键字参数名,
-            标志: if u.has_yield { u.标志 | crate::字节码::flags::生成器标志 } else { u.标志 },
+            标志: if u.有让出 { u.标志 | crate::字节码::flags::生成器标志 } else { u.标志 },
         });
         Ok(code)
     }
@@ -307,8 +307,8 @@ impl 编译器对象 {
     /// 申请一个隐藏局部变量槽位。
     fn 新建隐藏(&mut self, tag: &str) -> usize {
         let u = self.单元可变();
-        u.hidden += 1;
-        let 名称 = format!("<{}·{}>", tag, u.hidden);
+        u.隐藏槽 += 1;
+        let 名称 = format!("<{}·{}>", tag, u.隐藏槽);
         u.变量名表.push(名称);
         u.变量名表.len() - 1
     }
@@ -318,8 +318,8 @@ impl 编译器对象 {
     fn 发射(&mut self, op: 操作, 位置: 位置) {
         let (pops, pushes) = 栈效应(&op);
         let u = self.单元可变();
-        u.depth -= pops;
-        u.depth += pushes;
+        u.深度 -= pops;
+        u.深度 += pushes;
         u.指令表.push(指令 {
             操作码: op,
             行: 位置.行,
@@ -373,7 +373,7 @@ impl 编译器对象 {
 
     fn 发射压入处理器(&mut self, target: usize, kind: 处理器种类, slot: Option<usize>, 位置: 位置) {
         self.发射(操作::压入处理器 { 目标: target, 种类: kind, 槽位: slot }, 位置);
-        self.单元可变().handler_depth += 1;
+        self.单元可变().处理器深度 += 1;
     }
 
     fn 发射弹出处理器(&mut self, 位置: 位置) {
@@ -381,7 +381,7 @@ impl 编译器对象 {
         let u = self.单元可变();
         // `return`/`break`/`continue` 已经自己弹过处理器，之后那段是死代码，
         // 这里再弹一次只会把计数压到负数 —— 用饱和减法。
-        u.handler_depth = u.handler_depth.saturating_sub(1);
+        u.处理器深度 = u.处理器深度.saturating_sub(1);
     }
 
     // —— 名字查找 ——
@@ -390,34 +390,34 @@ impl 编译器对象 {
     fn 查找名称(&self, 名称: &str) -> 名字位置 {
         let u = self.单元();
         // 推导式等局部作用域的名字覆盖层优先。
-        for layer in u.overlays.iter().rev() {
+        for layer in u.覆盖表.iter().rev() {
             if let Some(&idx) = layer.get(名称) {
-                return 名字位置::Local(idx);
+                return 名字位置::局部(idx);
             }
         }
-        let scope = u.scope;
-        let is_class = self.sym.作用域(scope).种类 == 作用域种类::类;
-        match self.sym.符号种类(scope, 名称) {
+        let 作用域 = u.作用域;
+        let is_class = self.符号表.作用域(作用域).种类 == 作用域种类::类;
+        match self.符号表.符号种类(作用域, 名称) {
             // 类体的名字走**类命名空间**（`LOAD_NAME` / `STORE_NAME`），
             // 与函数作用域的快速局部槽不同：类体可以直接使用 `__准备__`
             // 预置的名字，赋值也按执行顺序进入命名空间映射。
             符号种类::局部 if is_class => 名字位置::名字,
-            符号种类::局部 => 名字位置::Local(
-                self.sym
-                    .变量名下标(scope, 名称)
+            符号种类::局部 => 名字位置::局部(
+                self.符号表
+                    .变量名下标(作用域, 名称)
                     .expect("局部变量缺少槽位"),
             ),
             符号种类::单元 => {
                 let idx = self
-                    .sym
-                    .单元变量下标(scope, 名称)
+                    .符号表
+                    .单元变量下标(作用域, 名称)
                     .expect("闭包单元缺失");
                 // 帧单元数组：自由变量在前，闭包单元在后。
-                名字位置::Cell(u.单元数() - self.sym.作用域(scope).单元变量表.len() + idx)
+                名字位置::单元(u.单元数() - self.符号表.作用域(作用域).单元变量表.len() + idx)
             }
-            符号种类::自由 => 名字位置::Free(
-                self.sym
-                    .自由变量下标(scope, 名称)
+            符号种类::自由 => 名字位置::自由(
+                self.符号表
+                    .自由变量下标(作用域, 名称)
                     .expect("自由变量缺失"),
             ),
             符号种类::全局 => 名字位置::全局,
@@ -426,9 +426,9 @@ impl 编译器对象 {
 
     fn 编译加载(&mut self, 名称: &str, 位置: 位置) {
         match self.查找名称(名称) {
-            名字位置::Local(i) => self.发射(操作::装载局部(i), 位置),
-            名字位置::Cell(i) => self.发射(操作::装载单元(i), 位置),
-            名字位置::Free(i) => self.发射(操作::装载自由(i), 位置),
+            名字位置::局部(i) => self.发射(操作::装载局部(i), 位置),
+            名字位置::单元(i) => self.发射(操作::装载单元(i), 位置),
+            名字位置::自由(i) => self.发射(操作::装载自由(i), 位置),
             名字位置::全局 => {
                 let n = self.驻留名称(名称);
                 self.发射(操作::装载全局(n), 位置);
@@ -442,9 +442,9 @@ impl 编译器对象 {
 
     fn 编译存储(&mut self, 名称: &str, 位置: 位置) {
         match self.查找名称(名称) {
-            名字位置::Local(i) => self.发射(操作::存储局部(i), 位置),
-            名字位置::Cell(i) => self.发射(操作::存储单元(i), 位置),
-            名字位置::Free(i) => self.发射(操作::存储自由(i), 位置),
+            名字位置::局部(i) => self.发射(操作::存储局部(i), 位置),
+            名字位置::单元(i) => self.发射(操作::存储单元(i), 位置),
+            名字位置::自由(i) => self.发射(操作::存储自由(i), 位置),
             名字位置::全局 => {
                 let n = self.驻留名称(名称);
                 self.发射(操作::存储全局(n), 位置);
@@ -458,9 +458,9 @@ impl 编译器对象 {
 
     fn 编译删除(&mut self, 名称: &str, 位置: 位置) {
         match self.查找名称(名称) {
-            名字位置::Local(i) => self.发射(操作::删除局部(i), 位置),
+            名字位置::局部(i) => self.发射(操作::删除局部(i), 位置),
             // 单元与自由变量的删除都走 `删除自由`。
-            名字位置::Cell(i) | 名字位置::Free(i) => self.发射(操作::删除自由(i), 位置),
+            名字位置::单元(i) | 名字位置::自由(i) => self.发射(操作::删除自由(i), 位置),
             名字位置::全局 => {
                 let n = self.驻留名称(名称);
                 self.发射(操作::删除全局(n), 位置);
@@ -651,9 +651,9 @@ impl 编译器对象 {
                 let idx = self.发射跳转(操作::跳转(0), 位置);
                 let has = self
                     .单元可变()
-                    .loops
+                    .循环栈
                     .last_mut()
-                    .map(|l| l.break_jumps.push(idx))
+                    .map(|l| l.跳出跳转集.push(idx))
                     .is_some();
                 if !has {
                     return Err(self.在位置错误(位置, "「跳出」不在循环里".into()));
@@ -664,9 +664,9 @@ impl 编译器对象 {
                 let idx = self.发射跳转(操作::跳转(0), 位置);
                 let has = self
                     .单元可变()
-                    .loops
+                    .循环栈
                     .last_mut()
-                    .map(|l| l.continue_jumps.push(idx))
+                    .map(|l| l.继续跳转集.push(idx))
                     .is_some();
                 if !has {
                     return Err(self.在位置错误(位置, "「继续」不在循环里".into()));
@@ -689,32 +689,32 @@ impl 编译器对象 {
                 }
             }
             语句::当 { test, body, orelse } => {
-                let cont_target = self.此处();
+                let 继续目标 = self.此处();
                 self.编译表达式(test, 位置)?;
                 let j = self.发射跳转(操作::弹出并假跳转(0), 位置);
-                let base_hd = self.单元().handler_depth;
-                let base_fin = self.单元().finally_stack.len();
-                let target_depth = self.单元().depth;
-                self.单元可变().loops.push(循环上下文 {
-                    break_jumps: Vec::new(),
-                    continue_jumps: Vec::new(),
-                    target_depth,
-                    base_hd,
-                    base_fin,
-                    cont_target,
+                let 基础头部 = self.单元().处理器深度;
+                let 基础收尾 = self.单元().最终栈.len();
+                let 目标深度 = self.单元().深度;
+                self.单元可变().循环栈.push(循环上下文 {
+                    跳出跳转集: Vec::new(),
+                    继续跳转集: Vec::new(),
+                    目标深度,
+                    基础头部,
+                    基础收尾,
+                    继续目标,
                 });
                 self.编译语句列表(body)?;
-                let loop_ctx = self.单元可变().loops.pop().unwrap();
-                for cj in &loop_ctx.continue_jumps {
-                    self.补丁(*cj, cont_target);
+                let loop_ctx = self.单元可变().循环栈.pop().unwrap();
+                for cj in &loop_ctx.继续跳转集 {
+                    self.补丁(*cj, 继续目标);
                 }
                 let back = self.发射跳转(操作::跳转(0), 位置);
-                self.补丁(back, cont_target);
+                self.补丁(back, 继续目标);
                 let else_start = self.此处();
                 self.补丁(j, else_start);
                 self.编译语句列表(orelse)?;
                 let end = self.此处();
-                for bj in &loop_ctx.break_jumps {
+                for bj in &loop_ctx.跳出跳转集 {
                     self.补丁(*bj, end);
                 }
             }
@@ -731,49 +731,49 @@ impl 编译器对象 {
                 } else {
                     self.发射(操作::取迭代器, 位置);
                 }
-                let iter_depth = self.单元().depth;
-                let cont_target = self.此处();
+                let iter_depth = self.单元().深度;
+                let 继续目标 = self.此处();
                 let for_iter = if *is_async {
                     self.发射跳转(操作::异步循环迭代(0), 位置)
                 } else {
                     self.发射跳转(操作::循环迭代(0), 位置)
                 };
                 self.编译存储目标(目标, 位置)?;
-                let base_hd = self.单元().handler_depth;
-                let base_fin = self.单元().finally_stack.len();
-                self.单元可变().loops.push(循环上下文 {
-                    break_jumps: Vec::new(),
-                    continue_jumps: Vec::new(),
-                    target_depth: iter_depth - 1,
-                    base_hd,
-                    base_fin,
-                    cont_target,
+                let 基础头部 = self.单元().处理器深度;
+                let 基础收尾 = self.单元().最终栈.len();
+                self.单元可变().循环栈.push(循环上下文 {
+                    跳出跳转集: Vec::new(),
+                    继续跳转集: Vec::new(),
+                    目标深度: iter_depth - 1,
+                    基础头部,
+                    基础收尾,
+                    继续目标,
                 });
                 self.编译语句列表(body)?;
-                let loop_ctx = self.单元可变().loops.pop().unwrap();
-                for cj in &loop_ctx.continue_jumps {
-                    self.补丁(*cj, cont_target);
+                let loop_ctx = self.单元可变().循环栈.pop().unwrap();
+                for cj in &loop_ctx.继续跳转集 {
+                    self.补丁(*cj, 继续目标);
                 }
                 let back = self.发射跳转(操作::跳转(0), 位置);
-                self.补丁(back, cont_target);
+                self.补丁(back, 继续目标);
                 let end = self.此处();
                 self.补丁(for_iter, end);
                 self.编译语句列表(orelse)?;
                 let after = self.此处();
-                for bj in &loop_ctx.break_jumps {
+                for bj in &loop_ctx.跳出跳转集 {
                     self.补丁(*bj, after);
                 }
             }
             语句::函数定义(f) => {
                 let child = self
-                    .sym
+                    .符号表
                     .节点作用域(stmt as *const 语句节点 as *const ())
                     .ok_or_else(|| self.在位置错误(位置, "找不到函数体的作用域".into()))?;
                 self.编译函数定义(f, child, 位置)?;
             }
             语句::类定义(c) => {
                 let child = self
-                    .sym
+                    .符号表
                     .节点作用域(stmt as *const 语句节点 as *const ())
                     .ok_or_else(|| self.在位置错误(位置, "找不到类体的作用域".into()))?;
                 self.编译类定义(c, child, 位置)?;
@@ -876,45 +876,45 @@ impl 编译器对象 {
     /// 处理 `跳出` / `继续` / `返回` 的收尾：
     /// 弹栈、弹处理器、把途经的 `finally` 体就地执行一遍。
     fn 退出转移(&mut self, action: 转移, 位置: 位置) -> Result<(), 编译错误> {
-        let (base_depth, base_hd, base_fin) = match action {
+        let (base_depth, 基础头部, 基础收尾) = match action {
             转移::返回 => (0, 0, 0),
             转移::跳出 | 转移::继续 => {
-                let l = match self.单元().loops.last() {
+                let l = match self.单元().循环栈.last() {
                     Some(l) => l,
                     None => return Err(self.在位置错误(位置, "不在循环里".into())),
                 };
-                (l.target_depth, l.base_hd, l.base_fin)
+                (l.目标深度, l.基础头部, l.基础收尾)
             }
         };
 
         // 1. 弹掉循环/函数栈上的残留值。
-        let d = self.单元().depth - base_depth;
+        let d = self.单元().深度 - base_depth;
         for _ in 0..d {
             self.发射(操作::弹出值, 位置);
         }
-        self.单元可变().depth = base_depth;
+        self.单元可变().深度 = base_depth;
 
         // 2. 途经的 `with` 块要调用 `__退出__`（CPython：离开 `with` 块
         //    一定会调用上下文管理器的 `__退出__`）。
         //    先取最内层的 `with`，逐个收尾。
-        while self.单元().with_stack.len() > 0 {
-            let ctx = self.单元可变().with_stack.pop().unwrap();
+        while self.单元().使用栈.len() > 0 {
+            let ctx = self.单元可变().使用栈.pop().unwrap();
             if ctx.是异步 {
-                self.发射(操作::结束异步使用 { 退出槽: ctx.exit_slot }, 位置);
+                self.发射(操作::结束异步使用 { 退出槽: ctx.退出槽 }, 位置);
             } else {
-                self.发射(操作::结束使用 { 退出槽: ctx.exit_slot }, 位置);
+                self.发射(操作::结束使用 { 退出槽: ctx.退出槽 }, 位置);
             }
         }
 
         // 3. 弹掉途经的所有运行时处理器。
-        let pops = self.单元().handler_depth - base_hd;
+        let pops = self.单元().处理器深度 - 基础头部;
         for _ in 0..pops {
             self.发射弹出处理器(位置);
         }
 
         // 4. 就地执行途经的 `finally` 体（从最内层到最外层）。
-        while self.单元().finally_stack.len() > base_fin {
-            let info = self.单元可变().finally_stack.pop().unwrap();
+        while self.单元().最终栈.len() > 基础收尾 {
+            let info = self.单元可变().最终栈.pop().unwrap();
             self.编译语句列表(&info.函数体)?;
         }
         Ok(())
@@ -930,13 +930,13 @@ impl 编译器对象 {
     ) -> Result<(), 编译错误> {
         let has_finally = !finalbody.is_empty();
         let has_except = !处理器.is_empty();
-        let base_hd = self.单元().handler_depth;
-        let base_depth = self.单元().depth;
-        let fin_stack_base = self.单元().finally_stack.len();
+        let 基础头部 = self.单元().处理器深度;
+        let base_depth = self.单元().深度;
+        let fin_stack_base = self.单元().最终栈.len();
 
         // `finally` 体要复制多份，先登记。
         if has_finally {
-            self.单元可变().finally_stack.push(最终信息 {
+            self.单元可变().最终栈.push(最终信息 {
                 函数体: finalbody.to_vec(),
             });
         }
@@ -977,13 +977,13 @@ impl 编译器对象 {
             let dis补丁_addr = self.此处();
             self.补丁处理器(dis补丁_target, dis补丁_addr);
             // 运行时栈：[异常值]
-            self.单元可变().handler_depth = base_hd + if has_finally { 1 } else { 0 } + 1;
-            self.单元可变().depth = base_depth + 1;
+            self.单元可变().处理器深度 = 基础头部 + if has_finally { 1 } else { 0 } + 1;
+            self.单元可变().深度 = base_depth + 1;
             if 处理器.iter().any(|h| h.是组) {
                 // `捕获*`：不「先匹配先赢」，而是每个分支都拆一遍异常组。
                 self.编译星号分派(
                     处理器,
-                    base_hd,
+                    基础头部,
                     base_depth,
                     has_finally,
                     位置,
@@ -1027,10 +1027,10 @@ impl 编译器对象 {
                 let body_start = self.此处();
                 self.补丁(jump, body_start);
                 // 匹配成功后 VM 已经弹掉 `except` 处理器，这里对齐编译期的深度记账。
-                self.单元可变().handler_depth = base_hd + if has_finally { 1 } else { 0 };
+                self.单元可变().处理器深度 = 基础头部 + if has_finally { 1 } else { 0 };
                 // 栈上还留着一个异常值，先丢掉。
                 self.发射(操作::弹出值, 位置);
-                self.单元可变().depth -= 1;
+                self.单元可变().深度 -= 1;
                 if let Some(名称) = &h.名称 {
                     self.发射(操作::装载局部(bind_slot), 位置);
                     self.编译存储(名称, 位置);
@@ -1056,23 +1056,23 @@ impl 编译器对象 {
 
         // —— `finally` 的正常副本 ——
         if has_finally {
-            self.单元可变().finally_stack.truncate(fin_stack_base);
-            self.单元可变().handler_depth = base_hd;
-            self.单元可变().depth = base_depth;
+            self.单元可变().最终栈.truncate(fin_stack_base);
+            self.单元可变().处理器深度 = 基础头部;
+            self.单元可变().深度 = base_depth;
             self.补丁(to_finally.unwrap(), self.此处());
             self.编译语句列表(finalbody)?;
             let j = self.发射跳转(操作::跳转(0), 位置);
             handler_end_jumps.push(j);
 
             // —— `finally` 的异常副本（运行期异常的落点）——
-            self.单元可变().depth = base_depth + 1;
+            self.单元可变().深度 = base_depth + 1;
             let exc_start = self.此处();
             self.补丁处理器(finally_handler_idx, exc_start);
             self.编译语句列表(finalbody)?;
             self.发射(操作::抛出, 位置);
-            self.单元可变().depth = base_depth;
+            self.单元可变().深度 = base_depth;
         } else {
-            self.单元可变().finally_stack.truncate(fin_stack_base);
+            self.单元可变().最终栈.truncate(fin_stack_base);
         }
 
         // 收尾：所有跳转都落到这里。
@@ -1080,8 +1080,8 @@ impl 编译器对象 {
         for j in handler_end_jumps {
             self.补丁(j, after_all);
         }
-        self.单元可变().handler_depth = base_hd;
-        self.单元可变().depth = base_depth;
+        self.单元可变().处理器深度 = 基础头部;
+        self.单元可变().深度 = base_depth;
         Ok(())
     }
 
@@ -1095,7 +1095,7 @@ impl 编译器对象 {
     fn 编译星号分派(
         &mut self,
         处理器: &[crate::语法树::捕获处理器],
-        base_hd: usize,
+        基础头部: usize,
         base_depth: i32,
         has_finally: bool,
         位置: 位置,
@@ -1143,7 +1143,7 @@ impl 编译器对象 {
                     self.补丁(idx, body_start);
                 }
             }
-            self.单元可变().handler_depth = base_hd + if has_finally { 1 } else { 0 };
+            self.单元可变().处理器深度 = 基础头部 + if has_finally { 1 } else { 0 };
             // 注意：异常值**留在栈上**，后面分支还要继续拆，分支体不弹它。
             if let Some(名称) = &h.名称 {
                 self.发射(操作::装载局部(bind_slot), 位置);
@@ -1165,20 +1165,20 @@ impl 编译器对象 {
             self.补丁(idx, star_end);
         }
         self.发射(操作::星号结束 { 剩余: rest_slot }, 位置);
-        self.单元可变().depth = base_depth;
+        self.单元可变().深度 = base_depth;
         handler_end_jumps.push(self.发射跳转(操作::跳转(0), 位置));
         Ok(())
     }
 
     fn 编译函数定义(        &mut self,
         f: &函数定义,
-        scope: usize,
+        作用域: usize,
         位置: 位置,
     ) -> Result<(), 编译错误> {
         // 1. 函数体（编译期生成子单元）。
         let qualname = f.名称.clone();
-        let code_idx = self.编译函数体(f, scope, &qualname, 位置)?;
-        let 闭包 = self.闭包(scope);
+        let code_idx = self.编译函数体(f, 作用域, &qualname, 位置)?;
+        let 闭包 = self.闭包(作用域);
 
         // 2. 装饰器表达式（源码顺序求值）。
         let mut dec_slots = Vec::new();
@@ -1240,11 +1240,11 @@ impl 编译器对象 {
     fn 编译函数体(
         &mut self,
         f: &函数定义,
-        scope: usize,
+        作用域: usize,
         qualname: &str,
         位置: 位置,
     ) -> Result<usize, 编译错误> {
-        let mut 单元 = self.新建单元(scope, &f.名称, qualname, 位置.行);
+        let mut 单元 = self.新建单元(作用域, &f.名称, qualname, 位置.行);
         // 形参信息要在指令生成前写好。
         let mut argnames: Vec<String> = Vec::new();
         argnames.extend(f.实参.仅位置.iter().cloned());
@@ -1285,13 +1285,13 @@ impl 编译器对象 {
     }
 
     /// 计算子作用域需要的闭包单元在外层帧里的下标。
-    fn 闭包(&self, scope: usize) -> Vec<usize> {
-        let child = self.sym.作用域(scope);
+    fn 闭包(&self, 作用域: usize) -> Vec<usize> {
+        let child = self.符号表.作用域(作用域);
         let parent_idx = match child.父 {
             Some(p) => p,
             None => return Vec::new(),
         };
-        let 父 = self.sym.作用域(parent_idx);
+        let 父 = self.符号表.作用域(parent_idx);
         let mut 输出 = Vec::new();
         for 名称 in &child.自由变量表 {
             let idx = if let Some(p) = 父.自由变量表.iter().position(|n| n == 名称) {
@@ -1310,11 +1310,11 @@ impl 编译器对象 {
     fn 编译类定义(
         &mut self,
         c: &类定义,
-        scope: usize,
+        作用域: usize,
         位置: 位置,
     ) -> Result<(), 编译错误> {
         // 1. 类体（编译期生成子单元）。
-        let code_idx = self.编译类体(c, scope, &c.名称, 位置)?;
+        let code_idx = self.编译类体(c, 作用域, &c.名称, 位置)?;
 
         // 2. 基类（运行时求值，压在栈上）。
         for b in &c.基类 {
@@ -1367,11 +1367,11 @@ impl 编译器对象 {
     fn 编译类体(
         &mut self,
         c: &类定义,
-        scope: usize,
+        作用域: usize,
         qualname: &str,
         位置: 位置,
     ) -> Result<usize, 编译错误> {
-        let 单元 = self.新建单元(scope, &c.名称, qualname, 位置.行);
+        let 单元 = self.新建单元(作用域, &c.名称, qualname, 位置.行);
         self.单元s.push(单元);
         self.编译语句列表(&c.函数体)?;
         { let c = self.驻留常量(值::空); self.发射(操作::装载常量(c), 位置); }
@@ -1398,8 +1398,8 @@ impl 编译器对象 {
             self.发射(操作::建立使用, 位置);
         }
         // 栈：[退出可调用, 进入结果]
-        let exit_slot = self.新建隐藏("退出");
-        self.发射(操作::存储局部(exit_slot), 位置);
+        let 退出槽 = self.新建隐藏("退出");
+        self.发射(操作::存储局部(退出槽), 位置);
         match &item.可选变量 {
             Some(v) => self.编译存储目标(v, 位置)?,
             None => {
@@ -1414,10 +1414,10 @@ impl 编译器对象 {
         // 处理器先登记，目标地址等 `with` 体编译完再回填——异常被
         // `__退出__` 抑制时应跳到 `with` 之后的代码，而不是 `with` 开头。
         let handler_idx = self.此处();
-        self.发射压入处理器(0, kind, Some(exit_slot), 位置);
+        self.发射压入处理器(0, kind, Some(退出槽), 位置);
         // 登记 `with` 上下文：`跳出`/`继续` 离开时要先调用 `__退出__`。
-        self.单元可变().with_stack.push(使用上下文 {
-            exit_slot,
+        self.单元可变().使用栈.push(使用上下文 {
+            退出槽,
             是异步: is_async,
         });
         if 项目.len() > 1 {
@@ -1428,11 +1428,11 @@ impl 编译器对象 {
         // 正常路径：弹出处理器并调用 `__退出__`。
         self.发射弹出处理器(位置);
         if is_async {
-            self.发射(操作::结束异步使用 { 退出槽: exit_slot }, 位置);
+            self.发射(操作::结束异步使用 { 退出槽: 退出槽 }, 位置);
         } else {
-            self.发射(操作::结束使用 { 退出槽: exit_slot }, 位置);
+            self.发射(操作::结束使用 { 退出槽: 退出槽 }, 位置);
         }
-        self.单元可变().with_stack.pop();
+        self.单元可变().使用栈.pop();
         let after = self.此处();
         self.补丁处理器(handler_idx, after);
         // 异常路径：虚拟机已经调用过 `__退出__`，直接落到这里。
@@ -1837,11 +1837,11 @@ impl 编译器对象 {
                 self.补丁(j2, end);
             }
             表达式::匿名函数 { 实参, body } => {
-                let scope = self
-                    .sym
+                let 作用域 = self
+                    .符号表
                     .节点作用域(e as *const 表达式 as *const ())
                     .ok_or_else(|| self.在位置错误(位置, "找不到匿名函数的作用域".into()))?;
-                self.编译匿名函数(实参, body, scope, 位置)?;
+                self.编译匿名函数(实参, body, 作用域, 位置)?;
             }
             表达式::推导 {
                 种类,
@@ -1862,7 +1862,7 @@ impl 编译器对象 {
                 // 返回值（以及 `发送`/`抛入`）转发出去。运行时由
                 // `操作::YieldFrom` 接管（生成器委托，普通迭代器也能用）。
                 self.编译表达式(inner, 位置)?;
-                self.单元可变().has_yield = true;
+                self.单元可变().有让出 = true;
                 self.发射(操作::让出自, 位置);
             }
             表达式::让出(v) => {
@@ -1873,7 +1873,7 @@ impl 编译器对象 {
                         self.发射(操作::装载常量(c), 位置);
                     }
                 }
-                self.单元可变().has_yield = true;
+                self.单元可变().有让出 = true;
                 self.发射(操作::让出, 位置);
                 // `让出` 表达式的值由**恢复生成器时**压栈：`发送(x)` 送进来的
                 // `x`，普通的 `下一个()` 送进来的 `空`。这里不额外压常量。
@@ -2069,7 +2069,7 @@ impl 编译器对象 {
         &mut self,
         实参: &形参表,
         body: &表达式,
-        scope: usize,
+        作用域: usize,
         位置: 位置,
     ) -> Result<(), 编译错误> {
         // 默认值在定义处（外层作用域）求值。
@@ -2085,7 +2085,7 @@ impl 编译器对象 {
         }
 
         // 函数体。
-        let mut 单元 = self.新建单元(scope, "<匿名函数>", "<匿名函数>", 位置.行);
+        let mut 单元 = self.新建单元(作用域, "<匿名函数>", "<匿名函数>", 位置.行);
         let mut argnames: Vec<String> = Vec::new();
         argnames.extend(实参.仅位置.iter().cloned());
         argnames.extend(实参.实参.iter().cloned());
@@ -2115,7 +2115,7 @@ impl 编译器对象 {
         self.发射(操作::返回, 位置);
         let code_idx = self.弹出单元()?;
 
-        let 闭包 = self.闭包(scope);
+        let 闭包 = self.闭包(作用域);
         self.发射(
             操作::创建函数 {
                 代码: code_idx,
@@ -2156,12 +2156,12 @@ impl 编译器对象 {
         self.发射(操作::存储局部(res_slot), 位置);
 
         // 名字覆盖层：推导式的循环变量不会污染外层同名变量。
-        self.单元可变().overlays.push(HashMap::new());
+        self.单元可变().覆盖表.push(HashMap::new());
 
         let result =
             self.编译推导式外层(generators, 0, res_slot, kind, elt, 值, 位置);
 
-        self.单元可变().overlays.pop();
+        self.单元可变().覆盖表.pop();
 
         result?;
         self.发射(操作::装载局部(res_slot), 位置);
@@ -2182,16 +2182,16 @@ impl 编译器对象 {
         if generators.is_empty() {
             return Err(self.在位置错误(位置, "推导式缺少循环子句".into()));
         }
-        let scope = match self.sym.节点作用域(节点) {
+        let 作用域 = match self.符号表.节点作用域(节点) {
             Some(s) => s,
             None => return Err(self.在位置错误(位置, "生成器表达式缺少作用域信息".into())),
         };
-        let 闭包 = self.闭包(scope);
+        let 闭包 = self.闭包(作用域);
 
         // 隐式生成器函数：一个形参接住外层求好的第一个可迭代对象。
-        let mut 单元 = self.新建单元(scope, "<生成器表达式>", "<生成器表达式>", 位置.行);
+        let mut 单元 = self.新建单元(作用域, "<生成器表达式>", "<生成器表达式>", 位置.行);
         单元.参数个数 = 1;
-        单元.has_yield = true;
+        单元.有让出 = true;
         self.单元s.push(单元);
         let param = self.新建隐藏("迭代对象");
         let pname = self.单元().变量名表[param].clone();
@@ -2233,7 +2233,7 @@ impl 编译器对象 {
     ) -> Result<(), 编译错误> {
         if index >= generators.len() {
             self.编译表达式(elt, 位置)?;
-            self.单元可变().has_yield = true;
+            self.单元可变().有让出 = true;
             self.发射(操作::让出, 位置);
             // 恢复时压进来的是「送进来的值」，这里是语句，丢掉。
             self.发射(操作::弹出值, 位置);
@@ -2339,7 +2339,7 @@ impl 编译器对象 {
     fn 绑定覆盖(&mut self, target: &表达式, slot: usize) {
         match target {
             表达式::名字(n) => {
-                if let Some(layer) = self.单元可变().overlays.last_mut() {
+                if let Some(layer) = self.单元可变().覆盖表.last_mut() {
                     layer.insert(n.clone(), slot);
                 }
             }

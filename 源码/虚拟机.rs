@@ -51,9 +51,9 @@ enum 流程 {
 #[derive(Clone)]
 pub enum 委托 {
     /// 委托给另一个生成器：`发送`/`抛入`/`关闭` 都要转发过去。
-    Gen(Rc<RefCell<生成器对象>>),
+    生成器(Rc<RefCell<生成器对象>>),
     /// 委托给普通迭代器：只逐个取出元素，不接收发送值。
-    Iter(值),
+    迭代器(值),
 }
 
 /// 生成器对象。
@@ -1221,11 +1221,11 @@ impl 虚拟机 {
                 let vals = 弹出多个!(关键字个数);
                 let 实参 = 弹出多个!(参数个数);
                 let callee = 弹出!();
-                let kwargs: Vec<(String, 值)> = names
+                let 关键字实参: Vec<(String, 值)> = names
                     .into_iter()
                     .zip(vals)
                     .collect();
-                let v = self.调用值(&callee, 实参, kwargs)?;
+                let v = self.调用值(&callee, 实参, 关键字实参)?;
                 帧!().栈.push(v);
             }
             操作::解包调用 => {
@@ -1236,7 +1236,7 @@ impl 虚拟机 {
                     值::元组(t) => t.as_ref().clone(),
                     其他 => vec![其他],
                 };
-                let kwargs: Vec<(String, 值)> = match &kw {
+                let 关键字实参: Vec<(String, 值)> = match &kw {
                     值::字典(d) => d
                         .borrow()
                         .项()
@@ -1245,7 +1245,7 @@ impl 虚拟机 {
                         .collect(),
                     _ => Vec::new(),
                 };
-                let v = self.调用值(&callee, 实参, kwargs)?;
+                let v = self.调用值(&callee, 实参, 关键字实参)?;
                 帧!().栈.push(v);
             }
             操作::调用方法(name_i, n) => {
@@ -1268,8 +1268,8 @@ impl 虚拟机 {
                 let 实参 = 弹出多个!(n);
                 let 对象 = 弹出!();
                 let m = self.取属性(&对象, &名称)?;
-                let kwargs: Vec<(String, 值)> = names.into_iter().zip(vals).collect();
-                let v = self.调用值(&m, 实参, kwargs)?;
+                let 关键字实参: Vec<(String, 值)> = names.into_iter().zip(vals).collect();
+                let v = self.调用值(&m, 实参, 关键字实参)?;
                 帧!().栈.push(v);
             }
             操作::二元运算(op) => {
@@ -1538,10 +1538,10 @@ impl 虚拟机 {
                     }
                 };
                 if let 值::生成器(child) = &v {
-                    父.borrow_mut().委托 = Some(委托::Gen(child.clone()));
+                    父.borrow_mut().委托 = Some(委托::生成器(child.clone()));
                 } else {
                     let it = self.取迭代器(&v)?;
-                    父.borrow_mut().委托 = Some(委托::Iter(it));
+                    父.borrow_mut().委托 = Some(委托::迭代器(it));
                 }
                 match self.驱动委托(&父) {
                     Ok(Some(y)) => {
@@ -1894,14 +1894,14 @@ impl 虚拟机 {
                     (cname, kws)
                 };
                 // 类关键字：`元类=` 单独取出来，其余转给 `__准备__` 与 `__初始化子类__`。
-                let mut kwargs: Vec<(String, 值)> = Vec::new();
+                let mut 关键字实参: Vec<(String, 值)> = Vec::new();
                 for (n, v) in kw_names.into_iter().zip(kwvals) {
-                    kwargs.push((n, v));
+                    关键字实参.push((n, v));
                 }
-                let meta_kw = kwargs
+                let meta_kw = 关键字实参
                     .iter()
                     .position(|(k, _)| k == "元类" || k == "元类");
-                let explicit_meta = meta_kw.map(|i| kwargs.remove(i).1);
+                let explicit_meta = meta_kw.map(|i| 关键字实参.remove(i).1);
                 // 基类必须是类型。
                 let mut base_types = Vec::new();
                 for b in &bases {
@@ -1970,7 +1970,7 @@ impl 虚拟机 {
                                 值::文本(Rc::from(cname.as_str())),
                                 bases_tuple.clone(),
                             ],
-                            kwargs.clone(),
+                            关键字实参.clone(),
                         )?
                     }
                     None => 值::新建字典(字典::新建()),
@@ -2006,7 +2006,7 @@ impl 虚拟机 {
                 let result = self.调用值(
                     &值::类型(meta.clone()),
                     vec![值::文本(Rc::from(cname.as_str())), bases_tuple, ns],
-                    kwargs,
+                    关键字实参,
                 );
                 self.待定类项 = None;
                 let result = result?;
@@ -3594,7 +3594,7 @@ impl 虚拟机 {
     ) -> Result<Option<值>, 运行时错误> {
         let d = g.borrow().委托.clone();
         match d {
-            Some(委托::Gen(child)) => match self.恢复生成器扩展(&child, None, None)? {
+            Some(委托::生成器(child)) => match self.恢复生成器扩展(&child, None, None)? {
                 Some(v) => Ok(Some(v)),
                 None => {
                     let rv = child.borrow().返回值.clone().unwrap_or(值::空);
@@ -3605,7 +3605,7 @@ impl 虚拟机 {
                     Ok(None)
                 }
             },
-            Some(委托::Iter(it)) => match self.迭代下一项(&it)? {
+            Some(委托::迭代器(it)) => match self.迭代下一项(&it)? {
                 Some(v) => Ok(Some(v)),
                 None => {
                     g.borrow_mut().委托 = None;
@@ -3631,7 +3631,7 @@ impl 虚拟机 {
     ) -> Result<Option<值>, 运行时错误> {
         let d = g.borrow().委托.clone();
         match d {
-            Some(委托::Gen(child)) => match self.恢复生成器扩展(&child, sent, thrown)? {
+            Some(委托::生成器(child)) => match self.恢复生成器扩展(&child, sent, thrown)? {
                 Some(v) => Ok(Some(v)),
                 None => {
                     let rv = child.borrow().返回值.clone().unwrap_or(值::空);
@@ -3642,7 +3642,7 @@ impl 虚拟机 {
                     Ok(None)
                 }
             },
-            Some(委托::Iter(it)) => match self.迭代下一项(&it)? {
+            Some(委托::迭代器(it)) => match self.迭代下一项(&it)? {
                 Some(v) => Ok(Some(v)),
                 None => {
                     g.borrow_mut().委托 = None;
@@ -3824,11 +3824,11 @@ impl 虚拟机 {
         &mut self,
         f: &Rc<函数对象>,
         实参: Vec<值>,
-        kwargs: Vec<(String, 值)>,
+        关键字实参: Vec<(String, 值)>,
     ) -> Result<值, 运行时错误> {
         let code = f.代码.clone();
         let mut 帧 = 帧::新建(code.clone(), f.全局变量表.clone(), f.闭包.clone());
-        self.绑定实参(&code, &f.默认值, 实参, kwargs, &mut 帧)?;
+        self.绑定实参(&code, &f.默认值, 实参, 关键字实参, &mut 帧)?;
         帧.生成器 = true;
         let g = Rc::new(RefCell::new(生成器对象 {
             帧: Some(帧),
@@ -5070,9 +5070,9 @@ impl 虚拟机 {
     /// 调用一个可调用对象。
     pub fn 调用值(
         &mut self,
-        callable: &值,
+        被调对象: &值,
         实参: Vec<值>,
-        kwargs: Vec<(String, 值)>,
+        关键字实参: Vec<(String, 值)>,
     ) -> Result<值, 运行时错误> {
         if self.帧列表.len() > self.最大深度 {
             return Err(self.构造运行时错误(
@@ -5080,19 +5080,19 @@ impl 虚拟机 {
                 "递归层数太多（也许忘了写终止条件）",
             ));
         }
-        match callable {
+        match 被调对象 {
             值::函数(f) => {
                 if f.代码.标志 & crate::字节码::flags::生成器标志 != 0 {
-                    self.创建生成器(f, 实参, kwargs)
+                    self.创建生成器(f, 实参, 关键字实参)
                 } else {
-                    self.调用函数(f, 实参, kwargs)
+                    self.调用函数(f, 实参, 关键字实参)
                 }
             }
             值::内建(b) => {
                 let 函数 = b.函数值;
                 // 内建函数没有关键字形参，但 `类型.__新建__` 这类内建需要
                 // 看到类关键字（转发给 `__初始化子类__`），先暂存起来。
-                let saved = std::mem::replace(&mut self.待定关键字, kwargs);
+                let saved = std::mem::replace(&mut self.待定关键字, 关键字实参);
                 let r = 函数(self, 实参);
                 self.待定关键字 = saved;
                 r
@@ -5101,27 +5101,27 @@ impl 虚拟机 {
                 let mut all = Vec::with_capacity(实参.len() + 1);
                 all.push(m.自身对象.clone());
                 all.extend(实参);
-                self.调用值(&m.函数值, all, kwargs)
+                self.调用值(&m.函数值, all, 关键字实参)
             }
             值::部分(p) => {
                 let mut all = Vec::with_capacity(p.实参.len() + 实参.len());
                 all.extend(p.实参.iter().cloned());
                 all.extend(实参);
-                self.调用值(&p.函数值, all, kwargs)
+                self.调用值(&p.函数值, all, 关键字实参)
             }
             值::类型(t) => {
                 // 元类自己可以定义 `__调用__`，此时调用类对象走元类的
                 // `__调用__`，而不是默认的实例化流程。
-                let meta = self.类型(callable);
+                let meta = self.类型(被调对象);
                 if !Rc::ptr_eq(&meta, &self.内建类型表.类型类型) {
                     if let Some(f) = meta.查特殊方法("__调用__", "__call__") {
                         let mut all = Vec::with_capacity(实参.len() + 1);
-                        all.push(callable.clone());
+                        all.push(被调对象.clone());
                         all.extend(实参);
-                        return self.调用值(&f, all, kwargs);
+                        return self.调用值(&f, all, 关键字实参);
                     }
                 }
-                self.实例化(t, 实参, kwargs)
+                self.实例化(t, 实参, 关键字实参)
             }
             值::实例(实例) => {
                 let t = 实例.borrow().所属类.clone();
@@ -5129,13 +5129,13 @@ impl 虚拟机 {
                 match f {
                     Some(f) => {
                         let mut all = Vec::with_capacity(实参.len() + 1);
-                        all.push(callable.clone());
+                        all.push(被调对象.clone());
                         all.extend(实参);
-                        self.调用值(&f, all, kwargs)
+                        self.调用值(&f, all, 关键字实参)
                     }
                     None => Err(self.构造运行时错误(
                         "TypeError",
-                        format!("{} 不是可调用对象", callable.类型名()),
+                        format!("{} 不是可调用对象", 被调对象.类型名()),
                     )),
                 }
             }
@@ -5151,11 +5151,11 @@ impl 虚拟机 {
         &mut self,
         f: &Rc<函数对象>,
         实参: Vec<值>,
-        kwargs: Vec<(String, 值)>,
+        关键字实参: Vec<(String, 值)>,
     ) -> Result<值, 运行时错误> {
         let code = f.代码.clone();
         let mut 帧 = 帧::新建(code.clone(), f.全局变量表.clone(), f.闭包.clone());
-        self.绑定实参(&code, &f.默认值, 实参, kwargs, &mut 帧)?;
+        self.绑定实参(&code, &f.默认值, 实参, 关键字实参, &mut 帧)?;
                 let profile_started = if self.性能.is_some() { Some(std::time::Instant::now()) } else { None };
         let profile_key = format!("{}:{}", code.文件名, code.名称);
         let base = self.帧列表.len();
@@ -5211,31 +5211,31 @@ impl 虚拟机 {
         code: &Rc<代码对象>,
         defaults: &[值],
         实参: Vec<值>,
-        kwargs: Vec<(String, 值)>,
+        关键字实参: Vec<(String, 值)>,
         帧: &mut 帧,
     ) -> Result<(), 运行时错误> {
         // 形参不一定落在局部槽里：被内层函数捕获的形参会被符号表升级成闭包单元，
         // 那时它只出现在 `cellvars` 里，必须写进单元而不是 `局部`。
         enum 槽 {
-            Local(usize),
-            Cell(usize),
+            局部(usize),
+            单元(usize),
         }
         fn 槽位(code: &代码对象, 名称: &str) -> Option<槽> {
             if let Some(i) = code.变量名表.iter().position(|n| n == 名称) {
-                return Some(槽::Local(i));
+                return Some(槽::局部(i));
             }
             if let Some(i) = code.单元变量表.iter().position(|n| n == 名称) {
-                return Some(槽::Cell(i));
+                return Some(槽::单元(i));
             }
             None
         }
         fn 放入(帧: &mut 帧, code: &代码对象, 名称: &str, v: 值) -> bool {
             match 槽位(code, 名称) {
-                Some(槽::Local(i)) => {
+                Some(槽::局部(i)) => {
                     帧.局部[i] = v;
                     true
                 }
-                Some(槽::Cell(i)) => {
+                Some(槽::单元(i)) => {
                     // 帧单元数组布局是 `[自由变量..., 闭包单元...]`，形参落单元时要跳过自由变量。
                     *帧.单元[code.自由变量表.len() + i].borrow_mut() = v;
                     true
@@ -5276,7 +5276,7 @@ impl 虚拟机 {
         }
         // 关键字参数。
         let mut extra_kwargs: Vec<(String, 值)> = Vec::new();
-        for (k, v) in kwargs {
+        for (k, v) in 关键字实参 {
             let mut hit = false;
             for (i, an) in code.参数名表.iter().enumerate() {
                 if an == &k && i < npos {
@@ -5352,10 +5352,10 @@ impl 虚拟机 {
         &mut self,
         t: &Rc<crate::类型对象::类型对象>,
         实参: Vec<值>,
-        kwargs: Vec<(String, 值)>,
+        关键字实参: Vec<(String, 值)>,
     ) -> Result<值, 运行时错误> {
         // `类型(x)` 的单参数形式：返回 `x` 的类型。
-        if Rc::ptr_eq(t, &self.内建类型表.类型类型) && 实参.len() == 1 && kwargs.is_empty() {
+        if Rc::ptr_eq(t, &self.内建类型表.类型类型) && 实参.len() == 1 && 关键字实参.is_empty() {
             return Ok(值::类型(self.类型(&实参[0])));
         }
         // 内建类型的实例化。
@@ -5793,14 +5793,14 @@ impl 虚拟机 {
             let 值 = match newf {
                 // 默认实现（`类型.__新建__`）直接由 VM 建类，才能拿到
                 // 类关键字去调用 `__初始化子类__`。
-                None => self.创建类值(t, &实参, &kwargs)?,
+                None => self.创建类值(t, &实参, &关键字实参)?,
                 Some(f) if self.是默认类新建(&f) => {
-                    self.创建类值(t, &实参, &kwargs)?
+                    self.创建类值(t, &实参, &关键字实参)?
                 }
                 Some(f) => {
                     let mut all = vec![值::类型(t.clone())];
                     all.extend(实参.iter().cloned());
-                    let v = self.调用值(&f, all, kwargs.clone())?;
+                    let v = self.调用值(&f, all, 关键字实参.clone())?;
                     if !self.值是否实例(&v, t) {
                         return Ok(v);
                     }
@@ -5810,7 +5810,7 @@ impl 虚拟机 {
             if let Some(initf) = t.查特殊方法("__初始化__", "__init__") {
                 let mut all = vec![值.clone()];
                 all.extend(实参);
-                self.调用值(&initf, all, kwargs)?;
+                self.调用值(&initf, all, 关键字实参)?;
             }
             return Ok(值);
         }
@@ -5820,7 +5820,7 @@ impl 虚拟机 {
             Some(f) => {
                 let mut all = vec![值::类型(t.clone())];
                 all.extend(实参.iter().cloned());
-                let v = self.调用值(&f, all, kwargs.clone())?;
+                let v = self.调用值(&f, all, 关键字实参.clone())?;
                 if !self.值是否实例(&v, t) {
                     return Ok(v);
                 }
@@ -5835,7 +5835,7 @@ impl 虚拟机 {
         if let Some(initf) = t.查特殊方法("__初始化__", "__init__") {
             let mut all = vec![值.clone()];
             all.extend(实参);
-            self.调用值(&initf, all, kwargs)?;
+            self.调用值(&initf, all, 关键字实参)?;
         }
         Ok(值)
     }
@@ -5886,7 +5886,7 @@ impl 虚拟机 {
         &mut self,
         meta: &Rc<crate::类型对象::类型对象>,
         实参: &[值],
-        kwargs: &[(String, 值)],
+        关键字实参: &[(String, 值)],
     ) -> Result<值, 运行时错误> {
         if 实参.len() != 3 {
             return Err(self.构造运行时错误(
@@ -5996,7 +5996,7 @@ impl 虚拟机 {
         }
         if let Some(f) = sub_hook {
             let all = vec![值::类型(t.clone())];
-            let kw_pairs: Vec<(String, 值)> = kwargs
+            let kw_pairs: Vec<(String, 值)> = 关键字实参
                 .iter()
                 .filter(|(k, _)| k != "元类" && k != "元类")
                 .cloned()
@@ -6925,11 +6925,11 @@ pub fn 值同一(a: &值, b: &值) -> bool {
 /// 只在**没有虚拟机上下文**时可用；需要回调用户代码的场景请用
 /// `虚拟机::call_value`。
 pub fn 调用可调用(
-    callable: &值,
+    被调对象: &值,
     实参: Vec<值>,
-    kwargs: Vec<(String, 值)>,
+    关键字实参: Vec<(String, 值)>,
 ) -> Result<值, 运行时错误> {
-    match callable {
+    match 被调对象 {
         值::内建(b) => {
             let 函数 = b.函数值;
             let mut vm = 虚拟机::新建()?;
@@ -6937,7 +6937,7 @@ pub fn 调用可调用(
         }
         值::函数(f) => {
             let mut vm = 虚拟机::新建()?;
-            vm.调用函数(f, 实参, kwargs)
+            vm.调用函数(f, 实参, 关键字实参)
         }
         其他 => Err(运行时错误::新建(
             "TypeError",

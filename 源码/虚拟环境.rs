@@ -7,12 +7,12 @@
 fn 虚拟环境创建(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let dir = 字符串(&实参, 0)?;
     let 根 = std::path::PathBuf::from(&dir);
-    let scripts = 根.join("Scripts");
-    std::fs::create_dir_all(&scripts)
+    let 脚本目录 = 根.join("Scripts");
+    std::fs::create_dir_all(&脚本目录)
         .map_err(|e| 文本错误(format!("创建虚拟环境目录失败：{}", e)))?;
     let exe = std::env::current_exe()
         .map_err(|e| 文本错误(format!("取不到解释器路径：{}", e)))?;
-    let target = scripts.join("源语言.exe");
+    let target = 脚本目录.join("源语言.exe");
     let copied = if target.exists() {
         true
     } else {
@@ -32,7 +32,7 @@ fn 虚拟环境创建(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<�
         env!("CARGO_PKG_VERSION")
     );
     std::fs::write(&cfg, body).map_err(|e| 文本错误(format!("写配置文件失败：{}", e)))?;
-    let scripts_written = 写激活脚本(&根, &scripts)?;
+    let scripts_written = 写激活脚本(&根, &脚本目录)?;
     let mut d = 字典::新建();
     d.插入(
         值::文本(Rc::from("目录")),
@@ -57,16 +57,16 @@ fn 虚拟环境创建(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<�
 /// 写 `Scripts\激活.bat` 与 `Scripts\Activate.ps1`，返回两个路径。
 fn 写激活脚本(
     根: &std::path::Path,
-    scripts: &std::path::Path,
+    脚本目录: &std::path::Path,
 ) -> Result<Vec<std::path::PathBuf>, 运行时错误> {
     let root_s = 根.display().to_string();
-    let bat = scripts.join("激活.bat");
+    let bat = 脚本目录.join("激活.bat");
     let bat_body = format!(
         "@echo off\r\nrem 源语言虚拟环境激活脚本\r\nset \"VIRTUAL_ENV={}\"\r\nset \"PATH=%VIRTUAL_ENV%\\Scripts;%PATH%\"\r\nset \"PROMPT=(源语言) %PROMPT%\"\r\n",
         root_s
     );
     std::fs::write(&bat, bat_body).map_err(|e| 文本错误(format!("写激活脚本失败：{}", e)))?;
-    let ps1 = scripts.join("Activate.ps1");
+    let ps1 = 脚本目录.join("Activate.ps1");
     let ps1_body = format!(
         "# 源语言虚拟环境激活脚本\n$env:VIRTUAL_ENV = \"{}\"\n$env:PATH = \"$env:VIRTUAL_ENV\\Scripts;$env:PATH\"\n",
         root_s
@@ -78,11 +78,11 @@ fn 写激活脚本(
 /// `激活脚本(目录)` → `[.bat, .ps1]` 路径列表；缺失则 `值错误`。
 fn 虚拟环境脚本(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let dir = 字符串(&实参, 0)?;
-    let scripts = std::path::PathBuf::from(&dir).join("Scripts");
-    let bat = scripts.join("激活.bat");
-    let ps1 = scripts.join("Activate.ps1");
+    let 脚本目录 = std::path::PathBuf::from(&dir).join("Scripts");
+    let bat = 脚本目录.join("激活.bat");
+    let ps1 = 脚本目录.join("Activate.ps1");
     if !bat.is_file() || !ps1.is_file() {
-        return Err(文本错误(format!("虚拟环境里没有激活脚本：{}", scripts.display())));
+        return Err(文本错误(format!("虚拟环境里没有激活脚本：{}", 脚本目录.display())));
     }
     Ok(值::新建列表(vec![
         文本值(bat.display().to_string()),

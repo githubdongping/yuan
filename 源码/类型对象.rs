@@ -32,7 +32,7 @@ pub enum 类型种类 {
     元组,
     字典,
     集合,
-    Type,
+    类型,
     函数对象,
     内建,
     方法,
@@ -249,7 +249,7 @@ impl 类型对象 {
 }
 
 /// 计算 C3 线性化 —— 对应 CPython 的 `新建类型` 中的 `mro_implementation` / `mro_internal`。
-pub fn c3合并(seqs: Vec<Vec<Rc<类型对象>>>) -> Option<Vec<Rc<类型对象>>> {
+pub fn 线性化合并(seqs: Vec<Vec<Rc<类型对象>>>) -> Option<Vec<Rc<类型对象>>> {
     let mut seqs: Vec<Vec<Rc<类型对象>>> = seqs.into_iter().filter(|s| !s.is_empty()).collect();
     let mut result: Vec<Rc<类型对象>> = Vec::new();
     loop {
@@ -285,30 +285,30 @@ pub fn c3合并(seqs: Vec<Vec<Rc<类型对象>>>) -> Option<Vec<Rc<类型对象>
 /// 创建一个类型对象并计算 MRO。
 pub fn 新建类型(
     名称: &str,
-    bases: &[Rc<类型对象>],
+    基类表: &[Rc<类型对象>],
     字典: HashMap<String, 值>,
-    kind: 类型种类,
-    is_user_defined: bool,
+    种类: 类型种类,
+    用户定义: bool,
 ) -> Result<Rc<类型对象>, 运行时错误> {
     let t = Rc::new(类型对象 {
         名称: RefCell::new(名称.to_string()),
-        基类: RefCell::new(bases.to_vec()),
+        基类: RefCell::new(基类表.to_vec()),
         方法解析顺序: RefCell::new(Vec::new()),
         字典字段: RefCell::new(字典),
         槽位表: RefCell::new(槽位表::default()),
-        种类: kind,
+        种类: 种类,
         元类: RefCell::new(None),
-        是用户定义: is_user_defined,
-        是异常: kind == 类型种类::异常,
+        是用户定义: 用户定义,
+        是异常: 种类 == 类型种类::异常,
     });
 
     // MRO = [自身] + C3(bases 的 MRO 序列)
     let mut seqs: Vec<Vec<Rc<类型对象>>> = Vec::new();
-    for b in bases {
+    for b in 基类表 {
         seqs.push(b.方法解析顺序.borrow().clone());
     }
-    seqs.push(bases.to_vec());
-    let mro = c3合并(seqs).ok_or_else(|| {
+    seqs.push(基类表.to_vec());
+    let mro = 线性化合并(seqs).ok_or_else(|| {
         crate::错误::运行时错误::新建(
             "TypeError",
             format!("无法为类 “{}” 计算方法解析顺序：基类顺序不一致", 名称),
