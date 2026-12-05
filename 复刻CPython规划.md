@@ -1371,3 +1371,11 @@ P4「内建类型清点」收尾完成：`字节数组`、`冻结集合`、`字�
 - 收尾修正：`// -- 注册 ---` 标题与 `安装` 的文档注释被切到数据交换文件里（`expected item after doc comment`），已移回主文件。
 - 验收：`cargo build` 通过；`cargo test` 44 + 1（114 用例）全绿；`工具/门禁.py` 全部通过。
 - 说明：`标准库_数据交换.rs` 是 8 行的节标题片段，`标准库_数据交换_2.rs` 是 JSON 构建器本体（拆分边界产物），后续可合并。
+
+## 第 212 轮：P1 第一项——`动态库` L1（ctypes 式 FFI）
+
+- 新增 `源码/动态库模块.rs`（`include!`），模块「动态库」：`打开/open(路径)` → `{名称, 句柄}`、`取函数/get_function(库, 名)` → `{库, 名字, 地址}`、`调用/call(函数, 实参…)` → 整数、`关闭/close(库)`。
+- 实现：`#[link(name = "kernel32")] extern "system"` 的 `LoadLibraryW`/`GetProcAddress`/`FreeLibrary`；文本路径转 UTF-16 宽串，函数名转 NUL 结尾 ASCII；调用按 Win64 约定以「最多 4 个整数/指针参数 + 64 位整数返回」的 `extern "system" fn(usize,usize,usize,usize) -> usize` 调用（多余寄存器参数被调用方忽略）；文本参数按 UTF-8 `*const u8` 传递并在调用期间保活。
+- 非 Windows 平台返回「本平台暂不支持动态库（当前只有 Windows 实现）」。
+- 局限（写进 README）：无浮点参数、无结构体、无回调、无 `*W` 自动转换；返回值按 i64 取，调用方自行截断。
+- 验收：`导入 动态库` + `kernel32!GetTickCount` + `Sleep` 冒烟通过；一致性用例 `128_动态库`（孪生体用 `ctypes.WinDLL("kernel32")`）逐字符一致；`cargo test` 44 + 1（115 用例）全绿；`工具/门禁.py` 通过。

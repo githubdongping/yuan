@@ -192,6 +192,7 @@ pub const 模块提示: &[(&str, &str)] = &[
     ("urllib.request", "网络请求"),
     ("sched", "调度"),
     ("selectors", "选择器"),
+    ("ctypes", "动态库"),
 ];
 
 /// 模块名提示：英文模块名 → 中文模块名。

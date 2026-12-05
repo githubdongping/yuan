@@ -2017,6 +2017,15 @@ print(list(itertools.filterfalse(lambda x: x % 2, [1, 2, 3, 4])))
 print(list(itertools.compress("ABCDEF", [1, 0, 1, 0, 1, 1])))
 '''
 
+
+CASES['128_动态库'] = r'''
+import ctypes
+dll = ctypes.WinDLL("kernel32")
+print(True)
+print(type(dll.GetTickCount()) is int)
+print("done")
+'''
+
 for name, code in CASES.items():
     src = os.path.join(tmp, name + '.py')
     io.open(src, 'w', encoding='utf-8', newline='').write(code)
