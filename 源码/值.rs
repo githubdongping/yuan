@@ -705,7 +705,7 @@ impl 值 {
         值::实例(rc)
     }
     /// 真值判定，对应 CPython 的 `PyObject_IsTrue`。
-    pub fn is_truthy(&self) -> bool {
+    pub fn 为真(&self) -> bool {
         match self {
             值::空 => false,
             值::未实现 => true,
@@ -734,7 +734,7 @@ impl 值 {
     }
 
     /// 中文类型名，对应 `类型(x).__名称__`。
-    pub fn type_name(&self) -> &'static str {
+    pub fn 类型名(&self) -> &'static str {
         match self {
             值::空 => "空值",
             值::未实现 => "未实现",
@@ -823,7 +823,7 @@ impl 值 {
     }
 
     /// 是否为可哈希值（能否作为字典键）。
-    pub fn is_hashable(&self) -> bool {
+    pub fn 可哈希(&self) -> bool {
         !matches!(
             self,
             值::列表(_) | 值::字典(_) | 值::字典视图(_, _) | 值::集合(_) | 值::实例(_)
@@ -854,7 +854,7 @@ pub enum 数值 {
 }
 
 impl 数值 {
-    pub fn as_f64(&self) -> f64 {
+    pub fn 取浮点(&self) -> f64 {
         match self {
             数值::整数(i) => *i as f64,
             数值::浮点(f) => *f,
@@ -866,7 +866,7 @@ impl 数值 {
     }
 
     /// 取整数值（浮点数截断）。
-    pub fn as_i64(&self) -> i64 {
+    pub fn 取整数(&self) -> i64 {
         match self {
             数值::整数(i) => *i,
             数值::浮点(f) => *f as i64,

@@ -83,7 +83,7 @@ fn a_str(args: &[值], i: usize, en: &str) -> Result<String, 运行时错误> {
         值::文本(s) => Ok(s.to_string()),
         other => Err(typo(
             en,
-            format!("第 {} 个参数应当是文本，而得到「{}」", i + 1, other.type_name()),
+            format!("第 {} 个参数应当是文本，而得到「{}」", i + 1, other.类型名()),
         )),
     }
 }
@@ -95,7 +95,7 @@ fn a_int(args: &[值], i: usize, en: &str) -> Result<i64, 运行时错误> {
         值::浮点(f) => Ok(*f as i64),
         other => Err(typo(
             en,
-            format!("第 {} 个参数应当是整数，而得到「{}」", i + 1, other.type_name()),
+            format!("第 {} 个参数应当是整数，而得到「{}」", i + 1, other.类型名()),
         )),
     }
 }
@@ -105,7 +105,7 @@ fn a_list(args: &[值], i: usize, en: &str) -> Result<Rc<std::cell::RefCell<Vec<
         值::列表(l) => Ok(l.clone()),
         other => Err(typo(
             en,
-            format!("第 {} 个参数应当是列表，而得到「{}」", i + 1, other.type_name()),
+            format!("第 {} 个参数应当是列表，而得到「{}」", i + 1, other.类型名()),
         )),
     }
 }
@@ -659,7 +659,7 @@ fn str_join(vm: &mut crate::虚拟机::虚拟机, args: Vec<值>) -> Result<值,
             other => {
                 return Err(typo(
                     "join",
-                    format!("序列元素应当是文本，而得到「{}」", other.type_name()),
+                    format!("序列元素应当是文本，而得到「{}」", other.类型名()),
                 ))
             }
         }
@@ -818,9 +818,9 @@ fn str_format(vm: &mut crate::虚拟机::虚拟机, args: Vec<值>) -> Result<�
             }
             if let Some(cv) = conv {
                 let text = match cv {
-                    'r' => vm.repr_of(&v)?,
-                    's' => vm.to_str(&v)?,
-                    'a' => vm.repr_of(&v)?,
+                    'r' => vm.表示(&v)?,
+                    's' => vm.转文本(&v)?,
+                    'a' => vm.表示(&v)?,
                     other => {
                         return Err(运行时错误::new(
                             "ValueError",
@@ -856,7 +856,7 @@ pub fn apply_format_spec(
     spec: &str,
 ) -> Result<String, 运行时错误> {
     if spec.is_empty() {
-        return vm.to_str(v);
+        return vm.转文本(v);
     }
     let cs: Vec<char> = spec.chars().collect();
     let mut idx = 0usize;
@@ -913,11 +913,11 @@ pub fn apply_format_spec(
     match ty {
         'd' | 'b' | 'o' | 'x' | 'X' => {
             let n = match numeric {
-                Some(n) => n.as_i64(),
+                Some(n) => n.取整数(),
                 None => {
                     return Err(运行时错误::new(
                         "TypeError",
-                        format!("格式化：{} 不能按整数格式化", v.type_name()),
+                        format!("格式化：{} 不能按整数格式化", v.类型名()),
                     ))
                 }
             };
@@ -944,7 +944,7 @@ pub fn apply_format_spec(
             }
         }
         'f' | 'F' | 'e' | 'E' | 'g' | 'G' | '%' => {
-            let x = numeric.map(|n| n.as_f64()).unwrap_or(0.0);
+            let x = numeric.map(|n| n.取浮点()).unwrap_or(0.0);
             negative = x.is_sign_negative() && x != 0.0;
             let ax = x.abs();
             let p = prec.unwrap_or(6);
@@ -967,20 +967,20 @@ pub fn apply_format_spec(
             }
         }
         'c' => {
-            let n = numeric.map(|n| n.as_i64()).unwrap_or(0);
+            let n = numeric.map(|n| n.取整数()).unwrap_or(0);
             body = char::from_u32(n as u32).map(|c| c.to_string()).unwrap_or_default();
         }
         's' | '\0' => {
             if comma && numeric.is_some() {
                 // `{1234567:,}` 这类写法：按千分位分组。
-                let n = numeric.as_ref().map(|x| x.as_i64()).unwrap_or(0);
+                let n = numeric.as_ref().map(|x| x.取整数()).unwrap_or(0);
                 negative = n < 0;
                 body = group_digits(&n.unsigned_abs().to_string(), ',');
                 if let Some(p) = prec {
                     body = format!("{:.*}", p, n.unsigned_abs() as f64);
                 }
             } else {
-                body = vm.to_str(v)?;
+                body = vm.转文本(v)?;
                 if let Some(p) = prec {
                     body = body.chars().take(p).collect();
                 }
@@ -1346,7 +1346,7 @@ fn str_format_map(vm: &mut crate::虚拟机::虚拟机, args: Vec<值>) -> Resul
         other => {
             return Err(typo(
                 "format_map",
-                format!("应当传入字典，而得到「{}」", other.type_name()),
+                format!("应当传入字典，而得到「{}」", other.类型名()),
             ))
         }
     };
@@ -1400,12 +1400,12 @@ fn str_format_map(vm: &mut crate::虚拟机::虚拟机, args: Vec<值>) -> Resul
                 }
             };
             let v = match conv {
-                'r' => text(vm.repr_of(&v)?),
-                'a' => text(vm.repr_of(&v)?),
+                'r' => text(vm.表示(&v)?),
+                'a' => text(vm.表示(&v)?),
                 _ => v,
             };
             if spec.is_empty() {
-                out.push_str(&vm.to_str(&v)?);
+                out.push_str(&vm.转文本(&v)?);
             } else {
                 out.push_str(&crate::内建类型::apply_format_spec(vm, &v, &spec)?);
             }
@@ -1477,7 +1477,7 @@ fn list_remove(vm: &mut crate::虚拟机::虚拟机, args: Vec<值>) -> Result<�
     let target = arg(&args, 1, "remove")?;
     let items = l.borrow().clone();
     for (i, it) in items.iter().enumerate() {
-        if vm.compare(crate::语法树::比较运算::Eq, it, target)?.is_truthy() {
+        if vm.compare(crate::语法树::比较运算::Eq, it, target)?.为真() {
             l.borrow_mut().remove(i);
             return Ok(值::空);
         }
@@ -1514,7 +1514,7 @@ fn list_index(vm: &mut crate::虚拟机::虚拟机, args: Vec<值>) -> Result<�
     let target = arg(&args, 1, "index")?;
     let items = l.borrow().clone();
     for (i, it) in items.iter().enumerate() {
-        if vm.compare(crate::语法树::比较运算::Eq, it, target)?.is_truthy() {
+        if vm.compare(crate::语法树::比较运算::Eq, it, target)?.为真() {
             return Ok(值::整数(i as i64));
         }
     }
@@ -1526,7 +1526,7 @@ fn list_count(vm: &mut crate::虚拟机::虚拟机, args: Vec<值>) -> Result<�
     let items = l.borrow().clone();
     let mut n = 0i64;
     for it in &items {
-        if vm.compare(crate::语法树::比较运算::Eq, it, target)?.is_truthy() {
+        if vm.compare(crate::语法树::比较运算::Eq, it, target)?.为真() {
             n += 1;
         }
     }
@@ -1535,7 +1535,7 @@ fn list_count(vm: &mut crate::虚拟机::虚拟机, args: Vec<值>) -> Result<�
 fn list_sort(vm: &mut crate::虚拟机::虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     let l = a_list(&args, 0, "sort")?;
     let mut reverse = if args.len() > 1 {
-        vm.is_truthy(arg(&args, 1, "sort")?)?
+        vm.为真(arg(&args, 1, "sort")?)?
     } else {
         false
     };
@@ -1543,7 +1543,7 @@ fn list_sort(vm: &mut crate::虚拟机::虚拟机, args: Vec<值>) -> Result<值
     let mut key_fn: Option<值> = None;
     for (k, v) in kw {
         match k.as_str() {
-            "逆序" | "reverse" => reverse = vm.is_truthy(&v)?,
+            "逆序" | "reverse" => reverse = vm.为真(&v)?,
             "键" | "key" => key_fn = Some(v),
             _ => {}
         }
@@ -1564,7 +1564,7 @@ fn list_sort(vm: &mut crate::虚拟机::虚拟机, args: Vec<值>) -> Result<值
         let mut j = i;
         while j > 0 {
             let less = vm.compare(crate::语法树::比较运算::Lt, &pairs[j].0, &pairs[j - 1].0)?;
-            let lt = less.is_truthy();
+            let lt = less.为真();
             let swap = if reverse { !lt } else { lt };
             if swap {
                 pairs.swap(j, j - 1);
@@ -1598,7 +1598,7 @@ fn a_dict(args: &[值], i: usize, en: &str) -> Result<Rc<std::cell::RefCell<字�
         值::字典(d) => Ok(d.clone()),
         other => Err(typo(
             en,
-            format!("第 {} 个参数应当是字典，而得到「{}」", i + 1, other.type_name()),
+            format!("第 {} 个参数应当是字典，而得到「{}」", i + 1, other.类型名()),
         )),
     }
 }
@@ -1631,7 +1631,7 @@ fn dict_update(vm: &mut crate::虚拟机::虚拟机, args: Vec<值>) -> Result<�
         other => {
             return Err(typo(
                 "update",
-                format!("参数应当是字典或键值对序列，而得到「{}」", other.type_name()),
+                format!("参数应当是字典或键值对序列，而得到「{}」", other.类型名()),
             ))
         }
     }
@@ -1714,7 +1714,7 @@ fn a_set(args: &[值], i: usize, en: &str) -> Result<Rc<std::cell::RefCell<crate
         值::集合(s) => Ok(s.clone()),
         other => Err(typo(
             en,
-            format!("第 {} 个参数应当是集合，而得到「{}」", i + 1, other.type_name()),
+            format!("第 {} 个参数应当是集合，而得到「{}」", i + 1, other.类型名()),
         )),
     }
 }
@@ -1869,7 +1869,7 @@ fn a_tuple(args: &[值], i: usize, en: &str) -> Result<Rc<Vec<值>>, 运行时�
         值::元组(t) => Ok(t.clone()),
         other => Err(typo(
             en,
-            format!("第 {} 个参数应当是元组，而得到「{}」", i + 1, other.type_name()),
+            format!("第 {} 个参数应当是元组，而得到「{}」", i + 1, other.类型名()),
         )),
     }
 }
@@ -1879,7 +1879,7 @@ fn tuple_count(vm: &mut crate::虚拟机::虚拟机, args: Vec<值>) -> Result<�
     let target = arg(&args, 1, "count")?;
     let mut n = 0i64;
     for it in t.iter() {
-        if vm.compare(crate::语法树::比较运算::Eq, it, target)?.is_truthy() {
+        if vm.compare(crate::语法树::比较运算::Eq, it, target)?.为真() {
             n += 1;
         }
     }
@@ -1889,7 +1889,7 @@ fn tuple_index(vm: &mut crate::虚拟机::虚拟机, args: Vec<值>) -> Result<�
     let t = a_tuple(&args, 0, "index")?;
     let target = arg(&args, 1, "index")?;
     for (i, it) in t.iter().enumerate() {
-        if vm.compare(crate::语法树::比较运算::Eq, it, target)?.is_truthy() {
+        if vm.compare(crate::语法树::比较运算::Eq, it, target)?.为真() {
             return Ok(值::整数(i as i64));
         }
     }
@@ -1906,7 +1906,7 @@ fn a_bytes(args: &[值], i: usize, en: &str) -> Result<Rc<Vec<u8>>, 运行时错
         值::字节数组(b) => Ok(Rc::new(b.borrow().clone())),
         other => Err(typo(
             en,
-            format!("第 {} 个参数应当是字节串，而得到「{}」", i + 1, other.type_name()),
+            format!("第 {} 个参数应当是字节串，而得到「{}」", i + 1, other.类型名()),
         )),
     }
 }
@@ -1918,7 +1918,7 @@ fn a_opt_bytes(args: &[值], i: usize, en: &str) -> Result<Option<Vec<u8>>, 运�
         Some(值::字节串(b)) => Ok(Some(b.as_ref().clone())),
         Some(other) => Err(typo(
             en,
-            format!("第 {} 个参数应当是字节串，而得到「{}」", i + 1, other.type_name()),
+            format!("第 {} 个参数应当是字节串，而得到「{}」", i + 1, other.类型名()),
         )),
     }
 }
@@ -2232,7 +2232,7 @@ fn bytes_join(vm: &mut crate::虚拟机::虚拟机, args: Vec<值>) -> Result<�
             other => {
                 return Err(typo(
                     "join",
-                    format!("序列元素应当是字节串，而得到「{}」", other.type_name()),
+                    format!("序列元素应当是字节串，而得到「{}」", other.类型名()),
                 ))
             }
         }
@@ -2396,7 +2396,7 @@ fn pad_fill(args: &[值], en: &str) -> Result<(usize, u8), 运行时错误> {
             f[0]
         }
         Some(other) => {
-            return Err(typo(en, format!("填充物应当是字节串，而得到「{}」", other.type_name())))
+            return Err(typo(en, format!("填充物应当是字节串，而得到「{}」", other.类型名())))
         }
     };
     Ok((width.max(0) as usize, fill))
@@ -2485,7 +2485,7 @@ fn a_ba(args: &[值], en: &str) -> Result<Rc<std::cell::RefCell<Vec<u8>>>, 运�
         值::字节数组(b) => Ok(b.clone()),
         other => Err(typo(
             en,
-            format!("第一个参数应当是字节数组，而得到「{}」", other.type_name()),
+            format!("第一个参数应当是字节数组，而得到「{}」", other.类型名()),
         )),
     }
 }
@@ -2504,7 +2504,7 @@ fn a_ba_byte(args: &[值], i: usize, en: &str) -> Result<u8, 运行时错误> {
         }
         other => Err(typo(
             en,
-            format!("第 {} 个参数应当是整数，而得到「{}」", i + 1, other.type_name()),
+            format!("第 {} 个参数应当是整数，而得到「{}」", i + 1, other.类型名()),
         )),
     }
 }
@@ -2550,7 +2550,7 @@ fn ba_pop(_vm: &mut crate::虚拟机::虚拟机, args: Vec<值>) -> Result<值, 
         Some(other) => {
             return Err(typo(
                 "pop",
-                format!("索引应当是整数，而得到「{}」", other.type_name()),
+                format!("索引应当是整数，而得到「{}」", other.类型名()),
             ))
         }
         None => -1,
@@ -2806,7 +2806,7 @@ fn ba_join(_vm: &mut crate::虚拟机::虚拟机, args: Vec<值>) -> Result<值,
         other => {
             return Err(typo(
                 "join",
-                format!("连接的第二参数应当是列表或元组，而得到「{}」", other.type_name()),
+                format!("连接的第二参数应当是列表或元组，而得到「{}」", other.类型名()),
             ))
         }
     };
@@ -2829,7 +2829,7 @@ fn a_fs(args: &[值], en: &str) -> Result<Rc<Vec<值>>, 运行时错误> {
         值::冻结集合(s) => Ok(s.clone()),
         other => Err(typo(
             en,
-            format!("第一个参数应当是冻结集合，而得到「{}」", other.type_name()),
+            format!("第一个参数应当是冻结集合，而得到「{}」", other.类型名()),
         )),
     }
 }
@@ -2906,7 +2906,7 @@ fn an_int(args: &[值], en: &str) -> Result<i64, 运行时错误> {
     match arg(args, 0, en)? {
         值::整数(n) => Ok(*n),
         值::布尔(b) => Ok(if *b { 1 } else { 0 }),
-        other => Err(typo(en, format!("应当是整数，而得到「{}」", other.type_name()))),
+        other => Err(typo(en, format!("应当是整数，而得到「{}」", other.类型名()))),
     }
 }
 fn int_is_even(_vm: &mut crate::虚拟机::虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
@@ -3015,7 +3015,7 @@ fn a_float(args: &[值], en: &str) -> Result<f64, 运行时错误> {
     match arg(args, 0, en)? {
         值::浮点(f) => Ok(*f),
         值::整数(n) => Ok(*n as f64),
-        other => Err(typo(en, format!("应当是浮点数，而得到「{}」", other.type_name()))),
+        other => Err(typo(en, format!("应当是浮点数，而得到「{}」", other.类型名()))),
     }
 }
 fn float_is_finite(_vm: &mut crate::虚拟机::虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
@@ -3159,7 +3159,7 @@ fn complex_conjugate(_vm: &mut crate::虚拟机::虚拟机, args: Vec<值>) -> R
         值::复数(re, im) => Ok(值::复数(*re, -*im)),
         other => Err(typo(
             "conjugate",
-            format!("对象应当是复数，而得到「{}」", other.type_name()),
+            format!("对象应当是复数，而得到「{}」", other.类型名()),
         )),
     }
 }

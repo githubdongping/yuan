@@ -215,7 +215,7 @@ fn 写值(w: &mut 写器, v: &值) -> Result<(), String> {
             w.i64(*c as i64);
             w.var(*s as u64);
         }
-        _ => return Err(format!("常量 {} 暂不支持写进缓存", v.type_name())),
+        _ => return Err(format!("常量 {} 暂不支持写进缓存", v.类型名())),
     }
     Ok(())
 }

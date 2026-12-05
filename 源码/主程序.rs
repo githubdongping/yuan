@@ -1264,7 +1264,7 @@ fn 运行交互片段(vm: &mut yuanyu::虚拟机::虚拟机, src: &str) {
         Ok(code) => match vm.run_repl_code(code) {
             Ok(v) => {
                 if !matches!(v, 值::空) {
-                    match vm.repr_of(&v) {
+                    match vm.表示(&v) {
                         Ok(s) => println!("{}", s),
                         Err(e) => eprintln!("{}", e),
                     }

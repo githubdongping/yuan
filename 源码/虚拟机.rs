@@ -314,17 +314,17 @@ impl 虚拟机 {
     }
 
     /// 真值判定（会查自定义对象的 `__布尔__` 槽）。
-    pub fn is_truthy(&mut self, v: &值) -> Result<bool, 运行时错误> {
+    pub fn 为真(&mut self, v: &值) -> Result<bool, 运行时错误> {
         match v {
             值::实例(i) => {
                 let t = i.borrow().class.clone();
-                if let Some(f) = t.lookup_special("__布尔__", "__bool__") {
+                if let Some(f) = t.查特殊方法("__布尔__", "__bool__") {
                     let r = self.call_value(&f, vec![v.clone()], vec![])?;
-                    return Ok(r.is_truthy());
+                    return Ok(r.为真());
                 }
                 Ok(true)
             }
-            _ => Ok(v.is_truthy()),
+            _ => Ok(v.为真()),
         }
     }
 
@@ -341,7 +341,7 @@ impl 虚拟机 {
             }),
             other => Err(self.runtime_error(
                 "TypeError",
-                format!("需要浮点数，却得到「{}」", other.type_name()),
+                format!("需要浮点数，却得到「{}」", other.类型名()),
             )),
         }
     }
@@ -361,13 +361,13 @@ impl 虚拟机 {
             值::布尔(b) => Ok(*b as u8),
             other => Err(self.runtime_error(
                 "TypeError",
-                format!("序列元素应当是整数，却得到「{}」", other.type_name()),
+                format!("序列元素应当是整数，却得到「{}」", other.类型名()),
             )),
         }
     }
 
     /// 取值的类型对象。
-    pub fn type_of(&self, v: &值) -> Rc<crate::类型对象::类型对象> {
+    pub fn 类型(&self, v: &值) -> Rc<crate::类型对象::类型对象> {
         let b = &self.btypes;
         match v {
             值::空 => b.none_type.clone(),
@@ -804,7 +804,7 @@ impl 虚拟机 {
         };
         let mut out = String::new();
         for (n, v) in names.iter().zip(vals.iter()) {
-            let r = self.repr_of(v)?;
+            let r = self.表示(v)?;
             out.push_str(&format!("  {} = {}\n", n, r));
         }
         if out.is_empty() {
@@ -824,12 +824,12 @@ impl 虚拟机 {
                 }
             };
             if let Some(v) = v {
-                return Ok(format!("{} = {}", name, self.repr_of(&v)?));
+                return Ok(format!("{} = {}", name, self.表示(&v)?));
             }
         }
         let 全局值 = self.globals.borrow().get(name).cloned();
         if let Some(v) = 全局值 {
-            return Ok(format!("{} = {}", name, self.repr_of(&v)?));
+            return Ok(format!("{} = {}", name, self.表示(&v)?));
         }
         Ok(format!("（没有名字 {}）", name))
     }
@@ -991,7 +991,7 @@ impl 虚拟机 {
                         _ => 值::空,
                     };
                     let r = self.call_value(&exit, vec![exc_type, exc_value.clone(), 值::空], vec![])?;
-                    if r.is_truthy() {
+                    if r.为真() {
                         let f = self.frames.last_mut().unwrap();
                         f.pc = handler.target;
                         return Ok(Some(()));
@@ -1011,7 +1011,7 @@ impl 虚拟机 {
                     };
                     let r = self.call_value(&exit, vec![exc_type, exc_value.clone(), 值::空], vec![])?;
                     let r = self.await_value(r)?;
-                    if r.is_truthy() {
+                    if r.为真() {
                         let f = self.frames.last_mut().unwrap();
                         f.pc = handler.target;
                         return Ok(Some(()));
@@ -1322,13 +1322,13 @@ impl 虚拟机 {
                 let v = pop!();
                 let spec_text = match &spec {
                     值::文本(s) => s.to_string(),
-                    other => self.to_str(other)?,
+                    other => self.转文本(other)?,
                 };
                 let mut val = v;
                 if code != 0 {
                     let 文本错误 = match code {
-                        2 | 3 => self.repr_of(&val)?,
-                        _ => self.to_str(&val)?,
+                        2 | 3 => self.表示(&val)?,
+                        _ => self.转文本(&val)?,
                     };
                     val = 值::文本(Rc::from(文本错误.as_str()));
                 }
@@ -1339,7 +1339,7 @@ impl 虚拟机 {
                 let items = popn!(n);
                 let mut s = String::new();
                 for it in items {
-                    s.push_str(&self.to_str(&it)?);
+                    s.push_str(&self.转文本(&it)?);
                 }
                 frame!().stack.push(值::文本(Rc::from(s.as_str())));
             }
@@ -1380,7 +1380,7 @@ impl 虚拟机 {
                     Err(_) => {
                         return Err(self.runtime_error(
                             "TypeError",
-                            format!("{} 不可异步迭代", self.display_type_name(&self.type_of(&v))),
+                            format!("{} 不可异步迭代", self.display_type_name(&self.类型(&v))),
                         ));
                     }
                 }
@@ -1417,13 +1417,13 @@ impl 虚拟机 {
             }
             操作::PopJumpIfFalse(t) => {
                 let v = pop!();
-                if !self.is_truthy(&v)? {
+                if !self.为真(&v)? {
                     frame!().pc = t;
                 }
             }
             操作::PopJumpIfTrue(t) => {
                 let v = pop!();
-                if self.is_truthy(&v)? {
+                if self.为真(&v)? {
                     frame!().pc = t;
                 }
             }
@@ -1672,7 +1672,7 @@ impl 虚拟机 {
             }
             操作::Assert(msg) => {
                 let v = pop!();
-                if !self.is_truthy(&v)? {
+                if !self.为真(&v)? {
                     let 文本错误 = match msg {
                         Some(i) => match frame!().code.consts.get(i) {
                             Some(值::文本(s)) => s.to_string(),
@@ -1690,7 +1690,7 @@ impl 虚拟机 {
             }
             操作::AssertFail => {
                 let v = pop!();
-                let 文本错误 = self.to_str(&v)?;
+                let 文本错误 = self.转文本(&v)?;
                 return Err(self.runtime_error("AssertionError", 文本错误));
             }
             操作::CheckExcept { target, bind, fail } => {
@@ -1736,7 +1736,7 @@ impl 虚拟机 {
                 let (matched, remains) = match split {
                     值::元组(t) if t.len() == 2 => (t[0].clone(), t[1].clone()),
                     other => {
-                        let shown = self.repr_of(&other)?;
+                        let shown = self.表示(&other)?;
                         return Err(self.runtime_error(
                             "SystemError",
                             format!("异常组拆分返回了意外的值：{}", shown),
@@ -1910,7 +1910,7 @@ impl 虚拟机 {
                         other => {
                             return Err(self.runtime_error(
                                 "TypeError",
-                                format!("基类必须是类型，得到的是{}", other.type_name()),
+                                format!("基类必须是类型，得到的是{}", other.类型名()),
                             ))
                         }
                     }
@@ -1922,7 +1922,7 @@ impl 虚拟机 {
                     Some(other) => {
                         return Err(self.runtime_error(
                             "TypeError",
-                            format!("元类必须是类型，得到的是{}", other.type_name()),
+                            format!("元类必须是类型，得到的是{}", other.类型名()),
                         ))
                     }
                     None => {
@@ -1946,7 +1946,7 @@ impl 虚拟机 {
                 // `__准备__`：元类上的实现（若有）先造命名空间。
                 // 按 CPython 的调用约定传 `(元类, 名字, 基类元组, **类关键字)`。
                 let bases_tuple = 值::元组(Rc::new(bases.clone()));
-                let ns = match meta.lookup_special("__准备__", "__prepare__") {
+                let ns = match meta.查特殊方法("__准备__", "__prepare__") {
                     Some(mut prep) => {
                         let cm_func = match &prep {
                             值::实例(i) => {
@@ -1981,7 +1981,7 @@ impl 虚拟机 {
                         let has = i
                             .borrow()
                             .class
-                            .lookup_special("__设置项__", "__setitem__")
+                            .查特殊方法("__设置项__", "__setitem__")
                             .is_some();
                         if !has {
                             return Err(self.runtime_error(
@@ -1995,7 +1995,7 @@ impl 虚拟机 {
                             "TypeError",
                             format!(
                                 "`__准备__` 必须返回字典或映射，得到的是{}",
-                                other.type_name()
+                                other.类型名()
                             ),
                         ))
                     }
@@ -2297,7 +2297,7 @@ impl 虚拟机 {
             }
             值::实例(inst) => {
                 let t = inst.borrow().class.clone();
-                if let Some(f) = t.lookup_special("__获取项__", "__getitem__") {
+                if let Some(f) = t.查特殊方法("__获取项__", "__getitem__") {
                     let key = 值::文本(Rc::from(name));
                     // 缺键通常抛 `键错误`，类体的名字查找要退回全局命名空间。
                     match self.call_value(&f, vec![ns.clone(), key], vec![]) {
@@ -2322,7 +2322,7 @@ impl 虚拟机 {
             }
             值::实例(inst) => {
                 let t = inst.borrow().class.clone();
-                if let Some(f) = t.lookup_special("__设置项__", "__setitem__") {
+                if let Some(f) = t.查特殊方法("__设置项__", "__setitem__") {
                     let key = 值::文本(Rc::from(name));
                     self.call_value(&f, vec![ns.clone(), key, value.clone()], vec![])?;
                     Ok(())
@@ -2350,7 +2350,7 @@ impl 虚拟机 {
             }
             值::实例(inst) => {
                 let t = inst.borrow().class.clone();
-                if let Some(f) = t.lookup_special("__删除项__", "__delitem__") {
+                if let Some(f) = t.查特殊方法("__删除项__", "__delitem__") {
                     let key = 值::文本(Rc::from(name));
                     // 删除不存在的键时忽略（`删除 名字` 的语义由调用方决定）。
                     let _ = self.call_value(&f, vec![ns.clone(), key], vec![]);
@@ -2404,7 +2404,7 @@ impl 虚拟机 {
                     _ => {}
                 }
                 // 1. 数据描述符优先。
-                if let Some(desc) = t.lookup_in_mro(name) {
+                if let Some(desc) = t.在继承链查找(name) {
                     if crate::类型对象::is_data_descriptor(&desc) {
                         return self.bind_descriptor(&desc, obj);
                     }
@@ -2414,11 +2414,11 @@ impl 虚拟机 {
                     return Ok(v.clone());
                 }
                 // 3. 类型 MRO（普通方法要绑定）。
-                if let Some(v) = t.lookup_in_mro(name) {
+                if let Some(v) = t.在继承链查找(name) {
                     return self.bind_descriptor(&v, obj);
                 }
                 // 4. `__获取属性__` 兜底。
-                if let Some(f) = t.lookup_special("__获取属性__", "__getattr__") {
+                if let Some(f) = t.查特殊方法("__获取属性__", "__getattr__") {
                     return self.call_value(
                         &f,
                         vec![obj.clone(), 值::文本(Rc::from(name))],
@@ -2429,7 +2429,7 @@ impl 虚拟机 {
                     "AttributeError",
                     format!(
                 "{} 没有属性 “{}”{}",
-                obj.type_name(),
+                obj.类型名(),
                 name,
                 crate::语法规范::hint_suffix(name)
             ),
@@ -2476,23 +2476,23 @@ impl 虚拟机 {
                         return Ok(值::元组(Rc::new(mro)));
                     }
                     "__类__" => {
-                        return Ok(值::类型(self.type_of(obj)));
+                        return Ok(值::类型(self.类型(obj)));
                     }
                     _ => {}
                 }
                 // 元类的数据描述符优先于类自己的字典（CPython 的查找顺序）。
-                let meta = self.type_of(obj);
-                if let Some(desc) = meta.lookup_in_mro(name) {
+                let meta = self.类型(obj);
+                if let Some(desc) = meta.在继承链查找(name) {
                     if crate::类型对象::is_data_descriptor(&desc) {
                         return self.bind_descriptor(&desc, obj);
                     }
                 }
-                if let Some(v) = t.lookup_in_mro(name) {
+                if let Some(v) = t.在继承链查找(name) {
                     // 类上访问描述符：`__获取描述器__(描述符, 空, 类)`。
                     // 这样 `类.类方法` 绑定到类、`类.静态方法` 原样返回、`类.属性` 返回属性对象。
                     if let 值::实例(_) = v {
-                        let dt = self.type_of(&v);
-                        if let Some(g) = dt.lookup_special("__获取描述器__", "__get__") {
+                        let dt = self.类型(&v);
+                        if let Some(g) = dt.查特殊方法("__获取描述器__", "__get__") {
                             return self.call_value(
                                 &g,
                                 vec![v.clone(), 值::空, 值::类型(t.clone())],
@@ -2503,7 +2503,7 @@ impl 虚拟机 {
                     return Ok(v);
                 }
                 // 类自己的字典里没有：看元类（元类方法会绑定到类对象）。
-                if let Some(v) = meta.lookup_in_mro(name) {
+                if let Some(v) = meta.在继承链查找(name) {
                     return self.bind_descriptor(&v, obj);
                 }
                 Err(self.runtime_error(
@@ -2535,8 +2535,8 @@ impl 虚拟机 {
                 "虚部" => Ok(值::浮点(*im)),
                 "模" => Ok(值::浮点(re.hypot(*im))),
                 _ => {
-                    let t = self.type_of(obj);
-                    if let Some(v) = t.lookup_in_mro(name) {
+                    let t = self.类型(obj);
+                    if let Some(v) = t.在继承链查找(name) {
                         return self.bind_descriptor(&v, obj);
                     }
                     Err(self.runtime_error(
@@ -2553,8 +2553,8 @@ impl 虚拟机 {
                 "分子" => Ok(值::整数(*数值实参)),
                 "分母" => Ok(值::整数(*den)),
                 _ => {
-                    let t = self.type_of(obj);
-                    if let Some(v) = t.lookup_in_mro(name) {
+                    let t = self.类型(obj);
+                    if let Some(v) = t.在继承链查找(name) {
                         return self.bind_descriptor(&v, obj);
                     }
                     Err(self.runtime_error(
@@ -2575,8 +2575,8 @@ impl 虚拟机 {
                     return Ok(v.clone());
                 }
                 // 字典自己的方法（`键`/`值`/`项目` 等）走类型字典。
-                let t = self.type_of(obj);
-                if let Some(v) = t.lookup_in_mro(name) {
+                let t = self.类型(obj);
+                if let Some(v) = t.在继承链查找(name) {
                     return self.bind_descriptor(&v, obj);
                 }
                 Err(self.runtime_error(
@@ -2593,15 +2593,15 @@ impl 虚拟机 {
             | 值::十进制(_, _) | 值::内存视图(_) | 值::整数(_) | 值::浮点(_)
             | 值::布尔(_) => {
                 // 内建类型的方法直接挂在自己的类型字典里。
-                let t = self.type_of(obj);
-                if let Some(v) = t.lookup_in_mro(name) {
+                let t = self.类型(obj);
+                if let Some(v) = t.在继承链查找(name) {
                     return self.bind_descriptor(&v, obj);
                 }
                 Err(self.runtime_error(
                     "AttributeError",
                     format!(
                 "{} 没有属性 “{}”{}",
-                obj.type_name(),
+                obj.类型名(),
                 name,
                 crate::语法规范::hint_suffix(name)
             ),
@@ -2611,7 +2611,7 @@ impl 虚拟机 {
                 "AttributeError",
                 format!(
                 "{} 没有属性 “{}”{}",
-                other.type_name(),
+                other.类型名(),
                 name,
                 crate::语法规范::hint_suffix(name)
             ),
@@ -2625,17 +2625,17 @@ impl 虚拟机 {
             值::实例(inst) => {
                 let t = inst.borrow().class.clone();
                 // 数据描述符优先。
-                if let Some(desc) = t.lookup_in_mro(name) {
+                if let Some(desc) = t.在继承链查找(name) {
                     if crate::类型对象::is_data_descriptor(&desc) {
                         // 注意：`__设置描述器__` 在**描述符自己的类型**上，不在实例的类型上。
-                        let dt = self.type_of(&desc);
-                        if let Some(s) = dt.lookup_special("__设置描述器__", "__set__") {
+                        let dt = self.类型(&desc);
+                        if let Some(s) = dt.查特殊方法("__设置描述器__", "__set__") {
                             self.call_value(&s, vec![desc.clone(), obj.clone(), value], vec![])?;
                             return Ok(());
                         }
                     }
                 }
-                if let Some(f) = t.lookup_special("__设置属性__", "__setattr__") {
+                if let Some(f) = t.查特殊方法("__设置属性__", "__setattr__") {
                     self.call_value(
                         &f,
                         vec![obj.clone(), 值::文本(Rc::from(name)), value],
@@ -2645,7 +2645,7 @@ impl 虚拟机 {
                 }
                 // `__slots__`：只允许出现声明过的字段（以及 MRO 上任一类型的类属性）。
                 if let Some(allowed) = 取槽位表(&t) {
-                    if !allowed.iter().any(|s| s == name) && t.lookup_in_mro(name).is_none() {
+                    if !allowed.iter().any(|s| s == name) && t.在继承链查找(name).is_none() {
                         return Err(self.runtime_error(
                             "AttributeError",
                             format!(
@@ -2674,7 +2674,7 @@ impl 虚拟机 {
             }
             other => Err(self.runtime_error(
                 "AttributeError",
-                format!("不能给{}设置属性 “{}”", other.type_name(), name),
+                format!("不能给{}设置属性 “{}”", other.类型名(), name),
             )),
         }
     }
@@ -2692,7 +2692,7 @@ impl 虚拟机 {
             }
             other => Err(self.runtime_error(
                 "AttributeError",
-                format!("不能删除{}的属性 “{}”", other.type_name(), name),
+                format!("不能删除{}的属性 “{}”", other.类型名(), name),
             )),
         }
     }
@@ -2706,9 +2706,9 @@ impl 虚拟机 {
             }))),
             值::实例(i) => {
                 let t = i.borrow().class.clone();
-                if let Some(getter) = t.lookup_special("__获取描述器__", "__get__") {
+                if let Some(getter) = t.查特殊方法("__获取描述器__", "__get__") {
                     // 槽的第一个参数恒是「描述符自己」，之后才是 (对象, 属主)。
-                    let owner = self.type_of(obj);
+                    let owner = self.类型(obj);
                     return self.call_value(
                         &getter,
                         vec![desc.clone(), obj.clone(), 值::类型(owner)],
@@ -2744,7 +2744,7 @@ impl 虚拟机 {
         // **自己的** MRO（`__初始化子类__` 里的 `超级()`、元类 `__新建__`
         // 里的 `超级()` 都属于这种），自己的 MRO 里找不到 `cls` 时再退回
         // 元类的 MRO（元类 `__初始化__(cls, ...)` 里 `obj` 是刚建的类）。
-        let meta = self.type_of(&obj);
+        let meta = self.类型(&obj);
         let start = match &obj {
             值::类型(tt) if tt.mro.borrow().iter().any(|t| Rc::ptr_eq(t, &cls)) => tt.clone(),
             _ => meta,
@@ -2804,8 +2804,8 @@ impl 虚拟机 {
 
     /// 查找特殊方法（中文名优先）。
     pub fn special(&self, obj: &值, cn: &str, en: &str) -> Result<Option<值>, 运行时错误> {
-        let t = self.type_of(obj);
-        Ok(t.lookup_special(cn, en))
+        let t = self.类型(obj);
+        Ok(t.查特殊方法(cn, en))
     }
 
     // —— 下标 ——
@@ -2817,7 +2817,7 @@ impl 虚拟机 {
             值::布尔(b) => Ok(值::整数(*b as i64)),
             值::实例(i) => {
                 let t = i.borrow().class.clone();
-                if let Some(f) = t.lookup_special("__索引__", "__index__") {
+                if let Some(f) = t.查特殊方法("__索引__", "__index__") {
                     let r = self.call_value(&f, vec![idx.clone()], vec![])?;
                     return self.normalize_index(&r);
                 }
@@ -2889,7 +2889,7 @@ impl 虚拟机 {
                     }
                     other => Err(self.runtime_error(
                         "TypeError",
-                        format!("列表的索引必须是整数，得到的是{}", other.type_name()),
+                        format!("列表的索引必须是整数，得到的是{}", other.类型名()),
                     )),
                 }
             }
@@ -2913,7 +2913,7 @@ impl 虚拟机 {
                     }
                     other => Err(self.runtime_error(
                         "TypeError",
-                        format!("元组的索引必须是整数，得到的是{}", other.type_name()),
+                        format!("元组的索引必须是整数，得到的是{}", other.类型名()),
                     )),
                 }
             }
@@ -2937,7 +2937,7 @@ impl 虚拟机 {
                     }
                     other => Err(self.runtime_error(
                         "TypeError",
-                        format!("文本的索引必须是整数，得到的是{}", other.type_name()),
+                        format!("文本的索引必须是整数，得到的是{}", other.类型名()),
                     )),
                 }
             }
@@ -2963,7 +2963,7 @@ impl 虚拟机 {
                     }
                     other => Err(self.runtime_error(
                         "TypeError",
-                        format!("字节串的索引必须是整数，得到的是{}", other.type_name()),
+                        format!("字节串的索引必须是整数，得到的是{}", other.类型名()),
                     )),
                 }
             }
@@ -2993,7 +2993,7 @@ impl 虚拟机 {
                     }
                     other => Err(self.runtime_error(
                         "TypeError",
-                        format!("字节数组的索引必须是整数，得到的是{}", other.type_name()),
+                        format!("字节数组的索引必须是整数，得到的是{}", other.类型名()),
                     )),
                 }
             }
@@ -3057,7 +3057,7 @@ impl 虚拟机 {
                     }
                     other => Err(self.runtime_error(
                         "TypeError",
-                        format!("内存视图的索引必须是整数，得到的是{}", other.type_name()),
+                        format!("内存视图的索引必须是整数，得到的是{}", other.类型名()),
                     )),
                 }
             }
@@ -3067,28 +3067,28 @@ impl 虚拟机 {
                 }
                 // `__缺失__` 钩子。
                 let t = self.btypes.dict_type.clone();
-                if let Some(missing) = t.lookup_special("__缺失__", "__missing__") {
+                if let Some(missing) = t.查特殊方法("__缺失__", "__missing__") {
                     let dict_value = obj.clone();
                     return self.call_value(&missing, vec![dict_value, idx.clone()], vec![]);
                 }
                 {
-                    let shown = self.repr_of(idx)?;
+                    let shown = self.表示(idx)?;
                     Err(self.runtime_error("KeyError", format!("字典里没有键 {}", shown)))
                 }
             }
             值::实例(inst) => {
                 let t = inst.borrow().class.clone();
-                if let Some(f) = t.lookup_special("__获取项__", "__getitem__") {
+                if let Some(f) = t.查特殊方法("__获取项__", "__getitem__") {
                     return self.call_value(&f, vec![obj.clone(), idx.clone()], vec![]);
                 }
                 Err(self.runtime_error(
                     "TypeError",
-                    format!("{} 不支持下标访问", obj.type_name()),
+                    format!("{} 不支持下标访问", obj.类型名()),
                 ))
             }
             other => Err(self.runtime_error(
                 "TypeError",
-                format!("{} 不支持下标访问", other.type_name()),
+                format!("{} 不支持下标访问", other.类型名()),
             )),
         }
     }
@@ -3158,7 +3158,7 @@ impl 虚拟机 {
                     }
                     other => Err(self.runtime_error(
                         "TypeError",
-                        format!("列表的索引必须是整数，得到的是{}", other.type_name()),
+                        format!("列表的索引必须是整数，得到的是{}", other.类型名()),
                     )),
                 }
             }
@@ -3206,7 +3206,7 @@ impl 虚拟机 {
                     }
                     other => Err(self.runtime_error(
                         "TypeError",
-                        format!("字节数组的索引必须是整数，得到的是{}", other.type_name()),
+                        format!("字节数组的索引必须是整数，得到的是{}", other.类型名()),
                     )),
                 }
             }
@@ -3216,18 +3216,18 @@ impl 虚拟机 {
             }
             值::实例(inst) => {
                 let t = inst.borrow().class.clone();
-                if let Some(f) = t.lookup_special("__设置项__", "__setitem__") {
+                if let Some(f) = t.查特殊方法("__设置项__", "__setitem__") {
                     self.call_value(&f, vec![obj.clone(), idx.clone(), value], vec![])?;
                     return Ok(());
                 }
                 Err(self.runtime_error(
                     "TypeError",
-                    format!("{} 不支持下标赋值", obj.type_name()),
+                    format!("{} 不支持下标赋值", obj.类型名()),
                 ))
             }
             other => Err(self.runtime_error(
                 "TypeError",
-                format!("{} 不支持下标赋值", other.type_name()),
+                format!("{} 不支持下标赋值", other.类型名()),
             )),
         }
     }
@@ -3252,31 +3252,31 @@ impl 虚拟机 {
                     }
                     other => Err(self.runtime_error(
                         "TypeError",
-                        format!("列表的索引必须是整数，得到的是{}", other.type_name()),
+                        format!("列表的索引必须是整数，得到的是{}", other.类型名()),
                     )),
                 }
             }
             值::字典(d) => {
                 if d.borrow_mut().remove(idx).is_none() {
-                    let shown = self.repr_of(idx)?;
+                    let shown = self.表示(idx)?;
                     return Err(self.runtime_error("KeyError", format!("字典里没有键 {}", shown)));
                 }
                 Ok(())
             }
             值::实例(inst) => {
                 let t = inst.borrow().class.clone();
-                if let Some(f) = t.lookup_special("__删除项__", "__delitem__") {
+                if let Some(f) = t.查特殊方法("__删除项__", "__delitem__") {
                     self.call_value(&f, vec![obj.clone(), idx.clone()], vec![])?;
                     return Ok(());
                 }
                 Err(self.runtime_error(
                     "TypeError",
-                    format!("{} 不支持下标删除", obj.type_name()),
+                    format!("{} 不支持下标删除", obj.类型名()),
                 ))
             }
             other => Err(self.runtime_error(
                 "TypeError",
-                format!("{} 不支持下标删除", other.type_name()),
+                format!("{} 不支持下标删除", other.类型名()),
             )),
         }
     }
@@ -3457,12 +3457,12 @@ impl 虚拟机 {
             值::实例(inst) => {
                 let t = inst.borrow().class.clone();
                 // 优先用 `__迭代器__`。
-                if let Some(f) = t.lookup_special("__迭代器__", "__iter__") {
+                if let Some(f) = t.查特殊方法("__迭代器__", "__iter__") {
                     let r = self.call_value(&f, vec![v.clone()], vec![])?;
                     return Ok(r);
                 }
                 // 其次用 `__下一个__`。
-                if t.lookup_special("__下一个__", "__next__").is_some() {
+                if t.查特殊方法("__下一个__", "__next__").is_some() {
                     return Ok(值::迭代器(Rc::new(RefCell::new(迭代器对象 {
                         source: 迭代来源::自定义 { obj: v.clone() },
                     }))));
@@ -3476,13 +3476,13 @@ impl 虚拟机 {
                 }
                 return Err(self.runtime_error(
                     "TypeError",
-                    format!("{} 不是可迭代对象", v.type_name()),
+                    format!("{} 不是可迭代对象", v.类型名()),
                 ));
             }
             other => {
                 return Err(self.runtime_error(
                     "TypeError",
-                    format!("{} 不是可迭代对象", other.type_name()),
+                    format!("{} 不是可迭代对象", other.类型名()),
                 ))
             }
         };
@@ -3559,8 +3559,8 @@ impl 虚拟机 {
             迭代来源::自定义 { obj } => {
                 let obj = obj.clone();
                 drop(borrowed);
-                let t = self.type_of(&obj);
-                if let Some(f) = t.lookup_special("__下一个__", "__next__") {
+                let t = self.类型(&obj);
+                if let Some(f) = t.查特殊方法("__下一个__", "__next__") {
                     match self.call_value(&f, vec![obj], vec![]) {
                         Ok(v) => Ok(Some(v)),
                         Err(e) if e.exc_type.as_ref() == "StopIteration" => Ok(None),
@@ -3878,7 +3878,7 @@ impl 虚拟机 {
             _ => {
                 return Err(self.runtime_error(
                     "TypeError",
-                    format!("不支持的操作：{} 和 {}", a.type_name(), b.type_name()),
+                    format!("不支持的操作：{} 和 {}", a.类型名(), b.类型名()),
                 ))
             }
         };
@@ -4119,9 +4119,9 @@ impl 虚拟机 {
                         format!(
                             "十进制不能与 {} 直接运算",
                             if matches!(a, 值::十进制(_, _)) {
-                                b.type_name()
+                                b.类型名()
                             } else {
-                                a.type_name()
+                                a.类型名()
                             }
                         ),
                     ))
@@ -4168,8 +4168,8 @@ impl 虚拟机 {
         }
         // 特殊方法分派。
         let (cn, en) = 二元槽位(op);
-        let ta = self.type_of(a);
-        if let Some(f) = ta.lookup_special(cn, en) {
+        let ta = self.类型(a);
+        if let Some(f) = ta.查特殊方法(cn, en) {
             let r = self.call_value(&f, vec![a.clone(), b.clone()], vec![])?;
             if !matches!(r, 值::未实现) {
                 return Ok(r);
@@ -4177,8 +4177,8 @@ impl 虚拟机 {
         }
         // 反向分派。
         if let Some((rcn, ren)) = 反射二元槽位(op) {
-            let tb = self.type_of(b);
-            if let Some(f) = tb.lookup_special(rcn, ren) {
+            let tb = self.类型(b);
+            if let Some(f) = tb.查特殊方法(rcn, ren) {
                 let r = self.call_value(&f, vec![b.clone(), a.clone()], vec![])?;
                 if !matches!(r, 值::未实现) {
                     return Ok(r);
@@ -4189,9 +4189,9 @@ impl 虚拟机 {
             "TypeError",
             format!(
                 "不支持的运算：{} {} {}",
-                a.type_name(),
+                a.类型名(),
                 op.symbol(),
-                b.type_name()
+                b.类型名()
             ),
         ))
     }
@@ -4308,7 +4308,7 @@ impl 虚拟机 {
         v: &值,
         prec: Option<usize>,
     ) -> Result<String, 运行时错误> {
-        let as_float = |v: &值| -> Option<f64> { v.as_number().map(|n| n.as_f64()) };
+        let as_float = |v: &值| -> Option<f64> { v.as_number().map(|n| n.取浮点()) };
         let as_int = |v: &值| -> Option<i128> {
             match v {
                 值::整数(n) => Some(*n as i128),
@@ -4319,13 +4319,13 @@ impl 虚拟机 {
         };
         match conv {
             's' => {
-                let mut s = self.to_str(v)?;
+                let mut s = self.转文本(v)?;
                 if let Some(p) = prec {
                     s = s.chars().take(p).collect();
                 }
                 Ok(s)
             }
-            'r' | 'a' => self.repr_of(v),
+            'r' | 'a' => self.表示(v),
             'd' | 'i' | 'u' => match v {
                 值::大整数(b) => Ok(b.到文本()),
                 _ => match as_int(v) {
@@ -4408,63 +4408,63 @@ impl 虚拟机 {
         match op {
             Add => {
                 if both_int {
-                    let (a, b) = (x.as_i64(), y.as_i64());
+                    let (a, b) = (x.取整数(), y.取整数());
                     return Ok(match a.checked_add(b) {
                         Some(v) => 值::整数(v),
                         None => 值::浮点(a as f64 + b as f64),
                     });
                 }
-                Ok(值::浮点(x.as_f64() + y.as_f64()))
+                Ok(值::浮点(x.取浮点() + y.取浮点()))
             }
             Sub => {
                 if both_int {
-                    let (a, b) = (x.as_i64(), y.as_i64());
+                    let (a, b) = (x.取整数(), y.取整数());
                     return Ok(match a.checked_sub(b) {
                         Some(v) => 值::整数(v),
                         None => 值::浮点(a as f64 - b as f64),
                     });
                 }
-                Ok(值::浮点(x.as_f64() - y.as_f64()))
+                Ok(值::浮点(x.取浮点() - y.取浮点()))
             }
             Mul => {
                 if both_int {
-                    let (a, b) = (x.as_i64(), y.as_i64());
+                    let (a, b) = (x.取整数(), y.取整数());
                     return Ok(match a.checked_mul(b) {
                         Some(v) => 值::整数(v),
                         None => 值::浮点(a as f64 * b as f64),
                     });
                 }
-                Ok(值::浮点(x.as_f64() * y.as_f64()))
+                Ok(值::浮点(x.取浮点() * y.取浮点()))
             }
             Div => {
-                if y.as_f64() == 0.0 {
+                if y.取浮点() == 0.0 {
                     return Err(self.runtime_error("ZeroDivisionError", "除以零"));
                 }
-                Ok(值::浮点(x.as_f64() / y.as_f64()))
+                Ok(值::浮点(x.取浮点() / y.取浮点()))
             }
             FloorDiv => {
                 if both_int {
-                    let (a, b) = (x.as_i64(), y.as_i64());
+                    let (a, b) = (x.取整数(), y.取整数());
                     if b == 0 {
                         return Err(self.runtime_error("ZeroDivisionError", "整数除以零"));
                     }
                     return Ok(值::整数(整除取余(a, b).0));
                 }
-                if y.as_f64() == 0.0 {
+                if y.取浮点() == 0.0 {
                     return Err(self.runtime_error("ZeroDivisionError", "整除的除数为零"));
                 }
-                Ok(值::浮点((x.as_f64() / y.as_f64()).floor()))
+                Ok(值::浮点((x.取浮点() / y.取浮点()).floor()))
             }
             模块节点 => {
                 if both_int {
-                    let (a, b) = (x.as_i64(), y.as_i64());
+                    let (a, b) = (x.取整数(), y.取整数());
                     if b == 0 {
                         return Err(self.runtime_error("ZeroDivisionError", "整数取模除以零"));
                     }
                     return Ok(值::整数(整除取余(a, b).1));
                 }
                 // 浮点也一样：Python 的 `%` 结果与除数同号，不是 C 的 `fmod`。
-                let (xf, yf) = (x.as_f64(), y.as_f64());
+                let (xf, yf) = (x.取浮点(), y.取浮点());
                 if yf == 0.0 {
                     return Err(self.runtime_error("ZeroDivisionError", "浮点取模除以零"));
                 }
@@ -4472,7 +4472,7 @@ impl 虚拟机 {
             }
             Pow => {
                 if both_int {
-                    let (a, b) = (x.as_i64(), y.as_i64());
+                    let (a, b) = (x.取整数(), y.取整数());
                     if b >= 0 {
                         if let Some(v) = a.checked_pow(b as u32) {
                             return Ok(值::整数(v));
@@ -4481,7 +4481,7 @@ impl 虚拟机 {
                         return self.big_pow(&值::整数(a), &值::整数(b));
                     }
                 }
-                Ok(值::浮点(x.as_f64().powf(y.as_f64())))
+                Ok(值::浮点(x.取浮点().powf(y.取浮点())))
             }
             _ => {
                 let _ = 数值::整数(0);
@@ -4826,7 +4826,7 @@ impl 虚拟机 {
 
     pub fn unary_op(&mut self, op: 一元运算, a: &值) -> Result<值, 运行时错误> {
         match op {
-            一元运算::Not => Ok(值::布尔(!self.is_truthy(a)?)),
+            一元运算::Not => Ok(值::布尔(!self.为真(a)?)),
             一元运算::UAdd => {
                 if let 值::十进制(v, s) = a {
                     return Ok(值::十进制(*v, *s));
@@ -4884,13 +4884,13 @@ impl 虚拟机 {
     }
 
     fn slot_unary(&mut self, a: &值, cn: &str, en: &str) -> Result<值, 运行时错误> {
-        let t = self.type_of(a);
-        if let Some(f) = t.lookup_special(cn, en) {
+        let t = self.类型(a);
+        if let Some(f) = t.查特殊方法(cn, en) {
             return self.call_value(&f, vec![a.clone()], vec![]);
         }
         Err(self.runtime_error(
             "TypeError",
-            format!("{} 不支持这个一元运算", a.type_name()),
+            format!("{} 不支持这个一元运算", a.类型名()),
         ))
     }
 
@@ -4915,10 +4915,10 @@ impl 虚拟机 {
                 GtE => ("__大于等于__", "__ge__"),
                 _ => ("__等于__", "__eq__"),
             };
-            if let Some(f) = t.lookup_special(cn, en) {
+            if let Some(f) = t.查特殊方法(cn, en) {
                 let r = self.call_value(&f, vec![a.clone(), b.clone()], vec![])?;
                 if !matches!(r, 值::未实现) {
-                    return Ok(值::布尔(r.is_truthy()));
+                    return Ok(值::布尔(r.为真()));
                 }
             }
         }
@@ -4945,7 +4945,7 @@ impl 虚拟机 {
             }
             return Err(self.runtime_error(
                 "TypeError",
-                format!("无法比较 {} 和 {}", a.type_name(), b.type_name()),
+                format!("无法比较 {} 和 {}", a.类型名(), b.类型名()),
             ));
         }
         if matches!(a, 值::十进制(_, _)) || matches!(b, 值::十进制(_, _)) {
@@ -4993,7 +4993,7 @@ impl 虚拟机 {
             ));
         }
         if let (Some(x), Some(y)) = (a.as_number(), b.as_number()) {
-            return Ok(x.as_f64().partial_cmp(&y.as_f64()));
+            return Ok(x.取浮点().partial_cmp(&y.取浮点()));
         }
         if let (值::文本(x), 值::文本(y)) = (a, b) {
             return Ok(Some(x.as_ref().cmp(y.as_ref())));
@@ -5013,7 +5013,7 @@ impl 虚拟机 {
         }
         Err(self.runtime_error(
             "TypeError",
-            format!("无法比较 {} 和 {}", a.type_name(), b.type_name()),
+            format!("无法比较 {} 和 {}", a.类型名(), b.类型名()),
         ))
     }
 
@@ -5055,9 +5055,9 @@ impl 虚拟机 {
             },
             值::实例(inst) => {
                 let t = inst.borrow().class.clone();
-                if let Some(f) = t.lookup_special("__包含__", "__contains__") {
+                if let Some(f) = t.查特殊方法("__包含__", "__contains__") {
                     let r = self.call_value(&f, vec![container.clone(), item.clone()], vec![])?;
-                    return Ok(r.is_truthy());
+                    return Ok(r.为真());
                 }
                 Ok(false)
             }
@@ -5112,9 +5112,9 @@ impl 虚拟机 {
             值::类型(t) => {
                 // 元类自己可以定义 `__调用__`，此时调用类对象走元类的
                 // `__调用__`，而不是默认的实例化流程。
-                let meta = self.type_of(callable);
+                let meta = self.类型(callable);
                 if !Rc::ptr_eq(&meta, &self.btypes.type_type) {
-                    if let Some(f) = meta.lookup_special("__调用__", "__call__") {
+                    if let Some(f) = meta.查特殊方法("__调用__", "__call__") {
                         let mut all = Vec::with_capacity(args.len() + 1);
                         all.push(callable.clone());
                         all.extend(args);
@@ -5125,7 +5125,7 @@ impl 虚拟机 {
             }
             值::实例(inst) => {
                 let t = inst.borrow().class.clone();
-                let f = t.lookup_special("__调用__", "__call__");
+                let f = t.查特殊方法("__调用__", "__call__");
                 match f {
                     Some(f) => {
                         let mut all = Vec::with_capacity(args.len() + 1);
@@ -5135,13 +5135,13 @@ impl 虚拟机 {
                     }
                     None => Err(self.runtime_error(
                         "TypeError",
-                        format!("{} 不是可调用对象", callable.type_name()),
+                        format!("{} 不是可调用对象", callable.类型名()),
                     )),
                 }
             }
             other => Err(self.runtime_error(
                 "TypeError",
-                format!("{} 不是可调用对象", other.type_name()),
+                format!("{} 不是可调用对象", other.类型名()),
             )),
         }
     }
@@ -5356,7 +5356,7 @@ impl 虚拟机 {
     ) -> Result<值, 运行时错误> {
         // `类型(x)` 的单参数形式：返回 `x` 的类型。
         if Rc::ptr_eq(t, &self.btypes.type_type) && args.len() == 1 && kwargs.is_empty() {
-            return Ok(值::类型(self.type_of(&args[0])));
+            return Ok(值::类型(self.类型(&args[0])));
         }
         // 内建类型的实例化。
         let name = t.name.borrow().clone();
@@ -5391,11 +5391,11 @@ impl 虚拟机 {
             };
             let slot = match name.as_str() {
                 "整数" => class
-                    .lookup_special("__整数__", "__int__")
-                    .or_else(|| class.lookup_special("__索引__", "__index__")),
-                "浮点数" => class.lookup_special("__浮点数__", "__float__"),
-                "文本" => class.lookup_special("__字符串__", "__str__"),
-                "布尔值" => class.lookup_special("__布尔__", "__bool__"),
+                    .查特殊方法("__整数__", "__int__")
+                    .or_else(|| class.查特殊方法("__索引__", "__index__")),
+                "浮点数" => class.查特殊方法("__浮点数__", "__float__"),
+                "文本" => class.查特殊方法("__字符串__", "__str__"),
+                "布尔值" => class.查特殊方法("__布尔__", "__bool__"),
                 _ => None,
             };
             if let Some(f) = slot {
@@ -5411,7 +5411,7 @@ impl 虚拟机 {
                     Some(other) => {
                         return Err(self.runtime_error(
                             "TypeError",
-                            format!("整数() 的进制参数必须是整数，收到「{}」", other.type_name()),
+                            format!("整数() 的进制参数必须是整数，收到「{}」", other.类型名()),
                         ))
                     }
                     None => None,
@@ -5471,7 +5471,7 @@ impl 虚拟机 {
                 if let 值::大整数(b) = &v {
                     return Ok(值::浮点(b.到_f64()));
                 }
-                return Ok(值::浮点(v.as_number().map(|n| n.as_f64()).unwrap_or(0.0)));
+                return Ok(值::浮点(v.as_number().map(|n| n.取浮点()).unwrap_or(0.0)));
             }
             "复数" => {
                 if args.len() >= 2 {
@@ -5525,7 +5525,7 @@ impl 虚拟机 {
                     }
                     other => Err(self.runtime_error(
                         "TypeError",
-                        format!("无法把 {} 转换成内存视图", other.type_name()),
+                        format!("无法把 {} 转换成内存视图", other.类型名()),
                     )),
                 };
             }
@@ -5564,7 +5564,7 @@ impl 虚拟机 {
                     }
                     other => Err(self.runtime_error(
                         "TypeError",
-                        format!("无法把 {} 转换成十进制", other.type_name()),
+                        format!("无法把 {} 转换成十进制", other.类型名()),
                     )),
                 };
             }
@@ -5635,17 +5635,17 @@ impl 虚拟机 {
                     },
                     None => Err(self.runtime_error(
                         "TypeError",
-                        format!("无法把 {} 转换成分数", v.type_name()),
+                        format!("无法把 {} 转换成分数", v.类型名()),
                     )),
                 };
             }
             "布尔值" => {
                 let v = args.first().cloned().unwrap_or(值::布尔(false));
-                return Ok(值::布尔(self.is_truthy(&v)?));
+                return Ok(值::布尔(self.为真(&v)?));
             }
             "文本" => {
                 let v = args.first().cloned().unwrap_or(值::文本(Rc::from("")));
-                return Ok(值::文本(Rc::from(self.to_str(&v)?.as_str())));
+                return Ok(值::文本(Rc::from(self.转文本(&v)?.as_str())));
             }
             "字节串" => {
                 let mut out: Vec<u8> = Vec::new();
@@ -5750,7 +5750,7 @@ impl 虚拟机 {
                 _ => {
                     let mut parts = Vec::new();
                     for a in &args {
-                        parts.push(self.repr_of(a)?);
+                        parts.push(self.表示(a)?);
                     }
                     值::文本(Rc::from(format!("({})", parts.join(", ")).as_str()))
                 }
@@ -5789,7 +5789,7 @@ impl 虚拟机 {
         // 元类实例化：`类型("名", (基类,), 命名空间)` 或用户元类被调用。
         // 这里既创建类，又跑元类的 `__初始化__`。
         if self.is_metaclass(t) {
-            let newf = t.lookup_special("__新建__", "__new__");
+            let newf = t.查特殊方法("__新建__", "__new__");
             let value = match newf {
                 // 默认实现（`类型.__新建__`）直接由 VM 建类，才能拿到
                 // 类关键字去调用 `__初始化子类__`。
@@ -5807,7 +5807,7 @@ impl 虚拟机 {
                     v
                 }
             };
-            if let Some(initf) = t.lookup_special("__初始化__", "__init__") {
+            if let Some(initf) = t.查特殊方法("__初始化__", "__init__") {
                 let mut all = vec![value.clone()];
                 all.extend(args);
                 self.call_value(&initf, all, kwargs)?;
@@ -5816,7 +5816,7 @@ impl 虚拟机 {
         }
         // 普通类：`__新建__` 走类自己的 MRO（`对象.__新建__` 提供默认实现），
         // 成功后调用类自己的 `__初始化__`。
-        let value = match t.lookup_special("__新建__", "__new__") {
+        let value = match t.查特殊方法("__新建__", "__new__") {
             Some(f) => {
                 let mut all = vec![值::类型(t.clone())];
                 all.extend(args.iter().cloned());
@@ -5832,7 +5832,7 @@ impl 虚拟机 {
                 payload: RefCell::new(None),
             }),
         };
-        if let Some(initf) = t.lookup_special("__初始化__", "__init__") {
+        if let Some(initf) = t.查特殊方法("__初始化__", "__init__") {
             let mut all = vec![value.clone()];
             all.extend(args);
             self.call_value(&initf, all, kwargs)?;
@@ -5871,7 +5871,7 @@ impl 虚拟机 {
                 hit
             }
             other => {
-                let ot = self.type_of(other);
+                let ot = self.类型(other);
                 let hit = ot.mro.borrow().iter().any(|b| Rc::ptr_eq(b, t));
                 hit
             }
@@ -5902,7 +5902,7 @@ impl 虚拟机 {
             other => {
                 return Err(self.runtime_error(
                     "TypeError",
-                    format!("类名必须是文本，得到的是{}", other.type_name()),
+                    format!("类名必须是文本，得到的是{}", other.类型名()),
                 ))
             }
         };
@@ -5915,7 +5915,7 @@ impl 虚拟机 {
                         other => {
                             return Err(self.runtime_error(
                                 "TypeError",
-                                format!("基类必须是类型，得到的是{}", other.type_name()),
+                                format!("基类必须是类型，得到的是{}", other.类型名()),
                             ))
                         }
                     }
@@ -5925,7 +5925,7 @@ impl 虚拟机 {
             other => {
                 return Err(self.runtime_error(
                     "TypeError",
-                    format!("基类必须是元组，得到的是{}", other.type_name()),
+                    format!("基类必须是元组，得到的是{}", other.类型名()),
                 ))
             }
         };
@@ -5973,8 +5973,8 @@ impl 虚拟机 {
         *t.metaclass.borrow_mut() = Some(meta.clone());
         // 1) `__设置名称__`：按类体里名字出现的顺序，对描述符挨个调用。
         for (name, value) in &entries {
-            let vt = self.type_of(value);
-            if let Some(setter) = vt.lookup_special("__设置名称__", "__set_name__") {
+            let vt = self.类型(value);
+            if let Some(setter) = vt.查特殊方法("__设置名称__", "__set_name__") {
                 self.call_value(
                     &setter,
                     vec![
@@ -5989,7 +5989,7 @@ impl 虚拟机 {
         // 2) `__初始化子类__`：沿 MRO 找最近的一个实现，只调一次。
         let mut sub_hook = None;
         for base in t.mro.borrow().iter().skip(1) {
-            if let Some(f) = base.lookup_special("__初始化子类__", "__init_subclass__") {
+            if let Some(f) = base.查特殊方法("__初始化子类__", "__init_subclass__") {
                 sub_hook = Some(f);
                 break;
             }
@@ -6051,7 +6051,7 @@ impl 虚拟机 {
                     .dict
                     .borrow()
                     .get("__消息__")
-                    .map(|m| self.to_str(m).unwrap_or_default())
+                    .map(|m| self.转文本(m).unwrap_or_default())
                     .unwrap_or_default();
                 let mut e = 运行时错误::new(&exc_type, message);
                 e.payload = Some(v.clone());
@@ -6091,7 +6091,7 @@ impl 虚拟机 {
             }
             other => Err(self.runtime_error(
                 "TypeError",
-                format!("抛出异常时必须给出异常类或实例，得到的是{}", other.type_name()),
+                format!("抛出异常时必须给出异常类或实例，得到的是{}", other.类型名()),
             )),
         }
     }
@@ -6102,7 +6102,7 @@ impl 虚拟机 {
             return 运行时错误::new("RecursionError", "异常链过深");
         }
         let 值::实例(inst) = v else {
-            return 运行时错误::new("Exception", self.to_str(v).unwrap_or_default());
+            return 运行时错误::new("Exception", self.转文本(v).unwrap_or_default());
         };
         let t = inst.borrow().class.clone();
         let name = t.name.borrow().clone();
@@ -6111,7 +6111,7 @@ impl 虚拟机 {
             let d = i.dict.borrow();
             d.get("__消息__").cloned()
         }
-        .map(|m| self.to_str(&m).unwrap_or_default())
+        .map(|m| self.转文本(&m).unwrap_or_default())
         .unwrap_or_default();
         let mut e = 运行时错误::new(&name, message);
         e.payload = Some(v.clone());
@@ -6266,7 +6266,7 @@ impl 虚拟机 {
     // —— 文本化 ——
 
     /// `str(x)` 的结果。
-    pub fn to_str(&mut self, v: &值) -> Result<String, 运行时错误> {
+    pub fn 转文本(&mut self, v: &值) -> Result<String, 运行时错误> {
         match v {
             值::文本(s) => Ok(s.to_string()),
             值::分数(数值实参, den) => Ok(if *den == 1 {
@@ -6280,7 +6280,7 @@ impl 虚拟机 {
                 let items = crate::值模块::dict_view_items(d, *kind);
                 let mut parts = Vec::new();
                 for it in items {
-                    parts.push(self.repr_of(&it)?);
+                    parts.push(self.表示(&it)?);
                 }
                 let name = match kind {
                     0 => "字典键视图",
@@ -6295,18 +6295,18 @@ impl 虚拟机 {
                     let t = i.borrow().class.clone();
                     if t.is_exception {
                         let msg = self.exception_message(v)?;
-                        return self.to_str(&msg);
+                        return self.转文本(&msg);
                     }
-                    if let Some(f) = t.lookup_special("__字符串__", "__str__") {
+                    if let Some(f) = t.查特殊方法("__字符串__", "__str__") {
                         let r = self.call_value(&f, vec![v.clone()], vec![])?;
-                        return self.to_str(&r);
+                        return self.转文本(&r);
                     }
-                    if let Some(f) = t.lookup_special("__表示__", "__repr__") {
+                    if let Some(f) = t.查特殊方法("__表示__", "__repr__") {
                         let r = self.call_value(&f, vec![v.clone()], vec![])?;
-                        return self.to_str(&r);
+                        return self.转文本(&r);
                     }
                 }
-                Ok(self.repr_of(v)?)
+                Ok(self.表示(v)?)
             }
         }
     }
@@ -6334,7 +6334,7 @@ impl 虚拟机 {
     }
 
     /// `repr(x)` 的结果。
-    pub fn repr_of(&mut self, v: &值) -> Result<String, 运行时错误> {
+    pub fn 表示(&mut self, v: &值) -> Result<String, 运行时错误> {
         match v {
             值::未来(f) => Ok(if f.borrow().is_pending() {
                 "<未来（等待中）>".to_string()
@@ -6358,10 +6358,10 @@ impl 虚拟机 {
             )),
 
               值::部分(p) => {
-                  let target = self.repr_of(&p.func)?;
+                  let target = self.表示(&p.func)?;
                   let mut parts = Vec::new();
                   for a in p.args.iter() {
-                      parts.push(self.repr_of(a)?);
+                      parts.push(self.表示(a)?);
                   }
                   Ok(format!("部分({}, [{}])", target, parts.join(", ")))
               }            值::文本(s) => Ok(文本表示(s)),
@@ -6371,14 +6371,14 @@ impl 虚拟机 {
                 let items = l.borrow().clone();
                 let mut parts = Vec::new();
                 for it in items {
-                    parts.push(self.repr_of(&it)?);
+                    parts.push(self.表示(&it)?);
                 }
                 Ok(format!("[{}]", parts.join(", ")))
             }
             值::元组(t) => {
                 let mut parts = Vec::new();
                 for it in t.iter() {
-                    parts.push(self.repr_of(it)?);
+                    parts.push(self.表示(it)?);
                 }
                 // CPython 的单元素元组带尾逗号：`(1,)`。
                 if parts.len() == 1 {
@@ -6403,9 +6403,9 @@ impl 虚拟机 {
                     // 文本键用双引号（CPython 用单引号，这是刻意的显示差异）。
                     let ks = match &k {
                         值::文本(t) => format!("\"{}\"", t),
-                        other => self.repr_of(other)?,
+                        other => self.表示(other)?,
                     };
-                    parts.push(format!("{}: {}", ks, self.repr_of(&val)?));
+                    parts.push(format!("{}: {}", ks, self.表示(&val)?));
                 }
                 Ok(format!("{{{}}}", parts.join(", ")))
             }
@@ -6413,14 +6413,14 @@ impl 虚拟机 {
                 let items = s.borrow().to_vec();
                 let mut parts = Vec::new();
                 for it in items {
-                    parts.push(self.repr_of(&it)?);
+                    parts.push(self.表示(&it)?);
                 }
                 Ok(format!("{{{}}}", parts.join(", ")))
             }
             值::冻结集合(s) => {
                 let mut parts = Vec::new();
                 for it in s.iter() {
-                    parts.push(self.repr_of(it)?);
+                    parts.push(self.表示(it)?);
                 }
                 if parts.is_empty() {
                     Ok("冻结集合()".into())
@@ -6430,20 +6430,20 @@ impl 虚拟机 {
             }
             值::实例(i) => {
                 let t = i.borrow().class.clone();
-                if let Some(f) = t.lookup_special("__表示__", "__repr__") {
+                if let Some(f) = t.查特殊方法("__表示__", "__repr__") {
                     let r = self.call_value(&f, vec![v.clone()], vec![])?;
-                    return self.to_str(&r);
+                    return self.转文本(&r);
                 }
                 if t.is_exception {
                     let cn = crate::语法规范::exception_chinese(&t.name.borrow())
                         .map(|s| s.to_string())
                         .unwrap_or_else(|| t.name.borrow().clone());
                     let msg = self.exception_message(v)?;
-                    let shown = self.to_str(&msg)?;
+                    let shown = self.转文本(&msg)?;
                     return Ok(if shown.is_empty() {
                         format!("{}()", cn)
                     } else {
-                        format!("{}({})", cn, self.repr_of(&msg)?)
+                        format!("{}({})", cn, self.表示(&msg)?)
                     });
                 }
                 Ok(format!("<{} 对象>", self.display_type_name(&t)))
@@ -6453,7 +6453,7 @@ impl 虚拟机 {
                 let items = crate::值模块::dict_view_items(d, *kind);
                 let mut parts = Vec::new();
                 for it in items {
-                    parts.push(self.repr_of(&it)?);
+                    parts.push(self.表示(&it)?);
                 }
                 let name = match kind {
                     0 => "字典键视图",
@@ -6887,7 +6887,7 @@ fn 整除取余(a: i64, b: i64) -> (i64, i64) {
 /// 两个值的「小于」比较（`值` 没实现 `Ord`，只能手写）。
 fn 值小于(a: &值, b: &值) -> bool {
     match (a.as_number(), b.as_number()) {
-        (Some(x), Some(y)) => x.as_f64() < y.as_f64(),
+        (Some(x), Some(y)) => x.取浮点() < y.取浮点(),
         _ => match (a, b) {
             (值::文本(x), 值::文本(y)) => x.as_ref() < y.as_ref(),
             _ => false,
@@ -6941,7 +6941,7 @@ pub fn 调用可调用(
         }
         other => Err(运行时错误::new(
             "TypeError",
-            format!("{} 不是可调用对象", other.type_name()),
+            format!("{} 不是可调用对象", other.类型名()),
         )),
     }
 }

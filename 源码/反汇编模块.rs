@@ -23,7 +23,7 @@ fn 反汇编模块(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时�
             Ok(文本值(code.dis()))
         }
         other => {
-            let shown = vm.repr_of(other)?;
+            let shown = vm.表示(other)?;
             Err(文本错误(format!("反汇编 只接受源码文本或函数，得到的是 {}", shown)))
         }
     }

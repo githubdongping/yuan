@@ -522,7 +522,7 @@ fn 替换核心(_vm: &mut 虚拟机, args: Vec<值>, safe: bool) -> Result<值, 
             None
         };
         match v {
-            Some(v) => out.push_str(&_vm.to_str(&v)?),
+            Some(v) => out.push_str(&_vm.转文本(&v)?),
             None => {
                 if safe {
                     out.extend(chars[i..next].iter());

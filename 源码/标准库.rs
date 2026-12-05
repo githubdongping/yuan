@@ -32,10 +32,10 @@ fn 取实参(args: &[值], i: usize) -> Result<值, 运行时错误> {
 fn 数值实参(args: &[值], i: usize) -> Result<f64, 运行时错误> {
     let v = 取实参(args, i)?;
     match v.as_number() {
-        Some(n) => Ok(n.as_f64()),
+        Some(n) => Ok(n.取浮点()),
         None => Err(运行时错误::new(
             "TypeError",
-            format!("第 {} 个参数必须是数字，却得到 {}", i + 1, v.type_name()),
+            format!("第 {} 个参数必须是数字，却得到 {}", i + 1, v.类型名()),
         )),
     }
 }
@@ -47,7 +47,7 @@ fn 整数实参(args: &[值], i: usize) -> Result<i64, 运行时错误> {
         值::浮点(f) => Ok(f as i64),
         other => Err(运行时错误::new(
             "TypeError",
-            format!("第 {} 个参数必须是整数，却得到 {}", i + 1, other.type_name()),
+            format!("第 {} 个参数必须是整数，却得到 {}", i + 1, other.类型名()),
         )),
     }
 }
@@ -58,7 +58,7 @@ fn string(args: &[值], i: usize) -> Result<String, 运行时错误> {
         other => Err(文本错误(format!(
             "第 {} 个参数必须是文本，却得到 {}",
             i + 1,
-            other.type_name()
+            other.类型名()
         ))),
     }
 }
@@ -298,7 +298,7 @@ fn 数学_精确求和(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行
     let mut s = 0.0f64;
     let mut c = 0.0f64;
     for it in &items {
-        let x = it.as_number().map(|n| n.as_f64()).ok_or_else(|| 运行时错误::new("TypeError", "精确求和 的元素必须是数值"))?;
+        let x = it.as_number().map(|n| n.取浮点()).ok_or_else(|| 运行时错误::new("TypeError", "精确求和 的元素必须是数值"))?;
         let y = x - c;
         let t = s + y;
         c = (t - s) - y;
@@ -730,7 +730,7 @@ fn 随机_选择(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时�
         }
         other => Err(文本错误(format!(
             "随机选择：需要序列，却得到 {}",
-            other.type_name()
+            other.类型名()
         ))),
     }
 }
@@ -749,7 +749,7 @@ fn 随机_打乱(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时�
         }
         other => Err(文本错误(format!(
             "打乱：只能打乱列表，却得到 {}",
-            other.type_name()
+            other.类型名()
         ))),
     }
 }
@@ -763,7 +763,7 @@ fn 随机_抽样(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时�
         other => {
             return Err(文本错误(format!(
                 "抽样：需要序列，却得到 {}",
-                other.type_name()
+                other.类型名()
             )))
         }
     };
@@ -850,7 +850,7 @@ fn 文件数据(args: &[值], i: usize) -> Result<Vec<u8>, 运行时错误> {
         other => Err(文本错误(format!(
             "第 {} 个参数必须是文本或字节串，却得到 {}",
             i + 1,
-            other.type_name()
+            other.类型名()
         ))),
     }
 }
@@ -1686,7 +1686,7 @@ fn 表格_格式化(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时
         let fields = vm.iterate_to_vec(&r)?;
         let mut parts: Vec<String> = Vec::new();
         for f in fields {
-            parts.push(表格_转义字段(match &f { 值::文本(s) => s.as_ref(), other => return Err(文本错误(format!("CSV 生成 的字段必须是文本，却得到 {}", other.type_name()))) }, delim));
+            parts.push(表格_转义字段(match &f { 值::文本(s) => s.as_ref(), other => return Err(文本错误(format!("CSV 生成 的字段必须是文本，却得到 {}", other.类型名()))) }, delim));
         }
         out.push_str(&parts.join(&delim.to_string()));
         out.push('\n');
@@ -3019,7 +3019,7 @@ fn 日志_输出(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错
     };
     let msg = if args.len() > 1 {
         let v = 取实参(&args, 1)?;
-        vm.repr_of(&v)?
+        vm.表示(&v)?
     } else {
         String::new()
     };
@@ -3069,7 +3069,7 @@ fn 命令行解析_构造(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运
             other => {
                 return Err(文本错误(format!(
                     "参数解析器 只接受文本，却得到 {}",
-                    other.type_name()
+                    other.类型名()
                 )))
             }
         }
@@ -3237,10 +3237,10 @@ fn 建命令行参数() -> 值 {
 fn 单元测试_断言相等(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     let a = 取实参(&args, 0)?;
     let b = 取实参(&args, 1)?;
-    let same = vm.compare(crate::语法树::比较运算::Eq, &a, &b)?.is_truthy();
+    let same = vm.compare(crate::语法树::比较运算::Eq, &a, &b)?.为真();
     if !same {
-        let ra = vm.repr_of(&a)?;
-        let rb = vm.repr_of(&b)?;
+        let ra = vm.表示(&a)?;
+        let rb = vm.表示(&b)?;
         return Err(运行时错误::new("AssertionError", format!("断言失败：{} != {}", ra, rb)));
     }
     Ok(值::空)
@@ -3250,9 +3250,9 @@ fn 单元测试_断言相等(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 
 fn 单元测试_断言不等(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     let a = 取实参(&args, 0)?;
     let b = 取实参(&args, 1)?;
-    let same = vm.compare(crate::语法树::比较运算::Eq, &a, &b)?.is_truthy();
+    let same = vm.compare(crate::语法树::比较运算::Eq, &a, &b)?.为真();
     if same {
-        let ra = vm.repr_of(&a)?;
+        let ra = vm.表示(&a)?;
         return Err(运行时错误::new("AssertionError", format!("断言失败：{} == {}", ra, ra)));
     }
     Ok(值::空)
@@ -3261,7 +3261,7 @@ fn 单元测试_断言不等(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 
 /// 断言为真。
 fn 单元测试_断言真(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     let a = 取实参(&args, 0)?;
-    if !a.is_truthy() {
+    if !a.为真() {
         return Err(运行时错误::new("AssertionError", "断言失败：不是真"));
     }
     Ok(值::空)
@@ -3270,7 +3270,7 @@ fn 单元测试_断言真(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运
 /// 断言为假。
 fn 单元测试_断言假(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错误> {
     let a = 取实参(&args, 0)?;
-    if a.is_truthy() {
+    if a.为真() {
         return Err(运行时错误::new("AssertionError", "断言失败：不是假"));
     }
     Ok(值::空)
@@ -3501,7 +3501,7 @@ fn 数据交换_可选关键字(vm: &mut 虚拟机, cn: &str, en: &str) -> Optio
 
 fn 数据交换_仅ASCII(vm: &mut 虚拟机) -> bool {
     match 数据交换_可选关键字(vm, "保证ASCII", "ensure_ascii") {
-        Some(v) => v.is_truthy(),
+        Some(v) => v.为真(),
         None => true,
     }
 }
@@ -3640,7 +3640,7 @@ fn 数据交换_编码(v: &值, depth: usize, pretty: bool) -> Result<String, �
         other => {
             return Err(运行时错误::new(
                 "TypeError",
-                format!("JSON 无法序列化 {} 类型的值", other.type_name()),
+                format!("JSON 无法序列化 {} 类型的值", other.类型名()),
             ))
         }
     })
@@ -4311,14 +4311,14 @@ fn 默认字典类型(vm: &mut 虚拟机) -> Result<Rc<crate::类型对象::类�
 fn 默认字典_实例(args: &[值]) -> Result<Rc<RefCell<crate::值模块::实例>>, 运行时错误> {
     match 取实参(args, 0)? {
         值::实例(i) => Ok(i),
-        other => Err(文本错误(format!("需要默认字典实例，得到「{}」", other.type_name()))),
+        other => Err(文本错误(format!("需要默认字典实例，得到「{}」", other.类型名()))),
     }
 }
 
 fn 默认字典_键(args: &[值]) -> Result<String, 运行时错误> {
     match 取实参(args, 1)? {
         值::文本(s) => Ok(s.to_string()),
-        other => Err(文本错误(format!("默认字典的键必须是文本，得到「{}」", other.type_name()))),
+        other => Err(文本错误(format!("默认字典的键必须是文本，得到「{}」", other.类型名()))),
     }
 }
 
@@ -4429,7 +4429,7 @@ fn 默认字典表示(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行�
     let factory = inst.borrow().dict.borrow().get("工厂").cloned();
     let fname = match factory {
         Some(值::内建(f)) => f.name.clone(),
-        Some(other) => vm.repr_of(&other)?,
+        Some(other) => vm.表示(&other)?,
         None => "空".to_string(),
     };
     let order = 默认字典_顺序(&inst);
@@ -4446,7 +4446,7 @@ fn 默认字典表示(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行�
         parts.push(format!(
             "\"{}\": {}",
             k,
-            vm.repr_of(&v)?
+            vm.表示(&v)?
         ));
     }
     Ok(文本值(format!("默认字典({}, {{{}}})", fname, parts.join(", "))))
@@ -4517,7 +4517,7 @@ fn 迭代工具_取到(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行
     let mut out: Vec<值> = Vec::new();
     for v in src {
         let t = vm.call_value(&pred, vec![v.clone()], vec![])?;
-        if !t.is_truthy() { break; }
+        if !t.为真() { break; }
         out.push(v);
     }
     Ok(seq_iter(out))
@@ -4531,7 +4531,7 @@ fn 迭代工具_丢弃到(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运
     for v in src {
         if !dropped {
             let t = vm.call_value(&pred, vec![v.clone()], vec![])?;
-            if t.is_truthy() { continue; }
+            if t.为真() { continue; }
             dropped = true;
         }
         out.push(v);
@@ -4568,7 +4568,7 @@ fn 迭代工具_过滤假(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运
     let mut out: Vec<值> = Vec::new();
     for v in src {
         let t = vm.call_value(&pred, vec![v.clone()], vec![])?;
-        if !t.is_truthy() {
+        if !t.为真() {
             out.push(v);
         }
     }
@@ -4580,7 +4580,7 @@ fn 迭代工具_压缩选择(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 
     let sel = vm.iterate_to_vec(&取实参(&args, 1)?)?;
     let mut out: Vec<值> = Vec::new();
     for (d, s) in data.into_iter().zip(sel.into_iter()) {
-        if s.is_truthy() {
+        if s.为真() {
             out.push(d);
         }
     }
@@ -4616,7 +4616,7 @@ use crate::值模块::字典;
 fn want_list(a: &值, en: &str) -> Result<Rc<RefCell<Vec<值>>>, 运行时错误> {
     match a {
         值::列表(l) => Ok(l.clone()),
-        other => Err(文本错误(format!("{} 需要列表，得到「{}」", en, other.type_name()))),
+        other => Err(文本错误(format!("{} 需要列表，得到「{}」", en, other.类型名()))),
     }
 }
 
@@ -4640,7 +4640,7 @@ fn 计数器最常见(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行
         other => {
             return Err(文本错误(format!(
                 "最常见 需要字典（计数器），得到「{}」",
-                other.type_name()
+                other.类型名()
             )))
         }
     };
@@ -4785,7 +4785,7 @@ fn 建有序字典(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时
                 other => {
                     return Err(文本错误(format!(
                         "有序字典 的参数必须是字典，得到「{}」",
-                        other.type_name()
+                        other.类型名()
                     )))
                 }
             }
@@ -4817,7 +4817,7 @@ fn 建命名元组(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时�
         Some(other) => {
             return Err(文本错误(format!(
                 "命名元组 的字段列表必须是文本或列表，得到「{}」",
-                other.type_name()
+                other.类型名()
             )))
         }
         None => Vec::new(),
@@ -4893,7 +4893,7 @@ fn 命名元组新建(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行�
         other => {
             return Err(文本错误(format!(
                 "命名元组 的类型不对，得到「{}」",
-                other.type_name()
+                other.类型名()
             )))
         }
     };
@@ -4916,7 +4916,7 @@ fn 命名元组新建(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行�
 
 /// 取命名元组的字段名列表。
 fn 命名元组字段名(t: &Rc<crate::类型对象::类型对象>) -> Vec<String> {
-    match t.lookup_in_mro("字段名") {
+    match t.在继承链查找("字段名") {
         Some(值::列表(l)) => l
             .borrow()
             .iter()
@@ -4977,7 +4977,7 @@ fn 命名元组取项(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行
         值::切片 { .. } => Ok(值::new_list(values)),
         other => Err(文本错误(format!(
             "命名元组 的索引必须是整数或文本，得到「{}」",
-            other.type_name()
+            other.类型名()
         ))),
     }
 }
@@ -5008,7 +5008,7 @@ fn 命名元组表示(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行�
     let values = 命名元组值(&obj);
     let mut parts: Vec<String> = Vec::new();
     for (i, v) in values.iter().enumerate() {
-        let vs = vm.repr_of(v)?;
+        let vs = vm.表示(v)?;
         let label = match names.get(i) {
             Some(n) => format!("{}={}", n, vs),
             None => vs,
@@ -5367,12 +5367,12 @@ fn 数学_欧几里得距离(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 
         let a = match &p[i] {
             值::整数(n) => *n as f64,
             值::浮点(f) => *f,
-            other => return Err(文本错误(format!("dist: 坐标必须是数，得到「{}」", other.type_name()))),
+            other => return Err(文本错误(format!("dist: 坐标必须是数，得到「{}」", other.类型名()))),
         };
         let b = match &q[i] {
             值::整数(n) => *n as f64,
             值::浮点(f) => *f,
-            other => return Err(文本错误(format!("dist: 坐标必须是数，得到「{}」", other.type_name()))),
+            other => return Err(文本错误(format!("dist: 坐标必须是数，得到「{}」", other.类型名()))),
         };
         sum += (a - b) * (a - b);
     }
@@ -6619,7 +6619,7 @@ fn 美化打印_排版(
     let indent = level * 4;
     let one = match v {
         值::字典(d) => 美化打印_字典单行(vm, d)?,
-        _ => vm.repr_of(v)?,
+        _ => vm.表示(v)?,
     };
     if !one.contains('\n') && one.chars().count() + indent <= width {
         return Ok(one);
@@ -6665,7 +6665,7 @@ fn 美化打印_排版(
             // 与 CPython 的 pprint 默认 `sort_dicts=True` 一致：按键的显示文本排序。
             let mut keyed: Vec<(String, (值, 值))> = Vec::with_capacity(pairs.len());
             for (k, v) in pairs.drain(..) {
-                keyed.push((vm.repr_of(&k)?, (k, v)));
+                keyed.push((vm.表示(&k)?, (k, v)));
             }
             keyed.sort_by(|a, b| a.0.cmp(&b.0));
             let pairs: Vec<(值, 值)> = keyed.into_iter().map(|(_, kv)| kv).collect();
@@ -6675,7 +6675,7 @@ fn 美化打印_排版(
             let mut s = String::from("{\n");
             for (i, (k, val)) in pairs.iter().enumerate() {
                 s.push_str(&" ".repeat((level + 1) * 4));
-                s.push_str(&vm.repr_of(k)?);
+                s.push_str(&vm.表示(k)?);
                 s.push_str(": ");
                 s.push_str(&美化打印_排版(vm, val, width, level + 1)?);
                 if i + 1 < pairs.len() {
@@ -6697,7 +6697,7 @@ fn 美化打印_字典单行(
 ) -> Result<String, 运行时错误> {
     let mut keyed: Vec<(String, (值, 值))> = Vec::new();
     for (k, v) in d.borrow().items() {
-        keyed.push((vm.repr_of(&k)?, (k, v)));
+        keyed.push((vm.表示(&k)?, (k, v)));
     }
     keyed.sort_by(|a, b| a.0.cmp(&b.0));
     let mut s = String::from("{");
@@ -6705,9 +6705,9 @@ fn 美化打印_字典单行(
         if i > 0 {
             s.push_str(", ");
         }
-        s.push_str(&vm.repr_of(k)?);
+        s.push_str(&vm.表示(k)?);
         s.push_str(": ");
-        s.push_str(&vm.repr_of(v)?);
+        s.push_str(&vm.表示(v)?);
     }
     s.push('}');
     Ok(s)
@@ -6828,10 +6828,10 @@ fn 队列_入队(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时�
     if 队列_类型(&obj) == "优先" {
         // 优先队列：按数值升序插入（相等时保持入队顺序）。
         let mut q = q.borrow_mut();
-        let n = v.as_number().map(|n| n.as_f64()).unwrap_or(f64::INFINITY);
+        let n = v.as_number().map(|n| n.取浮点()).unwrap_or(f64::INFINITY);
         let mut i = 0;
         while i < q.len() {
-            let cur = q[i].as_number().map(|n| n.as_f64()).unwrap_or(f64::INFINITY);
+            let cur = q[i].as_number().map(|n| n.取浮点()).unwrap_or(f64::INFINITY);
             if n < cur {
                 break;
             }

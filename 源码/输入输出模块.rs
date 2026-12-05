@@ -26,7 +26,7 @@ fn 输入输出缓冲(args: &[值], en: &str) -> Result<std::rc::Rc<std::cell::R
         None => Err(运行时错误::new("TypeError", format!("{}() 缺少缓冲对象", en))),
         Some(other) => Err(运行时错误::new(
             "TypeError",
-            format!("{}() 的第一个参数必须是缓冲对象，收到「{}」", en, other.type_name()),
+            format!("{}() 的第一个参数必须是缓冲对象，收到「{}」", en, other.类型名()),
         )),
     }
 }
@@ -74,7 +74,7 @@ fn 输入输出写(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时�
     let n: i64 = if matches!(输入输出取(&d, "文本"), Some(值::布尔(true))) {
         let s = match &v {
             值::文本(s) => s.to_string(),
-            other => vm.to_str(other)?,
+            other => vm.转文本(other)?,
         };
         let cnt = s.chars().count() as i64;
         let mut buf = 输入输出取文本(&d);
@@ -88,7 +88,7 @@ fn 输入输出写(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时�
             other => {
                 return Err(运行时错误::new(
                     "TypeError",
-                    format!("字节缓冲只能写字节，收到「{}」", other.type_name()),
+                    format!("字节缓冲只能写字节，收到「{}」", other.类型名()),
                 ))
             }
         };

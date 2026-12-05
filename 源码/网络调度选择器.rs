@@ -17,7 +17,7 @@ fn 网络字典(pairs: Vec<(&str, 值)>) -> 值 {
 fn 网络文本(v: &值) -> Result<String, 运行时错误> {
     match v {
         值::文本(s) => Ok(s.to_string()),
-        other => Err(文本错误(format!("需要文本，得到「{}」", other.type_name()))),
+        other => Err(文本错误(format!("需要文本，得到「{}」", other.类型名()))),
     }
 }
 
@@ -156,7 +156,7 @@ fn 调度进入(_vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时错
     let delay = match 取实参(&args, 1)? {
         值::整数(n) => n,
         值::浮点(f) => f as i64,
-        other => return Err(文本错误(format!("延迟必须是数字，得到「{}」", other.type_name()))),
+        other => return Err(文本错误(format!("延迟必须是数字，得到「{}」", other.类型名()))),
     };
     let func = 取实参(&args, 2)?;
     let mut params = Vec::new();

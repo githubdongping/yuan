@@ -77,7 +77,7 @@ fn 字段名列表(t: &Rc<crate::类型对象::类型对象>) -> Vec<String> {
 fn 数据类实例(args: &[值]) -> Result<Rc<RefCell<crate::值模块::实例>>, 运行时错误> {
     match 取实参(args, 0)? {
         值::实例(i) => Ok(i),
-        other => Err(文本错误(format!("需要数据类实例，得到「{}」", other.type_name()))),
+        other => Err(文本错误(format!("需要数据类实例，得到「{}」", other.类型名()))),
     }
 }
 
@@ -104,7 +104,7 @@ fn 数据类表示(vm: &mut 虚拟机, args: Vec<值>) -> Result<值, 运行时�
             .get(f)
             .cloned()
             .unwrap_or(值::空);
-        parts.push(format!("{}={}", f, vm.repr_of(&v)?));
+        parts.push(format!("{}={}", f, vm.表示(&v)?));
     }
     Ok(文本值(format!("{}({})", name, parts.join(", "))))
 }

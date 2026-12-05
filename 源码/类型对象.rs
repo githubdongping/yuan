@@ -84,7 +84,7 @@ macro_rules! define_slots {
             /// 重写自然生效（子类的字典在 MRO 中排前面）。
             pub fn fill(&mut self, t: &Rc<类型对象>) {
                 $(
-                    self.$field = t.lookup_special($cn, $en);
+                    self.$field = t.查特殊方法($cn, $en);
                 )*
             }
         }
@@ -221,7 +221,7 @@ pub struct 类型对象 {
 
 impl 类型对象 {
     /// 在 MRO 中按名字查找（对应 `_PyType_Lookup`）。
-    pub fn lookup_in_mro(&self, name: &str) -> Option<值> {
+    pub fn 在继承链查找(&self, name: &str) -> Option<值> {
         for t in self.mro.borrow().iter() {
             if let Some(v) = t.dict.borrow().get(name) {
                 return Some(v.clone());
@@ -234,8 +234,8 @@ impl 类型对象 {
     ///
     /// 这是全语言唯一把中文放进「名字查找」的地方，因此不会与
     /// 用户自定义的属性名冲突。
-    pub fn lookup_special(&self, cn: &str, _en: &str) -> Option<值> {
-        self.lookup_in_mro(cn)
+    pub fn 查特殊方法(&self, cn: &str, _en: &str) -> Option<值> {
+        self.在继承链查找(cn)
     }
 
     /// 自身在 MRO 中的位置（0 表示自身）。
@@ -328,8 +328,8 @@ pub fn type_new(
 pub fn is_data_descriptor(v: &值) -> bool {
     if let 值::实例(inst) = v {
         let t = &inst.borrow().class;
-        return t.lookup_special("__设置描述器__", "__set__").is_some()
-            || t.lookup_special("__删除描述器__", "__delete__").is_some();
+        return t.查特殊方法("__设置描述器__", "__set__").is_some()
+            || t.查特殊方法("__删除描述器__", "__delete__").is_some();
     }
     false
 }
