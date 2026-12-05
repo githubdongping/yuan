@@ -1759,6 +1759,7 @@ class 乙:
 print(vars(乙())["值"])
 print("值" in dir(乙()))
 print("商余" in globals())
+print([0, 1, 2, 3, 4][slice(1, 4)])
 """
 
 for name, code in CASES.items():

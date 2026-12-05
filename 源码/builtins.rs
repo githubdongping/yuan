@@ -98,6 +98,7 @@ pub fn install(vm: &mut Vm) -> Result<(), RuntimeError> {
     reg_func(&mut b, "商余", "divmod", bi_divmod);
     reg_func(&mut b, "幂", "pow", bi_pow);
     reg_func(&mut b, "格式", "format", bi_format);
+    reg_func(&mut b, "切片", "slice", bi_slice);
     reg_func(&mut b, "全部", "all", bi_all);
     reg_func(&mut b, "任意", "any", bi_any);
     reg_func(&mut b, "表示", "repr", bi_repr);
@@ -997,6 +998,23 @@ fn bi_vars(vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
             other.type_name()
         ))),
     }
+}
+
+fn bi_slice(_vm: &mut Vm, args: Vec<Value>) -> Result<Value, RuntimeError> {
+    let opt = |v: Option<&Value>| -> Option<Box<Value>> {
+        match v {
+            None | Some(Value::None) => None,
+            Some(v) => Some(Box::new(v.clone())),
+        }
+    };
+    if args.len() > 3 {
+        return Err(typo("切片() 最多三个参数"));
+    }
+    Ok(Value::Slice {
+        lower: opt(args.first()),
+        upper: opt(args.get(1)),
+        step: opt(args.get(2)),
+    })
 }
 
 fn bi_globals(vm: &mut Vm, _args: Vec<Value>) -> Result<Value, RuntimeError> {
