@@ -24,9 +24,9 @@ fn 输入输出缓冲(实参: &[值], en: &str) -> Result<std::rc::Rc<std::cell:
     match 实参.first() {
         Some(值::字典(d)) => Ok(d.clone()),
         None => Err(运行时错误::新建("TypeError", format!("{}() 缺少缓冲对象", en))),
-        Some(other) => Err(运行时错误::新建(
+        Some(其他) => Err(运行时错误::新建(
             "TypeError",
-            format!("{}() 的第一个参数必须是缓冲对象，收到「{}」", en, other.类型名()),
+            format!("{}() 的第一个参数必须是缓冲对象，收到「{}」", en, 其他.类型名()),
         )),
     }
 }
@@ -74,7 +74,7 @@ fn 输入输出写(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行�
     let n: i64 = if matches!(输入输出取(&d, "文本"), Some(值::布尔(true))) {
         let s = match &v {
             值::文本(s) => s.to_string(),
-            other => vm.转文本(other)?,
+            其他 => vm.转文本(其他)?,
         };
         let cnt = s.chars().count() as i64;
         let mut buf = 输入输出取文本(&d);
@@ -85,10 +85,10 @@ fn 输入输出写(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行�
         let b = match &v {
             值::字节串(b) => b.as_ref().clone(),
             值::字节数组(b) => b.borrow().clone(),
-            other => {
+            其他 => {
                 return Err(运行时错误::新建(
                     "TypeError",
-                    format!("字节缓冲只能写字节，收到「{}」", other.类型名()),
+                    format!("字节缓冲只能写字节，收到「{}」", 其他.类型名()),
                 ))
             }
         };

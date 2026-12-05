@@ -301,10 +301,10 @@ fn bi_sleep(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误
 fn bi_run(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let coro = match 实参.first() {
         Some(值::生成器(g)) if g.borrow().is_coroutine => g.clone(),
-        Some(other) => {
+        Some(其他) => {
             return Err(vm.构造运行时错误(
                 "TypeError",
-                format!("运行 需要一个协程（异步定义的函数），得到 {}", other.类型名()),
+                format!("运行 需要一个协程（异步定义的函数），得到 {}", 其他.类型名()),
             ))
         }
         None => return Err(vm.构造运行时错误("TypeError", "运行 需要一个协程")),
@@ -323,10 +323,10 @@ fn bi_run(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> 
 fn bi_create_task(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let coro = match 实参.first() {
         Some(值::生成器(g)) if g.borrow().is_coroutine => g.clone(),
-        Some(other) => {
+        Some(其他) => {
             return Err(vm.构造运行时错误(
                 "TypeError",
-                format!("创建任务 需要一个协程，得到 {}", other.类型名()),
+                format!("创建任务 需要一个协程，得到 {}", 其他.类型名()),
             ))
         }
         None => return Err(vm.构造运行时错误("TypeError", "创建任务 需要一个协程")),
@@ -348,10 +348,10 @@ fn bi_new_future(vm: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行时�
 fn bi_complete(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let f = match 实参.first() {
         Some(值::未来(f)) => f.clone(),
-        Some(other) => {
+        Some(其他) => {
             return Err(vm.构造运行时错误(
                 "TypeError",
-                format!("完成 需要未来对象，得到 {}", other.类型名()),
+                format!("完成 需要未来对象，得到 {}", 其他.类型名()),
             ))
         }
         None => return Err(vm.构造运行时错误("TypeError", "完成 需要一个未来对象")),
@@ -446,7 +446,7 @@ fn bi_len(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> 
                 None => return Err(typo("长度：对象不支持长度")),
             }
         }
-        other => return Err(typo(format!("长度：不支持「{}」", other.类型名()))),
+        其他 => return Err(typo(format!("长度：不支持「{}」", 其他.类型名()))),
     };
     Ok(值::整数(r))
 }
@@ -494,33 +494,33 @@ fn bi_range(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误
 }
 
 fn bi_list(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let items = match 实参.first() {
+    let 项目 = match 实参.first() {
         None => Vec::new(),
         Some(v) => each(vm, v)?,
     };
-    Ok(值::new_list(items))
+    Ok(值::new_list(项目))
 }
 
 fn bi_tuple(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let items = match 实参.first() {
+    let 项目 = match 实参.first() {
         None => Vec::new(),
         Some(v) => each(vm, v)?,
     };
-    Ok(值::元组(Rc::new(items)))
+    Ok(值::元组(Rc::new(项目)))
 }
 
 fn bi_dict(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let mut d = 字典::新建();
     if let Some(v) = 实参.first() {
         match v {
-            值::字典(other) => {
-                for (k, v) in other.borrow().项() {
+            值::字典(其他) => {
+                for (k, v) in 其他.borrow().项() {
                     d.插入(k, v);
                 }
             }
             _ => {
-                let items = each(vm, v)?;
-                for it in items {
+                let 项目 = each(vm, v)?;
+                for it in 项目 {
                     let pair = each(vm, &it)?;
                     if pair.len() != 2 {
                         return Err(运行时错误::新建("ValueError", "字典()：元素不是键值对"));
@@ -614,7 +614,7 @@ fn bi_isinstance(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时�
     let cls = arg(&实参, 1, "isinstance")?;
     let targets: Vec<Rc<crate::类型对象::类型对象>> = match cls {
         值::元组(t) => t.iter().filter_map(取类型).collect(),
-        other => match 取类型(other) {
+        其他 => match 取类型(其他) {
             Some(t) => vec![t],
             None => return Err(typo("isinstance()：第二个参数必须是类型或类型元组")),
         },
@@ -676,7 +676,7 @@ fn bi_abs(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> 
                 None => Err(typo("绝对值()：对象不支持")),
             }
         }
-        other => Err(typo(format!("绝对值()：不支持「{}」", other.类型名()))),
+        其他 => Err(typo(format!("绝对值()：不支持「{}」", 其他.类型名()))),
     }
 }
 
@@ -733,16 +733,16 @@ fn bi_min(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> 
 }
 
 fn bi_sum(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let items = each(vm, arg(&实参, 0, "sum")?)?;
+    let 项目 = each(vm, arg(&实参, 0, "sum")?)?;
     let start = 实参.get(1).cloned().unwrap_or(值::整数(0));
     // 整数相加保持精确整数（CPython 3.12+ 对整数仍是精确累加）。
-    let all_int = matches!(start, 值::整数(_)) && items.iter().all(|v| matches!(v, 值::整数(_)));
+    let all_int = matches!(start, 值::整数(_)) && 项目.iter().all(|v| matches!(v, 值::整数(_)));
     if all_int {
         let mut acc: i128 = match start {
             值::整数(n) => n as i128,
             _ => 0,
         };
-        for it in &items {
+        for it in &项目 {
             if let 值::整数(n) = it {
                 acc += *n as i128;
             }
@@ -753,16 +753,16 @@ fn bi_sum(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> 
     }
     // 浮点情形用 Neumaier 补偿求和，匹配 CPython 3.12+ 的 `sum([0.1, 0.2, 0.3]) == 0.6`。
     let all_num = matches!(start, 值::整数(_) | 值::浮点(_))
-        && items.iter().all(|v| matches!(v, 值::整数(_) | 值::浮点(_)));
+        && 项目.iter().all(|v| matches!(v, 值::整数(_) | 值::浮点(_)));
     if all_num {
-        let any_float = matches!(start, 值::浮点(_)) || items.iter().any(|v| matches!(v, 值::浮点(_)));
+        let any_float = matches!(start, 值::浮点(_)) || 项目.iter().any(|v| matches!(v, 值::浮点(_)));
         let mut s = match start {
             值::整数(n) => n as f64,
             值::浮点(f) => f,
             _ => 0.0,
         };
         let mut c = 0.0f64;
-        for it in &items {
+        for it in &项目 {
             let x = match it.as_number() {
                 Some(n) => n.取浮点(),
                 None => 0.0,
@@ -785,14 +785,14 @@ fn bi_sum(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> 
         return Ok(值::浮点(total));
     }
     let mut acc = start;
-    for it in &items {
+    for it in &项目 {
         acc = vm.binary_op(crate::语法树::二元运算::加, &acc, it)?;
     }
     Ok(acc)
 }
 
 fn bi_sorted(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let mut items = each(vm, arg(&实参, 0, "sorted")?)?;
+    let mut 项目 = each(vm, arg(&实参, 0, "sorted")?)?;
     let mut reverse = if 实参.len() > 2 {
         vm.为真(&实参[2])?
     } else {
@@ -808,8 +808,8 @@ fn bi_sorted(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错�
             _ => return Err(typo(format!("排序() 不支持关键字参数 “{}”", k))),
         }
     }
-    let mut keyed: Vec<(值, 值)> = Vec::with_capacity(items.len());
-    for it in items {
+    let mut keyed: Vec<(值, 值)> = Vec::with_capacity(项目.len());
+    for it in 项目 {
         let k = match &key {
             Some(f) => vm.调用值(f, vec![it.clone()], vec![])?,
             None => it.clone(),
@@ -856,10 +856,10 @@ fn bi_round(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误
     let nd = match 实参.get(1) {
         None | Some(值::空) => None,
         Some(值::整数(n)) => Some(*n),
-        Some(other) => {
+        Some(其他) => {
             return Err(typo(format!(
                 "舍入() 的位数必须是整数，收到「{}」",
-                other.类型名()
+                其他.类型名()
             )))
         }
     };
@@ -894,7 +894,7 @@ fn bi_round(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误
                 值::整数((f / m).round_ties_even() as i64 * m as i64)
             }
         }),
-        other => Err(typo(format!("舍入()：不支持「{}」", other.类型名()))),
+        其他 => Err(typo(format!("舍入()：不支持「{}」", 其他.类型名()))),
     }
 }
 
@@ -910,11 +910,11 @@ fn bi_hash(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误>
                 值::整数(n) => Ok(值::整数(n)),
                 值::布尔(b) => Ok(值::整数(b as i64)),
                 值::浮点(x) => Ok(值::整数(x as i64)),
-                other => Err(运行时错误::新建(
+                其他 => Err(运行时错误::新建(
                     "TypeError",
                     format!(
                         "__哈希__ 必须返回整数，却返回了 {}",
-                        other.类型名()
+                        其他.类型名()
                     ),
                 )),
             };
@@ -930,7 +930,7 @@ fn bi_hash(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误>
 // ———————————————————————————————————————————————————————————
 
 fn bi_enumerate(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let items = each(vm, arg(&实参, 0, "enumerate")?)?;
+    let 项目 = each(vm, arg(&实参, 0, "enumerate")?)?;
     let start = if 实参.len() > 1 {
         match &实参[1] {
             值::整数(n) => *n,
@@ -939,8 +939,8 @@ fn bi_enumerate(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时�
     } else {
         0
     };
-    let mut 输出: Vec<值> = Vec::with_capacity(items.len());
-    for (i, it) in items.into_iter().enumerate() {
+    let mut 输出: Vec<值> = Vec::with_capacity(项目.len());
+    for (i, it) in 项目.into_iter().enumerate() {
         输出.push(值::元组(Rc::new(vec![值::整数(start + i as i64), it])));
     }
     Ok(值::new_list(输出))
@@ -980,9 +980,9 @@ fn bi_map(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> 
 
 fn bi_filter(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let f = arg(&实参, 0, "filter")?.clone();
-    let items = each(vm, arg(&实参, 1, "filter")?)?;
+    let 项目 = each(vm, arg(&实参, 1, "filter")?)?;
     let mut 输出: Vec<值> = Vec::new();
-    for it in items {
+    for it in 项目 {
         let keep = match f {
             值::空 => vm.为真(&it)?,
             _ => {
@@ -1005,10 +1005,10 @@ fn bi_format(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错�
     let spec = match 实参.get(1) {
         Some(值::文本(s)) => s.to_string(),
         None => String::new(),
-        Some(other) => {
+        Some(其他) => {
             return Err(typo(format!(
                 "格式() 的格式说明符必须是文本，得到「{}」",
-                other.类型名()
+                其他.类型名()
             )))
         }
     };
@@ -1092,9 +1092,9 @@ fn bi_vars(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误>
             }
             Ok(值::字典(Rc::new(RefCell::new(输出))))
         }
-        Some(other) => Err(typo(format!(
+        Some(其他) => Err(typo(format!(
             "变量() 不支持「{}」",
-            other.类型名()
+            其他.类型名()
         ))),
     }
 }
@@ -1219,7 +1219,7 @@ fn 目录项(对象: &值) -> Vec<String> {
             .into_iter()
             .map(|k| match k {
                 值::文本(s) => s.to_string(),
-                other => format!("{:?}", other),
+                其他 => format!("{:?}", 其他),
             })
             .collect(),
         _ => Vec::new(),
@@ -1245,14 +1245,14 @@ fn bi_dir(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> 
     };
     names.sort();
     names.dedup();
-    let items: Vec<值> = names.into_iter().map(|n| 值::文本(Rc::from(n))).collect();
-    Ok(值::new_list(items))
+    let 项目: Vec<值> = names.into_iter().map(|n| 值::文本(Rc::from(n))).collect();
+    Ok(值::new_list(项目))
 }
 
 fn bi_reversed(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let mut items = each(vm, arg(&实参, 0, "reversed")?)?;
-    items.reverse();
-    Ok(值::new_list(items))
+    let mut 项目 = each(vm, arg(&实参, 0, "reversed")?)?;
+    项目.reverse();
+    Ok(值::new_list(项目))
 }
 
 fn bi_iter(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
@@ -1280,11 +1280,11 @@ fn bi_repr(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误>
 
 fn bi_getattr(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let obj = arg(&实参, 0, "getattr")?;
-    let name = match arg(&实参, 1, "getattr")? {
+    let 名称 = match arg(&实参, 1, "getattr")? {
         值::文本(s) => s.to_string(),
-        other => return Err(typo(format!("获取属性()：属性名必须是文本，不是「{}」", other.类型名()))),
+        其他 => return Err(typo(format!("获取属性()：属性名必须是文本，不是「{}」", 其他.类型名()))),
     };
-    match vm.取属性(obj, &name) {
+    match vm.取属性(obj, &名称) {
         Ok(v) => Ok(v),
         Err(e) => {
             if 实参.len() >= 3 {
@@ -1298,22 +1298,22 @@ fn bi_getattr(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错�
 
 fn bi_setattr(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let obj = arg(&实参, 0, "setattr")?;
-    let name = match arg(&实参, 1, "setattr")? {
+    let 名称 = match arg(&实参, 1, "setattr")? {
         值::文本(s) => s.to_string(),
-        other => return Err(typo(format!("设置属性()：属性名必须是文本，不是「{}」", other.类型名()))),
+        其他 => return Err(typo(format!("设置属性()：属性名必须是文本，不是「{}」", 其他.类型名()))),
     };
-    let value = arg(&实参, 2, "setattr")?.clone();
-    vm.设属性(obj, &name, value)?;
+    let 值 = arg(&实参, 2, "setattr")?.clone();
+    vm.设属性(obj, &名称, 值)?;
     Ok(值::空)
 }
 
 fn bi_hasattr(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let obj = arg(&实参, 0, "hasattr")?;
-    let name = match arg(&实参, 1, "hasattr")? {
+    let 名称 = match arg(&实参, 1, "hasattr")? {
         值::文本(s) => s.to_string(),
-        other => return Err(typo(format!("有属性()：属性名必须是文本，不是「{}」", other.类型名()))),
+        其他 => return Err(typo(format!("有属性()：属性名必须是文本，不是「{}」", 其他.类型名()))),
     };
-    Ok(值::布尔(vm.取属性(obj, &name).is_ok()))
+    Ok(值::布尔(vm.取属性(obj, &名称).is_ok()))
 }
 
 fn to_radix(mut n: u64, base: u32) -> String {
@@ -1335,7 +1335,7 @@ fn int_radix_text(vm: &mut 虚拟机, 实参: Vec<值>, prefix: &str, radix: u32
     let n = match arg(&实参, 0, radix_base)? {
         值::整数(n) => *n,
         值::布尔(b) => *b as i64,
-        other => return Err(typo(format!("{}()：不支持「{}」", radix_base, other.类型名()))),
+        其他 => return Err(typo(format!("{}()：不支持「{}」", radix_base, 其他.类型名()))),
     };
     let negative = n < 0;
     let abs = if negative { (n as i128).unsigned_abs() as u64 } else { n as u64 };
@@ -1365,7 +1365,7 @@ fn bi_ord(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> 
                 _ => Err(typo("序号()：参数必须是单个字符")),
             }
         }
-        other => Err(typo(format!("序号()：不支持「{}」", other.类型名()))),
+        其他 => Err(typo(format!("序号()：不支持「{}」", 其他.类型名()))),
     }
 }
 
@@ -1373,7 +1373,7 @@ fn bi_chr(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> 
     let _ = vm;
     let n = match arg(&实参, 0, "chr")? {
         值::整数(n) => *n,
-        other => return Err(typo(format!("字符()：不支持「{}」", other.类型名()))),
+        其他 => return Err(typo(format!("字符()：不支持「{}」", 其他.类型名()))),
     };
     match char::from_u32(n as u32) {
         Some(c) => Ok(text(c.to_string())),
@@ -1392,7 +1392,7 @@ fn bi_open(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误>
     let _ = vm;
     let path = match arg(&实参, 0, "open")? {
         值::文本(s) => s.to_string(),
-        other => return Err(typo(format!("打开()：路径应当是文本，而得到「{}」", other.类型名()))),
+        其他 => return Err(typo(format!("打开()：路径应当是文本，而得到「{}」", 其他.类型名()))),
     };
     let content = match std::fs::read_to_string(&path) {
         Ok(c) => c,

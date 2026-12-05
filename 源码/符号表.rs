@@ -85,10 +85,10 @@ pub struct 作用域 {
 }
 
 impl 作用域 {
-    fn 新建(kind: 作用域种类, name: String, parent: Option<usize>) -> Self {
+    fn 新建(kind: 作用域种类, 名称: String, parent: Option<usize>) -> Self {
         作用域 {
             种类: kind,
-            名称: name,
+            名称: 名称,
             parent,
             children: Vec::new(),
             bound: HashSet::new(),
@@ -125,27 +125,27 @@ impl 符号表对象 {
     }
 
     /// 查名字的归属。
-    pub fn symbol_kind(&self, scope: usize, name: &str) -> 符号种类 {
+    pub fn symbol_kind(&self, scope: usize, 名称: &str) -> 符号种类 {
         self.scopes[scope]
             .symbols
-            .get(name)
+            .get(名称)
             .copied()
             .unwrap_or(符号种类::全局)
     }
 
     /// 局部变量下标。
-    pub fn varname_index(&self, scope: usize, name: &str) -> Option<usize> {
-        self.scopes[scope].变量名表.iter().position(|n| n == name)
+    pub fn varname_index(&self, scope: usize, 名称: &str) -> Option<usize> {
+        self.scopes[scope].变量名表.iter().position(|n| n == 名称)
     }
 
     /// 闭包单元下标（本作用域定义）。
-    pub fn cellvar_index(&self, scope: usize, name: &str) -> Option<usize> {
-        self.scopes[scope].单元变量表.iter().position(|n| n == name)
+    pub fn cellvar_index(&self, scope: usize, 名称: &str) -> Option<usize> {
+        self.scopes[scope].单元变量表.iter().position(|n| n == 名称)
     }
 
     /// 自由变量下标（来自外层）。
-    pub fn freevar_index(&self, scope: usize, name: &str) -> Option<usize> {
-        self.scopes[scope].自由变量表.iter().position(|n| n == name)
+    pub fn freevar_index(&self, scope: usize, 名称: &str) -> Option<usize> {
+        self.scopes[scope].自由变量表.iter().position(|n| n == 名称)
     }
 
     /// 取某个 AST 节点引入的作用域下标。
@@ -184,10 +184,10 @@ impl 构建器 {
         *self.stack.last().unwrap()
     }
 
-    fn push_scope(&mut self, kind: 作用域种类, name: String) -> usize {
+    fn push_scope(&mut self, kind: 作用域种类, 名称: String) -> usize {
         let parent = self.cur();
         let idx = self.scopes.len();
-        self.scopes.push(作用域::新建(kind, name, Some(parent)));
+        self.scopes.push(作用域::新建(kind, 名称, Some(parent)));
         self.scopes[parent].children.push(idx);
         self.stack.push(idx);
         idx
@@ -200,17 +200,17 @@ impl 构建器 {
     /// 登记一个绑定名。
     ///
     /// 若该名字已被 `global` / `nonlocal` 声明，则不再算作本作用域的局部名。
-    fn bind(&mut self, name: &str) {
+    fn bind(&mut self, 名称: &str) {
         let c = self.cur();
-        if self.scopes[c].全局变量表.contains(name) || self.scopes[c].nonlocals.contains(name) {
+        if self.scopes[c].全局变量表.contains(名称) || self.scopes[c].nonlocals.contains(名称) {
             return;
         }
-        self.scopes[c].bound.insert(name.to_string());
+        self.scopes[c].bound.insert(名称.to_string());
     }
 
-    fn use_name(&mut self, name: &str) {
+    fn use_name(&mut self, 名称: &str) {
         let c = self.cur();
-        self.scopes[c].used.insert(name.to_string());
+        self.scopes[c].used.insert(名称.to_string());
     }
 
     // —— 语句 ——
@@ -219,31 +219,31 @@ impl 构建器 {
         let key = stmt as *const Stmt as usize;
         match &stmt.node {
             语句::表达式(e) => self.visit_expr(e),
-            语句::赋值 { targets, value } => {
-                self.visit_expr(value);
+            语句::赋值 { targets, 值 } => {
+                self.visit_expr(值);
                 for t in targets {
                     self.visit_target(t);
                 }
             }
-            语句::增强赋值 { 目标, value, .. } => {
+            语句::增强赋值 { 目标, 值, .. } => {
                 // `x += v` 先读 x 再写 x
-                self.visit_expr(value);
+                self.visit_expr(值);
                 self.visit_read_target(目标);
                 self.visit_target(目标);
             }
             语句::注解赋值 {
                 目标,
                 annotation,
-                value,
+                值,
             } => {
-                if let Some(v) = value {
+                if let Some(v) = 值 {
                     self.visit_expr(v);
                 }
                 self.visit_expr(annotation);
                 self.visit_target(目标);
             }
-            语句::返回(value) => {
-                if let Some(v) = value {
+            语句::返回(值) => {
+                if let Some(v) = 值 {
                     self.visit_expr(v);
                 }
             }
@@ -363,8 +363,8 @@ impl 构建器 {
                     self.visit_expr(m);
                 }
             }
-            语句::使用 { items, body, .. } => {
-                for item in items {
+            语句::使用 { 项目, body, .. } => {
+                for item in 项目 {
                     self.visit_expr(&item.上下文);
                     if let Some(v) = &item.optional_vars {
                         self.visit_target(v);
@@ -472,9 +472,9 @@ impl 构建器 {
                 }
             }
             表达式::名字(id) => self.use_name(id),
-            表达式::属性 { value, .. } => self.visit_expr(value),
-            表达式::下标形式 { value, index } => {
-                self.visit_expr(value);
+            表达式::属性 { 值, .. } => self.visit_expr(值),
+            表达式::下标形式 { 值, index } => {
+                self.visit_expr(值);
                 self.visit_expr(index);
             }
             表达式::调用 {
@@ -495,8 +495,8 @@ impl 构建器 {
                     self.visit_expr(e);
                 }
             }
-            表达式::字典(items) => {
-                for (k, v) in items {
+            表达式::字典(项目) => {
+                for (k, v) in 项目 {
                     if let Some(k) = k {
                         self.visit_expr(k);
                     }
@@ -546,7 +546,7 @@ impl 构建器 {
             表达式::推导 {
                 种类: _,
                 elt,
-                value,
+                值,
                 generators,
             } => {
                 let key = e as *const 表达式 as usize;
@@ -554,21 +554,21 @@ impl 构建器 {
                 self.node_scopes.insert(key, idx);
                 self.visit_generators(generators);
                 self.visit_expr(elt);
-                if let Some(v) = value {
+                if let Some(v) = 值 {
                     self.visit_expr(v);
                 }
                 self.pop_scope();
             }
-            表达式::星号(value) => self.visit_expr(value),
+            表达式::星号(值) => self.visit_expr(值),
             表达式::让出自(v) => self.visit_expr(v),
-            表达式::让出(value) => {
-                if let Some(v) = value {
+            表达式::让出(值) => {
+                if let Some(v) = 值 {
                     self.visit_expr(v);
                 }
             }
-            表达式::等待(value) => self.visit_expr(value),
-            表达式::命名表达式 { 目标, value } => {
-                self.visit_expr(value);
+            表达式::等待(值) => self.visit_expr(值),
+            表达式::命名表达式 { 目标, 值 } => {
+                self.visit_expr(值);
                 self.visit_target(目标);
             }
         }
@@ -606,13 +606,13 @@ impl 构建器 {
                     self.visit_target(x);
                 }
             }
-            表达式::属性 { value, .. } => self.visit_read_target(value),
-            表达式::下标形式 { value, index } => {
-                self.visit_read_target(value);
+            表达式::属性 { 值, .. } => self.visit_read_target(值),
+            表达式::下标形式 { 值, index } => {
+                self.visit_read_target(值);
                 self.visit_expr(index);
             }
             表达式::切片 { .. } => self.visit_read_target(e),
-            表达式::星号(value) => self.visit_target(value),
+            表达式::星号(值) => self.visit_target(值),
             _ => self.visit_read_target(e),
         }
     }
@@ -621,9 +621,9 @@ impl 构建器 {
     fn visit_read_target(&mut self, e: &表达式) {
         match e {
             表达式::名字(id) => self.use_name(id),
-            表达式::属性 { value, .. } => self.visit_read_target(value),
-            表达式::下标形式 { value, index } => {
-                self.visit_read_target(value);
+            表达式::属性 { 值, .. } => self.visit_read_target(值),
+            表达式::下标形式 { 值, index } => {
+                self.visit_read_target(值);
                 self.visit_read_target(index);
             }
             表达式::切片 { lower, upper, step } => {
@@ -645,7 +645,7 @@ impl 构建器 {
         match p {
             模式节点::通配 => {}
             模式节点::值(e) => self.visit_expr(e),
-            模式节点::捕获(name) => self.bind(name),
+            模式节点::捕获(名称) => self.bind(名称),
             模式节点::序列(ps) => {
                 for p in ps {
                     self.visit_pattern(p);
@@ -678,16 +678,16 @@ impl 构建器 {
     }
 }
 
-/// 从作用域 `from` 向外查找名字 `name` 的定义位置。
+/// 从作用域 `from` 向外查找名字 `名称` 的定义位置。
 ///
 /// **只有函数类作用域（函数 / 匿名函数 / 推导式）才能提供闭包变量**。
 /// 模块作用域里的名字永远通过全局命名空间访问，不会变成自由变量；
 /// 类作用域同样不提供闭包。
-fn find_home(scopes: &[作用域], from: usize, name: &str) -> Option<usize> {
+fn find_home(scopes: &[作用域], from: usize, 名称: &str) -> Option<usize> {
     let mut cur = scopes[from].parent;
     while let Some(i) = cur {
         let s = &scopes[i];
-        if s.种类.provides_closure() && s.bound.contains(name) && !s.全局变量表.contains(name) {
+        if s.种类.provides_closure() && s.bound.contains(名称) && !s.全局变量表.contains(名称) {
             return Some(i);
         }
         cur = s.parent;
@@ -717,37 +717,37 @@ fn resolve(table: &mut 符号表对象) {
         names.dedup();
 
         let mut kinds: HashMap<String, 符号种类> = HashMap::new();
-        for name in names {
+        for 名称 in names {
             let s = &table.scopes[i];
             // 模块作用域：所有名字都走全局命名空间
             if s.种类 == 作用域种类::模块对象 {
-                kinds.insert(name, 符号种类::全局);
+                kinds.insert(名称, 符号种类::全局);
                 continue;
             }
-            let kind = if s.全局变量表.contains(&name) {
+            let kind = if s.全局变量表.contains(&名称) {
                 符号种类::全局
-            } else if s.nonlocals.contains(&name) {
-                match find_home(&table.scopes, i, &name) {
+            } else if s.nonlocals.contains(&名称) {
+                match find_home(&table.scopes, i, &名称) {
                     Some(h) => {
-                        needed[h].insert(name.clone());
-                        origin[i].insert(name.clone(), h);
+                        needed[h].insert(名称.clone());
+                        origin[i].insert(名称.clone(), h);
                         符号种类::自由
                     }
                     None => 符号种类::全局,
                 }
-            } else if s.bound.contains(&name) {
+            } else if s.bound.contains(&名称) {
                 符号种类::局部
             } else {
-                match find_home(&table.scopes, i, &name) {
+                match find_home(&table.scopes, i, &名称) {
                     Some(h) => {
-                        needed[h].insert(name.clone());
-                        origin[i].insert(name.clone(), h);
+                        needed[h].insert(名称.clone());
+                        origin[i].insert(名称.clone(), h);
                         符号种类::自由
                     }
                     None => 符号种类::全局,
                 }
             };
-            kinds.insert(name, kind);
+            kinds.insert(名称, kind);
         }
         table.scopes[i].symbols = kinds;
     }
@@ -761,22 +761,22 @@ fn resolve(table: &mut 符号表对象) {
     while changed {
         changed = false;
         for i in 0..n {
-            let items: Vec<(String, usize)> = origin[i]
+            let 项目: Vec<(String, usize)> = origin[i]
                 .iter()
                 .map(|(k, v)| (k.clone(), *v))
                 .collect();
-            for (name, h) in items {
+            for (名称, h) in 项目 {
                 let mut j = table.scopes[i].parent;
                 while let Some(jj) = j {
                     if jj == h {
                         break;
                     }
-                    if !origin[jj].contains_key(&name) {
-                        origin[jj].insert(name.clone(), h);
-                        needed[h].insert(name.clone());
+                    if !origin[jj].contains_key(&名称) {
+                        origin[jj].insert(名称.clone(), h);
+                        needed[h].insert(名称.clone());
                         // 中间作用域不得把这个名字当成局部变量
-                        if table.scopes[jj].symbols.get(&name) != Some(&符号种类::全局) {
-                            table.scopes[jj].symbols.insert(name.clone(), 符号种类::自由);
+                        if table.scopes[jj].symbols.get(&名称) != Some(&符号种类::全局) {
+                            table.scopes[jj].symbols.insert(名称.clone(), 符号种类::自由);
                         }
                         changed = true;
                     }
@@ -789,9 +789,9 @@ fn resolve(table: &mut 符号表对象) {
     // —— 第三遍：被内层捕获的名字升级为闭包单元 ——
     for i in 0..n {
         let names: Vec<String> = needed[i].iter().cloned().collect();
-        for name in names {
-            if table.scopes[i].symbols.get(&name) == Some(&符号种类::局部) {
-                table.scopes[i].symbols.insert(name, 符号种类::单元);
+        for 名称 in names {
+            if table.scopes[i].symbols.get(&名称) == Some(&符号种类::局部) {
+                table.scopes[i].symbols.insert(名称, 符号种类::单元);
             }
         }
     }
@@ -804,13 +804,13 @@ fn resolve(table: &mut 符号表对象) {
         let mut varnames = Vec::new();
         let mut cellvars = Vec::new();
         let mut freevars = Vec::new();
-        for name in names {
-            match s.symbols[name] {
-                符号种类::局部 => varnames.push(name.clone()),
+        for 名称 in names {
+            match s.symbols[名称] {
+                符号种类::局部 => varnames.push(名称.clone()),
                 符号种类::单元 => {
-                    cellvars.push(name.clone());
+                    cellvars.push(名称.clone());
                 }
-                符号种类::自由 => freevars.push(name.clone()),
+                符号种类::自由 => freevars.push(名称.clone()),
                 符号种类::全局 => {}
             }
         }

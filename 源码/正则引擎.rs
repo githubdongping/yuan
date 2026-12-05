@@ -210,17 +210,17 @@ impl 正则式解析器 {
                                     return Ok(正则式::Behind(Box::new(inner), true));
                                 }
                                 _ => {
-                                    let mut name = String::new();
+                                    let mut 名称 = String::new();
                                     loop {
                                         let ch = self.下一个字符()?;
                                         if ch == '>' {
                                             break;
                                         }
-                                        name.push(ch);
+                                        名称.push(ch);
                                     }
                                     self.groups += 1;
                                     let idx = self.groups;
-                                    self.名称表.push((name, idx));
+                                    self.名称表.push((名称, idx));
                                     let inner = self.解析备选()?;
                                     self.expect(')')?;
                                     return Ok(正则式::Group(idx, Box::new(inner)));
@@ -238,36 +238,36 @@ impl 正则式解析器 {
                             match self.peek() {
                                 Some('<') => {
                                     self.位置 += 1;
-                                    let mut name = String::new();
+                                    let mut 名称 = String::new();
                                     loop {
                                         let ch = self.下一个字符()?;
                                         if ch == '>' {
                                             break;
                                         }
-                                        name.push(ch);
+                                        名称.push(ch);
                                     }
                                     self.groups += 1;
                                     let idx = self.groups;
-                                    self.名称表.push((name, idx));
+                                    self.名称表.push((名称, idx));
                                     let inner = self.解析备选()?;
                                     self.expect(')')?;
                                     return Ok(正则式::Group(idx, Box::new(inner)));
                                 }
                                 Some('=') => {
                                     self.位置 += 1;
-                                    let mut name = String::new();
+                                    let mut 名称 = String::new();
                                     loop {
                                         let ch = self.下一个字符()?;
                                         if ch == ')' {
                                             break;
                                         }
-                                        name.push(ch);
+                                        名称.push(ch);
                                     }
                                     let idx = self
                                         .名称表
                                         .iter()
                                         .rev()
-                                        .find(|(n, _)| *n == name)
+                                        .find(|(n, _)| *n == 名称)
                                         .map(|(_, i)| *i)
                                         .ok_or_else(|| {
                                             运行时错误::新建("RegexError", "未知的命名分组")
@@ -391,7 +391,7 @@ impl 正则式解析器 {
             'B' if !in_class => 正则式::WordBoundary(false),
             'A' => 正则式::Start(false),
             'Z' => 正则式::End(false),
-            other => self.lit(other),
+            其他 => self.lit(其他),
         })
     }
 
@@ -401,7 +401,7 @@ impl 正则式解析器 {
             'n' => '\n',
             't' => '\t',
             'r' => '\r',
-            other => other,
+            其他 => 其他,
         })
     }
 
@@ -428,7 +428,7 @@ impl 正则式解析器 {
             'n' => ranges.push(('\n', '\n')),
             't' => ranges.push(('\t', '\t')),
             'r' => ranges.push(('\r', '\r')),
-            other => ranges.push((other, other)),
+            其他 => ranges.push((其他, 其他)),
         }
         Ok(())
     }
@@ -814,10 +814,10 @@ fn 新正则_全部匹配(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Resul
             } else if c.groups == 1 {
                 文本值(捕获组文本(&t, h.caps.get(1).and_then(|x| *x)))
             } else {
-                let items: Vec<值> = (1..=c.groups)
+                let 项目: Vec<值> = (1..=c.groups)
                     .map(|i| 文本值(捕获组文本(&t, h.caps.get(i).and_then(|x| *x))))
                     .collect();
-                值::元组(std::rc::Rc::new(items))
+                值::元组(std::rc::Rc::new(项目))
             }
         })
         .collect();
@@ -883,7 +883,7 @@ fn rx_replacement(
                         }
                         Some('n') => 输出.push('\n'),
                         Some('t') => 输出.push('\t'),
-                        Some(other) => 输出.push(other),
+                        Some(其他) => 输出.push(其他),
                         None => 输出.push('\\'),
                     }
                 } else {
@@ -1025,9 +1025,9 @@ fn 新正则_分组字典(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Resul
     let t: Vec<char> = 文本错误.chars().collect();
     let mut d = crate::值模块::字典::新建();
     if let Some(h) = 新正则_查找(&c, &t, 0) {
-        for (name, idx) in &c.名称表 {
+        for (名称, idx) in &c.名称表 {
             d.插入(
-                文本值(name.clone()),
+                文本值(名称.clone()),
                 文本值(捕获组文本(&t, h.caps.get(*idx).copied().flatten())),
             );
         }

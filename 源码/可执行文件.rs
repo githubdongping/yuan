@@ -106,9 +106,9 @@ pub fn parse(bytes: &[u8]) -> Result<可执行文件布局, String> {
         let at = 节区表 + i * 40;
         let raw_name = bytes.get(at..at + 8).ok_or_else(|| "节表越界".to_string())?;
         let end = raw_name.iter().position(|&c| c == 0).unwrap_or(8);
-        let name = String::from_utf8_lossy(&raw_name[..end]).to_string();
+        let 名称 = String::from_utf8_lossy(&raw_name[..end]).to_string();
         sections.push(节区 {
-            名称: name,
+            名称: 名称,
             虚拟大小: 读32(bytes, at + 8)?,
             虚拟地址: 读32(bytes, at + 12)?,
             原始大小: 读32(bytes, at + 16)?,
@@ -142,10 +142,10 @@ pub fn section_bytes<'a>(bytes: &'a [u8], s: &节区) -> &'a [u8] {
 }
 
 /// 按名字找一个节区。
-pub fn find_section<'a>(bytes: &'a [u8], pe: &可执行文件布局, name: &str) -> Option<(节区, &'a [u8])> {
+pub fn find_section<'a>(bytes: &'a [u8], pe: &可执行文件布局, 名称: &str) -> Option<(节区, &'a [u8])> {
     pe.sections
         .iter()
-        .find(|s| s.名称 == name)
+        .find(|s| s.名称 == 名称)
         .map(|s| (s.clone(), section_bytes(bytes, s)))
 }
 
@@ -157,12 +157,12 @@ pub fn find_section<'a>(bytes: &'a [u8], pe: &可执行文件布局, name: &str)
 pub fn append_section(
     bytes: &[u8],
     pe: &mut 可执行文件布局,
-    name: &str,
+    名称: &str,
     data: &[u8],
     特性: u32,
 ) -> Result<(Vec<u8>, u32), String> {
-    if name.len() > 8 {
-        return Err(format!("节名 `{}` 超过 8 字节", name));
+    if 名称.len() > 8 {
+        return Err(format!("节名 `{}` 超过 8 字节", 名称));
     }
     let table_end = pe.节区表 + (pe.节数 as usize) * 40;
     let header_limit = pe.头大小 as usize;
@@ -195,7 +195,7 @@ pub fn append_section(
     // 写节表项。
     let at = table_end;
     let mut nm = [0u8; 8];
-    nm[..name.len()].copy_from_slice(name.as_bytes());
+    nm[..名称.len()].copy_from_slice(名称.as_bytes());
     输出[at..at + 8].copy_from_slice(&nm);
     写32(&mut 输出, at + 8, data.len() as u32);
     写32(&mut 输出, at + 12, new_rva);
@@ -218,7 +218,7 @@ pub fn append_section(
     pe.节数 = n;
     pe.映像大小 = new_rva + new_vsize;
     pe.sections.push(节区 {
-        名称: name.to_string(),
+        名称: 名称.to_string(),
         虚拟大小: data.len() as u32,
         虚拟地址: new_rva,
         原始大小: new_raw_size,
@@ -296,8 +296,8 @@ mod tests {
                 assert!(s.特性 & IMAGE_SCN_MEM_READ != 0);
                 let raw = &data[0..32];
                 let end = raw.iter().position(|&c| c == 0).unwrap_or(32);
-                let name = String::from_utf8_lossy(&raw[..end]).to_string();
-                assert!(name.starts_with("源语言_"), "第一个符号名不对：{:?}", name);
+                let 名称 = String::from_utf8_lossy(&raw[..end]).to_string();
+                assert!(名称.starts_with("源语言_"), "第一个符号名不对：{:?}", 名称);
             }
         }
     }

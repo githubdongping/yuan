@@ -312,10 +312,10 @@ impl 操作 {
                 w.u16(50);
                 w.var(*v0 as u64);
             }
-            操作::从导入 { module, name, level } => {
+            操作::从导入 { module, 名称, level } => {
                 w.u16(51);
                 w.var(*module as u64);
-                w.var(*name as u64);
+                w.var(*名称 as u64);
                 w.var(*level as u64);
             }
             操作::断言(v0) => {
@@ -528,7 +528,7 @@ pub fn op_解码(r: &mut 读器<'_>) -> Result<操作, String> {
         48 => 操作::抛出,
         49 => 操作::抛出源于,
         50 => 操作::导入(r.var()? as usize),
-        51 => 操作::从导入 { module: r.var()? as usize, name: r.var()? as usize, level: r.var()? as usize },
+        51 => 操作::从导入 { module: r.var()? as usize, 名称: r.var()? as usize, level: r.var()? as usize },
         52 => 操作::断言((if r.u8()? == 0 { None } else { Some(r.var()? as usize) })),
         53 => 操作::断言失败,
         54 => 操作::检查异常 { 目标: r.var()? as usize, 绑定: (if r.u8()? == 0 { None } else { Some(r.var()? as usize) }), 失败目标: r.var()? as usize },

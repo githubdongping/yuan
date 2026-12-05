@@ -17,7 +17,7 @@ fn 网络字典(pairs: Vec<(&str, 值)>) -> 值 {
 fn 网络文本(v: &值) -> Result<String, 运行时错误> {
     match v {
         值::文本(s) => Ok(s.to_string()),
-        other => Err(文本错误(format!("需要文本，得到「{}」", other.类型名()))),
+        其他 => Err(文本错误(format!("需要文本，得到「{}」", 其他.类型名()))),
     }
 }
 
@@ -152,18 +152,18 @@ fn 调度新建(_虚拟机: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运�
 
 fn 调度进入(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let sched = 取实参(&实参, 0)?;
-    let items = 调度项(&sched)?;
+    let 项目 = 调度项(&sched)?;
     let delay = match 取实参(&实参, 1)? {
         值::整数(n) => n,
         值::浮点(f) => f as i64,
-        other => return Err(文本错误(format!("延迟必须是数字，得到「{}」", other.类型名()))),
+        其他 => return Err(文本错误(format!("延迟必须是数字，得到「{}」", 其他.类型名()))),
     };
     let 函数 = 取实参(&实参, 2)?;
     let mut params = Vec::new();
     for a in 实参.iter().skip(3) {
         params.push(a.clone());
     }
-    items.borrow_mut().push(网络字典(vec![
+    项目.borrow_mut().push(网络字典(vec![
         ("时间", 值::整数(delay)),
         ("函数", 函数),
         ("参数", 值::new_list(params)),
@@ -173,9 +173,9 @@ fn 调度进入(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运
 
 fn 调度运行(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let sched = 取实参(&实参, 0)?;
-    let items = 调度项(&sched)?;
-    let mut tasks: Vec<值> = items.borrow().clone();
-    items.borrow_mut().clear();
+    let 项目 = 调度项(&sched)?;
+    let mut tasks: Vec<值> = 项目.borrow().clone();
+    项目.borrow_mut().clear();
     tasks.sort_by_key(|t| match t {
         值::字典(d) => match d.borrow().取(&值::文本(Rc::from("时间"))) {
             Some(值::整数(n)) => *n,
@@ -203,8 +203,8 @@ fn 调度运行(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时�
 
 fn 调度空(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let sched = 取实参(&实参, 0)?;
-    let items = 调度项(&sched)?;
-    let empty = items.borrow().is_empty();
+    let 项目 = 调度项(&sched)?;
+    let empty = 项目.borrow().is_empty();
     Ok(值::布尔(empty))
 }
 
@@ -236,26 +236,26 @@ fn 选择器新建(_虚拟机: &mut 虚拟机, _args: Vec<值>) -> Result<值, �
 
 fn 选择器注册(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let sel = 取实参(&实参, 0)?;
-    let items = 选择器项(&sel)?;
+    let 项目 = 选择器项(&sel)?;
     let obj = 取实参(&实参, 1)?;
     let ev = 实参.get(2).cloned().unwrap_or(值::文本(Rc::from("读")));
     let key = 网络字典(vec![("对象", obj), ("事件", ev)]);
-    items.borrow_mut().push(key.clone());
+    项目.borrow_mut().push(key.clone());
     Ok(key)
 }
 
 fn 选择器选择(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let sel = 取实参(&实参, 0)?;
-    let items = 选择器项(&sel)?;
-    let 输出: Vec<值> = items.borrow().clone();
+    let 项目 = 选择器项(&sel)?;
+    let 输出: Vec<值> = 项目.borrow().clone();
     Ok(值::new_list(输出))
 }
 
 fn 选择器注销(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let sel = 取实参(&实参, 0)?;
-    let items = 选择器项(&sel)?;
+    let 项目 = 选择器项(&sel)?;
     let obj = 取实参(&实参, 1)?;
-    let mut v = items.borrow_mut();
+    let mut v = 项目.borrow_mut();
     v.retain(|k| match k {
         值::字典(d) => d.borrow().取(&值::文本(Rc::from("对象"))) != Some(&obj),
         _ => true,

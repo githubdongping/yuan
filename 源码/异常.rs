@@ -311,29 +311,29 @@ impl 异常登记表 {
     }
 
     /// 按英文名查（也接受中文名，两者等价）。
-    pub fn 取(&self, name: &str) -> Option<&Rc<类型对象>> {
+    pub fn 取(&self, 名称: &str) -> Option<&Rc<类型对象>> {
         self.types
-            .get(name)
-            .or_else(|| self.by_chinese.get(name))
+            .get(名称)
+            .or_else(|| self.by_chinese.get(名称))
     }
 
     /// 按中文名查。
-    pub fn get_chinese(&self, name: &str) -> Option<&Rc<类型对象>> {
-        self.by_chinese.get(name)
+    pub fn get_chinese(&self, 名称: &str) -> Option<&Rc<类型对象>> {
+        self.by_chinese.get(名称)
     }
 
     /// 把用户可见的名字（中文或英文）归一成内部英文名。
     ///
     /// 类型对象的名字现在是中文（用户可见），但内部大量比较依赖英文名
     /// （`StopIteration`、`GeneratorExit` 等），抛异常时必须归一。
-    pub fn english_name(&self, name: &str) -> String {
-        if self.types.contains_key(name) {
-            return name.to_string();
+    pub fn english_name(&self, 名称: &str) -> String {
+        if self.types.contains_key(名称) {
+            return 名称.to_string();
         }
         self.en_of_chinese
-            .get(name)
+            .get(名称)
             .cloned()
-            .unwrap_or_else(|| name.to_string())
+            .unwrap_or_else(|| 名称.to_string())
     }
 
     /// 全部异常类名（英文），按字母序。
@@ -440,10 +440,10 @@ mod tests {
                 .map(|s| s.to_string())
                 .unwrap_or_else(|| en.to_string())
         };
-        let base_of = |name: &str| -> String {
-            let t = reg.取(name).unwrap();
+        let base_of = |名称: &str| -> String {
+            let t = reg.取(名称).unwrap();
             let bases = t.基类.borrow();
-            assert_eq!(bases.len(), 1, "{} 应当恰有一个直接基类", name);
+            assert_eq!(bases.len(), 1, "{} 应当恰有一个直接基类", 名称);
             let base_name = bases[0].名称.borrow().clone();
             base_name
         };
@@ -507,9 +507,9 @@ mod tests {
                     _ => None,
                 };
                 let 实参 = match inst.字典字段.borrow().get("实参") {
-                    Some(值::元组(items)) => {
+                    Some(值::元组(项目)) => {
                         let mut v = Vec::new();
-                        for item in items.iter() {
+                        for item in 项目.iter() {
                             match item {
                                 值::文本(s) => v.push(s.to_string()),
                                 _ => v.push(String::new()),

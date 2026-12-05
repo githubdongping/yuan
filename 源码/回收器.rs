@@ -243,14 +243,14 @@ fn children_of(v: &值, 输出: &mut Vec<值>) {
         值::迭代器(it) => {
             if let Ok(i) = it.try_borrow() {
                 match &i.来源 {
-                    crate::值模块::迭代来源::序列 { items, .. } => {
-                        输出.extend(items.iter().cloned());
+                    crate::值模块::迭代来源::序列 { 项目, .. } => {
+                        输出.extend(项目.iter().cloned());
                     }
-                    crate::值模块::迭代来源::字典 { items, .. } => {
-                        输出.extend(items.iter().cloned());
+                    crate::值模块::迭代来源::字典 { 项目, .. } => {
+                        输出.extend(项目.iter().cloned());
                     }
                     crate::值模块::迭代来源::自定义 { obj } => 输出.push(obj.clone()),
-                    crate::值模块::迭代来源::生成器 { value } => 输出.push(value.clone()),
+                    crate::值模块::迭代来源::生成器 { 值 } => 输出.push(值.clone()),
                     _ => {}
                 }
             }

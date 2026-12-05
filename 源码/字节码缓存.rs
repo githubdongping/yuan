@@ -193,10 +193,10 @@ fn 写值(w: &mut 写器, v: &值) -> Result<(), String> {
             w.u8(6);
             w.bytes(b);
         }
-        值::元组(items) => {
+        值::元组(项目) => {
             w.u8(7);
-            w.var(items.len() as u64);
-            for x in items.iter() {
+            w.var(项目.len() as u64);
+            for x in 项目.iter() {
                 写值(w, x)?;
             }
         }
@@ -231,11 +231,11 @@ fn 读值(r: &mut 读器<'_>) -> Result<值, String> {
         6 => Ok(值::字节串(Rc::new(r.bytes()?))),
         7 => {
             let n = r.var()? as usize;
-            let mut items = Vec::with_capacity(n);
+            let mut 项目 = Vec::with_capacity(n);
             for _ in 0..n {
-                items.push(读值(r)?);
+                项目.push(读值(r)?);
             }
-            Ok(值::元组(Rc::new(items)))
+            Ok(值::元组(Rc::new(项目)))
         }
         8 => Ok(值::复数(r.f64()?, r.f64()?)),
         9 => Ok(值::分数(r.i64()?, r.i64()?)),
@@ -248,9 +248,9 @@ fn 读值(r: &mut 读器<'_>) -> Result<值, String> {
 // 代码对象
 // ---------------------------------------------------------------------------
 
-fn 写列表(w: &mut 写器, items: &[String]) {
-    w.var(items.len() as u64);
-    for s in items {
+fn 写列表(w: &mut 写器, 项目: &[String]) {
+    w.var(项目.len() as u64);
+    for s in 项目 {
         w.str(s);
     }
 }
@@ -312,7 +312,7 @@ fn 写代码对象(w: &mut 写器, c: &代码对象) -> Result<(), String> {
 }
 
 fn 读代码对象(r: &mut 读器<'_>) -> Result<Rc<代码对象>, String> {
-    let name = r.str()?;
+    let 名称 = r.str()?;
     let qualname = r.str()?;
     let filename = r.str()?;
     let firstlineno = r.var()? as u32;
@@ -348,7 +348,7 @@ fn 读代码对象(r: &mut 读器<'_>) -> Result<Rc<代码对象>, String> {
     let kwargname = if r.u8()? == 0 { None } else { Some(r.str()?) };
     let flags = r.var()? as u32;
     Ok(Rc::new(代码对象 {
-        名称: name,
+        名称: 名称,
         限定名: qualname,
         文件名: filename,
         首行号: firstlineno,

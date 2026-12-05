@@ -22,8 +22,8 @@ fn 反汇编模块(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行�
             let code = f.代码.clone();
             Ok(文本值(code.dis()))
         }
-        other => {
-            let shown = vm.表示(other)?;
+        其他 => {
+            let shown = vm.表示(其他)?;
             Err(文本错误(format!("反汇编 只接受源码文本或函数，得到的是 {}", shown)))
         }
     }

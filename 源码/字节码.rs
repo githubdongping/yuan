@@ -192,10 +192,10 @@ pub enum 操作 {
     抛出源于,
     /// `import` 模块：`Import(名字下标)`，压入模块对象。
     导入(usize),
-    /// `from X import Y`：`ImportFrom { module: 常量下标, name: 常量下标, level }`。
+    /// `from X import Y`：`ImportFrom { module: 常量下标, 名称: 常量下标, level }`。
     ///
     /// `level` 是相对导入的点数（`从 . 导入 x` 为 1），0 表示绝对导入。
-    从导入 { module: usize, name: usize, level: usize },
+    从导入 { module: usize, 名称: usize, level: usize },
     /// `assert`：`Assert(消息常量下标)`。
     断言(Option<usize>),
     /// `assert` 失败且带自定义消息：栈顶是消息字符串。
@@ -508,9 +508,9 @@ pub fn describe_op(op: &操作, consts: &[值], names: &[String]) -> String {
         操作::抛出 => "抛出".into(),
         操作::抛出源于 => "抛出（带原因）".into(),
         操作::导入(i) => format!("导入 {}", name_of(*i)),
-        操作::从导入 { module, name, level } => {
+        操作::从导入 { module, 名称, level } => {
             let dots = ".".repeat(*level);
-            format!("从 {}{} 导入 {}", dots, const_of(*module), const_of(*name))
+            format!("从 {}{} 导入 {}", dots, const_of(*module), const_of(*名称))
         }
         操作::断言(i) => match i {
             Some(i) => format!("断言 {}", const_of(*i)),
@@ -555,7 +555,7 @@ pub fn describe_op(op: &操作, consts: &[值], names: &[String]) -> String {
         操作::字典设项(s) => format!("写入字典 {}", s),
         操作::字典更新(s) => format!("合并字典 {}", s),
         操作::列表转元组 => "列表转元组".into(),
-        other => format!("{:?}", other),
+        其他 => format!("{:?}", 其他),
     }
 }
 

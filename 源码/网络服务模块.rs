@@ -108,8 +108,8 @@ fn 服务启动(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) 
         停止,
         地址: addr.clone(),
     });
-    let name = addr.clone();
-    服务表.with(|t| t.borrow_mut().push((name, 句柄.clone())));
+    let 名称 = addr.clone();
+    服务表.with(|t| t.borrow_mut().push((名称, 句柄.clone())));
     Ok(服务字典(vec![
         ("地址", 值::文本(Rc::from(addr.as_str()))),
         ("端口", 值::整数(real_port as i64)),
@@ -130,13 +130,13 @@ fn 服务停止(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) 
     let mut stopped = false;
     服务表.with(|t| {
         let mut t = t.borrow_mut();
-        for (name, h) in t.iter() {
-            if *name == addr {
+        for (名称, h) in t.iter() {
+            if *名称 == addr {
                 h.停止.store(true, Ordering::Relaxed);
                 stopped = true;
             }
         }
-        t.retain(|(name, _)| *name != addr);
+        t.retain(|(名称, _)| *名称 != addr);
     });
     if !stopped {
         return Err(运行时错误::新建(

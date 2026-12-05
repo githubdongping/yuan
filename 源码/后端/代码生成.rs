@@ -57,8 +57,8 @@ pub struct 原生模块 {
 }
 
 impl 原生模块 {
-    pub fn 取(&self, name: &str) -> Option<&原生函数> {
-        self.funcs.iter().find(|f| f.名称 == name)
+    pub fn 取(&self, 名称: &str) -> Option<&原生函数> {
+        self.funcs.iter().find(|f| f.名称 == 名称)
     }
 }
 
@@ -197,20 +197,20 @@ impl<'a> 函数编译器<'a> {
         }
     }
 
-    fn slot_read(&self, name: &str) -> Result<usize, String> {
+    fn slot_read(&self, 名称: &str) -> Result<usize, String> {
         self.槽位表
-            .get(name)
+            .get(名称)
             .copied()
-            .ok_or_else(|| format!("变量 `{}` 在赋值前被读取", name))
+            .ok_or_else(|| format!("变量 `{}` 在赋值前被读取", 名称))
     }
 
-    fn slot_write(&mut self, name: &str) -> usize {
-        if let Some(i) = self.槽位表.get(name) {
+    fn slot_write(&mut self, 名称: &str) -> usize {
+        if let Some(i) = self.槽位表.get(名称) {
             return *i;
         }
         let i = self.nslots;
         self.nslots += 1;
-        self.槽位表.insert(name.to_string(), i);
+        self.槽位表.insert(名称.to_string(), i);
         i
     }
 
@@ -281,36 +281,36 @@ impl<'a> 函数编译器<'a> {
                 self.a.patch_to(j, to);
                 Ok(())
             }
-            语句::赋值 { targets, value } => {
+            语句::赋值 { targets, 值 } => {
                 if targets.len() != 1 {
                     return Err("多目标赋值暂不原生编译".to_string());
                 }
-                self.expr(value)?;
+                self.expr(值)?;
                 self.store_target(&targets[0])?;
                 Ok(())
             }
-            语句::注解赋值 { 目标, value, .. } => {
-                let v = value.as_ref().ok_or_else(|| "只有注解没有值的赋值".to_string())?;
+            语句::注解赋值 { 目标, 值, .. } => {
+                let v = 值.as_ref().ok_or_else(|| "只有注解没有值的赋值".to_string())?;
                 self.expr(v)?;
                 self.store_target(目标)?;
                 Ok(())
             }
-            语句::增强赋值 { 目标, op, value } => {
-                let name = match 目标 {
+            语句::增强赋值 { 目标, op, 值 } => {
+                let 名称 = match 目标 {
                     表达式::名字(n) => n.clone(),
                     _ => return Err("增强赋值的目标必须是变量".to_string()),
                 };
-                let slot = self.slot_read(&name)?;
+                let slot = self.slot_read(&名称)?;
                 self.a.load_rbp(寄存器::累加寄存器, -(8 * (slot as i32 + 1)));
                 self.a.压入(寄存器::累加寄存器);
-                self.expr(value)?;
+                self.expr(值)?;
                 self.a.mov_reg(寄存器::计数寄存器, 寄存器::累加寄存器);
                 self.a.弹出元素(寄存器::累加寄存器);
                 self.arith(*op)?;
                 self.a.store_rbp(-(8 * (slot as i32 + 1)), 寄存器::累加寄存器);
                 Ok(())
             }
-            other => Err(format!("暂不原生编译的语句：{}", stmt_name(other))),
+            其他 => Err(format!("暂不原生编译的语句：{}", stmt_name(其他))),
         }
     }
 
@@ -370,7 +370,7 @@ impl<'a> 函数编译器<'a> {
                 self.a.sub(寄存器::累加寄存器, 寄存器::寄存器十一);
                 Ok(())
             }
-            other => Err(format!("暂不原生编译的运算：{:?}", other)),
+            其他 => Err(format!("暂不原生编译的运算：{:?}", 其他)),
         }
     }
 
@@ -435,7 +435,7 @@ impl<'a> 函数编译器<'a> {
                     比较运算::小于等于 => 条件::小于或等于,
                     比较运算::大于 => 条件::大于,
                     比较运算::大于等于 => 条件::大于或等于,
-                    other => return Err(format!("暂不原生编译的比较：{:?}", other)),
+                    其他 => return Err(format!("暂不原生编译的比较：{:?}", 其他)),
                 };
                 self.expr(left)?;
                 self.a.压入(寄存器::累加寄存器);
@@ -480,7 +480,7 @@ impl<'a> 函数编译器<'a> {
                 Ok(())
             }
             表达式::调用 { 函数, 实参, keywords } => {
-                let name = match 函数.as_ref() {
+                let 名称 = match 函数.as_ref() {
                     表达式::名字(n) => n.clone(),
                     _ => return Err("只支持调用具名函数".to_string()),
                 };
@@ -505,10 +505,10 @@ impl<'a> 函数编译器<'a> {
                 let 位置 = self.a.here() + 2;
                 self.a.mov_imm64(寄存器::寄存器十, 0);
                 self.a.call_reg(寄存器::寄存器十);
-                self.修补.push(调用修补 { 位置: 位置, 目标: name, argc: 实参.len() });
+                self.修补.push(调用修补 { 位置: 位置, 目标: 名称, argc: 实参.len() });
                 Ok(())
             }
-            other => Err(format!("暂不原生编译的表达式：{}", expr_name(other))),
+            其他 => Err(format!("暂不原生编译的表达式：{}", expr_name(其他))),
         }
     }
 
@@ -661,8 +661,8 @@ impl 即时编译模块 {
         Ok(即时编译模块 { 缓冲: buf, addrs })
     }
 
-    pub fn addr(&self, name: &str) -> Option<usize> {
-        self.addrs.get(name).copied()
+    pub fn addr(&self, 名称: &str) -> Option<usize> {
+        self.addrs.get(名称).copied()
     }
 
     pub fn names(&self) -> Vec<&str> {
@@ -677,11 +677,11 @@ impl 即时编译模块 {
     ///
     /// 调用前必须确认该函数确实按 `整数 × 4 → 整数` 的约定编译过
     /// （本模块的 [`compile_function`] 保证了这一点）；函数名不存在时返回错误。
-    pub unsafe fn call(&self, name: &str, 实参: &[i64]) -> Result<i64, String> {
+    pub unsafe fn call(&self, 名称: &str, 实参: &[i64]) -> Result<i64, String> {
         if 实参.len() > 4 {
             return Err("原生调用最多 4 个实参".to_string());
         }
-        let addr = self.addr(name).ok_or_else(|| format!("没有编译过函数 `{}`", name))?;
+        let addr = self.addr(名称).ok_or_else(|| format!("没有编译过函数 `{}`", 名称))?;
         type F = extern "system" fn(i64, i64, i64, i64) -> i64;
         let f: F = std::mem::transmute(addr);
         let a = |i: usize| 实参.get(i).copied().unwrap_or(0);
@@ -699,7 +699,7 @@ mod tests {
     use super::*;
 
     /// 用解释器算一遍同一个函数，作为对拍基准。
-    fn 解释(src: &str, name: &str, 实参: &[i64]) -> i64 {
+    fn 解释(src: &str, 名称: &str, 实参: &[i64]) -> i64 {
         let module = crate::解析器::解析_源码(src, "测试").expect("解析失败");
         let table = crate::符号表::build(&module);
         let code = crate::编译器::编译器对象::新建(table, "测试")
@@ -710,32 +710,32 @@ mod tests {
         let f = vm
             .全局变量表
             .borrow()
-            .get(name)
+            .get(名称)
             .cloned()
-            .unwrap_or_else(|| panic!("全局里没有 `{}`", name));
+            .unwrap_or_else(|| panic!("全局里没有 `{}`", 名称));
         let vals: Vec<crate::值模块::值> =
             实参.iter().map(|x| crate::值模块::值::整数(*x)).collect();
         match vm.调用值(&f, vals, Vec::new()).expect("调用失败") {
             crate::值模块::值::整数(i) => i,
             // 比较运算在解释器里产出的是 `布尔值`，原生侧是 0/1 —— 统一成整数再比。
             crate::值模块::值::布尔(b) => b as i64,
-            other => panic!("期望整数，得到 {:?}", other),
+            其他 => panic!("期望整数，得到 {:?}", 其他),
         }
     }
 
-    fn 原生(src: &str, name: &str, 实参: &[i64]) -> i64 {
+    fn 原生(src: &str, 名称: &str, 实参: &[i64]) -> i64 {
         let module = crate::解析器::解析_源码(src, "测试").expect("解析失败");
         let (m, skipped) = compile_module(&module);
         assert!(skipped.is_empty(), "有函数没能原生编译：{:?}", skipped);
         let jit = 即时编译模块::load(&m).expect("装载失败");
-        unsafe { jit.call(name, 实参).expect("调用失败") }
+        unsafe { jit.call(名称, 实参).expect("调用失败") }
     }
 
-    fn 对拍(src: &str, name: &str, cases: &[&[i64]]) {
+    fn 对拍(src: &str, 名称: &str, cases: &[&[i64]]) {
         for case in cases {
-            let 取实参 = 解释(src, name, case);
-            let got = 原生(src, name, case);
-            assert_eq!(got, 取实参, "`{}` 在实参 {:?} 上不一致", name, case);
+            let 取实参 = 解释(src, 名称, case);
+            let got = 原生(src, 名称, case);
+            assert_eq!(got, 取实参, "`{}` 在实参 {:?} 上不一致", 名称, case);
         }
     }
 

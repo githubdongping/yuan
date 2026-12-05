@@ -176,7 +176,7 @@ impl 比较运算 {
     }
 }
 
-/// 调用实参。`name` 为 `None` 表示 `*args` 解包。
+/// 调用实参。`名称` 为 `None` 表示 `*args` 解包。
 #[derive(Clone, Debug)]
 pub struct 实参节点 {
     pub 名称: Option<String>,
@@ -239,7 +239,7 @@ pub enum 表达式 {
     格式文本(Vec<格式化部分>),
     名字(String),
     属性 {
-        value: Box<表达式>,
+        值: Box<表达式>,
         attr: String,
     },
     调用 {
@@ -250,7 +250,7 @@ pub enum 表达式 {
     /// 下标访问 `a[b]`。
     下标形式 {
         /// 被下标的对象。
-        value: Box<表达式>,
+        值: Box<表达式>,
         /// 下标表达式。
         index: Box<表达式>,
     },
@@ -294,7 +294,7 @@ pub enum 表达式 {
     推导 {
         种类: 推导种类,
         elt: Box<表达式>,
-        value: Option<Box<表达式>>,
+        值: Option<Box<表达式>>,
         generators: Vec<推导>,
     },
     /// `*expr`（仅在调用与容器字面量中出现）。
@@ -306,7 +306,7 @@ pub enum 表达式 {
     /// `名字 := 值`。
     命名表达式 {
         目标: Box<表达式>,
-        value: Box<表达式>,
+        值: Box<表达式>,
     },
 }
 
@@ -409,17 +409,17 @@ pub enum 语句 {
     表达式(表达式),
     赋值 {
         targets: Vec<表达式>,
-        value: 表达式,
+        值: 表达式,
     },
     增强赋值 {
         目标: 表达式,
         op: 二元运算,
-        value: 表达式,
+        值: 表达式,
     },
     注解赋值 {
         目标: 表达式,
         annotation: 表达式,
-        value: Option<表达式>,
+        值: Option<表达式>,
     },
     返回(Option<表达式>),
     删除(Vec<表达式>),
@@ -471,7 +471,7 @@ pub enum 语句 {
         msg: Option<表达式>,
     },
     使用 {
-        items: Vec<使用项>,
+        项目: Vec<使用项>,
         body: Vec<Stmt>,
         /// 异步 使用：走 __进入异步__ / __退出异步__ 协议。
         is_async: bool,

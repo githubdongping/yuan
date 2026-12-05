@@ -284,19 +284,19 @@ impl 内存视图对象 {
     /// 转成嵌套列表（与 `tolist()` 一致）。
     pub fn tolist(&self) -> 值 {
         if self.形状.len() <= 1 {
-            let mut items = Vec::with_capacity(self.长度());
+            let mut 项目 = Vec::with_capacity(self.长度());
             for i in 0..self.长度() {
                 if let Some(v) = self.decode(i) {
-                    items.push(v);
+                    项目.push(v);
                 }
             }
-            return 值::列表(Rc::new(RefCell::new(items)));
+            return 值::列表(Rc::new(RefCell::new(项目)));
         }
-        let mut items = Vec::with_capacity(self.形状[0]);
+        let mut 项目 = Vec::with_capacity(self.形状[0]);
         for i in 0..self.形状[0] {
-            items.push(self.child(i).tolist());
+            项目.push(self.child(i).tolist());
         }
-        值::列表(Rc::new(RefCell::new(items)))
+        值::列表(Rc::new(RefCell::new(项目)))
     }
 
     /// 按元素顺序收集原始字节（非连续视图会逐元素收集）。
@@ -330,9 +330,9 @@ impl 集合值 {
     pub fn 新建() -> Self {
         Self::default()
     }
-    pub fn from_vec(items: Vec<值>) -> Self {
+    pub fn from_vec(项目: Vec<值>) -> Self {
         let mut s = Self::新建();
-        for v in items {
+        for v in 项目 {
             s.插入(v);
         }
         s
@@ -380,9 +380,9 @@ impl 集合值 {
         self.索引.remove(&v);
         Some(v)
     }
-    pub fn replace(&mut self, items: Vec<值>) {
+    pub fn replace(&mut self, 项目: Vec<值>) {
         self.清空();
-        for v in items {
+        for v in 项目 {
             self.插入(v);
         }
     }
@@ -480,17 +480,17 @@ pub enum 值 {
 #[derive(Debug)]
 pub enum 迭代来源 {
     /// 序列：列表、元组等。
-    序列 { items: Vec<值>, index: usize },
+    序列 { 项目: Vec<值>, index: usize },
     /// 整数区间。
     范围 { current: i64, end: i64, step: i64 },
     /// 字典：产出键。
-    字典 { items: Vec<值>, index: usize },
+    字典 { 项目: Vec<值>, index: usize },
     /// 文本：产出字符。
     文本 { chars: Vec<char>, index: usize },
     /// 自定义：走对象的 `__下一个__`。
     自定义 { obj: 值 },
     /// 生成器：每次迭代都恢复它的帧。
-    生成器 { value: 值 },
+    生成器 { 值: 值 },
 }
 
 /// 迭代器对象。
@@ -562,9 +562,9 @@ pub struct 内建函数对象 {
 }
 
 impl 内建函数对象 {
-    pub fn 新建(name: &str, en_name: &str, 函数: 原生函数, doc: &str) -> Rc<内建函数对象> {
+    pub fn 新建(名称: &str, en_name: &str, 函数: 原生函数, doc: &str) -> Rc<内建函数对象> {
         Rc::new(内建函数对象 {
-            名称: name.to_string(),
+            名称: 名称.to_string(),
             英文名: en_name.to_string(),
             函数值: 函数,
             文档: Some(doc.to_string()),
@@ -613,15 +613,15 @@ impl 字典 {
     }
 
     /// 插入或覆盖。返回 `true` 表示是新键。
-    pub fn 插入(&mut self, key: 值, value: 值) -> bool {
+    pub fn 插入(&mut self, key: 值, 值: 值) -> bool {
         match self.索引.get(&key) {
             Some(&i) => {
-                self.条目[i].1 = value;
+                self.条目[i].1 = 值;
                 false
             }
             None => {
                 self.索引.insert(key.clone(), self.条目.len());
-                self.条目.push((key, value));
+                self.条目.push((key, 值));
                 true
             }
         }
@@ -666,15 +666,15 @@ impl 值 {
     // 一律应当改写成 `值::new_list(...)`。
 
     /// 新建列表（会登记进垃圾回收器）。
-    pub fn new_list(items: Vec<值>) -> 值 {
-        let rc = Rc::new(RefCell::new(items));
+    pub fn new_list(项目: Vec<值>) -> 值 {
+        let rc = Rc::new(RefCell::new(项目));
         crate::回收器::register_list(&rc);
         值::列表(rc)
     }
 
     /// 新建集合（会登记进垃圾回收器）。
-    pub fn new_set(items: Vec<值>) -> 值 {
-        let rc = Rc::new(RefCell::new(集合值::from_vec(items)));
+    pub fn new_set(项目: Vec<值>) -> 值 {
+        let rc = Rc::new(RefCell::new(集合值::from_vec(项目)));
         crate::回收器::register_set(&rc);
         值::集合(rc)
     }
@@ -889,10 +889,10 @@ fn numeric_eq(a: &值, b: &值) -> bool {
 }
 
 impl PartialEq for 值 {
-    fn eq(&self, other: &Self) -> bool {
+    fn eq(&self, 其他: &Self) -> bool {
         // 任意精度整数：与自身精确比较；按不变式不会与 `Int`/`Bool` 相等；
         // 与浮点数按 `到_f64` 比较（超过 53 位有效位时是已知偏差）。
-        match (self, other) {
+        match (self, 其他) {
             (值::大整数(a), 值::大整数(b)) => return a == b,
             (值::大整数(a), 值::浮点(f)) | (值::浮点(f), 值::大整数(a)) => {
                 return a.到_f64() == *f;
@@ -900,11 +900,11 @@ impl PartialEq for 值 {
             (值::大整数(_), _) | (_, 值::大整数(_)) => return false,
             _ => {}
         }
-        match (self, other) {
+        match (self, 其他) {
             (值::空, 值::空) => true,
             (值::未实现, 值::未实现) => true,
             _ if matches!(
-                (self, other),
+                (self, 其他),
                 (值::布尔(_), 值::布尔(_))
                     | (值::布尔(_), 值::整数(_))
                     | (值::整数(_), 值::布尔(_))
@@ -912,7 +912,7 @@ impl PartialEq for 值 {
                     | (值::浮点(_), 值::浮点(_))
                     | (值::整数(_), 值::浮点(_))
                     | (值::浮点(_), 值::整数(_))
-            ) => numeric_eq(self, other),
+            ) => numeric_eq(self, 其他),
             (值::文本(a), 值::文本(b)) => a == b,
             (值::复数(re, im), 值::复数(re2, im2)) => re == re2 && im == im2,
             (值::复数(re, im), 值::浮点(f)) | (值::浮点(f), 值::复数(re, im)) => {
@@ -1219,11 +1219,11 @@ impl std::fmt::Debug for 值 {
 
 
 /// 去掉小数部分的尾随零（`1.50` → `1.5`），用于哈希与比较。
-pub fn decimal_strip(value: i128, scale: u32) -> (i128, u32) {
-    if value == 0 {
+pub fn decimal_strip(值: i128, scale: u32) -> (i128, u32) {
+    if 值 == 0 {
         return (0, 0);
     }
-    let mut v = value;
+    let mut v = 值;
     let mut s = scale;
     while s > 0 && v % 10 == 0 {
         v /= 10;
@@ -1252,11 +1252,11 @@ pub fn decimal_align(a: i128, sa: u32, b: i128, sb: u32) -> Option<(i128, i128, 
 }
 
 /// 把十进制数重新缩放到目标小数位数（只放大）。
-pub fn decimal_rescale(value: i128, scale: u32, target: u32) -> Option<i128> {
+pub fn decimal_rescale(值: i128, scale: u32, target: u32) -> Option<i128> {
     if target < scale {
         return None;
     }
-    let mut v = value;
+    let mut v = 值;
     let mut k = target - scale;
     while k > 0 {
         v = v.checked_mul(10)?;
@@ -1266,9 +1266,9 @@ pub fn decimal_rescale(value: i128, scale: u32, target: u32) -> Option<i128> {
 }
 
 /// 十进制数的文本形式（如 `1.5`、`-0.25`、`3`）。
-pub fn decimal_to_string(value: i128, scale: u32) -> String {
-    let neg = value < 0;
-    let digits = value.unsigned_abs().to_string();
+pub fn decimal_to_string(值: i128, scale: u32) -> String {
+    let neg = 值 < 0;
+    let digits = 值.unsigned_abs().to_string();
     let s = scale as usize;
     let body = if s == 0 {
         digits

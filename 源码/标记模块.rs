@@ -12,9 +12,9 @@ fn 取文本(v: &值) -> String {
     }
 }
 
-fn 取字段(v: &值, name: &str) -> Option<值> {
+fn 取字段(v: &值, 名称: &str) -> Option<值> {
     if let 值::字典(d) = v {
-        let k = 值::文本(name.into());
+        let k = 值::文本(名称.into());
         let 输出 = d.borrow().取(&k).cloned();
         输出
     } else {
@@ -244,15 +244,15 @@ fn 标记解析(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运
     Ok(元素到值(&root))
 }
 
-fn 查找(v: &值, name: &str) -> Option<值> {
+fn 查找(v: &值, 名称: &str) -> Option<值> {
     let 标签 = 取字段(v, "标签").map(|x| 取文本(&x)).unwrap_or_default();
-    if 标签 == name {
+    if 标签 == 名称 {
         return Some(v.clone());
     }
     if let Some(值::列表(kids)) = 取字段(v, "子元素") {
         let 列表值 = kids.borrow().clone();
         for k in &列表值 {
-            if let Some(x) = 查找(k, name) {
+            if let Some(x) = 查找(k, 名称) {
                 return Some(x);
             }
         }
@@ -260,39 +260,39 @@ fn 查找(v: &值, name: &str) -> Option<值> {
     None
 }
 
-fn 收集(v: &值, name: &str, 输出: &mut Vec<值>) {
+fn 收集(v: &值, 名称: &str, 输出: &mut Vec<值>) {
     let 标签 = 取字段(v, "标签").map(|x| 取文本(&x)).unwrap_or_default();
-    if 标签 == name {
+    if 标签 == 名称 {
         输出.push(v.clone());
     }
     if let Some(值::列表(kids)) = 取字段(v, "子元素") {
         let 列表值 = kids.borrow().clone();
         for k in &列表值 {
-            收集(k, name, 输出);
+            收集(k, 名称, 输出);
         }
     }
 }
 
 fn 标记查找(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let tree = 实参.get(0).cloned().ok_or_else(|| 运行时错误::新建("TypeError", "查找 需要两个参数（元素, 标签）"))?;
-    let name = string(&实参, 1)?;
-    Ok(查找(&tree, &name).unwrap_or(值::空))
+    let 名称 = string(&实参, 1)?;
+    Ok(查找(&tree, &名称).unwrap_or(值::空))
 }
 
 fn 标记查找全部(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let tree = 实参.get(0).cloned().ok_or_else(|| 运行时错误::新建("TypeError", "查找全部 需要两个参数（元素, 标签）"))?;
-    let name = string(&实参, 1)?;
+    let 名称 = string(&实参, 1)?;
     let mut 输出 = Vec::new();
-    收集(&tree, &name, &mut 输出);
+    收集(&tree, &名称, &mut 输出);
     Ok(值::列表(std::rc::Rc::new(std::cell::RefCell::new(输出))))
 }
 
 fn 标记取(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let elem = 实参.get(0).cloned().ok_or_else(|| 运行时错误::新建("TypeError", "取属性 需要两个参数（元素, 属性名）"))?;
-    let name = string(&实参, 1)?;
+    let 名称 = string(&实参, 1)?;
     if let Some(attrs) = 取字段(&elem, "属性") {
         if let 值::字典(d) = &attrs {
-            let k = 值::文本(name.as_str().into());
+            let k = 值::文本(名称.as_str().into());
             if let Some(v) = d.borrow().取(&k).cloned() {
                 return Ok(v);
             }
@@ -301,7 +301,7 @@ fn 标记取(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行
     if let Some(default) = 实参.get(2) {
         return Ok(default.clone());
     }
-    Err(运行时错误::新建("KeyError", &format!("元素没有属性 “{}”", name)))
+    Err(运行时错误::新建("KeyError", &format!("元素没有属性 “{}”", 名称)))
 }
 
 fn 标记找文本(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
@@ -309,12 +309,12 @@ fn 标记找文本(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 
         .get(0)
         .cloned()
         .ok_or_else(|| 运行时错误::新建("TypeError", "找文本 需要至少两个参数（元素, 标签）"))?;
-    let name = string(&实参, 1)?;
+    let 名称 = string(&实参, 1)?;
     let default = match 实参.get(2) {
         Some(v) => v.clone(),
         None => 值::文本("".into()),
     };
-    match 查找(&tree, &name) {
+    match 查找(&tree, &名称) {
         Some(e) => match 取字段(&e, "文本") {
             Some(t) => Ok(t),
             None => Ok(default),
@@ -490,33 +490,33 @@ fn 替换核心(_虚拟机: &mut 虚拟机, 实参: Vec<值>, safe: bool) -> Res
             i += 2;
             continue;
         }
-        let (name, next) = if n == '{' {
+        let (名称, next) = if n == '{' {
             let mut j = i + 2;
-            let mut name = String::new();
+            let mut 名称 = String::new();
             while j < chars.len() && chars[j] != '}' {
-                name.push(chars[j]);
+                名称.push(chars[j]);
                 j += 1;
             }
             if j >= chars.len() {
                 return Err(运行时错误::新建("ValueError", "无效的占位符：缺少 “}”"));
             }
-            (name, j + 1)
+            (名称, j + 1)
         } else {
             let mut j = i + 1;
-            let mut name = String::new();
+            let mut 名称 = String::new();
             while j < chars.len() && (chars[j].is_alphanumeric() || chars[j] == '_') {
-                name.push(chars[j]);
+                名称.push(chars[j]);
                 j += 1;
             }
-            (name, j)
+            (名称, j)
         };
-        if name.is_empty() {
+        if 名称.is_empty() {
             输出.push('$');
             i += 1;
             continue;
         }
         let v = if let 值::字典(d) = &mapping {
-            let k = 值::文本(name.as_str().into());
+            let k = 值::文本(名称.as_str().into());
             d.borrow().取(&k).cloned()
         } else {
             None
@@ -529,7 +529,7 @@ fn 替换核心(_虚拟机: &mut 虚拟机, 实参: Vec<值>, safe: bool) -> Res
                 } else {
                     return Err(运行时错误::新建(
                         "KeyError",
-                        &format!("映射里没有键 “{}”", name),
+                        &format!("映射里没有键 “{}”", 名称),
                     ));
                 }
             }

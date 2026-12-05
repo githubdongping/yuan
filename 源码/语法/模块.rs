@@ -133,9 +133,9 @@ pub fn chinese_alias(en: &str) -> Option<String> {
 }
 
 /// 错误信息后缀：`（中文名是 “大写”）`；没有对应中文名时为空串。
-pub fn hint_suffix(name: &str) -> String {
-    match chinese_alias(name) {
-        Some(cn) if cn != name => format!("（中文名是 “{}”）", cn),
+pub fn hint_suffix(名称: &str) -> String {
+    match chinese_alias(名称) {
+        Some(cn) if cn != 名称 => format!("（中文名是 “{}”）", cn),
         _ => String::new(),
     }
 }

@@ -184,7 +184,7 @@ macro_rules! 定义槽位 {
     enter         => ("__进入__", "__enter__"),
     exit          => ("__退出__", "__exit__"),
     // —— 元类与模块属性 ——
-    name          => ("__名称__", "__name__"),
+    名称          => ("__名称__", "__name__"),
     qualname      => ("__限定名__", "__qualname__"),
     doc           => ("__文档__", "__doc__"),
     dict          => ("__字典__", "__dict__"),
@@ -221,9 +221,9 @@ pub struct 类型对象 {
 
 impl 类型对象 {
     /// 在 MRO 中按名字查找（对应 `_PyType_Lookup`）。
-    pub fn 在继承链查找(&self, name: &str) -> Option<值> {
+    pub fn 在继承链查找(&self, 名称: &str) -> Option<值> {
         for t in self.方法解析顺序.borrow().iter() {
-            if let Some(v) = t.字典字段.borrow().get(name) {
+            if let Some(v) = t.字典字段.borrow().get(名称) {
                 return Some(v.clone());
             }
         }
@@ -284,14 +284,14 @@ pub fn c3_merge(seqs: Vec<Vec<Rc<类型对象>>>) -> Option<Vec<Rc<类型对象>
 
 /// 创建一个类型对象并计算 MRO。
 pub fn type_new(
-    name: &str,
+    名称: &str,
     bases: &[Rc<类型对象>],
     dict: HashMap<String, 值>,
     kind: 类型种类,
     is_user_defined: bool,
 ) -> Result<Rc<类型对象>, 运行时错误> {
     let t = Rc::new(类型对象 {
-        名称: RefCell::new(name.to_string()),
+        名称: RefCell::new(名称.to_string()),
         基类: RefCell::new(bases.to_vec()),
         方法解析顺序: RefCell::new(Vec::new()),
         字典字段: RefCell::new(dict),
@@ -311,7 +311,7 @@ pub fn type_new(
     let mro = c3_merge(seqs).ok_or_else(|| {
         crate::错误::运行时错误::新建(
             "TypeError",
-            format!("无法为类 “{}” 计算方法解析顺序：基类顺序不一致", name),
+            format!("无法为类 “{}” 计算方法解析顺序：基类顺序不一致", 名称),
         )
     })?;
     let mut full = vec![t.clone()];

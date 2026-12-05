@@ -56,11 +56,11 @@ fn 密钥令牌字节(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运�
 }
 
 fn 密钥选择(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let items = match 实参.first() {
+    let 项目 = match 实参.first() {
         Some(v) => vm.迭代为列表(v)?,
         None => return Err(运行时错误::新建("TypeError", "选择元素() 需要序列")),
     };
-    if items.is_empty() {
+    if 项目.is_empty() {
         return Err(运行时错误::新建("IndexError", "从空序列里选择元素"));
     }
     let r = 随机字节(8);
@@ -68,7 +68,7 @@ fn 密钥选择(vm: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时�
     for x in r {
         v = (v << 8) | x as u64;
     }
-    Ok(items[(v % items.len() as u64) as usize].clone())
+    Ok(项目[(v % 项目.len() as u64) as usize].clone())
 }
 
 fn 建唯一标识() -> 值 {

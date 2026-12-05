@@ -107,10 +107,10 @@ fn 读取符号(buf: &[u8], pel: &yuanyu::可执行文件::可执行文件布局
     while i + 40 <= data.len() {
         let raw = &data[i..i + 32];
         let end = raw.iter().position(|&c| c == 0).unwrap_or(32);
-        let name = String::from_utf8_lossy(&raw[..end]).to_string();
+        let 名称 = String::from_utf8_lossy(&raw[..end]).to_string();
         let addr = u64::from_le_bytes(data[i + 32..i + 40].try_into().unwrap());
-        if !name.is_empty() {
-            输出.insert(name, addr);
+        if !名称.is_empty() {
+            输出.insert(名称, addr);
         }
         i += 40;
     }
@@ -271,8 +271,8 @@ fn 运行源码参数(
             }
         }
         vm.启用调试(断点);
-        for name in 函数断点 {
-            vm.加函数断点(name);
+        for 名称 in 函数断点 {
+            vm.加函数断点(名称);
         }
         println!("（调试器已开启：--断点 行号 / 文件:行 / 函数名；程序里可用 调试.断点()）");
     }
@@ -388,8 +388,8 @@ fn 打包原生(src_path: &str, out_path: &str) -> Result<(), i32> {
         }
     };
     let (native, skipped) = compile_module(&module);
-    for (name, why) in &skipped {
-        eprintln!("跳过 {}：{}", name, why);
+    for (名称, why) in &skipped {
+        eprintln!("跳过 {}：{}", 名称, why);
     }
     let entry_idx = match native
         .funcs
@@ -543,8 +543,8 @@ fn 运行原生(src: &str, filename: &str) -> Result<(), i32> {
     }
     if !skipped.is_empty() {
         println!("跳过 {} 个（继续由解释器执行）：", skipped.len());
-        for (name, why) in &skipped {
-            println!("  {}：{}", name, why);
+        for (名称, why) in &skipped {
+            println!("  {}：{}", 名称, why);
         }
     }
 
@@ -617,8 +617,8 @@ fn 运行解释(src: &str, filename: &str, entry: &str) -> Result<i64, i32> {
     match vm.调用值(&f, Vec::new(), Vec::new()) {
         Ok(值::整数(i)) => Ok(i),
         Ok(值::布尔(b)) => Ok(b as i64),
-        Ok(other) => {
-            eprintln!("`{}` 返回的不是整数：{:?}", entry, other);
+        Ok(其他) => {
+            eprintln!("`{}` 返回的不是整数：{:?}", entry, 其他);
             Err(1)
         }
         Err(e) => {
@@ -738,7 +738,7 @@ fn 父进程名() -> Option<String> {
                 }
             }
         }
-        let mut name = None;
+        let mut 名称 = None;
         if parent != 0 {
             let mut ent = std::mem::zeroed::<进程项>();
             ent.dw_size = std::mem::size_of::<进程项>() as u32;
@@ -746,7 +746,7 @@ fn 父进程名() -> Option<String> {
                 loop {
                     if ent.th32_process_id == parent {
                         let len = ent.sz_exe_file.iter().position(|&c| c == 0).unwrap_or(260);
-                        name = Some(String::from_utf16_lossy(&ent.sz_exe_file[..len]));
+                        名称 = Some(String::from_utf16_lossy(&ent.sz_exe_file[..len]));
                         break;
                     }
                     if Process32NextW(快照, &mut ent) == 0 {
@@ -756,7 +756,7 @@ fn 父进程名() -> Option<String> {
             }
         }
         CloseHandle(快照);
-        name
+        名称
     }
 }
 
@@ -1028,14 +1028,14 @@ fn 运行() -> ExitCode {
             eprintln!("错误：-m 后面缺少模块名");
             return ExitCode::FAILURE;
         }
-        let name = &rest[1];
-        let found = 定位模块(name);
+        let 名称 = &rest[1];
+        let found = 定位模块(名称);
         let path = match found {
             Some(p) => p,
             None => {
                 eprintln!(
                     "错误：找不到模块「{}」（找过当前目录与 源语言路径 下的 {}.y / {}\\__main__.y / {}\\__init__.y）",
-                    name, name, name, name
+                    名称, 名称, 名称, 名称
                 );
                 return ExitCode::FAILURE;
             }
@@ -1070,7 +1070,7 @@ fn 运行() -> ExitCode {
 
 /// `-m 模块名` 的模块定位：当前目录优先，其次 `源语言路径` 里的目录。
 /// 依次尝试 `名字.y`、`名字\__main__.y`、`名字\__init__.y`。
-fn 定位模块(name: &str) -> Option<std::path::PathBuf> {
+fn 定位模块(名称: &str) -> Option<std::path::PathBuf> {
     let mut dirs: Vec<std::path::PathBuf> = Vec::new();
     if let Ok(cwd) = std::env::current_dir() {
         dirs.push(cwd);
@@ -1085,9 +1085,9 @@ fn 定位模块(name: &str) -> Option<std::path::PathBuf> {
     }
     for dir in dirs {
         for cand in [
-            dir.join(format!("{}.y", name)),
-            dir.join(name).join("__main__.y"),
-            dir.join(name).join("__init__.y"),
+            dir.join(format!("{}.y", 名称)),
+            dir.join(名称).join("__main__.y"),
+            dir.join(名称).join("__init__.y"),
         ] {
             if cand.is_file() {
                 return Some(cand);

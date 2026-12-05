@@ -179,7 +179,7 @@ impl 事件循环对象 {
         };
         let id = self.下一个编号;
         self.下一个编号 += 1;
-        let name = frame.名称.clone();
+        let 名称 = frame.名称.clone();
         if handle.borrow().is_pending() {
             // 交进来的把手还没完成，任务结束后由 loop 完成它。
         }
@@ -187,7 +187,7 @@ impl 事件循环对象 {
             id,
             Rc::new(RefCell::new(任务 {
                 编号: id,
-                名称: name,
+                名称: 名称,
                 帧列表: vec![frame],
                 等待中: None,
                 已完成: false,

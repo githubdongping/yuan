@@ -47,7 +47,7 @@ impl 大整数 {
         for i in (0..self.位.len()).rev() {
             match self.位[i].cmp(&乙.位[i]) {
                 Ordering::Equal => continue,
-                other => return other,
+                其他 => return 其他,
             }
         }
         Ordering::Equal

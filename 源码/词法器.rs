@@ -548,9 +548,9 @@ impl 词法分析器 {
                 if !digits.chars().all(|c| c.is_digit(radix)) {
                     return Err(self.err("数字字面量的数字与进制不匹配"));
                 }
-                let value = i64::from_str_radix(&digits, radix)
+                let 值 = i64::from_str_radix(&digits, radix)
                     .map_err(|_| self.err("整数字面量超出 64 位有符号整数范围"))?;
-                self.压入(记号种类::整数(value));
+                self.压入(记号种类::整数(值));
                 return Ok(());
             }
         }
@@ -603,11 +603,11 @@ impl 词法分析器 {
             return Err(self.err("数字字面量缺少有效数字"));
         }
         if is_float {
-            let value: f64 = 文本错误.parse().map_err(|_| self.err("浮点数字面量无效"))?;
-            self.压入(记号种类::浮点(value));
+            let 值: f64 = 文本错误.parse().map_err(|_| self.err("浮点数字面量无效"))?;
+            self.压入(记号种类::浮点(值));
         } else {
-            let value: i64 = 文本错误.parse().map_err(|_| self.err("整数字面量超出 64 位有符号整数范围"))?;
-            self.压入(记号种类::整数(value));
+            let 值: i64 = 文本错误.parse().map_err(|_| self.err("整数字面量超出 64 位有符号整数范围"))?;
+            self.压入(记号种类::整数(值));
         }
         Ok(())
     }
@@ -688,7 +688,7 @@ impl 词法分析器 {
 
     /// 读取固定位数的十六进制数字（用于 `\xNN`、`\uNNNN`）。
     fn read_hex(&mut self, n: usize) -> Result<char, 编译错误> {
-        let mut value: u32 = 0;
+        let mut 值: u32 = 0;
         for _ in 0..n {
             let c = match self.cur() {
                 None => return Err(self.err("未闭合的字符串字面量")),
@@ -698,10 +698,10 @@ impl 词法分析器 {
                 Some(d) => d,
                 None => return Err(self.err("无效的十六进制转义序列")),
             };
-            value = value * 16 + digit;
+            值 = 值 * 16 + digit;
             self.bump();
         }
-        Ok(char::from_u32(value).unwrap_or('\u{fffd}'))
+        Ok(char::from_u32(值).unwrap_or('\u{fffd}'))
     }
 
     /// 处理一个转义序列并追加到 `out`。
@@ -730,10 +730,10 @@ impl 词法分析器 {
             'x' => 输出.push(self.read_hex(2)?),
             'u' => 输出.push(self.read_hex(4)?),
             'U' => 输出.push(self.read_hex(8)?),
-            other => {
+            其他 => {
                 // 未知转义：与 CPython 一致，原样保留反斜杠
                 输出.push('\\');
-                输出.push(other);
+                输出.push(其他);
             }
         }
         Ok(true)

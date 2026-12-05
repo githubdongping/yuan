@@ -142,11 +142,11 @@ impl 帧 {
 }
 
 /// 把一个名字按执行顺序记进类体的 `class_entries`（同名覆盖，保留首次出现的位置）。
-fn 记录类入口(entries: &mut Vec<(String, 值)>, name: &str, value: 值) {
-    if let Some(slot) = entries.iter_mut().find(|(n, _)| n == name) {
-        slot.1 = value;
+fn 记录类入口(entries: &mut Vec<(String, 值)>, 名称: &str, 值: 值) {
+    if let Some(slot) = entries.iter_mut().find(|(n, _)| n == 名称) {
+        slot.1 = 值;
     } else {
-        entries.push((name.to_string(), value));
+        entries.push((名称.to_string(), 值));
     }
 }
 
@@ -339,9 +339,9 @@ impl 虚拟机 {
             值::文本(s) => s.trim().parse::<f64>().map_err(|_| {
                 self.构造运行时错误("ValueError", format!("无法把文本“{}”转换成浮点数", s))
             }),
-            other => Err(self.构造运行时错误(
+            其他 => Err(self.构造运行时错误(
                 "TypeError",
-                format!("需要浮点数，却得到「{}」", other.类型名()),
+                format!("需要浮点数，却得到「{}」", 其他.类型名()),
             )),
         }
     }
@@ -359,9 +359,9 @@ impl 虚拟机 {
                 }
             }
             值::布尔(b) => Ok(*b as u8),
-            other => Err(self.构造运行时错误(
+            其他 => Err(self.构造运行时错误(
                 "TypeError",
-                format!("序列元素应当是整数，却得到「{}」", other.类型名()),
+                format!("序列元素应当是整数，却得到「{}」", 其他.类型名()),
             )),
         }
     }
@@ -508,8 +508,8 @@ impl 虚拟机 {
                                 true
                             }
                             值::布尔(true) => true,
-                            other => {
-                                f.stack.push(other);
+                            其他 => {
+                                f.stack.push(其他);
                                 false
                             }
                         }
@@ -757,7 +757,7 @@ impl 虚拟机 {
                     }
                 },
                 "看" | "p" | "print" => match parts.next() {
-                    Some(name) => println!("{}", self.调试查名字(name)?),
+                    Some(名称) => println!("{}", self.调试查名字(名称)?),
                     None => println!("用法：看 名字"),
                 },
                 "帮助" | "h" | "?" => {
@@ -814,24 +814,24 @@ impl 虚拟机 {
     }
 
     /// 按名字查值：从最内层帧的局部变量往外找，再找全局。
-    fn 调试查名字(&mut self, name: &str) -> Result<String, 运行时错误> {
+    fn 调试查名字(&mut self, 名称: &str) -> Result<String, 运行时错误> {
         for i in (0..self.帧列表.len()).rev() {
             let v = {
                 let f = &self.帧列表[i];
-                match f.代码.变量名表.iter().position(|n| n == name) {
+                match f.代码.变量名表.iter().position(|n| n == 名称) {
                     Some(位置) => Some(f.locals[位置].clone()),
                     None => None,
                 }
             };
             if let Some(v) = v {
-                return Ok(format!("{} = {}", name, self.表示(&v)?));
+                return Ok(format!("{} = {}", 名称, self.表示(&v)?));
             }
         }
-        let 全局值 = self.全局变量表.borrow().get(name).cloned();
+        let 全局值 = self.全局变量表.borrow().get(名称).cloned();
         if let Some(v) = 全局值 {
-            return Ok(format!("{} = {}", name, self.表示(&v)?));
+            return Ok(format!("{} = {}", 名称, self.表示(&v)?));
         }
-        Ok(format!("（没有名字 {}）", name))
+        Ok(format!("（没有名字 {}）", 名称))
     }
 
     /// 构造运行时错误（附带当前帧的行号）。
@@ -1053,7 +1053,7 @@ impl 虚拟机 {
             // 模块作用域的名字就是模块的全局命名空间；类体帧有 `class_ns`，
             // 先查类命名空间，再落到全局命名空间与内建命名空间。
             操作::装载名称(i) => {
-                let (name, class_ns, recorded) = {
+                let (名称, class_ns, recorded) = {
                     let f = 帧!();
                     let recorded = f
                         .class_entries
@@ -1063,70 +1063,70 @@ impl 虚拟机 {
                         .map(|(_, v)| v.clone());
                     (f.代码.名称表[i].clone(), f.class_ns.clone(), recorded)
                 };
-                let mut value = recorded;
-                if value.is_none() {
+                let mut 值 = recorded;
+                if 值.is_none() {
                     if let Some(ns) = &class_ns {
-                        value = self.ns_lookup(ns, &name)?;
+                        值 = self.ns_lookup(ns, &名称)?;
                     }
                 }
-                match value {
+                match 值 {
                     Some(v) => 帧!().stack.push(v),
                     None => {
                         let g = 帧!().全局变量表.clone();
-                        let v = self.lookup_in(&g, &name)?;
+                        let v = self.lookup_in(&g, &名称)?;
                         帧!().stack.push(v);
                     }
                 }
             }
             操作::存储名称(i) => {
-                let (name, class_ns, globals) = {
+                let (名称, class_ns, globals) = {
                     let f = 帧!();
                     (f.代码.名称表[i].clone(), f.class_ns.clone(), f.全局变量表.clone())
                 };
                 let v = 弹出!();
                 match class_ns {
                     Some(ns) => {
-                        self.ns_set(&ns, &name, &v)?;
+                        self.ns_set(&ns, &名称, &v)?;
                         let f = 帧!();
-                        记录类入口(&mut f.class_entries, &name, v);
+                        记录类入口(&mut f.class_entries, &名称, v);
                     }
                     None => {
-                        globals.borrow_mut().insert(name, v);
+                        globals.borrow_mut().insert(名称, v);
                     }
                 }
             }
             操作::删除名称(i) => {
-                let (name, class_ns, globals) = {
+                let (名称, class_ns, globals) = {
                     let f = 帧!();
                     (f.代码.名称表[i].clone(), f.class_ns.clone(), f.全局变量表.clone())
                 };
                 match class_ns {
                     Some(ns) => {
-                        self.ns_delete(&ns, &name)?;
+                        self.ns_delete(&ns, &名称)?;
                         let f = 帧!();
-                        f.class_entries.retain(|(n, _)| n != &name);
+                        f.class_entries.retain(|(n, _)| n != &名称);
                     }
                     None => {
-                        globals.borrow_mut().remove(&name);
+                        globals.borrow_mut().remove(&名称);
                     }
                 }
             }
             操作::装载全局(i) => {
-                let name = 帧!().代码.名称表[i].clone();
+                let 名称 = 帧!().代码.名称表[i].clone();
                 let g = 帧!().全局变量表.clone();
-                let v = self.lookup_in(&g, &name)?;
+                let v = self.lookup_in(&g, &名称)?;
                 帧!().stack.push(v);
             }
             操作::存储全局(i) => {
-                let name = 帧!().代码.名称表[i].clone();
+                let 名称 = 帧!().代码.名称表[i].clone();
                 let v = 弹出!();
                 let g = 帧!().全局变量表.clone();
-                g.borrow_mut().insert(name, v);
+                g.borrow_mut().insert(名称, v);
             }
             操作::删除全局(i) => {
-                let name = 帧!().代码.名称表[i].clone();
+                let 名称 = 帧!().代码.名称表[i].clone();
                 let g = 帧!().全局变量表.clone();
-                g.borrow_mut().remove(&name);
+                g.borrow_mut().remove(&名称);
             }
             操作::装载局部(i) => {
                 let v = 帧!().locals.get(i).cloned().unwrap_or(值::空);
@@ -1190,21 +1190,21 @@ impl 虚拟机 {
                 }
             }
             操作::装载属性(i) => {
-                let name = 帧!().代码.名称表[i].clone();
+                let 名称 = 帧!().代码.名称表[i].clone();
                 let obj = 弹出!();
-                let v = self.取属性(&obj, &name)?;
+                let v = self.取属性(&obj, &名称)?;
                 帧!().stack.push(v);
             }
             操作::存储属性(i) => {
-                let name = 帧!().代码.名称表[i].clone();
-                let value = 弹出!();
+                let 名称 = 帧!().代码.名称表[i].clone();
+                let 值 = 弹出!();
                 let obj = 弹出!();
-                self.设属性(&obj, &name, value)?;
+                self.设属性(&obj, &名称, 值)?;
             }
             操作::删除属性(i) => {
-                let name = 帧!().代码.名称表[i].clone();
+                let 名称 = 帧!().代码.名称表[i].clone();
                 let obj = 弹出!();
-                self.del_attr(&obj, &name)?;
+                self.del_attr(&obj, &名称)?;
             }
             操作::调用(n) => {
                 let 实参 = 弹出多个!(n);
@@ -1234,7 +1234,7 @@ impl 虚拟机 {
                 let callee = 弹出!();
                 let 实参: Vec<值> = match tup {
                     值::元组(t) => t.as_ref().clone(),
-                    other => vec![other],
+                    其他 => vec![其他],
                 };
                 let kwargs: Vec<(String, 值)> = match &kw {
                     值::字典(d) => d
@@ -1249,15 +1249,15 @@ impl 虚拟机 {
                 帧!().stack.push(v);
             }
             操作::调用方法(name_i, n) => {
-                let name = 帧!().代码.名称表[name_i].clone();
+                let 名称 = 帧!().代码.名称表[name_i].clone();
                 let 实参 = 弹出多个!(n);
                 let obj = 弹出!();
-                let m = self.取属性(&obj, &name)?;
+                let m = self.取属性(&obj, &名称)?;
                 let v = self.调用值(&m, 实参, vec![])?;
                 帧!().stack.push(v);
             }
             操作::调用方法带关键字(name_i, n, kwnames_i) => {
-                let name = 帧!().代码.名称表[name_i].clone();
+                let 名称 = 帧!().代码.名称表[name_i].clone();
                 let kwnames_v = 帧!().代码.常量表.get(kwnames_i).cloned();
                 let names: Vec<String> = match kwnames_v {
                     Some(值::元组(t)) => t.iter().filter_map(|v| v.as_str().map(|s| s.to_string())).collect(),
@@ -1267,7 +1267,7 @@ impl 虚拟机 {
                 let vals = 弹出多个!(nkw);
                 let 实参 = 弹出多个!(n);
                 let obj = 弹出!();
-                let m = self.取属性(&obj, &name)?;
+                let m = self.取属性(&obj, &名称)?;
                 let kwargs: Vec<(String, 值)> = names.into_iter().zip(vals).collect();
                 let v = self.调用值(&m, 实参, kwargs)?;
                 帧!().stack.push(v);
@@ -1290,17 +1290,17 @@ impl 虚拟机 {
                 帧!().stack.push(v);
             }
             操作::构建列表(n) => {
-                let items = 弹出多个!(n);
-                帧!().stack.push(值::new_list(items));
+                let 项目 = 弹出多个!(n);
+                帧!().stack.push(值::new_list(项目));
             }
             操作::构建元组(n) => {
-                let items = 弹出多个!(n);
-                帧!().stack.push(值::元组(Rc::new(items)));
+                let 项目 = 弹出多个!(n);
+                帧!().stack.push(值::元组(Rc::new(项目)));
             }
             操作::构建集合(n) => {
-                let items = 弹出多个!(n);
+                let 项目 = 弹出多个!(n);
                 let mut set: Vec<值> = Vec::new();
-                for it in items {
+                for it in 项目 {
                     if !set.contains(&it) {
                         set.push(it);
                     }
@@ -1308,11 +1308,11 @@ impl 虚拟机 {
                 帧!().stack.push(值::new_set(set));
             }
             操作::构建字典(n) => {
-                let items = 弹出多个!(n * 2);
+                let 项目 = 弹出多个!(n * 2);
                 let mut d = 字典::新建();
                 let mut i = 0;
-                while i + 1 < items.len() {
-                    d.插入(items[i].clone(), items[i + 1].clone());
+                while i + 1 < 项目.len() {
+                    d.插入(项目[i].clone(), 项目[i + 1].clone());
                     i += 2;
                 }
                 帧!().stack.push(值::new_dict(d));
@@ -1322,7 +1322,7 @@ impl 虚拟机 {
                 let v = 弹出!();
                 let spec_text = match &spec {
                     值::文本(s) => s.to_string(),
-                    other => self.转文本(other)?,
+                    其他 => self.转文本(其他)?,
                 };
                 let mut val = v;
                 if code != 0 {
@@ -1336,9 +1336,9 @@ impl 虚拟机 {
                 帧!().stack.push(值::文本(Rc::from(rendered.as_str())));
             }
             操作::构建文本(n) => {
-                let items = 弹出多个!(n);
+                let 项目 = 弹出多个!(n);
                 let mut s = String::new();
-                for it in items {
+                for it in 项目 {
                     s.push_str(&self.转文本(&it)?);
                 }
                 帧!().stack.push(值::文本(Rc::from(s.as_str())));
@@ -1506,7 +1506,7 @@ impl 虚拟机 {
                             }
                         }
                     }
-                    other => 帧!().stack.push(other.clone()),
+                    其他 => 帧!().stack.push(其他.clone()),
                 }
             }
             操作::让出 => {
@@ -1623,24 +1623,24 @@ impl 虚拟机 {
                 帧!().stack.pop();
             }
             操作::导入(i) => {
-                let name = 帧!().代码.名称表[i].clone();
+                let 名称 = 帧!().代码.名称表[i].clone();
                 // 导入 包.子 要先把整条链都导进来，但**绑定的名字是顶层包**
                 // （与 Python 一致：import a.b 之后只有  可见）。
-                let full = self.import_module(&name)?;
-                let top = name.split('.').next().unwrap_or(name.as_str()).to_string();
-                let m = if top == name { full } else { self.import_module(&top)? };
+                let full = self.import_module(&名称)?;
+                let top = 名称.split('.').next().unwrap_or(名称.as_str()).to_string();
+                let m = if top == 名称 { full } else { self.import_module(&top)? };
                 帧!().stack.push(m);
             }
             操作::从导入 {
                 module,
-                name,
+                名称,
                 level,
             } => {
                 let mname = match 帧!().代码.常量表.get(module) {
                     Some(值::文本(s)) => s.to_string(),
                     _ => String::new(),
                 };
-                let attr = match 帧!().代码.常量表.get(name) {
+                let attr = match 帧!().代码.常量表.get(名称) {
                     Some(值::文本(s)) => s.to_string(),
                     _ => String::new(),
                 };
@@ -1656,14 +1656,14 @@ impl 虚拟机 {
                 let mname = self.resolve_import_name(mname.as_str(), level)?;
                 let module = self.import_module(&mname)?;
                 if let 值::模块(mm) = &module {
-                    let items: Vec<(String, 值)> = mm
+                    let 项目: Vec<(String, 值)> = mm
                         .borrow()
                         .字典字段
                         .borrow()
                         .iter()
                         .map(|(k, v)| (k.clone(), v.clone()))
                         .collect();
-                    for (k, v) in items {
+                    for (k, v) in 项目 {
                         if !k.starts_with('_') {
                             self.全局变量表.borrow_mut().insert(k, v);
                         }
@@ -1718,10 +1718,10 @@ impl 虚拟机 {
                 let rest_list = match current {
                     值::列表(l) => l,
                     _ => {
-                        let items = self.excgroup_call("剥", vec![exc.clone()])?;
-                        let l = match items {
+                        let 项目 = self.excgroup_call("剥", vec![exc.clone()])?;
+                        let l = match 项目 {
                             值::列表(l) => l,
-                            other => Rc::new(RefCell::new(self.迭代为列表(&other)?)),
+                            其他 => Rc::new(RefCell::new(self.迭代为列表(&其他)?)),
                         };
                         if 剩余 < 帧!().locals.len() {
                             帧!().locals[剩余] = 值::列表(l.clone());
@@ -1735,8 +1735,8 @@ impl 虚拟机 {
                 )?;
                 let (matched, remains) = match split {
                     值::元组(t) if t.len() == 2 => (t[0].clone(), t[1].clone()),
-                    other => {
-                        let shown = self.表示(&other)?;
+                    其他 => {
+                        let shown = self.表示(&其他)?;
                         return Err(self.构造运行时错误(
                             "SystemError",
                             format!("异常组拆分返回了意外的值：{}", shown),
@@ -1851,9 +1851,9 @@ impl 虚拟机 {
                 };
                 // 仅关键字参数的默认值：按 `code.kwdefault_names` 的顺序配对。
                 let mut kwdefaults: Vec<(String, 值)> = Vec::new();
-                for (i, name) in code_obj.关键字默认名表.iter().enumerate() {
+                for (i, 名称) in code_obj.关键字默认名表.iter().enumerate() {
                     if let Some(v) = kwdefaults_v.get(i) {
-                        kwdefaults.push((name.clone(), v.clone()));
+                        kwdefaults.push((名称.clone(), v.clone()));
                     }
                 }
                 let f = 函数对象 {
@@ -1907,10 +1907,10 @@ impl 虚拟机 {
                 for b in &bases {
                     match b {
                         值::类型(t) => base_types.push(t.clone()),
-                        other => {
+                        其他 => {
                             return Err(self.构造运行时错误(
                                 "TypeError",
-                                format!("基类必须是类型，得到的是{}", other.类型名()),
+                                format!("基类必须是类型，得到的是{}", 其他.类型名()),
                             ))
                         }
                     }
@@ -1919,10 +1919,10 @@ impl 虚拟机 {
                 let type_t = self.btypes.类型类型.clone();
                 let meta = match explicit_meta {
                     Some(值::类型(m)) => m,
-                    Some(other) => {
+                    Some(其他) => {
                         return Err(self.构造运行时错误(
                             "TypeError",
-                            format!("元类必须是类型，得到的是{}", other.类型名()),
+                            format!("元类必须是类型，得到的是{}", 其他.类型名()),
                         ))
                     }
                     None => {
@@ -1990,12 +1990,12 @@ impl 虚拟机 {
                             ));
                         }
                     }
-                    other => {
+                    其他 => {
                         return Err(self.构造运行时错误(
                             "TypeError",
                             format!(
                                 "`__准备__` 必须返回字典或映射，得到的是{}",
-                                other.类型名()
+                                其他.类型名()
                             ),
                         ))
                     }
@@ -2020,33 +2020,33 @@ impl 虚拟机 {
             }
             操作::迭代器转元组 => {
                 let v = 弹出!();
-                let items = self.迭代为列表(&v)?;
-                帧!().stack.push(值::元组(Rc::new(items)));
+                let 项目 = self.迭代为列表(&v)?;
+                帧!().stack.push(值::元组(Rc::new(项目)));
             }
             操作::元组转列表 => {
                 let v = 弹出!();
-                let items = match v {
+                let 项目 = match v {
                     值::元组(t) => t.as_ref().clone(),
-                    other => vec![other],
+                    其他 => vec![其他],
                 };
-                帧!().stack.push(值::new_list(items));
+                帧!().stack.push(值::new_list(项目));
             }
             操作::列表转元组 => {
                 let v = 弹出!();
-                let items = match v {
+                let 项目 = match v {
                     值::列表(l) => l.borrow().clone(),
-                    other => vec![other],
+                    其他 => vec![其他],
                 };
-                帧!().stack.push(值::元组(Rc::new(items)));
+                帧!().stack.push(值::元组(Rc::new(项目)));
             }
             操作::元组转集合 => {
                 let v = 弹出!();
-                let items = match v {
+                let 项目 = match v {
                     值::元组(t) => t.as_ref().clone(),
-                    other => vec![other],
+                    其他 => vec![其他],
                 };
                 let mut set = Vec::new();
-                for it in items {
+                for it in 项目 {
                     if !set.contains(&it) {
                         set.push(it);
                     }
@@ -2080,12 +2080,12 @@ impl 虚拟机 {
                 帧!().stack.push(值::new_dict(d));
             }
             操作::连接元组 { 个数 } => {
-                let items = 弹出多个!(个数);
+                let 项目 = 弹出多个!(个数);
                 let mut 输出 = Vec::new();
-                for it in items {
+                for it in 项目 {
                     match it {
                         值::元组(t) => 输出.extend(t.iter().cloned()),
-                        other => 输出.push(other),
+                        其他 => 输出.push(其他),
                     }
                 }
                 帧!().stack.push(值::元组(Rc::new(输出)));
@@ -2139,10 +2139,10 @@ impl 虚拟机 {
                 帧!().stack.push(值::整数(n as i64));
             }
             操作::设项 => {
-                let value = 弹出!();
+                let 值 = 弹出!();
                 let idx = 弹出!();
                 let obj = 弹出!();
-                self.设项(&obj, &idx, value)?;
+                self.设项(&obj, &idx, 值)?;
             }
             操作::删除项 => {
                 let idx = 弹出!();
@@ -2158,10 +2158,10 @@ impl 虚拟机 {
             }
             操作::列表扩展(slot) => {
                 let v = 弹出!();
-                let items = self.迭代为列表(&v)?;
+                let 项目 = self.迭代为列表(&v)?;
                 let f = 帧!();
                 if let Some(值::列表(l)) = f.locals.get(slot) {
-                    l.borrow_mut().extend(items);
+                    l.borrow_mut().extend(项目);
                 }
             }
             操作::集合添加(slot) => {
@@ -2172,11 +2172,11 @@ impl 虚拟机 {
                 }
             }
             操作::字典设项(slot) => {
-                let value = 弹出!();
+                let 值 = 弹出!();
                 let key = 弹出!();
                 let f = 帧!();
                 if let Some(值::字典(d)) = f.locals.get(slot) {
-                    d.borrow_mut().插入(key, value);
+                    d.borrow_mut().插入(key, 值);
                 }
             }
             操作::字典更新(slot) => {
@@ -2184,9 +2184,9 @@ impl 虚拟机 {
                 // 字典解包要按键值对合并；`iterate_to_vec` 对字典只给键。
                 let pairs: Vec<(值, 值)> = match &v {
                     值::字典(src) => src.borrow().项(),
-                    other => {
-                        let items = self.迭代为列表(other)?;
-                        items
+                    其他 => {
+                        let 项目 = self.迭代为列表(其他)?;
+                        项目
                             .into_iter()
                             .filter_map(|it| match it {
                                 值::元组(t) if t.len() == 2 => {
@@ -2267,20 +2267,20 @@ impl 虚拟机 {
     fn lookup_in(
         &mut self,
         globals: &Rc<RefCell<HashMap<String, 值>>>,
-        name: &str,
+        名称: &str,
     ) -> Result<值, 运行时错误> {
-        if let Some(v) = globals.borrow().get(name) {
+        if let Some(v) = globals.borrow().get(名称) {
             return Ok(v.clone());
         }
-        if let Some(v) = self.builtins.borrow().get(name) {
+        if let Some(v) = self.builtins.borrow().get(名称) {
             return Ok(v.clone());
         }
         Err(self.构造运行时错误(
             "NameError",
             format!(
                 "名字 “{}” 没有定义{}",
-                name,
-                crate::语法规范::hint_suffix(name)
+                名称,
+                crate::语法规范::hint_suffix(名称)
             ),
         ))
     }
@@ -2289,16 +2289,16 @@ impl 虚拟机 {
 
     /// 从类命名空间映射里读一个名字。映射可以是字典，也可以是带
     /// `__获取项__` 的实例（`__准备__` 返回的自定义映射）。
-    fn ns_lookup(&mut self, ns: &值, name: &str) -> Result<Option<值>, 运行时错误> {
+    fn ns_lookup(&mut self, ns: &值, 名称: &str) -> Result<Option<值>, 运行时错误> {
         match ns {
             值::字典(d) => {
-                let key = 值::文本(Rc::from(name));
+                let key = 值::文本(Rc::from(名称));
                 Ok(d.borrow().取(&key).cloned())
             }
             值::实例(inst) => {
                 let t = inst.borrow().所属类.clone();
                 if let Some(f) = t.查特殊方法("__获取项__", "__getitem__") {
-                    let key = 值::文本(Rc::from(name));
+                    let key = 值::文本(Rc::from(名称));
                     // 缺键通常抛 `键错误`，类体的名字查找要退回全局命名空间。
                     match self.调用值(&f, vec![ns.clone(), key], vec![]) {
                         Ok(v) => Ok(Some(v)),
@@ -2313,18 +2313,18 @@ impl 虚拟机 {
     }
 
     /// 往类命名空间映射里写一个名字。
-    fn ns_set(&mut self, ns: &值, name: &str, value: &值) -> Result<(), 运行时错误> {
+    fn ns_set(&mut self, ns: &值, 名称: &str, 值: &值) -> Result<(), 运行时错误> {
         match ns {
             值::字典(d) => {
-                let key = 值::文本(Rc::from(name));
-                d.borrow_mut().插入(key, value.clone());
+                let key = 值::文本(Rc::from(名称));
+                d.borrow_mut().插入(key, 值.clone());
                 Ok(())
             }
             值::实例(inst) => {
                 let t = inst.borrow().所属类.clone();
                 if let Some(f) = t.查特殊方法("__设置项__", "__setitem__") {
-                    let key = 值::文本(Rc::from(name));
-                    self.调用值(&f, vec![ns.clone(), key, value.clone()], vec![])?;
+                    let key = 值::文本(Rc::from(名称));
+                    self.调用值(&f, vec![ns.clone(), key, 值.clone()], vec![])?;
                     Ok(())
                 } else {
                     Err(self.构造运行时错误(
@@ -2341,17 +2341,17 @@ impl 虚拟机 {
     }
 
     /// 从类命名空间映射里删一个名字。
-    fn ns_delete(&mut self, ns: &值, name: &str) -> Result<(), 运行时错误> {
+    fn ns_delete(&mut self, ns: &值, 名称: &str) -> Result<(), 运行时错误> {
         match ns {
             值::字典(d) => {
-                let key = 值::文本(Rc::from(name));
+                let key = 值::文本(Rc::from(名称));
                 d.borrow_mut().移除(&key);
                 Ok(())
             }
             值::实例(inst) => {
                 let t = inst.borrow().所属类.clone();
                 if let Some(f) = t.查特殊方法("__删除项__", "__delitem__") {
-                    let key = 值::文本(Rc::from(name));
+                    let key = 值::文本(Rc::from(名称));
                     // 删除不存在的键时忽略（`删除 名字` 的语义由调用方决定）。
                     let _ = self.调用值(&f, vec![ns.clone(), key], vec![]);
                 }
@@ -2364,14 +2364,14 @@ impl 虚拟机 {
     // —— 属性 ——
 
     /// 取属性。
-    pub fn 取属性(&mut self, obj: &值, name: &str) -> Result<值, 运行时错误> {
+    pub fn 取属性(&mut self, obj: &值, 名称: &str) -> Result<值, 运行时错误> {
         match obj {
             值::实例(inst) => {
                 let t = inst.borrow().所属类.clone();
                 if t.名称.borrow().as_str() == "超级" {
-                    return self.super_attr(inst, name);
+                    return self.super_attr(inst, 名称);
                 }
-                match name {
+                match 名称 {
                     "__类__" => return Ok(值::类型(t.clone())),
                     "__字典__" => {
                         let mut d = 字典::新建();
@@ -2388,7 +2388,7 @@ impl 虚拟机 {
                             .borrow()
                             .字典字段
                             .borrow()
-                            .get(name)
+                            .get(名称)
                             .cloned()
                             .unwrap_or(值::空))
                     }
@@ -2397,31 +2397,31 @@ impl 虚拟机 {
                             .borrow()
                             .字典字段
                             .borrow()
-                            .get(name)
+                            .get(名称)
                             .cloned()
                             .unwrap_or(值::布尔(false)))
                     }
                     _ => {}
                 }
                 // 1. 数据描述符优先。
-                if let Some(desc) = t.在继承链查找(name) {
+                if let Some(desc) = t.在继承链查找(名称) {
                     if crate::类型对象::is_data_descriptor(&desc) {
                         return self.bind_descriptor(&desc, obj);
                     }
                 }
                 // 2. 实例字典。
-                if let Some(v) = inst.borrow().字典字段.borrow().get(name) {
+                if let Some(v) = inst.borrow().字典字段.borrow().get(名称) {
                     return Ok(v.clone());
                 }
                 // 3. 类型 MRO（普通方法要绑定）。
-                if let Some(v) = t.在继承链查找(name) {
+                if let Some(v) = t.在继承链查找(名称) {
                     return self.bind_descriptor(&v, obj);
                 }
                 // 4. `__获取属性__` 兜底。
                 if let Some(f) = t.查特殊方法("__获取属性__", "__getattr__") {
                     return self.调用值(
                         &f,
-                        vec![obj.clone(), 值::文本(Rc::from(name))],
+                        vec![obj.clone(), 值::文本(Rc::from(名称))],
                         vec![],
                     );
                 }
@@ -2430,14 +2430,14 @@ impl 虚拟机 {
                     format!(
                 "{} 没有属性 “{}”{}",
                 obj.类型名(),
-                name,
-                crate::语法规范::hint_suffix(name)
+                名称,
+                crate::语法规范::hint_suffix(名称)
             ),
                 ))
             }
             值::类型(t) => {
                 // 类对象的内建属性：比类型字典优先。
-                match name {
+                match 名称 {
                     "__名称__" | "__限定名__" => {
                         return Ok(值::文本(Rc::from(self.display_type_name(&t).as_str())))
                     }
@@ -2482,12 +2482,12 @@ impl 虚拟机 {
                 }
                 // 元类的数据描述符优先于类自己的字典（CPython 的查找顺序）。
                 let meta = self.类型(obj);
-                if let Some(desc) = meta.在继承链查找(name) {
+                if let Some(desc) = meta.在继承链查找(名称) {
                     if crate::类型对象::is_data_descriptor(&desc) {
                         return self.bind_descriptor(&desc, obj);
                     }
                 }
-                if let Some(v) = t.在继承链查找(name) {
+                if let Some(v) = t.在继承链查找(名称) {
                     // 类上访问描述符：`__获取描述器__(描述符, 空, 类)`。
                     // 这样 `类.类方法` 绑定到类、`类.静态方法` 原样返回、`类.属性` 返回属性对象。
                     if let 值::实例(_) = v {
@@ -2503,7 +2503,7 @@ impl 虚拟机 {
                     return Ok(v);
                 }
                 // 类自己的字典里没有：看元类（元类方法会绑定到类对象）。
-                if let Some(v) = meta.在继承链查找(name) {
+                if let Some(v) = meta.在继承链查找(名称) {
                     return self.bind_descriptor(&v, obj);
                 }
                 Err(self.构造运行时错误(
@@ -2511,13 +2511,13 @@ impl 虚拟机 {
                     format!(
                 "类型 “{}” 没有属性 “{}”{}",
                 t.名称.borrow(),
-                name,
-                crate::语法规范::hint_suffix(name)
+                名称,
+                crate::语法规范::hint_suffix(名称)
             ),
                 ))
             }
             值::模块(m) => {
-                if let Some(v) = m.borrow().字典字段.borrow().get(name) {
+                if let Some(v) = m.borrow().字典字段.borrow().get(名称) {
                     return Ok(v.clone());
                 }
                 Err(self.构造运行时错误(
@@ -2525,44 +2525,44 @@ impl 虚拟机 {
                     format!(
                 "模块 “{}” 没有属性 “{}”{}",
                 m.borrow().名称,
-                name,
-                crate::语法规范::hint_suffix(name)
+                名称,
+                crate::语法规范::hint_suffix(名称)
             ),
                 ))
             }
-            值::复数(re, im) => match name {
+            值::复数(re, im) => match 名称 {
                 "实部" => Ok(值::浮点(*re)),
                 "虚部" => Ok(值::浮点(*im)),
                 "模" => Ok(值::浮点(re.hypot(*im))),
                 _ => {
                     let t = self.类型(obj);
-                    if let Some(v) = t.在继承链查找(name) {
+                    if let Some(v) = t.在继承链查找(名称) {
                         return self.bind_descriptor(&v, obj);
                     }
                     Err(self.构造运行时错误(
                         "AttributeError",
                         format!(
                 "复数 没有属性 “{}”{}",
-                name,
-                crate::语法规范::hint_suffix(name)
+                名称,
+                crate::语法规范::hint_suffix(名称)
             ),
                     ))
                 }
             },
-            值::分数(数值实参, den) => match name {
+            值::分数(数值实参, den) => match 名称 {
                 "分子" => Ok(值::整数(*数值实参)),
                 "分母" => Ok(值::整数(*den)),
                 _ => {
                     let t = self.类型(obj);
-                    if let Some(v) = t.在继承链查找(name) {
+                    if let Some(v) = t.在继承链查找(名称) {
                         return self.bind_descriptor(&v, obj);
                     }
                     Err(self.构造运行时错误(
                         "AttributeError",
                         format!(
                 "分数 没有属性 “{}”{}",
-                name,
-                crate::语法规范::hint_suffix(name)
+                名称,
+                crate::语法规范::hint_suffix(名称)
             ),
                     ))
                 }
@@ -2570,21 +2570,21 @@ impl 虚拟机 {
             值::字典(d) => {
                 // 字典的点号访问：CPython 没有这个语法，但源语言里
                 // 库函数返回的字典用点号取字段更顺手，这里作为扩展支持。
-                let key = 值::文本(Rc::from(name));
+                let key = 值::文本(Rc::from(名称));
                 if let Some(v) = d.borrow().取(&key) {
                     return Ok(v.clone());
                 }
                 // 字典自己的方法（`键`/`值`/`项目` 等）走类型字典。
                 let t = self.类型(obj);
-                if let Some(v) = t.在继承链查找(name) {
+                if let Some(v) = t.在继承链查找(名称) {
                     return self.bind_descriptor(&v, obj);
                 }
                 Err(self.构造运行时错误(
                     "AttributeError",
                     format!(
                 "字典 没有属性 “{}”{}",
-                name,
-                crate::语法规范::hint_suffix(name)
+                名称,
+                crate::语法规范::hint_suffix(名称)
             ),
                 ))
             }
@@ -2594,7 +2594,7 @@ impl 虚拟机 {
             | 值::布尔(_) => {
                 // 内建类型的方法直接挂在自己的类型字典里。
                 let t = self.类型(obj);
-                if let Some(v) = t.在继承链查找(name) {
+                if let Some(v) = t.在继承链查找(名称) {
                     return self.bind_descriptor(&v, obj);
                 }
                 Err(self.构造运行时错误(
@@ -2602,35 +2602,35 @@ impl 虚拟机 {
                     format!(
                 "{} 没有属性 “{}”{}",
                 obj.类型名(),
-                name,
-                crate::语法规范::hint_suffix(name)
+                名称,
+                crate::语法规范::hint_suffix(名称)
             ),
                 ))
             }
-            other => Err(self.构造运行时错误(
+            其他 => Err(self.构造运行时错误(
                 "AttributeError",
                 format!(
                 "{} 没有属性 “{}”{}",
-                other.类型名(),
-                name,
-                crate::语法规范::hint_suffix(name)
+                其他.类型名(),
+                名称,
+                crate::语法规范::hint_suffix(名称)
             ),
             )),
         }
     }
 
     /// 设属性。
-    pub fn 设属性(&mut self, obj: &值, name: &str, value: 值) -> Result<(), 运行时错误> {
+    pub fn 设属性(&mut self, obj: &值, 名称: &str, 值: 值) -> Result<(), 运行时错误> {
         match obj {
             值::实例(inst) => {
                 let t = inst.borrow().所属类.clone();
                 // 数据描述符优先。
-                if let Some(desc) = t.在继承链查找(name) {
+                if let Some(desc) = t.在继承链查找(名称) {
                     if crate::类型对象::is_data_descriptor(&desc) {
                         // 注意：`__设置描述器__` 在**描述符自己的类型**上，不在实例的类型上。
                         let dt = self.类型(&desc);
                         if let Some(s) = dt.查特殊方法("__设置描述器__", "__set__") {
-                            self.调用值(&s, vec![desc.clone(), obj.clone(), value], vec![])?;
+                            self.调用值(&s, vec![desc.clone(), obj.clone(), 值], vec![])?;
                             return Ok(());
                         }
                     }
@@ -2638,61 +2638,61 @@ impl 虚拟机 {
                 if let Some(f) = t.查特殊方法("__设置属性__", "__setattr__") {
                     self.调用值(
                         &f,
-                        vec![obj.clone(), 值::文本(Rc::from(name)), value],
+                        vec![obj.clone(), 值::文本(Rc::from(名称)), 值],
                         vec![],
                     )?;
                     return Ok(());
                 }
                 // `__slots__`：只允许出现声明过的字段（以及 MRO 上任一类型的类属性）。
                 if let Some(allowed) = 取槽位表(&t) {
-                    if !allowed.iter().any(|s| s == name) && t.在继承链查找(name).is_none() {
+                    if !allowed.iter().any(|s| s == 名称) && t.在继承链查找(名称).is_none() {
                         return Err(self.构造运行时错误(
                             "AttributeError",
                             format!(
                                 "{} 用了 __槽位__，不能添加字段 “{}”（允许：{}）",
                                 t.名称.borrow(),
-                                name,
+                                名称,
                                 allowed.join("、")
                             ),
                         ));
                     }
                 }
-                inst.borrow_mut().字典字段.borrow_mut().insert(name.to_string(), value);
+                inst.borrow_mut().字典字段.borrow_mut().insert(名称.to_string(), 值);
                 Ok(())
             }
             值::模块(m) => {
                 m.borrow_mut()
                     .字典字段
                     .borrow_mut()
-                    .insert(name.to_string(), value);
+                    .insert(名称.to_string(), 值);
                 Ok(())
             }
             值::类型(t) => {
                 // 给类设属性（`计数.总数 = ...`）。CPython 里这是完全合法的。
-                t.字典字段.borrow_mut().insert(name.to_string(), value);
+                t.字典字段.borrow_mut().insert(名称.to_string(), 值);
                 Ok(())
             }
-            other => Err(self.构造运行时错误(
+            其他 => Err(self.构造运行时错误(
                 "AttributeError",
-                format!("不能给{}设置属性 “{}”", other.类型名(), name),
+                format!("不能给{}设置属性 “{}”", 其他.类型名(), 名称),
             )),
         }
     }
 
     /// 删属性。
-    pub fn del_attr(&mut self, obj: &值, name: &str) -> Result<(), 运行时错误> {
+    pub fn del_attr(&mut self, obj: &值, 名称: &str) -> Result<(), 运行时错误> {
         match obj {
             值::实例(inst) => {
-                inst.borrow_mut().字典字段.borrow_mut().remove(name);
+                inst.borrow_mut().字典字段.borrow_mut().remove(名称);
                 Ok(())
             }
             值::模块(m) => {
-                m.borrow_mut().字典字段.borrow_mut().remove(name);
+                m.borrow_mut().字典字段.borrow_mut().remove(名称);
                 Ok(())
             }
-            other => Err(self.构造运行时错误(
+            其他 => Err(self.构造运行时错误(
                 "AttributeError",
-                format!("不能删除{}的属性 “{}”", other.类型名(), name),
+                format!("不能删除{}的属性 “{}”", 其他.类型名(), 名称),
             )),
         }
     }
@@ -2725,7 +2725,7 @@ impl 虚拟机 {
     fn super_attr(
         &mut self,
         inst: &Rc<RefCell<crate::值模块::实例>>,
-        name: &str,
+        名称: &str,
     ) -> Result<值, 运行时错误> {
         let (cls, obj) = {
             let i = inst.borrow();
@@ -2764,7 +2764,7 @@ impl 虚拟机 {
             }
         };
         for ty in mro.iter().skip(位置 + 1) {
-            if let Some(v) = ty.字典字段.borrow().get(name).cloned() {
+            if let Some(v) = ty.字典字段.borrow().get(名称).cloned() {
                 return self.bind_descriptor(&v, &obj);
             }
         }
@@ -2773,8 +2773,8 @@ impl 虚拟机 {
             format!(
                 "超级({}) 没有属性 “{}”{}",
                 cls.名称.borrow(),
-                name,
-                crate::语法规范::hint_suffix(name)
+                名称,
+                crate::语法规范::hint_suffix(名称)
             ),
         ))
     }
@@ -2783,20 +2783,20 @@ impl 虚拟机 {
     pub fn frame_local(
         &self,
         code: &Rc<代码对象>,
-        name: &str,
+        名称: &str,
     ) -> Result<值, 运行时错误> {
         let f = match self.帧列表.last() {
             Some(f) => f,
             None => return Err(self.构造运行时错误("RuntimeError", "当前没有正在执行的帧")),
         };
-        if let Some(i) = code.变量名表.iter().position(|n| n == name) {
+        if let Some(i) = code.变量名表.iter().position(|n| n == 名称) {
             return Ok(f.locals.get(i).cloned().unwrap_or(值::空));
         }
-        if let Some(i) = code.单元变量表.iter().position(|n| n == name) {
+        if let Some(i) = code.单元变量表.iter().position(|n| n == 名称) {
             let idx = code.自由变量表.len() + i;
             return Ok(f.cells.get(idx).map(|c| c.borrow().clone()).unwrap_or(值::空));
         }
-        if let Some(i) = code.自由变量表.iter().position(|n| n == name) {
+        if let Some(i) = code.自由变量表.iter().position(|n| n == 名称) {
             return Ok(f.cells.get(i).map(|c| c.borrow().clone()).unwrap_or(值::空));
         }
         Ok(值::空)
@@ -2844,14 +2844,14 @@ impl 虚拟机 {
                     };
                     if matches!(idx, 值::切片 { .. }) {
                         // 切片：范围本身不materialize，切片时才展开成列表。
-                        let mut items = Vec::new();
+                        let mut 项目 = Vec::new();
                         let mut cur = current;
                         while (step > 0 && cur < end) || (step < 0 && cur > end) {
-                            items.push(值::整数(cur));
+                            项目.push(值::整数(cur));
                             cur += step;
                         }
                         drop(borrowed);
-                        let 列表值 = 值::new_list(items);
+                        let 列表值 = 值::new_list(项目);
                         return self.取项(&列表值, idx);
                     }
                     let 值::整数(i) = idx else {
@@ -2870,10 +2870,10 @@ impl 虚拟机 {
                 Err(self.构造运行时错误("TypeError", "这个迭代器不支持下标"))
             }
             值::列表(l) => {
-                let items = l.borrow();
+                let 项目 = l.borrow();
                 match idx {
                     值::整数(i) => {
-                        let n = items.len();
+                        let n = 项目.len();
                         let i = if *i < 0 { i + n as i64 } else { *i };
                         if i < 0 || i as usize >= n {
                             return Err(self.构造运行时错误(
@@ -2881,23 +2881,23 @@ impl 虚拟机 {
                                 format!("列表索引越界：{}", i),
                             ));
                         }
-                        Ok(items[i as usize].clone())
+                        Ok(项目[i as usize].clone())
                     }
                     值::切片 { .. } => {
-                        let 输出 = self.slice_items(&items, idx)?;
+                        let 输出 = self.slice_items(&项目, idx)?;
                         Ok(值::new_list(输出))
                     }
-                    other => Err(self.构造运行时错误(
+                    其他 => Err(self.构造运行时错误(
                         "TypeError",
-                        format!("列表的索引必须是整数，得到的是{}", other.类型名()),
+                        format!("列表的索引必须是整数，得到的是{}", 其他.类型名()),
                     )),
                 }
             }
             值::元组(t) => {
-                let items = t.as_ref().clone();
+                let 项目 = t.as_ref().clone();
                 match idx {
                     值::整数(i) => {
-                        let n = items.len();
+                        let n = 项目.len();
                         let i = if *i < 0 { i + n as i64 } else { *i };
                         if i < 0 || i as usize >= n {
                             return Err(self.构造运行时错误(
@@ -2905,15 +2905,15 @@ impl 虚拟机 {
                                 format!("元组索引越界：{}", i),
                             ));
                         }
-                        Ok(items[i as usize].clone())
+                        Ok(项目[i as usize].clone())
                     }
                     值::切片 { .. } => {
-                        let 输出 = self.slice_items(&items, idx)?;
+                        let 输出 = self.slice_items(&项目, idx)?;
                         Ok(值::元组(Rc::new(输出)))
                     }
-                    other => Err(self.构造运行时错误(
+                    其他 => Err(self.构造运行时错误(
                         "TypeError",
-                        format!("元组的索引必须是整数，得到的是{}", other.类型名()),
+                        format!("元组的索引必须是整数，得到的是{}", 其他.类型名()),
                     )),
                 }
             }
@@ -2935,17 +2935,17 @@ impl 虚拟机 {
                         let 输出 = self.slice_items(&chars, idx)?;
                         Ok(值::文本(Rc::from(输出.iter().collect::<String>().as_str())))
                     }
-                    other => Err(self.构造运行时错误(
+                    其他 => Err(self.构造运行时错误(
                         "TypeError",
-                        format!("文本的索引必须是整数，得到的是{}", other.类型名()),
+                        format!("文本的索引必须是整数，得到的是{}", 其他.类型名()),
                     )),
                 }
             }
             值::字节串(b) => {
-                let items: Vec<值> = b.iter().map(|x| 值::整数(*x as i64)).collect();
+                let 项目: Vec<值> = b.iter().map(|x| 值::整数(*x as i64)).collect();
                 match idx {
                     值::整数(i) => {
-                        let n = items.len();
+                        let n = 项目.len();
                         let i = if *i < 0 { i + n as i64 } else { *i };
                         if i < 0 || i as usize >= n {
                             return Err(self.构造运行时错误(
@@ -2953,29 +2953,29 @@ impl 虚拟机 {
                                 format!("字节串索引越界：{}", i),
                             ));
                         }
-                        Ok(items[i as usize].clone())
+                        Ok(项目[i as usize].clone())
                     }
                     值::切片 { .. } => {
-                        let 输出 = self.slice_items(&items, idx)?;
+                        let 输出 = self.slice_items(&项目, idx)?;
                         Ok(值::字节串(Rc::new(
                             输出.iter().map(|v| v.as_int().unwrap_or(0) as u8).collect(),
                         )))
                     }
-                    other => Err(self.构造运行时错误(
+                    其他 => Err(self.构造运行时错误(
                         "TypeError",
-                        format!("字节串的索引必须是整数，得到的是{}", other.类型名()),
+                        format!("字节串的索引必须是整数，得到的是{}", 其他.类型名()),
                     )),
                 }
             }
             值::字节数组(b) => {
-                let items: Vec<值> = b
+                let 项目: Vec<值> = b
                     .borrow()
                     .iter()
                     .map(|x| 值::整数(*x as i64))
                     .collect();
                 match idx {
                     值::整数(i) => {
-                        let n = items.len();
+                        let n = 项目.len();
                         let i = if *i < 0 { i + n as i64 } else { *i };
                         if i < 0 || i as usize >= n {
                             return Err(self.构造运行时错误(
@@ -2983,17 +2983,17 @@ impl 虚拟机 {
                                 format!("字节数组索引越界：{}", i),
                             ));
                         }
-                        Ok(items[i as usize].clone())
+                        Ok(项目[i as usize].clone())
                     }
                     值::切片 { .. } => {
-                        let 输出 = self.slice_items(&items, idx)?;
+                        let 输出 = self.slice_items(&项目, idx)?;
                         Ok(值::字节数组(Rc::new(RefCell::new(
                             输出.iter().map(|v| v.as_int().unwrap_or(0) as u8).collect(),
                         ))))
                     }
-                    other => Err(self.构造运行时错误(
+                    其他 => Err(self.构造运行时错误(
                         "TypeError",
-                        format!("字节数组的索引必须是整数，得到的是{}", other.类型名()),
+                        format!("字节数组的索引必须是整数，得到的是{}", 其他.类型名()),
                     )),
                 }
             }
@@ -3055,9 +3055,9 @@ impl 虚拟机 {
                             ))))
                         }
                     }
-                    other => Err(self.构造运行时错误(
+                    其他 => Err(self.构造运行时错误(
                         "TypeError",
-                        format!("内存视图的索引必须是整数，得到的是{}", other.类型名()),
+                        format!("内存视图的索引必须是整数，得到的是{}", 其他.类型名()),
                     )),
                 }
             }
@@ -3086,21 +3086,21 @@ impl 虚拟机 {
                     format!("{} 不支持下标访问", obj.类型名()),
                 ))
             }
-            other => Err(self.构造运行时错误(
+            其他 => Err(self.构造运行时错误(
                 "TypeError",
-                format!("{} 不支持下标访问", other.类型名()),
+                format!("{} 不支持下标访问", 其他.类型名()),
             )),
         }
     }
 
-    pub fn 设项(&mut self, obj: &值, idx: &值, value: 值) -> Result<(), 运行时错误> {
+    pub fn 设项(&mut self, obj: &值, idx: &值, 值: 值) -> Result<(), 运行时错误> {
         let idx = &self.normalize_index(idx)?;
         match obj {
             值::列表(l) => {
-                let mut items = l.borrow_mut();
+                let mut 项目 = l.borrow_mut();
                 match idx {
                     值::整数(i) => {
-                        let n = items.len();
+                        let n = 项目.len();
                         let i = if *i < 0 { i + n as i64 } else { *i };
                         if i < 0 || i as usize >= n {
                             return Err(self.构造运行时错误(
@@ -3108,12 +3108,12 @@ impl 虚拟机 {
                                 format!("列表索引越界：{}", i),
                             ));
                         }
-                        items[i as usize] = value;
+                        项目[i as usize] = 值;
                         Ok(())
                     }
                     值::切片 { .. } => {
-                        let new_items = self.迭代为列表(&value)?;
-                        let old = items.clone();
+                        let new_items = self.迭代为列表(&值)?;
+                        let old = 项目.clone();
                         let (start, stop, st) = self.slice_bounds(old.len(), idx)?;
                         let n = old.len() as i64;
                         // 收集被替换的位置。
@@ -3153,12 +3153,12 @@ impl 虚拟机 {
                         for x in it {
                             输出.push(x);
                         }
-                        *items = 输出;
+                        *项目 = 输出;
                         Ok(())
                     }
-                    other => Err(self.构造运行时错误(
+                    其他 => Err(self.构造运行时错误(
                         "TypeError",
-                        format!("列表的索引必须是整数，得到的是{}", other.类型名()),
+                        format!("列表的索引必须是整数，得到的是{}", 其他.类型名()),
                     )),
                 }
             }
@@ -3174,11 +3174,11 @@ impl 虚拟机 {
                                 format!("字节数组索引越界：{}", i),
                             ));
                         }
-                        bytes[i as usize] = self.byte_from_value(&value)?;
+                        bytes[i as usize] = self.byte_from_value(&值)?;
                         Ok(())
                     }
                     值::切片 { .. } => {
-                        let new_items = self.迭代为列表(&value)?;
+                        let new_items = self.迭代为列表(&值)?;
                         let (start, stop, st) = self.slice_bounds(bytes.len(), idx)?;
                         let mut targets: Vec<usize> = Vec::new();
                         let mut i = start;
@@ -3204,20 +3204,20 @@ impl 虚拟机 {
                         }
                         Ok(())
                     }
-                    other => Err(self.构造运行时错误(
+                    其他 => Err(self.构造运行时错误(
                         "TypeError",
-                        format!("字节数组的索引必须是整数，得到的是{}", other.类型名()),
+                        format!("字节数组的索引必须是整数，得到的是{}", 其他.类型名()),
                     )),
                 }
             }
             值::字典(d) => {
-                d.borrow_mut().插入(idx.clone(), value);
+                d.borrow_mut().插入(idx.clone(), 值);
                 Ok(())
             }
             值::实例(inst) => {
                 let t = inst.borrow().所属类.clone();
                 if let Some(f) = t.查特殊方法("__设置项__", "__setitem__") {
-                    self.调用值(&f, vec![obj.clone(), idx.clone(), value], vec![])?;
+                    self.调用值(&f, vec![obj.clone(), idx.clone(), 值], vec![])?;
                     return Ok(());
                 }
                 Err(self.构造运行时错误(
@@ -3225,9 +3225,9 @@ impl 虚拟机 {
                     format!("{} 不支持下标赋值", obj.类型名()),
                 ))
             }
-            other => Err(self.构造运行时错误(
+            其他 => Err(self.构造运行时错误(
                 "TypeError",
-                format!("{} 不支持下标赋值", other.类型名()),
+                format!("{} 不支持下标赋值", 其他.类型名()),
             )),
         }
     }
@@ -3236,10 +3236,10 @@ impl 虚拟机 {
         let idx = &self.normalize_index(idx)?;
         match obj {
             值::列表(l) => {
-                let mut items = l.borrow_mut();
+                let mut 项目 = l.borrow_mut();
                 match idx {
                     值::整数(i) => {
-                        let n = items.len();
+                        let n = 项目.len();
                         let i = if *i < 0 { i + n as i64 } else { *i };
                         if i < 0 || i as usize >= n {
                             return Err(self.构造运行时错误(
@@ -3247,12 +3247,12 @@ impl 虚拟机 {
                                 format!("列表索引越界：{}", i),
                             ));
                         }
-                        items.remove(i as usize);
+                        项目.remove(i as usize);
                         Ok(())
                     }
-                    other => Err(self.构造运行时错误(
+                    其他 => Err(self.构造运行时错误(
                         "TypeError",
-                        format!("列表的索引必须是整数，得到的是{}", other.类型名()),
+                        format!("列表的索引必须是整数，得到的是{}", 其他.类型名()),
                     )),
                 }
             }
@@ -3274,9 +3274,9 @@ impl 虚拟机 {
                     format!("{} 不支持下标删除", obj.类型名()),
                 ))
             }
-            other => Err(self.构造运行时错误(
+            其他 => Err(self.构造运行时错误(
                 "TypeError",
-                format!("{} 不支持下标删除", other.类型名()),
+                format!("{} 不支持下标删除", 其他.类型名()),
             )),
         }
     }
@@ -3348,22 +3348,22 @@ impl 虚拟机 {
     }
 
     /// 按切片取出元素。
-    fn slice_items<T: Clone>(&self, items: &[T], idx: &值) -> Result<Vec<T>, 运行时错误> {
-        let (start, stop, st) = self.slice_bounds(items.len(), idx)?;
-        let n = items.len() as i64;
+    fn slice_items<T: Clone>(&self, 项目: &[T], idx: &值) -> Result<Vec<T>, 运行时错误> {
+        let (start, stop, st) = self.slice_bounds(项目.len(), idx)?;
+        let n = 项目.len() as i64;
         let mut 输出 = Vec::new();
         let mut i = start;
         if st > 0 {
             while i < stop && i < n {
                 if i >= 0 {
-                    输出.push(items[i as usize].clone());
+                    输出.push(项目[i as usize].clone());
                 }
                 i += st;
             }
         } else {
             while i > stop && i >= 0 {
                 if i < n {
-                    输出.push(items[i as usize].clone());
+                    输出.push(项目[i as usize].clone());
                 }
                 i += st;
             }
@@ -3379,30 +3379,30 @@ impl 虚拟机 {
             值::迭代器(_) => v.clone(),
             值::生成器(g) => 值::迭代器(Rc::new(RefCell::new(迭代器对象 {
                 来源: 迭代来源::生成器 {
-                    value: 值::生成器(g.clone()),
+                    值: 值::生成器(g.clone()),
                 },
             }))),
             值::列表(l) => 值::迭代器(Rc::new(RefCell::new(迭代器对象 {
                 来源: 迭代来源::序列 {
-                    items: l.borrow().clone(),
+                    项目: l.borrow().clone(),
                     index: 0,
                 },
             }))),
             值::元组(t) => 值::迭代器(Rc::new(RefCell::new(迭代器对象 {
                 来源: 迭代来源::序列 {
-                    items: t.as_ref().clone(),
+                    项目: t.as_ref().clone(),
                     index: 0,
                 },
             }))),
             值::集合(s) => 值::迭代器(Rc::new(RefCell::new(迭代器对象 {
                 来源: 迭代来源::序列 {
-                    items: s.borrow().to_vec(),
+                    项目: s.borrow().to_vec(),
                     index: 0,
                 },
             }))),
             值::冻结集合(s) => 值::迭代器(Rc::new(RefCell::new(迭代器对象 {
                 来源: 迭代来源::序列 {
-                    items: s.as_ref().clone(),
+                    项目: s.as_ref().clone(),
                     index: 0,
                 },
             }))),
@@ -3414,13 +3414,13 @@ impl 虚拟机 {
             }))),
             值::字节串(b) => 值::迭代器(Rc::new(RefCell::new(迭代器对象 {
                 来源: 迭代来源::序列 {
-                    items: b.iter().map(|x| 值::整数(*x as i64)).collect(),
+                    项目: b.iter().map(|x| 值::整数(*x as i64)).collect(),
                     index: 0,
                 },
             }))),
             值::字节数组(b) => 值::迭代器(Rc::new(RefCell::new(迭代器对象 {
                 来源: 迭代来源::序列 {
-                    items: b
+                    项目: b
                         .borrow()
                         .iter()
                         .map(|x| 值::整数(*x as i64))
@@ -3430,7 +3430,7 @@ impl 虚拟机 {
             }))),
             值::内存视图(m) => 值::迭代器(Rc::new(RefCell::new(迭代器对象 {
                 来源: 迭代来源::序列 {
-                    items: if m.形状.len() > 1 {
+                    项目: if m.形状.len() > 1 {
                         (0..m.长度())
                             .map(|i| 值::内存视图(Rc::new(m.child(i))))
                             .collect()
@@ -3444,13 +3444,13 @@ impl 虚拟机 {
             }))),
             值::字典(d) => 值::迭代器(Rc::new(RefCell::new(迭代器对象 {
                 来源: 迭代来源::字典 {
-                    items: d.borrow().键(),
+                    项目: d.borrow().键(),
                     index: 0,
                 },
             }))),
             值::字典视图(d, kind) => 值::迭代器(Rc::new(RefCell::new(迭代器对象 {
                 来源: 迭代来源::序列 {
-                    items: crate::值模块::dict_view_items(d, *kind),
+                    项目: crate::值模块::dict_view_items(d, *kind),
                     index: 0,
                 },
             }))),
@@ -3469,9 +3469,9 @@ impl 虚拟机 {
                 }
                 // 否则按序列处理。
                 if let Some(值::列表(l)) = inst.borrow().载荷.borrow().as_ref() {
-                    let items = l.borrow().clone();
+                    let 项目 = l.borrow().clone();
                     return Ok(值::迭代器(Rc::new(RefCell::new(迭代器对象 {
-                        来源: 迭代来源::序列 { items, index: 0 },
+                        来源: 迭代来源::序列 { 项目, index: 0 },
                     }))));
                 }
                 return Err(self.构造运行时错误(
@@ -3479,10 +3479,10 @@ impl 虚拟机 {
                     format!("{} 不是可迭代对象", v.类型名()),
                 ));
             }
-            other => {
+            其他 => {
                 return Err(self.构造运行时错误(
                     "TypeError",
-                    format!("{} 不是可迭代对象", other.类型名()),
+                    format!("{} 不是可迭代对象", 其他.类型名()),
                 ))
             }
         };
@@ -3499,7 +3499,7 @@ impl 虚拟机 {
         let gen = {
             let b = iter.borrow();
             match &b.来源 {
-                迭代来源::生成器 { value } => match value {
+                迭代来源::生成器 { 值 } => match 值 {
                     值::生成器(g) => Some(g.clone()),
                     _ => None,
                 },
@@ -3511,9 +3511,9 @@ impl 虚拟机 {
         }
         let mut borrowed = iter.borrow_mut();
         match &mut borrowed.来源 {
-            迭代来源::序列 { items, index } => {
-                if *index < items.len() {
-                    let v = items[*index].clone();
+            迭代来源::序列 { 项目, index } => {
+                if *index < 项目.len() {
+                    let v = 项目[*index].clone();
                     *index += 1;
                     Ok(Some(v))
                 } else {
@@ -3534,9 +3534,9 @@ impl 虚拟机 {
                     Ok(Some(v))
                 }
             }
-            迭代来源::字典 { items, index } => {
-                if *index < items.len() {
-                    let v = items[*index].clone();
+            迭代来源::字典 { 项目, index } => {
+                if *index < 项目.len() {
+                    let v = 项目[*index].clone();
                     *index += 1;
                     Ok(Some(v))
                 } else {
@@ -3796,7 +3796,7 @@ impl 虚拟机 {
     pub fn await_value(&mut self, v: 值) -> Result<值, 运行时错误> {
         match v {
             值::生成器(g) => self.drive_coroutine(&g),
-            other => Ok(other),
+            其他 => Ok(其他),
         }
     }
 
@@ -3851,8 +3851,8 @@ impl 虚拟机 {
             值::冻结集合(s) => Ok(s.as_ref().clone()),
             值::字典(d) => Ok(d.borrow().键()),
             值::文本(s) => Ok(s.chars().map(|c| 值::文本(Rc::from(c.to_string().as_str()))).collect()),
-            other => {
-                let it = self.取迭代器(other)?;
+            其他 => {
+                let it = self.取迭代器(其他)?;
                 let mut 输出 = Vec::new();
                 loop {
                     match self.iter_next(&it)? {
@@ -3978,8 +3978,8 @@ impl 虚拟机 {
         }
         // 内建类型的快速路径。
         match (op, a, b) {
-            (取模, 值::文本(f), other) => {
-                return self.percent_format(f, other);
+            (取模, 值::文本(f), 其他) => {
+                return self.percent_format(f, 其他);
             }
             (按位或, 值::字典(x), 值::字典(y)) => {
                 let mut d = crate::值模块::字典::新建();
@@ -4199,10 +4199,10 @@ impl 虚拟机 {
     /// `%` 字符串格式化（CPython 风格）。
     fn percent_format(&mut self, fmt: &str, arg: &值) -> Result<值, 运行时错误> {
         let mut used = 0usize;
-        let (items, named) = match arg {
+        let (项目, named) = match arg {
             值::元组(t) => (t.as_ref().clone(), None),
             值::字典(d) => (Vec::new(), Some(d.clone())),
-            other => (vec![other.clone()], None),
+            其他 => (vec![其他.clone()], None),
         };
         let mut 输出 = String::new();
         let chars: Vec<char> = fmt.chars().collect();
@@ -4286,8 +4286,8 @@ impl 虚拟机 {
                         ))
                     }
                 }
-            } else if used < items.len() {
-                let v = items[used].clone();
+            } else if used < 项目.len() {
+                let v = 项目[used].clone();
                 used += 1;
                 v
             } else {
@@ -4296,7 +4296,7 @@ impl 虚拟机 {
             let body = self.percent_item(conv, &v, prec)?;
             输出.push_str(&填充文本(body, width, left, zero, plus, space));
         }
-        if named.is_none() && used < items.len() {
+        if named.is_none() && used < 项目.len() {
             return Err(self.构造运行时错误("TypeError", "格式字符串还有多余参数"));
         }
         Ok(值::文本(Rc::from(输出.as_str())))
@@ -4394,9 +4394,9 @@ impl 虚拟机 {
                 },
                 _ => Err(self.构造运行时错误("TypeError", "%c 需要整数或单字符文本")),
             },
-            other => Err(self.构造运行时错误(
+            其他 => Err(self.构造运行时错误(
                 "ValueError",
-                format!("不支持的格式字符 “{}”", other),
+                format!("不支持的格式字符 “{}”", 其他),
             )),
         }
     }
@@ -5044,8 +5044,8 @@ impl 虚拟机 {
             },
             值::字典(d) => Ok(d.borrow().contains_key(item)),
             值::字典视图(d, kind) => {
-                let items = crate::值模块::dict_view_items(d, *kind);
-                Ok(items.iter().any(|x| x == item))
+                let 项目 = crate::值模块::dict_view_items(d, *kind);
+                Ok(项目.iter().any(|x| x == item))
             }
             值::内存视图(m) => match item.as_int() {
                 Some(x) => Ok((0..m.elem_count())
@@ -5139,9 +5139,9 @@ impl 虚拟机 {
                     )),
                 }
             }
-            other => Err(self.构造运行时错误(
+            其他 => Err(self.构造运行时错误(
                 "TypeError",
-                format!("{} 不是可调用对象", other.类型名()),
+                format!("{} 不是可调用对象", 其他.类型名()),
             )),
         }
     }
@@ -5220,17 +5220,17 @@ impl 虚拟机 {
             Local(usize),
             Cell(usize),
         }
-        fn slot_of(code: &代码对象, name: &str) -> Option<槽> {
-            if let Some(i) = code.变量名表.iter().position(|n| n == name) {
+        fn slot_of(code: &代码对象, 名称: &str) -> Option<槽> {
+            if let Some(i) = code.变量名表.iter().position(|n| n == 名称) {
                 return Some(槽::Local(i));
             }
-            if let Some(i) = code.单元变量表.iter().position(|n| n == name) {
+            if let Some(i) = code.单元变量表.iter().position(|n| n == 名称) {
                 return Some(槽::Cell(i));
             }
             None
         }
-        fn put(frame: &mut 帧, code: &代码对象, name: &str, v: 值) -> bool {
-            match slot_of(code, name) {
+        fn put(frame: &mut 帧, code: &代码对象, 名称: &str, v: 值) -> bool {
+            match slot_of(code, 名称) {
                 Some(槽::Local(i)) => {
                     frame.locals[i] = v;
                     true
@@ -5258,9 +5258,9 @@ impl 虚拟机 {
             ));
         }
         for i in 0..npos.min(实参.len()) {
-            let name = code.参数名表[i].clone();
-            if put(frame, code, &name, 实参[i].clone()) {
-                assigned.push(name);
+            let 名称 = code.参数名表[i].clone();
+            if put(frame, code, &名称, 实参[i].clone()) {
+                assigned.push(名称);
             }
         }
         // 多余的位置参数 → `*args`。
@@ -5328,20 +5328,20 @@ impl 虚拟机 {
         let ndef = defaults.len();
         if ndef > 0 {
             for i in (npos - ndef)..npos {
-                let name = code.参数名表[i].clone();
-                if slot_of(code, &name).is_some() && !assigned.iter().any(|n| n == &name) {
+                let 名称 = code.参数名表[i].clone();
+                if slot_of(code, &名称).is_some() && !assigned.iter().any(|n| n == &名称) {
                     let v = defaults[i - (npos - ndef)].clone();
-                    if put(frame, code, &name, v) {
-                        assigned.push(name);
+                    if put(frame, code, &名称, v) {
+                        assigned.push(名称);
                     }
                 }
             }
         }
         // 未赋值的参数（仅关键字）→ 用 None。
         for kn in &code.仅关键字参数名表 {
-            let name = kn.clone();
-            if slot_of(code, &name).is_some() && !assigned.iter().any(|n| n == &name) {
-                put(frame, code, &name, 值::空);
+            let 名称 = kn.clone();
+            if slot_of(code, &名称).is_some() && !assigned.iter().any(|n| n == &名称) {
+                put(frame, code, &名称, 值::空);
             }
         }
         Ok(())
@@ -5359,9 +5359,9 @@ impl 虚拟机 {
             return Ok(值::类型(self.类型(&实参[0])));
         }
         // 内建类型的实例化。
-        let name = t.名称.borrow().clone();
+        let 名称 = t.名称.borrow().clone();
         // 描述符与 super：它们都是「带几个字段的实例」，不需要新的值变体。
-        match name.as_str() {
+        match 名称.as_str() {
             "属性" => {
                 let mut d = HashMap::new();
                 d.insert("取".to_string(), 实参.first().cloned().unwrap_or(值::空));
@@ -5389,7 +5389,7 @@ impl 虚拟机 {
                 值::实例(i) => i.borrow().所属类.clone(),
                 _ => unreachable!(),
             };
-            let slot = match name.as_str() {
+            let slot = match 名称.as_str() {
                 "整数" => class
                     .查特殊方法("__整数__", "__int__")
                     .or_else(|| class.查特殊方法("__索引__", "__index__")),
@@ -5402,16 +5402,16 @@ impl 虚拟机 {
                 return self.调用值(&f, vec![v], vec![]);
             }
         }
-        match name.as_str() {
+        match 名称.as_str() {
             "整数" => {
                 let v = 实参.first().cloned().unwrap_or(值::整数(0));
                 let base = match 实参.get(1) {
                     Some(值::整数(b)) => Some(*b),
                     Some(值::空) => None,
-                    Some(other) => {
+                    Some(其他) => {
                         return Err(self.构造运行时错误(
                             "TypeError",
-                            format!("整数() 的进制参数必须是整数，收到「{}」", other.类型名()),
+                            format!("整数() 的进制参数必须是整数，收到「{}」", 其他.类型名()),
                         ))
                     }
                     None => None,
@@ -5523,9 +5523,9 @@ impl 虚拟机 {
                             crate::值模块::内存视图对象::新建(b.clone(), 0, len),
                         )))
                     }
-                    other => Err(self.构造运行时错误(
+                    其他 => Err(self.构造运行时错误(
                         "TypeError",
-                        format!("无法把 {} 转换成内存视图", other.类型名()),
+                        format!("无法把 {} 转换成内存视图", 其他.类型名()),
                     )),
                 };
             }
@@ -5562,9 +5562,9 @@ impl 虚拟机 {
                             )),
                         }
                     }
-                    other => Err(self.构造运行时错误(
+                    其他 => Err(self.构造运行时错误(
                         "TypeError",
-                        format!("无法把 {} 转换成十进制", other.类型名()),
+                        format!("无法把 {} 转换成十进制", 其他.类型名()),
                     )),
                 };
             }
@@ -5654,9 +5654,9 @@ impl 虚拟机 {
                     Some(值::字节串(b)) => 输出 = b.as_ref().clone(),
                     Some(值::字节数组(b)) => 输出 = b.borrow().clone(),
                     Some(值::文本(s)) => 输出 = s.as_bytes().to_vec(),
-                    Some(other) => {
-                        let items = self.迭代为列表(&other)?;
-                        for it in items {
+                    Some(其他) => {
+                        let 项目 = self.迭代为列表(&其他)?;
+                        for it in 项目 {
                             输出.push(self.byte_from_value(&it)?);
                         }
                     }
@@ -5680,9 +5680,9 @@ impl 虚拟机 {
                         值::字节数组(b) => 输出 = b.borrow().clone(),
                         值::字节串(b) => 输出 = b.as_ref().clone(),
                         值::文本(s) => 输出 = s.as_bytes().to_vec(),
-                        other => {
-                            let items = self.迭代为列表(other)?;
-                            for it in items {
+                        其他 => {
+                            let 项目 = self.迭代为列表(其他)?;
+                            for it in 项目 {
                                 输出.push(self.byte_from_value(&it)?);
                             }
                         }
@@ -5692,19 +5692,19 @@ impl 虚拟机 {
             }
             "列表" => {
                 let v = 实参.first().cloned().unwrap_or(值::new_list(Vec::new()));
-                let items = match v {
+                let 项目 = match v {
                     值::列表(l) => l.borrow().clone(),
-                    other => self.迭代为列表(&other)?,
+                    其他 => self.迭代为列表(&其他)?,
                 };
-                return Ok(值::new_list(items));
+                return Ok(值::new_list(项目));
             }
             "元组" => {
                 let v = 实参.first().cloned().unwrap_or(值::元组(Rc::new(Vec::new())));
-                let items = match v {
+                let 项目 = match v {
                     值::元组(t) => t.as_ref().clone(),
-                    other => self.迭代为列表(&other)?,
+                    其他 => self.迭代为列表(&其他)?,
                 };
-                return Ok(值::元组(Rc::new(items)));
+                return Ok(值::元组(Rc::new(项目)));
             }
             "字典" => {
                 let mut d = 字典::新建();
@@ -5761,19 +5761,19 @@ impl 虚拟机 {
             // 异常组：`异常组("消息", [子异常, ...])` 的第二个参数就是子异常列表。
             // CPython 里这是 `ExceptionGroup.__new__` 的语义，这里按形状识别。
             if 实参.len() == 2 && t.名称.borrow().as_str() == "异常组" {
-                if let Some(items) = match &实参[1] {
+                if let Some(项目) = match &实参[1] {
                     值::列表(l) => Some(l.borrow().clone()),
                     值::元组(ts) => Some(ts.as_ref().clone()),
                     _ => None,
                 } {
                     // CPython：`ExceptionGroup("x", [])` 直接报错，要求非空序列。
-                    if items.is_empty() {
+                    if 项目.is_empty() {
                         return Err(self.构造运行时错误(
                             "ValueError",
                             "second argument (exceptions) must be a non-empty sequence",
                         ));
                     }
-                    dict.insert("异常".to_string(), 值::new_list(items));
+                    dict.insert("异常".to_string(), 值::new_list(项目));
                     // CPython 的 `ExceptionGroup.message` 是原始消息文本。
                     if let Some(值::文本(_)) = dict.get("__消息__") {
                         dict.insert("消息".to_string(), 实参[0].clone());
@@ -5790,7 +5790,7 @@ impl 虚拟机 {
         // 这里既创建类，又跑元类的 `__初始化__`。
         if self.is_metaclass(t) {
             let newf = t.查特殊方法("__新建__", "__new__");
-            let value = match newf {
+            let 值 = match newf {
                 // 默认实现（`类型.__新建__`）直接由 VM 建类，才能拿到
                 // 类关键字去调用 `__初始化子类__`。
                 None => self.create_class_value(t, &实参, &kwargs)?,
@@ -5808,15 +5808,15 @@ impl 虚拟机 {
                 }
             };
             if let Some(initf) = t.查特殊方法("__初始化__", "__init__") {
-                let mut all = vec![value.clone()];
+                let mut all = vec![值.clone()];
                 all.extend(实参);
                 self.调用值(&initf, all, kwargs)?;
             }
-            return Ok(value);
+            return Ok(值);
         }
         // 普通类：`__新建__` 走类自己的 MRO（`对象.__新建__` 提供默认实现），
         // 成功后调用类自己的 `__初始化__`。
-        let value = match t.查特殊方法("__新建__", "__new__") {
+        let 值 = match t.查特殊方法("__新建__", "__new__") {
             Some(f) => {
                 let mut all = vec![值::类型(t.clone())];
                 all.extend(实参.iter().cloned());
@@ -5833,11 +5833,11 @@ impl 虚拟机 {
             }),
         };
         if let Some(initf) = t.查特殊方法("__初始化__", "__init__") {
-            let mut all = vec![value.clone()];
+            let mut all = vec![值.clone()];
             all.extend(实参);
             self.调用值(&initf, all, kwargs)?;
         }
-        Ok(value)
+        Ok(值)
     }
 
     /// `t` 是不是元类（`类型` 或它的子类）。
@@ -5870,8 +5870,8 @@ impl 虚拟机 {
                 let hit = meta.方法解析顺序.borrow().iter().any(|b| Rc::ptr_eq(b, t));
                 hit
             }
-            other => {
-                let ot = self.类型(other);
+            其他 => {
+                let ot = self.类型(其他);
                 let hit = ot.方法解析顺序.borrow().iter().any(|b| Rc::ptr_eq(b, t));
                 hit
             }
@@ -5899,33 +5899,33 @@ impl 虚拟机 {
         }
         let cname = match &实参[0] {
             值::文本(s) => s.to_string(),
-            other => {
+            其他 => {
                 return Err(self.构造运行时错误(
                     "TypeError",
-                    format!("类名必须是文本，得到的是{}", other.类型名()),
+                    format!("类名必须是文本，得到的是{}", 其他.类型名()),
                 ))
             }
         };
         let mut base_types = match &实参[1] {
-            值::元组(items) => {
+            值::元组(项目) => {
                 let mut 输出 = Vec::new();
-                for it in items.iter() {
+                for it in 项目.iter() {
                     match it {
                         值::类型(t) => 输出.push(t.clone()),
-                        other => {
+                        其他 => {
                             return Err(self.构造运行时错误(
                                 "TypeError",
-                                format!("基类必须是类型，得到的是{}", other.类型名()),
+                                format!("基类必须是类型，得到的是{}", 其他.类型名()),
                             ))
                         }
                     }
                 }
                 输出
             }
-            other => {
+            其他 => {
                 return Err(self.构造运行时错误(
                     "TypeError",
-                    format!("基类必须是元组，得到的是{}", other.类型名()),
+                    format!("基类必须是元组，得到的是{}", 其他.类型名()),
                 ))
             }
         };
@@ -5972,15 +5972,15 @@ impl 虚拟机 {
         )?;
         *t.metaclass.borrow_mut() = Some(meta.clone());
         // 1) `__设置名称__`：按类体里名字出现的顺序，对描述符挨个调用。
-        for (name, value) in &entries {
-            let vt = self.类型(value);
+        for (名称, 值) in &entries {
+            let vt = self.类型(值);
             if let Some(setter) = vt.查特殊方法("__设置名称__", "__set_name__") {
                 self.调用值(
                     &setter,
                     vec![
-                        value.clone(),
+                        值.clone(),
                         值::类型(t.clone()),
-                        值::文本(Rc::from(name.as_str())),
+                        值::文本(Rc::from(名称.as_str())),
                     ],
                     vec![],
                 )?;
@@ -6084,14 +6084,14 @@ impl 虚拟机 {
                 Ok(e)
             }
             值::类型(t) => {
-                let name = t.名称.borrow().clone();
-                let mut e = self.构造运行时错误(&name, "");
+                let 名称 = t.名称.borrow().clone();
+                let mut e = self.构造运行时错误(&名称, "");
                 e.载荷 = Some(v.clone());
                 Ok(e)
             }
-            other => Err(self.构造运行时错误(
+            其他 => Err(self.构造运行时错误(
                 "TypeError",
-                format!("抛出异常时必须给出异常类或实例，得到的是{}", other.类型名()),
+                format!("抛出异常时必须给出异常类或实例，得到的是{}", 其他.类型名()),
             )),
         }
     }
@@ -6105,7 +6105,7 @@ impl 虚拟机 {
             return 运行时错误::新建("Exception", self.转文本(v).unwrap_or_default());
         };
         let t = inst.borrow().所属类.clone();
-        let name = t.名称.borrow().clone();
+        let 名称 = t.名称.borrow().clone();
         let message = {
             let i = inst.borrow();
             let d = i.字典字段.borrow();
@@ -6113,7 +6113,7 @@ impl 虚拟机 {
         }
         .map(|m| self.转文本(&m).unwrap_or_default())
         .unwrap_or_default();
-        let mut e = 运行时错误::新建(&name, message);
+        let mut e = 运行时错误::新建(&名称, message);
         e.载荷 = Some(v.clone());
         let (cause, context, suppress, tb) = {
             let i = inst.borrow();
@@ -6251,8 +6251,8 @@ impl 虚拟机 {
                 }
                 Ok(false)
             }
-            值::元组(items) => {
-                for it in items.iter() {
+            值::元组(项目) => {
+                for it in 项目.iter() {
                     if self.exception_matches(exc, it)? {
                         return Ok(true);
                     }
@@ -6277,17 +6277,17 @@ impl 虚拟机 {
             值::十进制(v, s) => Ok(decimal_to_string(*v, *s)),
             值::字节串(b) => Ok(字节串表示(b)),
             值::字典视图(d, kind) => {
-                let items = crate::值模块::dict_view_items(d, *kind);
+                let 项目 = crate::值模块::dict_view_items(d, *kind);
                 let mut parts = Vec::new();
-                for it in items {
+                for it in 项目 {
                     parts.push(self.表示(&it)?);
                 }
-                let name = match kind {
+                let 名称 = match kind {
                     0 => "字典键视图",
                     1 => "字典值视图",
                     _ => "字典项视图",
                 };
-                Ok(format!("{}([{}])", name, parts.join(", ")))
+                Ok(format!("{}([{}])", 名称, parts.join(", ")))
             }
             值::字节数组(b) => Ok(字节数组表示(&b.borrow())),
             _ => {
@@ -6368,9 +6368,9 @@ impl 虚拟机 {
             值::字节串(b) => Ok(字节串表示(b)),
             值::字节数组(b) => Ok(字节数组表示(&b.borrow())),
             值::列表(l) => {
-                let items = l.borrow().clone();
+                let 项目 = l.borrow().clone();
                 let mut parts = Vec::new();
-                for it in items {
+                for it in 项目 {
                     parts.push(self.表示(&it)?);
                 }
                 Ok(format!("[{}]", parts.join(", ")))
@@ -6397,22 +6397,22 @@ impl 虚拟机 {
                 Ok(format!("<迭代器>"))
             }
             值::字典(d) => {
-                let items = d.borrow().项();
+                let 项目 = d.borrow().项();
                 let mut parts = Vec::new();
-                for (k, val) in items {
+                for (k, val) in 项目 {
                     // 文本键用双引号（CPython 用单引号，这是刻意的显示差异）。
                     let ks = match &k {
                         值::文本(t) => format!("\"{}\"", t),
-                        other => self.表示(other)?,
+                        其他 => self.表示(其他)?,
                     };
                     parts.push(format!("{}: {}", ks, self.表示(&val)?));
                 }
                 Ok(format!("{{{}}}", parts.join(", ")))
             }
             值::集合(s) => {
-                let items = s.borrow().to_vec();
+                let 项目 = s.borrow().to_vec();
                 let mut parts = Vec::new();
-                for it in items {
+                for it in 项目 {
                     parts.push(self.表示(&it)?);
                 }
                 Ok(format!("{{{}}}", parts.join(", ")))
@@ -6450,17 +6450,17 @@ impl 虚拟机 {
             }
             值::类型(t) => Ok(format!("<类型 {}>", self.display_type_name(&t))),
             值::字典视图(d, kind) => {
-                let items = crate::值模块::dict_view_items(d, *kind);
+                let 项目 = crate::值模块::dict_view_items(d, *kind);
                 let mut parts = Vec::new();
-                for it in items {
+                for it in 项目 {
                     parts.push(self.表示(&it)?);
                 }
-                let name = match kind {
+                let 名称 = match kind {
                     0 => "字典键视图",
                     1 => "字典值视图",
                     _ => "字典项视图",
                 };
-                Ok(format!("{}([{}])", name, parts.join(", ")))
+                Ok(format!("{}([{}])", 名称, parts.join(", ")))
             }
             值::函数(f) => Ok(format!("<函数 {}>", f.名称)),
             值::内建(f) => Ok(format!("<内建函数 {}>", f.名称)),
@@ -6490,32 +6490,32 @@ impl 虚拟机 {
     ///    于是循环导入拿到的是「跑到一半的模块」，而不是无限递归。
     /// 2. **导入子模块会先导入父包**，并把子模块挂成父包的属性。
     /// 3. 模块自己的命名空间里放 `__名称__` / `__文件__` / `__包名__`。
-    pub fn import_module(&mut self, name: &str) -> Result<值, 运行时错误> {
-        let name = name.trim_end_matches('.').to_string();
-        if name.is_empty() {
+    pub fn import_module(&mut self, 名称: &str) -> Result<值, 运行时错误> {
+        let 名称 = 名称.trim_end_matches('.').to_string();
+        if 名称.is_empty() {
             return Err(self.构造运行时错误("ImportError", "导入的模块名是空的"));
         }
-        if let Some(v) = self.modules.borrow().get(&name) {
+        if let Some(v) = self.modules.borrow().get(&名称) {
             return Ok(v.clone());
         }
 
         // 父包先就位（`导入 包.子` 之前，`包` 必须已经执行过）。
-        let parent = 拆分父类(&name);
+        let parent = 拆分父类(&名称);
         if let Some((pkg, _)) = &parent {
             if !pkg.is_empty() && !self.modules.borrow().contains_key(pkg) {
                 self.import_module(pkg)?;
             }
         }
 
-        let (path, is_package) = match self.find_module_file(&name) {
+        let (path, is_package) = match self.find_module_file(&名称) {
             Some(p) => p,
             None => {
                 return Err(self.构造运行时错误(
                     "ModuleNotFoundError",
                     format!(
                         "没有找到模块 “{}”{}（找过：{}）",
-                        name,
-                        match crate::语法规范::module_chinese_hint(&name) {
+                        名称,
+                        match crate::语法规范::module_chinese_hint(&名称) {
                             Some(cn) => format!("（中文名是 “{}”）", cn),
                             None => String::new(),
                         },
@@ -6531,51 +6531,51 @@ impl 虚拟机 {
         let src = std::fs::read_to_string(&path).map_err(|e| {
             self.构造运行时错误(
                 "ImportError",
-                format!("无法读取模块 “{}”（{}）：{}", name, path.display(), e),
+                format!("无法读取模块 “{}”（{}）：{}", 名称, path.display(), e),
             )
         })?;
         let src = src.strip_prefix('\u{feff}').unwrap_or(&src).to_string();
         let shown = path.display().to_string();
         let module_ast = crate::解析器::解析_源码(&src, &shown).map_err(|e| {
-            self.构造运行时错误("SyntaxError", format!("模块 “{}” 有语法错误：{}", name, e))
+            self.构造运行时错误("SyntaxError", format!("模块 “{}” 有语法错误：{}", 名称, e))
         })?;
         let table = crate::符号表::build(&module_ast);
         let code = crate::编译器::编译器对象::新建(table, &shown)
             .编译源码(&module_ast)
             .map_err(|e| {
-                self.构造运行时错误("SyntaxError", format!("模块 “{}” 编译失败：{}", name, e))
+                self.构造运行时错误("SyntaxError", format!("模块 “{}” 编译失败：{}", 名称, e))
             })?;
 
         // 先登记空壳，跑完再填内容。
         let module = 模块对象 {
-            名称: name.clone(),
+            名称: 名称.clone(),
             字典字段: RefCell::new(HashMap::new()),
         };
-        let value = 值::模块(Rc::new(RefCell::new(module)));
-        self.modules.borrow_mut().insert(name.clone(), value.clone());
-        self.module_is_package.insert(name.clone(), is_package);
+        let 值 = 值::模块(Rc::new(RefCell::new(module)));
+        self.modules.borrow_mut().insert(名称.clone(), 值.clone());
+        self.module_is_package.insert(名称.clone(), is_package);
 
         // 在**独立的全局命名空间**里执行模块体。
         let module_globals: Rc<RefCell<HashMap<String, 值>>> =
             Rc::new(RefCell::new(HashMap::new()));
         let package = match &parent {
-            Some((pkg, _)) if is_package => name.clone(),
+            Some((pkg, _)) if is_package => 名称.clone(),
             _ => parent.clone().map(|(p, _)| p).unwrap_or_default(),
         };
         {
             let mut g = module_globals.borrow_mut();
-            g.insert("__名称__".to_string(), 值::文本(Rc::from(name.as_str())));
+            g.insert("__名称__".to_string(), 值::文本(Rc::from(名称.as_str())));
             g.insert("__文件__".to_string(), 值::文本(Rc::from(shown.as_str())));
             g.insert("__包名__".to_string(), 值::文本(Rc::from(package.as_str())));
         }
         let saved = std::mem::replace(&mut self.全局变量表, module_globals.clone());
-        self.import_stack.push(name.clone());
+        self.import_stack.push(名称.clone());
         let result = self.run_code(code);
         self.import_stack.pop();
         self.全局变量表 = saved;
 
         // 无论成败，都把已经跑出来的名字收进模块字典（循环导入能看到部分内容）。
-        if let 值::模块(mm) = &value {
+        if let 值::模块(mm) = &值 {
             let map: HashMap<String, 值> = module_globals.borrow().clone();
             *mm.borrow().字典字段.borrow_mut() = map;
         }
@@ -6585,21 +6585,21 @@ impl 虚拟机 {
                 p.borrow()
                     .字典字段
                     .borrow_mut()
-                    .insert(child.clone(), value.clone());
+                    .insert(child.clone(), 值.clone());
             }
         }
         result?;
-        Ok(value)
+        Ok(值)
     }
 
     /// 执行一个用源语言写的内建模块，并把结果登记成模块对象。
     ///
     /// 与 [`虚拟机::import_module`] 的区别：源码已经嵌在可执行文件里（`include_str!`），
     /// 不落磁盘；模块在独立的全局命名空间里执行，执行完把名字收进模块字典。
-    pub fn install_source_module(&mut self, name: &str, src: &str) -> Result<(), 运行时错误> {
-        let shown = format!("<内置模块 {}>", name);
+    pub fn install_source_module(&mut self, 名称: &str, src: &str) -> Result<(), 运行时错误> {
+        let shown = format!("<内置模块 {}>", 名称);
         let ast = crate::解析器::解析_源码(src, &shown).map_err(|e| {
-            self.构造运行时错误("SyntaxError", format!("内置模块 “{}” 有语法错误：{}", name, e))
+            self.构造运行时错误("SyntaxError", format!("内置模块 “{}” 有语法错误：{}", 名称, e))
         })?;
         let table = crate::符号表::build(&ast);
         let code = crate::编译器::编译器对象::新建(table, &shown)
@@ -6607,7 +6607,7 @@ impl 虚拟机 {
             .map_err(|e| {
                 self.构造运行时错误(
                     "SyntaxError",
-                    format!("内置模块 “{}” 编译失败：{}", name, e),
+                    format!("内置模块 “{}” 编译失败：{}", 名称, e),
                 )
             })?;
 
@@ -6615,7 +6615,7 @@ impl 虚拟机 {
             Rc::new(RefCell::new(HashMap::new()));
         {
             let mut g = module_globals.borrow_mut();
-            g.insert("__名称__".to_string(), 值::文本(Rc::from(name)));
+            g.insert("__名称__".to_string(), 值::文本(Rc::from(名称)));
             g.insert("__文件__".to_string(), 值::文本(Rc::from(shown.as_str())));
             g.insert("__包名__".to_string(), 值::文本(Rc::from("")));
         }
@@ -6625,12 +6625,12 @@ impl 虚拟机 {
 
         let map: HashMap<String, 值> = module_globals.borrow().clone();
         let module = 模块对象 {
-            名称: name.to_string(),
+            名称: 名称.to_string(),
             字典字段: RefCell::new(map),
         };
         self.modules
             .borrow_mut()
-            .insert(name.to_string(), 值::模块(Rc::new(RefCell::new(module))));
+            .insert(名称.to_string(), 值::模块(Rc::new(RefCell::new(module))));
         result.map(|_| ())
     }
 
@@ -6638,17 +6638,17 @@ impl 虚拟机 {
     ///
     /// `捕获*` 的拆分逻辑用源语言写在 `src/异常组.y` 里，启动时执行成
     /// 模块对象；虚拟机按名字取函数调用，避免在 Rust 侧重复实现一遍。
-    fn excgroup_call(&mut self, name: &str, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    fn excgroup_call(&mut self, 名称: &str, 实参: Vec<值>) -> Result<值, 运行时错误> {
         let module = self.modules.borrow().get("异常组").cloned();
         let 函数 = match module {
-            Some(值::模块(m)) => m.borrow().字典字段.borrow().get(name).cloned(),
+            Some(值::模块(m)) => m.borrow().字典字段.borrow().get(名称).cloned(),
             _ => None,
         };
         match 函数 {
             Some(f) => self.调用值(&f, 实参, vec![]),
             None => Err(self.构造运行时错误(
                 "SystemError",
-                format!("异常组模块缺少 “{}”", name),
+                format!("异常组模块缺少 “{}”", 名称),
             )),
         }
     }
@@ -6734,8 +6734,8 @@ impl 虚拟机 {
     }
 
     /// 在 `script_dirs` 里找 `<名字>.y` 或 `<名字>/__初始化__.y`（兼容旧名 `__init__.y`）。
-    fn find_module_file(&self, name: &str) -> Option<(std::path::PathBuf, bool)> {
-        let rel = name.replace('.', "/");
+    fn find_module_file(&self, 名称: &str) -> Option<(std::path::PathBuf, bool)> {
+        let rel = 名称.replace('.', "/");
         for dir in &self.script_dirs {
             let flat = dir.join(format!("{}.y", rel));
             if flat.is_file() {
@@ -6754,14 +6754,14 @@ impl 虚拟机 {
     }
 
     /// 注册一个模块。
-    pub fn add_module(&mut self, name: &str, dict: HashMap<String, 值>) {
+    pub fn add_module(&mut self, 名称: &str, dict: HashMap<String, 值>) {
         let m = 模块对象 {
-            名称: name.to_string(),
+            名称: 名称.to_string(),
             字典字段: RefCell::new(dict),
         };
         self.modules
             .borrow_mut()
-            .insert(name.to_string(), 值::模块(Rc::new(RefCell::new(m))));
+            .insert(名称.to_string(), 值::模块(Rc::new(RefCell::new(m))));
     }
 }
 
@@ -6815,9 +6815,9 @@ mod 测试 {
 }
 
 /// 把 `包.子` 拆成 `("包", "子")`；没有点的名字返回 `None`。
-fn 拆分父类(name: &str) -> Option<(String, String)> {
-    name.rfind('.').map(|i| {
-        (name[..i].to_string(), name[i + 1..].to_string())
+fn 拆分父类(名称: &str) -> Option<(String, String)> {
+    名称.rfind('.').map(|i| {
+        (名称[..i].to_string(), 名称[i + 1..].to_string())
     })
 }
 
@@ -6939,9 +6939,9 @@ pub fn 调用可调用(
             let mut vm = 虚拟机::新建()?;
             vm.调用函数(f, 实参, kwargs)
         }
-        other => Err(运行时错误::新建(
+        其他 => Err(运行时错误::新建(
             "TypeError",
-            format!("{} 不是可调用对象", other.类型名()),
+            format!("{} 不是可调用对象", 其他.类型名()),
         )),
     }
 }
