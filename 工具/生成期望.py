@@ -1881,6 +1881,13 @@ print("abc".translate(str.maketrans("abc", "abd")))
 print((255).bit_length(), (0).bit_length(), (-8).bit_length())
 '''
 
+CASES['112_文本编码'] = r'''
+print(list("你好".encode()))
+print(list("你好".encode("utf-8")))
+print(list("abc".encode("ascii")))
+print("你好".encode("utf-8").decode("utf-8"))
+'''
+
 for name, code in CASES.items():
     src = os.path.join(tmp, name + '.py')
     io.open(src, 'w', encoding='utf-8', newline='').write(code)
