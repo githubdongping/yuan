@@ -526,6 +526,13 @@ pub(crate) fn 目录(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, �
     Ok(值::新建列表(项目))
 }
 
+pub(crate) fn 注解(_虚机: &mut 虚拟机, _实参: Vec<值>) -> Result<值, 运行时错误> {
+    // CPython：模块级 `__annotations__` 是字典，没有注解时为空字典。
+    // 本项目目前不收集注解，因此恒为空字典。
+    let d = 字典::新建();
+    Ok(值::新建字典(d))
+}
+
 pub(crate) fn 属性列表(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     if 实参.is_empty() {
         return Err(类型错误("属性列表() 需要一个参数"));

@@ -3856,6 +3856,24 @@ except SyntaxError:
     print("语法错误")
 """
 
+CASES['214_内省补充'] = r"""
+class 甲:
+    值 = 1
+    def 方法(self):
+        return 2
+a = 甲()
+print(int(type(__annotations__) is dict))
+print(len(__annotations__))
+print(int("值" in dir(a)))
+print(getattr(a, "值"))
+a.额外 = 5
+print(getattr(a, "额外"))
+delattr(a, "额外")
+print(getattr(a, "额外", "缺省"))
+vars()
+print(int(len(vars()) >= 3))
+"""
+
 for name, code in CASES.items():
     src = os.path.join(tmp, name + '.py')
     io.open(src, 'w', encoding='utf-8', newline='').write(code)
