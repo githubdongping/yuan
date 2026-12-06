@@ -222,6 +222,8 @@ pub struct 虚拟机 {
     pub 性能: Option<性能数据>,
     /// 交互模式下最后一个被 `弹出值` 掉的模块层值。
     pub 上次弹出: Option<值>,
+    /// 嵌套求值（`求值()` 内建）时强制把模块级弹出值记入 `上次弹出`。
+    pub 强制回显: usize,
     /// 模块搜索目录（按顺序查找 `<名字>.y`）。
     pub 脚本目录: Vec<std::path::PathBuf>,
     /// 正在执行的模块名栈（栈顶是当前模块），相对导入靠它算基准包。
@@ -278,6 +280,7 @@ impl 虚拟机 {
             交互回显: false,
             性能: None,
             上次弹出: None,
+            强制回显: 0,
             生成器栈: Vec::new(),
             上次让出: None,
             生成器已完成: false,
@@ -475,7 +478,9 @@ fn 切片显示(下界: &Option<Box<值>>, 上界: &Option<Box<值>>, step: &Opt
     pub fn 运行交互代码(&mut self, 代码值: Rc<代码对象>) -> Result<值, 运行时错误> {
         self.上次弹出 = None;
         self.交互回显 = true;
+        self.强制回显 += 1;
         let 结果值2 = self.运行代码(代码值);
+        self.强制回显 -= 1;
         self.交互回显 = false;
         match 结果值2 {
             Ok(值::空) => Ok(self.上次弹出.take().unwrap_or(值::空)),
@@ -1210,7 +1215,7 @@ fn 切片显示(下界: &Option<Box<值>>, 上界: &Option<Box<值>>, step: &Opt
             }
             操作::弹出值 => {
                 let v = 帧!().栈.pop();
-                if self.交互回显 && self.帧列表.len() <= 1 {
+                if self.交互回显 && (self.帧列表.len() <= 1 || self.强制回显 > 0) {
                     self.上次弹出 = v;
                 }
             }

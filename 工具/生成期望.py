@@ -3845,6 +3845,17 @@ except TypeError:
     print("类型错误")
 """
 
+CASES['213_求值与执行'] = r"""
+exec("甲 = 3")
+print(eval("甲 + 4"))
+exec("def 乘二(n):\n    return n * 2")
+print(乘二(5))
+try:
+    eval("1 +")
+except SyntaxError:
+    print("语法错误")
+"""
+
 for name, code in CASES.items():
     src = os.path.join(tmp, name + '.py')
     io.open(src, 'w', encoding='utf-8', newline='').write(code)
