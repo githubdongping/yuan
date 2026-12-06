@@ -2906,6 +2906,62 @@ print(max([3, 1, 2]))
 print(min([3, 1, 2], key=负))
 """
 
+CASES['176_容器语义细节'] = r"""
+甲 = [1, 2]
+乙 = 甲 * 2
+乙[0] = 9
+print(甲, 乙)
+
+丙 = [[1]] * 2
+丙[0].append(2)
+print(int(丙 == [[1, 2], [1, 2]]))
+
+部分 = "a b  c".split()
+print(len(部分), 部分[0], 部分[2])
+print(len("a,b,,c".split(",")))
+print("abcabc".replace("a", "X", 1))
+print("héllo".upper(), "HÉLLO".lower())
+print("abc".center(7, "*"))
+print("abc".rjust(5))
+
+合并 = {1: "a"} | {2: "b"}
+print(len(合并), int(1 in 合并), int(2 in 合并))
+d = {"a": 1}
+d |= {"b": 2}
+print(len(d), int("b" in d))
+
+冰 = frozenset({1, 2})
+print(sorted(list(冰 | {2, 3})))
+print(sorted(list(冰 - {2})))
+print(int(冰 == {1, 2}))
+print(len(frozenset([1, 1, 2])))
+
+print(int("101", 2), int("ff", 16))
+
+s = "abc"
+print(s[::2], s[::-1])
+
+try:
+    {}["k"]
+except KeyError as e:
+    print(int(type(e) == KeyError))
+
+x = 0
+
+
+def 加一():
+    global x
+    x = x + 1
+    return x
+
+
+print(加一(), 加一(), x)
+
+丁 = [1, 2, 3]
+丁.extend([4, 5])
+print(丁)
+"""
+
 for name, code in CASES.items():
     src = os.path.join(tmp, name + '.py')
     io.open(src, 'w', encoding='utf-8', newline='').write(code)

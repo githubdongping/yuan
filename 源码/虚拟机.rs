@@ -4240,6 +4240,10 @@ impl 虚拟机 {
                     }
                     _ => unreachable!(),
                 }
+                // CPython 的 Set 抽象：结果类型跟随左操作数（冻结集合 与 集合 混算时）。
+                if matches!(a, 值::冻结集合(_)) {
+                    return Ok(值::冻结集合(std::rc::Rc::new(输出)));
+                }
                 return Ok(值::新建集合(输出));
             }
         }
@@ -5047,6 +5051,8 @@ impl 虚拟机 {
             let 子集 = 甲.iter().all(|x| 集合含(b, x));
             let 超集 = 乙.iter().all(|x| 集合含(a, x));
             let 结果 = match 操作 {
+                相等 => Some(子集 && 超集),
+                不等 => Some(!(子集 && 超集)),
                 小于 => Some(子集 && 甲.len() < 乙.len()),
                 小于等于 => Some(子集),
                 大于 => Some(超集 && 甲.len() > 乙.len()),
