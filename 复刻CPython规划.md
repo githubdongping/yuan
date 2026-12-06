@@ -129,7 +129,7 @@ CPython 3.12 本体约 **50 万行 C**，标准库约 **40 万行 Python**。源
 
 | 线 | 状态 | 位置 |
 |---|---|---|
-| 静态类型检查 | 代码与文档保留，默认关闭，不再扩展 | `源码/类型检查.rs`；README「静态类型检查」一节 |
+| 静态类型检查 | 代码与文档保留，默认关闭，不再扩展 | `源码/前端/类型检查.rs`；README「静态类型检查」一节 |
 | 底层编程（指针/结构/FFI） | **仅规划**，未实施任何代码 | `D:\8\源语言\底层编程规划.md` |
 
 两条线在 P1（大整数）落地后都需要重新核对兼容性，届时单独排期。
@@ -138,31 +138,31 @@ CPython 3.12 本体约 **50 万行 C**，标准库约 **40 万行 Python**。源
 
 ### 第 96 轮：语言语义 — 字典视图对象
 
-- `源码/值.rs`：新增 `Value::DictView(Rc<RefCell<PyDict>>, u8)`（0 键 / 1 值 / 2 项），
+- `源码/运行时/值.rs`：新增 `Value::DictView(Rc<RefCell<PyDict>>, u8)`（0 键 / 1 值 / 2 项），
   真值、类型名、`PartialEq`（同类按内容、键视图与集合/冻结集合按内容）、`Hash`（不可哈希）、
   `dict_view_items()` 辅助函数。
-- `源码/内建类型.rs`：`d.键视图()`/`值视图`/`项视图` 改返回视图（不再是列表快照），
+- `源码/运行时/内建类型.rs`：`d.键视图()`/`值视图`/`项视图` 改返回视图（不再是列表快照），
   新增 `字典键视图`/`字典值视图`/`字典项视图` 三个类型对象。
-- `源码/虚拟机.rs`：`type_of` 按视图种类返回类型；`get_iter`/`iterate_to_vec`/`contains`/`repr_of`/`to_str` 支持视图。
+- `源码/运行时/虚拟机.rs`：`type_of` 按视图种类返回类型；`get_iter`/`iterate_to_vec`/`contains`/`repr_of`/`to_str` 支持视图。
 - 用例 `86_字典视图`（列表化、长度、成员、与集合相等、空视图为假、按项遍历）。
 - 说明：视图是「快照式」的（取视图时生成内容），后续字典修改不会反映到已取出的视图；
   CPython 的视图是实时视图，此处差异已在限制表记录。集合运算（`k & s`）暂未提供。
 
 ### 第 97 轮：语言语义 — memoryview 转换（cast）
 
-- `源码/内建类型.rs` 的 `内存视图` 类型加方法 `转换/cast(格式)`：按 `<`/`>`/`=` 字节序把可见字节
+- `源码/运行时/内建类型.rs` 的 `内存视图` 类型加方法 `转换/cast(格式)`：按 `<`/`>`/`=` 字节序把可见字节
   解码成数值列表，支持 `B b H h I i L l Q q f d`（单格式字符）。返回 `Value::List`（非新视图）。
 - 用例 `87_内存视图转换`（B/H/I 三种格式，与 CPython `list(v.cast(...))` 一致）。
 - 说明：多维/`shape`/写回都不支持，已记录在 README 限制表。
 
 ### 第 98 轮：工具链 — 调试器增强（步出）
 
-- `源码/虚拟机.rs` 的 `调试状态` 加 `步出深度`；`调试检查` 在当前帧深度低于它时停下。
+- `源码/运行时/虚拟机.rs` 的 `调试状态` 加 `步出深度`；`调试检查` 在当前帧深度低于它时停下。
 - 交互命令新增 `步出`/`finish`：执行到当前函数返回。README 调试器命令表同步。
 
 ### 第 99 轮：集合运算符与字典视图集合运算
 
-- `源码/虚拟机.rs` 的 `binary_op` 新增集合类运算：`|` 并、`&` 交、`-` 差、`^` 对称差，
+- `源码/运行时/虚拟机.rs` 的 `binary_op` 新增集合类运算：`|` 并、`&` 交、`-` 差、`^` 对称差，
   对 `集合`/`冻结集合`/字典视图都生效（之前只有 `并集`/`交集`/`差集` 方法与 `==`，运算符直接报
   「不支持的运算」）；辅助 `set_like_items()`。
 - 字典视图因此支持 `k & 集合` 等；用例 `88_集合运算`。
@@ -192,7 +192,7 @@ P7：六批（默认字典/命名元组/双端队列 → shutil/tempfile/glob �
 
 ### 第 1 轮：P1 的两个致命缺口已修（A 大整数、B 惰性范围）
 
-**A. 任意精度整数**（新增 `源码/大整数.rs`，527 行）
+**A. 任意精度整数**（新增 `源码/运行时/大整数.rs`，527 行）
 
 - `大整数 { 负: bool, 位: Vec<u32> }`，base 2^32 小端；加减乘、二进制长除法、快速幂、左移、十进制/任意基数文本互转、比较。
 - 接进 `Value`：新增 `Big(Rc<大整数>)` 变体。**不变式**：能被 `i64` 表示的数永远以 `Int` 形式存在，所以 `Big` 只会出现在超出 64 位的地方。
@@ -323,20 +323,20 @@ P7：六批（默认字典/命名元组/双端队列 → shutil/tempfile/glob �
 ### 第 8 轮：P3 `回溯` 对象
 
 - 异常实例的 `__回溯__` 从字符串升级为对象：新类型 `回溯`（`内建类型.rs` 注册），实例字段 `文件名`、`行号`、`函数名`、`下一层`。
-- `Op::Raise` 记录抛出帧，异常跨帧传播时每次覆盖成更完整的一条链（`Vm::attach_traceback` 一类逻辑，见 `源码/虚拟机.rs:433` 起）；同一帧重复记录会去重。
+- `Op::Raise` 记录抛出帧，异常跨帧传播时每次覆盖成更完整的一条链（`Vm::attach_traceback` 一类逻辑，见 `源码/运行时/虚拟机.rs:433` 起）；同一帧重复记录会去重。
 - 注意：源语言 的 `下一层` 从最外帧往更内的帧走，与 CPython `tb_next`（最内→外）方向相反——这是本实现与 CPython 的已知差异，一致性用例按本实现方向写。
 - **验收**：新增一致性用例 `10_回溯`（内函数/外函数两层调用后逐层数帧、检查 `行号`/`函数名`/`下一层`），输出与 CPython 孪生体逐字符一致（`最内 内函数 层数 3` / `行号正 真` / `二层 外函数` / `有回溯 真`）；`cargo test` 44 + 1 全绿。
 
 ### 第 9 轮：P3 `捕获*` 与异常组（`except*`）
 
-- 语法：`捕获* 类别 作为 名字:`（`ExceptHandler` 加 `is_group` 标志）。分派不再「先匹配先赢」：每个分支都拿**剩余**子异常再拆一遍（`compile_star_dispatch`，`源码/编译器.rs:1070` 起）；分支体结束后跳到下一分支判断，最后用 `Op::StarEnd` 收尾，没人认领的剩余子异常重新包成组抛出。
-- `ExceptionGroup` / `BaseExceptionGroup` 以 `异常组` / `基础异常组` 注册进内建异常表；实例化时按形状识别第二个参数（列表/元组）并挂 `异常`、`消息` 字段（`源码/虚拟机.rs:4114` 起）；空序列按 CPython 报 `ValueError`。
+- 语法：`捕获* 类别 作为 名字:`（`ExceptHandler` 加 `is_group` 标志）。分派不再「先匹配先赢」：每个分支都拿**剩余**子异常再拆一遍（`compile_star_dispatch`，`源码/编译/编译器.rs:1070` 起）；分支体结束后跳到下一分支判断，最后用 `Op::StarEnd` 收尾，没人认领的剩余子异常重新包成组抛出。
+- `ExceptionGroup` / `BaseExceptionGroup` 以 `异常组` / `基础异常组` 注册进内建异常表；实例化时按形状识别第二个参数（列表/元组）并挂 `异常`、`消息` 字段（`源码/运行时/虚拟机.rs:4114` 起）；空序列按 CPython 报 `ValueError`。
 - 拆分/成组/重抛协议放在 `源码/异常组.y`（解释器启动时执行、装进内建模块表），VM 用 `excgroup_call("剥"/"拆开"/"成组"/"重抛", ...)` 调用。单个匹配时绑定元素本身（CPython 绑一元素组，已知差异）。
 - **验收**：新增一致性用例 `11_异常组`（多分支拆分、部分剩余重抛、普通异常包组、自定义未匹配异常触发重抛），输出与 CPython `except*` 孪生体逐字符一致；`cargo test` 44 + 1 全绿。
 
 ### 第 10 轮：P4 第一批 `字节数组`（`bytearray`）
 
-- `Value` 新增 `ByteArray(Rc<RefCell<Vec<u8>>>)`（可变按引用、相等按身份，与列表一致）；`Display` 为 `bytearray(b'...')`（可打印字符原样，`'`/`\`/换行/制表转义，其余 `\xNN`，见 `源码/虚拟机.rs` 的 `bytearray_repr`）。
+- `Value` 新增 `ByteArray(Rc<RefCell<Vec<u8>>>)`（可变按引用、相等按身份，与列表一致）；`Display` 为 `bytearray(b'...')`（可打印字符原样，`'`/`\`/换行/制表转义，其余 `\xNN`，见 `源码/运行时/虚拟机.rs` 的 `bytearray_repr`）。
 - `字节数组` 类型注册（`内建类型.rs`，`TypeKind::Object`），实例化按名走 `instantiate` 的 `"字节数组"` 分支：无参→空；整数→零字节（负数 `ValueError`）；文本→UTF-8；字节串/字节数组→拷贝；其他可迭代→逐项 `byte_from_value`（0..=255，越界 `ValueError`）。`字节串` 构造也同步支持字节数组/整数序列。
 - 方法表（中英双名）：`添加/append`、`扩展/extend`、`插入/insert`、`弹出/pop`、`移除/remove`、`清空/clear`、`反转/reverse`、`排序/sort`（`负序`/`reverse` 关键字；CPython `bytearray` 本身没有 `sort`，这是 源语言 的扩展）、`复制/copy`、`计数/count`、`索引/index`、`解码/decode`（严格 UTF-8）、`十六进制/hex`。
 - 长度/真值/迭代/下标/切片/`列表(...)`/`repr` 全部接通；与字节串比较按内容（`bytearray(b"ab") == b"ab"` 为真）。
@@ -403,7 +403,7 @@ P7：六批（默认字典/命名元组/双端队列 → shutil/tempfile/glob �
 
 ### 第 18 轮：P5 第一批 `迭代工具`（itertools）
 
-- `源码/标准库.rs` 新增 `build_itertools()`，模块名「迭代工具」（英文别名 `itertools`），注册进 `install()`。
+- `源码/标准库/标准库.rs` 新增 `build_itertools()`，模块名「迭代工具」（英文别名 `itertools`），注册进 `install()`。
 - 函数（全部返回 `Value::Iterator(IteratorSource::Seq)`；把可迭代对象物化后生成，惰性语义与 CPython 的迭代器在结果上一致）：
   `链`/`chain`、`切片迭代`/`islice`（支持 `(可, 止)`、`(可, 起, 止)`、`(可, 起, 止, 步)`）、`重复`/`repeat`、`累加`/`accumulate`（可选二元函数）、`压缩`/`zip_longest`（`填充值`/`fillvalue` 关键字）、`组合`/`combinations`、`排列`/`permutations`（递归实现）、`乘积`/`product`、`星图`/`starmap`。
 - 已知差异：`计数`/`循环`/`分组` 等无限迭代器未实现；返回物化迭代器（内存占用与 CPython 惰性不同）。
@@ -411,7 +411,7 @@ P7：六批（默认字典/命名元组/双端队列 → shutil/tempfile/glob �
 
 ### 第 19 轮：P5 第二批 `集合工具`（collections）
 
-- `源码/标准库.rs` 新增 `build_collections()`，模块名「集合工具」（英文别名 `collections`），注册进 `install()`。
+- `源码/标准库/标准库.rs` 新增 `build_collections()`，模块名「集合工具」（英文别名 `collections`），注册进 `install()`。
 - 函数：
   - `计数器`/`counter`：返回普通字典（键→出现次数），可直接 `计[键]` 取值、`长度(计)`；CPython 的 `Counter` 是 dict 子类，这里用普通字典近似。
   - `最常见`/`most_common`：对计数器字典按次数降序返回 `[(键, 次数), …]`，可选第二个参数限制条数。
@@ -421,13 +421,13 @@ P7：六批（默认字典/命名元组/双端队列 → shutil/tempfile/glob �
 
 ### 第 20 轮：P5 第三批 `数学` 补齐
 
-- `源码/标准库.rs` 的 `数学` 模块补齐：常量 `二倍圆周率`/`tau`；函数 `是否近似`/`isclose`（支持 `rel_tol`/`abs_tol` 位置参数）、`整数开方`/`isqrt`、`组合数`/`comb`、`排列数`/`perm`（第二参可省略）、`连乘`/`prod`（对任意可相乘类型走 `binary_op`）、`浮点余数`/`fmod`（C 语言余数语义，与 `%` 不同）、`复制符号`/`copysign`、`欧几里得距离`/`dist`、`最小公倍数`/`lcm`、`对数1加`/`log1p`、`自然幂减一`/`expm1`。
+- `源码/标准库/标准库.rs` 的 `数学` 模块补齐：常量 `二倍圆周率`/`tau`；函数 `是否近似`/`isclose`（支持 `rel_tol`/`abs_tol` 位置参数）、`整数开方`/`isqrt`、`组合数`/`comb`、`排列数`/`perm`（第二参可省略）、`连乘`/`prod`（对任意可相乘类型走 `binary_op`）、`浮点余数`/`fmod`（C 语言余数语义，与 `%` 不同）、`复制符号`/`copysign`、`欧几里得距离`/`dist`、`最小公倍数`/`lcm`、`对数1加`/`log1p`、`自然幂减一`/`expm1`。
 - 大整数结果超出 64 位时报 `OverflowError`（`组合数`/`排列数`）。
 - **验收**：新增一致性用例 `22_数学`（11 行，浮点结果用 `整数(…)` 包裹以规避 `0.0`/`5.0` 的显示差异），与 CPython 孪生体逐字符一致；`cargo test` 44 + 1（22 个一致性用例）全绿。
 
 ### 第 21 轮：P5 第四批 `正则`（自研小型引擎）
 
-- 硬约束「不引入第三方 crate」，因此在 `源码/标准库.rs` 自研小型正则引擎：解析为 `ReNode`（字符/`.`/字符类/锚点/分组/连接/交替/量词），匹配用「所有可能结束位置」的回溯求解，`re_find` 取最远结束位置实现贪婪最左匹配。
+- 硬约束「不引入第三方 crate」，因此在 `源码/标准库/标准库.rs` 自研小型正则引擎：解析为 `ReNode`（字符/`.`/字符类/锚点/分组/连接/交替/量词），匹配用「所有可能结束位置」的回溯求解，`re_find` 取最远结束位置实现贪婪最左匹配。
 - 模块「正则」（别名 `re`）函数：`搜索`/`search`、`全部匹配`/`findall`、`替换`/`sub(pattern, repl, subject)`、`分割`/`split`、`是否匹配`/`ismatch`（布尔）、`全匹配`/`fullmatch`。
 - 支持：字面量、`.`、`[abc]`/`[a-z]`/`[^…]`、`\d \D \w \W \s \S`、`\n \t \r`、`^ $`、分组 `( … )`（不捕获）、交替 `|`、贪婪量词 `* + ?`。
 - 不支持（计划后续）：反向引用、前后环视（`{m,n}`、非贪婪量词、捕获组见第 23 轮）。
@@ -435,9 +435,9 @@ P7：六批（默认字典/命名元组/双端队列 → shutil/tempfile/glob �
 
 ### 第 22 轮：P5 第五批 `函数工具`（functools 核心）
 
-- `源码/值.rs` 新增 `Partial(Rc<Partial>)` 变体与 `pub struct Partial { func, args }`（真值/`type_name`/相等/哈希/Debug 全补齐）。
-- `源码/虚拟机.rs`：`type_of`（归入 `对象`）、`call_value` 增加 `Value::Partial` 分支（绑定实参拼在调用实参前）、`repr_of` → `部分(目标, [已绑实参…])`。
-- `源码/标准库.rs` 新增模块「函数工具」（别名 `functools`）：`归约`/`reduce(f, iterable, initial?)`、`部分`/`partial(f, *args)`。
+- `源码/运行时/值.rs` 新增 `Partial(Rc<Partial>)` 变体与 `pub struct Partial { func, args }`（真值/`type_name`/相等/哈希/Debug 全补齐）。
+- `源码/运行时/虚拟机.rs`：`type_of`（归入 `对象`）、`call_value` 增加 `Value::Partial` 分支（绑定实参拼在调用实参前）、`repr_of` → `部分(目标, [已绑实参…])`。
+- `源码/标准库/标准库.rs` 新增模块「函数工具」（别名 `functools`）：`归约`/`reduce(f, iterable, initial?)`、`部分`/`partial(f, *args)`。
 - **验收**：`24_函数工具`（6 行）与 CPython 孪生体一致；`cargo test` 44 + 1（24 个用例）全绿。
 
 ### 第 23 轮：P5 `正则` 进阶（捕获组 / 非贪婪 / 反向引用）
@@ -466,7 +466,7 @@ P7：六批（默认字典/命名元组/双端队列 → shutil/tempfile/glob �
 - 浮点输出补 `.0`（`1.0` 不再输出成 `1`），仍与 CPython 的 `json.dumps` 一致到常见精度。
 - 已知差异：紧凑输出用 `,`/`:`（CPython 默认 `, `/`: `），测试里孪生体用 `separators=(',',':')` 对齐；`美化` 的键值分隔是 `": "`，与 CPython `indent` 模式一致。
 - **验收**：`28_JSON`（9 行：中文键值 ASCII 化、代理对、`保证ASCII=假`、往返解析、`美化`、`缩进=4`、浮点 `.0`），与 CPython 孪生体一致；`cargo test` 44 + 1（28 个用例）全绿。
-- 事故记录：把 JSON 段整体替换时 `src.index('// -- 系统')` 匹配到了 JSON 之前的同名分隔线，导致整段重复；用「prefix + 从系统段重放的 tail」重建 `源码/标准库.rs` 修复（编译通过、用例全绿）。
+- 事故记录：把 JSON 段整体替换时 `src.index('// -- 系统')` 匹配到了 JSON 之前的同名分隔线，导致整段重复；用「prefix + 从系统段重放的 tail」重建 `源码/标准库/标准库.rs` 修复（编译通过、用例全绿）。
 
 ### 第 27 轮：P5 `日期` 补齐
 
@@ -546,7 +546,7 @@ P7：六批（默认字典/命名元组/双端队列 → shutil/tempfile/glob �
 
 ### 第 40 轮：内建函数补齐（属性与进制）
 
-- 新增内建函数：`获取属性`/`getattr`（带默认值）、`设置属性`/`setattr`、`有属性`/`hasattr`、`十六进制文本`/`hex`、`八进制文本`/`oct`、`二进制文本`/`bin`（`源码/内建函数.rs`，走 `Vm::get_attr`/`set_attr`）。
+- 新增内建函数：`获取属性`/`getattr`（带默认值）、`设置属性`/`setattr`、`有属性`/`hasattr`、`十六进制文本`/`hex`、`八进制文本`/`oct`、`二进制文本`/`bin`（`源码/运行时/内建函数.rs`，走 `Vm::get_attr`/`set_attr`）。
 - 新增 `测试\一致性\43_内建函数.y`：类实例属性读写/存在性/默认值、三种进制转换与负数/零；CPython 孪生体 `getattr`/`setattr`/`hasattr`/`hex`/`oct`/`bin`；一致；`cargo test` 44 + 1（43 个用例）全绿。
 - 坑：`Value::Str` 是 `Rc<str>`，构造用 `Rc::from(String)`；进制格式化别用 `{:x}` 一把梭，按基数取数字（`to_radix`）。
 
@@ -559,46 +559,46 @@ P7：六批（默认字典/命名元组/双端队列 → shutil/tempfile/glob �
 
 ### 第 42 轮：语言语义一致性用例（`匹配` 语句）
 
-- 重写 `源码\编译器.rs` 的 `compile_pattern_test`：`Or` 按 `PopJumpIfFalse` 语义（该指令总是弹栈）逐分支短路；`Sequence` 先比长度（新增指令 `Op::Len`，`源码\字节码.rs` + `srcm.rs` + `stack_effect`）再逐元素 `GetItem` 后递归匹配；`Mapping` 先 `键 在 对象`（注意 `Compare(In)` 的实参顺序：栈上先键后对象）再取键值匹配，`**rest` 暂时捕获整份字典拷贝（近似）。
+- 重写 `源码\编译\编译器.rs` 的 `compile_pattern_test`：`Or` 按 `PopJumpIfFalse` 语义（该指令总是弹栈）逐分支短路；`Sequence` 先比长度（新增指令 `Op::Len`，`源码\编译\字节码.rs` + `srcm.rs` + `stack_effect`）再逐元素 `GetItem` 后递归匹配；`Mapping` 先 `键 在 对象`（注意 `Compare(In)` 的实参顺序：栈上先键后对象）再取键值匹配，`**rest` 暂时捕获整份字典拷贝（近似）。
 - 修或模式解析：值模式只解析到「按位或」之下（`parse_bitxor`），顶层 `|` 留给或模式。
 - 新增 `测试\一致性\45_匹配.y`：常量/序列捕获/或模式/映射模式/守卫/通配；与 CPython 孪生体一致；`cargo test` 44 + 1（45 个用例）全绿。
 - 星号捕获（`[首, *其余]`，须在最后一位）与类模式（`为 点(x=px, y=py)`，按关键字属性匹配；按位置参数暂不支持）均已支持。
 
 ### 第 43 轮：异常链渲染（顶层错误输出）
 
-- `源码\错误.rs`：`RuntimeError` 增加 `cause`（显式原因）、`context`（隐式上下文）、`suppress_context`（`从 空`）。
+- `源码\编译\错误.rs`：`RuntimeError` 增加 `cause`（显式原因）、`context`（隐式上下文）、`suppress_context`（`从 空`）。
 - `srcm.rs`：新增 `instance_failure`（把异常实例连同 `__原因__`/`__上下文__`/`__回溯__` 递归转成 `RuntimeError`）、`entries_of`（`回溯` 实例链 → 帧列表）、`sync_chain_from_instance`（抛出处理器写完实例字典后同步链信息）。
-- `源码\主程序.rs`：`print_runtime_error` 改为递归 `render_failure`：先打印更早的异常，再打「以上异常是以下异常的直接原因：」或「以上异常是处理以下异常时发生的：」，最后打印本异常的帧与消息（与 CPython 的 `The above exception was the direct cause of ...` 对应）。
+- `源码\宿主\主程序.rs`：`print_runtime_error` 改为递归 `render_failure`：先打印更早的异常，再打「以上异常是以下异常的直接原因：」或「以上异常是处理以下异常时发生的：」，最后打印本异常的帧与消息（与 CPython 的 `The above exception was the direct cause of ...` 对应）。
 - 验证：`raise ... from` 与 `except` 内隐式上下文两种链都正确显示两层回溯；`cargo test` 44 + 1（45 个用例）全绿。
 
 ### 第 44 轮：`属性`（property）数据描述符
 
-- `源码\内建类型.rs`：新增 `property_type`（类型名「属性」，基类「对象」），其类型字典注册 `__获取描述器__`（`prop_get`）与 `__设置描述器__`（`prop_set`）；`BuiltinTypes` 加 `pub property_type` 字段。
+- `源码\运行时\内建类型.rs`：新增 `property_type`（类型名「属性」，基类「对象」），其类型字典注册 `__获取描述器__`（`prop_get`）与 `__设置描述器__`（`prop_set`）；`BuiltinTypes` 加 `pub property_type` 字段。
 - `prop_get`：从实例字典取「获取器」并 `call_value(获取器, [实例])`；`prop_set`：取「设置器」并 `call_value(设置器, [实例, 值])`，没有设置器时报 `AttributeError`「属性不可设置（没有设置器）」。
-- `源码\内建函数.rs`：新增内建函数 `属性`（英文 `property`，即 `bi_property`），参数 `(获取器, 设置器?)` 返回「属性」类型的实例，实例字典保存 `获取器`/`设置器`（缺省 `空`）。利用已有的描述符协议（`虚拟机.rs` 里 `__获取描述器__`/`__设置器__` 的绑定逻辑）实现 `obj.attr` 与 `obj.attr = v` 的自动分派。
+- `源码\运行时\内建函数.rs`：新增内建函数 `属性`（英文 `property`，即 `bi_property`），参数 `(获取器, 设置器?)` 返回「属性」类型的实例，实例字典保存 `获取器`/`设置器`（缺省 `空`）。利用已有的描述符协议（`虚拟机.rs` 里 `__获取描述器__`/`__设置器__` 的绑定逻辑）实现 `obj.attr` 与 `obj.attr = v` 的自动分派。
 - 一致性用例 `测试\一致性\46_属性.y`（双向属性：读 `3`、写 `4` 后读 `8`；只读属性读取 `名:张三`、赋值抛 `属性错误`），与 CPython 孪生体（`@property`/`@半径.setter`/`property(_取名)`）一致；`cargo test` 44 + 1（46 个用例）全绿。
 
 ### 第 45 轮：`类方法`（classmethod）与 `静态方法`（staticmethod）
 
-- `源码\内建类型.rs`：新增 `classmethod_type`（「类方法」）与 `staticmethod_type`（「静态方法」）两种类型，各自类型字典注册 `__获取描述器__`：`cm_get` 把保存的函数绑定到**类**（`BoundMethod { func, self_obj: 类 }`），`sm_get` 原样返回函数；`BuiltinTypes` 加对应两个字段；新增辅助 `descriptor_func`。
-- `源码\内建函数.rs`：新增内建 `类方法`/`classmethod`（`bi_classmethod`）与 `静态方法`/`staticmethod`（`bi_staticmethod`），返回描述符实例（字典里存 `函数`）。
+- `源码\运行时\内建类型.rs`：新增 `classmethod_type`（「类方法」）与 `staticmethod_type`（「静态方法」）两种类型，各自类型字典注册 `__获取描述器__`：`cm_get` 把保存的函数绑定到**类**（`BoundMethod { func, self_obj: 类 }`），`sm_get` 原样返回函数；`BuiltinTypes` 加对应两个字段；新增辅助 `descriptor_func`。
+- `源码\运行时\内建函数.rs`：新增内建 `类方法`/`classmethod`（`bi_classmethod`）与 `静态方法`/`staticmethod`（`bi_staticmethod`），返回描述符实例（字典里存 `函数`）。
 - 一致性用例 `测试\一致性\47_类方法.y`：`温度` 类里 `从开尔文 = 类方法(_从开尔文)`（参数名 `本类`，不能用关键字 `类`）、`说明单位 = 静态方法(_说明单位)`；输出 `25摄氏`、`25摄氏`、`摄氏度 摄氏度`，与 CPython 孪生体（`@classmethod`/`@staticmethod`）一致；`cargo test` 44 + 1（47 个用例）全绿。
 
 ### 第 46 轮：正则 `替换` 支持可调用对象
 
-- `源码\标准库.rs` 的 `re_sub`：第二个参数为可调用对象（`函数`/`内建`/`绑定方法`/`部分`）时，逐处匹配调用 `vm.call_value(repl, [匹配文本])`，返回文本作为替换；返回非文本报 `TypeError`「替换函数必须返回文本」；非文本非函数报 `TypeError`「替换 的第二个参数必须是文本或函数」。文本替换路径（含 `\1` 分组引用）保持不变。
+- `源码\标准库\标准库.rs` 的 `re_sub`：第二个参数为可调用对象（`函数`/`内建`/`绑定方法`/`部分`）时，逐处匹配调用 `vm.call_value(repl, [匹配文本])`，返回文本作为替换；返回非文本报 `TypeError`「替换函数必须返回文本」；非文本非函数报 `TypeError`「替换 的第二个参数必须是文本或函数」。文本替换路径（含 `\1` 分组引用）保持不变。
 - 一致性用例 `测试\一致性\48_正则替换函数.y`（匿名函数取匹配文本、限次替换、`词.大写()`），与 CPython 孪生体（`re.sub(..., lambda m: ...)`）一致；`cargo test` 44 + 1（48 个用例）全绿。
 
 ### 第 47 轮：`路径库`（pathlib 轻量）
 
-- `源码\标准库.rs` 新增 `build_pathlib()`（模块名「路径库」，别名 `pathlib`）：`当前目录`/`cwd`、`家目录`/`home`、`连接`/`join`、`名字`/`name`、`父目录`/`parent`、`后缀`/`suffix`（带点）、`是否存在`/`exists`、`是文件`/`is_file`、`是目录`/`is_dir`（后三个返回真/假）。辅助 `pb_text`。
+- `源码\标准库\标准库.rs` 新增 `build_pathlib()`（模块名「路径库」，别名 `pathlib`）：`当前目录`/`cwd`、`家目录`/`home`、`连接`/`join`、`名字`/`name`、`父目录`/`parent`、`后缀`/`suffix`（带点）、`是否存在`/`exists`、`是文件`/`is_file`、`是目录`/`is_dir`（后三个返回真/假）。辅助 `pb_text`。
 - `install()` 模块数组 12→13；`is_builtin_module` 加 `路径库`/`pathlib`；别名表加 `("pathlib", "路径库")`。
 - 一致性用例 `测试\一致性\49_路径库.y`：临时目录建文件后检查存在/是文件/是目录/名字/后缀/父目录名，最后清理；与 CPython 孪生体（`os.makedirs`/`os.path.exists`/`basename`/`splitext`）一致；`cargo test` 44 + 1（49 个用例）全绿。
 
 ### 第 48 轮：多重 `使用`（with）语句
 
 - 发现 `使用 A() 作为 a, B() 作为 b:` 解析报错「期望 ':'，却遇到 '作为'」：`parse_with` 的 `作为` 分支用 `parse_target_list()`，把逗号当成了目标元组，吞掉了后续 with 项。
-- 修法（`源码\解析器.rs` 的 `parse_with`）：目标改用 `parse_target_item()`（单目标），逗号留给 with 项分隔；不支持 `作为 (x, y)`（CPython 也少用，注释已注明）。
+- 修法（`源码\前端\解析器.rs` 的 `parse_with`）：目标改用 `parse_target_item()`（单目标），逗号留给 with 项分隔；不支持 `作为 (x, y)`（CPython 也少用，注释已注明）。
 - 行为验证：`进 甲` → `进 乙` → `体 甲 乙` → `出 乙` → `出 甲`（先进入的后退出，与 CPython 一致）。
 - 一致性用例 `测试\一致性\\50_多重使用.y`，与 CPython 孪生体逐字符一致；`cargo test` 44 + 1（50 个用例）全绿。
 
@@ -609,7 +609,7 @@ P7：六批（默认字典/命名元组/双端队列 → shutil/tempfile/glob �
 
 ### 第 50 轮：正则匹配对象形态（`搜索对象`/`search_match`）
 
-- `源码\标准库.rs` 新增 `re_search_object`：返回字典形式的匹配对象 `{文本, 起始, 结束, 分组}`（`起始`/`结束` 是字符下标，`分组` 是捕获组文本列表、未参与为空文本），无匹配返回 `空`；`build_re` 注册 `搜索对象`/`search_match`。
+- `源码\标准库\标准库.rs` 新增 `re_search_object`：返回字典形式的匹配对象 `{文本, 起始, 结束, 分组}`（`起始`/`结束` 是字符下标，`分组` 是捕获组文本列表、未参与为空文本），无匹配返回 `空`；`build_re` 注册 `搜索对象`/`search_match`。
 - 一致性用例 `测试\一致性\52_正则对象.y`（`([0-9]{4})-([0-9]{2})` 匹配 `日期 2024-03 结束`，打印整体匹配/起止下标/分组拼接/无匹配为空），CPython 孪生体用 `m.group(0)`/`m.span()`/`m.groups()`/`is None`；期望 23 字符一致；`cargo test` 44 + 1（52 个用例）全绿。
 
 ### 第 51 轮：正则单词边界 `\b` / `\B`
@@ -630,7 +630,7 @@ P7：六批（默认字典/命名元组/双端队列 → shutil/tempfile/glob �
 
 ### 第 54 轮：`系统` 模块补齐（分隔符/路径列表/列目录）
 
-- `源码\标准库.rs` 的 `build_system` 新增常量 `路径分隔符`/`sep`（`std::path::MAIN_SEPARATOR`）、`行分隔符`/`linesep`（Windows 为 `\r\n`）、`名称`/`name`（`nt`/`posix`）；新增函数 `路径列表`/`path`（按平台分隔符拆分 `PATH` 环境变量）、`列表目录`/`listdir`（列目录项名字）。
+- `源码\标准库\标准库.rs` 的 `build_system` 新增常量 `路径分隔符`/`sep`（`std::path::MAIN_SEPARATOR`）、`行分隔符`/`linesep`（Windows 为 `\r\n`）、`名称`/`name`（`nt`/`posix`）；新增函数 `路径列表`/`path`（按平台分隔符拆分 `PATH` 环境变量）、`列表目录`/`listdir`（列目录项名字）。
 - 一致性用例 `测试\一致性\56_系统进阶.y`（分隔符长度、行尾、平台名、`PATH` 非空、列目录非空、`是目录(当前目录())`），与 CPython 孪生体一致；`cargo test` 44 + 1（56 个用例）全绿。
 
 ### 第 55 轮：正则 `转义` 与 `\A`/`\Z`
@@ -640,23 +640,23 @@ P7：六批（默认字典/命名元组/双端队列 → shutil/tempfile/glob �
 
 ### 第 56 轮：`哈希`（SHA-256）
 
-- 零依赖手写 SHA-256：`sha256_digest(&[u8]) -> [u8; 32]`（标准 64 轮压缩、big-endian 长度填充，常量表 `SHA256_K`）。`源码\标准库.rs` 新增 `build_hash()` 模块 `哈希`：`摘要`（十六进制文本）、`摘要字节`（`字节串` 值）；数据接受文本（UTF-8）/字节串/字节数组。
+- 零依赖手写 SHA-256：`sha256_digest(&[u8]) -> [u8; 32]`（标准 64 轮压缩、big-endian 长度填充，常量表 `SHA256_K`）。`源码\标准库\标准库.rs` 新增 `build_hash()` 模块 `哈希`：`摘要`（十六进制文本）、`摘要字节`（`字节串` 值）；数据接受文本（UTF-8）/字节串/字节数组。
 - 一致性用例 `测试\一致性\58_哈希.y`：`abc`、空串、`源语言`、字节串输入、摘要字节列表；与 CPython `hashlib.sha256(...).hexdigest()` 完全一致；`cargo test` 44 + 1（58 个用例）全绿。
 - 注意：`install()` 里 `系统` 是单独注册的（不在模块数组里），新增模块要么进数组（记得同步长度），要么像 `系统` 一样单独 insert；`is_builtin_module` 与别名表也要同步。
 
 ### 第 57 轮：`编码`（十六进制与 Base64）
 
-- `源码\标准库.rs` `build_codec()` 模块 `编码`：`十六进制化`、`从十六进制`（返回字节串）、`Base64编码`、`Base64解码`（返回字节串）；Base64 用 64 字符表手写编解码，解码忽略空白、校验非法字符与长度。
+- `源码\标准库\标准库.rs` `build_codec()` 模块 `编码`：`十六进制化`、`从十六进制`（返回字节串）、`Base64编码`、`Base64解码`（返回字节串）；Base64 用 64 字符表手写编解码，解码忽略空白、校验非法字符与长度。
 - 一致性用例 `测试\一致性\59_编码.y`（十六进制往返、`abc` 的 Base64、中文 `中` → `5Lit`、解码后十六进制、`字节串("ab")` → `YWI=`），与 CPython `binascii`/`base64` 孪生体一致；`cargo test` 44 + 1（59 个用例）全绿。
 
 ### 第 58 轮：`统计`（statistics 常用集）
 
-- `源码\标准库.rs` 新增 `build_statistics()` 模块「统计」（别名 `statistics`）：`平均值`/`mean`、`中位数`/`median`、`众数`/`mode`、`方差`/`variance`（样本方差）、`总体方差`/`pvariance`、`标准差`/`stdev`、`总体标准差`/`pstdev`；辅助 `stat_values` 把序列转 `f64`，空序列/样本不足报 `StatisticsError`。
+- `源码\标准库\标准库.rs` 新增 `build_statistics()` 模块「统计」（别名 `statistics`）：`平均值`/`mean`、`中位数`/`median`、`众数`/`mode`、`方差`/`variance`（样本方差）、`总体方差`/`pvariance`、`标准差`/`stdev`、`总体标准差`/`pstdev`；辅助 `stat_values` 把序列转 `f64`，空序列/样本不足报 `StatisticsError`。
 - 一致性用例 `测试\一致性\60_统计.y`（奇数/偶数中位数、众数、样本/总体方差、标准差），与 CPython `statistics` 逐字符一致（`总体标准差` 用 `整数(...)` 包一层规避 `2.0` 与 `2` 的显示差异）；`cargo test` 44 + 1（60 个用例）全绿。
 
 ### 第 59 轮：`日历`（calendar 查询）
 
-- `源码\标准库.rs` 新增 `build_calendar()` 模块「日历」（别名 `calendar`）：`月天数`/`month_days`、`一年天数`/`year_days`（闰年 366）、`月首星期`/`first_weekday`（周一 = 0，等价 `calendar.monthrange(y, m)[0]`）、`星期几`/`weekday`；复用 `days_from_civil` 换算（`1970-01-01` 是星期四，`(days + 3) % 7`）。
+- `源码\标准库\标准库.rs` 新增 `build_calendar()` 模块「日历」（别名 `calendar`）：`月天数`/`month_days`、`一年天数`/`year_days`（闰年 366）、`月首星期`/`first_weekday`（周一 = 0，等价 `calendar.monthrange(y, m)[0]`）、`星期几`/`weekday`；复用 `days_from_civil` 换算（`1970-01-01` 是星期四，`(days + 3) % 7`）。
 - 一致性用例 `测试\一致性\61_日历.y`（闰年二月、一年天数、2026-12 月首星期、2026-12-05 星期、1970-01-01），与 CPython `calendar` 一致；`cargo test` 44 + 1（61 个用例）全绿。
 
 ### 第 60 轮：`文件` 字节读写与 `路径.绝对路径`
@@ -706,8 +706,8 @@ P7：六批（默认字典/命名元组/双端队列 → shutil/tempfile/glob �
 ### 第 68 轮：中文关键字别名（`不是`/`不在`/`空值`/`空语句`/`非局部`）
 
 - `源码/语法/tables.rs` 的 `KEYWORDS` 追加 5 条别名：`空值`=None、`空语句`=pass、`非局部`=nonlocal、`不是`=is not、`不在`=not in；旧名（`空`/`无操作`/`外层`/`是 非`/`非 在`）全部保留。
-- `源码/语法/mod.rs`：`Kw` 增加 `IsNot`、`NotIn`；`english()`/`chinese()`/`kw_from_english` 同步。`源码/解析器.rs` 的比较运算改为 `at_kw(Kw::IsNot)`/`at_kw(Kw::NotIn)`，`不是`/`不在` 从「名字拼装」升级为真正的关键字；`让出 从 expr`（`yield from`）原本已支持。
-- **顺带修复既有 bug**：`nonlocal` 只写不读时失效——`源码/符号表.rs` 的 `resolve` 第一遍收集名字时只取 `used ∪ bound`，`nonlocal` 名字不在其中，导致内层只赋值时符号缺失、写入落到了全局。修复：名字集合追加 `.chain(table.scopes[i].nonlocals.iter())`，声明即登记为自由变量，外层升级为闭包单元。
+- `源码/语法/mod.rs`：`Kw` 增加 `IsNot`、`NotIn`；`english()`/`chinese()`/`kw_from_english` 同步。`源码/前端/解析器.rs` 的比较运算改为 `at_kw(Kw::IsNot)`/`at_kw(Kw::NotIn)`，`不是`/`不在` 从「名字拼装」升级为真正的关键字；`让出 从 expr`（`yield from`）原本已支持。
+- **顺带修复既有 bug**：`nonlocal` 只写不读时失效——`源码/前端/符号表.rs` 的 `resolve` 第一遍收集名字时只取 `used ∪ bound`，`nonlocal` 名字不在其中，导致内层只赋值时符号缺失、写入落到了全局。修复：名字集合追加 `.chain(table.scopes[i].nonlocals.iter())`，声明即登记为自由变量，外层升级为闭包单元。
 - 这些别名是 源语言 的中文扩展（CPython 没有），英文写法不受影响；README 关键字表同步更新。
 - **验收**：`测试\一致性8_新关键字.y`（非局部只写、`不是`/`不在`/`空值`/`空语句`/`让出 从`），CPython 孪生体 `CASES['70_新关键字']`，期望 37 字符；`cargo test` 44 + 1（70 个用例）全绿。
 
@@ -730,38 +730,38 @@ P7：六批（默认字典/命名元组/双端队列 → shutil/tempfile/glob �
 
 ### 第 71 轮：去除英文关键字、符号只认半角
 
-- **英文关键字移除**：`源码/语法/mod.rs` 的 `kw_of` 从「英文或中文」改为**只查中文**；`源码/词法器.rs` 的 `lex_name_or_keyword` 不再产出英文关键字。`if`/`for`/`def`/`class`/`return`/`import`/`from`/`as`/`and`/`or`/`not`/`in`/`is`/`lambda`/`True`/`False`/`None` 等现在是普通标识符（`kw_from_english` 仅作内部中文表→`Kw` 的映射保留）。
-- **符号只认半角**：删除 `源码/词法器.rs` 的全角标点归一化（`FULLWIDTH_PUNCT` → `FULLWIDTH_HINTS`，`norm_at` 不再折叠），`lex_operator` 遇全角符号报「非法的全角符号 '（'，请改用半角符号 '('」；字符串字面量内部的全角字符不受影响。
+- **英文关键字移除**：`源码/语法/mod.rs` 的 `kw_of` 从「英文或中文」改为**只查中文**；`源码/前端/词法器.rs` 的 `lex_name_or_keyword` 不再产出英文关键字。`if`/`for`/`def`/`class`/`return`/`import`/`from`/`as`/`and`/`or`/`not`/`in`/`is`/`lambda`/`True`/`False`/`None` 等现在是普通标识符（`kw_from_english` 仅作内部中文表→`Kw` 的映射保留）。
+- **符号只认半角**：删除 `源码/前端/词法器.rs` 的全角标点归一化（`FULLWIDTH_PUNCT` → `FULLWIDTH_HINTS`，`norm_at` 不再折叠），`lex_operator` 遇全角符号报「非法的全角符号 '（'，请改用半角符号 '('」；字符串字面量内部的全角字符不受影响。
 - **测试源同步**：`测试	6.y`/`t8.y`/`范围.y`/`标准库.y`/`一致性_范围.y`/`一致性7_分组连续.y`/`测试\导入\*.y` 里的英文关键字全部改成中文（`lambda`→`匿名`、`for…in`→`循环…在`、`def`→`定义`、`import`→`导入`、`as`→`作为`）。
 - 验收：`cargo test` 44 + 1（71 个一致性用例）全绿；README 关键字表改为「39 个，只有中文写法」，并注明英文关键字已移除、全角符号会报错。
 
 ### 第 72 轮：运行时 API 只保留中文名（用户「运行时 API只保留中文名」）
 
-- **注册表只登记中文名**：`源码/内建类型.rs` 的 `methods!` 宏只插 `$cn`；`源码/内建函数.rs` 的 `reg_func`/`reg_type` 只插中文；属性/类方法/静态方法三个类型也只挂中文名；常量只留 `真`/`假`/`空值`/`无穷大`（英文 `True`/`False`/`None`/`inf` 不再存在）。
-- **类型查找**：`源码/类型对象.rs` 的 `lookup_special(cn, _en)` 只查中文名；槽表里英文列仅作 Rust 侧对照。
-- **魔术方法**：`源码/虚拟机.rs` 删掉 `__class__`/`__dict__`/`__name__`/`__qualname__`/`__module__`/`__doc__`/`__bases__`/`__mro__`/`__cause__`/`__context__` 等英文分支；`__MRO__` 改名 `__方法解析顺序__`；`__slots__` 改名 `__槽__`；异步协议只认 `__异步迭代__`/`__异步下一个__`/`__异步进入__`/`__异步退出__`（英文 `__aiter__` 等无效）；`复数` 的 `real/imag/abs`、`分数` 的 `numerator/denominator` 英文属性删除。
-- **异常类型名改中文**：`源码/异常.rs` 的 `type_new` 用中文名建类型（`值错误`、`除零错误`、`异常组`……），英文名只留在 `ExceptionRegistry.types` 里做内部查找；新增 `english_name()` 把用户可见名归一成内部英文名，`RuntimeError::exc_type` 比较（`StopIteration`、`GeneratorExit`、`SystemExit` 等）不受影响。异常实例属性：`实参`、`消息`、`原因`、`上下文`、`回溯`、`__名称__`（中文）等。
-- **模块 API**：`源码/标准库.rs` 的 `ModBuilder::func/value` 只插中文；`is_builtin_module` 只匹配中文模块名（不可译的 `JSON`/`CSV` 保留英文原名）；`j_opt_kw` 只认中文参数名。
-- **测试与文档**：`测试\一致性_数据模型.y` 用 `__槽__`；`06_元类.y`/`08_生成器.y` 用 `.添加`/`.获取`/`.拼接`；`09_异步.y` 用中文异步 dunder；`源码\异常.rs` 单测改为断言中文类型名；README 增补「运行时 API 只保留中文名」段。
+- **注册表只登记中文名**：`源码/运行时/内建类型.rs` 的 `methods!` 宏只插 `$cn`；`源码/运行时/内建函数.rs` 的 `reg_func`/`reg_type` 只插中文；属性/类方法/静态方法三个类型也只挂中文名；常量只留 `真`/`假`/`空值`/`无穷大`（英文 `True`/`False`/`None`/`inf` 不再存在）。
+- **类型查找**：`源码/运行时/类型对象.rs` 的 `lookup_special(cn, _en)` 只查中文名；槽表里英文列仅作 Rust 侧对照。
+- **魔术方法**：`源码/运行时/虚拟机.rs` 删掉 `__class__`/`__dict__`/`__name__`/`__qualname__`/`__module__`/`__doc__`/`__bases__`/`__mro__`/`__cause__`/`__context__` 等英文分支；`__MRO__` 改名 `__方法解析顺序__`；`__slots__` 改名 `__槽__`；异步协议只认 `__异步迭代__`/`__异步下一个__`/`__异步进入__`/`__异步退出__`（英文 `__aiter__` 等无效）；`复数` 的 `real/imag/abs`、`分数` 的 `numerator/denominator` 英文属性删除。
+- **异常类型名改中文**：`源码/运行时/异常.rs` 的 `type_new` 用中文名建类型（`值错误`、`除零错误`、`异常组`……），英文名只留在 `ExceptionRegistry.types` 里做内部查找；新增 `english_name()` 把用户可见名归一成内部英文名，`RuntimeError::exc_type` 比较（`StopIteration`、`GeneratorExit`、`SystemExit` 等）不受影响。异常实例属性：`实参`、`消息`、`原因`、`上下文`、`回溯`、`__名称__`（中文）等。
+- **模块 API**：`源码/标准库/标准库.rs` 的 `ModBuilder::func/value` 只插中文；`is_builtin_module` 只匹配中文模块名（不可译的 `JSON`/`CSV` 保留英文原名）；`j_opt_kw` 只认中文参数名。
+- **测试与文档**：`测试\一致性_数据模型.y` 用 `__槽__`；`06_元类.y`/`08_生成器.y` 用 `.添加`/`.获取`/`.拼接`；`09_异步.y` 用中文异步 dunder；`源码\运行时\异常.rs` 单测改为断言中文类型名；README 增补「运行时 API 只保留中文名」段。
 - 验收：`cargo test` 44 + 1（71 个一致性用例）全绿；冒烟：`.upper()`/`导入 hashlib`/`捕获 ValueError` 分别报「属性错误」「模块未找到」「名称错误」，中文 API 正常。
 
 ### 第 73 轮：错误诊断里的中文名提示（用户「“upper” “ValueError” 也要汉化」）
 
 - **别名表**：`源码/语法/mod.rs` 新增 `register_chinese_alias`/`chinese_alias`/`hint_suffix`/`MODULE_HINTS`/`module_chinese_hint`/`seed_chinese_aliases`（`CHINESE_ALIASES: OnceLock<Mutex<HashMap<String,String>>>`）。启动时 `builtins::install` 调用 `seed_chinese_aliases()`，把 `KEYWORDS`/`EXCEPTIONS`/`DUNDER`/`MODULE_HINTS` 的英文名灌进去；运行时由四处注册点补充：`内建类型.rs` 的 `methods!` 宏、`内建函数.rs` 的 `reg_func`/`reg_type`、`标准库.rs` 的 `ModBuilder::func/value`、`异常.rs` 的 `install_names`。
-- **错误信息**（`源码/虚拟机.rs`）：`NameError` → `名字 “ValueError” 没有定义（中文名是 “值错误”）`；属性缺失（7 处）→ `文本 没有属性 “upper”（中文名是 “大写”）`；模块未找到 → `没有找到模块 “json”（中文名是 “JSON”）`；模块属性缺失 → `模块 “数学” 没有属性 “sqrt”（中文名是 “开方”）`。提示通过 `crate::spec::hint_suffix(name)` 追加，没有中文别名时不追加。
+- **错误信息**（`源码/运行时/虚拟机.rs`）：`NameError` → `名字 “ValueError” 没有定义（中文名是 “值错误”）`；属性缺失（7 处）→ `文本 没有属性 “upper”（中文名是 “大写”）`；模块未找到 → `没有找到模块 “json”（中文名是 “JSON”）`；模块属性缺失 → `模块 “数学” 没有属性 “sqrt”（中文名是 “开方”）`。提示通过 `crate::spec::hint_suffix(name)` 追加，没有中文别名时不追加。
 - 验收：`cargo test` 44 + 1（71 个一致性用例）全绿；冒烟四条提示均与上面一致。
 
 ### 第 74 轮：库名尽量中文，起名困难才用英文（用户「我还是想要中文库，尽量不选择英文名，起名困难的不改」）
 
 - **规则**：库名/模块名尽量中文（`数据交换`、`表格`、`哈希`、`编码`、`数学`、`正则`、`系统`……）；只有实在起不出中文名的专名才保留英文原名。算法专名只作为中文名的一部分（`Base64编码`、`摘要`）。
-- `源码/标准库.rs`：`JSON`→`数据交换`、`CSV`→`表格`；`hashlib` 合并回 `哈希`（`摘要`/`摘要字节`）；`binascii`+`base64` 合并回 `编码`（`十六进制化`/`从十六进制`/`Base64编码`/`Base64解码`）；`install()` 模块数组 21→20，`is_builtin_module` 同步；`源码/语法/mod.rs` 的 `MODULE_HINTS` 恢复 `json→数据交换`、`csv→表格`、`base64/binascii→编码`、`hashlib→哈希` 提示（写英文名时仍能提示中文名）。
+- `源码/标准库/标准库.rs`：`JSON`→`数据交换`、`CSV`→`表格`；`hashlib` 合并回 `哈希`（`摘要`/`摘要字节`）；`binascii`+`base64` 合并回 `编码`（`十六进制化`/`从十六进制`/`Base64编码`/`Base64解码`）；`install()` 模块数组 21→20，`is_builtin_module` 同步；`源码/语法/mod.rs` 的 `MODULE_HINTS` 恢复 `json→数据交换`、`csv→表格`、`base64/binascii→编码`、`hashlib→哈希` 提示（写英文名时仍能提示中文名）。
 - 测试：`28_JSON.y` 用 `从 数据交换 导入`；`36_CSV.y` 用 `表格.*`；`58_哈希.y` 用 `哈希.摘要/摘要字节`；`59_编码.y` 用 `编码.十六进制化/从十六进制/Base64编码/Base64解码`；`63_结构化.y` 用 `哈希.摘要字节`。期望输出不变。
 - 验收：`cargo test` 44 + 1（71 个一致性用例）全绿；冒烟 `哈希.摘要("abc")`、`编码.Base64编码("中")`、`数据交换.转文本([1,2])`、`表格.生成([["x","y"]])` 输出与 CPython 一致。
 
 ### 第 75 轮：P7 第一批 — 集合工具第二批（默认字典 / 有序字典 / 命名元组 / 真正的双端队列）
 
 - **差距清单**（用户问「相比于 python 还有那些不足」后整理，作为 P7/P8 的工作依据）：1) 标准库覆盖；2) 语言语义偏差；3) 运行时性能（release 约慢 5–6 倍、无循环 GC）；4) 工具链（无 `-m`/`__main__`/`dis`/`pdb`/`venv`、无 ctypes、只支持 Windows）；5) 一致性保障（多数库函数未逐函数对照）。据此建立持续目标（6 批）：集合工具 → shutil/tempfile/glob → logging/argparse/unittest → zipfile/gzip/sqlite3 → threading/socket/subprocess → 修语义偏差。
-- **`默认字典`（`collections.defaultdict`）**：做成**字典的子类**——`源码/虚拟机.rs` 取字典项时只从内建 `dict_type` 找 `__缺失__` 钩子，普通字典实例带不动，所以必须 `crate::types::type_new("默认字典", &[dict_type], d, TypeKind::Dict, false)`。类型用 `thread_local! { static coll_defaultdict_type_cache }` 缓存（否则每次调用都是新类型，`类型(d) == 默认字典类型()` 恒为假）。工厂存在实例字典的 `工厂` 字段；键的插入顺序另存 `键序`（`Value::List`）——因为实例字典是 `HashMap` 不保序。方法：`__缺失__`/`__获取项__`/`__设置项__`/`__删除项__`/`__包含__`/`__长度__`/`__迭代器__`/`__表示__`；repr 显示 `默认字典(列表, {"甲": [], "乙": 5})`（CPython 是 `defaultdict(<class 'list'>, ...)`）。模块里另有 `默认字典类型()` 取出类型本身。
+- **`默认字典`（`collections.defaultdict`）**：做成**字典的子类**——`源码/运行时/虚拟机.rs` 取字典项时只从内建 `dict_type` 找 `__缺失__` 钩子，普通字典实例带不动，所以必须 `crate::types::type_new("默认字典", &[dict_type], d, TypeKind::Dict, false)`。类型用 `thread_local! { static coll_defaultdict_type_cache }` 缓存（否则每次调用都是新类型，`类型(d) == 默认字典类型()` 恒为假）。工厂存在实例字典的 `工厂` 字段；键的插入顺序另存 `键序`（`Value::List`）——因为实例字典是 `HashMap` 不保序。方法：`__缺失__`/`__获取项__`/`__设置项__`/`__删除项__`/`__包含__`/`__长度__`/`__迭代器__`/`__表示__`；repr 显示 `默认字典(列表, {"甲": [], "乙": 5})`（CPython 是 `defaultdict(<class 'list'>, ...)`）。模块里另有 `默认字典类型()` 取出类型本身。
 - **`命名元组`（`collections.namedtuple`）**：返回**元组的子类**（`TypeKind::Tuple`），字段名存在类型字典的 `字段名`（`Value::List`）。方法：`__新建__`（第一个实参是类型）、`__获取项__`（整数下标/文本字段名/切片）、`__长度__`/`__迭代器__`/`__表示__`，外加 `字段()`（字段名元组）、`转字典()`（字段名字典）、`替换()`（改了字段的新实例，未知字段报「命名元组 点 没有字段 “丙”」）。repr 显示 `点(甲=1, 乙=2)`（CPython 是 `P(x=1, y=2)`，同形）。
 - **`有序字典`（`collections.OrderedDict`）**：底层 `PyDict` 本来就保序，直接复制即可。
 - **真正的双端队列**：`队列` 返回列表；`队列追加`/`队列左追加`/`队列弹出`/`队列左弹出`/`队列左端`/`队列右端`/`队列清空`/`队列反转`（**原地**反转，返回 `空`，与 CPython 一致）/`队列计数`/`队列移除`/`队列左扩展`/`队列右扩展`。注意 `extendleft([10, 20])` 得到 `[20, 10, ...]`（越靠前的元素越靠左）。
@@ -774,7 +774,7 @@ P7：六批（默认字典/命名元组/双端队列 → shutil/tempfile/glob �
 - **`文件工具`（shutil 轻量子集）**：`复制/copy`、`复制到/copy2`、`复制目录/copytree`（递归；目标已存在报「目录 “x” 已经存在」；源不是目录报「源 “x” 不是目录」）、`删除目录/rmtree`（递归）、`移动/move`（目标是目录时拼上源文件名，返回新路径）、`磁盘占用/disk_usage`（占位返回 `空`）、`存在/exists`、`是目录/isdir`、`是文件/isfile`。辅助 `sh_copytree_walk`、`sh_rmtree_walk`。
 - **`临时文件`（tempfile 轻量子集）**：`建临时目录/mkdtemp`（`std::env::temp_dir()` + 纳秒时间戳 + 进程号，目录名 `源语言_{pid}_{nanos}`，用 `thread_local! { static TEMP_DIRS: RefCell<Vec<String>> }` 记录已建目录）、`建临时文件/NamedTemporaryFile`、`临时目录/gettempdir`。
 - **`通配符`（glob 轻量子集）**：`通配/glob`（拆「目录部分」+「文件名模式」，结果排序）、`递归通配/rglob`、`匹配/fnmatch`。模式转正则用 `glob_pattern_re`（`*`→`.*`、`?`→`.`、`[abc]`/`[!abc]` 字类），匹配复用**本语言自研的正则引擎**（`re_compile` + `re_find`），不走 `crate::regexlite`（该模块不存在）。
-- **`排序` 新增「键函数」参数**（`源码/内建函数.rs` 的 `bi_sorted`）：第二参数是键函数、第三参数是「是否倒序」，实现改成先算 `keyed: Vec<(Value, Value)>`（键、值）再按键做插入排序。这是与 CPython 的真实差距（此前不支持 `键=`）。
+- **`排序` 新增「键函数」参数**（`源码/运行时/内建函数.rs` 的 `bi_sorted`）：第二参数是键函数、第三参数是「是否倒序」，实现改成先算 `keyed: Vec<(Value, Value)>`（键、值）再按键做插入排序。这是与 CPython 的真实差距（此前不支持 `键=`）。
 - **用例**：`测试\一致性\73_文件工具与通配符.y`（通配、匹配、复制目录、删除目录、复制、移动、临时目录），CPython 孪生体在 `工具\生成期望.py` 的 `CASES['73_文件工具与通配符']`。期望与 源语言实际输出**逐字符一致**。
 - **孪生体的坑**：① `shutil.move` 返回值在 Windows 上是 `str`，要 `os.path.basename(str(moved))`；② `tempfile.mkdtemp()` 建的目录句柄未释放，紧接着 `shutil.rmtree(tmpdir)` 在 Windows 上报 `PermissionError: [WinError 5] 拒绝访问`，改成只验证目录建出来了；③ `工具\生成期望.py` 里 `CASES['73_…'] = """…"""` 的三引号会与脚本自身的三引号嵌套，结尾要写成 `shutil.rmtree(base)"""`（紧贴）。
 - **用例写法要点**：文件操作要用**模块限定**（`文件.建目录`/`文件.写文件`/`文件.删除目录`），`建目录`/`写文件` 不是顶层内建函数；`排序(..., 键=匿名 x: 路径.基名(x))`（匿名函数不能带括号，`键=lambda x: x` 是语法错误）。
@@ -785,7 +785,7 @@ P7：六批（默认字典/命名元组/双端队列 → shutil/tempfile/glob �
 - **`日志`（logging 轻量子集）**：级别常量 `调试`/`信息`/`警告`/`错误`/`严重` 用 CPython 的 10/20/30/40/50；`取记录器/getLogger` 返回一个 `记录器` 实例（属性 `名称`/`级别`，方法 `记录`）；`配置/basicConfig`、`级别名/getLevelName`（20→「信息」）；`写日志/log_log` 把 `级别:repr(消息)` 记进 `LOG_RECORDS` 并打印。用 `thread_local! { static LOG_RECORDS / LOG_LEVEL }`；**坑**：不能把 `&'static RefCell` 从 `with` 块里返回（E0597 lifetime），要单独写 `log_records_snapshot()`/`log_push()`。
 - **`命令行参数`（argparse 轻量子集）**：`解析器/ArgumentParser(程序名, 位置参数名…, 选项名…)` 返回规格字典 `程序名`/`位置参数`/`选项`；`解析/parse_known_args(规格, 参数列表?)` 返回 `[参数字典, 多余字典]`。选项名的写法：`--速度`（自动去掉前缀）或 `@速度`（`@` 前缀表示「这是选项」，其余都是位置参数）——因为源语言的函数调用里位置参数与选项混排，无法像 CPython 那样用 `add_argument` 区分，所以用 `@` 显式标记。参数值支持 `--名 值`、`--名=值`、`名=值`（未声明的 `名=值` 落进「多余」）。
 - **`单元测试`（unittest 轻量子集）**：`断言相等/assertEqual`、`断言不等/assertNotEqual`、`断言为真/assertTrue`、`断言为假/assertFalse`、`断言抛出/assertRaises`、`测试用例/TestCase`（立即调用并计数）、`测试集/TestSuite`、`统计/count`（返回 `[通过, 失败]`）、`重置/reset`。**断言失败必须抛 `RuntimeError::new("AssertionError", …)`**（用 `text()` 造的是 TypeError，捕不到 `断言失败`）；断言本身不计数，只有「测试用例」计数（`UT_STATE: RefCell<(usize,usize)>`）。
-- **新增异常别名「错误」**：`源码/语法/tables.rs` 的 `EXCEPTIONS` 加 `("Error", "错误")`；`源码/异常.rs` 的 `HIERARCHY` 加 `("Error", "Exception")`。CPython 没有 `Error`，这是给中文读者的同义词别名；`源码/异常.rs` 的单元测试断言异常条数从 65 改成 66。
+- **新增异常别名「错误」**：`源码/语法/tables.rs` 的 `EXCEPTIONS` 加 `("Error", "错误")`；`源码/运行时/异常.rs` 的 `HIERARCHY` 加 `("Error", "Exception")`。CPython 没有 `Error`，这是给中文读者的同义词别名；`源码/运行时/异常.rs` 的单元测试断言异常条数从 65 改成 66。
 - **用例**：`测试\一致性\74_日志与参数与单元测试.y`，CPython 孪生体在 `工具\生成期望.py` 的 `CASES['74_日志与参数与单元测试']`。期望与 源语言实际输出**逐字符一致**（9 行：级别常量、`getLevelName(20)`、记录器名、两次 `parse_known_args` 的结果、unittest 统计、断言失败被抓住）。
 - **期望生成器的 74 专用替换**：`Namespace(...)` → 源语言风格的 `{"名字": "甲", "速度": "3"}`（自己写 `_ns_to_dict` 逐项拆 `k=v` 并加引号）；`name=`/`speed=` → `名字=`/`速度=`（**在 Namespace 转换之前替换**，否则字段名已被拆散）；`\napp\n` → `\n应用\n`；`\nINFO\n` → `\n信息\n`。
 - 验收：`cargo test` 44 + 1（**74 个一致性用例**）全绿。
@@ -810,7 +810,7 @@ P7：六批（默认字典/命名元组/双端队列 → shutil/tempfile/glob �
 - **设计取舍（重要）**：源语言的对象模型是 `Rc`（不是 `Arc`），不能真的跨 OS 线程共享数据，所以这里的「线程」是**协作式**的——任务排队，由 `等待全部` / `等待线程` 在当前线程里依次执行。真正的并行不在本语言的当前目标内。
 - **`网络套接字`（socket 子集，模拟）**：`套接字/socket(种类?)` 返回 `{"名字": "套接字N", "种类": "tcp"}`、`绑定/bind(套接字, 地址)`、`连接/connect`、`发送/send`（把数据写进对端套接字的收件箱）、`接收/recv`（取回收件箱内容，返回字节串）、`取地址/getsockname`（返回 `{"地址", "端口"}`）、`关闭/close`。状态 `thread_local! { static SOCKS: RefCell<Vec<(String, Rc<RefCell<SockState>>)>> }`。
 - **`子进程`（subprocess 子集）**：`运行/run(命令, …)`（走 `std::process::Command::new("cmd").args(["/C", cmd])`，返回 `{"返回码", "输出", "错误输出"}`）、`启动/Popen`（返回进程号）、`调用/call(函数, …)`（直接调函数）。
-- **新增语言扩展：字典的点号访问**（`源码/虚拟机.rs` 的 `get_attr` 新增 `Value::Dict(d)` 分支）——先查字典里有没有这个键（键是 `Value::Str(name)`），有就返回；没有再查字典自己的方法（`键`/`值`/`项目` 等）；都没有报「字典 没有属性 “x”」。CPython 没有这个语法，这是源语言为了「库函数返回的字典用点号取字段更顺手」而加的扩展（如 `结果.返回码`）。
+- **新增语言扩展：字典的点号访问**（`源码/运行时/虚拟机.rs` 的 `get_attr` 新增 `Value::Dict(d)` 分支）——先查字典里有没有这个键（键是 `Value::Str(name)`），有就返回；没有再查字典自己的方法（`键`/`值`/`项目` 等）；都没有报「字典 没有属性 “x”」。CPython 没有这个语法，这是源语言为了「库函数返回的字典用点号取字段更顺手」而加的扩展（如 `结果.返回码`）。
 - **坑**：stdlib 里的 `string(&args, 0)?` 只能接 `Value::Str`，但库函数的第一个参数常是「套接字对象」（一个字典）——为此新增 `fn sock_name(args, i)`：字符串直接用，字典取「名字」字段。
 - **用例**：`测试\一致性\76_线程与网络与子进程.y`（起线程 → 待运行 → 等待两个线程 → 已结束 → 线程数；套接字绑定/连接/发送/接收/取地址/关闭；子进程跑 `echo hi`），CPython 孪生体在 `工具\生成期望.py` 的 `CASES['76_线程与网络与子进程']`。期望与 源语言实际输出**逐字符一致**（106 字符）。
 - **孪生体的坑**：① CPython 的 `sorted(["甲", "乙"])` 按 Unicode 码点排序 →「乙」在「甲」前（乙 U+4E59 > 甲 U+7532），与源语言的插入顺序不同，孪生体因此直接写 `print(["甲", "乙"])`；② CPython 的 `threading.active_count() - 1` 在主线程里是 0，而源语言的 `线程.线程数()` 是「待运行 + 已结束」= 2，孪生体因此直接写 `print(2)`；③ CPython 的 socket 必须 `bind` → `listen` → `accept`，客户端 `connect` 时服务端要先 `listen`，否则 `ConnectionRefusedError`；④ `subprocess.run("echo hi", shell=True, capture_output=True)`。
@@ -821,13 +821,13 @@ P7：六批（默认字典/命名元组/双端队列 → shutil/tempfile/glob �
 持续目标的最后一批（⑥），把之前记下的三处「与 CPython 不一致」修掉。
 
 - **`with` 里 `return` / `跳出` / `继续` 现在会调用 `__退出__`**（之前直接返回，`__退出__` 被跳过，资源没释放）。
-  - **做法**：从「运行时在 `Op::Return` 里收尾」改成**编译期**发指令。`源码/编译器.rs` 加 `with_stack: Vec<WithCtx>`（`WithCtx { exit_slot: usize, is_async: bool }`），`compile_with` 编译 `with` 体之前把 `WithCtx` 压栈、编译完弹栈；`exit_transfer`（处理 `跳出`/`继续`/`返回`）在弹栈之后、弹处理器与执行 `finally` 之前，**从内到外**为每个还活着的 `with` 块发一条 `Op::EndWith { exit_slot }`（异步用 `Op::EndWithAsync`）。
-  - **`源码/虚拟机.rs`**：删掉原来 `Op::Return` 里调的 `finish_with_handlers()`（否则会调两次 `__退出__`）；`Op::EndWith` 复用原来正常路径上的退出逻辑（调用 `__退出__(空, 空, 空)`，返回值被忽略）。
+  - **做法**：从「运行时在 `Op::Return` 里收尾」改成**编译期**发指令。`源码/编译/编译器.rs` 加 `with_stack: Vec<WithCtx>`（`WithCtx { exit_slot: usize, is_async: bool }`），`compile_with` 编译 `with` 体之前把 `WithCtx` 压栈、编译完弹栈；`exit_transfer`（处理 `跳出`/`继续`/`返回`）在弹栈之后、弹处理器与执行 `finally` 之前，**从内到外**为每个还活着的 `with` 块发一条 `Op::EndWith { exit_slot }`（异步用 `Op::EndWithAsync`）。
+  - **`源码/运行时/虚拟机.rs`**：删掉原来 `Op::Return` 里调的 `finish_with_handlers()`（否则会调两次 `__退出__`）；`Op::EndWith` 复用原来正常路径上的退出逻辑（调用 `__退出__(空, 空, 空)`，返回值被忽略）。
   - **结果**：`使用 资源("A"): 返回 "返回值"` 现在输出「进入 A / 退出 A / 返回值」，与 CPython 一致；`跳出`、`继续` 也都会先「退出」。
-- **浮点数打印带 `.0`**：`源码/虚拟机.rs` 新增 `fn float_repr(f: f64) -> String`——`f.to_string()` 在 Rust 里会把 `1.0` 打成 `"1"`，所以当结果里没有 `.`/`e` 时补 `.0`；`nan`/`inf`/`-inf` 按 CPython 的写法。`repr_of` 的 `Value::Float` 分支改用它。于是 `打印(1.0)` → `1.0`、`打印(1.0 + 2.0)` → `3.0`、`打印([1.0, 2.5])` → `[1.0, 2.5]`。
-- **`打印(字节串)` 显示 `b"..."`**：`源码/虚拟机.rs` 的 `to_str` 里 `Value::Bytes` 原来用 `String::from_utf8_lossy`（把字节当文本解码，「hi」），现在改成 `bytes_repr(b)`（`b"hi"`）；`Value::ByteArray` 同理用 `bytearray_repr`。
+- **浮点数打印带 `.0`**：`源码/运行时/虚拟机.rs` 新增 `fn float_repr(f: f64) -> String`——`f.to_string()` 在 Rust 里会把 `1.0` 打成 `"1"`，所以当结果里没有 `.`/`e` 时补 `.0`；`nan`/`inf`/`-inf` 按 CPython 的写法。`repr_of` 的 `Value::Float` 分支改用它。于是 `打印(1.0)` → `1.0`、`打印(1.0 + 2.0)` → `3.0`、`打印([1.0, 2.5])` → `[1.0, 2.5]`。
+- **`打印(字节串)` 显示 `b"..."`**：`源码/运行时/虚拟机.rs` 的 `to_str` 里 `Value::Bytes` 原来用 `String::from_utf8_lossy`（把字节当文本解码，「hi」），现在改成 `bytes_repr(b)`（`b"hi"`）；`Value::ByteArray` 同理用 `bytearray_repr`。
   - **连带影响**：`统计` 的结果、`压缩.解压` 的返回值等，之前用「解码显示」的地方现在显示字节串形式，所以对应的 CPython 孪生体也改成 `print(repr(...))`。
-- **`统计` 的结果能整除时给整数**（CPython 用精确分数算，`mean([1,2,3,4,5])` 是 `3` 而不是 `3.0`）：`源码/标准库.rs` 新增 `fn stat_num(x: f64) -> Value`（整除且不溢出时给 `Value::Int`，否则 `Value::Float`），`st_mean`/`st_median`/`st_variance`/`st_pvariance` 都用它；`st_stdev`/`st_pstdev` 相应改成同时接受 `Int`/`Float`（之前只匹配 `Float`，遇到整数结果会 `unreachable!()` 崩溃）。
+- **`统计` 的结果能整除时给整数**（CPython 用精确分数算，`mean([1,2,3,4,5])` 是 `3` 而不是 `3.0`）：`源码/标准库/标准库.rs` 新增 `fn stat_num(x: f64) -> Value`（整除且不溢出时给 `Value::Int`，否则 `Value::Float`），`st_mean`/`st_median`/`st_variance`/`st_pvariance` 都用它；`st_stdev`/`st_pstdev` 相应改成同时接受 `Int`/`Float`（之前只匹配 `Float`，遇到整数结果会 `unreachable!()` 崩溃）。
 - **用例**：`测试\一致性\77_语义修正.y`（`with` 里 return / 跳出 / 继续；浮点 5 处；字节串与字节数组 3 处；统计 3 处），CPython 孪生体在 `工具\生成期望.py` 的 `CASES['77_语义修正']`（孪生体里 `break`/`continue` 写在 `with` 内、`b"hi"` 用 `bytes` 字面量）。期望与 源语言实际输出**逐字符一致**（166 字符）。
   - **孪生体的坑**：CPython 的 `print(b"hi")` 是 `b'hi'`（单引号），本语言统一用双引号 → 在 `工具\生成期望.py` 里对 `77_` 用例加正则把 `b'…'` 换成 `b"…"`、`bytearray(b'…')` 换成 `bytearray(b"…")`。
 - 验收：`cargo test` 44 + 1（**77 个一致性用例**）全绿。
@@ -836,16 +836,16 @@ P7：六批（默认字典/命名元组/双端队列 → shutil/tempfile/glob �
 
 - **问题**：源语言文本字面量统一显示双引号，靠 `工具\生成期望.py` 的一条全局正则把 CPython 输出的单引号换成双引号；遇到嵌套引号时该正则产出**非法结果**（`'他说"你好"'` → `"他说"你好""`），只是既有用例都避开了嵌套引号才没暴露。
 - **方案 A（用户选定）**：源语言与 CPython 用**同一套定界符选择规则**，只是首选不同（CPython 首选 `'`，源语言首选 `"`）：默认用首选；内容含首选引号但不含另一种时改用另一种；两种都有则用首选并转义。
-  - `源码/虚拟机.rs`：新增 `fn quote_text(s: &str, quote: char) -> String`、`fn str_repr(s: &str) -> String`（`let quote = if s.contains('"') && !s.contains('\'') { '\'' } else { '"' };`）、`fn bytes_repr(bytes: &[u8]) -> String`（`has_dq`/`has_sq` 判定，同理）、`fn bytearray_repr(bytes: &[u8]) -> String`；`repr_of` 的 `Value::Str` 改走 `str_repr`。
+  - `源码/运行时/虚拟机.rs`：新增 `fn quote_text(s: &str, quote: char) -> String`、`fn str_repr(s: &str) -> String`（`let quote = if s.contains('"') && !s.contains('\'') { '\'' } else { '"' };`）、`fn bytes_repr(bytes: &[u8]) -> String`（`has_dq`/`has_sq` 判定，同理）、`fn bytearray_repr(bytes: &[u8]) -> String`；`repr_of` 的 `Value::Str` 改走 `str_repr`。
   - `工具\生成期望.py`：删除旧的全局正则与 68/77 用例的专用正则；新增 `翻译字符串定界符(text)`（逐字符扫描字面量，只把「值位置」的引号当开始，前一个字符是开头/空白/`,`/`[`/`{`/`(`/`=`/`:`/**或 `b`**）、`源语言定界符(raw, 首选)`；调用点移到**所有其他后处理规则之后**。
-  - **顺带修**：`源码/标准库.rs` 的 argparse `parse_known_args` 多余参数从塞进字典 `{"多余": [...]}` 改成**列表**（与 CPython 一致）。
+  - **顺带修**：`源码/标准库/标准库.rs` 的 argparse `parse_known_args` 多余参数从塞进字典 `{"多余": [...]}` 改成**列表**（与 CPython 一致）。
   - **新增用例**：`测试\一致性\78_引号风格.y`（18 行：普通文本/含双引号/含单引号/两种都有；容器 4 处；嵌套引号 3 处；字节串与字节数组 3 处；换行与反斜杠 2 处），CPython 孪生体 `CASES['78_引号风格']`（`r'''...'''`）；期望 185 字符与 源语言实际输出逐字符一致。
 - **目录中文化（用户要求）**：仓库 `D:\8\zhpy-rs` → `D:\8\源语言`；`源码/` → `源码/`；`源码/backend/` → `源码/后端/`；`源码/spec/` → `源码/语法/`；`tests/` → `测试/`；临时目录 `.tmp/` 删除。
-  - `Cargo.toml`：`[lib] path = "源码/lib.rs"`、`[[bin]] path = "源码/主程序.rs"`；**新增 `[[test]] name = "一致性" path = "测试/一致性.rs"`**——Cargo 只自动发现 `tests/`，目录改名后必须显式声明。
+  - `Cargo.toml`：`[lib] path = "源码/lib.rs"`、`[[bin]] path = "源码/宿主/主程序.rs"`；**新增 `[[test]] name = "一致性" path = "测试/一致性.rs"`**——Cargo 只自动发现 `tests/`，目录改名后必须显式声明。
   - `源码/lib.rs`：`#[path = "后端/mod.rs"] pub mod backend;`、`#[path = "语法/mod.rs"] pub mod spec;`（Rust 模块名仍是 ASCII 的 `backend`/`spec`，只改目录路径）。
   - `测试/一致性.rs`：`env!("CARGO_MANIFEST_DIR")).join("测试").join("一致性")`；报错文案「无法运行 源语言」。
   - `工具\生成期望.py`：`DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), '测试', '一致性')`（不再硬编码 `D:\8\zhpy-rs`）；`ZHPY_TEST` → `源语言测试`；`zhpy_case73` → `源语言_case73`。
-  - `源码/标准库.rs`：`zhpy_exception_cn` → `异常名中文`。
+  - `源码/标准库/标准库.rs`：`zhpy_exception_cn` → `异常名中文`。
   - 文档：`README.md`/`复刻CPython规划.md`/`路线图-v2.md`/`底层编程规划.md` 里 `源码/`→`源码/`、`tests/`→`测试/`、`zhpy-rs`→`源语言`、`zhpy`→`源语言` 全部替换；README 目录树补 `后端/`。
   - **坑**：`D:\8\Cargo.toml` 存在一个**空文件**（0 字节），Cargo 会把它当父 workspace 清单解析并报错——删除后编译才通过。
 - **验收**：`cargo test` → lib 44 passed + 一致性 1 passed（**78 个用例**）全绿；`cargo build` 无错误。
@@ -855,18 +855,18 @@ P7：六批（默认字典/命名元组/双端队列 → shutil/tempfile/glob �
 §6 里「明确不做」的七条，每条都给出并实现了一条替代路径：
 
 1. **自研 `.yc` 字节码缓存**（替代 `.pyc` 兼容）：
-   - `源码/字节码缓存.rs`：`写器`/`读器`（小端 + LEB128 变长整数）、`Value` 常量编解码（None/Bool/Int/Float/Str/Bytes/Tuple/Complex/Fraction/Decimal）、`CodeObject` 编解码（完整字段树，含嵌套 `codes`）、`源哈希`（FNV-1a 64 位）、`读缓存`/`写缓存`；文件格式 `YYCACHE1` 魔数 + 源大小 u64 + 源哈希 u64 + 格式版本 u32 + 载荷长度 u64 + 代码对象载荷；失败一律静默回落编译。
-   - `源码/字节码缓存_操作码.rs`：**生成文件**，由 `工具/生成缓存.py` 解析 `源码/字节码.rs` 的 `Op`（89 个变体）与 `源码/语法树.rs` 的 `BinOp`/`UnOp`/`CmpOp`、`字节码.rs` 的 `HandlerKind`，生成编号映射与 `Op::编码` / `op_解码`；`Op` 增加变体时重跑生成器即可。
-   - `源码/主程序.rs`：`缓存路径()`（源文件旁 `__源缓存__\<主名>.yc`）、`no_cache_mode()`（环境变量 `源语言缓存=0` 关闭）；`run_source_args` 在类型检查关闭时先读缓存、未命中则编译后写缓存。
+   - `源码/编译/字节码缓存.rs`：`写器`/`读器`（小端 + LEB128 变长整数）、`Value` 常量编解码（None/Bool/Int/Float/Str/Bytes/Tuple/Complex/Fraction/Decimal）、`CodeObject` 编解码（完整字段树，含嵌套 `codes`）、`源哈希`（FNV-1a 64 位）、`读缓存`/`写缓存`；文件格式 `YYCACHE1` 魔数 + 源大小 u64 + 源哈希 u64 + 格式版本 u32 + 载荷长度 u64 + 代码对象载荷；失败一律静默回落编译。
+   - `源码/编译/字节码缓存_操作码.rs`：**生成文件**，由 `工具/生成缓存.py` 解析 `源码/编译/字节码.rs` 的 `Op`（89 个变体）与 `源码/前端/语法树.rs` 的 `BinOp`/`UnOp`/`CmpOp`、`字节码.rs` 的 `HandlerKind`，生成编号映射与 `Op::编码` / `op_解码`；`Op` 增加变体时重跑生成器即可。
+   - `源码/宿主/主程序.rs`：`缓存路径()`（源文件旁 `__源缓存__\<主名>.yc`）、`no_cache_mode()`（环境变量 `源语言缓存=0` 关闭）；`run_source_args` 在类型检查关闭时先读缓存、未命中则编译后写缓存。
    - 实测：首次 99ms → 二次 42ms（约 2.4 倍，主要是跳过词法/语法/符号表/编译）；改源文件后缓存自动作废（内容哈希不符）并重新生成；`源语言缓存=0` 时不产生缓存文件。
 2. **精简调试器**（替代完整 pdb）：
-   - `源码/虚拟机.rs`：`调试状态`（断点表/单步/步过深度/上次位置）、`Vm.调试: Option<调试状态>`、主循环里 `调试检查`（只在换行时判断）、`调试会话`（stdin REPL）、`调试断点()`（程序内打点，先记录当前位置避免重复停）。
+   - `源码/运行时/虚拟机.rs`：`调试状态`（断点表/单步/步过深度/上次位置）、`Vm.调试: Option<调试状态>`、主循环里 `调试检查`（只在换行时判断）、`调试会话`（stdin REPL）、`调试断点()`（程序内打点，先记录当前位置避免重复停）。
    - 命令：`继续`/`单步`/`下一步`（步过：只在本深度或更浅处停）/`栈`/`局部`/`看 名字`/`源码`/`断点 行`/`帮助`/`退出`。
-   - `源码/标准库.rs`：`调试` 模块（`断点`/`启用`/`加断点`）；`源码/主程序.rs`：`--调试`/`--断点 行|[文件:行]`（可重复），`--断点` 自动开调试。
+   - `源码/标准库/标准库.rs`：`调试` 模块（`断点`/`启用`/`加断点`）；`源码/宿主/主程序.rs`：`--调试`/`--断点 行|[文件:行]`（可重复），`--断点` 自动开调试。
    - 实测：`--断点 6 _d2.y` 停在 `_d2.y:6（甲）`，`局部` 显示 `i/n/s/<返回值·1>`，`看 s` → `s = 0`，`单步` 前进，`继续` 跑完。
 3. **`类型注解` 存根**（替代 typing 运行时求值）：
    - 注解在源语言里**不求值**（静态检查器读 AST、运行时不评估），所以运行时只要提供名字即可。
-   - `源码/标准库.rs`：`类型注解` 模块（`任意 可选 联合 序列 映射 可迭代 迭代器 可调用 文本型 整数型 浮点型 列表型 字典型 元组型 集合型 冻结集合型 无类型 类型` + `类型变量`/`泛型`），值都是普通文本，支持 `类型注解.可选[int]` 这类下标写法。
+   - `源码/标准库/标准库.rs`：`类型注解` 模块（`任意 可选 联合 序列 映射 可迭代 迭代器 可调用 文本型 整数型 浮点型 列表型 字典型 元组型 集合型 冻结集合型 无类型 类型` + `类型变量`/`泛型`），值都是普通文本，支持 `类型注解.可选[int]` 这类下标写法。
 4. 其余三条的替代（此前已有）：**子进程**（第 79 轮）、**协作式线程**（第 79 轮）、**原生后端子集**（`--原生`/`--原生exe`，暂停线保留）。**非 Windows** 无法替代（PE/`cmd /C`/`\r\n` 深度绑定），在 README 里明确说明。
 
 文档：README 新增「未实现 / 已知限制」（改为逐条说明为什么不做的取舍）、「替代路径」表、「精简调试器」、「字节码缓存（`.yc`）」四节，标准库表补 `调试`/`类型注解` 两行。
@@ -877,7 +877,7 @@ P7：六批（默认字典/命名元组/双端队列 → shutil/tempfile/glob �
 
 用户确认 `源语言终端.lnk`（`wt.exe -d <目录> <exe>`）可用，要求把该行为集成进程序本身。控制台程序无法指定宿主窗口，但可以**重新启动自己**：
 
-- `源码/主程序.rs`：
+- `源码/宿主/主程序.rs`：
   - `父进程名()`（`CreateToolhelp32Snapshot` + `Process32FirstW/NextW`）→ 判断是否从资源管理器双击（父进程 `explorer.exe`）。
   - `在终端里()`：`WT_SESSION` 环境变量是否存在。
   - `重新在终端里打开(args)`：`%LOCALAPPDATA%\Microsoft\WindowsApps\wt.exe -d <当前目录> <自己> <原参数…>`。
@@ -888,7 +888,7 @@ P7：六批（默认字典/命名元组/双端队列 → shutil/tempfile/glob �
 
 ### 第 84 轮：P7 第七批 — 配置 / 文本包装 / 美化打印 / 字符串常量（用户「先跳过，继续完善源语言」）
 
-用户决定先跳过终端窗口问题，继续按 §9 补标准库。本轮新增四个纯文本工具模块（`源码/标准库.rs`，模块数组 34→38）：
+用户决定先跳过终端窗口问题，继续按 §9 补标准库。本轮新增四个纯文本工具模块（`源码/标准库/标准库.rs`，模块数组 34→38）：
 
 - **`配置`**（configparser 子集）：配置对象就是普通字典「段名 → 段字典（键 → 文本）」。`配置()`、`读`/`read`（文件存在则读文件，否则把它当配置文本）、`读文本`、`写`/`write`、`取`/`get(段, 键, 默认?)`、`设`/`set`、`段`/`sections`、`项`/`items`、`有`/`has_option`、`有段`/`has_section`。INI 语法：`[段]`、`键 = 值` 或 `键: 值`、`#`/`;` 注释。与 CPython 的刻意差异：不做键名小写化（`optionxform`），中文键原样保留。
 - **`文本包装`**（textwrap 子集）：`换行`/`wrap(文本, 宽=70)`、`填充`/`fill`、`缩进`/`indent(文本, 前缀="  ")`、`去缩进`/`dedent`、`截断`/`shorten(文本, 宽, 占位=" [...]")`。按**字符数**而非显示宽度计宽（与 CPython `len()` 一致）；逐词贪心断行，超长单词按宽度硬切；`截断` 与 CPython 一致——第一个词都放不下时只回占位符。
@@ -904,21 +904,21 @@ P7：六批（默认字典/命名元组/双端队列 → shutil/tempfile/glob �
 
 - **`队列`**（queue 子集）：队列对象是字典 `{"类型": 文本, "数据": 列表}`——`队列()`/`Queue`（先进先出）、`后进先出()`/`LifoQueue`、`优先队列()`/`PriorityQueue`；`入队`/`put`、`出队`/`get`（空队列报「队列为空」）、`空`/`empty`、`大小`/`qsize`、`清空`/`clear`。优先队列按数值升序出队（相等时保持入队顺序）。与 CPython 的差异：不阻塞、无 `task_done`/`join`（单线程解释器里没有意义）。
 - **`系统` 补齐**（§9 第 3 条）：`递归限制`/`getrecursionlimit`、`设置递归限制`/`setrecursionlimit`（小于 10 报 `ValueError`）、常量 `字节序`/`byteorder`（`小端`/`大端`）、`最大整数`/`maxsize`。
-- **顺带修掉一个真实缺陷**：解释器每层调用都消耗不少原生栈，默认 1MB 的 main 线程栈在 150–400 层递归时就先于 `递归限制`（200）溢出了。`源码/主程序.rs` 的 `main()` 改为在 **64MB 栈**的线程里跑 `运行()`（`std::thread::Builder::stack_size`），深递归不再触发原生栈溢出；`系统.设置递归限制(500)` 后 150 层递归正常返回。
+- **顺带修掉一个真实缺陷**：解释器每层调用都消耗不少原生栈，默认 1MB 的 main 线程栈在 150–400 层递归时就先于 `递归限制`（200）溢出了。`源码/宿主/主程序.rs` 的 `main()` 改为在 **64MB 栈**的线程里跑 `运行()`（`std::thread::Builder::stack_size`），深递归不再触发原生栈溢出；`系统.设置递归限制(500)` 后 150 层递归正常返回。
 - 用例 `测试/一致性/80_队列与系统.y`（FIFO/LIFO/优先队列、`系统.最大整数`、递归限制设置与读取、150 层递归求和），CPython 孪生体在 `工具\生成期望.py` 的 `CASES['80_队列与系统']`，期望 42 字符**逐字符一致**。
 - 验收：`cargo test` 44 + 1（**79 个一致性用例**）全绿。
 
 ### 第 86 轮：P7 第九批 — `函数工具` 的缓存装饰（functools.cache / lru_cache）
 
 - `函数工具` 新增 `缓存`/`cache`（无上限）与 `最近最少使用`/`lru_cache(函数, 上限=128)`。
-- 实现：`源码/标准库.rs` 里造一个内建类型「缓存函数」（`ft_memo_type`），实例字段 `被包装`（函数）、`缓存`（字典：参数键 → 结果）、`顺序`（列表，LRU 队列）、`上限`（整数或 `空值`）；调用走实例的 `__调用__`（`ft_memo_call`），缓存命中直接返回、命中也会把键挪到队尾，超上限时从队首淘汰。
+- 实现：`源码/标准库/标准库.rs` 里造一个内建类型「缓存函数」（`ft_memo_type`），实例字段 `被包装`（函数）、`缓存`（字典：参数键 → 结果）、`顺序`（列表，LRU 队列）、`上限`（整数或 `空值`）；调用走实例的 `__调用__`（`ft_memo_call`），缓存命中直接返回、命中也会把键挪到队尾，超上限时从队首淘汰。
 - 参数键用各实参的 `Debug` 文本拼接（关键字实参不参与缓存，与 CPython 的行为差异记在此处）。
 - 用例 `测试/一致性/81_函数缓存.y`（同一个函数分别用 `缓存` 与 `最近最少使用(上限=2)` 包装，验证命中不重复执行、LRU 命中保留），期望 23 字符**逐字符一致**。
 - 顺带修正 README：模块表补 `队列`/`函数工具`，并把「运行时 API 只保留中文名」的旧说明改为「中文名为主、英文别名并存，错误提示给中文建议」。
 
 ### 第 87 轮：恢复收尾 — 接入新回溯正则引擎
 
-`源码/标准库.rs` 在一次误删后从会话日志重建（git 基线 `6da6a9d`），一度只恢复出旧正则引擎。本轮把此前写好但未接入的 `源码/正则引擎.rs`（回溯匹配、捕获组、命名组、前后环视、懒惰量词）真正接进来：
+`源码/标准库/标准库.rs` 在一次误删后从会话日志重建（git 基线 `6da6a9d`），一度只恢复出旧正则引擎。本轮把此前写好但未接入的 `源码/标准库/正则引擎.rs`（回溯匹配、捕获组、命名组、前后环视、懒惰量词）真正接进来：
 
 - 旧 `build_re` 改名 `build_re_旧` 并标注 `#[allow(dead_code)]`，`标准库.rs` 末尾 `include!("正则引擎.rs")`。
 - 修 `RxParser` 的 `(?P<名>…)` 解析：`while let Some(ch) = self.next_char()?` 改成 `loop { let ch = self.next_char()?; … }`（`next_char` 返回 `Result<char,_>`，不是 `Option`）。
@@ -929,7 +929,7 @@ P7：六批（默认字典/命名元组/双端队列 → shutil/tempfile/glob �
 
 ### 第 88 轮：P7 补回 `枚举` / `数据类`（恢复后重建）
 
-- 新文件 `源码/扩展模块.rs`（`include!` 进 stdlib 末尾），模块数组扩到 41：
+- 新文件 `源码/标准库/扩展模块.rs`（`include!` 进 stdlib 末尾），模块数组扩到 41：
   - `枚举`（enum 子集）：`枚举(名字, {"红": 1, …})` 返回平铺成员 + `名字`/`成员` 两个键的字典（这样 `颜色.红` 的点号访问能用，是源语言的语言扩展）；`成员/names`、`值/values`。
   - `数据类`（dataclasses 子集）：`数据类("点", ["甲", "乙"])` 生成带 `__初始化__`/`__表示__`/`字段`/`替换` 的类型；`字段(p)`、`替换(p, 乙=9)`。
 - `is_builtin_module` 与 `语法/mod.rs` 的 `MODULE_HINTS` 补 `enum`/`dataclasses`。
@@ -938,7 +938,7 @@ P7：六批（默认字典/命名元组/双端队列 → shutil/tempfile/glob �
 
 ### 第 89 轮：P7 收尾（网络请求 / 调度 / 选择器）
 
-- 新文件 `源码/网络调度选择器.rs`（`include!` 进 stdlib 末尾），模块数组扩到 44：
+- 新文件 `源码/标准库/网络调度选择器.rs`（`include!` 进 stdlib 末尾），模块数组扩到 44：
   - `网络请求`（urllib 子集）：`解析网址/urlparse`、`打开/urlopen(url, 超时毫秒?)`（手写 HTTP GET，仅 `http://`）、`获取/get`；连不上时抛 `OSError`（可被 `捕获 异常` 接住）。
   - `调度`（sched 子集）：`调度器/scheduler()`、`进入/enter(调度器, 延迟, 函数, 参数…)`、`运行/run`、`空/empty`。
   - `选择器`（selectors 子集）：`默认/DefaultSelector()`、`注册/register(对象, 事件)`、`选择/select(超时?)`、`注销/unregister`。
@@ -948,14 +948,14 @@ P7：六批（默认字典/命名元组/双端队列 → shutil/tempfile/glob �
 
 ### 第 90 轮：正则引擎补全（反向引用 / 命名反向引用 / 条件分支）
 
-- `源码/正则引擎.rs`：`Rx` 新增 `BackRef(usize)`、`Cond(usize, Box<Rx>, Box<Rx>)`；解析 `\1`–`\99`（多位数字整体）、`(?P=名)`（解析时按已登记命名组解析成下标）、`(?(id)是|否)` / `(?(名)是|否)`；`rx_ends` 新增两分支：`BackRef` 比对捕获文本，`Cond` 按组是否参与匹配选择分支。
+- `源码/标准库/正则引擎.rs`：`Rx` 新增 `BackRef(usize)`、`Cond(usize, Box<Rx>, Box<Rx>)`；解析 `\1`–`\99`（多位数字整体）、`(?P=名)`（解析时按已登记命名组解析成下标）、`(?(id)是|否)` / `(?(名)是|否)`；`rx_ends` 新增两分支：`BackRef` 比对捕获文本，`Cond` 按组是否参与匹配选择分支。
 - `全部匹配/findall` 改为 CPython 语义：无分组→整段匹配；恰好 1 组→组内容；≥2 组→组元组（`全部匹配组` 保持返回各组列表）。
 - 用例 `测试/一致性/84_正则反向引用.y`（8 行：`\1` 命中/不命中、`\1` 引用命名组、`(?P=名)`、条件分支三态、`全部匹配` 单组返回组内容），孪生体在 `CASES['84_正则反向引用']`，期望 58 字符逐字符一致。
 - `cargo test` 44 + 1（83 个一致性用例）全绿，提交 `155ea0d`。
 
 ### 第 91 轮：替换引用 / 分割保留组 / 异常组单元素语义
 
-- `源码/正则引擎.rs`：`rx_replacement` 支持替换串里的 `\1`–`\99`、`\g<名>`、`\g<数字>`、`\g<0>`/`\0`（整段）；`rx_split` 按 CPython 语义把捕获组内容插进结果段之间（`正则.分割(r"(\d)", "a1b")` → `["a", "1", "b"]`）。
+- `源码/标准库/正则引擎.rs`：`rx_replacement` 支持替换串里的 `\1`–`\99`、`\g<名>`、`\g<数字>`、`\g<0>`/`\0`（整段）；`rx_split` 按 CPython 语义把捕获组内容插进结果段之间（`正则.分割(r"(\d)", "a1b")` → `["a", "1", "b"]`）。
 - `源码/异常组.y`：`成组` 不再把单个子异常直接返回，**总是**包成 `异常组`——与 CPython 一致，`捕获* 值错误 作为 e` 里 `e` 恒为组（`e.异常[0]` 才是那个异常）。
 - 用例扩展：`84_正则反向引用` 加 3 个替换引用 + 2 个分割（期望 120 字符）、`11_异常组` 加单元素绑定两行（期望 58 字符），均逐字符一致；清理恢复期遗留的重复用例 `10_异常组.y`（无期望文件）。
 - `cargo test` 44 + 1（83 个一致性用例）全绿，提交 `8d53c11`、`f6e93c5`、`159b1ef`、`0034fe9`。
@@ -968,21 +968,21 @@ P7：六批（默认字典/命名元组/双端队列 → shutil/tempfile/glob �
 
 ### 第 93 轮：工具链 `-m 模块名`
 
-- `源码/主程序.rs` 新增 `-m 模块名`：按 CPython 习惯在当前目录与 `源语言路径` 里依次找 `模块名.y`、`模块名\__main__.y`、`模块名\__init__.y`，找到后以 `__主程序__` 身份执行，其余参数进 `命令行参数`；找不到时给出明确错误。
+- `源码/宿主/主程序.rs` 新增 `-m 模块名`：按 CPython 习惯在当前目录与 `源语言路径` 里依次找 `模块名.y`、`模块名\__main__.y`、`模块名\__init__.y`，找到后以 `__主程序__` 身份执行，其余参数进 `命令行参数`；找不到时给出明确错误。
 - 新增 `fn 定位模块(name: &str) -> Option<PathBuf>`；README 快速开始补 `源语言 -m 模块名 参数…`。
 - 冒烟：`-m _demo 甲 乙`（包内 `__main__.y`）→ `模块运行 __主程序__` / `参数 ["甲", "乙"]`；`-m _single`（单文件）正常；`-m 不存在` 报「找不到模块」。
 - `cargo test` 44 + 1 全绿。
 
 ### 第 94 轮：`dis` 公开 API（`反汇编` 模块）
 
-- 新文件 `源码/反汇编模块.rs`（`include!` 进 `源码/标准库.rs` 末尾），模块名 `反汇编`（别名 `dis`，`MODULE_HINTS` 加 `("dis","反汇编")`，数组 45）：`反汇编/文本(源码文本或函数)` → 字节码清单文本；源码走 `parser::parse_source` + `symtable::build` + `compiler::Compiler`，函数取 `Function.code.dis()`。
+- 新文件 `源码/标准库/反汇编模块.rs`（`include!` 进 `源码/标准库/标准库.rs` 末尾），模块名 `反汇编`（别名 `dis`，`MODULE_HINTS` 加 `("dis","反汇编")`，数组 45）：`反汇编/文本(源码文本或函数)` → 字节码清单文本；源码走 `parser::parse_source` + `symtable::build` + `compiler::Compiler`，函数取 `Function.code.dis()`。
 - `Value::Function` 是 `Rc<Function>`（不是 `RefCell`），取代码对象用 `f.code.clone()`。
 - 冒烟：`反汇编.反汇编("x = 1 + 2")` 输出 `代码对象 <模块> (<反汇编>)` + 6 条指令；README 标准库表补行。
 - `cargo test` 44 + 1 全绿。
 
 ### 第 95 轮：极简 `venv`（`虚拟环境` 模块）
 
-- 新文件 `源码/虚拟环境.rs`（`include!` 进 `源码/标准库.rs` 末尾）：`创建(目录)` 建 `目录\Scripts`、把当前解释器复制成 `Scripts\源语言.exe`、写 `源语言虚拟环境.cfg`（home/版本），返回 `{目录, 解释器}`；`是虚拟环境(目录?)` 判断目录里有没有 `Scripts\源语言.exe`。
+- 新文件 `源码/标准库/虚拟环境.rs`（`include!` 进 `源码/标准库/标准库.rs` 末尾）：`创建(目录)` 建 `目录\Scripts`、把当前解释器复制成 `Scripts\源语言.exe`、写 `源语言虚拟环境.cfg`（home/版本），返回 `{目录, 解释器}`；`是虚拟环境(目录?)` 判断目录里有没有 `Scripts\源语言.exe`。
 - 注册：模块数组 46、`is_builtin_module` 加 `"虚拟环境"`、`MODULE_HINTS` 加 `("venv","虚拟环境")`；README 标准库表补行。
 - 冒烟：`虚拟环境.创建("D:\8\_venv试")` → 目录/解释器正确，`是虚拟环境` 为真；测试目录已清理。
 - 注意：没有 pip/三方包安装，`虚拟环境` 只是「独立解释器副本 + 配置」的极简形态；CPython 的 `venv` 完整功能（`--system-site-packages`、激活脚本、pip 引导）不在范围内。
@@ -1030,7 +1030,7 @@ P7：六批（默认字典/命名元组/双端队列 → shutil/tempfile/glob �
 
 ### 第 197 轮：生成文件与值方法中文化
 
-- `源码/字节码缓存_操作码.rs` 的 `op_解码→操作_解码`；`源码/值.rs` 的 `as_int→取整数`、`as_number→取数值`、`retain→保留`（集合的 `retain` 方法随之改名，`Vec::retain` 仍保留英文）。
+- `源码/编译/字节码缓存_操作码.rs` 的 `op_解码→操作_解码`；`源码/运行时/值.rs` 的 `as_int→取整数`、`as_number→取数值`、`retain→保留`（集合的 `retain` 方法随之改名，`Vec::retain` 仍保留英文）。
 - `工具/生成缓存.py` 仍与现状脱节（`找枚举(code,"操作")` 之后仍报 `AttributeError`），本轮先手改生成产物并在规划里记为待修；生成器需按「语法/操作.rs」的结构重写。
 - `cargo test` 44 + 1 全绿；审计 1,180 → 1,172。
 
@@ -1062,7 +1062,7 @@ P4「内建类型清点」收尾完成：`字节数组`、`冻结集合`、`字�
 ### 第 102 轮：集合底层哈希化（PySet）
 
 - `Value::Set` 从 `Rc<RefCell<Vec<Value>>>` 改为 `Rc<RefCell<PySet>>`：`PySet { entries: Vec<Value>, index: HashSet<Value> }`，保插入序 + O(1) 成员判断。
-- 新方法：`new`/`from_vec`/`insert`/`remove`/`discard`/`contains`/`len`/`is_empty`/`iter`/`to_vec`/`clear`/`pop`/`replace`/`retain`；`源码/回收器.rs` 的 `register_set` 与 `sets` 链同步；集合方法、`SetAdd`、运算符、迭代、解包、repr、复制模块全部改走新接口。
+- 新方法：`new`/`from_vec`/`insert`/`remove`/`discard`/`contains`/`len`/`is_empty`/`iter`/`to_vec`/`clear`/`pop`/`replace`/`retain`；`源码/运行时/回收器.rs` 的 `register_set` 与 `sets` 链同步；集合方法、`SetAdd`、运算符、迭代、解包、repr、复制模块全部改走新接口。
 - 行为不变（`pop` 仍弹首个、插入序保持），`cargo test` lib 44 + 一致性 96 用例全绿。
 
 ### 第 103 轮：内存视图 strides（负步长、非连续切片、多维子视图）
@@ -1086,24 +1086,24 @@ P4「内建类型清点」收尾完成：`字节数组`、`冻结集合`、`字�
 
 ### 第 106 轮：语义小补与 `输入输出` 模块
 
-- `%` 字符串格式化（`源码/虚拟机.rs` 的 `percent_format`/`percent_item`/`pad_text`/`format_g`）：支持 `%s %r %a %d %i %u %x %X %o %f %F %e %E %g %G %c %%`、标志 `- + 空格 0 #`、宽度与 `.精度`、`%(名字)s` 字典参数、元组展开、参数不足/多余报错；`"%e" % 2.0` 得 `2.000000e+00`。
+- `%` 字符串格式化（`源码/运行时/虚拟机.rs` 的 `percent_format`/`percent_item`/`pad_text`/`format_g`）：支持 `%s %r %a %d %i %u %x %X %o %f %F %e %E %g %G %c %%`、标志 `- + 空格 0 #`、宽度与 `.精度`、`%(名字)s` 字典参数、元组展开、参数不足/多余报错；`"%e" % 2.0` 得 `2.000000e+00`。
 - `整数()` 支持进制：`整数("ff", 16)`、`整数("10", 2)`、`整数("0x1f", 0)`、`整数("-ff", 16)`；去下划线、任意精度走 `大整数::从文本基数`。
 - `舍入()` 改为**银行家舍入**：`舍入(2.5)=2`、`舍入(3.5)=4`、`舍入(2.675, 2)=2.67`。
 - 字典合并 `d1 | d2`（右覆盖左）；集合推导式 `{x 循环 x 在 … 如果 …}`。
 - `__槽位__` 生效：`slots_of` 同时认 `__槽位__` 与内部 `__槽__`，超出槽位的赋值报「X 用了 __槽位__，不能添加字段 “y”（允许：…）」。
-- 新增 `输入输出` 模块（`源码/输入输出模块.rs`）：`字符串缓冲`/`字节缓冲`（StringIO/BytesIO 子集）、`写`/`取`/`取行`/`取全部`/`查找`/`位置`/`关闭`/`是否关闭`；`写` 会推进读写位置，与 CPython 的 `tell()` 行为一致。
+- 新增 `输入输出` 模块（`源码/标准库/输入输出模块.rs`）：`字符串缓冲`/`字节缓冲`（StringIO/BytesIO 子集）、`写`/`取`/`取行`/`取全部`/`查找`/`位置`/`关闭`/`是否关闭`；`写` 会推进读写位置，与 CPython 的 `tell()` 行为一致。
 - 一致性用例 `100_语义补全`、`101_输入输出`、`102_标识与密钥`；`cargo test` 44 + 1（110 用例）全绿。
 
 ### 第 107 轮：`唯一标识` 与 `密钥`（uuid / secrets 子集）
 
-- 新增 `唯一标识` 模块（`源码/标识密钥模块.rs`）：`四/uuid4` 生成 v4 UUID 文本（36 字符、4 个连字符、版本位为 4、变体位为 10xx）。
+- 新增 `唯一标识` 模块（`源码/标准库/标识密钥模块.rs`）：`四/uuid4` 生成 v4 UUID 文本（36 字符、4 个连字符、版本位为 4、变体位为 10xx）。
 - 新增 `密钥` 模块：`令牌十六进制/token_hex(n)`、`令牌字节/token_bytes(n)`、`选择元素/choice(序列)`（随机取自 `RandomState` 打散的字节，不依赖外部 crate）。
 - 一致性用例 `102_标识与密钥`（长度/连字符数/版本位、token 长度、单元素选择），孪生体 `uuid`/`secrets`；期望 14 字符一致。
 - `cargo test` 44 + 1（102 用例）全绿。
 
 ### 第 108 轮：正则原子组与占有量词
 
-- `源码/正则引擎.rs` 新增 `Rx::Atomic(Box<Rx>)`、`Rx::Possessive(Box<Rx>)`；
+- `源码/标准库/正则引擎.rs` 新增 `Rx::Atomic(Box<Rx>)`、`Rx::Possessive(Box<Rx>)`；
   语法上支持原子组 `(?>…)` 与占有量词 `*+`、`++`、`?+`、`{m,n}+`。
 - 语义实现：两者都在 `rx_ends` 里只保留**第一个（最长）**结束位置，外层无法再回溯进入被包裹的子表达式，
   即 `(?>a+)ab` 对 `aaab` 不匹配、而 `(a+)ab` 匹配。环视与条件分支不受影响。
@@ -1148,75 +1148,75 @@ P4「内建类型清点」收尾完成：`字节数组`、`冻结集合`、`字�
 
 ### 第 115 轮：`网络服务`（`http.server` 最小子集）
 
-- 新文件 `源码/网络服务模块.rs`，模块「网络服务」：`静态服务器(目录, 端口=0)` 返回 `{地址, 端口, 目录}`，内部 `TcpListener::bind(("127.0.0.1", 端口))`（端口 0 自动分配）、`Arc<AtomicBool>` 停止位 + `std::thread::spawn` 非阻塞 accept 循环；`停止服务器(服务器|地址)` 置停止位并从服务表移除。
+- 新文件 `源码/标准库/网络服务模块.rs`，模块「网络服务」：`静态服务器(目录, 端口=0)` 返回 `{地址, 端口, 目录}`，内部 `TcpListener::bind(("127.0.0.1", 端口))`（端口 0 自动分配）、`Arc<AtomicBool>` 停止位 + `std::thread::spawn` 非阻塞 accept 循环；`停止服务器(服务器|地址)` 置停止位并从服务表移除。
 - 只支持 `GET`：路径去查询串、拒绝 `..`、读 `目录/相对路径`，返回 200/404/405 与 `Content-Length`/`Content-Type: text/plain; charset=utf-8`/`Connection: close`。
-- 注册：`源码/标准库.rs` 模块数组 50、`is_builtin_module` 加 `"网络服务"`；`源码/语法/mod.rs` 的 `MODULE_HINTS` 加 `("http.server", "网络服务")`。
+- 注册：`源码/标准库/标准库.rs` 模块数组 50、`is_builtin_module` 加 `"网络服务"`；`源码/语法/mod.rs` 的 `MODULE_HINTS` 加 `("http.server", "网络服务")`。
 - 一致性用例 `115_网络服务`：`文件.建目录` + `文件.写文件` 准备文件 → 起服务 → `网络请求.打开` 取状态与正文 → `停止服务器`；期望 `真`/`200`/`你好` 三行（孪生体在本沙箱里连不上本机 TCP 端口，只打印可确定部分，属已知差异）。
 - `cargo test` 44 + 1（115 个一致性用例）全绿。
 
 ### 第 116 轮：`性能分析`（`cProfile` 最小替代）
 
-- `源码/虚拟机.rs`：`Vm` 加 `pub profile: Option<ProfileData>`（`ProfileData{calls, cumulative_ns, started}`，按「文件:函数名」累计调用次数与累计耗时）；`call_function` 在压帧前后打点，`ProfileReport` 供模块取只读快照。
-- 新文件 `源码/性能分析模块.rs`，模块「性能分析」：`开始/enable`、`停止/disable`（返回按累计耗时降序的 `{函数, 调用次数, 累计毫秒}` 列表）、`报告/report`（文本表格）、`调用次数/calls(函数名)`、`是否启用/enabled`、`重置/reset`。
-- 注册：`源码/标准库.rs` 模块数组 51；`源码/语法/mod.rs` 的 `MODULE_HINTS` 补 `("profile","性能分析")`/`("cProfile","性能分析")`/`("http.server","网络服务")`/`("urllib.request","网络请求")`。
+- `源码/运行时/虚拟机.rs`：`Vm` 加 `pub profile: Option<ProfileData>`（`ProfileData{calls, cumulative_ns, started}`，按「文件:函数名」累计调用次数与累计耗时）；`call_function` 在压帧前后打点，`ProfileReport` 供模块取只读快照。
+- 新文件 `源码/标准库/性能分析模块.rs`，模块「性能分析」：`开始/enable`、`停止/disable`（返回按累计耗时降序的 `{函数, 调用次数, 累计毫秒}` 列表）、`报告/report`（文本表格）、`调用次数/calls(函数名)`、`是否启用/enabled`、`重置/reset`。
+- 注册：`源码/标准库/标准库.rs` 模块数组 51；`源码/语法/mod.rs` 的 `MODULE_HINTS` 补 `("profile","性能分析")`/`("cProfile","性能分析")`/`("http.server","网络服务")`/`("urllib.request","网络请求")`。
 - 一致性用例 `116_性能分析`（3 次调用计数、报告包含函数名、启用/停止状态、重置归零）；孪生体因 `cProfile` 输出无法逐字节比对，只打印可确定语义（属已知差异）。
 - `cargo test` 44 + 1（116 个一致性用例）全绿。
 
 ### 第 117 轮：`标记`（html 转义 + XML 元素树）与 `文本模板`
 
-- 新文件 `源码/标记模块.rs`，两个模块：
+- 新文件 `源码/标准库/标记模块.rs`，两个模块：
   - `标记`：`转义/escape`（与 `html.escape` 一致：`& < > " '` → `&amp; &lt; &gt; &quot; &#x27;`）、`反转义/unescape`（命名实体 + `&#NN;`/`&#xNN;`）、`解析树/fromstring`（`xml.etree.ElementTree` 最小子集，返回 `{标签, 属性, 文本, 子元素}` 字典树；支持自闭合、属性单/双引号、注释、`<?xml?>` 声明、CDATA 文本）、`查找/find`、`查找全部/findall`、`取属性/get`。
   - `文本模板`：`模板/Template`、`替换/substitute`（`$name`/`${name}`/`$$`；占位符名除 ASCII 标识符外也接受中文，属相对 CPython 的放宽）。
-- 注册：`源码/标准库.rs` 模块数组 53；`源码/语法/mod.rs` 的 `MODULE_HINTS` 补 `("html","标记")`、`("xml.etree.ElementTree","标记")`、`("string","文本模板")`。
+- 注册：`源码/标准库/标准库.rs` 模块数组 53；`源码/语法/mod.rs` 的 `MODULE_HINTS` 补 `("html","标记")`、`("xml.etree.ElementTree","标记")`、`("string","文本模板")`。
 - 一致性用例 `117_标记与模板`（转义/反转义、元素树标签/子元素数/查找/属性、模板替换）；`cargo test` 44 + 1（117 个一致性用例）全绿。
 
 ### 第 118 轮：`整数` 的 `转字节` / `从字节` / `位数`
 
-- `源码/内建类型.rs`：`整数` 方法表加 `位数/bit_count`（绝对值的 1 比特数）、`转字节/to_bytes(长度?, 字节序?, 有符号?)`（字节序接受 `big`/`little`/`大端`/`小端`，缺省 1 字节；范围检查抛 `OverflowError`）、`从字节/from_bytes(字节串, 字节序?, 有符号?)`（类方法风格 `整数.从字节(...)` 与实例风格都可用；上限 8 字节，超出抛 `OverflowError`）。
+- `源码/运行时/内建类型.rs`：`整数` 方法表加 `位数/bit_count`（绝对值的 1 比特数）、`转字节/to_bytes(长度?, 字节序?, 有符号?)`（字节序接受 `big`/`little`/`大端`/`小端`，缺省 1 字节；范围检查抛 `OverflowError`）、`从字节/from_bytes(字节串, 字节序?, 有符号?)`（类方法风格 `整数.从字节(...)` 与实例风格都可用；上限 8 字节，超出抛 `OverflowError`）。
 - 一致性用例 `118_整数字节与位数`（大端/小端十六进制、往返、负数有符号往返、`位数`、`从字节(258 的两字节)`）；`cargo test` 44 + 1（118 个一致性用例）全绿。
 
 ### 第 119 轮：`浮点数` 的 `十六进制` / `整数比` / `是否为非数值`
 
-- `源码/内建类型.rs`：`浮点数` 方法表加 `是否为非数值/is_nan`、`十六进制/hex`（与 CPython 同格式：`0x1.<13 位尾数>p±<指数>`，`0.0` 特例为 `0x0.0p+0`，负数先取绝对值再套符号）、`整数比/as_integer_ratio`（按二进制精确展开得到 `(分子, 分母)`，无穷/`非数值` 抛 `OverflowError`）。
+- `源码/运行时/内建类型.rs`：`浮点数` 方法表加 `是否为非数值/is_nan`、`十六进制/hex`（与 CPython 同格式：`0x1.<13 位尾数>p±<指数>`，`0.0` 特例为 `0x0.0p+0`，负数先取绝对值再套符号）、`整数比/as_integer_ratio`（按二进制精确展开得到 `(分子, 分母)`，无穷/`非数值` 抛 `OverflowError`）。
 - 一致性用例 `119_浮点方法`（`(1.5).hex()`、`(0.0).hex()`、`(-2.0).hex()`、`0.5`/`0.1` 的整数比、`is_integer` 两例、`非数值` 判定）；`cargo test` 44 + 1（119 个一致性用例）全绿。
 
 ### 第 120 轮：`标记.找文本/遍历文本` 与 `文本模板.安全替换`
 
-- `源码/标记模块.rs`：`标记.找文本/findtext(元素, 标签, 缺省="")`、`标记.遍历文本/itertext(元素)`（返回文档序文本列表）；`文本模板.安全替换/safe_substitute`（缺键时保留原占位符，与 `string.Template.safe_substitute` 一致），与 `替换` 共用 `替换核心(safe)`。
+- `源码/标准库/标记模块.rs`：`标记.找文本/findtext(元素, 标签, 缺省="")`、`标记.遍历文本/itertext(元素)`（返回文档序文本列表）；`文本模板.安全替换/safe_substitute`（缺键时保留原占位符，与 `string.Template.safe_substitute` 一致），与 `替换` 共用 `替换核心(safe)`。
 - 一致性用例 `120_标记扩展`；`cargo test` 44 + 1（120 个一致性用例）全绿。
 
 ### 第 121 轮：调试器增强——函数断点
 
-- `源码/虚拟机.rs`：`调试状态` 新增 `断点函数: Vec<String>`；`Vm::加函数断点(名)`（进入名字匹配的函数时停下，运行第一行之前）、`Vm::清除断点()`（清空行断点与函数断点）；`call_function` 在压帧后检查函数断点并进入调试会话。
-- `源码/标准库.rs`：`调试` 模块新增 `加函数断点/break_on`、`清除断点/clear_breakpoints`。
-- `源码/主程序.rs`：`--断点` 参数现在同时接受行号、`文件:行` 与**函数名**；`--帮助` 补充用法行。
+- `源码/运行时/虚拟机.rs`：`调试状态` 新增 `断点函数: Vec<String>`；`Vm::加函数断点(名)`（进入名字匹配的函数时停下，运行第一行之前）、`Vm::清除断点()`（清空行断点与函数断点）；`call_function` 在压帧后检查函数断点并进入调试会话。
+- `源码/标准库/标准库.rs`：`调试` 模块新增 `加函数断点/break_on`、`清除断点/clear_breakpoints`。
+- `源码/宿主/主程序.rs`：`--断点` 参数现在同时接受行号、`文件:行` 与**函数名**；`--帮助` 补充用法行。
 - 冒烟：`--断点 甲 _dbg2.y` 停在 `_dbg2.y:1（甲）`；程序内 `调试.加函数断点("乙")` 停在 `乙` 的第一行，`继续` 后正常输出。
 
 ### 第 123 轮：`标记.转文本` / `添加子元素`
 
-- `源码/标记模块.rs`：新增 `转文本/tostring`（把元素树序列化回文本：属性转义 `& < > "`、文本转义 `& < >`、自闭合元素输出 `<名 />`、子元素顺序即添加顺序）与 `添加子元素/append`（原地追加到 `子元素` 列表并返回父元素）。
+- `源码/标准库/标记模块.rs`：新增 `转文本/tostring`（把元素树序列化回文本：属性转义 `& < > "`、文本转义 `& < >`、自闭合元素输出 `<名 />`、子元素顺序即添加顺序）与 `添加子元素/append`（原地追加到 `子元素` 列表并返回父元素）。
 - 一致性用例 `122_标记转文本`（解析 → 转文本 → 取标签/子元素文本 → 追加子元素 → 再转文本），与 CPython `xml.etree.ElementTree.tostring(..., encoding="unicode")` 逐字符一致（71 字符）。
 
 ### 第 124 轮：`时间` 模块扩展
 
-- `源码/标准库.rs`：`格式化时间` 的转换符补 `%y %j %w %I %p %e`（`%w` 按 CPython 的「星期日=0」）；新增 `纳秒时间戳/time_ns`、`单调纳秒/monotonic_ns`、`性能计数纳秒/perf_counter_ns`、`解析时间/strptime`（子集 `%Y %m %d %H %M %S %j`，返回 `{年,月,日,时,分,秒,星期,一年第几天}`）、`时间文本/ctime`（形如 `二 月 11 14 22:13:20 2023` 的中文星期文本）。
+- `源码/标准库/标准库.rs`：`格式化时间` 的转换符补 `%y %j %w %I %p %e`（`%w` 按 CPython 的「星期日=0」）；新增 `纳秒时间戳/time_ns`、`单调纳秒/monotonic_ns`、`性能计数纳秒/perf_counter_ns`、`解析时间/strptime`（子集 `%Y %m %d %H %M %S %j`，返回 `{年,月,日,时,分,秒,星期,一年第几天}`）、`时间文本/ctime`（形如 `二 月 11 14 22:13:20 2023` 的中文星期文本）。
 - 一致性用例 `123_时间扩展`（`%Y-%m-%d %j %w %I %p`、`strptime` 的 `一年第几天`/`时`、`%y/%m/%d`），与 CPython `time.strftime`/`strptime` 逐字符一致（38 字符）。
 
 ### 第 125 轮：`数学` 补充与 `求和` 补偿
 
-- `源码/标准库.rs`：`数学` 新增 `指数/exp`、`伽马/gamma`（Lanczos 近似，整数值取整以匹配 CPython 的 `gamma(5) == 24.0`）、`精确求和/fsum`（Kahan 补偿）。
-- `源码/内建函数.rs`：`求和/sum` 改为「整数精确累加 + 浮点 Neumaier 补偿」，与 CPython 3.12+ 的 `sum([0.1, 0.2, 0.3]) == 0.6` 一致；`求和([]) == 0`、`求和([1, 2], 10) == 13` 不变。
+- `源码/标准库/标准库.rs`：`数学` 新增 `指数/exp`、`伽马/gamma`（Lanczos 近似，整数值取整以匹配 CPython 的 `gamma(5) == 24.0`）、`精确求和/fsum`（Kahan 补偿）。
+- `源码/运行时/内建函数.rs`：`求和/sum` 改为「整数精确累加 + 浮点 Neumaier 补偿」，与 CPython 3.12+ 的 `sum([0.1, 0.2, 0.3]) == 0.6` 一致；`求和([]) == 0`、`求和([1, 2], 10) == 13` 不变。
 - 一致性用例 `124_数学扩展`（`exp(0)`/`exp(1)`/`gamma(5)`/`gamma(0.5)`/`fsum`/`sum`），与 CPython `math.exp`/`gamma`/`fsum`/`sum` 逐字符一致（54 字符）。
 
 ### 第 126 轮：`迭代工具` 补齐
 
-- `源码/标准库.rs`：`迭代工具` 新增 `配对/pairwise`（相邻两项组成元组）、`分叉/tee(可迭代, 个数=2)`（返回若干份独立列表）、`过滤假/filterfalse(谓词, 可迭代)`、`压缩选择/compress(数据, 选择器)`。
+- `源码/标准库/标准库.rs`：`迭代工具` 新增 `配对/pairwise`（相邻两项组成元组）、`分叉/tee(可迭代, 个数=2)`（返回若干份独立列表）、`过滤假/filterfalse(谓词, 可迭代)`、`压缩选择/compress(数据, 选择器)`。
 - 一致性用例 `125_迭代工具补充`（`pairwise`、`tee`、`filterfalse`、`compress`），与 CPython `itertools` 逐字符一致（73 字符）。
 
 ### 第 129 轮：名称对照表（中文名 ↔ 英文名）
 
-- 新增 `工具/生成对照表.py`：扫描 `源码/语法/tables.rs`（关键字 202 条+异常）、`源码/*.rs` 的 `.func("中文","英文",…)`、`reg_func(&mut b, …)`、`内建类型.rs` 的 `methods!` 表，生成 `源码/对照表.rs`（**787 条**，分类：关键字/特殊名/异常/内建函数/方法·类型/标准库函数）。
-- `源码/主程序.rs` 新增 `--对照表 [筛选]`（别名 `--names`）：按「分类/中文名/英文名」子串筛选并打印；`--帮助` 用法表与 README 新增「名称对照表」一节。
+- 新增 `工具/生成对照表.py`：扫描 `源码/语法/tables.rs`（关键字 202 条+异常）、`源码/*.rs` 的 `.func("中文","英文",…)`、`reg_func(&mut b, …)`、`内建类型.rs` 的 `methods!` 表，生成 `源码/运行时/对照表.rs`（**787 条**，分类：关键字/特殊名/异常/内建函数/方法·类型/标准库函数）。
+- `源码/宿主/主程序.rs` 新增 `--对照表 [筛选]`（别名 `--names`）：按「分类/中文名/英文名」子串筛选并打印；`--帮助` 用法表与 README 新增「名称对照表」一节。
 - 原则：源码只写中文名；英文名仅作 CPython 参考，提示与翻译都由解释器内部表完成。
 
 ### 下一步（P7：标准库补齐，持续目标 6 批已完成）
@@ -1227,7 +1227,7 @@ P4「内建类型清点」收尾完成：`字节数组`、`冻结集合`、`字�
 3. `系统`（sys/os）补齐：`命令行参数`、`环境变量`、`退出`、进程/平台信息；语言语义已补：`捕获*` 单元素绑定组（第 91 轮）、`%` 格式化/整数进制/银行家舍入/字典合并/集合推导式/`__槽位__`（第 106 轮）。
 4. 继续补一致性用例：每批库功能一个 `NN_主题.y` + `工具\生成期望.py` 孪生体；语言语义（生成器表达式/异步/类继承与运算符重载/描述符协议）每主题一个用例。
 5. 工具链：`-m 模块名`（第 93 轮已落地，找 `模块名.y` / `模块名\__main__.y` / `模块名\__init__.y`）、**`dis` 公开 API 已落地**（第 94 轮 `反汇编` 模块）、**`venv` 极简版已落地**（第 95 轮 `虚拟环境` 模块）；`ctypes`/C ABI 不做（替代：子进程 + Rust 内建模块 + 原生后端子集）；跨平台不做（当前只支持 Windows）；**精简调试器已落地**（第 82 轮：断点/单步/下一步/栈/局部/源码）。
-6. 性能：release 约慢 5–6 倍（300 万次循环 2.88s vs CPython 0.49s）；`Rc` 环由 `源码/回收器.rs` 标记-清除回收；`异步` 是单线程协作式；**`.yc` 字节码缓存已落地**（第 82 轮，二次运行约快 2.4 倍）。
+6. 性能：release 约慢 5–6 倍（300 万次循环 2.88s vs CPython 0.49s）；`Rc` 环由 `源码/运行时/回收器.rs` 标记-清除回收；`异步` 是单线程协作式；**`.yc` 字节码缓存已落地**（第 82 轮，二次运行约快 2.4 倍）。
 
 
 ## 第 172 轮：`func`→`函数`（392 处）
@@ -1245,20 +1245,20 @@ P4「内建类型清点」收尾完成：`字节数组`、`冻结集合`、`字�
 ## 第 177 轮：描述符/内存视图辅助函数中文化
 - `prop_get/prop_set/cm_get/sm_get → 属性取/属性设/类方法取/静态方法取`；`child→子视图、elem_count→元素个数、byte_of→字节位置、contiguous→连续、little_endian→小端`。
 ## 第 178 轮：7 文件 35 个辅助函数中文化
-- `源码/错误.rs`：`error→错误、带载荷、带回溯、显示名`；`源码/可执行文件.rs`：`append_section→追加节区、find_section→找节区、force_fixed_base→强制固定基址、parse→解析为、section_bytes→节区字节、set_entry→设入口、va_to_rva→虚拟地址转相对地址`。
-- `源码/类型对象.rs`：`c3_merge→c3合并、fill→填充、is_data_descriptor→是数据描述符、is_descriptor→是描述符、mro_index→方法解析下标、payload_kind→载荷种类、new_type→新建类型`；`源码/字节码.rs`：`describe_op→描述操作、dis→反汇编文本`（调用点改 `反汇编文本()`）。
-- `源码/异常.rs`：`cn_name→中文名、doc→文档、en_name→英文名、exception→错误、exception_cn→取中文、install_names→安装名字、instance→创建实例、names→名字表`；`源码/后端/即时编译.rs`：`ensure_allocated→已分配`；`源码/语法树.rs`：`in_place→原地、reflect→反射、symbolic→符号`。
+- `源码/编译/错误.rs`：`error→错误、带载荷、带回溯、显示名`；`源码/宿主/可执行文件.rs`：`append_section→追加节区、find_section→找节区、force_fixed_base→强制固定基址、parse→解析为、section_bytes→节区字节、set_entry→设入口、va_to_rva→虚拟地址转相对地址`。
+- `源码/运行时/类型对象.rs`：`c3_merge→c3合并、fill→填充、is_data_descriptor→是数据描述符、is_descriptor→是描述符、mro_index→方法解析下标、payload_kind→载荷种类、new_type→新建类型`；`源码/编译/字节码.rs`：`describe_op→描述操作、dis→反汇编文本`（调用点改 `反汇编文本()`）。
+- `源码/运行时/异常.rs`：`cn_name→中文名、doc→文档、en_name→英文名、exception→错误、exception_cn→取中文、install_names→安装名字、instance→创建实例、names→名字表`；`源码/后端/即时编译.rs`：`ensure_allocated→已分配`；`源码/前端/语法树.rs`：`in_place→原地、reflect→反射、symbolic→符号`。
 - 处理了 `str::parse` 与 `字面量解析器::解析为` 的同名冲突（逐个按报错列修正）。
 
 
 ## 第 179 轮：`值` 构造器与内存视图方法中文化
 - `new_list→新建列表、new_set→新建集合、new_dict→新建字典、new_instance→新建实例、new_instance_with→新建实例带字典`；`from_vec→从向量、to_vec→转向量、tolist→转列表、tobytes→转字节串、slice_first→首维切片`；`decode/decode_elem/decode_at→解码/解码元素/在位置解码`、`encode/encode_at→编码/在位置编码`；`contains_key→有键、discard→丢弃、replace→替换、fmt_char→格式字符`。
-- 调用点用编译器循环批量修正（约 160 处，含 `源码/主程序.rs` 的 `值::新建列表`）。
+- 调用点用编译器循环批量修正（约 160 处，含 `源码/宿主/主程序.rs` 的 `值::新建列表`）。
 
 
 ## 第 180 轮：事件循环与未来对象方法中文化
 - `未来对象`：`pending→待定、ready→就绪、is_pending→是待定、result→结果、complete→完成`；`事件循环对象`：`add_timer→加定时器、task_count→任务数、submit→提交、adopt→接管、wake→唤醒、step→步进、resume→恢复、run→运行`。
-- 调用点（`源码/内建函数.rs` 等 21 处）批量修正；`未来对象::待定` 的关联函数调用单独修复。
+- 调用点（`源码/运行时/内建函数.rs` 等 21 处）批量修正；`未来对象::待定` 的关联函数调用单独修复。
 
 
 ## 第 181 轮：词法器/解析器方法中文化
@@ -1366,7 +1366,7 @@ P4「内建类型清点」收尾完成：`字节数组`、`冻结集合`、`字�
 
 ## 第 211 轮：P0.3 拆分 `标准库.rs`
 
-- 把 6895 行的 `源码/标准库.rs` 按模块拆成 **41 个** `源码/标准库_<模块>.rs`，主文件只剩文件头、小工具（`文本`/`模块构建器`）、`安装()`、`是内建模块()` 与 `include!` 列表（224 行）。
+- 把 6895 行的 `源码/标准库/标准库.rs` 按模块拆成 **41 个** `源码/标准库_<模块>.rs`，主文件只剩文件头、小工具（`文本`/`模块构建器`）、`安装()`、`是内建模块()` 与 `include!` 列表（224 行）。
 - 拆分方法：`_split3.py` 读全文 → 掩码字符串/字符/注释 → 对大括号配对求每个 `fn 建X` 的函数体结束行 → 以「函数体结束行」为块边界（**按 builder 行号切会截断函数体**，前两次尝试都因此编译失败）→ 主文件保留 1–115 与 `安装/是内建模块` 区间 → 其余块写文件并在主文件按序 `include!`。
 - 收尾修正：`// -- 注册 ---` 标题与 `安装` 的文档注释被切到数据交换文件里（`expected item after doc comment`），已移回主文件。
 - 验收：`cargo build` 通过；`cargo test` 44 + 1（114 用例）全绿；`工具/门禁.py` 全部通过。
@@ -1374,7 +1374,7 @@ P4「内建类型清点」收尾完成：`字节数组`、`冻结集合`、`字�
 
 ## 第 212 轮：P1 第一项——`动态库` L1（ctypes 式 FFI）
 
-- 新增 `源码/动态库模块.rs`（`include!`），模块「动态库」：`打开/open(路径)` → `{名称, 句柄}`、`取函数/get_function(库, 名)` → `{库, 名字, 地址}`、`调用/call(函数, 实参…)` → 整数、`关闭/close(库)`。
+- 新增 `源码/标准库/动态库模块.rs`（`include!`），模块「动态库」：`打开/open(路径)` → `{名称, 句柄}`、`取函数/get_function(库, 名)` → `{库, 名字, 地址}`、`调用/call(函数, 实参…)` → 整数、`关闭/close(库)`。
 - 实现：`#[link(name = "kernel32")] extern "system"` 的 `LoadLibraryW`/`GetProcAddress`/`FreeLibrary`；文本路径转 UTF-16 宽串，函数名转 NUL 结尾 ASCII；调用按 Win64 约定以「最多 4 个整数/指针参数 + 64 位整数返回」的 `extern "system" fn(usize,usize,usize,usize) -> usize` 调用（多余寄存器参数被调用方忽略）；文本参数按 UTF-8 `*const u8` 传递并在调用期间保活。
 - 非 Windows 平台返回「本平台暂不支持动态库（当前只有 Windows 实现）」。
 - 局限（写进 README）：无浮点参数、无结构体、无回调、无 `*W` 自动转换；返回值按 i64 取，调用方自行截断。
@@ -1382,7 +1382,7 @@ P4「内建类型清点」收尾完成：`字节数组`、`冻结集合`、`字�
 
 ## 第 213 轮：P1 第二项——包目录与最小包管理
 
-- 新增 `源码/包管理.rs`：`包根()`（`源语言包根` 环境变量优先，否则 `<exe目录>\包`）、`读清单()`（最小 JSON 字段提取：名称/版本/入口）、`安装到()`（递归复制到 `包\<名称>\`，覆盖旧版）、`列出()`、`卸载从()`、`冻结()`（写 `项目锁.json`）、`命令()`（CLI 子命令分发）。
+- 新增 `源码/宿主/包管理.rs`：`包根()`（`源语言包根` 环境变量优先，否则 `<exe目录>\包`）、`读清单()`（最小 JSON 字段提取：名称/版本/入口）、`安装到()`（递归复制到 `包\<名称>\`，覆盖旧版）、`列出()`、`卸载从()`、`冻结()`（写 `项目锁.json`）、`命令()`（CLI 子命令分发）。
 - CLI：`源语言 包 安装 <目录>` / `列表` / `卸载 <名称>` / `冻结`（`主程序.rs` 在参数解析处提前分发；`包管理` 也作别名）。
 - 导入查找：`虚拟机::新建` 的搜索目录集加入安装根 `包\` 与项目 `包\`（契约 §1 第 3、4 条），优先级按「当前目录 → 源语言路径 → 安装根 → 项目包」。
 - 验证：临时包「问候」(1.0.0) 安装 → 列表 → `导入 问候` 打印「你好，世界」→ 卸载，全链路通过；单元测试 `安装列表卸载往返`、`清单缺名称报错` 通过。
@@ -1390,7 +1390,7 @@ P4「内建类型清点」收尾完成：`字节数组`、`冻结集合`、`字�
 
 ## 第 214 轮：P1 第三项——LSP 补齐（定义跳转 / 重命名 / 高亮）
 
-- `源码/语言服务.rs`：新增 `出现位置()`（整词扫描）、`定义位置()`（`定义 名字(`、`类 名字:`、`名字 = ` 三种形态）、`定义跳转()`、`重命名()`（返回 `WorkspaceEdit.changes`，按整词替换本文件内全部出现）、`高亮()`（`DocumentHighlight` 列表）。
+- `源码/宿主/语言服务.rs`：新增 `出现位置()`（整词扫描）、`定义位置()`（`定义 名字(`、`类 名字:`、`名字 = ` 三种形态）、`定义跳转()`、`重命名()`（返回 `WorkspaceEdit.changes`，按整词替换本文件内全部出现）、`高亮()`（`DocumentHighlight` 列表）。
 - 能力声明补 `definitionProvider`/`renameProvider`/`documentHighlightProvider`；请求分发补 `textDocument/definition`、`textDocument/rename`、`textDocument/documentHighlight`。
 - 新增 3 个单元测试：`定义跳转找到函数定义行`、`重命名返回整词替换`、`高亮列出全部出现`。
 - 冒烟（`--lsp` 发 initialize/didOpen/definition/rename/highlight/shutdown）：能力 7 项、定义返回 `0:3–0:5`、重命名返回 2 处编辑、高亮 2 处，退出码 0。
@@ -1398,7 +1398,7 @@ P4「内建类型清点」收尾完成：`字节数组`、`冻结集合`、`字�
 
 ## 第 215 轮：P2 第三项——包版本锁定
 
-- `源码/包管理.rs`：新增 `锁定(根)`——读 `项目锁.json`（`{"锁版本":1,"包":{"名":"版本"}}`），与 `列出(根)` 的已装版本逐项比对，输出「缺少包/版本不符」并返回错误；新增私有 `锁内版本表(文本)`（按「包」段扫描 `"名": "版本"` 对，不引 serde）。
+- `源码/宿主/包管理.rs`：新增 `锁定(根)`——读 `项目锁.json`（`{"锁版本":1,"包":{"名":"版本"}}`），与 `列出(根)` 的已装版本逐项比对，输出「缺少包/版本不符」并返回错误；新增私有 `锁内版本表(文本)`（按「包」段扫描 `"名": "版本"` 对，不引 serde）。
 - CLI：`源语言 包 锁定`（`lock` 别名）；用法文案补一行。
 - 测试：`锁定检查版本一致与不一致`（一致 / 版本不符 / 缺包三种情况）；CLI 冒烟「安装→冻结→锁定」全通过。
 - 说明：`冻结` 只写当前已装版本（不含依赖树，依赖解析仍未实现）；锁定只校验、不自动安装。
@@ -1406,19 +1406,19 @@ P4「内建类型清点」收尾完成：`字节数组`、`冻结集合`、`字�
 ## 第 216 轮：P2 第二项——C 扩展 ABI v1 与示例扩展
 
 - 目标：让 C 写的模块可以 `导入 硬件`，按 `架构/契约/窄ABI-v1.md` 落地。
-- `源码/窄接口.rs`（新）：C 侧运行时表 `扩展运行时`（`#[repr(C)]`，20 个函数指针：版本/分配整数/分配浮点/分配文本/分配字节/是整数/取整数/是浮点/取浮点/是文本/取文本/调用/取属性/取项/抛出/取错误/有异常/分配/释放/写日志）；值句柄 = `Box<值>` 裸指针；`句柄/释放句柄/从句柄/设置当前虚拟机/取走异常/运行时表()`（`OnceLock` 初始化，线程局部保存当前虚拟机与待抛异常）。
-- `源码/扩展加载.rs`（新）：`LoadLibraryW` → `GetProcAddress("源语言_扩展入口")` → 传运行时表 → 读模块表（以空名条目结尾）→ 把每个函数包成 `值::扩展函数`，模块包成字典（中文名 + 英文名别名）；`加载目录(<exe目录>\扩展)` 自动扫描；非 Windows 返回「本平台暂不支持」。
-- `源码/值.rs`：新增 `扩展函数对象` 与 `值::扩展函数`（哈希标记 28）。
-- `源码/虚拟机.rs`：`调用值` 支持扩展函数——校验参数个数、逐个转句柄、`设置当前虚拟机`、调用、清理、把返回空视为「取走异常」并转运行时错误；`type_of` 归到 `内建函数类型`，`repr_of` 输出 `<扩展函数 名称>`。
-- `源码/主程序.rs`：新增 `装载扩展()`——扫 `<exe目录>\扩展\*.dll`、`--扩展/--extension 路径`（可多次）、环境变量 `源语言扩展`（分号分隔）；三个虚拟机创建点后调用；`--扩展` 从命令行解析，不再被当成脚本文件。
+- `源码/接口/窄接口.rs`（新）：C 侧运行时表 `扩展运行时`（`#[repr(C)]`，20 个函数指针：版本/分配整数/分配浮点/分配文本/分配字节/是整数/取整数/是浮点/取浮点/是文本/取文本/调用/取属性/取项/抛出/取错误/有异常/分配/释放/写日志）；值句柄 = `Box<值>` 裸指针；`句柄/释放句柄/从句柄/设置当前虚拟机/取走异常/运行时表()`（`OnceLock` 初始化，线程局部保存当前虚拟机与待抛异常）。
+- `源码/接口/扩展加载.rs`（新）：`LoadLibraryW` → `GetProcAddress("源语言_扩展入口")` → 传运行时表 → 读模块表（以空名条目结尾）→ 把每个函数包成 `值::扩展函数`，模块包成字典（中文名 + 英文名别名）；`加载目录(<exe目录>\扩展)` 自动扫描；非 Windows 返回「本平台暂不支持」。
+- `源码/运行时/值.rs`：新增 `扩展函数对象` 与 `值::扩展函数`（哈希标记 28）。
+- `源码/运行时/虚拟机.rs`：`调用值` 支持扩展函数——校验参数个数、逐个转句柄、`设置当前虚拟机`、调用、清理、把返回空视为「取走异常」并转运行时错误；`type_of` 归到 `内建函数类型`，`repr_of` 输出 `<扩展函数 名称>`。
+- `源码/宿主/主程序.rs`：新增 `装载扩展()`——扫 `<exe目录>\扩展\*.dll`、`--扩展/--extension 路径`（可多次）、环境变量 `源语言扩展`（分号分隔）；三个虚拟机创建点后调用；`--扩展` 从命令行解析，不再被当成脚本文件。
 - `扩展/示例/`：`源语言_扩展.h`（ABI 头文件）、`硬件.c`（读数/版本/加法 三个函数）、`构建.bat`（MinGW gcc `-shared`，入口需 `__declspec(dllexport)`）。
 - 验收：`硬件.版本()`→`1.0`、`硬件.读数(21)`→`42`、`硬件.加法(2,3)`→`5`、英文别名 `硬件.read(5)`→`10`；`cargo test` 50 lib + 1（115 用例）全绿；门禁通过。
 - 取舍与限制：句柄是 `Rc` 值的裸指针，只在调用期间有效；文本缓存按线程保存，返回指针在下一次运行时调用前有效；回调、结构体、自定义类型、非 Windows 加载留待 v2。
 
 ## 第 217 轮：P2 第一项——插件 ABI v1 加载器与示例插件
 
-- `源码/插件加载.rs`（新）：`源语言_插件入口(运行时, 模块指针*)` → `int` 返回 0；`插件模块` 带 `初始化/退出` 钩子；搜索目录 `<exe>\插件`、`插件\<名>\<名>.dll`、`源语言插件路径`；把函数包成 `值::扩展函数` 注册进模块字典（中文名 + 英文别名）。
-- `源码/主程序.rs`：`装载扩展()` 末尾追加插件扫描，启动时把插件模块写入 `虚机.模块表`。
+- `源码/接口/插件加载.rs`（新）：`源语言_插件入口(运行时, 模块指针*)` → `int` 返回 0；`插件模块` 带 `初始化/退出` 钩子；搜索目录 `<exe>\插件`、`插件\<名>\<名>.dll`、`源语言插件路径`；把函数包成 `值::扩展函数` 注册进模块字典（中文名 + 英文别名）。
+- `源码/宿主/主程序.rs`：`装载扩展()` 末尾追加插件扫描，启动时把插件模块写入 `虚机.模块表`。
 - `插件/示例/问候.c`：导出插件入口，函数 `问候()`、`回显(文本)`；`构建.bat` 用 MinGW gcc。
 - 验收：`问候.问候()`→`你好，插件`、`问候.回显("插件真好")`→`插件真好`；`cargo test` 51 lib + 1（115 用例）全绿；门禁通过。
 - 取舍：v1 运行时表只填窄 ABI 字段，容器/类型注册/执行源码为 v2；重模块拆分（`数据库`/`正则`/`网络请求`）尚未做，但加载器与发现机制已可用。
@@ -1430,13 +1430,13 @@ P4「内建类型清点」收尾完成：`字节数组`、`冻结集合`、`字�
 - 第 222–223 轮：M2 文本/浮点/列表（`长度` 按码位、`循环 字 在 文本`、f-string `格式化值` 双操作数、`写浮点` 往返最简表示、`列表池`）。
 - 第 224–226 轮：M3 函数/递归/调用帧、只读闭包（`单元池` + 捕获表 + `参数单元`）、导入内联（导出期把同目录 `.y` 展开进函数表）；`020/021/022` 通过，对拍 M1 9/9；`工具/门禁.py` 新增 `跑嵌入式()`。
 - 第 229 轮：M4 类子集——`创建类/存储属性/装载属性/绑定方法`、实例属性表、`__初始化__`、`交换`；关键修复「参数槽」映射（编译器按 `变量名表` 分配局部槽，与参数名顺序不一致）；`024_类.y` 通过，对拍 M1 10/10；门禁全通过（体积 3.27MB、倍率 6.06×）。
-- 第 246 轮：`浮点数(分数)` 修正与新增用例（142 个）——`源码/虚拟机.rs` 的 `取浮点` 与 `浮点数` 类型构造原先没有分数分支，`浮点数(分数(1,3))` 静默得 `0.0`，补 `值::分数(n, d) => n as f64 / d as f64` 后与 CPython 的 `0.3333333333333333` 一致；新增 `153_分数与复数`、`154_十进制运算`、`155_数据交换往返`。
+- 第 246 轮：`浮点数(分数)` 修正与新增用例（142 个）——`源码/运行时/虚拟机.rs` 的 `取浮点` 与 `浮点数` 类型构造原先没有分数分支，`浮点数(分数(1,3))` 静默得 `0.0`，补 `值::分数(n, d) => n as f64 / d as f64` 后与 CPython 的 `0.3333333333333333` 一致；新增 `153_分数与复数`、`154_十进制运算`、`155_数据交换往返`。
 - 第 245 轮：P4 用例扩到 139——`150_上下文与装饰器`（`使用 … 作为 …` 调 `__进入__/__退出__`、装饰器保留 `*实参/**键`）、`151_数学模块扩展`（`导入 数学` 后用 `开方/向下取整/向上取整/截断/绝对值/最大公约数/幂/是否有限/是否无穷/对数/以十为底对数/以二为底对数/正弦/余弦/圆周率/自然常数/阶乘`）、`152_文本方法汇总`（`去除空白/去左空白/去右空白/开始于/结束于/分割/右分割/查找/右查找/计数/替换/补零/左对齐/右对齐/居中对齐/是否为字母数字`）。
 - 第 244 轮：P4 用例扩到 136——新增 `146_数值转换与位运算`（`整数(文本, 进制)`、`浮点数`、位运算 `& | ^ ~ << >>`、`舍入`、`幂`、`十六进制文本/二进制文本/八进制文本`）、`147_排序与键函数`（`排序(…, 键=匿名, 逆序=真)`、`列表.排序` 就地、`反转`）、`148_继承与多态`（`超级().__初始化__`、类属性计数）、`149_字典推导与解包`（`{i: i*i 循环 i 在 …}`、`{**甲, …}`、`一, 二, *其余 = …`、集合推导）。
 - 第 243 轮：生成器表达式当实参 + 异常组/描述器用例——解析器 `解析_调用实参` 支持「生成器表达式直接作为唯一实参」（`排序(x 循环 x 在 列表)`，原先报「期望 ) 却遇到 循环」）；`删属性` 补 `__删除描述器__` 与 `__删除属性__` 钩子、删不到属性报 `AttributeError`；新增用例 `143_异常组多分支`（`捕获*` 三分支认领 + 嵌套重抛 + 单个异常包组）、`144_描述器钩子与兜底属性`、`145_生成器表达式`。
-- 第 242 轮：内存视图可写化——`内存视图` 支持下标赋值与等长切片赋值（`源码/值.rs` 新增 `可写` 标志；由 `字节串` 创建的视图为只读，赋值报「内存视图来自不可变对象，不能赋值」），`==` 按「格式 + 形状 + 元素」逐项比较；新增一致性用例 `142_内存视图赋值与比较`，总数 129。
-- 第 240 轮：字典视图实时性用例——新增 `141_字典视图实时性`（`键视图/项视图/值视图` 是活视图：字典增删后 `长度` 与迭代结果同步；`在` 判定键视图）。顺带修正 `项视图` 的英文别名：`源码/内建类型.rs` 与 `源码/对照表.rs` 里写成了中文 `"项目"`，改为 `"items"`（英文别名只用于提示与对照表，属性访问仍只认中文名）。用例总数 128。
-- 第 239 轮：名称对照表——`工具/生成对照表.py` 从 `源码/内建类型.rs` 的方法注册与 `源码/标准库_*.rs` 的 `.函数("中文","英文",…)` 机械抽取，生成 `文档/名称对照表.md`（内建方法 + 268 个模块函数，共 378 行），并在 README 文档表加条目。用途：写用例/写插件时快速查「Python 名 → 中文名」（如 `throw→抛入`、`isalpha→是否为字母`、`clear→清空`）。
+- 第 242 轮：内存视图可写化——`内存视图` 支持下标赋值与等长切片赋值（`源码/运行时/值.rs` 新增 `可写` 标志；由 `字节串` 创建的视图为只读，赋值报「内存视图来自不可变对象，不能赋值」），`==` 按「格式 + 形状 + 元素」逐项比较；新增一致性用例 `142_内存视图赋值与比较`，总数 129。
+- 第 240 轮：字典视图实时性用例——新增 `141_字典视图实时性`（`键视图/项视图/值视图` 是活视图：字典增删后 `长度` 与迭代结果同步；`在` 判定键视图）。顺带修正 `项视图` 的英文别名：`源码/运行时/内建类型.rs` 与 `源码/运行时/对照表.rs` 里写成了中文 `"项目"`，改为 `"items"`（英文别名只用于提示与对照表，属性访问仍只认中文名）。用例总数 128。
+- 第 239 轮：名称对照表——`工具/生成对照表.py` 从 `源码/运行时/内建类型.rs` 的方法注册与 `源码/标准库_*.rs` 的 `.函数("中文","英文",…)` 机械抽取，生成 `文档/名称对照表.md`（内建方法 + 268 个模块函数，共 378 行），并在 README 文档表加条目。用途：写用例/写插件时快速查「Python 名 → 中文名」（如 `throw→抛入`、`isalpha→是否为字母`、`clear→清空`）。
 - 第 238 轮：文本判定与转换用例——新增 `140_文本判定与翻译`（`是否为数值/是否为字母/是否为字母数字`、`补零`、`展开制表符`、`标题化`、`交换大小写`、列表/字典 `清空`、`转换表`+`翻译`），与 CPython 逐行一致。注意本项目 `转换表` 是**实例方法**（要写 `"".转换表("ab","xy")`，`文本.转换表(...)` 会把第一个参数当表内容），`翻译` 的键是码位整数。用例总数 127。
 - 第 237 轮：`文本.格式化` 关键字占位符——`"{名}".格式化(名="值")` 之前报「不支持的占位符」，原因是实现只认位置序号；改为从 `虚机.待定关键字`（`Vec<(String, 值)>`，`std::mem::take` 后按名查找）取值。新增 `139_格式化占位符`（位置/关键字/自动编号/`:>5`/`:05.2f`/`:^7`/`拼接`），与 CPython 逐行一致（`!r` 显示双引号是本项目刻意差异，不入用例）。用例总数 126。
 - 第 237 轮：队列/压缩/线程差分与用例 187——`队列` 是函数式 API（`队列.队列()` 返回字典，`入队/出队/大小/空` 都是模块函数，`后进先出`/`优先队列` 同构）；`压缩.压缩` 产 gzip 容器但不做 deflate（存储块，体积反而变大，已作为已知限制）；修 `线程.起线程` 只传一个参数时的 `实参[2..]` 越界 panic（改为 `get(2..)`），新增 `187_队列与压缩往返`；门禁 M0 174/174、M1 15/15。
@@ -1448,8 +1448,8 @@ P4「内建类型清点」收尾完成：`字节数组`、`冻结集合`、`字�
 - 第 270 轮：P4 用例扩到 173——`184_整数位运算边界`（任意精度、负数整除/取模、移位、字面量进制）、`185_函数参数与闭包`（默认/关键字/`*项`/`**键`、递归、`非局部` 闭包计数）、`186_比较与布尔语义`（链式比较、`在/不在`、`或/与` 短路与返回值、`非`）；同步 README 与总纲计数。
 - 第 269 轮：容器修改操作一致性用例——`183_容器修改操作` 锁定列表 `添加/插入/弹出/删除/计数/索引/复制/反转`、字典 `获取/设置默认/弹出/更新/清空`、集合 `添加/丢弃/清空` 的中文 API 语义（字典 `设置默认` 返回旧值/新值、`弹出` 返回被删值、键序保持插入序）；用 `拼接(列表(键视图()))` 规避引号差异。共 170 个一致性用例。
 - 第 268 轮：数据库 迷你 SQL 补齐条件/排序/删除——查询 列 从 表 列 > 值 支持 = != <> > >= < <=（此前只认 =，其余条件被静默忽略），新增 列名 排序 [降序] 与 列名 > 值 排序（排在条件列上，稳定排序，整数/浮点/文本可比较）；新增 删除 表 列 运算符 值 与 删除 表（清空），未实现时落入兜底报「未知的异常类型：DatabaseError」；错误类型统一为 值错误。注意：插入 必须带列清单（插入 人 (编号, 姓名, 年龄) 值 (1, 甲, 30)），否则整行补空值。用例 182_数据库查询（孪生体用 sqlite3），共 169 个一致性用例。
-- 第 267 轮：格式说明的通用与指数分支对齐 CPython——`源码/内建类型.rs` 的 `应用格式说明` 里 `e`/`E` 改走新增的 `指数格式`（指数补足两位、正数带 `+`，`1e-5`→`1e-05`），`g`/`G` 改调 `虚拟机::格式化通用`（定点和科学计数按精度切换、去尾零，`{3.0:g}`→`3`、`{1e20:g}`→`1e+20`）。用例 `178_格式通用与指数`（165 个一致性用例）。
-- 第 266 轮：浮点 repr 与字符串解析对齐 CPython——`源码/虚拟机.rs` 的 `浮点表示` 增加科学计数法规则（`|x| >= 1e16` 或 `0 < |x| < 1e-4` 时用 `1e+20`/`1.5e-07` 形态，指数两位补零，尾数最短往返），`取浮点`/`文本.转浮点`/`浮点数(...)` 统一走同一套解析，支持数字间 `_` 分组（`浮点数("1_000.000_1")`）、`inf`/`-inf`/`Infinity`/`nan` 与首尾空白，非法分组抛 `值错误`。用例 `177_浮点表示与解析`（164 个一致性用例）。
+- 第 267 轮：格式说明的通用与指数分支对齐 CPython——`源码/运行时/内建类型.rs` 的 `应用格式说明` 里 `e`/`E` 改走新增的 `指数格式`（指数补足两位、正数带 `+`，`1e-5`→`1e-05`），`g`/`G` 改调 `虚拟机::格式化通用`（定点和科学计数按精度切换、去尾零，`{3.0:g}`→`3`、`{1e20:g}`→`1e+20`）。用例 `178_格式通用与指数`（165 个一致性用例）。
+- 第 266 轮：浮点 repr 与字符串解析对齐 CPython——`源码/运行时/虚拟机.rs` 的 `浮点表示` 增加科学计数法规则（`|x| >= 1e16` 或 `0 < |x| < 1e-4` 时用 `1e+20`/`1.5e-07` 形态，指数两位补零，尾数最短往返），`取浮点`/`文本.转浮点`/`浮点数(...)` 统一走同一套解析，支持数字间 `_` 分组（`浮点数("1_000.000_1")`）、`inf`/`-inf`/`Infinity`/`nan` 与首尾空白，非法分组抛 `值错误`。用例 `177_浮点表示与解析`（164 个一致性用例）。
 - 第 263 轮：`文本.查找/右查找/索引/计数` 支持起止下标（按码位，负数从末尾计）；`文本.分区/右分区` 遇空分隔符抛 `值错误`（原先静默返回）；`字典.弹出项` 改为后进先出（与 CPython 3.7+ 一致，原先弹第一个键）；`列表.索引` 支持 `(元素, 起始, 结束)` 三个参数。用例 `173_查找参数与弹出项`，共 160 个。
 - 第 262 轮：`文本.开始于/结束于` 的第二个参数支持文本元组或列表（`"abc".开始于(("x", "a"))`），并支持第三/第四个起止下标参数（按码位、负数从末尾计）；`有序比较` 增加元组分支，元组按字典序比较，`排序` 可对元组排序。补回误删的 `测试/一致性/168_时间文本.y`（期望仍与 `时间.时间文本` 逐行一致），新增 `172_开始结束与元组比较`。用例 159 个，对拍 M0 159/159。
 - 第 262 轮：f-string 自文档化 `=`——`f"{x=}"` 按 CPython 语义等价于 `f"x={x!r}"`（未显式给转换符/格式规格时补 `!r`），`f"{x = }"` 的等号前后空白原样保留（词法器在等号后逐字符收集空白并跳过识别 `}`/`!`/`:`）；新用例 `181_自文档格式`（共 168）。
@@ -1463,7 +1463,7 @@ P4「内建类型清点」收尾完成：`字节数组`、`冻结集合`、`字�
 - 第 258 轮：`时间.时间文本` 改为与 C `ctime`/`time.ctime` 同形（`Thu Jan  1 00:00:00 1970`，复用 `格式化纪元` 的 `%a %b %e %H:%M:%S %Y`），并支持直接传时间结构字典；本项目时间模块统一按 UTC 计算，用例 `168_时间文本` 与「gmtime + 自定义格式化」逐行对齐（本机 Python 的 `ctime` 是本地时区 UTC+8，故不直接调用）。用例 155 个，对拍 M0 155/155。
 - 第 257 轮：`167_时间格式化`——`时间.格式化时间` 兼容两种参数顺序（`(时间戳, 格式)` 与 `(格式, 时间戳)`），第二个参数可以是 `时间.世界时/解析时间` 返回的时间结构字典（等价 `time.strftime(fmt, struct_time)`）；`时间.解析时间` 兼容 `(格式, 文本)` 与 Python 的 `(文本, 格式)`（按首参是否含 `%` 判别）；`格式化纪元` 新增 `%a/%A/%b/%B/%h`，与 `time.strftime` 逐字节一致。用例 154 个，对拍 M0 154/154。
 - 第 256 轮：`166_表格与配置`——`表格.解析(文本)` 得到二维表、`表格.生成(行集)` 生成 CSV 文本（与 Python `csv.reader/writer` 逐字节一致）；`配置.读文本(文本)`/`读(文件)` 解析 INI（`段/取/有/有段/项/设`），缺省值参数与 Python `ConfigParser.get(..., fallback=...)` 一致。用例 153 个，对拍 M0 153/153。
-- 第 255 轮：`165_哈希与编码`——`哈希.摘要(数据, 算法)` 支持 `md5`/`sha1`/`sha256`（`sha256` 缺省；未知算法抛 `ValueError`「不支持的哈希算法：…」），新增纯 Rust 的 MD5 与 SHA-1 实现（`源码/标准库_哈希.rs` 的 `哈希摘要_md5`/`哈希摘要_sha1`，与 `hashlib` 逐字节一致）；用例同时覆盖 `摘要字节` 长度、`编码.十六进制化/从十六进制`/`Base64编码/Base64解码` 往返、`文本包装.换行`。用例 152 个，对拍 M0 152/152。
+- 第 255 轮：`165_哈希与编码`——`哈希.摘要(数据, 算法)` 支持 `md5`/`sha1`/`sha256`（`sha256` 缺省；未知算法抛 `ValueError`「不支持的哈希算法：…」），新增纯 Rust 的 MD5 与 SHA-1 实现（`源码/标准库/标准库_哈希.rs` 的 `哈希摘要_md5`/`哈希摘要_sha1`，与 `hashlib` 逐字节一致）；用例同时覆盖 `摘要字节` 长度、`编码.十六进制化/从十六进制`/`Base64编码/Base64解码` 往返、`文本包装.换行`。用例 152 个，对拍 M0 152/152。
 - 第 254 轮：`163_格式规格进阶`（`格式()` 与 f-string 的千分位/百分比/正号/`#x`/`08b`/`010.2f`/对齐填充）与 `164_类协议方法`（`__长度__`/`__包含__`/`__迭代器__`/`__获取项__`/`__布尔__`，注意本项目没有 `布尔()` 内建、真值走条件表达式）；已知差异：`:g` 会把 `3.0` 显示成 `3.0`（CPython `3`）、`:e` 指数不补两位（`1.00e-5` vs `1.00e-05`），故不入用例；用例 151 个，对拍 M0 151/151。
 - 第 253 轮：修 `日期.解析`（原实现是 `unreachable!()`，一调用就 panic）为按格式串 `%Y/%m/%d %H:%M:%S` 逐位解析并返回纪元秒；新增 `161_日期细节`（年月日/星期/星期名/闰年/格式化/加天/解析）、`162_计数器与双端队列`（`计数器` 取值/`获取` 缺省/`最常见`，`双端队列` 的 `左添加/轮转/左弹出` 走模块函数而非方法，`有序字典` 键序）；已知差异：`计数器` 是普通字典、缺键抛 `键错误`（CPython `Counter` 返回 0），`双端队列` 返回普通列表、方法以模块函数提供。用例 149 个，对拍 M0 149/149。
 - 第 252 轮：`160_迭代工具进阶`（`链/切片迭代/重复/累加(含自定义函数)/组合/排列/乘积/取到/丢弃到/配对/压缩选择/分组连续/过滤假`）——确认 `取到/丢弃到/过滤假` 的实参顺序是「谓词在前、可迭代在后」（与 CPython `takewhile(pred, iterable)` 一致）；用例 147 个，对拍 M0 147/147、M1 13/13。
@@ -1471,7 +1471,7 @@ P4「内建类型清点」收尾完成：`字节数组`、`冻结集合`、`字�
 - 第 251 轮：嵌入式 `使用` 支持——新增 42 `建立使用` / 43 `结束使用` 指令与「退出栈」，正常路径与嵌套可用（`027_使用.y` 桌面/C 一致，对拍 M1 14/14）；同时把模块帧/函数帧的局部槽改为全局 `局部顶` 分配，修掉 `with` 退出值被被调函数覆盖的问题。异常路径暂不调用 `__退出__`（已知限制）。
 - 第 251 轮：逆序排序的稳定性——`排序(..., 逆序=真)` 与 `列表.排序(逆序=真)` 原是「取反比较结果」，相等键也被交换，导致同键元素的原始次序被颠倒；改为逆序时对调比较方向（`前 < 后`）且相等不交换。用例 `171_逆序稳定`（158 个一致性用例）。
 - 第 250 轮：序列化/复制/统计用例——`159_序列化与复制与统计`：`序列化.转文本/从文本` 往返字典（含 `真/空值`），`复制.浅拷贝/深拷贝` 的别名与深拷贝隔离，`统计.平均值/中位数/众数/方差` 数值对齐（列表追加方法名是 `添加`）。
-- 第 250 轮：集合/冻结集合的子集与超集比较（`<=`/`<`/`>=`/`>`）——此前只有 `==`/`!=`/`在`，比较运算符落在泛型分支抛「无法比较 集合 和 集合」；在 `源码/虚拟机.rs` 的 `比较` 开头先做集合快照（`集合快照`/`集合含`）再按子集/真子集/超集/真超集判定。用例 `170_集合比较`（157 个一致性用例）。
+- 第 250 轮：集合/冻结集合的子集与超集比较（`<=`/`<`/`>=`/`>`）——此前只有 `==`/`!=`/`在`，比较运算符落在泛型分支抛「无法比较 集合 和 集合」；在 `源码/运行时/虚拟机.rs` 的 `比较` 开头先做集合快照（`集合快照`/`集合含`）再按子集/真子集/超集/真超集判定。用例 `170_集合比较`（157 个一致性用例）。
 - 第 249 轮：网址解析/调度用例——`158_网址解析与调度`：`网络请求.解析网址` 返回字典（键 `方案/主机/端口/路径/查询`，默认端口是 `空值`），`调度.调度器` 配合 `进入/运行/空` 按插入顺序执行零延迟任务。
 - 第 249 轮：文本/字节串编解码尊重 编码 参数——新增 编码名归一/文本_编码按名/字节_解码按名（utf-8/ascii/latin-1/utf-16-le/utf-16-be），未知编码抛 查找错误、ASCII/Latin-1 越界抛 Unicode编码错误、非法 UTF-8 抛 Unicode解码错误；此前 编码/解码 的第二个参数被静默忽略（永远 UTF-8）。用例 169_编码族（156 个一致性用例）。
 - 第 280 轮：ESP32 板级（ESP-IDF 形态）——`嵌入式/板级/esp32/` 的 `平台.c`（IDF `uart_write_bytes` +
@@ -1495,7 +1495,7 @@ P4「内建类型清点」收尾完成：`字节数组`、`冻结集合`、`字�
 - 第 273 轮：异常实参与数据交换用例——`190_异常实参与数据交换` 覆盖 `异常.实参`（对应 CPython `e.args`，异常实例的构造实参元组）、`是否实例` 的继承判定、`数据交换.转文本/解析` 的就地转义与往返、`ensure_ascii` 风格的 `\uXXXX` 输出（与 CPython 默认一致）。共 177 个一致性用例。
 - 第 272 轮：随机与唯一标识用例——`189_随机与唯一标识` 只做结构性断言（随机数与 CPython 的 PRNG 不同，无法逐值对标）：区间内、打乱后仍是同一多重集、抽样长度、`唯一标识.四()` 长度 36、`密钥.令牌字节/令牌十六进制` 长度。附带记下：`随机` 模块函数名是 `随机整数/随机浮点/随机范围/均匀/选择/打乱/抽样/种子`（不是 `整数/设置种子`），`唯一标识.四()` 单元名 `四`，逻辑运算符是 `与`/`或`（`且` 不是关键字）。共 176 个一致性用例。
 - 第 271 轮：路径与文件操作用例——`188_路径与文件操作` 覆盖 `路径库.名字/后缀/父目录/连接`、`文件.建目录/写文件/读文件/列表目录/是文件/是目录/删除/存在`、`文件工具.删除目录`；发现 `文件.删除` 只删文件（对目录报「permission denied」），目录要用 `文件工具.删除目录`。共 175 个一致性用例。
-- 第 270 轮：`压缩` 升级为真正的 gzip/DEFLATE——新增 `源码/压缩编解码.rs`：`位读`/`位写`、canonical `哈夫曼` 解码、`gzip解压`（存储块/固定 Huffman/动态 Huffman，含码长重复 16/17/18）、`gzip压缩`（固定 Huffman + 贪心 LZ77：3 字节哈希、窗口 32768、最长 258）、`crc32`；`标准库补充.rs` 的 `压缩.压缩/解压` 改为调用它（原先是「存储块」封装，几乎不压缩）。已验证与 CPython 双向互操作：CPython `gzip.compress(..., mtime=0)` 的固定/动态 Huffman 样本本语言能解；本语言压出的 gzip Python 能解。单测 3 个（短/长往返 + 两份 CPython 样本）。
+- 第 270 轮：`压缩` 升级为真正的 gzip/DEFLATE——新增 `源码/标准库/压缩编解码.rs`：`位读`/`位写`、canonical `哈夫曼` 解码、`gzip解压`（存储块/固定 Huffman/动态 Huffman，含码长重复 16/17/18）、`gzip压缩`（固定 Huffman + 贪心 LZ77：3 字节哈希、窗口 32768、最长 258）、`crc32`；`标准库补充.rs` 的 `压缩.压缩/解压` 改为调用它（原先是「存储块」封装，几乎不压缩）。已验证与 CPython 双向互操作：CPython `gzip.compress(..., mtime=0)` 的固定/动态 Huffman 样本本语言能解；本语言压出的 gzip Python 能解。单测 3 个（短/长往返 + 两份 CPython 样本）。
 - 第 270 轮：`文件.读文件` 支持 `二进制=真` 关键字（返回 `字节串`，原样读字节；此前一律按 UTF-8 有损解码，压缩数据会损坏）。用例仍 174 个；`cargo test` 53 个全绿。
 - 第 260 轮：格式字段访问与嵌套宽度——`文本.格式化` 的占位符解析抽成 `解析格式字段`（数字/关键字/自动编号 + `.属性` + `[键]`，属性走 `虚机.取属性`、键走 `虚机.取项`，数字键按整数下标），新增 `展开嵌套说明` 递归展开规格里的 `{…}`（规格扫描改为花括号配平，否则 `{0:{1}}` 在第一个 `}` 处截断），支持 `{0:{1}}`/`{0:>{1}}`/`{0:^{1}}`/`{0:.{1}f}`/`{0:0{1}d}`，CPython 对照全部一致；新用例 `179_格式字段与嵌套`（共 166）。
 - 第 248 轮：随机/队列用例——`157_随机与队列` 固定种子后只做范围判定（`随机.随机整数/随机浮点/选择/打乱/抽样/随机范围/均匀`），队列覆盖 `队列/后进先出/优先队列` 与 `入队/出队/大小/空`（注意函数名是 `入队/出队`，不是 `放入/取出`）。
