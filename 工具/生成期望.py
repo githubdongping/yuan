@@ -2701,6 +2701,18 @@ else:
     print("空2")
 """
 
+CASES['165_哈希与编码'] = r"""
+import hashlib, base64, binascii, textwrap
+print(hashlib.md5("源语言".encode()).hexdigest())
+print(hashlib.sha1("源语言".encode()).hexdigest())
+print(hashlib.sha256("源语言".encode()).hexdigest())
+print(hashlib.sha256(b"abc").hexdigest())
+print(len(hashlib.sha1(b"abc").digest()))
+print("|".join(textwrap.wrap("这是一段很长的文本用于演示换行功能", 10)))
+print(int(base64.b64decode(base64.b64encode("中文".encode())) == "中文".encode()))
+print(int(binascii.unhexlify(binascii.hexlify("源语言".encode())) == "源语言".encode()))
+"""
+
 for name, code in CASES.items():
     src = os.path.join(tmp, name + '.py')
     io.open(src, 'w', encoding='utf-8', newline='').write(code)

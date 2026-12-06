@@ -1,4 +1,4 @@
-// —— 哈希（hashlib 的 SHA-256 部分） ——
+﻿// —— 哈希（hashlib 的 SHA-256 部分） ——
 
 const 哈希常量表: [u32; 64] = [
     0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
@@ -93,21 +93,170 @@ fn 哈希_输入字节(实参: &[值]) -> Result<Vec<u8>, 运行时错误> {
     }
 }
 
-fn 哈希_摘要(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let 数据 = 哈希_输入字节(&实参)?;
-    let 摘要值 = 哈希摘要(&数据);
-    let 十六进制值: String = 摘要值.iter().map(|b| format!("{:02x}", b)).collect();
-    Ok(文本值(十六进制值))
-}
-
-fn 哈希_摘要字节(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let 数据 = 哈希_输入字节(&实参)?;
-    Ok(值::字节串(std::rc::Rc::new(哈希摘要(&数据).to_vec())))
-}
-
 fn 建哈希() -> 值 {
     let mut b = 模块构建器::新建();
     b.函数("摘要", "sha256", 哈希_摘要);
     b.函数("摘要字节", "digest", 哈希_摘要字节);
     b.完成("哈希")
 }
+
+// —— MD5 / SHA-1（哈希.摘要 的算法参数） ——
+
+const MD5位移: [u32; 64] = [
+    7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22,
+    5, 9, 14, 20, 5, 9, 14, 20, 5, 9, 14, 20, 5, 9, 14, 20,
+    4, 11, 16, 23, 4, 11, 16, 23, 4, 11, 16, 23, 4, 11, 16, 23,
+    6, 10, 15, 21, 6, 10, 15, 21, 6, 10, 15, 21, 6, 10, 15, 21,
+];
+
+fn MD5常量() -> [u32; 64] {
+    let mut 表 = [0u32; 64];
+    for (i, 项) in 表.iter_mut().enumerate() {
+        *项 = ((i as f64 + 1.0).sin().abs() * 4294967296.0) as u32;
+    }
+    表
+}
+
+fn 哈希摘要_md5(数据: &[u8]) -> [u8; 16] {
+    let mut 消息 = 数据.to_vec();
+    let 位值长度 = 数据.len() as u64 * 8;
+    消息.push(0x80);
+    while 消息.len() % 64 != 56 {
+        消息.push(0);
+    }
+    消息.extend_from_slice(&位值长度.to_le_bytes());
+    let 常量 = MD5常量();
+    let mut 状态: [u32; 4] = [0x67452301, 0xefcdab89, 0x98badcfe, 0x10325476];
+    for 块 in 消息.chunks_exact(64) {
+        let mut m = [0u32; 16];
+        for i in 0..16 {
+            m[i] = u32::from_le_bytes([块[4 * i], 块[4 * i + 1], 块[4 * i + 2], 块[4 * i + 3]]);
+        }
+        let (mut a, mut b, mut c, mut d) = (状态[0], 状态[1], 状态[2], 状态[3]);
+        for i in 0..64 {
+            let (f, g) = match i / 16 {
+                0 => ((b & c) | (!b & d), i),
+                1 => ((d & b) | (!d & c), (5 * i + 1) % 16),
+                2 => (b ^ c ^ d, (3 * i + 5) % 16),
+                _ => (c ^ (b | !d), (7 * i) % 16),
+            };
+            let 临时 = d;
+            d = c;
+            c = b;
+            let 和 = a
+                .wrapping_add(f)
+                .wrapping_add(常量[i])
+                .wrapping_add(m[g]);
+            b = b.wrapping_add(和.rotate_left(MD5位移[i]));
+            a = 临时;
+        }
+        状态[0] = 状态[0].wrapping_add(a);
+        状态[1] = 状态[1].wrapping_add(b);
+        状态[2] = 状态[2].wrapping_add(c);
+        状态[3] = 状态[3].wrapping_add(d);
+    }
+    let mut 出 = [0u8; 16];
+    for i in 0..4 {
+        出[4 * i..4 * i + 4].copy_from_slice(&状态[i].to_le_bytes());
+    }
+    出
+}
+
+fn 哈希摘要_sha1(数据: &[u8]) -> [u8; 20] {
+    let mut 消息 = 数据.to_vec();
+    let 位值长度 = 数据.len() as u64 * 8;
+    消息.push(0x80);
+    while 消息.len() % 64 != 56 {
+        消息.push(0);
+    }
+    消息.extend_from_slice(&位值长度.to_be_bytes());
+    let mut h: [u32; 5] = [0x67452301, 0xEFCDAB89, 0x98BADCFE, 0x10325476, 0xC3D2E1F0];
+    for 块 in 消息.chunks_exact(64) {
+        let mut w = [0u32; 80];
+        for i in 0..16 {
+            w[i] = u32::from_be_bytes([块[4 * i], 块[4 * i + 1], 块[4 * i + 2], 块[4 * i + 3]]);
+        }
+        for i in 16..80 {
+            w[i] = (w[i - 3] ^ w[i - 8] ^ w[i - 14] ^ w[i - 16]).rotate_left(1);
+        }
+        let (mut a, mut b, mut c, mut d, mut e) = (h[0], h[1], h[2], h[3], h[4]);
+        for i in 0..80 {
+            let (f, k) = match i / 20 {
+                0 => ((b & c) | (!b & d), 0x5A827999u32),
+                1 => (b ^ c ^ d, 0x6ED9EBA1),
+                2 => ((b & c) | (b & d) | (c & d), 0x8F1BBCDC),
+                _ => (b ^ c ^ d, 0xCA62C1D6),
+            };
+            let 临时 = a
+                .rotate_left(5)
+                .wrapping_add(f)
+                .wrapping_add(e)
+                .wrapping_add(k)
+                .wrapping_add(w[i]);
+            e = d;
+            d = c;
+            c = b.rotate_left(30);
+            b = a;
+            a = 临时;
+        }
+        h[0] = h[0].wrapping_add(a);
+        h[1] = h[1].wrapping_add(b);
+        h[2] = h[2].wrapping_add(c);
+        h[3] = h[3].wrapping_add(d);
+        h[4] = h[4].wrapping_add(e);
+    }
+    let mut 出 = [0u8; 20];
+    for i in 0..5 {
+        出[4 * i..4 * i + 4].copy_from_slice(&h[i].to_be_bytes());
+    }
+    出
+}
+
+fn 选算法(实参: &[值]) -> Result<String, 运行时错误> {
+    let 算法 = if 实参.len() > 1 && !matches!(实参[1], 值::空) {
+        match &实参[1] {
+            值::文本(s) => s.trim().to_ascii_lowercase(),
+            _ => {
+                return Err(运行时错误::新建(
+                    "TypeError",
+                    "哈希算法名必须是文本",
+                ))
+            }
+        }
+    } else {
+        "sha256".to_string()
+    };
+    Ok(算法)
+}
+
+fn 哈希_摘要(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let 数据 = 哈希_输入字节(&实参)?;
+    let 算法 = 选算法(&实参)?;
+    let 十六进制值: String = match 算法.as_str() {
+        "sha256" => 哈希摘要(&数据).iter().map(|b| format!("{:02x}", b)).collect(),
+        "sha1" => 哈希摘要_sha1(&数据).iter().map(|b| format!("{:02x}", b)).collect(),
+        "md5" => 哈希摘要_md5(&数据).iter().map(|b| format!("{:02x}", b)).collect(),
+        _ => {
+            return Err(运行时错误::新建(
+                "ValueError",
+                format!("不支持的哈希算法：{}", 算法),
+            ))
+        }
+    };
+    Ok(文本值(十六进制值))
+}
+
+fn 哈希_摘要字节(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let 数据 = 哈希_输入字节(&实参)?;
+    let 算法 = 选算法(&实参)?;
+    match 算法.as_str() {
+        "sha256" => Ok(值::字节串(std::rc::Rc::new(哈希摘要(&数据).to_vec()))),
+        "sha1" => Ok(值::字节串(std::rc::Rc::new(哈希摘要_sha1(&数据).to_vec()))),
+        "md5" => Ok(值::字节串(std::rc::Rc::new(哈希摘要_md5(&数据).to_vec()))),
+        _ => Err(运行时错误::新建(
+            "ValueError",
+            format!("不支持的哈希算法：{}", 算法),
+        )),
+    }
+}
+
