@@ -1227,8 +1227,28 @@ pub fn 应用格式说明(
                 主体 = 分组数字(&主体, ',');
             }
         }
-        'f' | 'F' | 'e' | 'E' | 'g' | 'G' | '%' => {
-            let x = 数值值.map(|n| n.取浮点()).unwrap_or(0.0);
+        'f' | 'F' | 'e' | 'E' | 'g' | 'G' | '%' | 'n' => {
+            if 类型值 == 'n' {
+                // `n`：整数按十进制（C locale 无分位符），浮点按 `g`。
+                let 整数文本 = match v {
+                    值::大整数(_) => Some(虚机.转文本(v)?),
+                    值::整数(_) | 值::布尔(_) => None,
+                    _ => None,
+                };
+                if let Some(原) = 整数文本 {
+                    负向值 = 原.starts_with('-');
+                    主体 = 原.trim_start_matches('-').to_string();
+                } else if 数值值.as_ref().map(|n| n.是整数值()).unwrap_or(false) {
+                    let n = 数值值.map(|x| x.取整数()).unwrap_or(0);
+                    负向值 = n < 0;
+                    主体 = n.unsigned_abs().to_string();
+                } else {
+                    let x = 数值值.map(|n| n.取浮点()).unwrap_or(0.0);
+                    负向值 = x.is_sign_negative() && x != 0.0;
+                    主体 = crate::虚拟机::格式化通用(x.abs(), 精度值.unwrap_or(6).max(1), false);
+                }
+            } else {
+                let x = 数值值.map(|n| n.取浮点()).unwrap_or(0.0);
             负向值 = x.is_sign_negative() && x != 0.0;
             let 轴值 = x.abs();
             let p = 精度值.unwrap_or(6);
@@ -1237,10 +1257,12 @@ pub fn 应用格式说明(
                 'e' | 'E' => 指数格式(&format!("{:.*e}", p, 轴值), 类型值 == 'E'),
                 '%' => format!("{:.*}", p, 轴值 * 100.0) + "%",
                 // `g`/`G`：按 CPython 的规则在定点与科学计数法之间切换，并去掉尾零。
+                // `n` 在 C locale 下与 `g` 相同。
                 _ => crate::虚拟机::格式化通用(轴值, p.max(1), 类型值 == 'G'),
             };
             if 逗号 {
                 主体 = 分组数字(&主体, ',');
+            }
             }
         }
         'c' => {

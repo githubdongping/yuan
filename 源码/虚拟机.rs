@@ -4380,31 +4380,80 @@ impl 虚拟机 {
             let mut 加号值 = false;
             let mut 空格值 = false;
             let mut 零值 = false;
+            let mut 井号值 = false;
             while i < chars.len() {
                 match chars[i] {
                     '-' => 左侧值 = true,
                     '+' => 加号值 = true,
                     ' ' => 空格值 = true,
                     '0' => 零值 = true,
-                    '#' => {}
+                    '#' => 井号值 = true,
                     _ => break,
                 }
                 i += 1;
             }
             let mut 宽度 = 0usize;
-            while i < chars.len() && chars[i].is_ascii_digit() {
-                宽度 = 宽度 * 10 + chars[i].to_digit(10).unwrap() as usize;
+            if i < chars.len() && chars[i] == '*' {
+                // `%*d`：宽度由下一个位置参数给出（负数表示左对齐）。
+                if named.is_some() {
+                    return Err(self.构造运行时错误("TypeError", "命名格式不支持 * 宽度"));
+                }
                 i += 1;
+                let w = match 项目.get(已使用) {
+                    Some(值::整数(n)) => *n as i64,
+                    Some(值::布尔(b)) => {
+                        if *b {
+                            1
+                        } else {
+                            0
+                        }
+                    }
+                    Some(_) => {
+                        return Err(self.构造运行时错误("TypeError", "%* 的宽度必须是整数"))
+                    }
+                    None => return Err(self.构造运行时错误("TypeError", "格式字符串的参数不足")),
+                };
+                已使用 += 1;
+                if w < 0 {
+                    左侧值 = true;
+                    宽度 = (-w) as usize;
+                } else {
+                    宽度 = w as usize;
+                }
+            } else {
+                while i < chars.len() && chars[i].is_ascii_digit() {
+                    宽度 = 宽度 * 10 + chars[i].to_digit(10).unwrap() as usize;
+                    i += 1;
+                }
             }
             let mut 精度值: Option<usize> = None;
             if i < chars.len() && chars[i] == '.' {
                 i += 1;
-                let mut p = 0usize;
-                while i < chars.len() && chars[i].is_ascii_digit() {
-                    p = p * 10 + chars[i].to_digit(10).unwrap() as usize;
+                if i < chars.len() && chars[i] == '*' {
+                    // `%.*f`：精度由下一个位置参数给出。
+                    if named.is_some() {
+                        return Err(self.构造运行时错误("TypeError", "命名格式不支持 * 精度"));
+                    }
                     i += 1;
+                    let p = match 项目.get(已使用) {
+                        Some(值::整数(n)) => (*n).max(0) as usize,
+                        Some(_) => {
+                            return Err(self.构造运行时错误("TypeError", "%.* 的精度必须是整数"))
+                        }
+                        None => {
+                            return Err(self.构造运行时错误("TypeError", "格式字符串的参数不足"))
+                        }
+                    };
+                    已使用 += 1;
+                    精度值 = Some(p);
+                } else {
+                    let mut p = 0usize;
+                    while i < chars.len() && chars[i].is_ascii_digit() {
+                        p = p * 10 + chars[i].to_digit(10).unwrap() as usize;
+                        i += 1;
+                    }
+                    精度值 = Some(p);
                 }
-                精度值 = Some(p);
             }
             let mut 键值: Option<String> = None;
             if i < chars.len() && chars[i] == '(' {
@@ -4449,7 +4498,7 @@ impl 虚拟机 {
             } else {
                 return Err(self.构造运行时错误("TypeError", "格式字符串的参数不足"));
             };
-            let 主体 = self.百分号项(转换, &v, 精度值)?;
+            let 主体 = self.百分号项(转换, &v, 精度值, 井号值)?;
             输出.push_str(&填充文本(主体, 宽度, 左侧值, 零值, 加号值, 空格值));
         }
         if named.is_none() && 已使用 < 项目.len() {
@@ -4463,6 +4512,7 @@ impl 虚拟机 {
         转换: char,
         v: &值,
         精度值: Option<usize>,
+        井号值: bool,
     ) -> Result<String, 运行时错误> {
         let 转为浮点 = |v: &值| -> Option<f64> { v.取数值().map(|n| n.取浮点()) };
         let 取整数 = |v: &值| -> Option<i128> {
@@ -4498,11 +4548,22 @@ impl 虚拟机 {
                     "大整数的进制格式暂不支持",
                 )),
                 _ => match 取整数(v) {
-                    Some(n) => Ok(match 转换 {
-                        'x' => format!("{:x}", n),
-                        'X' => format!("{:X}", n),
-                        _ => format!("{:o}", n),
-                    }),
+                    Some(n) => {
+                        let 主体 = match 转换 {
+                            'x' => format!("{:x}", n),
+                            'X' => format!("{:X}", n),
+                            _ => format!("{:o}", n),
+                        };
+                        if 井号值 {
+                            Ok(match 转换 {
+                                'x' => format!("0x{}", 主体),
+                                'X' => format!("0X{}", 主体),
+                                _ => format!("0o{}", 主体),
+                            })
+                        } else {
+                            Ok(主体)
+                        }
+                    }
                     None => Err(self.构造运行时错误(
                         "TypeError",
                         format!("%{} 需要整数", 转换),

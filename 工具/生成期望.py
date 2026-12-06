@@ -3471,6 +3471,23 @@ except ValueError:
 print("结束")
 """
 
+CASES['197_百分号宽度与井号'] = r"""
+print("[%*d]" % (5, 42))
+print("[%-*d]" % (5, 42))
+print("[%.*f]" % (2, 3.14159))
+print("[%*.*f]" % (8, 2, 3.14159))
+print("%#x %#X %#o %#x" % (255, 255, 8, 0))
+print("[%#5x]" % 255)
+print("[%#-6o]" % 8)
+print(format(1234567, "n"))
+print(format(1234.5678, "n"))
+print(format(0.5, "n"))
+print("[%s]" % format(42, "5n"))
+print(format(1234.5678, ".3n"))
+print(format(42, "+n"))
+print(format(1000000000000000000000000000000, "n"))
+"""
+
 for name, code in CASES.items():
     src = os.path.join(tmp, name + '.py')
     io.open(src, 'w', encoding='utf-8', newline='').write(code)
