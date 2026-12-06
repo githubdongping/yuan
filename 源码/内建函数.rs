@@ -72,10 +72,6 @@ pub fn 安装(虚机: &mut 虚拟机) -> Result<(), 运行时错误> {
     注册函数(&mut b, "长度", "len", 长度);
     注册函数(&mut b, "范围", "range", 范围);
     注册函数(&mut b, "输入", "input", 输入);
-    注册函数(&mut b, "列表", "list", 列表);
-    注册函数(&mut b, "元组", "tuple", 元组);
-    注册函数(&mut b, "字典", "字典", 字典);
-    注册函数(&mut b, "集合", "set", 集合);
     注册函数(&mut b, "是否实例", "isinstance", 是否实例);
     注册函数(&mut b, "属性", "property", 属性);
     注册函数(&mut b, "类方法", "classmethod", 类方法);

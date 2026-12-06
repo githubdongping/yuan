@@ -3744,6 +3744,24 @@ print(0 - 99999999999999999999)
 print(int(a > 9223372036854775807))
 print(-a)
 """
+CASES['208_字典比较与容器类型'] = r"""
+甲 = {"a": 1, "b": 2}
+乙 = {"b": 2, "a": 1}
+print(int(甲 == 乙), int(甲 != 乙), int({"a": 1} == {"a": 2}))
+print(int(type([1]) is list), int(type((1,)) is tuple), int(type({"a": 1}) is dict), int(type({1}) is set), int(type(frozenset({1})) is frozenset))
+键 = 甲.keys()
+项 = 甲.items()
+print(sorted(list(键 | 乙.keys())), sorted(list(键 & {"a": 1}.keys())), len(list(键 - {"a": 1}.keys())))
+print(int(type(项 | 乙.items()) is set))
+甲["c"] = 3
+print(len(list(键)), list({"a": 1}.keys() - 键))
+del 甲["a"]
+print(sorted(list(键 - {"b": 2}.keys())))
+try:
+    print(甲 < 乙)
+except TypeError:
+    print("字典不支持大小比较")
+"""
 
 
 for name, code in CASES.items():
@@ -3766,9 +3784,9 @@ for name, code in CASES.items():
     import re as _re
     _ZH = {'list': '列表', 'dict': '字典', 'set': '集合', 'int': '整数',
            'str': '文本', 'tuple': '元组', 'frozenset': '冻结集合'}
-    # `defaultdict(<class 'list'>, {...})` → `默认字典(列表, {...})`
+    # `defaultdict(<class 'list'>, {...})` → `默认字典(<类型 列表>, {...})`
     text = _re.sub(r"defaultdict\(<class '([^']*)'>, ",
-                   lambda m: '默认字典(%s, ' % _ZH.get(m.group(1), m.group(1)), text)
+                   lambda m: '默认字典(<类型 %s>, ' % _ZH.get(m.group(1), m.group(1)), text)
     # `deque([...])` → `[...]`
     text = _re.sub(r"deque\(\[", '[', text)
     text = _re.sub(r"\]\)", ']', text)
