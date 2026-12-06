@@ -928,8 +928,104 @@ fn 字节_解码按名(b: &[u8], 编码: &str) -> Result<String, 运行时错误
         )),
     }
 }
+/// 解析一个格式占位符的「字段」部分（`0`、`名`、`0.属性`、`0[键]`），返回取值。
+fn 解析格式字段(
+    虚机: &mut crate::虚拟机::虚拟机,
+    实参: &[值],
+    关键字: &[(String, 值)],
+    字段: &str,
+    自动值: &mut usize,
+) -> Result<值, 运行时错误> {
+    let (基准, 其余) = match 字段.find(|字符: char| 字符 == '.' || 字符 == '[') {
+        Some(k) => (&字段[..k], &字段[k..]),
+        None => (字段, ""),
+    };
+    let mut v = if 基准.is_empty() {
+        *自动值 += 1;
+        取实参(实参, *自动值, "format")?.clone()
+    } else if let Ok(n) = 基准.parse::<usize>() {
+        取实参(实参, n + 1, "format")?.clone()
+    } else if let Some((_, v)) = 关键字.iter().find(|(名, _)| 名 == 基准) {
+        v.clone()
+    } else {
+        return Err(运行时错误::新建(
+            "KeyError",
+            format!("格式化：不支持的占位符「{}」", 基准),
+        ));
+    };
+    // 属性与下标：`{0.名字}`、`{0[1]}`。
+    let rc: Vec<char> = 其余.chars().collect();
+    let mut k = 0usize;
+    while k < rc.len() {
+        if rc[k] == '.' {
+            k += 1;
+            let mut 名称 = String::new();
+            while k < rc.len() && rc[k] != '.' && rc[k] != '[' {
+                名称.push(rc[k]);
+                k += 1;
+            }
+            v = 虚机.取属性(&v, &名称)?;
+        } else if rc[k] == '[' {
+            k += 1;
+            let mut 键值 = String::new();
+            while k < rc.len() && rc[k] != ']' {
+                键值.push(rc[k]);
+                k += 1;
+            }
+            if k < rc.len() {
+                k += 1;
+            }
+            let 下标 = if let Ok(n) = 键值.parse::<i64>() {
+                值::整数(n)
+            } else {
+                值::文本(Rc::from(键值.as_str()))
+            };
+            v = 虚机.取项(&v, &下标)?;
+        } else {
+            k += 1;
+        }
+    }
+    Ok(v)
+}
+
+/// 把格式说明里的嵌套字段（`{0:>{1}}`）就地展开成文本。
+fn 展开嵌套说明(
+    虚机: &mut crate::虚拟机::虚拟机,
+    实参: &[值],
+    关键字: &[(String, 值)],
+    说明: &str,
+    自动值: &mut usize,
+) -> Result<String, 运行时错误> {
+    if !说明.contains('{') {
+        return Ok(说明.to_string());
+    }
+    let chars: Vec<char> = 说明.chars().collect();
+    let mut 输出 = String::new();
+    let mut i = 0usize;
+    while i < chars.len() {
+        if chars[i] == '{' {
+            let mut j = i + 1;
+            let mut 字段 = String::new();
+            while j < chars.len() && chars[j] != '}' {
+                字段.push(chars[j]);
+                j += 1;
+            }
+            if j >= chars.len() {
+                return Err(运行时错误::新建("ValueError", "格式化：格式说明缺少右花括号"));
+            }
+            let v = 解析格式字段(虚机, 实参, 关键字, &字段, 自动值)?;
+            输出.push_str(&虚机.转文本(&v)?);
+            i = j + 1;
+        } else {
+            输出.push(chars[i]);
+            i += 1;
+        }
+    }
+    Ok(输出)
+}
+
 fn 文本_格式化(虚机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    // 支持 `{}`、`{0}`、`{0.属性}`、`{!r}`、`{:.2f}`、`{0:>8}` 等常见写法。
+    // 支持 `{}`、`{0}`、`{0.属性}`、`{!r}`、`{:.2f}`、`{0:>{1}}` 等常见写法。
     let s = 取文本(&实参, 0, "format")?;
     // 关键字占位符 `"{名}".格式化(名="值")` 走待定关键字。
     let 关键字 = std::mem::take(&mut 虚机.待定关键字);
@@ -962,7 +1058,16 @@ fn 文本_格式化(虚机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) 
             let mut 说明 = String::new();
             if j < chars.len() && chars[j] == ':' {
                 j += 1;
-                while j < chars.len() && chars[j] != '}' {
+                let mut 嵌套 = 0usize;
+                while j < chars.len() {
+                    if chars[j] == '{' {
+                        嵌套 += 1;
+                    } else if chars[j] == '}' {
+                        if 嵌套 == 0 {
+                            break;
+                        }
+                        嵌套 -= 1;
+                    }
                     说明.push(chars[j]);
                     j += 1;
                 }
@@ -971,57 +1076,7 @@ fn 文本_格式化(虚机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) 
                 return Err(运行时错误::新建("ValueError", "格式化：缺少右花括号"));
             }
             // `j` 现在指向 `}`。
-            let (基准, 其余) = match 字段.find(|字符: char| 字符 == '.' || 字符 == '[') {
-                Some(k) => (字段[..k].to_string(), 字段[k..].to_string()),
-                None => (字段.clone(), String::new()),
-            };
-            let mut v = if 基准.is_empty() {
-                自动值 += 1;
-                取实参(&实参, 自动值, "format")?.clone()
-            } else if let Ok(n) = 基准.parse::<usize>() {
-                取实参(&实参, n + 1, "format")?.clone()
-            } else if let Some((_, v)) = 关键字.iter().find(|(名, _)| *名 == 基准) {
-                v.clone()
-            } else {
-                return Err(运行时错误::新建(
-                    "KeyError",
-                    format!("格式化：不支持的占位符「{}」", 基准),
-                ));
-            };
-            // 属性与下标：`{0.名字}`、`{0[1]}`。
-            if !其余.is_empty() {
-                let rc: Vec<char> = 其余.chars().collect();
-                let mut k = 0usize;
-                while k < rc.len() {
-                    if rc[k] == '.' {
-                        k += 1;
-                        let mut 名称 = String::new();
-                        while k < rc.len() && rc[k] != '.' && rc[k] != '[' {
-                            名称.push(rc[k]);
-                            k += 1;
-                        }
-                        v = 虚机.取属性(&v, &名称)?;
-                    } else if rc[k] == '[' {
-                        k += 1;
-                        let mut 键值 = String::new();
-                        while k < rc.len() && rc[k] != ']' {
-                            键值.push(rc[k]);
-                            k += 1;
-                        }
-                        if k < rc.len() {
-                            k += 1;
-                        }
-                        let 下标 = if let Ok(n) = 键值.parse::<i64>() {
-                            值::整数(n)
-                        } else {
-                            值::文本(Rc::from(键值.as_str()))
-                        };
-                        v = 虚机.取项(&v, &下标)?;
-                    } else {
-                        k += 1;
-                    }
-                }
-            }
+            let mut v = 解析格式字段(虚机, &实参, &关键字, &字段, &mut 自动值)?;
             if let Some(cv) = 转换 {
                 let 文本2 = match cv {
                     'r' => 虚机.表示(&v)?,
@@ -1036,6 +1091,7 @@ fn 文本_格式化(虚机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) 
                 };
                 v = 值::文本(Rc::from(文本2.as_str()));
             }
+            let 说明 = 展开嵌套说明(虚机, &实参, &关键字, &说明, &mut 自动值)?;
             输出.push_str(&应用格式说明(虚机, &v, &说明)?);
             i = j + 1;
         } else if c == '}' {

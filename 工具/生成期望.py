@@ -3020,6 +3020,23 @@ print(f"{1e20:g}")
 print(f"{1234.5:e}")
 """
 
+CASES['179_格式字段与嵌套'] = r"""
+class 盒子:
+    def __init__(self, 名称):
+        self.名称 = 名称
+
+b = 盒子("甲")
+print("{0.名称}".format(b))
+print("{0[名称]}".format({"名称": "乙"}))
+print("{0[0]}".format([7, 8]))
+print("{0:{1}}".format(42, "05"))
+print("{0:>{1}}".format("ab", 6))
+print("{0:^{1}}".format("ab", 6))
+print("{0:.{1}f}".format(3.14159, 2))
+print("{0:0{1}d}".format(42, 5))
+print("{0} {1.名称}".format("前缀", b))
+"""
+
 for name, code in CASES.items():
     src = os.path.join(tmp, name + '.py')
     io.open(src, 'w', encoding='utf-8', newline='').write(code)
