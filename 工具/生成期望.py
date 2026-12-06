@@ -2233,6 +2233,83 @@ print(只读视图.tobytes() == b'ab')
 print(视图.hex())
 """
 
+CASES['143_异常组多分支'] = r"""
+try:
+    raise ExceptionGroup("组", [ValueError("甲"), TypeError("乙"), IndexError("丙")])
+except* ValueError as e:
+    print("值错误", len(e.exceptions), "甲")
+except* TypeError as e:
+    print("类型错误", len(e.exceptions), "乙")
+except* IndexError as e:
+    print("索引错误", len(e.exceptions), "丙")
+
+try:
+    try:
+        raise ExceptionGroup("两层", [ValueError("甲"), TypeError("乙")])
+    except* ValueError:
+        print("只认领值错误", 1)
+except ExceptionGroup as 组:
+    print("剩余重新抛出", len(组.exceptions))
+
+try:
+    raise ValueError("单")
+except* ValueError:
+    print("单个也包成组", 1)
+"""
+
+CASES['144_描述器钩子与兜底属性'] = r"""
+class 描述:
+    def __get__(self, 实例, 属主=None):
+        if 实例 is None:
+            return self
+        return "读：" + str(实例.数)
+    def __set__(self, 实例, 值):
+        实例.数 = 值
+        print("设置", 值)
+    def __delete__(self, 实例):
+        print("删除")
+
+class 甲:
+    值 = 描述()
+
+a = 甲()
+a.值 = 7
+print(a.值)
+del a.值
+
+class 兜底:
+    def __getattr__(self, 名):
+        return "缺省:" + 名
+
+b = 兜底()
+print(b.未知)
+print(b.另一个)
+
+class 有属性:
+    def __init__(self):
+        self._数 = 1
+    def 取数(self):
+        return self._数
+    def 设数(self, v):
+        self._数 = v * 2
+    数 = property(取数, 设数)
+
+c = 有属性()
+c.数 = 5
+print(c.数)
+"""
+
+CASES['145_生成器表达式'] = r"""
+g = (x * 2 for x in range(3))
+print(next(g))
+print(list(g))
+print(list(x * x for x in range(6) if x % 2 == 0))
+print(list(a + b for a in range(2) for b in range(2) if a != b))
+print(sorted(x for x in [3, 1, 2]))
+print(sum(x for x in range(11)))
+print(max(x * x for x in range(5)))
+"""
+
 for name, code in CASES.items():
     src = os.path.join(tmp, name + '.py')
     io.open(src, 'w', encoding='utf-8', newline='').write(code)

@@ -2695,7 +2695,36 @@ impl 虚拟机 {
     pub fn 删属性(&mut self, 对象: &值, 名称: &str) -> Result<(), 运行时错误> {
         match 对象 {
             值::实例(实例) => {
-                实例.borrow_mut().字典字段.borrow_mut().remove(名称);
+                let t = 实例.borrow().所属类.clone();
+                // 1) 类上的数据描述符：`__删除描述器__(描述符, 实例)`。
+                if let Some(v) = t.字典字段.borrow().get(名称).cloned() {
+                    if let 值::实例(d) = &v {
+                        let 描述符类型 = d.borrow().所属类.clone();
+                        if let Some(删除) =
+                            描述符类型.查特殊方法("__删除描述器__", "__delete__")
+                        {
+                            self.调用值(&删除, vec![v.clone(), 对象.clone()], vec![])?;
+                            return Ok(());
+                        }
+                    }
+                }
+                // 2) `__删除属性__` 钩子：类上定义了就先交给她。
+                if let Some(f) = t.查特殊方法("__删除属性__", "__delattr__") {
+                    self.调用值(
+                        &f,
+                        vec![对象.clone(), 值::文本(Rc::from(名称))],
+                        vec![],
+                    )?;
+                    return Ok(());
+                }
+                // 3) 普通实例属性。
+                let 存在 = 实例.borrow_mut().字典字段.borrow_mut().remove(名称).is_some();
+                if !存在 {
+                    return Err(self.构造运行时错误(
+                        "AttributeError",
+                        format!("{} 没有属性 “{}”", 对象.类型名(), 名称),
+                    ));
+                }
                 Ok(())
             }
             值::模块(m) => {
