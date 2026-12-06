@@ -430,6 +430,8 @@ pub enum 值 {
     空,
     /// `未实现` —— 二元运算回退用的哨兵，对应 CPython 的 `NotImplemented`。
     未实现,
+    /// 未绑定的局部变量（CPython 的 `UnboundLocalError` 哨兵）。
+    未绑定,
     /// 布尔。
     布尔(bool),
     /// 整数。
@@ -643,7 +645,7 @@ pub struct 模块对象 {
 /// 查找走哈希表，遍历走顺序表。
 #[derive(Default, Debug)]
 pub struct 字典 {
-    条目: Vec<(值, 值)>,
+    pub(crate) 条目: Vec<(值, 值)>,
     索引: HashMap<值, usize>,
 }
 
@@ -794,6 +796,7 @@ impl 值 {
         match self {
             值::空 => "空值",
             值::未实现 => "未实现",
+            值::未绑定 => "未绑定",
             值::布尔(_) => "布尔值",
             值::整数(_) => "整数",
             值::大整数(_) => "整数",
@@ -1071,6 +1074,9 @@ impl Hash for 值 {
     fn hash<H: Hasher>(&self, 状态值: &mut H) {
         // 数值统一：整数 1、浮点 1.0、布尔 真 必须得到相同的哈希。
         match self {
+            值::未绑定 => {
+                状态值.write_u8(255);
+            }
             值::布尔(b) => {
                 状态值.write_u8(0);
                 状态值.write_i64(*b as i64);
@@ -1224,6 +1230,7 @@ impl std::fmt::Debug for 值 {
         match self {
             值::空 => write!(fmt, "空"),
             值::未实现 => write!(fmt, "未实现"),
+            值::未绑定 => write!(fmt, "<未绑定>"),
             值::布尔(b) => write!(fmt, "{}", b),
             值::整数(i) => write!(fmt, "{}", i),
             值::大整数(b) => write!(fmt, "{}", b),

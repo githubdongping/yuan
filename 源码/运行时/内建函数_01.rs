@@ -68,6 +68,7 @@ pub fn 安装(虚机: &mut 虚拟机) -> Result<(), 运行时错误> {
     注册函数(&mut b, "目录", "dir", 目录);
     注册函数(&mut b, "属性列表", "dir", 属性列表);
     注册函数(&mut b, "注解", "__annotations__", 注解);
+    注册函数(&mut b, "注解记录", "__record_annotation__", 注解记录);
     注册函数(&mut b, "可调用", "callable", 可调用);
     注册函数(&mut b, "码位", "ord", 码位);
     注册函数(&mut b, "求值", "eval", 求值);

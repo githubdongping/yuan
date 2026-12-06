@@ -63,8 +63,13 @@ impl 虚拟机 {
                 match &指令2.操作码 {
                     crate::字节码::操作::装载局部(i) => {
                         let v = f.局部.get(*i).cloned().unwrap_or(值::空);
-                        f.栈.push(v);
-                        true
+                        if matches!(v, 值::未绑定) {
+                            // 交给慢路径抛 UnboundLocalError（带回溯）。
+                            false
+                        } else {
+                            f.栈.push(v);
+                            true
+                        }
                     }
                     crate::字节码::操作::存储局部(i) => {
                         let v = f.栈.pop().unwrap_or(值::空);
@@ -299,6 +304,18 @@ impl 虚拟机 {
             }
             操作::装载局部(i) => {
                 let v = 帧!().局部.get(i).cloned().unwrap_or(值::空);
+                if matches!(v, 值::未绑定) {
+                    let 名称 = 帧!()
+                        .代码
+                        .变量名表
+                        .get(i)
+                        .cloned()
+                        .unwrap_or_else(|| "<局部>".to_string());
+                    return Err(运行时错误::新建(
+                        "NameError",
+                        format!("局部变量 “{}” 在赋值前被引用", 名称),
+                    ));
+                }
                 帧!().栈.push(v);
             }
             操作::存储局部(i) => {
@@ -311,7 +328,7 @@ impl 虚拟机 {
             操作::删除局部(i) => {
                 let f = 帧!();
                 if i < f.局部.len() {
-                    f.局部[i] = 值::空;
+                    f.局部[i] = 值::未绑定;
                 }
             }
             操作::装载单元(i) | 操作::装载自由(i) => {

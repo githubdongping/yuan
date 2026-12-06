@@ -526,11 +526,31 @@ pub(crate) fn 目录(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, �
     Ok(值::新建列表(项目))
 }
 
-pub(crate) fn 注解(_虚机: &mut 虚拟机, _实参: Vec<值>) -> Result<值, 运行时错误> {
-    // CPython：模块级 `__annotations__` 是字典，没有注解时为空字典。
-    // 本项目目前不收集注解，因此恒为空字典。
-    let d = 字典::新建();
+pub(crate) fn 注解(虚机: &mut 虚拟机, _实参: Vec<值>) -> Result<值, 运行时错误> {
+    // CPython：模块级 `__annotations__` 是字典；这里返回注解表的快照。
+    let mut d = 字典::新建();
+    for (k, v) in 虚机.注解表.条目.iter() {
+        if let 值::文本(名) = k {
+            d.插入(值::文本(Rc::from(名.as_ref())), v.clone());
+        }
+    }
     Ok(值::新建字典(d))
+}
+
+/// 内部用：`注解记录(注解, 名称)`，编译器在 `x: T` 后发一条。
+pub(crate) fn 注解记录(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let 名称 = match 实参.first() {
+        Some(值::文本(t)) => t.to_string(),
+        _ => return Err(类型错误("__记录注解__ 的名字必须是文本")),
+    };
+    let 注解值 = 实参
+        .get(1)
+        .cloned()
+        .ok_or_else(|| 类型错误("__记录注解__ 需要两个参数"))?;
+    虚机
+        .注解表
+        .插入(值::文本(Rc::from(名称.as_str())), 注解值);
+    Ok(值::空)
 }
 
 pub(crate) fn 属性列表(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {

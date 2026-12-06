@@ -3874,6 +3874,42 @@ vars()
 print(int(len(vars()) >= 3))
 """
 
+CASES['216_局部未绑定'] = r"""
+def 读未赋值():
+    try:
+        return 甲
+    except NameError:
+        return "未定义"
+
+def 删除后读():
+    乙 = 1
+    del 乙
+    try:
+        return 乙
+    except NameError:
+        return "未绑定"
+
+def 赋值前读():
+    丙 = 丙 + 1
+    return 丙
+
+print(读未赋值())
+print(删除后读())
+try:
+    赋值前读()
+except NameError:
+    print("赋值前读捕获")
+"""
+
+CASES['217_注解收集'] = r"""
+甲: int = 1
+乙: str = "x"
+丙 = 3
+print(len(__annotations__))
+print("|".join(sorted(__annotations__.keys())))
+print(int(type(__annotations__) is dict))
+"""
+
 CASES['215_设置名称与描述符'] = r"""
 class 描述符:
     def __set_name__(self, 属主, 名):
