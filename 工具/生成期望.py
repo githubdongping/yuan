@@ -2026,6 +2026,47 @@ print(type(dll.GetTickCount()) is int)
 print("done")
 '''
 
+CASES['121_文本对齐与补零'] = r'''s = "源语言"
+print(s.ljust(10, "·"))
+print(s.rjust(10))
+print(s.center(9, "*"))
+print("42".zfill(5))
+print(" 你好 ".strip())
+print("a,b,,c".split(","))
+'''
+
+CASES['122_字典方法补充'] = r'''d = {"一": 1, "二": 2}
+print(d.get("一"), d.get("九", 0))
+print(d.setdefault("三", 3), len(d))
+d.update({"四": 4})
+print(len(d))
+print(d.pop("四"), len(d))
+print("三" in d, "四" in d)
+'''
+
+CASES['123_继承与超级'] = r'''class 动物:
+    def __init__(self, 名字):
+        self.名字 = 名字
+    def 叫声(self):
+        return "……"
+
+class 狗(动物):
+    def __init__(self, 名字, 品种):
+        super().__init__(名字)
+        self.品种 = 品种
+    def 叫声(self):
+        return "汪汪"
+
+g = 狗("旺财", "柴犬")
+print(g.名字, g.品种, g.叫声())
+print(isinstance(g, 动物))
+def 汇():
+    yield 1
+    yield 2
+    yield 3
+print([x for x in 汇()])
+'''
+
 for name, code in CASES.items():
     src = os.path.join(tmp, name + '.py')
     io.open(src, 'w', encoding='utf-8', newline='').write(code)

@@ -1104,7 +1104,8 @@ fn 文本_居中(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>)
         return Ok(文本值(s));
     }
     let 合计 = w - 当前;
-    let 左侧值 = 合计 / 2;
+    // CPython：left = 合计/2 + (合计 & w & 1)，右侧取剩余
+    let 左侧值 = 合计 / 2 + ((合计 & w) & 1);
     let 右侧值 = 合计 - 左侧值;
     let 文件计数: String = 填充字符.chars().take(1).collect();
     let 文件计数 = if 文件计数.is_empty() { " ".to_string() } else { 文件计数 };
@@ -1122,7 +1123,14 @@ fn 文本_左对齐(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<�
     if 当前 >= w {
         return Ok(文本值(s));
     }
-    Ok(文本值(format!("{}{}", s, " ".repeat(w - 当前))))
+    let 填充 = if 实参.len() > 2 {
+        取文本(&实参, 2, "ljust")?
+    } else {
+        " ".to_string()
+    };
+    let 填充字符: String = 填充.chars().take(1).collect();
+    let 填充字符 = if 填充字符.is_empty() { " ".to_string() } else { 填充字符 };
+    Ok(文本值(format!("{}{}", s, 填充字符.repeat(w - 当前))))
 }
 fn 文本_右对齐(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let s = 取文本(&实参, 0, "rjust")?;
@@ -1131,7 +1139,14 @@ fn 文本_右对齐(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<�
     if 当前 >= w {
         return Ok(文本值(s));
     }
-    Ok(文本值(format!("{}{}", " ".repeat(w - 当前), s)))
+    let 填充 = if 实参.len() > 2 {
+        取文本(&实参, 2, "rjust")?
+    } else {
+        " ".to_string()
+    };
+    let 填充字符: String = 填充.chars().take(1).collect();
+    let 填充字符 = if 填充字符.is_empty() { " ".to_string() } else { 填充字符 };
+    Ok(文本值(format!("{}{}", 填充字符.repeat(w - 当前), s)))
 }
 fn 文本_补零(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let s = 取文本(&实参, 0, "zfill")?;
