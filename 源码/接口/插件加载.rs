@@ -139,6 +139,28 @@ pub fn 加载插件(路径: &Path) -> Result<Vec<(String, 值)>, String> {
 }
 
 /// 扫描目录下的插件（Windows 取 `*.dll`），逐个加载。
+/// 读取 `插件/允许.txt`（一行一个插件名，`#` 开头是注释）。
+/// 文件不存在时返回 `None`（不启用白名单，保持向后兼容）。
+fn 读取白名单(目录: &Path) -> Option<Vec<String>> {
+    let mut 路径 = 目录.to_path_buf();
+    if 路径.file_name().map(|n| n == "构建").unwrap_or(false) {
+        if let Some(父) = 路径.parent() {
+            路径 = 父.to_path_buf();
+        }
+    }
+    路径 = 路径.join("允许.txt");
+    let 文本 = std::fs::read_to_string(&路径).ok()?;
+    // 兼容 Windows 记事本/PowerShell 写出的 UTF-8 BOM。
+    let 文本 = 文本.trim_start_matches('\u{feff}');
+    let 名单: Vec<String> = 文本
+        .lines()
+        .map(|l| l.trim())
+        .filter(|l| !l.is_empty() && !l.starts_with('#'))
+        .map(|l| l.to_string())
+        .collect();
+    Some(名单)
+}
+
 pub fn 加载目录(目录: &Path) -> Vec<(String, 值)> {
     let mut 结果 = Vec::new();
     let 后缀 = if cfg!(windows) { "dll" } else { "so" };
@@ -151,7 +173,18 @@ pub fn 加载目录(目录: &Path) -> Vec<(String, 值)> {
         .filter(|p| p.is_file() && p.extension().map(|x| x == 后缀).unwrap_or(false))
         .collect();
     路径集.sort();
+    let 白名单 = 读取白名单(目录);
     for 路径 in 路径集 {
+        if let Some(名单) = &白名单 {
+            let 名 = 路径
+                .file_stem()
+                .map(|s| s.to_string_lossy().to_string())
+                .unwrap_or_default();
+            if !名单.iter().any(|允许| *允许 == 名) {
+                eprintln!("[插件] 跳过 {}（不在 插件/允许.txt 白名单里）", 名);
+                continue;
+            }
+        }
         match 加载插件(&路径) {
             Ok(集) => 结果.extend(集),
             Err(e) => eprintln!("[插件] {}", e),

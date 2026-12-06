@@ -115,7 +115,36 @@ def 主():
 
     for 项 in 失败:
         print("[失败] %s" % 项)
-    print("插件冒烟：通过 %d / %d" % (通过, len(期望)))
+    总项 = len(期望)
+    # 白名单：`插件/允许.txt` 只写「问候」时，其它插件应被跳过。
+    白名单 = os.path.join(根, "插件", "允许.txt")
+    原内容 = None
+    if os.path.exists(白名单):
+        原内容 = open(白名单, "rb").read()
+    try:
+        open(白名单, "w", encoding="utf-8", newline="\n").write("问候\n")
+        r = subprocess.run(
+            [解释器, os.path.join(根, "测试", "插件", "文本统计.y")],
+            capture_output=True,
+            text=True,
+            env=环境,
+            cwd=根,
+        )
+        if r.returncode == 0:
+            失败.append("白名单未生效：文本统计 仍被加载")
+        elif "跳过 文本统计" not in (r.stderr or ""):
+            失败.append("白名单缺提示：%r" % ((r.stderr or "")[-200:],))
+        else:
+            通过 += 1
+        总项 += 1
+    finally:
+        if 原内容 is None:
+            if os.path.exists(白名单):
+                os.remove(白名单)
+        else:
+            open(白名单, "wb").write(原内容)
+
+    print("插件冒烟：通过 %d / %d" % (通过, 总项))
     return 0 if not 失败 else 1
 
 if __name__ == "__main__":
