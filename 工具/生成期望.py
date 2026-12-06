@@ -3436,6 +3436,41 @@ print(list(map(lambda x: x * x, [1, 2, 3])))
 print(list(filter(lambda x: x % 2 == 0, [1, 2, 3, 4])))
 """
 
+CASES['195_异常链与上下文'] = r"""
+try:
+    try:
+        1 / 0
+    except ZeroDivisionError as inner:
+        raise ValueError("外层") from inner
+except ValueError as outer:
+    print("外层收到的：", outer)
+    print("上下文是除零：", int(isinstance(outer.__context__, ZeroDivisionError)))
+    print("上下文是异常：", int(isinstance(outer.__context__, Exception)))
+"""
+
+CASES['196_上下文抑制异常'] = r"""
+class 资源:
+    def __init__(self, 名):
+        self.名 = 名
+    def __enter__(self):
+        print("进入 " + self.名)
+        return self
+    def __exit__(self, 类型值, 值值, 回溯):
+        print("退出 " + self.名)
+        return 类型值 is ValueError
+
+with 资源("甲") as a:
+    print("体内 " + a.名)
+
+try:
+    with 资源("乙") as b:
+        raise ValueError("坏")
+except ValueError:
+    print("不该到这里")
+
+print("结束")
+"""
+
 for name, code in CASES.items():
     src = os.path.join(tmp, name + '.py')
     io.open(src, 'w', encoding='utf-8', newline='').write(code)
