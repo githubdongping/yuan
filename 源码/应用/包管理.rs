@@ -197,14 +197,233 @@ pub fn 冻结(根: &Path) -> Result<String, String> {
     Ok(format!("已写入 项目锁.json（{} 个包）", 包集.len()))
 }
 
+// ---------------- .ypk（ZIP 存储格式，无压缩） ----------------
+//
+// 设计取舍：`.ypk` 用 ZIP 的「存储（stored）」方式，不引入压缩库；体积换简单。
+// 后续要压缩时只改 `打包` 里的 方法 字段与数据段，读取端已按通用 ZIP 解析。
+
+/// 一个待打包的文件：`(ZIP 内的相对路径, 内容)`。
+fn 收集文件(目录: &Path, 前缀: &str, 出: &mut Vec<(String, Vec<u8>)>) -> Result<(), String> {
+    let 读 = std::fs::read_dir(目录).map_err(|e| format!("读目录失败 {}：{}", 目录.display(), e))?;
+    let mut 条目: Vec<_> = 读.flatten().map(|e| e.path()).collect();
+    条目.sort();
+    for 路径 in 条目 {
+        let 名 = 路径
+            .file_name()
+            .map(|n| n.to_string_lossy().to_string())
+            .unwrap_or_default();
+        if 名.is_empty() {
+            continue;
+        }
+        let 相对 = if 前缀.is_empty() {
+            名
+        } else {
+            format!("{}/{}", 前缀, 名)
+        };
+        if 路径.is_dir() {
+            收集文件(&路径, &相对, 出)?;
+        } else {
+            let 数据 =
+                std::fs::read(&路径).map_err(|e| format!("读文件失败 {}：{}", 路径.display(), e))?;
+            出.push((相对, 数据));
+        }
+    }
+    Ok(())
+}
+
+/// 小端写入辅助。
+fn 写短(出: &mut Vec<u8>, 值: u16) {
+    出.extend_from_slice(&值.to_le_bytes());
+}
+fn 写长(出: &mut Vec<u8>, 值: u32) {
+    出.extend_from_slice(&值.to_le_bytes());
+}
+
+/// 把一个包目录打成 `<名称>-<版本>.ypk`（ZIP 存储格式，UTF-8 文件名）。
+pub fn 打包(目录: &Path, 输出: &Path) -> Result<String, String> {
+    if !目录.is_dir() {
+        return Err(format!("打包来源必须是目录：{}", 目录.display()));
+    }
+    let (名称, 版本, _入口) = 读清单(目录)?;
+    let mut 文件 = Vec::new();
+    收集文件(目录, "", &mut 文件)?;
+    if 文件.is_empty() {
+        return Err(format!("目录里没有文件：{}", 目录.display()));
+    }
+    let mut 局部 = Vec::new();
+    let mut 中央 = Vec::new();
+    for (名, 数据) in &文件 {
+        let 名b = 名.as_bytes();
+        let 校验 = crate::压缩编解码::crc32(数据);
+        let 长度 = 数据.len() as u32;
+        let 起点 = 局部.len() as u32;
+        // 局部文件头
+        写长(&mut 局部, 0x0403_4b50);
+        写短(&mut 局部, 20); // 解压所需版本
+        写短(&mut 局部, 0x0800); // UTF-8 名字
+        写短(&mut 局部, 0); // 存储
+        写短(&mut 局部, 0); // 修改时间
+        写短(&mut 局部, 0); // 修改日期
+        写长(&mut 局部, 校验);
+        写长(&mut 局部, 长度);
+        写长(&mut 局部, 长度);
+        写短(&mut 局部, 名b.len() as u16);
+        写短(&mut 局部, 0); // 扩展段
+        局部.extend_from_slice(名b);
+        局部.extend_from_slice(数据);
+        // 中央目录项
+        写长(&mut 中央, 0x0201_4b50);
+        写短(&mut 中央, 20); // 创建版本
+        写短(&mut 中央, 20); // 解压版本
+        写短(&mut 中央, 0x0800);
+        写短(&mut 中央, 0);
+        写短(&mut 中央, 0);
+        写短(&mut 中央, 0);
+        写长(&mut 中央, 校验);
+        写长(&mut 中央, 长度);
+        写长(&mut 中央, 长度);
+        写短(&mut 中央, 名b.len() as u16);
+        写短(&mut 中央, 0); // 扩展
+        写短(&mut 中央, 0); // 注释
+        写短(&mut 中央, 0); // 起始磁盘
+        写短(&mut 中央, 0); // 内部属性
+        写长(&mut 中央, 0); // 外部属性
+        写长(&mut 中央, 起点);
+        中央.extend_from_slice(名b);
+    }
+    let 中央偏移 = 局部.len() as u32;
+    let mut 全部 = 局部;
+    全部.extend_from_slice(&中央);
+    写长(&mut 全部, 0x0605_4b50);
+    写短(&mut 全部, 0); // 本磁盘
+    写短(&mut 全部, 0); // 中央起始磁盘
+    写短(&mut 全部, 文件.len() as u16);
+    写短(&mut 全部, 文件.len() as u16);
+    写长(&mut 全部, 中央.len() as u32);
+    写长(&mut 全部, 中央偏移);
+    写短(&mut 全部, 0); // 注释长度
+    std::fs::write(输出, &全部).map_err(|e| format!("写压缩包失败 {}：{}", 输出.display(), e))?;
+    Ok(format!(
+        "已打包 {} {} → {}（{} 个文件，{} 字节）",
+        名称,
+        版本,
+        输出.display(),
+        文件.len(),
+        全部.len()
+    ))
+}
+
+/// 从字节里读小端无符号数。
+fn 取数(数据: &[u8], 位置: usize, 宽: usize) -> Option<u64> {
+    let 段 = 数据.get(位置..位置 + 宽)?;
+    let mut 值 = 0u64;
+    for (i, b) in 段.iter().enumerate() {
+        值 |= (*b as u64) << (8 * i);
+    }
+    Some(值)
+}
+
+/// 解出 `.ypk` 里的全部文件：`(相对路径, 内容)`。
+fn 解开压缩包(数据: &[u8]) -> Result<Vec<(String, Vec<u8>)>, String> {
+    // 找中央目录结尾（EOCD，最后 65557 字节内）。
+    let 下限 = 数据.len().saturating_sub(65557);
+    let mut 结尾 = None;
+    for i in (下限..数据.len().saturating_sub(3)).rev() {
+        if &数据[i..i + 4] == b"PK\x05\x06" {
+            结尾 = Some(i);
+            break;
+        }
+    }
+    let 结尾 = 结尾.ok_or("不是有效的 .ypk（找不到 ZIP 结尾记录）")?;
+    let 项数 = 取数(数据, 结尾 + 10, 2).ok_or("压缩包结尾损坏")? as usize;
+    let 中央偏移 = 取数(数据, 结尾 + 16, 4).ok_or("压缩包结尾损坏")? as usize;
+    let mut 位置 = 中央偏移;
+    let mut 结果 = Vec::new();
+    for _ in 0..项数 {
+        if 取数(数据, 位置, 4) != Some(0x0201_4b50) {
+            return Err("压缩包中央目录损坏".to_string());
+        }
+        let 方法 = 取数(数据, 位置 + 10, 2).ok_or("中央目录损坏")?;
+        let 压缩长度 = 取数(数据, 位置 + 20, 4).ok_or("中央目录损坏")? as usize;
+        let 名字长 = 取数(数据, 位置 + 28, 2).ok_or("中央目录损坏")? as usize;
+        let 扩展长 = 取数(数据, 位置 + 30, 2).ok_or("中央目录损坏")? as usize;
+        let 注释长 = 取数(数据, 位置 + 32, 2).ok_or("中央目录损坏")? as usize;
+        let 局部偏移 = 取数(数据, 位置 + 42, 4).ok_or("中央目录损坏")? as usize;
+        let 名字 =
+            std::str::from_utf8(数据.get(位置 + 46..位置 + 46 + 名字长).ok_or("中央目录损坏")?)
+                .map_err(|_| "压缩包里的文件名不是 UTF-8".to_string())?
+                .to_string();
+        if 方法 != 0 {
+            return Err(format!(
+                "压缩包条目 {} 用了压缩方法 {}，当前只支持存储格式",
+                名字, 方法
+            ));
+        }
+        // 局部头：30 字节 + 名字 + 扩展，之后是数据。
+        if 取数(数据, 局部偏移, 4) != Some(0x0403_4b50) {
+            return Err("压缩包局部头损坏".to_string());
+        }
+        let 局部名字长 = 取数(数据, 局部偏移 + 26, 2).ok_or("局部头损坏")? as usize;
+        let 局部扩展长 = 取数(数据, 局部偏移 + 28, 2).ok_or("局部头损坏")? as usize;
+        let 数据起点 = 局部偏移 + 30 + 局部名字长 + 局部扩展长;
+        let 内容 = 数据
+            .get(数据起点..数据起点 + 压缩长度)
+            .ok_or("压缩包数据段损坏")?
+            .to_vec();
+        结果.push((名字, 内容));
+        位置 += 46 + 名字长 + 扩展长 + 注释长;
+    }
+    Ok(结果)
+}
+
+/// 安装 `.ypk`：先解到临时目录，再走目录安装（复用覆盖/清单校验逻辑）。
+pub fn 安装压缩包(根: &Path, 包文件: &Path) -> Result<String, String> {
+    let 数据 = std::fs::read(包文件).map_err(|e| format!("读压缩包失败：{}", e))?;
+    let 文件 = 解开压缩包(&数据)?;
+    let 临时 = std::env::temp_dir().join(format!(
+        "源语言_解开_{}_{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or(0)
+    ));
+    let _ = std::fs::remove_dir_all(&临时);
+    std::fs::create_dir_all(&临时).map_err(|e| format!("建临时目录失败：{}", e))?;
+    for (相对, 内容) in &文件 {
+        let 目标 = 临时.join(相对);
+        if let Some(父) = 目标.parent() {
+            std::fs::create_dir_all(父).map_err(|e| format!("建目录失败：{}", e))?;
+        }
+        std::fs::write(&目标, 内容).map_err(|e| format!("写文件失败 {}：{}", 相对, e))?;
+    }
+    let 结果 = 安装到(根, &临时);
+    let _ = std::fs::remove_dir_all(&临时);
+    结果
+}
+
 /// 命令行入口：`源语言 包 安装|列表|卸载|冻结 …`。返回进程退出码。
 pub fn 命令(参数: &[String]) -> Result<(), String> {
     let 根 = 包根();
     let 子命令 = 参数.first().map(|s| s.as_str()).unwrap_or("");
     match 子命令 {
+        "打包" | "pack" => {
+            let 目录 = 参数.get(1).ok_or("用法：源语言 包 打包 <目录> [输出.ypk]")?;
+            let (名称, 版本, _) = 读清单(Path::new(目录))?;
+            let 输出 = match 参数.get(2) {
+                Some(p) => PathBuf::from(p),
+                None => PathBuf::from(format!("{}-{}.ypk", 名称, 版本)),
+            };
+            println!("{}", 打包(Path::new(目录), &输出)?);
+            Ok(())
+        }
         "安装" | "install" => {
-            let 来源 = 参数.get(1).ok_or("用法：源语言 包 安装 <目录>")?;
-            let 消息 = 安装到(&根, Path::new(来源))?;
+            let 来源 = 参数.get(1).ok_or("用法：源语言 包 安装 <目录|.ypk>")?;
+            let 消息 = if 来源.to_ascii_lowercase().ends_with(".ypk") {
+                安装压缩包(&根, Path::new(来源))?
+            } else {
+                安装到(&根, Path::new(来源))?
+            };
             println!("{}", 消息);
             println!("安装根：{}", 根.display());
             Ok(())
@@ -234,7 +453,7 @@ pub fn 命令(参数: &[String]) -> Result<(), String> {
             println!("锁定：项目锁.json 与已安装版本一致");
             Ok(())
         }
-        _ => Err("用法：源语言 包 安装|列表|卸载|冻结|锁定 …".to_string()),
+        _ => Err("用法：源语言 包 打包|安装|列表|卸载|冻结|锁定 …".to_string()),
     }
 }
 

@@ -282,7 +282,7 @@ pub fn gzip解压(数据: &[u8]) -> Result<Vec<u8>, String> {
     Ok(输出)
 }
 
-fn crc32(数据: &[u8]) -> u32 {
+pub(crate) fn crc32(数据: &[u8]) -> u32 {
     let mut 表 = [0u32; 256];
     for i in 0..256u32 {
         let mut c = i;

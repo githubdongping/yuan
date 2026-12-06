@@ -93,6 +93,38 @@ def 主():
     码, 输出 = 跑(exe, ["包", "安装", os.path.join(临时, "不存在")], 临时, 环境)
     记("安装不存在的目录要报错", 码 != 0, 输出.strip()[:120])
 
+    # ---- .ypk（ZIP 存储格式）打包与安装 ----
+    包文件 = os.path.join(临时, "问候.ypk")
+    码, 输出 = 跑(exe, ["包", "打包", 来源, 包文件], 临时, 环境)
+    记("打包 .ypk", 码 == 0 and os.path.exists(包文件) and "已打包" in 输出, 输出.strip()[:120])
+
+    条目 = []
+    合法 = False
+    if os.path.exists(包文件):
+        数据 = io.open(包文件, "rb").read()
+        合法 = 数据[:2] == b"PK"
+        try:
+            import zipfile
+            压缩 = zipfile.ZipFile(包文件)
+            条目 = 压缩.namelist()
+        except Exception:
+            合法 = False
+    记("压缩包是合法 ZIP", 合法 and "包清单.json" in 条目, str(条目)[:120])
+
+    码, 输出 = 跑(exe, ["包", "安装", 包文件], 临时, 环境)
+    记("安装 .ypk", 码 == 0 and "已安装 问候 1.2.0" in 输出, 输出.strip()[:120])
+
+    码, 输出 = 跑(exe, ["包", "列表"], 临时, 环境)
+    记("列表含 .ypk 安装的包", 码 == 0 and "问候 1.2.0" in 输出, 输出.strip()[:120])
+
+    码, 输出 = 跑(exe, ["用包.y"], 项目, 环境)
+    记("导入 .ypk 安装的包", 码 == 0 and "42" in 输出 and "2" in 输出, 输出.strip()[:120])
+
+    坏包 = os.path.join(临时, "坏.ypk")
+    写(坏包, "不是 zip")
+    码, 输出 = 跑(exe, ["包", "安装", 坏包], 临时, 环境)
+    记("安装坏 .ypk 要报错", 码 != 0, 输出.strip()[:120])
+
     失败 = [t for t in 检查 if not t[1]]
     for 名, _, 说明 in 失败:
         print("[失败] %s：%s" % (名, 说明))

@@ -113,8 +113,16 @@ pub(crate) fn 字典_复制(_虚拟机: &mut crate::虚拟机::虚拟机, 实参
 }
 
 pub(crate) fn 字典_从键(虚机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let keys = 虚机.迭代为列表(取实参(&实参, 1, "fromkeys")?)?;
-    let 默认值 = 实参.get(2).cloned().unwrap_or(值::空);
+    // 实例调用 `d.从键创建(可迭代[, 值])` 时第一参是 self；
+    // 类型调用 `字典.从键创建(可迭代[, 值])` 时 self 是类型对象。
+    // CPython 里 `dict.fromkeys` 是类方法，两种写法都应可用。
+    let 起点 = if matches!(实参.first(), Some(值::字典(_))) {
+        1
+    } else {
+        0
+    };
+    let keys = 虚机.迭代为列表(取实参(&实参, 起点, "fromkeys")?)?;
+    let 默认值 = 实参.get(起点 + 1).cloned().unwrap_or(值::空);
     let mut 输出 = 字典::新建();
     for k in keys {
         输出.插入(k, 默认值.clone());
