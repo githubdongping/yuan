@@ -3313,6 +3313,25 @@ print(json.loads('{"x": 1.5}')["x"])
 print(int(isinstance(ValueError('x'), BaseException)))
 """
 
+CASES['191_类型反射与继承'] = r"""
+class 甲:
+    def __init__(self, v): self.值 = v
+
+class 乙(甲):
+    def __init__(self, v): super().__init__(v * 2)
+
+b = 乙(5)
+print(b.值)
+print(int(type(b) is 乙))
+print(int(isinstance(b, 甲)))
+print(int(issubclass(乙, 甲)))
+print(int(issubclass(甲, 乙)))
+print(乙.__name__)
+print(type(b).__name__)
+print(int(甲 is 乙))
+print(int(b.值 == 10))
+"""
+
 for name, code in CASES.items():
     src = os.path.join(tmp, name + '.py')
     io.open(src, 'w', encoding='utf-8', newline='').write(code)
