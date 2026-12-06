@@ -61,6 +61,8 @@ typedef struct {
     int 局部基;
     int 帧顶;
     unsigned 单元偏移;
+    int 种类;   /* 0 捕获；1 最终；2 使用；3 异步使用 */
+    sy_值 退出; /* with 的 __退出__（异常路径要调用它） */
 } sy_处理器;
 
 static sy_处理器 处理器栈[SY_处理器深];
@@ -72,6 +74,23 @@ static unsigned 退出顶;
 static int 有异常;
 static uint32_t 异常种类;
 static const char *异常消息;
+/* __退出__ 返回后的收尾信息（异常路径）。 */
+static uint32_t 恢复目标;
+static uint32_t 恢复种类;
+static const char *恢复消息;
+
+static int 值真(const sy_值 *v) {
+    switch (v->标签) {
+        case SY_标签_空: return 0;
+        case SY_标签_布尔: return v->数据.整数 != 0;
+        case SY_标签_整数: return v->数据.整数 != 0;
+        case SY_标签_浮点: return v->数据.浮点 != 0.0;
+        case SY_标签_文本: return v->数据.文本[0] != 0;
+        case SY_标签_列表: return v->数据.列表.个数 > 0;
+        case SY_标签_元组: return v->数据.元组.个数 > 0;
+        default: return 1;
+    }
+}
 
 static void 抛出错误(uint32_t 种类, const char *消息) {
     有异常 = 1;
@@ -117,6 +136,9 @@ static sy_值 值_空(void) {
     return v;
 }
 
+
+
+
 static sy_值 值_整数(int64_t n) {
     sy_值 v;
     memset(&v, 0, sizeof v);
@@ -124,6 +146,15 @@ static sy_值 值_整数(int64_t n) {
     v.数据.整数 = n;
     return v;
 }
+
+static int 是命名常量(const char *名, sy_值 *出) {
+    if (strcmp(名, "空") == 0 || strcmp(名, "None") == 0 || strcmp(名, "none") == 0) { *出 = 值_空(); return 1; }
+    if (strcmp(名, "真") == 0 || strcmp(名, "True") == 0 || strcmp(名, "true") == 0) { *出 = 值_整数(1); return 1; }
+    if (strcmp(名, "假") == 0 || strcmp(名, "False") == 0 || strcmp(名, "false") == 0) { *出 = 值_整数(0); return 1; }
+    return 0;
+}
+
+
 
 static sy_值 值_布尔(int b) {
     sy_值 v;
@@ -267,6 +298,22 @@ static int 假值(const sy_值 *v) {
     }
 }
 
+static const char *错误种类名(uint32_t 种) {
+    switch (种) {
+        case SY_错_异常: return "异常";
+        case SY_错_索引: return "索引错误";
+        case SY_错_零除: return "除零错误";
+        case SY_错_断言: return "断言失败";
+        case SY_错_名称: return "名称错误";
+        case SY_错_类型: return "类型错误";
+        case SY_错_属性: return "属性错误";
+        case SY_错_运行时: return "运行错误";
+        case SY_错_值: return "值错误";
+        case SY_错_键: return "键错误";
+        default: return "未知错误";
+    }
+}
+
 static int 相等(const sy_值 *a, const sy_值 *b) {
     if (a->标签 != b->标签) {
         if ((a->标签 == SY_标签_整数 || a->标签 == SY_标签_浮点) &&
@@ -283,6 +330,10 @@ static int 相等(const sy_值 *a, const sy_值 *b) {
         case SY_标签_整数: return a->数据.整数 == b->数据.整数;
         case SY_标签_浮点: return a->数据.浮点 == b->数据.浮点;
         case SY_标签_文本: return strcmp(a->数据.文本, b->数据.文本) == 0;
+        case SY_标签_错误类型: return a->数据.错误类型.种类 == b->数据.错误类型.种类;
+        case SY_标签_错误:
+            return a->数据.错误.种类 == b->数据.错误.种类 &&
+                   strcmp(a->数据.错误.消息 ? a->数据.错误.消息 : "", b->数据.错误.消息 ? b->数据.错误.消息 : "") == 0;
         case SY_标签_列表: {
             uint32_t i;
             if (a->数据.列表.个数 != b->数据.列表.个数) return 0;
@@ -356,7 +407,11 @@ static const char *短文本(sy_值 v, char *缓, size_t 大) {
             写浮点(缓, 大, v.数据.浮点);
             return 缓;
         case SY_标签_错误: return v.数据.错误.消息;
-        case SY_标签_错误类型: return "<错误类型>";
+        case SY_标签_错误类型: {
+            static char 缓[64];
+            snprintf(缓, sizeof 缓, "<类型 %s>", 错误种类名(v.数据.错误类型.种类));
+            return 缓;
+        }
         default: return "<?>";
     }
 }
@@ -397,7 +452,7 @@ void sy_打印值(const sy_值 *v) {
         case SY_标签_函数: fputs("<函数>", stdout); break;
         case SY_标签_内建: fputs("<内建函数>", stdout); break;
         case SY_标签_错误: fputs(v->数据.错误.消息, stdout); break;
-        case SY_标签_错误类型: fputs("<错误类型>", stdout); break;
+        case SY_标签_错误类型: printf("<类型 %s>", 错误种类名(v->数据.错误类型.种类)); break;
         default: fputs("<?>", stdout); break;
     }
 }
@@ -523,6 +578,8 @@ static int 比较(int op, const sy_值 *a, const sy_值 *b, sy_值 *出) {
         switch (op) {
             case SY_比较_相等: *出 = 值_布尔(同); return 0;
             case SY_比较_不等: *出 = 值_布尔(!同); return 0;
+            case SY_比较_是: *出 = 值_布尔(同); return 0;
+            case SY_比较_不是: *出 = 值_布尔(!同); return 0;
             default: return -2;
         }
     }
@@ -574,6 +631,77 @@ int sy_运行(const sy_程序 *程序) {
                 局部基 = 处.局部基;
                 帧顶 = 处.帧顶;
                 单元偏移 = 处.单元偏移;
+                if (处.种类 == 2 &&
+                    (处.退出.标签 == SY_标签_绑定方法 || 处.退出.标签 == SY_标签_函数)) {
+                    /* `with` 体内抛异常：先调 __退出__(异常类型, 异常值, 空)，
+                       返回真则吞掉异常、返回假则继续传播（由末尾的收尾指令判断）。 */
+                    const sy_函数 *f;
+                    uint32_t 序;
+                    int 隐含 = 0;
+                    sy_值 隐含值;
+                    sy_值 参值[16];
+                    int k;
+                    unsigned 新基;
+                    memset(&隐含值, 0, sizeof 隐含值);
+                    if (处.退出.标签 == SY_标签_绑定方法) {
+                        序 = 处.退出.数据.绑定.函数序号;
+                        隐含 = 1;
+                        隐含值 = 值_实例(处.退出.数据.绑定.实例序号);
+                    } else {
+                        序 = 处.退出.数据.函数.序号;
+                    }
+                    if (序 >= 程序->函数数) { 报错(程序, (int)指, "__退出__ 序号越界"); 返回码 = 4; goto 结束; }
+                    f = &程序->函数表[序];
+                    if (f->参数数 != (uint32_t)(隐含 + 3) && f->参数数 != (uint32_t)隐含) {
+                        报错(程序, (int)指, "__退出__ 参数个数不匹配");
+                        返回码 = 4;
+                        goto 结束;
+                    }
+                    if (帧顶 >= (int)SY_栈深 || 局部基 + (int)f->局部数 > (int)(SY_栈深 * SY_局部深)) {
+                        报错(程序, (int)指, "递归过深（__退出__）");
+                        返回码 = 3;
+                        goto 结束;
+                    }
+                    if (单元偏移 + f->自由数 + f->单元数 > (unsigned)SY_单元槽) {
+                        报错(程序, (int)指, "闭包单元池溢出");
+                        返回码 = 5;
+                        goto 结束;
+                    }
+                    恢复目标 = 处.目标;
+                    恢复种类 = 异常种类;
+                    恢复消息 = 异常消息;
+                    有异常 = 0;
+                    memset(参值, 0, sizeof 参值);
+                    if (隐含) 参值[0] = 隐含值;
+                    参值[隐含 + 0] = 值_错误类型(异常种类);
+                    参值[隐含 + 1] = 值_错误(异常种类, 异常消息);
+                    参值[隐含 + 2] = 值_空();
+                    帧栈[帧顶].返回地址 = 程序->指令数 - 1; /* 末尾收尾指令 */
+                    帧栈[帧顶].栈基 = 栈顶;
+                    帧栈[帧顶].局部基 = 局部基;
+                    帧栈[帧顶].局部数 = (int)f->局部数;
+                    帧栈[帧顶].类基 = -1;
+                    帧栈[帧顶].构造实例 = -1;
+                    帧栈[帧顶].使用 = 0;
+                    帧顶++;
+                    帧栈[帧顶 - 1].局部顶旧 = 局部顶;
+                    局部基 = (int)局部顶;
+                    局部顶 = (unsigned)(局部基 + (int)f->局部数);
+                    for (k = 0; k < (int)f->局部数; k++) 局部空间[局部基 + k] = 值_空();
+                    新基 = 单元偏移;
+                    帧栈[帧顶 - 1].单元基 = 新基;
+                    帧栈[帧顶 - 1].自由数 = f->自由数;
+                    帧栈[帧顶 - 1].单元数 = f->单元数;
+                    for (k = 0; (uint32_t)k < f->自由数; k++) 单元池[新基 + k] = 值_空();
+                    for (k = 0; (uint32_t)k < f->单元数; k++) 单元池[新基 + f->自由数 + k] = 值_空();
+                    单元偏移 = 新基 + f->自由数 + f->单元数;
+                    for (k = 0; (uint32_t)k < f->参数数 && k < 16; k++) {
+                        unsigned short ss = (f->参数槽 && (uint32_t)k < f->参数槽数) ? f->参数槽[k] : 0xFFFFu;
+                        if (ss < f->局部数) 局部空间[局部基 + ss] = 参值[k];
+                    }
+                    指 = f->入口;
+                    continue;
+                }
                 if (栈顶 < (int)SY_栈深) 值栈[栈顶++] = 值_错误(异常种类, 异常消息);
                 指 = 处.目标;
             }
@@ -581,6 +709,7 @@ int sy_运行(const sy_程序 *程序) {
         }
         码 = 程序->操作码[指];
         参 = 程序->操作数[指];
+
         switch (码) {
             case SY_操作_装载常量:
                 if ((uint32_t)参 >= 程序->常量数) { 报错(程序, (int)指, "常量下标越界"); 返回码 = 3; goto 结束; }
@@ -626,7 +755,7 @@ int sy_运行(const sy_程序 *程序) {
                 break;
             case SY_操作_装载全局: {
                 sy_值 v = 全局空间[参];
-                if (v.标签 == SY_标签_空) {
+                if (v.标签 == SY_标签_空 && !是命名常量(程序->名表[参], &v)) {
                     int 错号 = 错误种类_按名(程序->名表[参]);
                     int 内建号 = -1;
                     if (错号 >= 0) {
@@ -1212,6 +1341,20 @@ int sy_运行(const sy_程序 *程序) {
                 }
                 continue;
             }
+            case SY_操作_使用退出返回: {
+                sy_值 v = 值栈[--栈顶];
+                if (有异常) break; /* __退出__ 自己又抛了异常：让它继续传播 */
+                if (值真(&v)) {
+                    有异常 = 0;
+                    指 = 恢复目标 > 0 ? 恢复目标 - 1 : 0;
+                } else {
+                    有异常 = 1;
+                    异常种类 = 恢复种类;
+                    异常消息 = 恢复消息;
+                    指 = 恢复目标 > 0 ? 恢复目标 - 1 : 0;
+                }
+                break;
+            }
             case SY_操作_结束使用: {
                 int 槽 = 参;
                 sy_值 退出 = (退出顶 > 0) ? 退出栈[--退出顶] : 局部空间[局部基 + 槽];
@@ -1403,7 +1546,16 @@ int sy_运行(const sy_程序 *程序) {
             }
             case SY_操作_压入处理器:
                 if (处理器顶 >= SY_处理器深) { 报错(程序, (int)指, "处理器栈溢出"); 返回码 = 5; goto 结束; }
-                处理器栈[处理器顶].目标 = (uint32_t)参;
+                处理器栈[处理器顶].目标 = (uint32_t)(参 & 0xFFFFFF);
+                处理器栈[处理器顶].种类 = (参 >> 30) & 3;
+                memset(&处理器栈[处理器顶].退出, 0, sizeof(sy_值));
+                处理器栈[处理器顶].退出.标签 = SY_标签_空;
+                if (处理器栈[处理器顶].种类 == 2) {
+                    int 槽 = (参 >> 24) & 0x3F;
+                    if (局部基 + 槽 < (int)(SY_栈深 * SY_局部深)) {
+                        处理器栈[处理器顶].退出 = 局部空间[局部基 + 槽];
+                    }
+                }
                 处理器栈[处理器顶].栈顶 = 栈顶;
                 处理器栈[处理器顶].局部基 = 局部基;
                 处理器栈[处理器顶].帧顶 = 帧顶;
