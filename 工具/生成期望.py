@@ -3277,6 +3277,23 @@ shutil.rmtree('_临时目录')
 print(int(os.path.exists('_临时目录')))
 """
 
+CASES['189_随机与唯一标识'] = r"""
+import random, uuid, secrets
+
+random.seed(42)
+甲 = random.randint(1, 100)
+乙 = random.randint(1, 100)
+print(int(1 <= 甲 <= 100))
+print(int(1 <= 乙 <= 100))
+l = [1, 2, 3, 4, 5]
+random.shuffle(l)
+print(sorted(l))
+print(len(sorted(random.sample([1, 2, 3, 4, 5], 3))))
+print(len(str(uuid.uuid4())))
+print(len(secrets.token_bytes(8)))
+print(len(secrets.token_hex(4)))
+"""
+
 for name, code in CASES.items():
     src = os.path.join(tmp, name + '.py')
     io.open(src, 'w', encoding='utf-8', newline='').write(code)
