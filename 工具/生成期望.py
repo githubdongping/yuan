@@ -2541,6 +2541,28 @@ print(先.get())
 print(优先.get())
 """
 
+CASES['158_网址解析与调度'] = r"""
+import sched, time, urllib.parse
+u = urllib.parse.urlsplit("https://例子.测试:8080/路径/页?查询=1#片段")
+print(u.scheme)
+print(u.hostname)
+print(u.port)
+print(u.path)
+v = urllib.parse.urlsplit("http://example.com/a")
+print(v.scheme)
+print(v.hostname)
+print(int(v.port is None))
+print(v.path)
+s = sched.scheduler(time.time, time.sleep)
+s.enter(0.0, 1, lambda: print("任务一"))
+s.enter(0.0, 1, lambda: print("任务二"))
+print(int(s.empty()))
+s.run()
+print(int(s.empty()))
+t = sched.scheduler(time.time, time.sleep)
+print(int(t.empty()))
+"""
+
 for name, code in CASES.items():
     src = os.path.join(tmp, name + '.py')
     io.open(src, 'w', encoding='utf-8', newline='').write(code)
