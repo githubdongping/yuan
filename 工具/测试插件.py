@@ -1,0 +1,90 @@
+# -*- coding: utf-8 -*-
+"""插件冒烟测试：构建 插件/示例/*.c → 跑 测试/插件/*.y → 比较标准输出。
+
+用法：
+    python 工具/测试插件.py
+退出码：0 全部通过；1 有失败；2 跳过（没有 gcc 或没有 release 可执行文件）。
+"""
+
+import json
+import os
+import shutil
+import subprocess
+import sys
+
+根 = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+输出目录 = os.path.join(根, "插件", "构建")
+用例目录 = os.path.join(根, "测试", "插件")
+运行时 = os.path.join(根, "扩展", "示例")
+
+def 找gcc():
+    for 名 in ("gcc", "D:\\msys64\\ucrt64\\bin\\gcc.exe", "C:\\msys64\\ucrt64\\bin\\gcc.exe"):
+        if 名 == "gcc":
+            路 = shutil.which("gcc")
+        else:
+            路 = 名 if os.path.exists(名) else None
+        if 路:
+            return 路
+    return None
+
+def 找解释器():
+    for 名 in ("源语言.exe", "源语言"):
+        路 = os.path.join(根, "target", "release", 名)
+        if os.path.exists(路):
+            return 路
+    return None
+
+# 用例 → 期望输出（行列表）
+期望 = {
+    "问候.y": ["你好，插件", "源语言"],
+    "文本统计.y": ["5", "4", "2"],
+}
+
+def 主():
+    gcc = 找gcc()
+    if not gcc:
+        print("[插件] 跳过：找不到 gcc")
+        return 2
+    解释器 = 找解释器()
+    if not 解释器:
+        print("[插件] 跳过：找不到 target/release/源语言")
+        return 2
+
+    os.makedirs(输出目录, exist_ok=True)
+    for 文件 in sorted(os.listdir(os.path.join(根, "插件", "示例"))):
+        if not 文件.endswith(".c"):
+            continue
+        源 = os.path.join(根, "插件", "示例", 文件)
+        目标 = os.path.join(输出目录, 文件[:-2] + ".dll")
+        r = subprocess.run(
+            [gcc, "-shared", "-std=c99", "-O2", "-I", 运行时, 源, "-o", 目标],
+            capture_output=True,
+            text=True,
+        )
+        if r.returncode != 0:
+            print("[失败] 插件构建：%s\n%s" % (文件, r.stderr[-400:]))
+            return 1
+
+    环境 = dict(os.environ)
+    环境["源语言插件路径"] = 输出目录
+    通过 = 0
+    失败 = []
+    for 名, 预期 in 期望.items():
+        源 = os.path.join(用例目录, 名)
+        if not os.path.exists(源):
+            失败.append("%s（缺文件）" % 名)
+            continue
+        r = subprocess.run([解释器, 源], capture_output=True, text=True, env=环境)
+        实际 = [行.rstrip("\r") for 行 in r.stdout.splitlines() if 行.strip() != ""]
+        if r.returncode == 0 and 实际 == 预期:
+            通过 += 1
+        else:
+            失败.append("%s（退出码 %d，实际 %r）" % (名, r.returncode, 实际))
+
+    for 项 in 失败:
+        print("[失败] %s" % 项)
+    print("插件冒烟：通过 %d / %d" % (通过, len(期望)))
+    return 0 if not 失败 else 1
+
+if __name__ == "__main__":
+    sys.exit(主())

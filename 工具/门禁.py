@@ -61,6 +61,23 @@ def 跑嵌入式():
     return 通过("嵌入式", "M0 %s/%s、M1 %s/%s 一致" % (m.group(1), m.group(2), n.group(1), n.group(2)))
 
 
+def 跑插件():
+    """插件主线：构建 插件/示例/*.c 并跑 测试/插件/*.y（无 gcc 时跳过）。"""
+    结果 = subprocess.run(
+        [sys.executable, os.path.join(根, "工具", "测试插件.py")], cwd=根, capture_output=True, text=True
+    )
+    输出 = (结果.stdout or "") + (结果.stderr or "")
+    尾 = (输出.strip().splitlines() or ["无输出"])[-1]
+    if 结果.returncode == 2:
+        return 通过("插件", "跳过（无 gcc 或未构建 release）")
+    if 结果.returncode != 0:
+        return 失败("插件", 尾)
+    m = re.search(r"插件冒烟：通过 (\d+) / (\d+)", 输出)
+    if not m:
+        return 失败("插件", "输出无法解析")
+    return 通过("插件", "%s/%s 一致" % (m.group(1), m.group(2)))
+
+
 def 读基准():
     if not os.path.exists(结果文件):
         return None
@@ -105,6 +122,7 @@ def 主():
 
     if not 快速:
         ok = 跑测试() and ok
+        ok = 跑插件() and ok
         ok = 跑嵌入式() and ok
         r = subprocess.run(
             [sys.executable, os.path.join(根, "工具", "基准.py"), "--次数", "3"], cwd=根
