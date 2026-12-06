@@ -1,0 +1,480 @@
+use super::*;
+
+impl 虚拟机 {
+    // —— 属性 ——
+
+    /// 取属性。
+    pub fn 取属性(&mut self, 对象: &值, 名称: &str) -> Result<值, 运行时错误> {
+        match 对象 {
+            值::实例(实例) => {
+                let t = 实例.borrow().所属类.clone();
+                if t.名称.borrow().as_str() == "超级" {
+                    return self.父类属性(实例, 名称);
+                }
+                match 名称 {
+                    "__类__" => return Ok(值::类型(t.clone())),
+                    "__字典__" => {
+                        let mut d = 字典::新建();
+                        for (k, v) in 实例.borrow().字典字段.borrow().iter() {
+                            d.插入(值::文本(Rc::from(k.as_str())), v.clone());
+                        }
+                        return Ok(值::新建字典(d));
+                    }
+                    // 异常链：CPython 里没设过也返回 `None`，不会报属性错误。
+                    "__原因__" | "__上下文__"
+                        if t.是异常 =>
+                    {
+                        return Ok(实例
+                            .borrow()
+                            .字典字段
+                            .borrow()
+                            .get(名称)
+                            .cloned()
+                            .unwrap_or(值::空))
+                    }
+                    "__抑制上下文__" | "__suppress_context__" if t.是异常 => {
+                        return Ok(实例
+                            .borrow()
+                            .字典字段
+                            .borrow()
+                            .get(名称)
+                            .cloned()
+                            .unwrap_or(值::布尔(false)))
+                    }
+                    _ => {}
+                }
+                // 1. 数据描述符优先。
+                if let Some(desc) = t.在继承链查找(名称) {
+                    if crate::类型对象::是数据描述符(&desc) {
+                        return self.绑定描述符(&desc, 对象);
+                    }
+                }
+                // 2. 实例字典。
+                if let Some(v) = 实例.borrow().字典字段.borrow().get(名称) {
+                    return Ok(v.clone());
+                }
+                // 3. 类型 MRO（普通方法要绑定）。
+                if let Some(v) = t.在继承链查找(名称) {
+                    return self.绑定描述符(&v, 对象);
+                }
+                // 4. `__获取属性__` 兜底。
+                if let Some(f) = t.查特殊方法("__获取属性__", "__getattr__") {
+                    return self.调用值(
+                        &f,
+                        vec![对象.clone(), 值::文本(Rc::from(名称))],
+                        vec![],
+                    );
+                }
+                Err(self.构造运行时错误(
+                    "AttributeError",
+                    format!(
+                "{} 没有属性 “{}”{}",
+                对象.类型名(),
+                名称,
+                crate::语法规范::提示后缀(名称)
+            ),
+                ))
+            }
+            值::类型(t) => {
+                // 类对象的内建属性：比类型字典优先。
+                match 名称 {
+                    "__名称__" | "__限定名__" => {
+                        return Ok(值::文本(Rc::from(self.显示类型名(&t).as_str())))
+                    }
+                    "__模块__" => {
+                        return Ok(t
+                            .字典字段
+                            .borrow()
+                            .get("__模块__")
+                            .cloned()
+                            .unwrap_or_else(|| 值::文本(Rc::from("内建"))))
+                    }
+                    "__文档__" => {
+                        return Ok(t
+                            .字典字段
+                            .borrow()
+                            .get("__文档__")
+                            .cloned()
+                            .unwrap_or(值::空))
+                    }
+                    "__基类__" => {
+                        let 基类集: Vec<值> = t
+                            .基类
+                            .borrow()
+                            .iter()
+                            .map(|b| 值::类型(b.clone()))
+                            .collect();
+                        return Ok(值::元组(Rc::new(基类集)));
+                    }
+                    "__方法解析顺序__" => {
+                        let 方法序: Vec<值> = t
+                            .方法解析顺序
+                            .borrow()
+                            .iter()
+                            .map(|b| 值::类型(b.clone()))
+                            .collect();
+                        return Ok(值::元组(Rc::new(方法序)));
+                    }
+                    "__类__" => {
+                        return Ok(值::类型(self.类型(对象)));
+                    }
+                    _ => {}
+                }
+                // 元类的数据描述符优先于类自己的字典（CPython 的查找顺序）。
+                let 元信息 = self.类型(对象);
+                if let Some(desc) = 元信息.在继承链查找(名称) {
+                    if crate::类型对象::是数据描述符(&desc) {
+                        return self.绑定描述符(&desc, 对象);
+                    }
+                }
+                if let Some(v) = t.在继承链查找(名称) {
+                    // 类上访问描述符：`__获取描述器__(描述符, 空, 类)`。
+                    // 这样 `类.类方法` 绑定到类、`类.静态方法` 原样返回、`类.属性` 返回属性对象。
+                    if let 值::实例(_) = v {
+                        let 数据表 = self.类型(&v);
+                        if let Some(g) = 数据表.查特殊方法("__获取描述器__", "__get__") {
+                            return self.调用值(
+                                &g,
+                                vec![v.clone(), 值::空, 值::类型(t.clone())],
+                                vec![],
+                            );
+                        }
+                    }
+                    return Ok(v);
+                }
+                // 类自己的字典里没有：看元类（元类方法会绑定到类对象）。
+                if let Some(v) = 元信息.在继承链查找(名称) {
+                    return self.绑定描述符(&v, 对象);
+                }
+                Err(self.构造运行时错误(
+                    "AttributeError",
+                    format!(
+                "类型 “{}” 没有属性 “{}”{}",
+                t.名称.borrow(),
+                名称,
+                crate::语法规范::提示后缀(名称)
+            ),
+                ))
+            }
+            值::模块(m) => {
+                if let Some(v) = m.borrow().字典字段.borrow().get(名称) {
+                    return Ok(v.clone());
+                }
+                Err(self.构造运行时错误(
+                    "AttributeError",
+                    format!(
+                "模块 “{}” 没有属性 “{}”{}",
+                m.borrow().名称,
+                名称,
+                crate::语法规范::提示后缀(名称)
+            ),
+                ))
+            }
+            值::复数(正则值, 导入值) => match 名称 {
+                "实部" => Ok(值::浮点(*正则值)),
+                "虚部" => Ok(值::浮点(*导入值)),
+                "模" => Ok(值::浮点(正则值.hypot(*导入值))),
+                _ => {
+                    let t = self.类型(对象);
+                    if let Some(v) = t.在继承链查找(名称) {
+                        return self.绑定描述符(&v, 对象);
+                    }
+                    Err(self.构造运行时错误(
+                        "AttributeError",
+                        format!(
+                "复数 没有属性 “{}”{}",
+                名称,
+                crate::语法规范::提示后缀(名称)
+            ),
+                    ))
+                }
+            },
+            值::分数(数值实参, 分母) => match 名称 {
+                "分子" => Ok(值::整数(*数值实参)),
+                "分母" => Ok(值::整数(*分母)),
+                _ => {
+                    let t = self.类型(对象);
+                    if let Some(v) = t.在继承链查找(名称) {
+                        return self.绑定描述符(&v, 对象);
+                    }
+                    Err(self.构造运行时错误(
+                        "AttributeError",
+                        format!(
+                "分数 没有属性 “{}”{}",
+                名称,
+                crate::语法规范::提示后缀(名称)
+            ),
+                    ))
+                }
+            },
+            值::字典(d) => {
+                // 字典的点号访问：CPython 没有这个语法，但源语言里
+                // 库函数返回的字典用点号取字段更顺手，这里作为扩展支持。
+                let 键值 = 值::文本(Rc::from(名称));
+                if let Some(v) = d.borrow().取(&键值) {
+                    return Ok(v.clone());
+                }
+                // 字典自己的方法（`键`/`值`/`项目` 等）走类型字典。
+                let t = self.类型(对象);
+                if let Some(v) = t.在继承链查找(名称) {
+                    return self.绑定描述符(&v, 对象);
+                }
+                Err(self.构造运行时错误(
+                    "AttributeError",
+                    format!(
+                "字典 没有属性 “{}”{}",
+                名称,
+                crate::语法规范::提示后缀(名称)
+            ),
+                ))
+            }
+            值::文本(_) | 值::字节串(_) | 值::列表(_) | 值::元组(_)
+            | 值::集合(_) | 值::生成器(_) | 值::字节数组(_) | 值::冻结集合(_)
+            | 值::十进制(_, _) | 值::内存视图(_) | 值::整数(_) | 值::浮点(_)
+            | 值::布尔(_) => {
+                // 内建类型的方法直接挂在自己的类型字典里。
+                let t = self.类型(对象);
+                if let Some(v) = t.在继承链查找(名称) {
+                    return self.绑定描述符(&v, 对象);
+                }
+                Err(self.构造运行时错误(
+                    "AttributeError",
+                    format!(
+                "{} 没有属性 “{}”{}",
+                对象.类型名(),
+                名称,
+                crate::语法规范::提示后缀(名称)
+            ),
+                ))
+            }
+            其他 => Err(self.构造运行时错误(
+                "AttributeError",
+                format!(
+                "{} 没有属性 “{}”{}",
+                其他.类型名(),
+                名称,
+                crate::语法规范::提示后缀(名称)
+            ),
+            )),
+        }
+    }
+
+    /// 设属性。
+    pub fn 设属性(&mut self, 对象: &值, 名称: &str, 值: 值) -> Result<(), 运行时错误> {
+        match 对象 {
+            值::实例(实例) => {
+                let t = 实例.borrow().所属类.clone();
+                // 数据描述符优先。
+                if let Some(desc) = t.在继承链查找(名称) {
+                    if crate::类型对象::是数据描述符(&desc) {
+                        // 注意：`__设置描述器__` 在**描述符自己的类型**上，不在实例的类型上。
+                        let 数据表 = self.类型(&desc);
+                        if let Some(s) = 数据表.查特殊方法("__设置描述器__", "__set__") {
+                            self.调用值(&s, vec![desc.clone(), 对象.clone(), 值], vec![])?;
+                            return Ok(());
+                        }
+                    }
+                }
+                if let Some(f) = t.查特殊方法("__设置属性__", "__setattr__") {
+                    self.调用值(
+                        &f,
+                        vec![对象.clone(), 值::文本(Rc::from(名称)), 值],
+                        vec![],
+                    )?;
+                    return Ok(());
+                }
+                // `__slots__`：只允许出现声明过的字段（以及 MRO 上任一类型的类属性）。
+                if let Some(allowed) = 取槽位表(&t) {
+                    if !allowed.iter().any(|s| s == 名称) && t.在继承链查找(名称).is_none() {
+                        return Err(self.构造运行时错误(
+                            "AttributeError",
+                            format!(
+                                "{} 用了 __槽位__，不能添加字段 “{}”（允许：{}）",
+                                t.名称.borrow(),
+                                名称,
+                                allowed.join("、")
+                            ),
+                        ));
+                    }
+                }
+                实例.borrow_mut().字典字段.borrow_mut().insert(名称.to_string(), 值);
+                Ok(())
+            }
+            值::模块(m) => {
+                m.borrow_mut()
+                    .字典字段
+                    .borrow_mut()
+                    .insert(名称.to_string(), 值);
+                Ok(())
+            }
+            值::类型(t) => {
+                // 给类设属性（`计数.总数 = ...`）。CPython 里这是完全合法的。
+                t.字典字段.borrow_mut().insert(名称.to_string(), 值);
+                Ok(())
+            }
+            其他 => Err(self.构造运行时错误(
+                "AttributeError",
+                format!("不能给{}设置属性 “{}”", 其他.类型名(), 名称),
+            )),
+        }
+    }
+
+    /// 删属性。
+    pub fn 删属性(&mut self, 对象: &值, 名称: &str) -> Result<(), 运行时错误> {
+        match 对象 {
+            值::实例(实例) => {
+                let t = 实例.borrow().所属类.clone();
+                // 1) 类上的数据描述符：`__删除描述器__(描述符, 实例)`。
+                if let Some(v) = t.字典字段.borrow().get(名称).cloned() {
+                    if let 值::实例(d) = &v {
+                        let 描述符类型 = d.borrow().所属类.clone();
+                        if let Some(删除) =
+                            描述符类型.查特殊方法("__删除描述器__", "__delete__")
+                        {
+                            self.调用值(&删除, vec![v.clone(), 对象.clone()], vec![])?;
+                            return Ok(());
+                        }
+                    }
+                }
+                // 2) `__删除属性__` 钩子：类上定义了就先交给她。
+                if let Some(f) = t.查特殊方法("__删除属性__", "__delattr__") {
+                    self.调用值(
+                        &f,
+                        vec![对象.clone(), 值::文本(Rc::from(名称))],
+                        vec![],
+                    )?;
+                    return Ok(());
+                }
+                // 3) 普通实例属性。
+                let 存在 = 实例.borrow_mut().字典字段.borrow_mut().remove(名称).is_some();
+                if !存在 {
+                    return Err(self.构造运行时错误(
+                        "AttributeError",
+                        format!("{} 没有属性 “{}”", 对象.类型名(), 名称),
+                    ));
+                }
+                Ok(())
+            }
+            值::模块(m) => {
+                m.borrow_mut().字典字段.borrow_mut().remove(名称);
+                Ok(())
+            }
+            其他 => Err(self.构造运行时错误(
+                "AttributeError",
+                format!("不能删除{}的属性 “{}”", 其他.类型名(), 名称),
+            )),
+        }
+    }
+
+    /// 把描述符绑定到实例。
+    pub fn 绑定描述符(&mut self, desc: &值, 对象: &值) -> Result<值, 运行时错误> {
+        match desc {
+            值::函数(_) | 值::内建(_) => Ok(值::绑定方法(Rc::new(绑定方法对象 {
+                函数值: desc.clone(),
+                自身对象: 对象.clone(),
+            }))),
+            值::实例(i) => {
+                let t = i.borrow().所属类.clone();
+                if let Some(getter) = t.查特殊方法("__获取描述器__", "__get__") {
+                    // 槽的第一个参数恒是「描述符自己」，之后才是 (对象, 属主)。
+                    let 拥有者 = self.类型(对象);
+                    return self.调用值(
+                        &getter,
+                        vec![desc.clone(), 对象.clone(), 值::类型(拥有者)],
+                        vec![],
+                    );
+                }
+                Ok(desc.clone())
+            }
+            _ => Ok(desc.clone()),
+        }
+    }
+
+    /// `超级` 对象的属性访问：从指定类的**下一个**类型开始沿 MRO 找。
+    pub(super) fn 父类属性(
+        &mut self,
+        实例: &Rc<RefCell<crate::值模块::实例>>,
+        名称: &str,
+    ) -> Result<值, 运行时错误> {
+        let (类, 对象) = {
+            let i = 实例.borrow();
+            let d = i.字典字段.borrow();
+            (d.get("类").cloned(), d.get("对象").cloned())
+        };
+        let 类 = match 类 {
+            Some(值::类型(t)) => t,
+            _ => return Err(self.构造运行时错误("TypeError", "超级：第一个参数必须是类")),
+        };
+        let 对象 = match 对象 {
+            Some(v) => v,
+            None => return Err(self.构造运行时错误("TypeError", "超级：缺少对象")),
+        };
+        // 选 MRO：与 CPython 的 `super(type, 对象)` 一致——类对象先用它
+        // **自己的** MRO（`__初始化子类__` 里的 `超级()`、元类 `__新建__`
+        // 里的 `超级()` 都属于这种），自己的 MRO 里找不到 `类` 时再退回
+        // 元类的 MRO（元类 `__初始化__(类, ...)` 里 `对象` 是刚建的类）。
+        let 元信息 = self.类型(&对象);
+        let 起点 = match &对象 {
+            值::类型(tt) if tt.方法解析顺序.borrow().iter().any(|t| Rc::ptr_eq(t, &类)) => tt.clone(),
+            _ => 元信息,
+        };
+        let 方法序 = 起点.方法解析顺序.borrow().clone();
+        let 位置 = match 方法序.iter().position(|t| Rc::ptr_eq(t, &类)) {
+            Some(p) => p,
+            None => {
+                return Err(self.构造运行时错误(
+                    "TypeError",
+                    format!(
+                        "超级：{} 不是 {} 的基类",
+                        类.名称.borrow(),
+                        起点.名称.borrow()
+                    ),
+                ))
+            }
+        };
+        for 类型值 in 方法序.iter().skip(位置 + 1) {
+            if let Some(v) = 类型值.字典字段.borrow().get(名称).cloned() {
+                return self.绑定描述符(&v, &对象);
+            }
+        }
+        Err(self.构造运行时错误(
+            "AttributeError",
+            format!(
+                "超级({}) 没有属性 “{}”{}",
+                类.名称.borrow(),
+                名称,
+                crate::语法规范::提示后缀(名称)
+            ),
+        ))
+    }
+
+    /// 从**当前帧**按名字读一个局部（含闭包单元），零参 `超级()` 要用。
+    pub fn 帧局部(
+        &self,
+        代码值: &Rc<代码对象>,
+        名称: &str,
+    ) -> Result<值, 运行时错误> {
+        let f = match self.帧列表.last() {
+            Some(f) => f,
+            None => return Err(self.构造运行时错误("RuntimeError", "当前没有正在执行的帧")),
+        };
+        if let Some(i) = 代码值.变量名表.iter().position(|n| n == 名称) {
+            return Ok(f.局部.get(i).cloned().unwrap_or(值::空));
+        }
+        if let Some(i) = 代码值.单元变量表.iter().position(|n| n == 名称) {
+            let 下标 = 代码值.自由变量表.len() + i;
+            return Ok(f.单元.get(下标).map(|c| c.borrow().clone()).unwrap_or(值::空));
+        }
+        if let Some(i) = 代码值.自由变量表.iter().position(|n| n == 名称) {
+            return Ok(f.单元.get(i).map(|c| c.borrow().clone()).unwrap_or(值::空));
+        }
+        Ok(值::空)
+    }
+
+    /// 查找特殊方法（中文名优先）。
+    pub fn 特殊方法(&self, 对象: &值, 中文值2: &str, 英文值: &str) -> Result<Option<值>, 运行时错误> {
+        let t = self.类型(对象);
+        Ok(t.查特殊方法(中文值2, 英文值))
+    }
+
+}
