@@ -3874,6 +3874,23 @@ vars()
 print(int(len(vars()) >= 3))
 """
 
+CASES['215_设置名称与描述符'] = r"""
+class 描述符:
+    def __set_name__(self, 属主, 名):
+        self.名 = 名
+    def __get__(self, 实例, 属主=None):
+        return "描述:" + self.名
+
+class 甲:
+    值 = 描述符()
+
+a = 甲()
+b = 甲()
+print(a.值)
+print(int(type(a.值) is str))
+print(int(a.值 == b.值))
+"""
+
 for name, code in CASES.items():
     src = os.path.join(tmp, name + '.py')
     io.open(src, 'w', encoding='utf-8', newline='').write(code)
