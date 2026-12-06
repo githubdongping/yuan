@@ -831,7 +831,7 @@ fn 线程启动(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运
         Some(值::文本(s)) => s.to_string(),
         _ => format!("线程{}", 线程任务.with(|c| c.borrow().len() + 1)),
     };
-    let 调用实参集: Vec<值> = 实参[2..].to_vec();
+    let 调用实参集: Vec<值> = 实参.get(2..).map(|s| s.to_vec()).unwrap_or_default();
     线程任务.with(|c| {
         c.borrow_mut().push(任务 {
             名称: 名称.clone(),

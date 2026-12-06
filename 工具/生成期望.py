@@ -3225,6 +3225,37 @@ print(int(True or 记()), 甲)
 print(int(not False), int(None == None))
 """
 
+CASES['187_队列与压缩往返'] = r"""
+import queue, gzip, threading
+
+q = queue.Queue()
+q.put(1)
+q.put(2)
+print(q.qsize(), q.get(), q.get(), q.empty())
+
+p = queue.PriorityQueue()
+p.put(3)
+p.put(1)
+p.put(2)
+print(p.get(), p.get(), p.get())
+
+s = queue.LifoQueue()
+s.put("a")
+s.put("b")
+print(s.get())
+
+原 = "你好源语言你好源语言你好源语言"
+原字节 = 原.encode()
+z = gzip.compress(原字节, mtime=0)
+print(gzip.decompress(z) == 原字节)
+print(gzip.decompress(z).decode() == 原)
+
+t = threading.Thread(target=lambda: print("子线程"))
+t.start()
+t.join()
+print(threading.active_count())
+"""
+
 for name, code in CASES.items():
     src = os.path.join(tmp, name + '.py')
     io.open(src, 'w', encoding='utf-8', newline='').write(code)
