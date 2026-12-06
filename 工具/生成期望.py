@@ -2512,6 +2512,35 @@ print(int(len(os.getcwd()) > 0))
 print(os.environ.get("不存在变量XYZ", "缺省"))
 """
 
+CASES['157_随机与队列'] = r"""
+import random, queue
+random.seed(7)
+print(int(0 <= random.randint(0, 100) <= 100))
+print(int(random.random() >= 0.0))
+print(int(random.random() < 1.0))
+print(int(random.choice([7]) == 7))
+列 = [1, 2, 3, 4, 5]
+random.shuffle(列)
+print(len(列))
+print(len(random.sample(列, 2)))
+print(int(random.randrange(10) < 10))
+print(int(random.uniform(1.0, 2.0) >= 1.0))
+q = queue.Queue()
+q.put(1)
+q.put(2)
+print(q.get())
+print(q.qsize())
+print(int(q.empty()))
+先 = queue.LifoQueue()
+先.put("甲")
+先.put("乙")
+print(先.get())
+优先 = queue.PriorityQueue()
+优先.put(5)
+优先.put(2)
+print(优先.get())
+"""
+
 for name, code in CASES.items():
     src = os.path.join(tmp, name + '.py')
     io.open(src, 'w', encoding='utf-8', newline='').write(code)
