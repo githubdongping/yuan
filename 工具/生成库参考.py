@@ -38,7 +38,7 @@ for 路径 in 文件们:
 模块.sort(key=lambda x: x[0])
 
 内建 = []
-inner = os.path.join(源码, "内建函数.rs")
+inner = os.path.join(源码, "运行时", "内建函数.rs")
 正则 = re.compile(r'注册函数\(&mut b, "([^"]*)", "([^"]*)"')
 if os.path.exists(inner):
     for 行 in io.open(inner, encoding="utf-8").read().splitlines():
@@ -47,7 +47,7 @@ if os.path.exists(inner):
             内建.append((m.group(1), m.group(2)))
 
 方法 = []          # [(中文, 英文)] 去重
-类型路径 = os.path.join(源码, "内建类型.rs")
+类型路径 = os.path.join(源码, "运行时", "内建类型.rs")
 方法正则 = re.compile(r'^\s*\("([^"]*[\u4e00-\u9fff][^"]*)",\s*"([a-z_][^"]*)",')
 if os.path.exists(类型路径):
     见过 = set()

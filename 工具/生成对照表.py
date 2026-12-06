@@ -19,7 +19,7 @@ def 读(p):
 
 
 def 扫方法():
-    对 = 读(os.path.join(源码, '内建类型.rs'))
+    对 = 读(os.path.join(源码, '运行时', '内建类型.rs'))
     出 = []
     for m in re.finditer(r'\("([^"]+)",\s*"([^"]+)"\s*,', 对):
         中文, 英 = m.group(1), m.group(2)
@@ -30,11 +30,12 @@ def 扫方法():
 
 def 扫模块():
     结果 = {}
-    for 名 in sorted(os.listdir(源码)):
+    for 目录 in ('运行时', '标准库'):
+      for 名 in sorted(os.listdir(os.path.join(源码, 目录))):
         if not 名.startswith('标准库_') or not 名.endswith('.rs'):
             continue
         模块 = 名[len('标准库_'):-len('.rs')]
-        文本 = 读(os.path.join(源码, 名))
+        文本 = 读(os.path.join(源码, 目录, 名))
         项 = []
         for m in re.finditer(r'\.函数\(\s*"([^"]+)"\s*,\s*"([^"]+)"', 文本):
             项.append((m.group(2), m.group(1)))
