@@ -230,6 +230,9 @@ pub struct 插件运行时宽 {
     /// v1.1 追加：返回一个 `空` 值的句柄（插件函数无返回值时使用，
     /// 返回 NULL 会被加载器视为「没有返回值」而报错）。
     pub 分配空: unsafe extern "C" fn() -> *mut c_void,
+    /// v1.2 追加：读取字节串（或字节数组）的只读字节视图；`*长度` 写字节数，
+    /// 返回指针由运行时持有（进程内只增不减），插件不要 free。非字节数据返回 NULL。
+    pub 取字节: unsafe extern "C" fn(*mut c_void, *mut usize) -> *const c_void,
 }
 
 mod 宽 {
@@ -385,6 +388,22 @@ mod 宽 {
         句柄(值::空)
     }
 
+    pub unsafe extern "C" fn 取字节(p: *mut c_void, 长度: *mut usize) -> *const c_void {
+        if 长度.is_null() {
+            return std::ptr::null();
+        }
+        let 拷贝 = match 从句柄(p) {
+            Some(值::字节串(b)) => b.to_vec(),
+            Some(值::字节数组(b)) => b.borrow().clone(),
+            _ => {
+                *长度 = 0;
+                return std::ptr::null();
+            }
+        };
+        *长度 = 拷贝.len();
+        Box::leak(拷贝.into_boxed_slice()).as_ptr() as *const c_void
+    }
+
     pub unsafe extern "C" fn 释放值(p: *mut c_void) {
         释放句柄(p);
     }
@@ -431,6 +450,7 @@ pub fn 宽运行时表() -> &'static 插件运行时宽 {
         释放: 宽::释放值,
         写日志: std::ptr::null(),
         分配空: 宽::分配空,
+        取字节: 宽::取字节,
     }))
     .0
 }

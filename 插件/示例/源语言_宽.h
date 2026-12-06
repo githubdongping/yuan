@@ -42,6 +42,7 @@ typedef struct 源语言_插件运行时 {
     void  (*释放)(void*);
     void* 写日志;      /* NULL */
     void* (*分配空)(void);   /* v1.1 追加：无返回值时返回它（返回 NULL 会报「没有返回值」） */
+    const void* (*取字节)(void* 值, size_t* 长度);  /* v1.2 追加：字节串只读视图，指针由运行时持有 */
 } 源语言_插件运行时;
 
 typedef void* (*源语言_宽调用)(const 源语言_运行时*, void* 自身, uint32_t 个数, void** 实参);
