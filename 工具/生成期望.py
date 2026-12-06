@@ -3332,6 +3332,40 @@ print(int(甲 is 乙))
 print(int(b.值 == 10))
 """
 
+CASES['192_关键字默认与断言'] = r"""
+def f(甲, 乙=2, *丙, 丁=3, **戊):
+    总数 = 甲 + 乙
+    for 项 in 丙:
+        总数 = 总数 + 项
+    总数 = 总数 + 丁 + len(戊)
+    return 总数
+
+print(f(1))
+print(f(1, 4))
+print(f(1, 4, 5, 6))
+print(f(1, 丁=10))
+print(f(1, 4, 5, 丁=10, 己=8, 庚=9))
+
+def 除(甲, 乙):
+    assert 乙 != 0, "除数不能为零"
+    return 甲 // 乙
+
+print(除(7, 2))
+try:
+    除(1, 0)
+except AssertionError as 原:
+    print("捕获:", 原)
+
+def 求和(*项):
+    和 = 0
+    for x in 项:
+        和 = 和 + x
+    return 和
+
+print(求和())
+print(求和(1, 2, 3, 4))
+"""
+
 for name, code in CASES.items():
     src = os.path.join(tmp, name + '.py')
     io.open(src, 'w', encoding='utf-8', newline='').write(code)

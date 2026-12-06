@@ -3980,7 +3980,7 @@ impl 虚拟机 {
     ) -> Result<值, 运行时错误> {
         let 代码值 = f.代码.clone();
         let mut 帧 = 帧::新建(代码值.clone(), f.全局变量表.clone(), f.闭包.clone());
-        self.绑定实参(&代码值, &f.默认值, 实参, 关键字实参, &mut 帧)?;
+        self.绑定实参(&代码值, &f.默认值, &f.关键字默认值, 实参, 关键字实参, &mut 帧)?;
         帧.生成器 = true;
         let g = Rc::new(RefCell::new(生成器对象 {
             帧: Some(帧),
@@ -5417,7 +5417,7 @@ impl 虚拟机 {
     ) -> Result<值, 运行时错误> {
         let 代码值 = f.代码.clone();
         let mut 帧 = 帧::新建(代码值.clone(), f.全局变量表.clone(), f.闭包.clone());
-        self.绑定实参(&代码值, &f.默认值, 实参, 关键字实参, &mut 帧)?;
+        self.绑定实参(&代码值, &f.默认值, &f.关键字默认值, 实参, 关键字实参, &mut 帧)?;
                 let 性能已开始 = if self.性能.is_some() { Some(std::time::Instant::now()) } else { None };
         let 性能键值 = format!("{}:{}", 代码值.文件名, 代码值.名称);
         let 基准 = self.帧列表.len();
@@ -5472,6 +5472,7 @@ impl 虚拟机 {
         &self,
         代码值: &Rc<代码对象>,
         defaults: &[值],
+        关键字默认值: &[(String, 值)],
         实参: Vec<值>,
         关键字实参: Vec<(String, 值)>,
         帧: &mut 帧,
@@ -5577,7 +5578,14 @@ impl 虚拟机 {
                 已赋值.push(ka);
             }
         }
-        // 仅关键字参数的默认值。
+        // 仅关键字参数的默认值：先按定义时保存的默认值补齐。
+        for (名称, v) in 关键字默认值 {
+            if 槽位(代码值, 名称).is_some() && !已赋值.iter().any(|n| n == 名称) {
+                if 放入(帧, 代码值, 名称, v.clone()) {
+                    已赋值.push(名称.clone());
+                }
+            }
+        }
         for 已知数量 in &代码值.仅关键字参数名表 {
             if 槽位(代码值, 已知数量).is_some() && !已赋值.iter().any(|n| n == 已知数量) {
                 return Err(self.构造运行时错误(
