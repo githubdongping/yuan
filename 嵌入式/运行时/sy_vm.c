@@ -20,6 +20,9 @@ static sy_值 名字空间[SY_名字上限];
 static sy_值 全局空间[SY_名字上限];
 static sy_值 局部空间[SY_栈深];
 
+static sy_值 列表池[SY_列表槽];
+static unsigned 列表偏移 = 0;
+
 static char 文本池[SY_文本池大小];
 static size_t 文本偏移 = 0;
 
@@ -53,6 +56,15 @@ static sy_值 值_布尔(int b) {
     return v;
 }
 
+static sy_值 值_列表(sy_值 *元素, uint32_t 个数) {
+    sy_值 v;
+    memset(&v, 0, sizeof v);
+    v.标签 = SY_标签_列表;
+    v.数据.列表.元素 = 元素;
+    v.数据.列表.个数 = 个数;
+    return v;
+}
+
 static sy_值 值_内建(int id) {
     sy_值 v;
     memset(&v, 0, sizeof v);
@@ -69,6 +81,7 @@ static int 假值(const sy_值 *v) {
         case SY_标签_浮点: return v->数据.浮点 == 0.0;
         case SY_标签_文本: return v->数据.文本 == NULL || v->数据.文本[0] == '\0';
         case SY_标签_元组: return v->数据.元组.个数 == 0;
+        case SY_标签_列表: return v->数据.列表.个数 == 0;
         default: return 0;
     }
 }
@@ -89,6 +102,14 @@ static int 相等(const sy_值 *a, const sy_值 *b) {
         case SY_标签_整数: return a->数据.整数 == b->数据.整数;
         case SY_标签_浮点: return a->数据.浮点 == b->数据.浮点;
         case SY_标签_文本: return strcmp(a->数据.文本, b->数据.文本) == 0;
+        case SY_标签_列表: {
+            uint32_t i;
+            if (a->数据.列表.个数 != b->数据.列表.个数) return 0;
+            for (i = 0; i < a->数据.列表.个数; i++) {
+                if (!相等(&a->数据.列表.元素[i], &b->数据.列表.元素[i])) return 0;
+            }
+            return 1;
+        }
         default: return a == b;
     }
 }
@@ -156,6 +177,16 @@ void sy_打印值(const sy_值 *v) {
             }
             if (v->数据.元组.个数 == 1) fputc(',', stdout);
             fputc(')', stdout);
+            break;
+        }
+        case SY_标签_列表: {
+            uint32_t i;
+            fputc('[', stdout);
+            for (i = 0; i < v->数据.列表.个数; i++) {
+                if (i) fputs(", ", stdout);
+                sy_打印值(&v->数据.列表.元素[i]);
+            }
+            fputc(']', stdout);
             break;
         }
         case SY_标签_内建: fputs("<内建函数>", stdout); break;
@@ -452,6 +483,7 @@ int sy_运行(const sy_程序 *程序) {
                             }
                         }
                         else if (x.标签 == SY_标签_元组) 长 = (long long)x.数据.元组.个数;
+                        else if (x.标签 == SY_标签_列表) 长 = (long long)x.数据.列表.个数;
                         else { 报错(程序, (int)指, "长度不支持该类型"); 返回码 = 4; goto 结束; }
                         栈顶 -= 参数量 + 1;
                         值栈[栈顶++] = 值_整数(长);
@@ -522,6 +554,10 @@ int sy_运行(const sy_程序 *程序) {
                 } else if (x.标签 == SY_标签_元组) {
                     it.数据.迭代器.元素 = x.数据.元组.元素;
                     it.数据.迭代器.个数 = x.数据.元组.个数;
+                    it.数据.迭代器.下标 = 0;
+                } else if (x.标签 == SY_标签_列表) {
+                    it.数据.迭代器.元素 = x.数据.列表.元素;
+                    it.数据.迭代器.个数 = x.数据.列表.个数;
                     it.数据.迭代器.下标 = 0;
                 } else if (x.标签 == SY_标签_文本) {
                     it.数据.迭代器.文本 = x.数据.文本;
@@ -597,7 +633,92 @@ int sy_运行(const sy_程序 *程序) {
                 值栈[栈顶++] = v;
                 break;
             }
-            case SY_操作_构建列表:
+            case SY_操作_构建列表: {
+                int n = 参;
+                int 起 = 栈顶 - n;
+                sy_值 v;
+                if (n < 0 || 起 < 0) { 报错(程序, (int)指, "栈下溢"); 返回码 = 3; goto 结束; }
+                if (列表偏移 + (unsigned)n > SY_列表槽) {
+                    报错(程序, (int)指, "列表池溢出"); 返回码 = 5; goto 结束;
+                }
+                memcpy(列表池 + 列表偏移, 值栈 + 起, sizeof(sy_值) * (size_t)n);
+                v = 值_列表((n > 0) ? 列表池 + 列表偏移 : NULL, (uint32_t)n);
+                列表偏移 += (unsigned)n;
+                栈顶 = 起;
+                值栈[栈顶++] = v;
+                break;
+            }
+            case SY_操作_取项: {
+                sy_值 下标值 = 值栈[--栈顶];
+                sy_值 容器 = 值栈[--栈顶];
+                sy_值 出;
+                long long 位置;
+                if (下标值.标签 != SY_标签_整数) { 报错(程序, (int)指, "下标必须是整数"); 返回码 = 4; goto 结束; }
+                位置 = 下标值.数据.整数;
+                if (容器.标签 == SY_标签_文本) {
+                    const unsigned char *p = (const unsigned char *)容器.数据.文本;
+                    size_t 长 = strlen((const char *)p);
+                    size_t 起 = 0;
+                    long long 剩余 = 位置;
+                    int 计数 = 0;
+                    if (位置 < 0) {
+                        int 码位 = 0;
+                        size_t q;
+                        for (q = 0; q < 长; q++) if ((p[q] & 0xC0) != 0x80) 码位++;
+                        剩余 = 位置 + 码位;
+                    }
+                    while (起 < 长 && 计数 < 剩余) {
+                        起 += (p[起] & 0xF8) == 0xF0 ? 4 : (p[起] & 0xF0) == 0xE0 ? 3 : (p[起] & 0xE0) == 0xC0 ? 2 : 1;
+                        计数++;
+                    }
+                    if (起 >= 长 || 剩余 < 0) { 报错(程序, (int)指, "下标越界"); 返回码 = 4; goto 结束; }
+                    {
+                        size_t 宽 = (p[起] & 0xF8) == 0xF0 ? 4 : (p[起] & 0xF0) == 0xE0 ? 3 : (p[起] & 0xE0) == 0xC0 ? 2 : 1;
+                        char *目;
+                        if (文本偏移 + 宽 + 1 > sizeof 文本池) { 报错(程序, (int)指, "文本池溢出"); 返回码 = 5; goto 结束; }
+                        目 = 文本池 + 文本偏移;
+                        memcpy(目, p + 起, 宽);
+                        目[宽] = '\0';
+                        文本偏移 += 宽 + 1;
+                        memset(&出, 0, sizeof 出);
+                        出.标签 = SY_标签_文本;
+                        出.数据.文本 = 目;
+                    }
+                } else if (容器.标签 == SY_标签_列表 || 容器.标签 == SY_标签_元组) {
+                    uint32_t 个数 = 容器.标签 == SY_标签_列表 ? 容器.数据.列表.个数 : 容器.数据.元组.个数;
+                    sy_值 *元素 = 容器.标签 == SY_标签_列表 ? 容器.数据.列表.元素 : (sy_值 *)容器.数据.元组.元素;
+                    long long i = 位置;
+                    if (i < 0) i += (long long)个数;
+                    if (i < 0 || i >= (long long)个数) { 报错(程序, (int)指, "下标越界"); 返回码 = 4; goto 结束; }
+                    出 = 元素[i];
+                } else {
+                    报错(程序, (int)指, "该类型不支持下标"); 返回码 = 4; goto 结束;
+                }
+                值栈[栈顶++] = 出;
+                break;
+            }
+            case SY_操作_旋转三: {
+                sy_值 a;
+                if (栈顶 < 3) { 报错(程序, (int)指, "栈下溢"); 返回码 = 3; goto 结束; }
+                a = 值栈[栈顶 - 3];
+                值栈[栈顶 - 3] = 值栈[栈顶 - 2];
+                值栈[栈顶 - 2] = 值栈[栈顶 - 1];
+                值栈[栈顶 - 1] = a;
+                break;
+            }
+            case SY_操作_设项: {
+                sy_值 值 = 值栈[--栈顶];
+                sy_值 下标值 = 值栈[--栈顶];
+                sy_值 容器 = 值栈[--栈顶];
+                long long i;
+                if (容器.标签 != SY_标签_列表) { 报错(程序, (int)指, "只有列表支持下标赋值"); 返回码 = 4; goto 结束; }
+                if (下标值.标签 != SY_标签_整数) { 报错(程序, (int)指, "下标必须是整数"); 返回码 = 4; goto 结束; }
+                i = 下标值.数据.整数;
+                if (i < 0) i += (long long)容器.数据.列表.个数;
+                if (i < 0 || i >= (long long)容器.数据.列表.个数) { 报错(程序, (int)指, "下标越界"); 返回码 = 4; goto 结束; }
+                容器.数据.列表.元素[i] = 值;
+                break;
+            }
             case SY_操作_装载属性:
                 报错(程序, (int)指, "M1 暂不支持该操作");
                 返回码 = 4;

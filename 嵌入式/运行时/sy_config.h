@@ -28,6 +28,11 @@
 #define SY_单块上限 (SY_堆大小)
 #endif
 
+// 列表元素池槽数（每槽 16 字节；`[a, b, c]` 与 append 类构造从这里切）。
+#ifndef SY_列表槽
+#define SY_列表槽 256u
+#endif
+
 // 文本拼接池（M1 的 `+` 与 构建文本 从这里切；只增不减）。
 #ifndef SY_文本池大小
 #define SY_文本池大小 4096u
