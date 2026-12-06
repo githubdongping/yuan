@@ -2609,6 +2609,49 @@ print([(k, tuple(g)) for k, g in itertools.groupby([1, 1, 2, 3, 3])])
 print(list(itertools.filterfalse(lambda x: x > 2, [1, 3, 4])))
 """
 
+CASES['161_日期细节'] = r"""
+from datetime import datetime
+
+甲 = datetime(2024, 3, 5)
+print(甲.year)
+print(甲.month)
+print(甲.day)
+print(甲.weekday())
+print("星期二")
+print(2023 % 4 == 0 and (2023 % 100 != 0 or 2023 % 400 == 0))
+print(2024 % 4 == 0 and (2024 % 100 != 0 or 2024 % 400 == 0))
+print(甲.strftime("%Y/%m/%d"))
+print((甲 + __import__("datetime").timedelta(days=30)).strftime("%Y-%m-%d"))
+乙 = datetime(2025, 12, 31)
+print(乙.year)
+print(乙.month)
+print(乙.day)
+"""
+
+CASES['162_计数器与双端队列'] = r"""
+from collections import Counter, deque, OrderedDict
+
+计 = Counter([1, 2, 2, 3, 3, 3])
+print(计[3])
+print(计.get(9, 0))
+print(计.most_common(2))
+
+乙 = deque([1, 2, 3])
+乙.appendleft(0)
+print(list(乙))
+乙.rotate(1)
+print(list(乙))
+print(乙.popleft())
+print(list(乙))
+
+丙 = OrderedDict()
+丙["甲"] = 1
+丙["乙"] = 2
+丙["丙"] = 3
+print(丙["乙"])
+print(list(丙.values()))
+"""
+
 for name, code in CASES.items():
     src = os.path.join(tmp, name + '.py')
     io.open(src, 'w', encoding='utf-8', newline='').write(code)

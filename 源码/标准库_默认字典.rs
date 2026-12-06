@@ -75,10 +75,53 @@ fn 日期_解析(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, �
         Some(值::文本(s)) => s.to_string(),
         _ => "%Y-%m-%d %H:%M:%S".to_string(),
     };
-    let mut chars = 文本错误.chars().peekable();
+    let 字: Vec<char> = 文本错误.chars().collect();
+    let 格式: Vec<char> = fmt.chars().collect();
     let (mut y, mut 月值, mut d, mut h, mut 成员索引, mut 集合值) = (1970i64, 1u32, 1u32, 0i64, 0i64, 0i64);
-    let _ = (&mut y, &mut 月值, &mut d, &mut h, &mut 成员索引, &mut 集合值);
-    unreachable!()
+    let mut 位置 = 0usize;
+    let mut i = 0usize;
+    while i < 格式.len() {
+        let c = 格式[i];
+        if c == '%' {
+            i += 1;
+            if i >= 格式.len() {
+                return Err(运行时错误::新建("ValueError", "日期.解析 的格式串不完整"));
+            }
+            let 说明 = 格式[i];
+            let 宽 = if 说明 == 'Y' { 4 } else { 2 };
+            let 起 = 位置;
+            while 位置 < 字.len() && 位置 - 起 < 宽 && 字[位置].is_ascii_digit() {
+                位置 += 1;
+            }
+            if 位置 == 起 {
+                return Err(运行时错误::新建("ValueError", "日期.解析：文本与格式不匹配"));
+            }
+            let 数: i64 = 字[起..位置].iter().collect::<String>().parse().unwrap_or(0);
+            match 说明 {
+                'Y' => y = 数,
+                'm' => 月值 = 数 as u32,
+                'd' => d = 数 as u32,
+                'H' => h = 数,
+                'M' => 成员索引 = 数,
+                'S' => 集合值 = 数,
+                _ => return Err(运行时错误::新建("ValueError", "日期.解析 不支持的格式说明")),
+            }
+            i += 1;
+            continue;
+        }
+        if 位置 < 字.len() && 字[位置] == c {
+            位置 += 1;
+        } else if c.is_whitespace() {
+            while 位置 < 字.len() && 字[位置].is_whitespace() {
+                位置 += 1;
+            }
+        } else {
+            return Err(运行时错误::新建("ValueError", "日期.解析：文本与格式不匹配"));
+        }
+        i += 1;
+    }
+    let 天数 = 日期转天数(y, 月值, d);
+    Ok(浮点值((天数 * 86_400 + h * 3600 + 成员索引 * 60 + 集合值) as f64))
 }
 
 fn 日期_年(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
