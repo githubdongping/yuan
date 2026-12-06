@@ -1,0 +1,105 @@
+# -*- coding: utf-8 -*-
+"""包管理端到端冒烟：用真实可执行文件跑 `包 安装|列表|冻结|锁定|卸载`，并验证安装后的包能被 `导入`。
+
+用法：
+    python 工具/测试包管理.py
+退出码：0 全部通过；1 有失败；2 跳过（没有 release 可执行文件）。
+"""
+
+import io
+import os
+import shutil
+import subprocess
+import sys
+
+根 = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+临时 = os.path.join(根, "工具", ".包测试")
+
+
+def 找解释器():
+    for 名 in ("源语言.exe", "源语言"):
+        路 = os.path.join(根, "target", "release", 名)
+        if os.path.exists(路):
+            return 路
+    return None
+
+
+def 写(路径, 文本):
+    os.makedirs(os.path.dirname(路径), exist_ok=True)
+    io.open(路径, "w", encoding="utf-8", newline="\n").write(文本)
+
+
+def 跑(exe, 参数, cwd, 环境):
+    r = subprocess.run([exe] + 参数, cwd=cwd, env=环境, capture_output=True, text=True)
+    return r.returncode, (r.stdout or "") + (r.stderr or "")
+
+
+def 主():
+    exe = 找解释器()
+    if not exe:
+        print("[包管理] 跳过：找不到 target/release/源语言")
+        return 2
+
+    shutil.rmtree(临时, ignore_errors=True)
+    os.makedirs(临时, exist_ok=True)
+    来源 = os.path.join(临时, "来源", "问候")
+    包根 = os.path.join(临时, "包根")
+    项目 = os.path.join(临时, "项目")
+    os.makedirs(项目, exist_ok=True)
+
+    写(os.path.join(来源, "包清单.json"),
+       '{\n  "名称": "问候",\n  "版本": "1.2.0",\n  "入口": "__init__.y"\n}\n')
+    写(os.path.join(来源, "__init__.y"), "值 = 42\n\n定义 加一(x):\n    返回 x + 1\n")
+    写(os.path.join(项目, "用包.y"), "导入 问候\n打印(问候.值)\n打印(问候.加一(1))\n")
+
+    环境 = dict(os.environ)
+    环境["源语言包根"] = 包根
+
+    检查 = []
+
+    def 记(名, 条件, 说明=""):
+        检查.append((名, 条件, 说明))
+
+    码, 输出 = 跑(exe, ["包", "安装", 来源], 临时, 环境)
+    记("安装", 码 == 0 and "问候" in 输出 and "安装根" in 输出, 输出.strip()[:120])
+
+    码, 输出 = 跑(exe, ["包", "列表"], 临时, 环境)
+    记("列表", 码 == 0 and "问候 1.2.0" in 输出, 输出.strip()[:120])
+
+    码, 输出 = 跑(exe, ["用包.y"], 项目, 环境)
+    记("导入已安装包", 码 == 0 and "42" in 输出 and "2" in 输出, 输出.strip()[:120])
+
+    码, 输出 = 跑(exe, ["包", "冻结"], 项目, 环境)
+    锁 = os.path.join(项目, "项目锁.json")
+    记("冻结", 码 == 0 and os.path.exists(锁) and "问候" in io.open(锁, encoding="utf-8").read(),
+       输出.strip()[:120])
+
+    码, 输出 = 跑(exe, ["包", "锁定"], 项目, 环境)
+    记("锁定一致", 码 == 0 and "一致" in 输出, 输出.strip()[:120])
+
+    写(锁, '{ "锁版本": 1, "包": { "问候": "9.9.9" } }\n')
+    码, 输出 = 跑(exe, ["包", "锁定"], 项目, 环境)
+    记("锁定不一致要报错", 码 != 0, 输出.strip()[:120])
+
+    码, 输出 = 跑(exe, ["包", "卸载", "问候"], 临时, 环境)
+    记("卸载", 码 == 0 and "问候" in 输出, 输出.strip()[:120])
+
+    码, 输出 = 跑(exe, ["包", "列表"], 临时, 环境)
+    记("卸载后列表为空", 码 == 0 and "问候" not in 输出, 输出.strip()[:120])
+
+    码, 输出 = 跑(exe, ["用包.y"], 项目, 环境)
+    记("卸载后导入失败", 码 != 0, 输出.strip()[:120])
+
+    码, 输出 = 跑(exe, ["包", "安装", os.path.join(临时, "不存在")], 临时, 环境)
+    记("安装不存在的目录要报错", 码 != 0, 输出.strip()[:120])
+
+    失败 = [t for t in 检查 if not t[1]]
+    for 名, _, 说明 in 失败:
+        print("[失败] %s：%s" % (名, 说明))
+    print("包管理冒烟：通过 %d / %d" % (len(检查) - len(失败), len(检查)))
+    shutil.rmtree(临时, ignore_errors=True)
+    return 0 if not 失败 else 1
+
+
+if __name__ == "__main__":
+    sys.exit(主())
