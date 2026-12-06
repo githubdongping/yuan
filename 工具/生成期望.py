@@ -3692,6 +3692,30 @@ print(min([5, 2, 8], key=lambda x: -x))
 """
 
 
+CASES['205_时间指令与数学扩展'] = r"""
+import time, math
+print(time.strftime("%U %W", time.gmtime(0)))
+print(time.strftime("%U %W", time.gmtime(86400 * 3)))
+print(time.strftime("%U %W", time.gmtime(86400 * 4)))
+print(time.strftime("%Y-%m-%d", time.gmtime(0)))
+print(time.strftime("%c", time.gmtime(0)))
+print(time.strftime("%x %X", time.gmtime(86400 * 31 + 36600)))
+print(time.strftime("%j %I %p", time.gmtime(86400 * 400 + 36600)))
+print(time.strftime("%a %A %b %B %%", time.gmtime(86400 * 400 + 36600)))
+print(math.atan2(1, 1))
+print(math.fmod(7, 3))
+print(math.copysign(3, -1))
+print(math.dist([0, 0], [3, 4]))
+print(math.fsum([0.1, 0.2, 0.3]))
+print(math.log(8, 2))
+print(math.exp(1))
+print("  ab  ".lstrip() + "|")
+print("42".zfill(6))
+print("-42".zfill(6))
+print("中文测试".zfill(8))
+"""
+
+
 for name, code in CASES.items():
     src = os.path.join(tmp, name + '.py')
     io.open(src, 'w', encoding='utf-8', newline='').write(code)

@@ -217,6 +217,23 @@ fn 格式化纪元(秒集: f64, fmt: &str) -> String {
                 输出.push_str(名[(月值 as usize).clamp(1, 12) - 1]);
             }
             Some('e') => 输出.push_str(&format!("{:2}", 日值)),
+            Some('U') => {
+                // %U：以星期日为周首；%W：以星期一为周首（0..53）。
+                let 年积日 = 天数 - 日期转天数(年值, 1, 1);
+                let 周内序 = (天数 + 4).rem_euclid(7); // 星期日 = 0
+                let 周数 = (年积日 + 6 - 周内序).div_euclid(7);
+                输出.push_str(&format!("{:02}", 周数.clamp(0, 53)));
+            }
+            Some('W') => {
+                let 年积日 = 天数 - 日期转天数(年值, 1, 1);
+                let 周内序 = (天数 + 4).rem_euclid(7); // 星期日 = 0
+                let 周一序 = (周内序 + 6).rem_euclid(7);
+                let 周数 = (年积日 + 6 - 周一序).div_euclid(7);
+                输出.push_str(&format!("{:02}", 周数.clamp(0, 53)));
+            }
+            Some('c') => 输出.push_str(&格式化纪元(秒集, "%a %b %e %H:%M:%S %Y")),
+            Some('x') => 输出.push_str(&格式化纪元(秒集, "%m/%d/%y")),
+            Some('X') => 输出.push_str(&格式化纪元(秒集, "%H:%M:%S")),
             Some('%') => 输出.push('%'),
             Some(其他) => {
                 输出.push('%');
