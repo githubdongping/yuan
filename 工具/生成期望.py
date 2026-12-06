@@ -2150,6 +2150,28 @@ print([x * x for x in range(6) if x % 2 == 0])
 print(sorted({x % 3 for x in range(10)}))
 '''
 
+CASES['138_生成器抛入'] = r"""
+def 数():
+    try:
+        yield 1
+        yield 2
+    except ValueError:
+        yield 99
+
+g = 数()
+print(next(g))
+print(g.throw(ValueError('坏的')))
+def 数2():
+    yield 1
+
+h = 数2()
+print(next(h))
+try:
+    h.throw(ValueError('坏的'))
+except ValueError:
+    print('已捕获')
+"""
+
 for name, code in CASES.items():
     src = os.path.join(tmp, name + '.py')
     io.open(src, 'w', encoding='utf-8', newline='').write(code)
