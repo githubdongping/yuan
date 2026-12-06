@@ -1,3 +1,4 @@
+import glob
 # -*- coding: utf-8 -*-
 """从源码生成库参考（模块 → 函数/常量；内建类型 → 方法）。"""
 import io
@@ -38,9 +39,11 @@ for 路径 in 文件们:
 模块.sort(key=lambda x: x[0])
 
 内建 = []
-inner = os.path.join(源码, "运行时", "内建函数.rs")
 正则 = re.compile(r'注册函数\(&mut b, "([^"]*)", "([^"]*)"')
-if os.path.exists(inner):
+# 内建函数按 A4 拆分后分布在 `运行时/内建函数_*.rs`，全部扫一遍。
+for inner in sorted(glob.glob(os.path.join(源码, "运行时", "内建函数*.rs"))):
+    if not os.path.exists(inner):
+        continue
     for 行 in io.open(inner, encoding="utf-8").read().splitlines():
         m = 正则.search(行)
         if m:

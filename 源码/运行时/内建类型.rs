@@ -361,6 +361,7 @@ impl 内建类型表 {
             ("位长", "bit_length", 整数_位长),
             ("是否整数", "is_integer", 整数_是整数),
             ("位数", "bit_count", 整数_位数),
+            ("整数比", "as_integer_ratio", 整数_整数比),
             ("转字节", "to_bytes", 整数_转字节),
             ("从字节", "from_bytes", 整数_从字节),
         ]);

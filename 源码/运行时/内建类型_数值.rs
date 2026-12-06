@@ -27,6 +27,14 @@ pub(crate) fn 整数_是整数(_虚拟机: &mut crate::虚拟机::虚拟机, 实
     Ok(值::布尔(true))
 }
 
+pub(crate) fn 整数_整数比(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let n = 取整数参数(&实参, "as_integer_ratio")?;
+    Ok(值::元组(std::rc::Rc::new(vec![
+        值::整数(n),
+        值::整数(1),
+    ])))
+}
+
 pub(crate) fn 整数_位数(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let n = 取整数参数(&实参, "bit_count")?;
     Ok(值::整数((n as i128).abs().count_ones() as i64))

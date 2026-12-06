@@ -4002,6 +4002,15 @@ print(描述([9, 8, 7]))
 print(描述(42))
 """
 
+CASES['221_整数比与分区'] = r"""
+print((7).as_integer_ratio())
+print((-7).as_integer_ratio())
+print("a:b:c".partition(":"))
+print("a:b:c".rpartition(":"))
+print(format("中", "*^9"))
+print(format(3.14159, ",.2f"))
+"""
+
 for name, code in CASES.items():
     src = os.path.join(tmp, name + '.py')
     io.open(src, 'w', encoding='utf-8', newline='').write(code)
