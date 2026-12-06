@@ -3731,6 +3731,21 @@ print("|".join(re.findall(r"\d+", "a12b345")))
 """
 
 
+CASES['207_大整数字面量'] = r"""
+a = 1267650600228229401496703205376
+print(2 ** 200)
+print(1 << 100)
+print(a * a)
+print(a // 1000000000000000000000)
+print(a % 7)
+print(format(a, ","))
+print(int("99999999999999999999") + 1)
+print(0 - 99999999999999999999)
+print(int(a > 9223372036854775807))
+print(-a)
+"""
+
+
 for name, code in CASES.items():
     src = os.path.join(tmp, name + '.py')
     io.open(src, 'w', encoding='utf-8', newline='').write(code)

@@ -1200,6 +1200,14 @@ pub fn 应用格式说明(
     let mut 负向值 = false;
     match 类型值 {
         'd' | 'b' | 'o' | 'x' | 'X' => {
+            if let 值::大整数(大) = v {
+                let 文本错误 = 大.到文本();
+                负向值 = 文本错误.starts_with('-');
+                主体 = 文本错误.trim_start_matches('-').to_string();
+                if 逗号 {
+                    主体 = 分组数字(&主体, ',');
+                }
+            } else {
             let n = match 数值值 {
                 Some(n) => n.取整数(),
                 None => {
@@ -1229,6 +1237,7 @@ pub fn 应用格式说明(
             }
             if 逗号 {
                 主体 = 分组数字(&主体, ',');
+            }
             }
         }
         'f' | 'F' | 'e' | 'E' | 'g' | 'G' | '%' | 'n' => {
@@ -1274,7 +1283,14 @@ pub fn 应用格式说明(
             主体 = char::from_u32(n as u32).map(|c| c.to_string()).unwrap_or_default();
         }
         's' | '\0' => {
-            if 逗号 && 数值值.is_some() {
+            if let 值::大整数(大) = v {
+                let 文本错误 = 大.到文本();
+                负向值 = 文本错误.starts_with('-');
+                主体 = 文本错误.trim_start_matches('-').to_string();
+                if 逗号 {
+                    主体 = 分组数字(&主体, ',');
+                }
+            } else if 逗号 && 数值值.is_some() {
                 // `{1234567:,}` 这类写法：按千分位分组。
                 let n = 数值值.as_ref().map(|x| x.取整数()).unwrap_or(0);
                 负向值 = n < 0;
