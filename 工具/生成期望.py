@@ -2310,6 +2310,87 @@ print(sum(x for x in range(11)))
 print(max(x * x for x in range(5)))
 """
 
+CASES['146_数值转换与位运算'] = r"""
+print(int("ff", 16))
+print(int("0b1010", 2))
+print(int("-42"))
+print(float("1.5e2"))
+print(float("  3.25  "))
+print(6 & 3, 6 | 3, 6 ^ 3)
+print(~5, 5 << 2, 20 >> 2)
+print(abs(-7), abs(7.5))
+print(max(3, 9, 2), min(3, 9, 2))
+print(int(float("2.9")), float(int("7")))
+print(round(2.675, 2))
+print(round(2.5))
+print(pow(2, 10))
+print(hex(255), bin(5), oct(8))
+"""
+
+CASES['147_排序与键函数'] = r"""
+数据 = [(3, 10), (1, 30), (2, 20)]
+print(sorted(数据, key=lambda 项: 项[0]))
+print(sorted(数据, key=lambda 项: 项[1]))
+print(sorted([3, 1, 2], reverse=True))
+分数 = [85, 92, 78, 92]
+print(sorted(分数, reverse=True))
+列表 = [5, 2, 9]
+列表.sort()
+print(列表)
+列表.sort(reverse=True)
+print(列表)
+print(sorted([3, 1, 4, 2], key=lambda x: -x))
+print(list(reversed([1, 2, 3])))
+"""
+
+CASES['148_继承与多态'] = r"""
+class 动物:
+    def __init__(self, 名字):
+        self.名字 = 名字
+    def 说话(self):
+        return "……"
+    def 介绍(self):
+        return self.名字 + "：" + self.说话()
+
+class 狗(动物):
+    def 说话(self):
+        return "汪汪"
+
+class 猫(动物):
+    def __init__(self, 名字, 年龄):
+        super().__init__(名字)
+        self.年龄 = 年龄
+    def 说话(self):
+        return "喵喵"
+
+print(狗("旺财").介绍())
+print(猫("咪咪", 2).介绍())
+print(isinstance(狗("旺财"), 动物))
+print(isinstance(动物("x"), 狗))
+print(猫("咪咪", 2).年龄)
+class 计数:
+    总数 = 0
+    def __init__(self):
+        计数.总数 = 计数.总数 + 1
+计数()
+计数()
+print(计数.总数)
+"""
+
+CASES['149_字典推导与解包'] = r"""
+甲 = {i: i * i for i in range(4)}
+print(甲)
+乙 = {**甲, 9: 81}
+print(乙)
+平方 = {x * x for x in [1, 2, 2, 3]}
+print(sorted(平方))
+一, 二, *其余 = [1, 2, 3, 4, 5]
+print(一, 二, 其余)
+首, *中, 尾 = (10, 20, 30, 40)
+print(首, 中, 尾)
+print(sorted(甲.keys()))
+"""
+
 for name, code in CASES.items():
     src = os.path.join(tmp, name + '.py')
     io.open(src, 'w', encoding='utf-8', newline='').write(code)
