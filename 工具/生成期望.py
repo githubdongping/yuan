@@ -3509,6 +3509,30 @@ except OverflowError:
     print("inf 报错")
 """
 
+CASES['199_迭代期间修改'] = r"""
+d = {'一': 1, '二': 2}
+try:
+    for k in d:
+        d['四'] = 4
+except RuntimeError:
+    print('字典迭代中修改报错')
+l = [1, 2]
+for x in l:
+    if len(l) < 4:
+        l.append(9)
+print(l)
+s = {1, 2}
+try:
+    for v in s:
+        s.add(9)
+except RuntimeError:
+    print('集合迭代中修改报错')
+d2 = {'一': 1, '二': 2}
+for k in d2:
+    d2['一'] = 100
+print('改值不报错', d2['一'])
+"""
+
 for name, code in CASES.items():
     src = os.path.join(tmp, name + '.py')
     io.open(src, 'w', encoding='utf-8', newline='').write(code)

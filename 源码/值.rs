@@ -324,12 +324,28 @@ impl 内存视图对象 {
 }
 
 
-#[derive(Default)]
-/// 集合的存储：保序的条目表 + 哈希索引（成员判断 O(1)）。
 /// 集合的存储：保序的条目表 + 哈希索引（成员判断 O(1)）。
 pub struct 集合值 {
     pub 条目: Vec<值>,
     pub 索引: std::collections::HashSet<值>,
+}
+
+impl std::fmt::Debug for 集合值 {
+    fn fmt(&self, 格式: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        格式
+            .debug_struct("集合值")
+            .field("条目", &self.条目)
+            .finish()
+    }
+}
+
+impl Default for 集合值 {
+    fn default() -> Self {
+        集合值 {
+            条目: Vec::new(),
+            索引: std::collections::HashSet::new(),
+        }
+    }
 }
 
 impl 集合值 {
@@ -487,12 +503,28 @@ pub enum 值 {
 /// 迭代器的数据来源。
 #[derive(Debug)]
 pub enum 迭代来源 {
-    /// 序列：列表、元组等。
-    序列 { 项目: Vec<值>, 下标2: usize },
+    /// 序列：列表、元组等；列表迭代按索引读原表（CPython 语义：追加可见）。
+    序列 {
+        项目: Vec<值>,
+        下标2: usize,
+        活: Option<std::rc::Rc<std::cell::RefCell<Vec<值>>>>,
+    },
     /// 整数区间。
     范围 { 当前值: i64, 结束: i64, step: i64 },
-    /// 字典：产出键。
-    字典 { 项目: Vec<值>, 下标2: usize },
+    /// 字典：产出键；带来源用于「迭代期间改变大小」检测。
+    字典 {
+        项目: Vec<值>,
+        下标2: usize,
+        来源: Option<std::rc::Rc<std::cell::RefCell<字典>>>,
+        期望: usize,
+    },
+    /// 集合：产出元素；带来源用于「迭代期间改变大小」检测。
+    集合 {
+        项目: Vec<值>,
+        下标2: usize,
+        来源: Option<std::rc::Rc<std::cell::RefCell<集合值>>>,
+        期望: usize,
+    },
     /// 文本：产出字符。
     文本 { chars: Vec<char>, 下标2: usize },
     /// 自定义：走对象的 `__下一个__`。

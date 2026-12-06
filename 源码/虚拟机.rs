@@ -3538,24 +3538,33 @@ impl 虚拟机 {
                 来源: 迭代来源::序列 {
                     项目: l.borrow().clone(),
                     下标2: 0,
+                    活: Some(l.clone()),
                 },
             }))),
             值::元组(t) => 值::迭代器(Rc::new(RefCell::new(迭代器对象 {
                 来源: 迭代来源::序列 {
                     项目: t.as_ref().clone(),
                     下标2: 0,
+                    活: None,
                 },
             }))),
-            值::集合(s) => 值::迭代器(Rc::new(RefCell::new(迭代器对象 {
-                来源: 迭代来源::序列 {
-                    项目: s.borrow().转向量(),
-                    下标2: 0,
-                },
-            }))),
+            值::集合(s) => {
+                let 项目 = s.borrow().转向量();
+                let 期望 = s.borrow().长度();
+                值::迭代器(Rc::new(RefCell::new(迭代器对象 {
+                    来源: 迭代来源::集合 {
+                        项目,
+                        下标2: 0,
+                        来源: Some(s.clone()),
+                        期望,
+                    },
+                })))
+            }
             值::冻结集合(s) => 值::迭代器(Rc::new(RefCell::new(迭代器对象 {
                 来源: 迭代来源::序列 {
                     项目: s.as_ref().clone(),
                     下标2: 0,
+                    活: None,
                 },
             }))),
             值::文本(s) => 值::迭代器(Rc::new(RefCell::new(迭代器对象 {
@@ -3568,6 +3577,7 @@ impl 虚拟机 {
                 来源: 迭代来源::序列 {
                     项目: b.iter().map(|x| 值::整数(*x as i64)).collect(),
                     下标2: 0,
+                    活: None,
                 },
             }))),
             值::字节数组(b) => 值::迭代器(Rc::new(RefCell::new(迭代器对象 {
@@ -3578,6 +3588,7 @@ impl 虚拟机 {
                         .map(|x| 值::整数(*x as i64))
                         .collect(),
                     下标2: 0,
+                    活: None,
                 },
             }))),
             值::内存视图(m) => 值::迭代器(Rc::new(RefCell::new(迭代器对象 {
@@ -3592,18 +3603,22 @@ impl 虚拟机 {
                             .collect()
                     },
                     下标2: 0,
+                    活: None,
                 },
             }))),
             值::字典(d) => 值::迭代器(Rc::new(RefCell::new(迭代器对象 {
                 来源: 迭代来源::字典 {
                     项目: d.borrow().键(),
                     下标2: 0,
+                    来源: Some(d.clone()),
+                    期望: d.borrow().长度(),
                 },
             }))),
             值::字典视图(d, kind) => 值::迭代器(Rc::new(RefCell::new(迭代器对象 {
                 来源: 迭代来源::序列 {
                     项目: crate::值模块::字典视图项目(d, *kind),
                     下标2: 0,
+                    活: None,
                 },
             }))),
             值::实例(实例) => {
@@ -3623,7 +3638,11 @@ impl 虚拟机 {
                 if let Some(值::列表(l)) = 实例.borrow().载荷.borrow().as_ref() {
                     let 项目 = l.borrow().clone();
                     return Ok(值::迭代器(Rc::new(RefCell::new(迭代器对象 {
-                        来源: 迭代来源::序列 { 项目, 下标2: 0 },
+                        来源: 迭代来源::序列 {
+                            项目,
+                            下标2: 0,
+                            活: None,
+                        },
                     }))));
                 }
                 return Err(self.构造运行时错误(
@@ -3663,8 +3682,17 @@ impl 虚拟机 {
         }
         let mut 借用值 = 迭代器.borrow_mut();
         match &mut 借用值.来源 {
-            迭代来源::序列 { 项目, 下标2 } => {
-                if *下标2 < 项目.len() {
+            迭代来源::序列 { 项目, 下标2, 活 } => {
+                if let Some(表) = 活 {
+                    let 持有 = 表.borrow();
+                    if *下标2 < 持有.len() {
+                        let v = 持有[*下标2].clone();
+                        *下标2 += 1;
+                        Ok(Some(v))
+                    } else {
+                        Ok(None)
+                    }
+                } else if *下标2 < 项目.len() {
                     let v = 项目[*下标2].clone();
                     *下标2 += 1;
                     Ok(Some(v))
@@ -3686,7 +3714,42 @@ impl 虚拟机 {
                     Ok(Some(v))
                 }
             }
-            迭代来源::字典 { 项目, 下标2 } => {
+            迭代来源::字典 {
+                项目,
+                下标2,
+                来源,
+                期望,
+            } => {
+                if let Some(d) = 来源 {
+                    if d.borrow().长度() != *期望 {
+                        return Err(运行时错误::新建(
+                            "RuntimeError",
+                            "字典在迭代期间改变了大小",
+                        ));
+                    }
+                }
+                if *下标2 < 项目.len() {
+                    let v = 项目[*下标2].clone();
+                    *下标2 += 1;
+                    Ok(Some(v))
+                } else {
+                    Ok(None)
+                }
+            }
+            迭代来源::集合 {
+                项目,
+                下标2,
+                来源,
+                期望,
+            } => {
+                if let Some(s) = 来源 {
+                    if s.borrow().长度() != *期望 {
+                        return Err(运行时错误::新建(
+                            "RuntimeError",
+                            "集合在迭代期间改变了大小",
+                        ));
+                    }
+                }
                 if *下标2 < 项目.len() {
                     let v = 项目[*下标2].clone();
                     *下标2 += 1;

@@ -140,6 +140,7 @@ static int 错误种类_按名(const char *名) {
     if (strcmp(名, "名称错误") == 0) return SY_错_名称;
     if (strcmp(名, "类型错误") == 0) return SY_错_类型;
     if (strcmp(名, "属性错误") == 0) return SY_错_属性;
+    if (strcmp(名, "运行时错误") == 0) return SY_错_运行时;
     if (strcmp(名, "运行错误") == 0) return SY_错_运行时;
     if (strcmp(名, "值错误") == 0) return SY_错_值;
     if (strcmp(名, "键错误") == 0) return SY_错_键;
@@ -324,7 +325,7 @@ static const char *错误种类名(uint32_t 种) {
         case SY_错_名称: return "名称错误";
         case SY_错_类型: return "类型错误";
         case SY_错_属性: return "属性错误";
-        case SY_错_运行时: return "运行错误";
+        case SY_错_运行时: return "运行时错误";
         case SY_错_值: return "值错误";
         case SY_错_键: return "键错误";
         default: return "未知错误";

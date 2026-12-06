@@ -154,7 +154,7 @@ pub const 对照表: &[(&str, &str, &str, &str)] = &[
     ("异常", "资源警告", "ResourceWarning", "内建异常"),
     ("异常", "超时错误", "TimeoutError", "内建异常"),
     ("异常", "运行时警告", "RuntimeWarning", "内建异常"),
-    ("异常", "RuntimeError", "RuntimeError", "内建异常"),
+    ("异常", "运行时错误", "RuntimeError", "内建异常"),
     ("异常", "进程查找错误", "ProcessLookupError", "内建异常"),
     ("异常", "连接中止错误", "ConnectionAbortedError", "内建异常"),
     ("异常", "连接拒绝错误", "ConnectionRefusedError", "内建异常"),
