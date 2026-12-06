@@ -3553,6 +3553,54 @@ except TypeError:
 print('结束')
 """
 
+CASES['201_容器协议与切片类型'] = r"""
+class 容器:
+    def __init__(self, data):
+        self.数据 = data
+    def __len__(self):
+        return len(self.数据)
+    def __contains__(self, x):
+        return x in self.数据
+    def __getitem__(self, i):
+        if isinstance(i, slice):
+            return 容器(self.数据[i])
+        return self.数据[i]
+    def __iter__(self):
+        return iter(self.数据)
+    def __reversed__(self):
+        return iter(list(self.数据)[::-1])
+    def __repr__(self):
+        return "容器" + str(self.数据)
+
+甲 = 容器([3, 1, 2])
+print(len(甲))
+print(int(1 in 甲))
+print(int(9 in 甲))
+print(甲[0])
+print(甲[1:])
+print(list(reversed(甲)))
+print(list(甲))
+print(repr(甲))
+print(str(甲))
+print(int(type(slice(0)) is slice))
+print(int(isinstance(甲[1:], 容器)))
+print(int(isinstance(甲, 容器)))
+
+class 可调用:
+    def __call__(self, x, y=2):
+        return x * y
+
+f = 可调用()
+print(f(3))
+print(f(3, y=4))
+
+def 全参(a, b=2, *余, 键=3, **其余):
+    return str(a) + str(b) + str(len(余)) + str(键) + str(len(其余))
+
+print(全参(1))
+print(全参(1, 5, 6, 7, 键=8, 额外=9))
+"""
+
 for name, code in CASES.items():
     src = os.path.join(tmp, name + '.py')
     io.open(src, 'w', encoding='utf-8', newline='').write(code)

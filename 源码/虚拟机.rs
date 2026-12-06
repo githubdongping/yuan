@@ -1,4 +1,4 @@
-//! 虚拟机 —— 对应 CPython 的 `Python/ceval.c`。
+﻿//! 虚拟机 —— 对应 CPython 的 `Python/ceval.c`。
 //!
 //! ## 帧模型
 //!
@@ -397,6 +397,18 @@ impl 虚拟机 {
         }
     }
 
+/// 切片的文本表示：`切片(1, 3, 空)`，缺省边界显示 `空`。
+fn 切片显示(下界: &Option<Box<值>>, 上界: &Option<Box<值>>, step: &Option<Box<值>>) -> String {
+    let 取 = |o: &Option<Box<值>>| match o {
+        Some(v) => match &**v {
+            值::空 => "空".to_string(),
+            其他 => format!("{:?}", 其他),
+        },
+        None => "空".to_string(),
+    };
+    format!("切片({}, {}, {})", 取(下界), 取(上界), 取(step))
+}
+
     /// 取值的类型对象。
     pub fn 类型(&self, v: &值) -> Rc<crate::类型对象::类型对象> {
         let b = &self.内建类型表;
@@ -452,7 +464,7 @@ impl 虚拟机 {
                 }
             }
             值::未来(_) => b.未来类型.clone(),
-            值::切片 { .. } => b.对象类型.clone(),
+            值::切片 { .. } => b.切片类型.clone(),
         }
     }
 
@@ -5787,6 +5799,20 @@ impl 虚拟机 {
                 d.insert("对象".to_string(), 实参.get(1).cloned().unwrap_or(值::空));
                 return Ok(值::新建实例带字典(t, d));
             }
+            "切片" => {
+                if 实参.len() > 3 {
+                    return Err(self.构造运行时错误("TypeError", "切片() 最多三个参数"));
+                }
+                let 取 = |i: usize| match 实参.get(i) {
+                    Some(值::空) | None => None,
+                    Some(其他) => Some(Box::new(其他.clone())),
+                };
+                return Ok(值::切片 {
+                    下界: 取(0),
+                    上界: 取(1),
+                    step: 取(2),
+                });
+            }
             _ => {}
         }
         // 自定义对象先交给它的转换魔术方法（`__整数__`/`__字符串__` 等），
@@ -6883,7 +6909,7 @@ impl 虚拟机 {
                     Ok(format!("<生成器 {}>", b.名称))
                 }
             }
-            值::切片 { .. } => Ok("<切片>".into()),
+            值::切片 { 下界, 上界, step } => Ok(Self::切片显示(下界, 上界, step)),
         }
     }
 

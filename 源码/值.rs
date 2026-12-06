@@ -1269,13 +1269,16 @@ impl std::fmt::Debug for 值 {
                     write!(fmt, "<未来（已完成）>")
                 }
             }
-            值::切片 { 下界, 上界, step } => write!(
-                fmt,
-                "切片({:?},{:?},{:?})",
-                下界.as_deref(),
-                上界.as_deref(),
-                step.as_deref()
-            ),
+            值::切片 { 下界, 上界, step } => {
+                let 取 = |o: &Option<Box<值>>| match o {
+                    Some(v) => match &**v {
+                        值::空 => "空".to_string(),
+                        其他 => format!("{:?}", 其他),
+                    },
+                    None => "空".to_string(),
+                };
+                write!(fmt, "切片({}, {}, {})", 取(下界), 取(上界), 取(step))
+            }
         }
     }
 }
