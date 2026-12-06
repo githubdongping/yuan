@@ -2789,6 +2789,17 @@ print(int(甲 >= {2})); print(int(甲 > {2})); print(int(甲 == {1, 2, 3}))
 print(int(frozenset(甲) <= 甲)); print(int({1} <= frozenset({1, 2}))); print(int({1, 2} >= {1, 2, 3}))
 """
 
+CASES['171_逆序稳定'] = r"""
+数据 = [(3, 2), (1, 1), (4, 2), (2, 1)]
+print(sorted(数据, key=lambda 项: 项[1], reverse=True))
+数 = [5, 2, 8]
+数.sort(reverse=True)
+print(数)
+甲 = [(9, 1), (8, 1), (7, 0)]
+甲.sort(key=lambda 项: 项[1], reverse=True)
+print(甲)
+"""
+
 for name, code in CASES.items():
     src = os.path.join(tmp, name + '.py')
     io.open(src, 'w', encoding='utf-8', newline='').write(code)
