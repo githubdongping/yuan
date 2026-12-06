@@ -3037,6 +3037,47 @@ print("{0:0{1}d}".format(42, 5))
 print("{0} {1.名称}".format("前缀", b))
 """
 
+CASES['180_运算符协议'] = r"""
+class 向量:
+    def __init__(self, x, y):
+        self.x = x
+        self.y = y
+    def __repr__(self):
+        return "向量(" + str(self.x) + ", " + str(self.y) + ")"
+    def __add__(self, 其他):
+        return 向量(self.x + 其他.x, self.y + 其他.y)
+    def __sub__(self, 其他):
+        return 向量(self.x - 其他.x, self.y - 其他.y)
+    def __mul__(self, 倍数):
+        return 向量(self.x * 倍数, self.y * 倍数)
+    def __rmul__(self, 倍数):
+        return 向量(self.x * 倍数, self.y * 倍数)
+    def __eq__(self, 其他):
+        return self.x == 其他.x and self.y == 其他.y
+    def __lt__(self, 其他):
+        return self.x < 其他.x
+    def __hash__(self):
+        return int(self.x * 31 + self.y)
+    def __bool__(self):
+        return self.x != 0 or self.y != 0
+    def __len__(self):
+        return 2
+
+a = 向量(1, 2)
+b = 向量(3, 4)
+print(a + b)
+print(a - b)
+print(3 * a)
+print(int(a == 向量(1, 2)))
+print(int(a == b))
+print(int(a < b))
+print(hash(a))
+print(int(bool(a)))
+print(int(bool(向量(0, 0))))
+print(len(a))
+print(sorted([向量(2, 0), 向量(1, 5)]))
+"""
+
 for name, code in CASES.items():
     src = os.path.join(tmp, name + '.py')
     io.open(src, 'w', encoding='utf-8', newline='').write(code)
