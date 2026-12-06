@@ -13,7 +13,25 @@ fn 数学_乘方(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, �
 }
 
 fn 数学_截断(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    Ok(浮点值(数值实参(&实参, 0)?.trunc()))
+    match 实参.first() {
+        Some(v @ 值::整数(_)) => Ok(v.clone()),
+        Some(值::浮点(x)) => {
+            if x.is_nan() {
+                return Err(运行时错误::新建("ValueError", "截断：无法把 NaN 转成整数"));
+            }
+            if x.is_infinite() {
+                return Err(运行时错误::新建("OverflowError", "截断：无法把无穷大转成整数"));
+            }
+            let 截断值 = x.trunc();
+            if 截断值.abs() < 9.2e18 {
+                Ok(值::整数(截断值 as i64))
+            } else {
+                Ok(浮点值(截断值))
+            }
+        }
+        Some(v) => Ok(浮点值(数值实参(&[v.clone()], 0)?.trunc())),
+        None => Err(运行时错误::新建("TypeError", "截断：需要 1 个参数")),
+    }
 }
 
 fn 数学_向上取整(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {

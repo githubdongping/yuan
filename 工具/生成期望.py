@@ -3488,6 +3488,27 @@ print(format(42, "+n"))
 print(format(1000000000000000000000000000000, "n"))
 """
 
+CASES['198_零填充与截断'] = r"""
+print("[%s]" % format(3.14159, ">08.2f"))
+print("[%s]" % format(3.14159, "<08.2f"))
+print("[%s]" % format(3.14159, "^08.2f"))
+print("[%s]" % format(3, ">05d"))
+print("[%s]" % format(-3.14159, "=08.2f"))
+print("[%05d]" % -42)
+print("[%+05d]" % 42)
+import math
+print(math.trunc(-2.5), math.trunc(2.7), math.trunc(3))
+print(math.floor(-2.5), math.ceil(-2.5))
+try:
+    math.trunc(float("nan"))
+except ValueError:
+    print("nan 报错")
+try:
+    math.trunc(float("inf"))
+except OverflowError:
+    print("inf 报错")
+"""
+
 for name, code in CASES.items():
     src = os.path.join(tmp, name + '.py')
     io.open(src, 'w', encoding='utf-8', newline='').write(code)
