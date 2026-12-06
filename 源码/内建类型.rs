@@ -744,7 +744,106 @@ fn 文本_替换(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>)
 }
 fn 文本_编码(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let s = 取文本(&实参, 0, "encode")?;
-    Ok(值::字节串(Rc::new(s.into_bytes())))
+    let 编码 = match 实参.get(1) {
+        Some(值::文本(t)) => t.to_string(),
+        None | Some(值::空) => "utf-8".to_string(),
+        _ => "utf-8".to_string(),
+    };
+    let 字节 = 文本_编码按名(&s, &编码)?;
+    Ok(值::字节串(Rc::new(字节)))
+}
+fn 编码名归一(名: &str) -> String {
+    名.chars()
+        .filter(|c| *c != '-' && *c != '_' && *c != ' ')
+        .collect::<String>()
+        .to_ascii_lowercase()
+}
+fn 文本_编码按名(s: &str, 编码: &str) -> Result<Vec<u8>, 运行时错误> {
+    let 名 = 编码名归一(编码);
+    match 名.as_str() {
+        "utf8" | "u8" | "utf" => Ok(s.as_bytes().to_vec()),
+        "ascii" | "usascii" | "646" => {
+            if s.is_ascii() {
+                Ok(s.as_bytes().to_vec())
+            } else {
+                Err(运行时错误::新建(
+                    "Unicode编码错误",
+                    "编码：字符不在 ASCII 范围内",
+                ))
+            }
+        }
+        "latin1" | "iso88591" | "8859" => {
+            let mut 出: Vec<u8> = Vec::with_capacity(s.len());
+            for 字 in s.chars() {
+                let 码 = 字 as u32;
+                if 码 > 255 {
+                    return Err(运行时错误::新建(
+                        "Unicode编码错误",
+                        "编码：字符不在 Latin-1 范围内",
+                    ));
+                }
+                出.push(码 as u8);
+            }
+            Ok(出)
+        }
+        "utf16le" => Ok(s.encode_utf16().flat_map(|u| u.to_le_bytes()).collect()),
+        "utf16be" => Ok(s.encode_utf16().flat_map(|u| u.to_be_bytes()).collect()),
+        _ => Err(运行时错误::新建(
+            "查找错误",
+            &format!("未知编码：{}", 编码),
+        )),
+    }
+}
+fn 字节_解码按名(b: &[u8], 编码: &str) -> Result<String, 运行时错误> {
+    let 名 = 编码名归一(编码);
+    match 名.as_str() {
+        "utf8" | "u8" | "utf" => match std::str::from_utf8(b) {
+            Ok(s) => Ok(s.to_string()),
+            Err(_) => Err(运行时错误::新建(
+                "Unicode解码错误",
+                "解码：字节序列不是合法的 UTF-8",
+            )),
+        },
+        "ascii" | "usascii" | "646" => {
+            if b.is_ascii() {
+                Ok(String::from_utf8_lossy(b).to_string())
+            } else {
+                Err(运行时错误::新建(
+                    "Unicode解码错误",
+                    "解码：字节不在 ASCII 范围内",
+                ))
+            }
+        }
+        "latin1" | "iso88591" | "8859" => Ok(b.iter().map(|x| *x as char).collect()),
+        "utf16le" | "utf16be" => {
+            if b.len() % 2 != 0 {
+                return Err(运行时错误::新建(
+                    "Unicode解码错误",
+                    "解码：UTF-16 字节数必须是偶数",
+                ));
+            }
+            let 单元: Vec<u16> = if 名 == "utf16le" {
+                b.chunks(2)
+                    .map(|c| u16::from_le_bytes([c[0], c[1]]))
+                    .collect()
+            } else {
+                b.chunks(2)
+                    .map(|c| u16::from_be_bytes([c[0], c[1]]))
+                    .collect()
+            };
+            match String::from_utf16(&单元) {
+                Ok(s) => Ok(s),
+                Err(_) => Err(运行时错误::新建(
+                    "Unicode解码错误",
+                    "解码：不是合法的 UTF-16",
+                )),
+            }
+        }
+        _ => Err(运行时错误::新建(
+            "查找错误",
+            &format!("未知编码：{}", 编码),
+        )),
+    }
 }
 fn 文本_格式化(虚机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     // 支持 `{}`、`{0}`、`{0.属性}`、`{!r}`、`{:.2f}`、`{0:>8}` 等常见写法。
@@ -2011,13 +2110,12 @@ fn 在范围内查找(hay: &[u8], needle: &[u8], 起点: usize, 结束: usize, r
 
 fn 字节串_解码(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let b = 取字节串(&实参, 0, "decode")?;
-    match std::str::from_utf8(&b) {
-        Ok(s) => Ok(文本值(s.to_string())),
-        Err(_) => Err(运行时错误::新建(
-            "UnicodeDecodeError",
-            "解码：字节序列不是合法的 UTF-8",
-        )),
-    }
+    let 编码 = match 实参.get(1) {
+        Some(值::文本(t)) => t.to_string(),
+        None | Some(值::空) => "utf-8".to_string(),
+        _ => "utf-8".to_string(),
+    };
+    Ok(文本值(字节_解码按名(&b, &编码)?))
 }
 fn 字节串_十六进制(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let b = 取字节串(&实参, 0, "hex")?;

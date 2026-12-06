@@ -2760,6 +2760,28 @@ print(时间文本_utc(1700000000))
 print(时间文本_utc(0))
 """
 
+CASES['169_编码族'] = r"""
+import binascii
+print(len('中'.encode()))
+print(binascii.hexlify('中'.encode('utf-8')).decode())
+print(b'abc'.decode('ascii'))
+print(b'\xe9'.decode('latin-1'))
+print(len('中'.encode('utf-16-le')))
+print(binascii.hexlify('中'.encode('utf-16-be')).decode())
+try:
+    '中'.encode('ascii')
+except UnicodeEncodeError:
+    print('ASCII 越界')
+try:
+    '中'.encode('没这种编码')
+except LookupError:
+    print('未知编码')
+try:
+    b'\xff'.decode('utf-8')
+except UnicodeDecodeError:
+    print('非法 UTF-8')
+"""
+
 for name, code in CASES.items():
     src = os.path.join(tmp, name + '.py')
     io.open(src, 'w', encoding='utf-8', newline='').write(code)
