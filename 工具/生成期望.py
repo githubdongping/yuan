@@ -3294,6 +3294,25 @@ print(len(secrets.token_bytes(8)))
 print(len(secrets.token_hex(4)))
 """
 
+CASES['190_异常实参与数据交换'] = r"""
+import json
+
+try:
+    raise ValueError('坏', 42)
+except ValueError as 原:
+    print(原.args[0])
+    print(原.args[1])
+    print(int(isinstance(原, ValueError)))
+    print(int(isinstance(原, TypeError)))
+
+d = {"甲": [1, 2], "乙": "文本"}
+s = json.dumps(d, ensure_ascii=True, separators=(',', ':'))
+print(s)
+print(int(json.loads(s) == d))
+print(json.loads('{"x": 1.5}')["x"])
+print(int(isinstance(ValueError('x'), BaseException)))
+"""
+
 for name, code in CASES.items():
     src = os.path.join(tmp, name + '.py')
     io.open(src, 'w', encoding='utf-8', newline='').write(code)
