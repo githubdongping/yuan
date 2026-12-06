@@ -3828,6 +3828,23 @@ print(int("a" in vars()), int("Box" in globals()))
 print(int("方法" in dir(Box)))
 """
 
+CASES['212_可调用与码位'] = r"""
+def f():
+    return 1
+
+class Box:
+    def __call__(self, x):
+        return x + 1
+
+print(int(callable(f)), int(callable(Box)), int(callable(Box())), int(callable(1)), int(callable("abc")))
+print(ord("A"), ord("中"), ord("\U0001F642"))
+print(chr(66), chr(20013))
+try:
+    ord("ab")
+except TypeError:
+    print("类型错误")
+"""
+
 for name, code in CASES.items():
     src = os.path.join(tmp, name + '.py')
     io.open(src, 'w', encoding='utf-8', newline='').write(code)
