@@ -3762,6 +3762,27 @@ try:
 except TypeError:
     print("字典不支持大小比较")
 """
+CASES['209_类体赋值与属性遮蔽'] = r"""
+class 基:
+    值 = "类属性"
+    列表 = []
+    def 方法(自身):
+        return "方法"
+    def 方法名(自身):
+        return type(自身).__name__
+
+a = 基()
+a.值 = "实例属性"
+print(a.值, 基.值, 基().值)
+a.列表.append(1)
+print(基.列表)
+b = 基()
+b.列表 = [9]
+print(基.列表, b.列表)
+print(a.方法(), a.方法名())
+a.方法 = lambda: "遮蔽"
+print(a.方法(), 基().方法())
+"""
 
 
 for name, code in CASES.items():
