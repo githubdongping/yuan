@@ -3783,6 +3783,25 @@ print(a.方法(), a.方法名())
 a.方法 = lambda: "遮蔽"
 print(a.方法(), 基().方法())
 """
+CASES['210_字节数组方法'] = r"""
+甲 = bytearray(b"bac")
+甲.insert(1, 100)
+print(甲.hex(), len(甲))
+print(甲.pop(1))
+甲.remove(99)
+print(甲.hex())
+甲.reverse()
+print(甲.hex())
+乙 = 甲.copy()
+乙.clear()
+print(甲.hex(), len(乙))
+print(甲.count(97), 甲.index(97))
+print(甲[1:].hex())
+甲[0:2] = b"XY"
+print(甲.hex())
+甲.extend(b"zz")
+print(甲.hex(), len(甲))
+"""
 
 
 for name, code in CASES.items():
