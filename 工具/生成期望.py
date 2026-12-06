@@ -3942,6 +3942,38 @@ print(int(type(a.值) is str))
 print(int(a.值 == b.值))
 """
 
+CASES['219_回溯对象'] = r"""
+def 层数(e):
+    n = 0
+    tb = e.__traceback__
+    while tb is not None:
+        n += 1
+        tb = tb.tb_next
+    return n
+
+def 危险():
+    return 1 // 0
+
+def 外层():
+    try:
+        危险()
+    except ZeroDivisionError as e:
+        return 层数(e)
+
+def 内层():
+    try:
+        return 1 // 0
+    except ZeroDivisionError as e:
+        print(int(type(e.__traceback__).__name__ == "traceback"))
+        print(int(type(e.__traceback__.tb_lineno) is int))
+        print(int(e.__traceback__.tb_lineno == e.__traceback__.tb_lineno))
+        print(int(e.__traceback__.tb_next is None))
+        return 0
+
+内层()
+print(外层())
+"""
+
 for name, code in CASES.items():
     src = os.path.join(tmp, name + '.py')
     io.open(src, 'w', encoding='utf-8', newline='').write(code)

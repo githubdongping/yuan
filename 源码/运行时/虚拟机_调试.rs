@@ -319,6 +319,9 @@ impl 虚拟机 {
             d.insert("文件名".to_string(), 值::文本(Rc::from(文件2.as_str())));
             d.insert("行号".to_string(), 值::整数(行号 as i64));
             d.insert("函数名".to_string(), 值::文本(Rc::from(函数.as_str())));
+            d.insert("tb_lineno".to_string(), 值::整数(行号 as i64));
+            d.insert("tb_next".to_string(), next.clone());
+            d.insert("tb_frame".to_string(), 值::空);
             d.insert("下一层".to_string(), next);
             next = 值::新建实例(实例 {
                 所属类: self.内建类型表.回溯类型.clone(),
