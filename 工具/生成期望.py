@@ -3601,6 +3601,26 @@ print(全参(1))
 print(全参(1, 5, 6, 7, 键=8, 额外=9))
 """
 
+CASES['202_迭代辅助与字典更新'] = r"""
+import itertools
+print(list(enumerate([10, 20], 5)))
+print(list(zip([1, 2], "ab")))
+print(list(range(10, 0, -3)))
+print(list(range(3, 3)))
+print(list(map(lambda x: x * x, [1, 2, 3])))
+print(list(filter(lambda x: x % 2 == 0, range(7))))
+d = {"a": 1}
+d.update({"b": 2})
+d.update(c=3)
+d.update()
+print(sorted(d.keys()))
+print(str(d["a"]) + str(d["b"]) + str(d["c"]))
+print(list(itertools.compress("abc", [1, 0, 1])))
+print(list(itertools.takewhile(lambda x: x < 3, [1, 2, 3, 4])))
+print(list(itertools.dropwhile(lambda x: x < 3, [1, 2, 3, 4])))
+print(list(itertools.accumulate([1, 2, 3])))
+"""
+
 for name, code in CASES.items():
     src = os.path.join(tmp, name + '.py')
     io.open(src, 'w', encoding='utf-8', newline='').write(code)

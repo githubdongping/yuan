@@ -1973,7 +1973,14 @@ fn 字典_获取(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>)
 }
 fn 字典_更新(虚机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let d = 取字典(&实参, 0, "update")?;
-    match 取实参(&实参, 1, "update")? {
+    // `d.update()` 允许零个参数（空操作）；`d.update(x)` 与 `d.update(**k)` 都走这里。
+    let Some(源) = 实参.get(1) else {
+        for (k, v) in std::mem::take(&mut 虚机.待定关键字) {
+            d.borrow_mut().插入(值::文本(k.into()), v);
+        }
+        return Ok(值::空);
+    };
+    match 源 {
         值::字典(其他) => {
             let 项目 = 其他.borrow().项();
             for (k, v) in 项目 {
@@ -1981,7 +1988,7 @@ fn 字典_更新(虚机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> 
             }
         }
         值::列表(_) | 值::元组(_) | 值::集合(_) => {
-            let 项目 = 虚机.迭代为列表(取实参(&实参, 1, "update")?)?;
+            let 项目 = 虚机.迭代为列表(源)?;
             for 迭代项 in 项目 {
                 let 对 = 虚机.迭代为列表(&迭代项)?;
                 if 对.len() != 2 {
@@ -1996,6 +2003,9 @@ fn 字典_更新(虚机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> 
                 format!("参数应当是字典或键值对序列，而得到「{}」", 其他.类型名()),
             ))
         }
+    }
+    for (k, v) in std::mem::take(&mut 虚机.待定关键字) {
+        d.borrow_mut().插入(值::文本(k.into()), v);
     }
     Ok(值::空)
 }
