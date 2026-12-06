@@ -1,4 +1,4 @@
-﻿//! 虚拟机 —— 对应 CPython 的 `Python/ceval.c`。
+//! 虚拟机 —— 对应 CPython 的 `Python/ceval.c`。
 //!
 //! ## 帧模型
 //!
@@ -777,7 +777,7 @@ fn 切片显示(下界: &Option<Box<值>>, 上界: &Option<Box<值>>, step: &Opt
                     return Ok(());
                 }
                 "栈" | "bt" | "where" => self.调试打印栈(),
-                "局部" | "l" | "局部" => {
+                "局部" | "l" => {
                     let 文本错误 = self.调试局部文本()?;
                     print!("{}", 文本错误);
                 }
@@ -4848,7 +4848,7 @@ fn 切片显示(下界: &Option<Box<值>>, 上界: &Option<Box<值>>, step: &Opt
                 }
                 // 兜底（结果超出 i128 表示范围时）：尝试让结果为有限小数。
                 let mut 数值实参 = x.0;
-                let mut 分母 = y.0;
+                let 分母 = y.0;
                 let mut 比例值: i64 = x.1 as i64 - y.1 as i64;
                 let mut 额外值: u32 = 0;
                 loop {
@@ -5894,7 +5894,7 @@ fn 切片显示(下界: &Option<Box<值>>, 上界: &Option<Box<值>>, step: &Opt
             }
             "浮点数" => {
                 let v = 实参.first().cloned().unwrap_or(值::浮点(0.0));
-                if let 值::文本(s) = &v {
+                if let 值::文本(_s) = &v {
                     // 统一走 `取浮点`：下划线分组、inf/nan 等都按 CPython 规则解析。
                     return self.取浮点(&v).map(值::浮点);
                 }

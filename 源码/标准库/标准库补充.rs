@@ -336,7 +336,7 @@ pub(crate) fn 数据行相等(行项: &[值], 列数: &[String], cond_col: &str,
 
 /// 数据库里可排序/可比较的严格顺序：整数、浮点、文本、布尔。
 pub(crate) fn 数据库比较(a: &值, b: &值) -> Option<std::cmp::Ordering> {
-    use std::cmp::Ordering;
+    
     match (a, b) {
         (值::整数(x), 值::整数(y)) => Some(x.cmp(y)),
         (值::文本(x), 值::文本(y)) => Some(x.as_ref().cmp(y.as_ref())),

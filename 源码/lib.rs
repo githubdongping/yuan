@@ -1,3 +1,5 @@
+#![allow(dead_code, non_snake_case)]
+
 //! 源语言 —— 一门仿照 CPython 架构、完全以中文为母语的动态语言。
 //!
 //! 模块划分刻意对齐 CPython 源码树：

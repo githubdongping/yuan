@@ -822,7 +822,7 @@ impl 服务 {
         ));
     }
 
-    fn 诊断项(等级: &str, 消息: String, 行: u32, 列: u32) -> JSON {
+    fn 诊断项(_等级: &str, 消息: String, 行: u32, 列: u32) -> JSON {
         JSON::对象(vec![
             ("range".into(), 范围(行, 列, 1)),
             ("severity".into(), JSON::数字(1.0)),

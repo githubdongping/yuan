@@ -55,14 +55,14 @@ pub(crate) fn 系统_命令行参数(_虚拟机: &mut 虚拟机, _args: Vec<值>
     Ok(列表值(项目))
 }
 
-pub(crate) fn 系统_当前目录(虚拟机: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 系统_当前目录(_虚拟机: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行时错误> {
     match std::env::current_dir() {
         Ok(p) => Ok(文本值(p.to_string_lossy().to_string())),
         Err(e) => Err(运行时错误::新建("OSError", format!("无法获取当前目录：{e}"))),
     }
 }
 
-pub(crate) fn 系统_切换目录(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 系统_切换目录(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let p = 字符串(&实参, 0)?;
     match std::env::set_current_dir(&p) {
         Ok(()) => Ok(值::空),

@@ -2433,7 +2433,6 @@ fn 分割片段(b: &[u8], 分隔符: &Option<Vec<u8>>, 最大分割数: i64) -> 
                     && &b[i..i + 分隔符.len()] == 分隔符.as_slice()
                 {
                     当前.extend_from_slice(&b[i..]);
-                    i = b.len();
                     break;
                 }
                 if i + 分隔符.len() <= b.len() && &b[i..i + 分隔符.len()] == 分隔符.as_slice() {
@@ -3468,7 +3467,7 @@ fn 浮点数_整数比(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec
         分母 *= 2.0;
     }
     let n = num as i64;
-    let mut d = 分母 as i64;
+    let d = 分母 as i64;
     let mut a = n.abs();
     let mut b = d;
     while b != 0 {

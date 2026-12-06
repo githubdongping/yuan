@@ -112,7 +112,7 @@ pub(crate) fn 命令行解析_已知参数(虚拟机: &mut 虚拟机, 实参: Ve
     } else {
         std::env::args().skip(1).map(文本值).collect()
     };
-    let mut d = crate::值模块::字典::新建();
+    let _d = crate::值模块::字典::新建();
     let mut 仅位置实参集: Vec<值> = Vec::new();
     let mut 选项集: Vec<值> = Vec::new();
     if let 值::字典(specd) = &说明 {

@@ -644,7 +644,7 @@ pub(crate) fn 正则_替换计数(_虚拟机: &mut 虚拟机, 实参: Vec<值>) 
     let 交互解释器 = 字符串(&实参, 1)?;
     let 主体文本 = 字符串(&实参, 2)?;
     let 模式值 = 正则_编译(&模式)?;
-    let 替换值字符集: Vec<char> = 交互解释器.chars().collect();
+    let _替换值字符集: Vec<char> = 交互解释器.chars().collect();
     let chars: Vec<char> = 主体文本.chars().collect();
     let 限制 = match 实参.get(3) {
         Some(v) => v.取整数().unwrap_or(0),

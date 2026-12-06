@@ -27,7 +27,7 @@ pub(crate) fn 单元测试_断言不等(虚拟机: &mut 虚拟机, 实参: Vec<�
 }
 
 /// 断言为真。
-pub(crate) fn 单元测试_断言真(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 单元测试_断言真(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let a = 取实参(&实参, 0)?;
     if !a.为真() {
         return Err(运行时错误::新建("AssertionError", "断言失败：不是真"));
@@ -36,7 +36,7 @@ pub(crate) fn 单元测试_断言真(虚拟机: &mut 虚拟机, 实参: Vec<值>
 }
 
 /// 断言为假。
-pub(crate) fn 单元测试_断言假(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 单元测试_断言假(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let a = 取实参(&实参, 0)?;
     if a.为真() {
         return Err(运行时错误::新建("AssertionError", "断言失败：不是假"));

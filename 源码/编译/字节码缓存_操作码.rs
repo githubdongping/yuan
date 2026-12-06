@@ -530,7 +530,7 @@ pub fn 操作_解码(r: &mut 读器<'_>) -> Result<操作, String> {
         49 => 操作::抛出源于,
         50 => 操作::导入(r.变量()? as usize),
         51 => 操作::从导入 { 模块: r.变量()? as usize, 名称: r.变量()? as usize, 层级值: r.变量()? as usize },
-        52 => 操作::断言((if r.读u8()? == 0 { None } else { Some(r.变量()? as usize) })),
+        52 => 操作::断言(if r.读u8()? == 0 { None } else { Some(r.变量()? as usize) }),
         53 => 操作::断言失败,
         54 => 操作::检查异常 { 目标: r.变量()? as usize, 绑定: (if r.读u8()? == 0 { None } else { Some(r.变量()? as usize) }), 失败目标: r.变量()? as usize },
         55 => 操作::捕获全部 { 目标: r.变量()? as usize, 绑定: (if r.读u8()? == 0 { None } else { Some(r.变量()? as usize) }) },

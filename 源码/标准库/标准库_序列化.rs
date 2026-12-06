@@ -133,8 +133,8 @@ impl 字面量解析器 {
             while self.位置 < self.chars.len() && self.chars[self.位置].is_alphanumeric() { self.位置 += 1; }
             let 词: String = self.chars[起点..self.位置].iter().collect();
             return match 词.as_str() {
-                "真" | "真" => Ok(值::布尔(true)),
-                "假" | "假" => Ok(值::布尔(false)),
+                "真" => Ok(值::布尔(true)),
+                "假" => Ok(值::布尔(false)),
                 "None" | "空" | "空值" => Ok(值::空),
                 "bytearray" => {
                     if !self.吃掉('(') { return Err(运行时错误::新建("ValueError", "从文本: bytearray 缺少括号")); }

@@ -14,7 +14,6 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
 use crate::值模块::值;
-use crate::值模块::扩展函数对象;
 use crate::窄接口::{扩展调用指针, 扩展运行时};
 
 #[repr(C)]

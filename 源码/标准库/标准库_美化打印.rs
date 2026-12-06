@@ -12,7 +12,7 @@ pub(crate) fn 文本包装_断词(文本错误: &str, 宽度值: usize) -> Vec<S
     let mut 输出: Vec<String> = Vec::new();
     let mut 行 = String::new();
     let mut 行值长度 = 0usize;
-    let mut 刷新值长值 = |输出: &mut Vec<String>, 词: &str| {
+    let 刷新值长值 = |输出: &mut Vec<String>, 词: &str| {
         let chars: Vec<char> = 词.chars().collect();
         let mut i = 0;
         while i < chars.len() {
