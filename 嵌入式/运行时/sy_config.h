@@ -30,6 +30,7 @@
 
 // 列表元素池槽数（每槽 16 字节；`[a, b, c]` 与 append 类构造从这里切）。
 #ifndef SY_列表槽
+#define SY_单元槽 256
 #define SY_列表槽 256u
 #endif
 

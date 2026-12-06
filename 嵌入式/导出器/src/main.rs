@@ -53,6 +53,10 @@ fn 操作编号(o: &操作) -> Option<(u8, i32)> {
         操作::存储全局(i) => (4, *i as i32),
         操作::装载局部(i) => (5, *i as i32),
         操作::存储局部(i) => (6, *i as i32),
+        操作::装载单元(i) => (28, *i as i32),
+        操作::存储单元(i) => (29, *i as i32),
+        操作::装载自由(i) => (30, *i as i32),
+        操作::存储自由(i) => (31, *i as i32),
         操作::弹出值 => (7, 0),
         操作::复制栈顶 => (8, 0),
         操作::二元运算(x) => (9, 二元运算编号(x)),
@@ -227,8 +231,9 @@ fn 映射指令(
             标志,
             闭包,
         } => {
-            if *默认值个数 != 0 || *仅关键字默认值个数 != 0 || *标志 != 0 || !闭包.is_empty() {
-                return Err(format!("M3 暂不支持默认值/闭包/生成器：{:?}", 操作码));
+            let _ = 闭包;
+            if *默认值个数 != 0 || *仅关键字默认值个数 != 0 || *标志 != 0 {
+                return Err(format!("M3 暂不支持默认值/生成器：{:?}", 操作码));
             }
             let 子: &代码对象 = 当前码
                 .代码表
@@ -295,18 +300,70 @@ fn 生成C(路径: &str, 根: &代码对象) -> Result<String, String> {
     }
 
     let 函数数 = 全部.len() - 1;
+
+    // 捕获表：每个被内层捕获的代码对象，记录它在创建者帧单元数组里的下标。
+    let mut 捕获: HashMap<usize, Vec<usize>> = HashMap::new();
+    for c in &全部 {
+        for 指 in &c.指令表 {
+            if let 操作::创建函数 { 代码, 闭包, .. } = &指.操作码 {
+                if let Some(子) = c.代码表.get(*代码) {
+                    let 指针 = &**子 as *const 代码对象 as usize;
+                    let id = id映射[&指针];
+                    捕获.entry(id).or_insert_with(|| 闭包.clone());
+                }
+            }
+        }
+    }
+
+    let mut 捕获声明: Vec<String> = Vec::new();
     let mut 函数项: Vec<String> = Vec::new();
     for (i, c) in 全部.iter().enumerate().skip(1) {
+        let 表 = 捕获.get(&i);
+        let 表名 = match 表 {
+            Some(_) => format!("捕获表_{}", i),
+            None => "NULL".to_string(),
+        };
+        let mut 参元: Vec<usize> = Vec::new();
+        for n in &c.参数名表 {
+            参元.push(match c.单元变量表.iter().position(|x| x == n) {
+                Some(j) => j + 1,
+                None => 0,
+            });
+        }
+        let 有参元 = 参元.iter().any(|x| *x != 0);
+        if 有参元 {
+            捕获声明.push(format!(
+                "static const unsigned short 参数单元_{}[] = {{ {} }};",
+                i,
+                参元.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(", ")
+            ));
+        }
+        if let Some(项) = 表 {
+            捕获声明.push(format!(
+                "static const unsigned short 捕获表_{}[] = {{ {} }};",
+                i,
+                if 项.is_empty() { "0".to_string() } else { 项.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(", ") }
+            ));
+        }
         函数项.push(format!(
-            "{{ .入口 = {}, .参数数 = {}, .局部数 = {}, .名称 = {} }}",
+            "{{ .入口 = {}, .参数数 = {}, .局部数 = {}, .自由数 = {}, .单元数 = {}, .捕获数 = {}, .捕获表 = {}, .参数单元 = {}, .参数单元数 = {}, .名称 = {} }}",
             入口[i],
             c.参数个数,
             c.变量名表.len(),
+            c.自由变量表.len(),
+            c.单元变量表.len(),
+            表.map(|v| v.len()).unwrap_or(0),
+            表名,
+            if 有参元 { format!("参数单元_{}", i) } else { "NULL".to_string() },
+            if 有参元 { 参元.len() } else { 0 },
             c文本(&c.名称)
         ));
     }
     if 函数项.is_empty() {
-        函数项.push("{ .入口 = 0, .参数数 = 0, .局部数 = 0, .名称 = \"\" }".to_string());
+        函数项.push(
+            "{ .入口 = 0, .参数数 = 0, .局部数 = 0, .自由数 = 0, .单元数 = 0, .捕获数 = 0, .捕获表 = NULL, .参数单元 = NULL, .参数单元数 = 0, .名称 = \"\" }"
+                .to_string(),
+        );
     }
 
     let mut 出 = String::new();
@@ -339,6 +396,9 @@ fn 生成C(路径: &str, 根: &代码对象) -> Result<String, String> {
         "static const int 行表[] = {{ {} }};",
         行号.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(", ")
     );
+    for 行 in &捕获声明 {
+        let _ = writeln!(出, "{}", 行);
+    }
     let _ = writeln!(出, "static const sy_函数 函数表[] = {{ {} }};", 函数项.join(", "));
     let _ = writeln!(出);
     let _ = writeln!(出, "const sy_程序 SY_主程序 = {{");
