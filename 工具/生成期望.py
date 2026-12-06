@@ -2184,6 +2184,22 @@ print('{:^7}'.format('中'))
 print('{} {}'.format('甲','乙'))
 """
 
+CASES['140_文本判定与翻译'] = r"""
+print('123'.isnumeric(), 'abc'.isalpha(), 'a1'.isalpha(), 'a1'.isalnum())
+表 = str.maketrans('ab','xy')
+print('abcab'.translate(表))
+print('42'.zfill(5), '-42'.zfill(6), '42'.zfill(1))
+print('a\tb'.expandtabs(4))
+print('hello world'.title())
+print('AbC'.swapcase())
+列表 = [1,2,3]
+列表.clear()
+print(列表)
+字典 = {'甲': 1}
+字典.clear()
+print(字典)
+"""
+
 for name, code in CASES.items():
     src = os.path.join(tmp, name + '.py')
     io.open(src, 'w', encoding='utf-8', newline='').write(code)
