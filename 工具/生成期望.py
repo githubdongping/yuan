@@ -3974,6 +3974,34 @@ def 内层():
 print(外层())
 """
 
+CASES['220_匹配模式'] = r"""
+class 点:
+    def __init__(self, x, y):
+        self.x = x
+        self.y = y
+
+
+def 描述(值):
+    match 值:
+        case {"类": 名, "值": 数}:
+            return "映射 " + 名 + " " + format(数)
+        case 点(x=0, y=0):
+            return "原点"
+        case 点(x=a, y=b):
+            return "点 " + format(a) + "," + format(b)
+        case [首, *其余]:
+            return "序列 " + format(首) + " 余 " + format(len(其余))
+        case _:
+            return "其他"
+
+
+print(描述({"类": "甲", "值": 3}))
+print(描述(点(0, 0)))
+print(描述(点(2, 5)))
+print(描述([9, 8, 7]))
+print(描述(42))
+"""
+
 for name, code in CASES.items():
     src = os.path.join(tmp, name + '.py')
     io.open(src, 'w', encoding='utf-8', newline='').write(code)
