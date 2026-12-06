@@ -36,6 +36,31 @@ def 通过(项, 说明):
     return True
 
 
+def 跑嵌入式():
+    """嵌入式主线：导出器 + C 运行时对拍（M0 反汇编 115 + M1 程序输出）。"""
+    print("[嵌入式] 编译导出器并对拍 …")
+    构建 = subprocess.run(
+        ["cargo", "build", "--manifest-path", os.path.join(根, "嵌入式", "导出器", "Cargo.toml")],
+        cwd=根,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.STDOUT,
+    )
+    if 构建.returncode != 0:
+        return 失败("嵌入式", "导出器编译失败")
+    结果 = subprocess.run(
+        [sys.executable, os.path.join(根, "嵌入式", "对拍.py")], cwd=根, capture_output=True, text=True
+    )
+    输出 = (结果.stdout or "") + (结果.stderr or "")
+    if 结果.returncode != 0:
+        尾 = (输出.strip().splitlines() or ["无输出"])[-1]
+        return 失败("嵌入式", "对拍失败：" + 尾)
+    m = re.search(r"M0 反汇编对拍：通过 (\d+) / (\d+)", 输出)
+    n = re.search(r"M1 C 运行时对拍：通过 (\d+) / (\d+)", 输出)
+    if not m or not n:
+        return 失败("嵌入式", "对拍输出无法解析")
+    return 通过("嵌入式", "M0 %s/%s、M1 %s/%s 一致" % (m.group(1), m.group(2), n.group(1), n.group(2)))
+
+
 def 读基准():
     if not os.path.exists(结果文件):
         return None
@@ -80,6 +105,7 @@ def 主():
 
     if not 快速:
         ok = 跑测试() and ok
+        ok = 跑嵌入式() and ok
         r = subprocess.run(
             [sys.executable, os.path.join(根, "工具", "基准.py"), "--次数", "3"], cwd=根
         )
