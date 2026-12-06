@@ -40,84 +40,11 @@ fn 校验和字节(数据: &[u8]) -> u32 {
 // —— 压缩（gzip：存储块，RFC 1951 类型 00）——
 
 fn 压缩数据(数据: &[u8]) -> Vec<u8> {
-    let mut 输出: Vec<u8> = vec![
-        0x1f, 0x8b, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x03,
-    ];
-    let mut 位置 = 0usize;
-    loop {
-        let 剩余 = 数据.len() - 位置;
-        let take = 剩余.min(65535);
-        let 最终值块 = take == 剩余;
-        输出.push(if 最终值块 { 0x01 } else { 0x00 });
-        let len = take as u16;
-        输出.extend_from_slice(&len.to_le_bytes());
-        输出.extend_from_slice(&(!len).to_le_bytes());
-        输出.extend_from_slice(&数据[位置..位置 + take]);
-        位置 += take;
-        if 最终值块 {
-            break;
-        }
-    }
-    输出.extend_from_slice(&校验和字节(数据).to_le_bytes());
-    输出.extend_from_slice(&(数据.len() as u32).to_le_bytes());
-    输出
+    crate::压缩编解码::gzip压缩(数据)
 }
 
 fn 解压数据(数据: &[u8]) -> Result<Vec<u8>, 运行时错误> {
-    if 数据.len() < 18 || 数据[0] != 0x1f || 数据[1] != 0x8b || 数据[2] != 0x08 {
-        return Err(运行时错误::新建("OSError", "不是有效的 gzip 数据"));
-    }
-    let 标志值 = 数据[3];
-    let mut 位置 = 10usize;
-    if 标志值 & 0x04 != 0 {
-        if 位置 + 2 > 数据.len() {
-            return Err(运行时错误::新建("OSError", "gzip 头部损坏"));
-        }
-        let 长度值 = u16::from_le_bytes([数据[位置], 数据[位置 + 1]]) as usize;
-        位置 += 2 + 长度值;
-    }
-    if 标志值 & 0x08 != 0 {
-        while 位置 < 数据.len() && 数据[位置] != 0 {
-            位置 += 1;
-        }
-        位置 += 1;
-    }
-    if 标志值 & 0x10 != 0 {
-        while 位置 < 数据.len() && 数据[位置] != 0 {
-            位置 += 1;
-        }
-        位置 += 1;
-    }
-    if 标志值 & 0x02 != 0 {
-        位置 += 2;
-    }
-    let mut 输出: Vec<u8> = Vec::new();
-    loop {
-        if 位置 >= 数据.len() {
-            return Err(运行时错误::新建("OSError", "gzip 数据被截断"));
-        }
-        let 头 = 数据[位置];
-        位置 += 1;
-        let 最终值块 = 头 & 1 != 0;
-        let 基础类型 = (头 >> 1) & 0x03;
-        if 基础类型 != 0 {
-            return Err(运行时错误::新建("OSError", "暂不支持压缩的 gzip 块"));
-        }
-        if 位置 + 4 > 数据.len() {
-            return Err(运行时错误::新建("OSError", "gzip 数据被截断"));
-        }
-        let len = u16::from_le_bytes([数据[位置], 数据[位置 + 1]]) as usize;
-        位置 += 4;
-        if 位置 + len > 数据.len() {
-            return Err(运行时错误::新建("OSError", "gzip 数据被截断"));
-        }
-        输出.extend_from_slice(&数据[位置..位置 + len]);
-        位置 += len;
-        if 最终值块 {
-            break;
-        }
-    }
-    Ok(输出)
+    crate::压缩编解码::gzip解压(数据).map_err(|e| 运行时错误::新建("OSError", e))
 }
 
 fn 建压缩() -> 值 {

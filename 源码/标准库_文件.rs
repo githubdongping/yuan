@@ -12,9 +12,29 @@ pub fn 读文本文件(path: &str) -> Result<String, 运行时错误> {
     Ok(文本错误.strip_prefix('\u{feff}').unwrap_or(&文本错误).to_string())
 }
 
-fn 文件_读文件(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+fn 文件_读文件(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let path = 字符串(&实参, 0)?;
-    Ok(文本值(读文本文件(&path)?))
+    let 是真 = |v: &值| match v {
+        值::布尔(b) => *b,
+        值::整数(i) => *i != 0,
+        _ => false,
+    };
+    let 二进制 = 实参.get(1).map(是真).unwrap_or(false)
+        || 虚拟机
+            .待定关键字
+            .iter()
+            .any(|(名, 值)| (名 == "二进制" || 名 == "binary") && 是真(值));
+    if 二进制 {
+        let 数据 = std::fs::read(&path).map_err(|e| {
+            运行时错误::新建(
+                "OSError",
+                format!("无法打开文件 “{}”：{}", path, e.kind()),
+            )
+        })?;
+        Ok(值::字节串(std::rc::Rc::new(数据)))
+    } else {
+        Ok(文本值(读文本文件(&path)?))
+    }
 }
 
 fn 文件_写文件(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
