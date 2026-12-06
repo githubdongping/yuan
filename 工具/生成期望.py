@@ -2563,6 +2563,29 @@ t = sched.scheduler(time.time, time.sleep)
 print(int(t.empty()))
 """
 
+CASES['159_序列化与复制与统计'] = r"""
+import json, copy, statistics
+甲 = {"名": "源语言", "数": [1, 2, 3], "真": True, "空": None}
+文 = json.dumps(甲)
+print(int(len(文) > 0))
+乙 = json.loads(文)
+print(乙["名"])
+print(乙["数"])
+print(int(乙["真"]))
+print(int(乙["空"] is None))
+print(statistics.mean([1, 2, 3, 4]))
+print(statistics.median([3, 1, 2]))
+print(statistics.mode([1, 2, 2, 3]))
+print(statistics.variance([1, 2, 3, 4]))
+丙 = copy.copy(乙)
+print(丙["名"])
+print(int(丙["数"] == 乙["数"]))
+丁 = copy.deepcopy(乙)
+丁["数"].append(4)
+print(len(乙["数"]))
+print(len(丁["数"]))
+"""
+
 for name, code in CASES.items():
     src = os.path.join(tmp, name + '.py')
     io.open(src, 'w', encoding='utf-8', newline='').write(code)
