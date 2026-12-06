@@ -2652,6 +2652,55 @@ print(丙["乙"])
 print(list(丙.values()))
 """
 
+CASES['163_格式规格进阶'] = r"""
+print(format(1234567, ","))
+print(format(12345678.9, ",.2f"))
+print(format(0.256, ".1%"))
+print(format(3.14159, ".3f"))
+print(format(-42, "+d"))
+print(format(42, "+d"))
+print(format(255, "#x"))
+print(format(12, "08b"))
+print(format(1234.5678, "010.2f"))
+print(format("甲", ">4") + "|")
+print(format("甲", "^5") + "|")
+x = 1234.5678
+print(f"{x:,.1f}")
+n = -7
+print(f"{n:+03d}")
+"""
+
+CASES['164_类协议方法'] = r"""
+class 包:
+    def __init__(self, 项):
+        self.项 = 项
+    def __len__(self):
+        return len(self.项)
+    def __contains__(self, x):
+        return x in self.项
+    def __iter__(self):
+        return iter(self.项)
+    def __getitem__(self, i):
+        return self.项[i] * 10
+    def __bool__(self):
+        return len(self.项) > 0
+
+b = 包([1, 2, 3])
+print(len(b))
+print(2 in b)
+print(7 in b)
+print(list(b))
+print(b[1])
+if b:
+    print("非空")
+else:
+    print("空")
+if 包([]):
+    print("非空2")
+else:
+    print("空2")
+"""
+
 for name, code in CASES.items():
     src = os.path.join(tmp, name + '.py')
     io.open(src, 'w', encoding='utf-8', newline='').write(code)
