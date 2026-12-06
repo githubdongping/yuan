@@ -28,6 +28,11 @@
 #define SY_单块上限 (SY_堆大小)
 #endif
 
+// 文本拼接池（M1 的 `+` 与 构建文本 从这里切；只增不减）。
+#ifndef SY_文本池大小
+#define SY_文本池大小 4096u
+#endif
+
 // 是否开启运行时自检（边界检查、未初始化检测）。发布时可关。
 #ifndef SY_自检
 #define SY_自检 1

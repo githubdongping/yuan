@@ -1,16 +1,20 @@
-"""源语言嵌入式 · 对拍脚本（M0）
+"""源语言嵌入式 · 对拍脚本（M0 + M1）
 
-逐用例比较「桌面反汇编」与「导出器反汇编」是否逐字节一致。
-两者共用同一份编译器，因此任何差异都说明导出器接错了管线——
-这是后面 M1 逐条对拍的地基。
+M0：逐用例比较「桌面反汇编」与「导出器反汇编」是否逐字节一致。
+M1：逐用例把 `测试/嵌入式/*.y` 导出成 C、用 gcc 编译成宿主程序，
+    比较「桌面解释器」与「C 版运行时」的 stdout 与退出码。
+两者共用同一份编译器；任何差异都说明导出器/运行时接错了管线。
 """
 import pathlib
+import shutil
 import subprocess
 import sys
+import tempfile
 
 根 = pathlib.Path(__file__).resolve().parent.parent
 语言 = 根 / "target" / "debug" / "源语言.exe"
 导出器 = 根 / "嵌入式" / "导出器" / "target" / "debug" / "导出器.exe"
+运行时 = 根 / "嵌入式" / "运行时"
 
 if not 语言.exists():
     sys.exit(f"找不到解释器：{语言}\n先 `cargo build`")
@@ -18,40 +22,102 @@ if not 导出器.exists():
     sys.exit(f"找不到导出器：{导出器}\n先 `cargo build --manifest-path 嵌入式/导出器/Cargo.toml`")
 
 
-def 跑(命令):
-    p = subprocess.run(命令, capture_output=True, encoding="utf-8", errors="replace")
+def 跑(命令, 工作目录=None):
+    p = subprocess.run(
+        命令, capture_output=True, encoding="utf-8", errors="replace", cwd=工作目录
+    )
     出 = (p.stdout or "").replace("\r\n", "\n")
     错 = (p.stderr or "").replace("\r\n", "\n")
     return p.returncode, 出, 错
 
 
-用例目录 = 根 / "测试" / "一致性"
-用例 = sorted(用例目录.glob("*.y"))
-if len(sys.argv) > 1:
-    用例 = [p for p in 用例 if sys.argv[1] in p.name]
+def 对拍反汇编() -> tuple[int, list]:
+    用例目录 = 根 / "测试" / "一致性"
+    用例 = sorted(用例目录.glob("*.y"))
+    if len(sys.argv) > 1:
+        用例 = [p for p in 用例 if sys.argv[1] in p.name]
+    通过 = 0
+    失败 = []
+    for y in 用例:
+        甲 = 跑([str(语言), "--反汇编", str(y)])
+        乙 = 跑([str(导出器), "--反汇编", str(y)])
+        if 甲[0] == 乙[0] and 甲[1] == 乙[1]:
+            通过 += 1
+        else:
+            原因 = []
+            if 甲[0] != 乙[0]:
+                原因.append(f"退出码 {甲[0]} vs {乙[0]}")
+            if 甲[1] != 乙[1]:
+                原因.append("反汇编文本不同")
+            失败.append((y.name, "；".join(原因), 甲, 乙))
+    print(f"M0 反汇编对拍：通过 {通过} / {len(用例)}")
+    return 通过, 失败
 
-通过 = 0
-失败 = []
-for y in 用例:
-    甲 = 跑([str(语言), "--反汇编", str(y)])
-    乙 = 跑([str(导出器), "--反汇编", str(y)])
-    if 甲[0] == 乙[0] and 甲[1] == 乙[1]:
-        通过 += 1
-    else:
-        原因 = []
-        if 甲[0] != 乙[0]:
-            原因.append(f"退出码 {甲[0]} vs {乙[0]}")
-        if 甲[1] != 乙[1]:
-            原因.append("反汇编文本不同")
-        失败.append((y.name, "；".join(原因), 甲, 乙))
 
-print(f"对拍完成：通过 {通过} / {len(用例)}")
-if 失败:
-    print(f"失败 {len(失败)} 个：")
-    for 名, 原因, 甲, 乙 in 失败[:5]:
+def 对拍M1() -> tuple[int, list]:
+    gcc = shutil.which("gcc")
+    if not gcc:
+        print("M1 对拍：跳过（找不到 gcc）")
+        return 0, []
+    用例目录 = 根 / "测试" / "嵌入式"
+    用例 = sorted(用例目录.glob("*.y"))
+    if len(sys.argv) > 1:
+        用例 = [p for p in 用例 if sys.argv[1] in p.name]
+    通过 = 0
+    失败 = []
+    临时 = 根 / "嵌入式" / ".对拍临时"
+    shutil.rmtree(临时, ignore_errors=True)
+    临时.mkdir(parents=True, exist_ok=True)
+    for y in 用例:
+        program_c = 临时 / f"{y.stem}.c"
+        exe = 临时 / f"{y.stem}.exe"
+        r, _, e = 跑([str(导出器), str(y), "--输出", str(program_c)])
+        if r != 0:
+            失败.append((y.name, f"导出失败：{e.strip()[:120]}", None, None))
+            continue
+        r, _, e = 跑(
+            [
+                gcc,
+                "-std=c99",
+                "-O1",
+                "-w",
+                f"-I{运行时}",
+                str(program_c),
+                str(运行时 / "sy_vm.c"),
+                str(运行时 / "sy_主.c"),
+                "-o",
+                str(exe),
+            ]
+        )
+        if r != 0:
+            失败.append((y.name, f"编译失败：{e.strip()[:120]}", None, None))
+            continue
+        甲 = 跑([str(语言), str(y)])
+        乙 = 跑([str(exe)])
+        if 甲[0] == 乙[0] and 甲[1] == 乙[1]:
+            通过 += 1
+        else:
+            原因 = []
+            if 甲[0] != 乙[0]:
+                原因.append(f"退出码 {甲[0]} vs {乙[0]}")
+            if 甲[1] != 乙[1]:
+                原因.append("stdout 不同")
+            失败.append((y.name, "；".join(原因), 甲, 乙))
+    print(f"M1 C 运行时对拍：通过 {通过} / {len(用例)}")
+    return 通过, 失败
+
+
+总通过, 总失败 = 对拍反汇编()
+M1通过, M1失败 = 对拍M1()
+
+if 总失败 or M1失败:
+    全部 = 总失败 + M1失败
+    print(f"失败 {len(全部)} 个：")
+    for 名, 原因, *_ in 全部[:5]:
         print(f"  - {名}：{原因}")
-    名, _, 甲, 乙 = 失败[0]
-    print(f"\n首个差异（{名}）——")
-    print("  桌面：", repr(甲[1][:200]))
-    print("  导出：", repr(乙[1][:200]))
+    名, _, 甲, 乙 = 全部[0]
+    if 甲 and 乙:
+        print(f"\n首个差异（{名}）——")
+        print("  桌面：", repr(甲[1][:200]))
+        print("  C 版：", repr(乙[1][:200]))
     sys.exit(1)

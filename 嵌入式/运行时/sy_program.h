@@ -1,0 +1,125 @@
+/* sy_program.h —— 源语言嵌入式运行时（M1）与导出器的共享约定。
+ *
+ * 本文件**只依赖 C99**；不动态分配内存（bump 池 + 固定数组）。
+ * 值 = 16 字节 tagged union（标签 1 字节 + 对齐填充 + 数据 8 字节）。
+ * 指令 = 平行数组（uint8 操作码[] + int32 操作数[] + int32 行号[]）。
+ */
+#ifndef SY_PROGRAM_H
+#define SY_PROGRAM_H
+
+#include <stdint.h>
+
+#include "sy_config.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+typedef enum {
+    SY_标签_空 = 0,
+    SY_标签_布尔,
+    SY_标签_整数,
+    SY_标签_浮点,
+    SY_标签_文本,
+    SY_标签_元组,
+    SY_标签_迭代器,
+    SY_标签_内建
+} sy_标签;
+
+typedef struct sy_值 sy_值;
+
+struct sy_值 {
+    uint8_t 标签;
+    union {
+        int64_t 整数;
+        double 浮点;
+        const char *文本;
+        struct {
+            const sy_值 *元素;
+            uint32_t 个数;
+        } 元组;
+        struct {
+            const sy_值 *元素; /* 元组迭代时非空 */
+            uint32_t 个数;
+            uint32_t 下标;
+            int64_t 当前值;
+            int64_t 结束;
+            int64_t 步长;
+        } 迭代器;
+        int 内建;
+    } 数据;
+};
+
+/* 操作码编号：必须与 `嵌入式/导出器/src/main.rs` 的 `操作编号` 完全一致。 */
+enum {
+    SY_操作_装载常量 = 0,
+    SY_操作_装载名称 = 1,
+    SY_操作_存储名称 = 2,
+    SY_操作_装载全局 = 3,
+    SY_操作_存储全局 = 4,
+    SY_操作_装载局部 = 5,
+    SY_操作_存储局部 = 6,
+    SY_操作_弹出值 = 7,
+    SY_操作_复制栈顶 = 8,
+    SY_操作_二元运算 = 9,
+    SY_操作_一元运算 = 10,
+    SY_操作_比较 = 11,
+    SY_操作_跳转 = 12,
+    SY_操作_弹出并假跳转 = 13,
+    SY_操作_弹出并真跳转 = 14,
+    SY_操作_调用 = 15,
+    SY_操作_返回 = 16,
+    SY_操作_构建文本 = 17,
+    SY_操作_构建列表 = 18,
+    SY_操作_构建元组 = 19,
+    SY_操作_取迭代器 = 20,
+    SY_操作_循环迭代 = 21,
+    SY_操作_装载属性 = 22
+};
+
+/* 二元运算 / 一元运算 / 比较的编号：与 `.yc` 编码一致（见 源码/字节码缓存_操作码.rs）。 */
+enum {
+    SY_二元_加 = 0, SY_二元_减 = 1, SY_二元_乘 = 2, SY_二元_矩阵乘 = 3,
+    SY_二元_除 = 4, SY_二元_整除 = 5, SY_二元_取模 = 6, SY_二元_幂 = 7,
+    SY_二元_左移 = 8, SY_二元_右移 = 9, SY_二元_按位或 = 10,
+    SY_二元_按位异或 = 11, SY_二元_按位与 = 12
+};
+enum { SY_一元_非 = 0, SY_一元_正 = 1, SY_一元_负 = 2, SY_一元_按位取反 = 3 };
+enum {
+    SY_比较_相等 = 0, SY_比较_不等 = 1, SY_比较_小于 = 2, SY_比较_小于等于 = 3,
+    SY_比较_大于 = 4, SY_比较_大于等于 = 5, SY_比较_是 = 6, SY_比较_不是 = 7,
+    SY_比较_在 = 8, SY_比较_不在 = 9
+};
+
+/* 内建函数编号。 */
+enum {
+    SY_内建_打印 = 0,
+    SY_内建_范围 = 1,
+    SY_内建_长度 = 2
+};
+
+typedef struct {
+    const char *const *名表;
+    uint32_t 名字数;
+    const sy_值 *常量表;
+    uint32_t 常量数;
+    const unsigned char *操作码;
+    const int *操作数;
+    const int *行号;
+    uint32_t 指令数;
+} sy_程序;
+
+/* 导出器生成的入口程序。 */
+extern const sy_程序 SY_主程序;
+
+/* 运行主程序；返回 0 表示成功，非 0 为错误码。 */
+int sy_运行(const sy_程序 *程序);
+
+/* 以 Python 风格打印一个值（供运行时内部使用）。 */
+void sy_打印值(const sy_值 *值);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* SY_PROGRAM_H */

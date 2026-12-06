@@ -1,0 +1,528 @@
+/* sy_vm.c —— 源语言嵌入式运行时（M1）：整数子集字节码 VM。
+ *
+ * 支持：整数/浮点/文本/元组/范围，加减乘、整除、取模、真除，比较，
+ * 一元运算，跳转，调用内建（打印/范围/长度），取迭代器/循环迭代。
+ * 不支持：函数定义、类、属性、异常、推导式、f-string（遇到即报错）。
+ */
+#include "sy_program.h"
+
+#include <math.h>
+#include <stdio.h>
+#include <string.h>
+
+#define SY_名字上限 256
+
+static sy_值 值栈[SY_栈深];
+static int 栈顶 = 0;
+
+static sy_值 名字空间[SY_名字上限];
+static sy_值 全局空间[SY_名字上限];
+static sy_值 局部空间[SY_栈深];
+
+static char 文本池[SY_文本池大小];
+static size_t 文本偏移 = 0;
+
+static void 报错(const sy_程序 *程序, int 指令号, const char *说明) {
+    int 行 = (指令号 >= 0 && (uint32_t)指令号 < 程序->指令数)
+                 ? 程序->行号[指令号]
+                 : 0;
+    fprintf(stderr, "运行时错误（行 %d）：%s\n", 行, 说明);
+}
+
+static sy_值 值_空(void) {
+    sy_值 v;
+    memset(&v, 0, sizeof v);
+    v.标签 = SY_标签_空;
+    return v;
+}
+
+static sy_值 值_整数(int64_t n) {
+    sy_值 v;
+    memset(&v, 0, sizeof v);
+    v.标签 = SY_标签_整数;
+    v.数据.整数 = n;
+    return v;
+}
+
+static sy_值 值_布尔(int b) {
+    sy_值 v;
+    memset(&v, 0, sizeof v);
+    v.标签 = SY_标签_布尔;
+    v.数据.整数 = b ? 1 : 0;
+    return v;
+}
+
+static sy_值 值_内建(int id) {
+    sy_值 v;
+    memset(&v, 0, sizeof v);
+    v.标签 = SY_标签_内建;
+    v.数据.内建 = id;
+    return v;
+}
+
+static int 假值(const sy_值 *v) {
+    switch (v->标签) {
+        case SY_标签_空: return 1;
+        case SY_标签_布尔: return v->数据.整数 == 0;
+        case SY_标签_整数: return v->数据.整数 == 0;
+        case SY_标签_浮点: return v->数据.浮点 == 0.0;
+        case SY_标签_文本: return v->数据.文本 == NULL || v->数据.文本[0] == '\0';
+        case SY_标签_元组: return v->数据.元组.个数 == 0;
+        default: return 0;
+    }
+}
+
+static int 相等(const sy_值 *a, const sy_值 *b) {
+    if (a->标签 != b->标签) {
+        if ((a->标签 == SY_标签_整数 || a->标签 == SY_标签_浮点) &&
+            (b->标签 == SY_标签_整数 || b->标签 == SY_标签_浮点)) {
+            double x = a->标签 == SY_标签_整数 ? (double)a->数据.整数 : a->数据.浮点;
+            double y = b->标签 == SY_标签_整数 ? (double)b->数据.整数 : b->数据.浮点;
+            return x == y;
+        }
+        return 0;
+    }
+    switch (a->标签) {
+        case SY_标签_空: return 1;
+        case SY_标签_布尔:
+        case SY_标签_整数: return a->数据.整数 == b->数据.整数;
+        case SY_标签_浮点: return a->数据.浮点 == b->数据.浮点;
+        case SY_标签_文本: return strcmp(a->数据.文本, b->数据.文本) == 0;
+        default: return a == b;
+    }
+}
+
+void sy_打印值(const sy_值 *v) {
+    switch (v->标签) {
+        case SY_标签_空: fputs("空", stdout); break;
+        case SY_标签_布尔: fputs(v->数据.整数 ? "真" : "假", stdout); break;
+        case SY_标签_整数: printf("%lld", (long long)v->数据.整数); break;
+        case SY_标签_浮点: {
+            char 缓[64];
+            if (v->数据.浮点 == floor(v->数据.浮点) &&
+                fabs(v->数据.浮点) < 1e15) {
+                snprintf(缓, sizeof 缓, "%.1f", v->数据.浮点);
+            } else {
+                snprintf(缓, sizeof 缓, "%g", v->数据.浮点);
+            }
+            fputs(缓, stdout);
+            break;
+        }
+        case SY_标签_文本: fputs(v->数据.文本, stdout); break;
+        case SY_标签_元组: {
+            uint32_t i;
+            fputc('(', stdout);
+            for (i = 0; i < v->数据.元组.个数; i++) {
+                if (i) fputs(", ", stdout);
+                sy_打印值(&v->数据.元组.元素[i]);
+            }
+            if (v->数据.元组.个数 == 1) fputc(',', stdout);
+            fputc(')', stdout);
+            break;
+        }
+        case SY_标签_内建: fputs("<内建函数>", stdout); break;
+        default: fputs("<?>", stdout); break;
+    }
+}
+
+/* 把值转成文本写进文本池，返回池内偏移；失败返回 0。 */
+static const char *文本化(sy_值 v) {
+    char 缓[64];
+    size_t 长;
+    switch (v.标签) {
+        case SY_标签_文本: return v.数据.文本;
+        case SY_标签_空: return "空";
+        case SY_标签_布尔: return v.数据.整数 ? "真" : "假";
+        case SY_标签_整数:
+            snprintf(缓, sizeof 缓, "%lld", (long long)v.数据.整数);
+            break;
+        case SY_标签_浮点:
+            snprintf(缓, sizeof 缓, "%g", v.数据.浮点);
+            break;
+        default: return "<?>";
+    }
+    长 = strlen(缓) + 1;
+    if (文本偏移 + 长 > sizeof 文本池) return NULL;
+    {
+        char *目 = 文本池 + 文本偏移;
+        memcpy(目, 缓, 长);
+        文本偏移 += 长;
+        return 目;
+    }
+}
+
+static int 运算(int op, const sy_值 *a, const sy_值 *b, sy_值 *出) {
+    long long x, y;
+    if (a->标签 == SY_标签_整数 && b->标签 == SY_标签_整数) {
+        x = a->数据.整数;
+        y = b->数据.整数;
+        switch (op) {
+            case SY_二元_加: *出 = 值_整数(x + y); return 0;
+            case SY_二元_减: *出 = 值_整数(x - y); return 0;
+            case SY_二元_乘: *出 = 值_整数(x * y); return 0;
+            case SY_二元_整除:
+                if (y == 0) return -1;
+                *出 = 值_整数(x / y);
+                return 0;
+            case SY_二元_取模:
+                if (y == 0) return -1;
+                *出 = 值_整数(x % y);
+                return 0;
+            case SY_二元_除: {
+                sy_值 f;
+                memset(&f, 0, sizeof f);
+                f.标签 = SY_标签_浮点;
+                f.数据.浮点 = (double)x / (double)y;
+                *出 = f;
+                return 0;
+            }
+            case SY_二元_左移: *出 = 值_整数(x << y); return 0;
+            case SY_二元_右移: *出 = 值_整数(x >> y); return 0;
+            case SY_二元_按位与: *出 = 值_整数(x & y); return 0;
+            case SY_二元_按位或: *出 = 值_整数(x | y); return 0;
+            case SY_二元_按位异或: *出 = 值_整数(x ^ y); return 0;
+            default: return -2;
+        }
+    }
+    if ((a->标签 == SY_标签_整数 || a->标签 == SY_标签_浮点) &&
+        (b->标签 == SY_标签_整数 || b->标签 == SY_标签_浮点)) {
+        double xf = a->标签 == SY_标签_整数 ? (double)a->数据.整数 : a->数据.浮点;
+        double yf = b->标签 == SY_标签_整数 ? (double)b->数据.整数 : b->数据.浮点;
+        sy_值 f;
+        memset(&f, 0, sizeof f);
+        f.标签 = SY_标签_浮点;
+        switch (op) {
+            case SY_二元_加: f.数据.浮点 = xf + yf; break;
+            case SY_二元_减: f.数据.浮点 = xf - yf; break;
+            case SY_二元_乘: f.数据.浮点 = xf * yf; break;
+            case SY_二元_除: f.数据.浮点 = xf / yf; break;
+            case SY_二元_整除: f.数据.浮点 = floor(xf / yf); break;
+            case SY_二元_取模: f.数据.浮点 = fmod(xf, yf); break;
+            default: return -2;
+        }
+        *出 = f;
+        return 0;
+    }
+    if (op == SY_二元_加 && a->标签 == SY_标签_文本 && b->标签 == SY_标签_文本) {
+        const char *p = 文本化(*a);
+        const char *q = 文本化(*b);
+        size_t 长;
+        sy_值 s;
+        if (!p || !q) return -3;
+        长 = strlen(p) + strlen(q) + 1;
+        if (文本偏移 + 长 > sizeof 文本池) return -3;
+        memcpy(文本池 + 文本偏移, p, strlen(p));
+        memcpy(文本池 + 文本偏移 + strlen(p), q, strlen(q) + 1);
+        memset(&s, 0, sizeof s);
+        s.标签 = SY_标签_文本;
+        s.数据.文本 = 文本池 + 文本偏移;
+        文本偏移 += 长;
+        *出 = s;
+        return 0;
+    }
+    return -2;
+}
+
+static int 比较(int op, const sy_值 *a, const sy_值 *b, sy_值 *出) {
+    int r;
+    if (a->标签 == SY_标签_整数 && b->标签 == SY_标签_整数) {
+        r = (a->数据.整数 > b->数据.整数) - (a->数据.整数 < b->数据.整数);
+    } else if (a->标签 == SY_标签_文本 && b->标签 == SY_标签_文本) {
+        r = strcmp(a->数据.文本, b->数据.文本);
+    } else if ((a->标签 == SY_标签_整数 || a->标签 == SY_标签_浮点) &&
+               (b->标签 == SY_标签_整数 || b->标签 == SY_标签_浮点)) {
+        double x = a->标签 == SY_标签_整数 ? (double)a->数据.整数 : a->数据.浮点;
+        double y = b->标签 == SY_标签_整数 ? (double)b->数据.整数 : b->数据.浮点;
+        r = (x > y) - (x < y);
+    } else {
+        int 同 = 相等(a, b);
+        switch (op) {
+            case SY_比较_相等: *出 = 值_布尔(同); return 0;
+            case SY_比较_不等: *出 = 值_布尔(!同); return 0;
+            default: return -2;
+        }
+    }
+    switch (op) {
+        case SY_比较_相等: *出 = 值_布尔(r == 0); return 0;
+        case SY_比较_不等: *出 = 值_布尔(r != 0); return 0;
+        case SY_比较_小于: *出 = 值_布尔(r < 0); return 0;
+        case SY_比较_小于等于: *出 = 值_布尔(r <= 0); return 0;
+        case SY_比较_大于: *出 = 值_布尔(r > 0); return 0;
+        case SY_比较_大于等于: *出 = 值_布尔(r >= 0); return 0;
+        default: return -2;
+    }
+}
+
+static int 找内建(const char *名) {
+    if (strcmp(名, "打印") == 0) return SY_内建_打印;
+    if (strcmp(名, "范围") == 0) return SY_内建_范围;
+    if (strcmp(名, "长度") == 0) return SY_内建_长度;
+    return -1;
+}
+
+int sy_运行(const sy_程序 *程序) {
+    uint32_t 指 = 0;
+    int 返回码 = 0;
+
+    while (指 < 程序->指令数) {
+        unsigned char 码 = 程序->操作码[指];
+        int 参 = 程序->操作数[指];
+        switch (码) {
+            case SY_操作_装载常量:
+                if ((uint32_t)参 >= 程序->常量数) { 报错(程序, (int)指, "常量下标越界"); 返回码 = 3; goto 结束; }
+                if (栈顶 >= (int)SY_栈深) { 报错(程序, (int)指, "值栈溢出"); 返回码 = 3; goto 结束; }
+                值栈[栈顶++] = 程序->常量表[参];
+                break;
+            case SY_操作_装载名称: {
+                sy_值 v;
+                if ((uint32_t)参 >= 程序->名字数) { 报错(程序, (int)指, "名字下标越界"); 返回码 = 3; goto 结束; }
+                v = 名字空间[参];
+                if (v.标签 == SY_标签_空) {
+                    int 内建号 = 找内建(程序->名表[参]);
+                    if (内建号 < 0) { 报错(程序, (int)指, "名字未定义"); 返回码 = 3; goto 结束; }
+                    v = 值_内建(内建号);
+                }
+                值栈[栈顶++] = v;
+                break;
+            }
+            case SY_操作_存储名称:
+                if (栈顶 <= 0) { 报错(程序, (int)指, "栈下溢"); 返回码 = 3; goto 结束; }
+                名字空间[参] = 值栈[--栈顶];
+                break;
+            case SY_操作_装载全局: {
+                sy_值 v = 全局空间[参];
+                if (v.标签 == SY_标签_空) {
+                    int 内建号 = 找内建(程序->名表[参]);
+                    if (内建号 < 0) { 报错(程序, (int)指, "全局名未定义"); 返回码 = 3; goto 结束; }
+                    v = 值_内建(内建号);
+                }
+                值栈[栈顶++] = v;
+                break;
+            }
+            case SY_操作_存储全局:
+                全局空间[参] = 值栈[--栈顶];
+                break;
+            case SY_操作_装载局部:
+                值栈[栈顶++] = 局部空间[参];
+                break;
+            case SY_操作_存储局部:
+                局部空间[参] = 值栈[--栈顶];
+                break;
+            case SY_操作_弹出值:
+                栈顶--;
+                break;
+            case SY_操作_复制栈顶:
+                值栈[栈顶] = 值栈[栈顶 - 1];
+                栈顶++;
+                break;
+            case SY_操作_二元运算: {
+                sy_值 a, b, 出;
+                int r;
+                if (栈顶 < 2) { 报错(程序, (int)指, "栈下溢"); 返回码 = 3; goto 结束; }
+                b = 值栈[--栈顶];
+                a = 值栈[--栈顶];
+                r = 运算(参, &a, &b, &出);
+                if (r == -1) { 报错(程序, (int)指, "除零"); 返回码 = 4; goto 结束; }
+                if (r < 0) { 报错(程序, (int)指, "不支持的操作数类型"); 返回码 = 4; goto 结束; }
+                值栈[栈顶++] = 出;
+                break;
+            }
+            case SY_操作_一元运算: {
+                sy_值 a, 出;
+                a = 值栈[--栈顶];
+                if (a.标签 != SY_标签_整数) { 报错(程序, (int)指, "一元运算仅支持整数"); 返回码 = 4; goto 结束; }
+                switch (参) {
+                    case SY_一元_非: 出 = 值_布尔(假值(&a)); break;
+                    case SY_一元_正: 出 = a; break;
+                    case SY_一元_负: 出 = 值_整数(-a.数据.整数); break;
+                    case SY_一元_按位取反: 出 = 值_整数(~a.数据.整数); break;
+                    default: 出 = 值_空(); break;
+                }
+                值栈[栈顶++] = 出;
+                break;
+            }
+            case SY_操作_比较: {
+                sy_值 a, b, 出;
+                int r;
+                b = 值栈[--栈顶];
+                a = 值栈[--栈顶];
+                r = 比较(参, &a, &b, &出);
+                if (r < 0) { 报错(程序, (int)指, "不支持的比较"); 返回码 = 4; goto 结束; }
+                值栈[栈顶++] = 出;
+                break;
+            }
+            case SY_操作_跳转:
+                指 = (uint32_t)参;
+                continue;
+            case SY_操作_弹出并假跳转: {
+                sy_值 v = 值栈[--栈顶];
+                if (假值(&v)) { 指 = (uint32_t)参; continue; }
+                break;
+            }
+            case SY_操作_弹出并真跳转: {
+                sy_值 v = 值栈[--栈顶];
+                if (!假值(&v)) { 指 = (uint32_t)参; continue; }
+                break;
+            }
+            case SY_操作_调用: {
+                int 参数量 = 参;
+                sy_值 被调 = 值栈[栈顶 - 1 - 参数量];
+                if (被调.标签 != SY_标签_内建) { 报错(程序, (int)指, "M1 只能调用内建函数"); 返回码 = 4; goto 结束; }
+                switch (被调.数据.内建) {
+                    case SY_内建_打印: {
+                        int i;
+                        for (i = 0; i < 参数量; i++) {
+                            if (i) fputc(' ', stdout);
+                            sy_打印值(&值栈[栈顶 - 参数量 + i]);
+                        }
+                        fputc('\n', stdout);
+                        栈顶 -= 参数量 + 1;
+                        值栈[栈顶++] = 值_空();
+                        break;
+                    }
+                    case SY_内建_范围: {
+                        sy_值 开始 = 值_整数(0), 结束;
+                        int 起 = 栈顶 - 参数量;
+                        if (参数量 < 1 || 参数量 > 2) { 报错(程序, (int)指, "范围参数个数"); 返回码 = 4; goto 结束; }
+                        if (参数量 == 2) 开始 = 值栈[起];
+                        结束 = 值栈[栈顶 - 1];
+                        if (开始.标签 != SY_标签_整数 || 结束.标签 != SY_标签_整数) {
+                            报错(程序, (int)指, "范围仅支持整数"); 返回码 = 4; goto 结束;
+                        }
+                        栈顶 -= 参数量 + 1;
+                        {
+                            sy_值 v;
+                            memset(&v, 0, sizeof v);
+                            v.标签 = SY_标签_迭代器;
+                            v.数据.迭代器.当前值 = 开始.数据.整数;
+                            v.数据.迭代器.结束 = 结束.数据.整数;
+                            v.数据.迭代器.步长 = 1;
+                            v.数据.迭代器.元素 = NULL;
+                            值栈[栈顶++] = v;
+                        }
+                        break;
+                    }
+                    case SY_内建_长度: {
+                        sy_值 x = 值栈[栈顶 - 1];
+                        long long 长;
+                        if (x.标签 == SY_标签_文本) 长 = (long long)strlen(x.数据.文本);
+                        else if (x.标签 == SY_标签_元组) 长 = (long long)x.数据.元组.个数;
+                        else { 报错(程序, (int)指, "长度不支持该类型"); 返回码 = 4; goto 结束; }
+                        栈顶 -= 参数量 + 1;
+                        值栈[栈顶++] = 值_整数(长);
+                        break;
+                    }
+                    default:
+                        报错(程序, (int)指, "未知内建函数"); 返回码 = 4; goto 结束;
+                }
+                break;
+            }
+            case SY_操作_返回: {
+                sy_值 v = 值栈[--栈顶];
+                (void)v;
+                goto 结束;
+            }
+            case SY_操作_构建文本: {
+                int n = 参;
+                int 起 = 栈顶 - n;
+                size_t 长 = 0;
+                int i;
+                sy_值 s;
+                for (i = 0; i < n; i++) {
+                    const char *p = 文本化(值栈[起 + i]);
+                    if (!p) { 报错(程序, (int)指, "文本池溢出"); 返回码 = 5; goto 结束; }
+                    长 += strlen(p);
+                }
+                if (文本偏移 + 长 + 1 > sizeof 文本池) { 报错(程序, (int)指, "文本池溢出"); 返回码 = 5; goto 结束; }
+                {
+                    char *目 = 文本池 + 文本偏移;
+                    for (i = 0; i < n; i++) {
+                        const char *p = 文本化(值栈[起 + i]);
+                        memcpy(目, p, strlen(p));
+                        目 += strlen(p);
+                    }
+                    *目 = '\0';
+                    memset(&s, 0, sizeof s);
+                    s.标签 = SY_标签_文本;
+                    s.数据.文本 = 文本池 + 文本偏移;
+                    文本偏移 += 长 + 1;
+                }
+                栈顶 = 起;
+                值栈[栈顶++] = s;
+                break;
+            }
+            case SY_操作_取迭代器: {
+                sy_值 x = 值栈[--栈顶];
+                sy_值 it;
+                memset(&it, 0, sizeof it);
+                it.标签 = SY_标签_迭代器;
+                if (x.标签 == SY_标签_迭代器) {
+                    it = x;
+                } else if (x.标签 == SY_标签_元组) {
+                    it.数据.迭代器.元素 = x.数据.元组.元素;
+                    it.数据.迭代器.个数 = x.数据.元组.个数;
+                    it.数据.迭代器.下标 = 0;
+                } else if (x.标签 == SY_标签_文本) {
+                    报错(程序, (int)指, "文本迭代 M1 未实现"); 返回码 = 4; goto 结束;
+                } else {
+                    报错(程序, (int)指, "该类型不可迭代"); 返回码 = 4; goto 结束;
+                }
+                值栈[栈顶++] = it;
+                break;
+            }
+            case SY_操作_循环迭代: {
+                sy_值 *it = &值栈[栈顶 - 1];
+                int 有 = 0;
+                if (it->标签 != SY_标签_迭代器) { 报错(程序, (int)指, "迭代栈顶不是迭代器"); 返回码 = 4; goto 结束; }
+                if (it->数据.迭代器.元素) {
+                    if (it->数据.迭代器.下标 < it->数据.迭代器.个数) {
+                        值栈[栈顶++] = it->数据.迭代器.元素[it->数据.迭代器.下标++];
+                        有 = 1;
+                    }
+                } else if (it->数据.迭代器.步长 > 0
+                               ? it->数据.迭代器.当前值 < it->数据.迭代器.结束
+                               : it->数据.迭代器.当前值 > it->数据.迭代器.结束) {
+                    值栈[栈顶++] = 值_整数(it->数据.迭代器.当前值);
+                    it->数据.迭代器.当前值 += it->数据.迭代器.步长;
+                    有 = 1;
+                }
+                if (!有) {
+                    栈顶--;
+                    指 = (uint32_t)参;
+                    continue;
+                }
+                break;
+            }
+            case SY_操作_构建元组: {
+                int n = 参;
+                int 起 = 栈顶 - n;
+                sy_值 v;
+                /* M1：元组只允许常量元素（导出器已把常量元组放进常量池），
+                   运行时构造元组指向值栈会失效，这里只支持 n==0。 */
+                if (n != 0) { 报错(程序, (int)指, "M1 暂不支持运行时构造元组"); 返回码 = 4; goto 结束; }
+                memset(&v, 0, sizeof v);
+                v.标签 = SY_标签_元组;
+                v.数据.元组.元素 = NULL;
+                v.数据.元组.个数 = 0;
+                栈顶 = 起;
+                值栈[栈顶++] = v;
+                break;
+            }
+            case SY_操作_构建列表:
+            case SY_操作_装载属性:
+                报错(程序, (int)指, "M1 暂不支持该操作");
+                返回码 = 4;
+                goto 结束;
+            default:
+                报错(程序, (int)指, "未知操作码");
+                返回码 = 4;
+                goto 结束;
+        }
+        指++;
+        if (栈顶 > (int)SY_栈深) { 报错(程序, (int)指, "值栈溢出"); 返回码 = 3; goto 结束; }
+    }
+
+结束:
+    fflush(stdout);
+    return 返回码;
+}

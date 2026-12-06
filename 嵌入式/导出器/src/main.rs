@@ -1,18 +1,21 @@
-//! 嵌入式导出器（M0）：把 `.y` 编译成桌面字节码，打印摘要或反汇编。
-//!
-//! 它**不自己实现**词法/语法/编译，而是直接调用桌面的
-//! `解析器 → 符号表 → 编译器` 管线——同一份语义，导出结果才可信。
+//! 嵌入式导出器：把 `.y` 编译成桌面字节码，打印摘要 / 反汇编 / 生成 MCU 可用的 C 数据。
 //!
 //! 用法：
-//!   导出器 <文件.y>             # 打印代码对象摘要（M1 规划用）
-//!   导出器 <文件.y> --反汇编     # 打印与 `源语言.exe --反汇编` 逐字节一致的文本
+//!   导出器 <文件.y>                  # 打印代码对象摘要
+//!   导出器 <文件.y> --反汇编          # 打印与 `源语言.exe --反汇编` 逐字节一致的文本
+//!   导出器 <文件.y> --输出 <输出.c>   # 生成 `sy_program.h` 约定的 C 数据（M1）
 
 use std::collections::BTreeMap;
+use std::fmt::Write as _;
 use std::process::ExitCode;
+
+use yuanyu::字节码::{操作, 代码对象};
+use yuanyu::语法树::{一元运算, 二元运算, 比较运算};
+use yuanyu::值;
 
 /// 递归统计：代码对象个数、指令总数、各操作码出现次数。
 fn 汇总(
-    码: &yuanyu::字节码::代码对象,
+    码: &代码对象,
     统计: &mut BTreeMap<String, usize>,
     对象数: &mut usize,
     指令数: &mut usize,
@@ -28,15 +31,208 @@ fn 汇总(
 }
 
 /// `操作` 的 Debug 形如 `装载常量(0)` / `压入处理器 { .. }`，这里只取变体名。
-fn 操作名(操作: &yuanyu::字节码::操作) -> String {
+fn 操作名(操作: &操作) -> String {
     let 文 = format!("{:?}", 操作);
     let 切点 = 文.find(|c| c == '(' || c == '{' || c == ' ');
     切点.map_or(文.clone(), |i| 文[..i].to_string())
 }
 
 fn 用法() {
-    eprintln!("用法：导出器 <文件.y> [--反汇编]");
-    eprintln!("  --反汇编   打印与桌面 `源语言.exe --反汇编` 完全一致的反汇编文本");
+    eprintln!("用法：导出器 <文件.y> [--反汇编 | --输出 <输出.c>]");
+    eprintln!("  --反汇编       打印与桌面 `源语言.exe --反汇编` 完全一致的反汇编文本");
+    eprintln!("  --输出 <路径>  生成嵌入式运行时约定格式的 C 源码（M1 子集）");
+}
+
+/// 导出用操作码编号（与 `嵌入式/运行时/sy_program.h` 中的 `SY_操作_*` 一一对应）。
+fn 操作编号(o: &操作) -> Option<(u8, i32)> {
+    Some(match o {
+        操作::装载常量(i) => (0, *i as i32),
+        操作::装载名称(i) => (1, *i as i32),
+        操作::存储名称(i) => (2, *i as i32),
+        操作::装载全局(i) => (3, *i as i32),
+        操作::存储全局(i) => (4, *i as i32),
+        操作::装载局部(i) => (5, *i as i32),
+        操作::存储局部(i) => (6, *i as i32),
+        操作::弹出值 => (7, 0),
+        操作::复制栈顶 => (8, 0),
+        操作::二元运算(x) => (9, 二元运算编号(x)),
+        操作::一元运算(x) => (10, 一元运算编号(x)),
+        操作::比较(x) => (11, 比较运算编号(x)),
+        操作::跳转(t) => (12, *t as i32),
+        操作::弹出并假跳转(t) => (13, *t as i32),
+        操作::弹出并真跳转(t) => (14, *t as i32),
+        操作::调用(n) => (15, *n as i32),
+        操作::返回 => (16, 0),
+        操作::构建文本(n) => (17, *n as i32),
+        操作::构建列表(n) => (18, *n as i32),
+        操作::构建元组(n) => (19, *n as i32),
+        操作::取迭代器 => (20, 0),
+        操作::循环迭代(t) => (21, *t as i32),
+        操作::装载属性(i) => (22, *i as i32),
+        _ => return None,
+    })
+}
+
+fn 二元运算编号(x: &二元运算) -> i32 {
+    match x {
+        二元运算::加 => 0,
+        二元运算::减 => 1,
+        二元运算::乘 => 2,
+        二元运算::矩阵乘 => 3,
+        二元运算::除 => 4,
+        二元运算::整除 => 5,
+        二元运算::取模 => 6,
+        二元运算::幂 => 7,
+        二元运算::左移 => 8,
+        二元运算::右移 => 9,
+        二元运算::按位或 => 10,
+        二元运算::按位异或 => 11,
+        二元运算::按位与 => 12,
+    }
+}
+
+fn 一元运算编号(x: &一元运算) -> i32 {
+    match x {
+        一元运算::非 => 0,
+        一元运算::正 => 1,
+        一元运算::负 => 2,
+        一元运算::按位取反 => 3,
+    }
+}
+
+fn 比较运算编号(x: &比较运算) -> i32 {
+    match x {
+        比较运算::相等 => 0,
+        比较运算::不等 => 1,
+        比较运算::小于 => 2,
+        比较运算::小于等于 => 3,
+        比较运算::大于 => 4,
+        比较运算::大于等于 => 5,
+        比较运算::是 => 6,
+        比较运算::不是 => 7,
+        比较运算::在 => 8,
+        比较运算::不在 => 9,
+    }
+}
+
+/// 把文本转成 C 字符串字面量，非 ASCII 用三位八进制转义（UTF-8 字节）。
+fn c文本(s: &str) -> String {
+    let mut 出 = String::from("\"");
+    for b in s.as_bytes() {
+        match b {
+            b'"' => 出.push_str("\\\""),
+            b'\\' => 出.push_str("\\\\"),
+            b'\n' => 出.push_str("\\n"),
+            b'\r' => 出.push_str("\\r"),
+            b'\t' => 出.push_str("\\t"),
+            0x20..=0x7e => 出.push(*b as char),
+            _ => {
+                let _ = write!(出, "\\{:03o}", b);
+            }
+        }
+    }
+    出.push('"');
+    出
+}
+
+/// 常量池 → C 定义；返回（常量表初始化项, 额外定义）。
+fn 常量定义(常量表: &[值]) -> Result<(Vec<String>, String), String> {
+    let mut 项 = Vec::new();
+    let mut 附加 = String::new();
+    for (i, 常) in 常量表.iter().enumerate() {
+        let 表达式 = 常量表达式(常, i, &mut 附加)?;
+        项.push(表达式);
+    }
+    Ok((项, 附加))
+}
+
+fn 常量表达式(v: &值, id: usize, 附加: &mut String) -> Result<String, String> {
+    Ok(match v {
+        值::空 => "{ .标签 = SY_标签_空, .数据 = { .整数 = 0 } }".to_string(),
+        值::布尔(b) => format!(
+            "{{ .标签 = SY_标签_布尔, .数据 = {{ .整数 = {} }} }}",
+            if *b { 1 } else { 0 }
+        ),
+        值::整数(n) => format!(
+            "{{ .标签 = SY_标签_整数, .数据 = {{ .整数 = {}LL }} }}",
+            n
+        ),
+        值::浮点(x) => format!(
+            "{{ .标签 = SY_标签_浮点, .数据 = {{ .浮点 = {:?} }} }}",
+            x
+        ),
+        值::文本(s) => {
+            let 名 = format!("文本池_{}", id);
+            let _ = writeln!(附加, "static const char {}[] = {};", 名, c文本(s));
+            format!("{{ .标签 = SY_标签_文本, .数据 = {{ .文本 = {} }} }}", 名)
+        }
+        值::元组(项) => {
+            let 名 = format!("元组池_{}_元素", id);
+            let mut 元素 = Vec::new();
+            for (j, 元) in 项.iter().enumerate() {
+                元素.push(常量表达式(元, id * 100 + j, 附加)?);
+            }
+            let _ = writeln!(
+                附加,
+                "static const sy_值 {}[] = {{ {} }};",
+                名,
+                元素.join(", ")
+            );
+            format!(
+                "{{ .标签 = SY_标签_元组, .数据 = {{ .元组 = {{ {}, {} }} }} }}",
+                名,
+                项.len()
+            )
+        }
+        其他 => return Err(format!("M1 暂不支持该常量：{:?}", 其他)),
+    })
+}
+
+fn 生成C(路径: &str, 码: &代码对象) -> Result<String, String> {
+    if !码.代码表.is_empty() {
+        return Err("M1 暂不支持函数/类定义（代码表非空）".to_string());
+    }
+    let (常量项, 常量附加) = 常量定义(&码.常量表)?;
+    let mut 出 = String::new();
+    let _ = writeln!(出, "/* 由 嵌入式/导出器 生成，勿手改。源文件：{} */", 路径);
+    let _ = writeln!(出, "#include \"sy_program.h\"");
+    let _ = writeln!(出);
+    出.push_str(&常量附加);
+
+    let mut 操作码 = Vec::new();
+    let mut 操作数 = Vec::new();
+    let mut 行号 = Vec::new();
+    for 指 in &码.指令表 {
+        let (op, 参) = 操作编号(&指.操作码)
+            .ok_or_else(|| format!("M1 暂不支持操作：{:?}", 指.操作码))?;
+        操作码.push(op);
+        操作数.push(参);
+        行号.push(指.行 as i32);
+    }
+
+    let _ = writeln!(出, "static const char* const 名表[] = {{ {} }};",
+        if 码.名称表.is_empty() { "空指针".to_string() } else {
+            码.名称表.iter().map(|n| c文本(n)).collect::<Vec<_>>().join(", ")
+        });
+    let _ = writeln!(出, "static const sy_值 常量表[] = {{ {} }};", 常量项.join(", "));
+    let _ = writeln!(出, "static const unsigned char 操作码表[] = {{ {} }};",
+        操作码.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(", "));
+    let _ = writeln!(出, "static const int 操作数表[] = {{ {} }};",
+        操作数.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(", "));
+    let _ = writeln!(出, "static const int 行表[] = {{ {} }};",
+        行号.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(", "));
+    let _ = writeln!(出);
+    let _ = writeln!(出, "const sy_程序 SY_主程序 = {{");
+    let _ = writeln!(出, "    .名表 = 名表,");
+    let _ = writeln!(出, "    .名字数 = {},", 码.名称表.len());
+    let _ = writeln!(出, "    .常量表 = 常量表,");
+    let _ = writeln!(出, "    .常量数 = {},", 码.常量表.len());
+    let _ = writeln!(出, "    .操作码 = 操作码表,");
+    let _ = writeln!(出, "    .操作数 = 操作数表,");
+    let _ = writeln!(出, "    .行号 = 行表,");
+    let _ = writeln!(出, "    .指令数 = {},", 码.指令表.len());
+    let _ = writeln!(出, "}};");
+    Ok(出)
 }
 
 fn main() -> ExitCode {
@@ -44,9 +240,17 @@ fn main() -> ExitCode {
 
     let mut 文件名: Option<String> = None;
     let mut 要反汇编 = false;
+    let mut 输出路径: Option<String> = None;
+    let mut 等输出 = false;
     for a in &实参 {
+        if 等输出 {
+            输出路径 = Some(a.clone());
+            等输出 = false;
+            continue;
+        }
         match a.as_str() {
             "--反汇编" | "--dis" => 要反汇编 = true,
+            "--输出" | "-o" => 等输出 = true,
             "-h" | "--帮助" | "--help" => {
                 用法();
                 return ExitCode::SUCCESS;
@@ -58,6 +262,10 @@ fn main() -> ExitCode {
                 return ExitCode::FAILURE;
             }
         }
+    }
+    if 等输出 {
+        eprintln!("错误：--输出 需要一个路径");
+        return ExitCode::FAILURE;
     }
 
     let Some(路径) = 文件名 else {
@@ -73,7 +281,6 @@ fn main() -> ExitCode {
         }
     };
 
-    // 与桌面 `编译源码` 完全一致的管线。
     let 模块 = match yuanyu::解析器::解析_源码(&来源, &路径) {
         Ok(m) => m,
         Err(e) => {
@@ -89,6 +296,23 @@ fn main() -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
+
+    if let Some(输出) = 输出路径 {
+        match 生成C(&路径, &代码值) {
+            Ok(文本) => {
+                if let Err(e) = std::fs::write(&输出, 文本) {
+                    eprintln!("错误：写不了 {}：{}", 输出, e);
+                    return ExitCode::FAILURE;
+                }
+                println!("已生成：{}", 输出);
+                return ExitCode::SUCCESS;
+            }
+            Err(e) => {
+                eprintln!("导出失败：{}", e);
+                return ExitCode::FAILURE;
+            }
+        }
+    }
 
     if 要反汇编 {
         println!("{}", 代码值.反汇编文本());
