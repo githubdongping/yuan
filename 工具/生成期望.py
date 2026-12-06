@@ -2461,6 +2461,45 @@ print("42".zfill(5), "42".ljust(5, "-"), "42".rjust(5, "-"), "42".center(6, "-")
 print("5a".isalnum(), "  \t\n".strip() == "")
 """
 
+CASES['153_分数与复数'] = r"""
+from fractions import Fraction
+c = complex(3, 4)
+print(c.real, c.imag, abs(c))
+print(c + complex(1, -1))
+print(c * 2)
+print(c.conjugate())
+print(c == complex(3, 4))
+print(complex(1, 2) + complex(3, 4))
+f = Fraction(1, 3)
+print(f, f + Fraction(1, 6))
+print(Fraction(2, 4).numerator, Fraction(2, 4).denominator)
+print(float(f))
+print(Fraction(1, 2) * 4)
+print(Fraction(3, 2) > Fraction(1, 2))
+"""
+
+CASES['154_十进制运算'] = r"""
+from decimal import Decimal
+d = Decimal("0.1")
+print(d + Decimal("0.2"))
+print(Decimal("1.5") * 2)
+print(Decimal("2.675"))
+print(Decimal("1.1") - Decimal("0.1"))
+print(Decimal("3.0") / Decimal("1.5"))
+print(Decimal("1.05") + Decimal("-1.05"))
+"""
+
+CASES['155_数据交换往返'] = r"""
+import json
+数据 = {"版本": 1, "标签": ["a", "b"]}
+s = json.dumps(数据)
+恢复 = json.loads(s)
+print(恢复["版本"], len(恢复["标签"]), 恢复["标签"][0])
+print(int(len(s) > 0))
+原 = json.loads('[1, 2.5, true, null, "x"]')
+print(原[0], 原[1], int(原[2]), int(原[3] is None), 原[4])
+"""
+
 for name, code in CASES.items():
     src = os.path.join(tmp, name + '.py')
     io.open(src, 'w', encoding='utf-8', newline='').write(code)

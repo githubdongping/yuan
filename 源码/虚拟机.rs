@@ -347,6 +347,7 @@ impl 虚拟机 {
             值::整数(i) => Ok(*i as f64),
             值::布尔(b) => Ok(*b as i64 as f64),
             值::大整数(b) => Ok(b.到_f64()),
+            值::分数(n, d) => Ok(*n as f64 / *d as f64),
             值::文本(s) => s.trim().parse::<f64>().map_err(|_| {
                 self.构造运行时错误("ValueError", format!("无法把文本“{}”转换成浮点数", s))
             }),
@@ -5646,6 +5647,9 @@ impl 虚拟机 {
                 }
                 if let 值::大整数(b) = &v {
                     return Ok(值::浮点(b.到_f64()));
+                }
+                if let 值::分数(n, d) = &v {
+                    return Ok(值::浮点(*n as f64 / *d as f64));
                 }
                 return Ok(值::浮点(v.取数值().map(|n| n.取浮点()).unwrap_or(0.0)));
             }
