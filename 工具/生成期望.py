@@ -2586,6 +2586,29 @@ print(len(乙["数"]))
 print(len(丁["数"]))
 """
 
+CASES['160_迭代工具进阶'] = r"""
+import itertools
+
+def 匿名(*args):
+    return args[-1]
+
+_链 = itertools.chain([1, 2], [3, 4])
+print(list(_链))
+print(list(itertools.islice([0, 1, 2, 3, 4], 3)))
+print(list(itertools.repeat(9, 3)))
+print(list(itertools.accumulate([1, 2, 3, 4])))
+print(list(itertools.accumulate([1, 2, 3], lambda a, b: a * b)))
+print(list(itertools.combinations([1, 2, 3], 2)))
+print(list(itertools.permutations([1, 2], 2)))
+print(list(itertools.product([1, 2], [3, 4])))
+print(list(itertools.takewhile(lambda x: x < 5, [1, 2, 5, 1])))
+print(list(itertools.dropwhile(lambda x: x < 5, [1, 2, 5, 1])))
+print(list(itertools.pairwise([1, 2, 3])))
+print(list(itertools.compress([1, 2, 3, 4], [True, False, True, False])))
+print([(k, tuple(g)) for k, g in itertools.groupby([1, 1, 2, 3, 3])])
+print(list(itertools.filterfalse(lambda x: x > 2, [1, 3, 4])))
+"""
+
 for name, code in CASES.items():
     src = os.path.join(tmp, name + '.py')
     io.open(src, 'w', encoding='utf-8', newline='').write(code)
