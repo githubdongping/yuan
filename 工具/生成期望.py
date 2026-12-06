@@ -3716,6 +3716,21 @@ print("中文测试".zfill(8))
 """
 
 
+CASES['206_正则标志'] = r"""
+import re
+print(int(bool(re.search("abc", "ABC", re.I))))
+print(re.search("abc", "xxABCyy", re.I).group())
+print("|".join(re.findall("a", "AaA", re.I | re.M)))
+print(re.sub("a", "X", "aAbB", flags=re.I))
+print("|".join(re.split("a", "aAbB", flags=re.I)))
+print(int(bool(re.fullmatch("a+", "AAA", flags=re.I))))
+m = re.search(r"([a-z]+)", "AB12", re.I)
+print("|".join([m.group(0)] + list(m.groups())))
+print(int(bool(re.search("abc", "ABC"))))
+print("|".join(re.findall(r"\d+", "a12b345")))
+"""
+
+
 for name, code in CASES.items():
     src = os.path.join(tmp, name + '.py')
     io.open(src, 'w', encoding='utf-8', newline='').write(code)
