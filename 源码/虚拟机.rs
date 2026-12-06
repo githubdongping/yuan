@@ -3155,47 +3155,51 @@ impl 虚拟机 {
                     }
                     值::切片 { .. } => {
                         let 新值条目集 = self.迭代为列表(&值)?;
-                        let 旧值 = 项目.clone();
-                        let (起点, 停止值, 状态) = self.切片边界(旧值.len(), 下标)?;
-                        let n = 旧值.len() as i64;
-                        // 收集被替换的位置。
+                        let (起点, 停止值, 状态) = self.切片边界(项目.len(), 下标)?;
+                        if 状态 == 1 {
+                            // 普通切片：整段替换，长度可变（与 CPython 一致）。
+                            let 起 = 起点.max(0) as usize;
+                            let 止 = 停止值.max(0) as usize;
+                            let n = 项目.len();
+                            let 起 = 起.min(n);
+                            let 止 = 止.max(起).min(n);
+                            项目.splice(起..止, 新值条目集.into_iter());
+                            return Ok(());
+                        }
+                        // 扩展切片：长度必须与目标位置数一致。
                         let mut 目标集: Vec<i64> = Vec::new();
                         let mut i = 起点;
                         if 状态 > 0 {
-                            while i < 停止值 && i < n {
+                            while i < 停止值 {
                                 目标集.push(i);
                                 i += 状态;
                             }
                         } else {
-                            while i > 停止值 && i >= 0 {
+                            while i > 停止值 {
                                 目标集.push(i);
                                 i += 状态;
                             }
                         }
-                        let mut 输出: Vec<值> = Vec::new();
-                        let mut 迭代项 = 旧值.into_iter();
-                        let mut 新值迭代值 = 新值条目集.into_iter();
-                        let mut t = 0usize;
-                        let mut 位置 = 0i64;
-                        // 先复制到第一个替换点之前的部分。
-                        while t < 目标集.len() && 位置 < 目标集[t] {
-                            输出.push(迭代项.next().unwrap_or(值::空));
-                            位置 += 1;
+                        if 目标集.len() != 新值条目集.len() {
+                            return Err(self.构造运行时错误(
+                                "ValueError",
+                                format!(
+                                    "扩展切片赋值长度不匹配：目标 {} 个，给 {} 个",
+                                    目标集.len(),
+                                    新值条目集.len()
+                                ),
+                            ));
                         }
-                        while t < 目标集.len() {
-                            输出.push(新值迭代值.next().unwrap_or(值::空));
-                            // 跳过被替换的旧元素。
-                            if 位置 < n {
-                                迭代项.next();
+                        for (位置, 新项) in 目标集.into_iter().zip(新值条目集.into_iter()) {
+                            let 位置 = if 位置 < 0 {
+                                位置 + 项目.len() as i64
+                            } else {
+                                位置
+                            };
+                            if 位置 >= 0 && (位置 as usize) < 项目.len() {
+                                项目[位置 as usize] = 新项;
                             }
-                            位置 += 1;
-                            t += 1;
                         }
-                        // 复制剩余部分。
-                        for x in 迭代项 {
-                            输出.push(x);
-                        }
-                        *项目 = 输出;
                         Ok(())
                     }
                     其他 => Err(self.构造运行时错误(
@@ -3353,6 +3357,30 @@ impl 虚拟机 {
                             ));
                         }
                         项目.remove(i as usize);
+                        Ok(())
+                    }
+                    值::切片 { .. } => {
+                        let (起点, 停止值, 状态) = self.切片边界(项目.len(), 下标)?;
+                        let mut 目标集: Vec<i64> = Vec::new();
+                        let mut i = 起点;
+                        if 状态 > 0 {
+                            while i < 停止值 {
+                                目标集.push(i);
+                                i += 状态;
+                            }
+                        } else {
+                            while i > 停止值 {
+                                目标集.push(i);
+                                i += 状态;
+                            }
+                        }
+                        // 从后往前删，避免下标漂移。
+                        目标集.sort_unstable();
+                        for 位置 in 目标集.into_iter().rev() {
+                            if 位置 >= 0 && (位置 as usize) < 项目.len() {
+                                项目.remove(位置 as usize);
+                            }
+                        }
                         Ok(())
                     }
                     其他 => Err(self.构造运行时错误(

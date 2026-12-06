@@ -691,20 +691,25 @@ fn 收集候选(虚机: &mut 虚拟机, 实参: &[值]) -> Result<Vec<值>, 运�
 
 fn 取极值(虚机: &mut 虚拟机, 实参: Vec<值>, want_max: bool, 英文值: &str) -> Result<值, 运行时错误> {
     let 候选集 = 收集候选(虚机, &实参)?;
+    // 关键字 `键=`/`key=`（先映射再比较）与 `默认=`/`default=`（空序列时的返回值）。
+    let 关键字 = std::mem::take(&mut 虚机.待定关键字);
+    let mut 键值: Option<值> = None;
+    let mut 默认值: Option<值> = None;
+    for (k, v) in 关键字 {
+        match k.as_str() {
+            "键" | "key" => 键值 = Some(v),
+            "默认" | "default" => 默认值 = Some(v),
+            _ => return Err(类型错误(format!("{}() 不支持关键字参数 “{}”", 英文值, k))),
+        }
+    }
     if 候选集.is_empty() {
+        if let Some(d) = 默认值 {
+            return Ok(d);
+        }
         return Err(运行时错误::新建(
             "ValueError",
             format!("{}()：参数为空", 英文值),
         ));
-    }
-    // 关键字 `键=`/`key=`：先映射再比较（与 CPython 的 key= 一致）。
-    let 关键字 = std::mem::take(&mut 虚机.待定关键字);
-    let mut 键值: Option<值> = None;
-    for (k, v) in 关键字 {
-        match k.as_str() {
-            "键" | "key" => 键值 = Some(v),
-            _ => return Err(类型错误(format!("{}() 不支持关键字参数 “{}”", 英文值, k))),
-        }
     }
     let 键函数 = |虚机: &mut 虚拟机, v: &值| -> Result<值, 运行时错误> {
         match &键值 {

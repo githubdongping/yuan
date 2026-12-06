@@ -2835,6 +2835,77 @@ print(数)
 print(甲)
 """
 
+CASES['174_切片赋值与删除'] = r"""
+甲 = [1, 2, 3, 4]
+甲[1:3] = [9]
+print(甲)
+
+乙 = [1, 2, 3, 4, 5]
+del 乙[1:3]
+print(乙)
+
+丙 = [1, 2, 3, 4]
+丙[::2] = [9, 8]
+print(丙)
+
+丁 = [1, 2, 3]
+try:
+    丁[::2] = [7]
+except ValueError:
+    print("长度不匹配")
+
+戊 = [0] * 5
+戊[1:4] = []
+print(戊)
+
+己 = [1, 2, 3, 4, 5]
+del 己[::2]
+print(己)
+
+庚 = [1, 2, 3]
+庚[0:0] = [0]
+print(庚)
+"""
+
+CASES['175_复制语义与默认值'] = r"""
+import copy as 复制
+
+
+def 负(x):
+    return -x
+
+
+class 盒子:
+    def __init__(self, 值):
+        self.值 = 值
+        self.子 = [值]
+
+
+原 = 盒子(5)
+浅 = 复制.copy(原)
+浅.值 = 9
+浅.子.append(6)
+print(原.值, 浅.值)
+print(原.子, 浅.子)
+
+深 = 复制.deepcopy(原)
+深.子.append(7)
+print(原.子, 深.子)
+
+甲 = {"a": [1, 2]}
+乙 = 复制.copy(甲)
+乙["a"].append(3)
+print(甲["a"], 乙["a"])
+丙 = 复制.deepcopy(甲)
+丙["a"].append(4)
+print(甲["a"], 丙["a"])
+
+print(max([], default=0))
+print(min([], default=7))
+print(max([3, 1, 2]))
+print(min([3, 1, 2], key=负))
+"""
+
 for name, code in CASES.items():
     src = os.path.join(tmp, name + '.py')
     io.open(src, 'w', encoding='utf-8', newline='').write(code)
