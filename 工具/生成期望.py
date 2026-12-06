@@ -2067,6 +2067,89 @@ def 汇():
 print([x for x in 汇()])
 '''
 
+CASES['132_格式说明'] = r'''x = 3.14159
+print(f"{x:.2f}")
+print(f"{42:>6}")
+print(f"{42:06}")
+print(f"{'源语言':^10}")
+print(f"{255:x}")
+print(f"{0.5:%}")
+print(f"{1234567:,}")
+'''
+
+CASES['133_生成器关闭'] = r'''def 数():
+    try:
+        yield 1
+        yield 2
+    finally:
+        print("清理")
+
+g = 数()
+print(next(g))
+print(next(g))
+g.close()
+print("结束")
+'''
+
+CASES['134_日期运算与字典合并'] = r'''from datetime import date, timedelta
+d = date(2026, 12, 6)
+print(d.strftime("%Y-%m-%d"))
+print((d + timedelta(days=10)).strftime("%Y-%m-%d"))
+print(d.weekday())
+print((d + timedelta(days=360)).strftime("%Y-%m-%d"))
+甲 = {"x": 1, "y": 2}
+乙 = {"y": 9, "z": 3}
+print(甲 | 乙)
+print(len(甲 | 乙))
+print(list(甲))
+'''
+
+CASES['135_整数转字节'] = r'''n = 255
+print(n.to_bytes(2, "big"))
+print(n.to_bytes(4, "little"))
+m = -1
+print(m.to_bytes(2, "big", signed=True))
+print(b"ab".hex())
+print(b"ab".decode())
+print(len(b"abc"))
+'''
+
+CASES['136_特殊方法与文本工具'] = r'''s = "a=b=c"
+print(s.partition("="))
+print(s.rpartition("="))
+print("Straße".casefold())
+print("a\tb".expandtabs(4))
+
+class 盒子:
+    def __init__(self, 值):
+        self.值 = 值
+    def __str__(self):
+        return "盒子(" + str(self.值) + ")"
+    def __repr__(self):
+        return "盒子<" + str(self.值) + ">"
+    def __eq__(self, 其他):
+        return self.值 == 其他.值
+    def __hash__(self):
+        return self.值
+
+b = 盒子(5)
+print(b)
+print([b, b])
+print(b == 盒子(5))
+print(b == 盒子(6))
+print({b, 盒子(5)})
+'''
+
+CASES['137_集合运算与推导'] = r'''甲 = {1, 2, 3, 4}
+乙 = {3, 4, 5}
+print(sorted(甲 ^ 乙))
+print(sorted(甲 - 乙))
+print(sorted(甲 & 乙))
+print(sorted(甲 | 乙))
+print([x * x for x in range(6) if x % 2 == 0])
+print(sorted({x % 3 for x in range(10)}))
+'''
+
 for name, code in CASES.items():
     src = os.path.join(tmp, name + '.py')
     io.open(src, 'w', encoding='utf-8', newline='').write(code)

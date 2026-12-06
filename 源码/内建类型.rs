@@ -187,7 +187,7 @@ impl 内建类型表 {
             ("编码", "encode", 文本_编码),
             ("格式化", "format", 文本_格式化),
             ("交换大小写", "swapcase", 文本_交换大小写),
-            ("大小写折叠", "casefold", 文本_转小写),
+            ("大小写折叠", "casefold", 文本_大小写折叠),
             ("居中对齐", "center", 文本_居中),
             ("左对齐", "ljust", 文本_左对齐),
             ("右对齐", "rjust", 文本_右对齐),
@@ -512,6 +512,26 @@ fn 文本_转大写(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<�
 }
 fn 文本_转小写(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     Ok(文本值(取文本(&实参, 0, "lower")?.to_lowercase()))
+}
+fn 文本_大小写折叠(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    // casefold：先小写，再做常见的一对多展开（ß→ss、ﬁ→fi、ﬄ→ffl 等拉丁连字）。
+    // 完整 Unicode casefold 表暂未内置，已知差异只出现在少数连字/特殊字母上。
+    let mut s = 取文本(&实参, 0, "casefold")?.to_lowercase();
+    for (源, 替换) in [
+        ('\u{00DF}', "ss"), // ß
+        ('\u{00E6}', "ae"), // æ
+        ('\u{0153}', "oe"), // œ
+        ('\u{FB00}', "ff"),
+        ('\u{FB01}', "fi"),
+        ('\u{FB02}', "fl"),
+        ('\u{FB03}', "ffi"),
+        ('\u{FB04}', "ffl"),
+    ] {
+        if s.contains(源) {
+            s = s.replace(源, 替换);
+        }
+    }
+    Ok(文本值(s))
 }
 fn 文本_首字母大写(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let s = 取文本(&实参, 0, "capitalize")?;
@@ -2966,10 +2986,16 @@ fn 字节序参数(实参: &[值], i: usize) -> Result<bool, 运行时错误> {
     }
 }
 
-fn 整数_转字节(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+fn 整数_转字节(虚机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let n = 取整数参数(&实参, "to_bytes")?;
     let 小端值 = 字节序参数(&实参, 2)?;
-    let 有符号 = matches!(实参.get(3), Some(值::布尔(true)));
+    let mut 有符号 = matches!(实参.get(3), Some(值::布尔(true)));
+    // 关键字形式 `转字节(n, "大端", 有符号=真)`（CPython 里 signed 也是关键字专用）。
+    for (键, 值) in std::mem::take(&mut 虚机.待定关键字) {
+        if 键 == "有符号" || 键 == "signed" {
+            有符号 = matches!(值, 值::布尔(true));
+        }
+    }
     let 宽度 = match 实参.get(1) {
         Some(值::整数(w)) if *w > 0 => *w as usize,
         Some(值::整数(_)) => {

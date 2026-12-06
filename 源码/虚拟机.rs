@@ -1313,7 +1313,7 @@ impl 虚拟机 {
                 let 项目 = 弹出多个!(n);
                 let mut 集合值: Vec<值> = Vec::new();
                 for 迭代项 in 项目 {
-                    if !集合值.contains(&迭代项) {
+                    if !self.集合包含项(&集合值, &迭代项)? {
                         集合值.push(迭代项);
                     }
                 }
@@ -2059,7 +2059,7 @@ impl 虚拟机 {
                 };
                 let mut 集合值 = Vec::new();
                 for 迭代项 in 项目 {
-                    if !集合值.contains(&迭代项) {
+                    if !self.集合包含项(&集合值, &迭代项)? {
                         集合值.push(迭代项);
                     }
                 }
@@ -4906,6 +4906,19 @@ impl 虚拟机 {
         ))
     }
 
+    /// 自定义对象参与集合去重时的相等判断（走 `__相等__/__等于__` 槽）。
+    ///
+    /// `值` 的 `PartialEq` 对实例只比较指针，所以集合字面量/`集合(...)` 需要
+    /// 逐个用虚拟机比较，才能与 CPython 的「哈希相等 + `__eq__` 相等」行为一致。
+    fn 集合包含项(&mut self, 已有: &[值], 项: &值) -> Result<bool, 运行时错误> {
+        for 旧项 in 已有 {
+            if self.比较(比较运算::相等, 旧项, 项)?.为真() {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
+
     pub fn 比较(&mut self, 操作: 比较运算, a: &值, b: &值) -> Result<值, 运行时错误> {
         use 比较运算::*;
         match 操作 {
@@ -5776,7 +5789,7 @@ impl 虚拟机 {
                 let mut 集合值: Vec<值> = Vec::new();
                 if let Some(v) = 实参.first() {
                     for 迭代项 in self.迭代为列表(v)? {
-                        if !集合值.contains(&迭代项) {
+                        if !self.集合包含项(&集合值, &迭代项)? {
                             集合值.push(迭代项);
                         }
                     }
@@ -5787,7 +5800,7 @@ impl 虚拟机 {
                 let mut 集合值: Vec<值> = Vec::new();
                 if let Some(v) = 实参.first() {
                     for 迭代项 in self.迭代为列表(v)? {
-                        if !集合值.contains(&迭代项) {
+                        if !self.集合包含项(&集合值, &迭代项)? {
                             集合值.push(迭代项);
                         }
                     }
