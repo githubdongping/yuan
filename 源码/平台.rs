@@ -207,3 +207,128 @@ pub fn 平台名() -> &'static str {
         "other"
     }
 }
+
+// ───────────────────────── 动态库 ─────────────────────────
+
+#[cfg(windows)]
+pub fn 加载动态库(路径: &str) -> Result<isize, String> {
+    #[link(name = "kernel32")]
+    extern "system" {
+        fn LoadLibraryW(路径: *const u16) -> isize;
+    }
+    let 宽: Vec<u16> = 路径.encode_utf16().chain(std::iter::once(0)).collect();
+    let 库 = unsafe { LoadLibraryW(宽.as_ptr()) };
+    if 库 == 0 {
+        Err(format!(
+            "加载动态库失败（错误码 {}）：{}",
+            std::io::Error::last_os_error(),
+            路径
+        ))
+    } else {
+        Ok(库)
+    }
+}
+
+#[cfg(windows)]
+pub fn 取动态库符号(库: isize, 名称: &str) -> Option<isize> {
+    #[link(name = "kernel32")]
+    extern "system" {
+        fn GetProcAddress(库: isize, 名称: *const u8) -> isize;
+    }
+    let mut 名 = 名称.as_bytes().to_vec();
+    名.push(0);
+    let 地址 = unsafe { GetProcAddress(库, 名.as_ptr()) };
+    if 地址 == 0 {
+        None
+    } else {
+        Some(地址)
+    }
+}
+
+#[cfg(windows)]
+pub fn 关闭动态库(库: isize) -> bool {
+    #[link(name = "kernel32")]
+    extern "system" {
+        fn FreeLibrary(库: isize) -> i32;
+    }
+    unsafe { FreeLibrary(库) != 0 }
+}
+
+#[cfg(unix)]
+pub fn 加载动态库(路径: &str) -> Result<isize, String> {
+    use std::os::raw::{c_char, c_int, c_void};
+    extern "C" {
+        fn dlopen(文件名: *const c_char, 标志: c_int) -> *mut c_void;
+        fn dlerror() -> *mut c_char;
+    }
+    // RTLD_NOW = 2；RTLD_LOCAL 在 Linux 是 0、macOS 是 4。
+    #[cfg(target_os = "macos")]
+    const 本地标志: c_int = 4;
+    #[cfg(not(target_os = "macos"))]
+    const 本地标志: c_int = 0;
+    let 名 = std::ffi::CString::new(路径).map_err(|_| "路径含空字节".to_string())?;
+    let 库 = unsafe { dlopen(名.as_ptr(), 2 | 本地标志) };
+    if 库.is_null() {
+        let 原因 = unsafe {
+            let 错 = dlerror();
+            if 错.is_null() {
+                "未知原因".to_string()
+            } else {
+                std::ffi::CStr::from_ptr(错).to_string_lossy().into_owned()
+            }
+        };
+        Err(format!("加载动态库失败：{}（{}）", 路径, 原因))
+    } else {
+        Ok(库 as isize)
+    }
+}
+
+#[cfg(unix)]
+pub fn 取动态库符号(库: isize, 名称: &str) -> Option<isize> {
+    use std::os::raw::{c_char, c_void};
+    extern "C" {
+        fn dlsym(句柄: *mut c_void, 名称: *const c_char) -> *mut c_void;
+    }
+    let 名 = std::ffi::CString::new(名称).ok()?;
+    let 地址 = unsafe { dlsym(库 as *mut c_void, 名.as_ptr()) };
+    if 地址.is_null() {
+        None
+    } else {
+        Some(地址 as isize)
+    }
+}
+
+#[cfg(unix)]
+pub fn 关闭动态库(库: isize) -> bool {
+    use std::os::raw::{c_int, c_void};
+    extern "C" {
+        fn dlclose(句柄: *mut c_void) -> c_int;
+    }
+    unsafe { dlclose(库 as *mut c_void) == 0 }
+}
+
+#[cfg(not(any(windows, unix)))]
+pub fn 加载动态库(_路径: &str) -> Result<isize, String> {
+    Err("本平台暂不支持动态库".to_string())
+}
+
+#[cfg(not(any(windows, unix)))]
+pub fn 取动态库符号(_库: isize, _名称: &str) -> Option<isize> {
+    None
+}
+
+#[cfg(not(any(windows, unix)))]
+pub fn 关闭动态库(_库: isize) -> bool {
+    false
+}
+
+/// 动态库文件后缀：Windows `.dll`、macOS `.dylib`、其它 `.so`。
+pub fn 动态库后缀() -> &'static str {
+    if cfg!(windows) {
+        "dll"
+    } else if cfg!(target_os = "macos") {
+        "dylib"
+    } else {
+        "so"
+    }
+}

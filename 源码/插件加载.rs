@@ -45,49 +45,16 @@ unsafe fn 读文本(指针: *const c_char) -> String {
     CStr::from_ptr(指针).to_string_lossy().into_owned()
 }
 
-#[cfg(windows)]
 mod 系统 {
     use super::*;
-    use std::os::windows::ffi::OsStrExt;
-
-    #[link(name = "kernel32")]
-    extern "system" {
-        fn LoadLibraryW(路径: *const u16) -> *mut c_void;
-        fn GetProcAddress(库: *mut c_void, 名字: *const c_char) -> *mut c_void;
-    }
 
     pub fn 打开库(路径: &Path) -> Result<*mut c_void, String> {
-        let 宽: Vec<u16> = 路径
-            .as_os_str()
-            .encode_wide()
-            .chain(std::iter::once(0))
-            .collect();
-        let 库 = unsafe { LoadLibraryW(宽.as_ptr()) };
-        if 库.is_null() {
-            return Err(format!("加载插件失败：{}", 路径.display()));
-        }
-        Ok(库)
+        crate::平台::加载动态库(&路径.display().to_string()).map(|库| 库 as *mut c_void)
     }
 
     pub fn 取符号(库: *mut c_void, 名字: &[u8]) -> Option<*mut c_void> {
-        let 名 = std::ffi::CString::new(名字).ok()?;
-        let 符号 = unsafe { GetProcAddress(库, 名.as_ptr()) };
-        if 符号.is_null() {
-            None
-        } else {
-            Some(符号)
-        }
-    }
-}
-
-#[cfg(not(windows))]
-mod 系统 {
-    use super::*;
-    pub fn 打开库(_路径: &Path) -> Result<*mut c_void, String> {
-        Err("本平台暂不支持插件（v1 只做了 Windows）".to_string())
-    }
-    pub fn 取符号(_库: *mut c_void, _名字: &[u8]) -> Option<*mut c_void> {
-        None
+        let 名 = std::str::from_utf8(名字).ok()?;
+        crate::平台::取动态库符号(库 as isize, 名).map(|地址| 地址 as *mut c_void)
     }
 }
 

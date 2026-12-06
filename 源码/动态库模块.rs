@@ -10,59 +10,19 @@
 // - 文本参数按 UTF-8 传 `*const u8`（Win32 的 `*W` 双字节函数需自己转）；
 // - 目前只有 Windows 实现，其它平台返回「本平台暂不支持动态库」。
 
-#[cfg(windows)]
 mod 动态库平台 {
-    #[link(name = "kernel32")]
-    extern "system" {
-        fn LoadLibraryW(路径: *const u16) -> isize;
-        fn GetProcAddress(库: isize, 名称: *const u8) -> isize;
-        fn FreeLibrary(库: isize) -> i32;
-    }
-
     pub fn 加载(路径: &str) -> Result<isize, String> {
-        let 宽 = super::宽路径(路径);
-        let 句柄 = unsafe { LoadLibraryW(宽.as_ptr()) };
-        if 句柄 == 0 {
-            Err(format!("LoadLibraryW 失败（错误码 {}）", std::io::Error::last_os_error()))
-        } else {
-            Ok(句柄)
-        }
+        crate::平台::加载动态库(路径)
     }
 
     pub fn 取地址(库: isize, 名称: &str) -> Result<isize, String> {
-        let mut 字节 = 名称.as_bytes().to_vec();
-        字节.push(0);
-        let 地址 = unsafe { GetProcAddress(库, 字节.as_ptr()) };
-        if 地址 == 0 {
-            Err("GetProcAddress 返回空（函数不存在或名字拼写不对）".to_string())
-        } else {
-            Ok(地址)
-        }
+        crate::平台::取动态库符号(库, 名称)
+            .ok_or_else(|| "取地址失败（函数不存在或名字拼写不对）".to_string())
     }
 
     pub fn 卸载(库: isize) -> bool {
-        unsafe { FreeLibrary(库) != 0 }
+        crate::平台::关闭动态库(库)
     }
-}
-
-#[cfg(not(windows))]
-mod 动态库平台 {
-    pub fn 加载(_路径: &str) -> Result<isize, String> {
-        Err("本平台暂不支持动态库（当前只有 Windows 实现）".to_string())
-    }
-    pub fn 取地址(_库: isize, _名称: &str) -> Result<isize, String> {
-        Err("本平台暂不支持动态库（当前只有 Windows 实现）".to_string())
-    }
-    pub fn 卸载(_库: isize) -> bool {
-        false
-    }
-}
-
-/// 把文本路径转成 UTF-16 宽字符串（Windows 使用 `*W` 族 API）。
-fn 宽路径(路径: &str) -> Vec<u16> {
-    let mut 结果: Vec<u16> = 路径.encode_utf16().collect();
-    结果.push(0);
-    结果
 }
 
 /// 取字典字段：只接受字典，缺键报类型错误。
