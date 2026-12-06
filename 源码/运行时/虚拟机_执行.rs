@@ -31,12 +31,15 @@ impl 虚拟机 {
     /// 主循环：一直执行，直到帧栈深度回到 `base`。
     pub(super) fn 运行(&mut self, 基准: usize) -> Result<值, 运行时错误> {
         let mut 结果值2 = 值::空;
+        let mut 检查计数: usize = 0;
         loop {
             if self.帧列表.len() <= 基准 {
                 return Ok(结果值2);
             }
             // 安全点：这里处在指令边界上，做循环垃圾回收是安全的。
-            if crate::回收器::到期() {
+            // 降频：每 64 条指令检查一次（`到期` 走 thread_local，过于频繁会吃掉热路径）。
+            检查计数 = 检查计数.wrapping_add(1);
+            if 检查计数 & 0x3F == 0 && crate::回收器::到期() {
                 self.回收垃圾();
             }
             let 指令2 = {
@@ -114,6 +117,34 @@ impl 虚拟机 {
                             f.栈.push(b);
                         }
                         已处理
+                    }
+                    crate::字节码::操作::循环迭代(目标2) => {
+                        let mut 完成 = false;
+                        let 候选迭代器 = match f.栈.last() {
+                            Some(值::迭代器(迭代器2)) => Some(迭代器2.clone()),
+                            _ => None,
+                        };
+                        if let Some(迭代器2) = 候选迭代器 {
+                            if let Ok(mut 借用值) = 迭代器2.try_borrow_mut() {
+                                if let crate::值模块::迭代来源::序列 {
+                                    项目,
+                                    下标2,
+                                    活: None,
+                                } = &mut 借用值.来源
+                                {
+                                    if *下标2 < 项目.len() {
+                                        let v = 项目[*下标2].clone();
+                                        *下标2 += 1;
+                                        f.栈.push(v);
+                                    } else {
+                                        f.栈.pop();
+                                        f.程序计数器 = *目标2;
+                                    }
+                                    完成 = true;
+                                }
+                            }
+                        }
+                        完成
                     }
                     _ => false,
                 }
