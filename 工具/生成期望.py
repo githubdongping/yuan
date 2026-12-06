@@ -3256,6 +3256,27 @@ t.join()
 print(threading.active_count())
 """
 
+CASES['188_路径与文件操作'] = r"""
+import os, shutil
+
+print(os.path.basename('a/b/c.txt'))
+print(os.path.splitext('a/b/c.txt')[1])
+print(os.path.dirname('a/b/c.txt'))
+print(os.path.join('a', 'b'))
+os.makedirs('_临时目录', exist_ok=True)
+open('_临时目录/甲.txt', 'w', encoding='utf-8').write('内容一')
+open('_临时目录/乙.txt', 'w', encoding='utf-8').write('内容二')
+print('|'.join(sorted(os.listdir('_临时目录'))))
+print(open('_临时目录/甲.txt', encoding='utf-8').read())
+print(int(os.path.isfile('_临时目录/甲.txt')))
+print(int(os.path.isdir('_临时目录')))
+os.remove('_临时目录/甲.txt')
+print(int(os.path.exists('_临时目录/甲.txt')))
+print(open('_临时目录/乙.txt', encoding='utf-8').read())
+shutil.rmtree('_临时目录')
+print(int(os.path.exists('_临时目录')))
+"""
+
 for name, code in CASES.items():
     src = os.path.join(tmp, name + '.py')
     io.open(src, 'w', encoding='utf-8', newline='').write(code)
