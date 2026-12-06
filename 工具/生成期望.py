@@ -2749,6 +2749,17 @@ print(time.strptime("2024-02-29 12:30:05", "%Y-%m-%d %H:%M:%S").tm_hour)
 print(time.strftime("%a %b %d %j %w %I %p %y", time.gmtime(0)))
 """
 
+CASES['168_时间文本'] = r"""
+import time
+def 时间文本_utc(t):
+    x = time.gmtime(t)
+    return time.strftime("%a %b ", x) + "%2d " % x.tm_mday + time.strftime("%H:%M:%S %Y", x)
+print(时间文本_utc(0))
+print(时间文本_utc(86400))
+print(时间文本_utc(1700000000))
+print(时间文本_utc(0))
+"""
+
 for name, code in CASES.items():
     src = os.path.join(tmp, name + '.py')
     io.open(src, 'w', encoding='utf-8', newline='').write(code)
