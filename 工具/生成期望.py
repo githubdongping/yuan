@@ -2738,6 +2738,17 @@ print(配.get("段二", "新键"))
 print(len(dict(配.items("段二"))))
 """
 
+CASES['167_时间格式化'] = r"""
+import time
+结构 = time.gmtime(0)
+print(time.strftime("%Y-%m-%d %H:%M:%S", 结构))
+print(time.strftime("%Y-%m-%d %H:%M:%S", time.gmtime(86400)))
+print(time.strftime("%Y-%m-%d %H:%M:%S", time.gmtime(86400)))
+print(time.strftime("%Y-%m-%d", time.strptime("2024-02-29 12:30:05", "%Y-%m-%d %H:%M:%S")))
+print(time.strptime("2024-02-29 12:30:05", "%Y-%m-%d %H:%M:%S").tm_hour)
+print(time.strftime("%a %b %d %j %w %I %p %y", time.gmtime(0)))
+"""
+
 for name, code in CASES.items():
     src = os.path.join(tmp, name + '.py')
     io.open(src, 'w', encoding='utf-8', newline='').write(code)

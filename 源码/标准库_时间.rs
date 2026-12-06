@@ -58,17 +58,81 @@ fn 时间_世界时(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值,
     Ok(值::字典(Rc::new(RefCell::new(字典))))
 }
 
+/// 参数既可以是时间戳，也可以是 `世界时`/`解析时间` 返回的时间结构字典。
+fn 取秒或结构(实参: &[值], 下标: usize) -> Result<f64, 运行时错误> {
+    let v = 取实参(实参, 下标)?;
+    match &v {
+        值::字典(d) => {
+            let b = d.borrow();
+            let 取数 = |名: &str| -> Option<i64> {
+                match b.取(&文本值(名)) {
+                    Some(值::整数(n)) => Some(*n),
+                    Some(值::浮点(x)) => Some(x.floor() as i64),
+                    _ => None,
+                }
+            };
+            let (年, 月值, 日) = match (取数("年"), 取数("月"), 取数("日")) {
+                (Some(y), Some(m), Some(d)) => (y, m, d),
+                _ => {
+                    return Err(运行时错误::新建(
+                        "TypeError",
+                        "时间结构字典缺少 年/月/日 字段",
+                    ))
+                }
+            };
+            let 秒数 = 取数("时").unwrap_or(0) * 3600
+                + 取数("分").unwrap_or(0) * 60
+                + 取数("秒").unwrap_or(0);
+            Ok((日期转天数(年, 1, 1) + (自年初天数(年, 月值, 日) - 1)) as f64 * 86400.0
+                + 秒数 as f64)
+        }
+        _ => 数值实参(实参, 下标),
+    }
+}
+
+/// 某年某月某日是当年第几天（1 起）。
+fn 自年初天数(年: i64, 月值: i64, 日: i64) -> i64 {
+    let 各月 = [0, 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+    let 闰 = (年 % 4 == 0 && 年 % 100 != 0) || 年 % 400 == 0;
+    let mut 天 = 日;
+    for 月2 in 1..月值 {
+        let 索引 = 月2.clamp(1, 12) as usize;
+        天 += 各月[索引];
+        if 月2 == 2 && 闰 {
+            天 += 1;
+        }
+    }
+    天
+}
+
 fn 时间_格式化时间(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let 秒集 = 数值实参(&实参, 0)?;
-    let fmt = if 实参.len() > 1 {
-        字符串(&实参, 1)?
+    // 兼容两种顺序：`格式化时间(时间戳, 格式)` 与 `格式化时间(格式, 时间戳)`。
+    // 第二个参数也可以是 `世界时`/`解析时间` 的时间结构字典（对应 time.strftime(fmt, t)）。
+    let (秒集, fmt) = if matches!(&实参.first(), Some(值::文本(_))) {
+        let fmt = 字符串(&实参, 0)?;
+        if 实参.len() > 1 {
+            (取秒或结构(&实参, 1)?, fmt)
+        } else {
+            (当前秒数(), fmt)
+        }
     } else {
-        "%Y-%m-%d %H:%M:%S".to_string()
+        let 秒 = 取秒或结构(&实参, 0)?;
+        let fmt = match 实参.get(1) {
+            Some(值::文本(t)) => t.to_string(),
+            Some(_) => {
+                return Err(运行时错误::新建(
+                    "TypeError",
+                    "格式化时间的格式参数必须是文本",
+                ))
+            }
+            None => "%Y-%m-%d %H:%M:%S".to_string(),
+        };
+        (秒, fmt)
     };
     Ok(文本值(格式化纪元(秒集, &fmt)))
 }
 
-/// 把 Unix 时间戳按格式串渲染。只支持 `%Y %m %d %H %M %S` 六个转换符。
+/// 把 Unix 时间戳按格式串渲染。支持 `%Y %y %m %d %e %H %M %S %j %w %I %p %a %A %b %B %h %%`。
 fn 格式化纪元(秒集: f64, fmt: &str) -> String {
     let 合计 = 秒集.floor() as i64;
     let 天数 = 合计.div_euclid(86_400);
@@ -100,6 +164,46 @@ fn 格式化纪元(秒集: f64, fmt: &str) -> String {
                 输出.push_str(&format!("{:02}", 头十二));
             }
             Some('p') => 输出.push_str(if hour < 12 { "AM" } else { "PM" }),
+            Some('a') => {
+                let 名 = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+                输出.push_str(名[((天数 + 4).rem_euclid(7)) as usize]);
+            }
+            Some('A') => {
+                let 名 = [
+                    "Sunday",
+                    "Monday",
+                    "Tuesday",
+                    "Wednesday",
+                    "Thursday",
+                    "Friday",
+                    "Saturday",
+                ];
+                输出.push_str(名[((天数 + 4).rem_euclid(7)) as usize]);
+            }
+            Some('b') | Some('h') => {
+                let 名 = [
+                    "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov",
+                    "Dec",
+                ];
+                输出.push_str(名[(月值 as usize).clamp(1, 12) - 1]);
+            }
+            Some('B') => {
+                let 名 = [
+                    "January",
+                    "February",
+                    "March",
+                    "April",
+                    "May",
+                    "June",
+                    "July",
+                    "August",
+                    "September",
+                    "October",
+                    "November",
+                    "December",
+                ];
+                输出.push_str(名[(月值 as usize).clamp(1, 12) - 1]);
+            }
             Some('e') => 输出.push_str(&format!("{:2}", 日值)),
             Some('%') => 输出.push('%'),
             Some(其他) => {
@@ -170,8 +274,10 @@ fn 时间_时间文本(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<�
 
 /// `strptime` 的最小子集：`%Y %m %d %H %M %S %j`，返回与世界时同形的字典。
 fn 时间_解析时间(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let fmt = 字符串(&实参, 0)?;
-    let 文本错误 = 字符串(&实参, 1)?;
+    // 兼容两种顺序：`解析时间(格式, 文本)`（旧）与 `解析时间(文本, 格式)`（Python strptime）。
+    let 首参 = 字符串(&实参, 0)?;
+    let 次参 = 字符串(&实参, 1)?;
+    let (fmt, 文本错误) = if 首参.contains('%') { (首参, 次参) } else { (次参, 首参) };
     let 文件计数: Vec<char> = fmt.chars().collect();
     let 表值二: Vec<char> = 文本错误.chars().collect();
     let mut 文件丙 = 0usize;
