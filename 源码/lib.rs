@@ -51,9 +51,9 @@ pub mod 异常;
 pub mod 词法器;
 #[path = "前端/解析器.rs"]
 pub mod 解析器;
-#[path = "宿主/平台.rs"]
+#[path = "应用/平台.rs"]
 pub mod 平台;
-#[path = "宿主/可执行文件.rs"]
+#[path = "应用/可执行文件.rs"]
 pub mod 可执行文件;
 #[path = "前端/语法/模块.rs"]
 pub mod 语法规范;
@@ -74,7 +74,7 @@ pub mod 回收器;
 
 pub use 错误::{编译错误, 运行时错误, 回溯项};
 pub use 值模块::值;
-#[path = "宿主/包管理.rs"]
+#[path = "应用/包管理.rs"]
 pub mod 包管理;
 #[path = "标准库/压缩编解码.rs"]
 pub mod 压缩编解码;
@@ -84,7 +84,7 @@ pub mod 窄接口;
 pub mod 扩展加载;
 #[path = "接口/插件加载.rs"]
 pub mod 插件加载;
-#[path = "宿主/语言服务.rs"]
+#[path = "应用/语言服务.rs"]
 pub mod 语言服务;
-#[path = "宿主/界面.rs"]
+#[path = "应用/界面.rs"]
 pub mod 界面;
