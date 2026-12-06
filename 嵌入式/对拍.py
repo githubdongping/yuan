@@ -54,13 +54,17 @@ def 对拍反汇编() -> tuple[int, list]:
     return 通过, 失败
 
 
+# 仅作为 `导入` 模块使用、不能单独当主程序的用例
+辅助模块 = {"工具库.y"}
+
+
 def 对拍M1() -> tuple[int, list]:
     gcc = shutil.which("gcc")
     if not gcc:
         print("M1 对拍：跳过（找不到 gcc）")
         return 0, []
     用例目录 = 根 / "测试" / "嵌入式"
-    用例 = sorted(用例目录.glob("*.y"))
+    用例 = [y for y in sorted(用例目录.glob("*.y")) if y.name not in 辅助模块]
     if len(sys.argv) > 1:
         用例 = [p for p in 用例 if sys.argv[1] in p.name]
     通过 = 0

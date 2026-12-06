@@ -25,7 +25,8 @@ typedef enum {
     SY_标签_列表,
     SY_标签_迭代器,
     SY_标签_内建,
-    SY_标签_函数
+    SY_标签_函数,
+    SY_标签_模块
 } sy_标签;
 
 typedef struct sy_值 sy_值;
@@ -59,6 +60,9 @@ struct sy_值 {
             uint32_t 捕获基; /* 单元池 中的捕获块起点 */
             uint32_t 捕获数;
         } 函数;
+        struct {
+            uint32_t 序号; /* 模块表下标 */
+        } 模块;
     } 数据;
 };
 
@@ -95,7 +99,8 @@ enum {
     SY_操作_装载单元 = 28,
     SY_操作_存储单元 = 29,
     SY_操作_装载自由 = 30,
-    SY_操作_存储自由 = 31
+    SY_操作_存储自由 = 31,
+    SY_操作_导入 = 32
 };
 
 /* 二元运算 / 一元运算 / 比较的编号：与 `.yc` 编码一致（见 源码/字节码缓存_操作码.rs）。 */
@@ -132,6 +137,18 @@ typedef struct {
     const char *名称;
 } sy_函数;
 
+/* 模块：`导入 x` 在导出期展开成「模块级函数表」，不执行模块体。 */
+typedef struct {
+    const char *名称;
+    uint32_t 函数序号; /* 函数表下标 */
+} sy_模块项;
+
+typedef struct {
+    const char *名称;
+    uint32_t 项数;
+    const sy_模块项 *项;
+} sy_模块;
+
 typedef struct {
     const char *const *名表;
     uint32_t 名字数;
@@ -143,6 +160,8 @@ typedef struct {
     uint32_t 指令数;
     const sy_函数 *函数表;
     uint32_t 函数数;
+    const sy_模块 *模块表;
+    uint32_t 模块数;
 } sy_程序;
 
 /* 导出器生成的入口程序。 */

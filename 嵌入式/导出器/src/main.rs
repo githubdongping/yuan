@@ -210,6 +210,7 @@ fn 映射指令(
     常量基: usize,
     名称映射: &[usize],
     id映射: &std::collections::HashMap<usize, usize>,
+    导入表: &std::collections::HashMap<String, usize>,
     入口: usize,
 ) -> Result<(u8, i32), String> {
     Ok(match 操作码 {
@@ -244,8 +245,30 @@ fn 映射指令(
                 .ok_or_else(|| "创建函数：找不到函数对象".to_string())?;
             (27, (*id - 1) as i32) /* 函数表下标 = 全局 id - 1（0 是模块体） */
         }
+        操作::导入(n) => {
+            let 名 = 当前码
+                .名称表
+                .get(*n)
+                .ok_or_else(|| "导入：名字下标越界".to_string())?;
+            let 下标 = 导入表
+                .get(名)
+                .ok_or_else(|| format!("M3 暂不支持导入模块「{}」", 名))?;
+            (32, *下标 as i32)
+        }
         _ => 操作编号(操作码).ok_or_else(|| format!("M1 暂不支持操作：{:?}", 操作码))?,
     })
+}
+
+/// 编译期读取并编译被导入的同目录模块（只取模块级函数，不执行模块体）。
+fn 加载模块(文件: &std::path::Path) -> Result<std::rc::Rc<代码对象>, String> {
+    let 路径 = 文件.display().to_string();
+    let 来源 = std::fs::read_to_string(文件)
+        .map_err(|_| format!("M3 暂不支持导入模块：找不到 {}", 路径))?;
+    let 模块 = yuanyu::解析器::解析_源码(&来源, &路径).map_err(|e| e.to_string())?;
+    let 表 = yuanyu::符号表::构建(&模块);
+    yuanyu::编译器::编译器对象::新建(表, &路径)
+        .编译源码(&模块)
+        .map_err(|e| e.to_string())
 }
 
 fn 生成C(路径: &str, 根: &代码对象) -> Result<String, String> {
@@ -253,6 +276,30 @@ fn 生成C(路径: &str, 根: &代码对象) -> Result<String, String> {
 
     let mut 全部: Vec<&代码对象> = Vec::new();
     收集码(根, &mut 全部);
+
+    // 导入：编译期把同目录 `<名>.y` 的模块级函数展开进函数表（不执行模块体）。
+    let 目录 = std::path::Path::new(路径)
+        .parent()
+        .map(|p| p.to_path_buf())
+        .unwrap_or_else(|| std::path::PathBuf::from("."));
+    let mut 导入模块: Vec<(String, std::rc::Rc<代码对象>)> = Vec::new();
+    let mut 导入表: HashMap<String, usize> = HashMap::new();
+    for 指 in &根.指令表 {
+        let 名 = match &指.操作码 {
+            操作::导入(n) => 根.名称表.get(*n).cloned().unwrap_or_default(),
+            _ => continue,
+        };
+        if 导入表.contains_key(&名) {
+            continue;
+        }
+        let 文件 = 目录.join(format!("{}.y", 名));
+        导入模块.push((名.clone(), 加载模块(&文件)?));
+        导入表.insert(名, 导入模块.len() - 1);
+    }
+    for (_, 码) in &导入模块 {
+        收集码(&**码, &mut 全部);
+    }
+
     let mut id映射: HashMap<usize, usize> = HashMap::new();
     for (i, c) in 全部.iter().enumerate() {
         id映射.insert(*c as *const 代码对象 as usize, i);
@@ -292,7 +339,7 @@ fn 生成C(路径: &str, 根: &代码对象) -> Result<String, String> {
     for (ci, c) in 全部.iter().enumerate() {
         入口.push(操作码.len());
         for 指 in &c.指令表 {
-            let (op, 参) = 映射指令(&指.操作码, c, 常量基[ci], &名称映射[ci], &id映射, 入口[ci])?;
+            let (op, 参) = 映射指令(&指.操作码, c, 常量基[ci], &名称映射[ci], &id映射, &导入表, 入口[ci])?;
             操作码.push(op);
             操作数.push(参);
             行号.push(指.行 as i32);
@@ -366,6 +413,28 @@ fn 生成C(路径: &str, 根: &代码对象) -> Result<String, String> {
         );
     }
 
+    let mut 模块项声明: Vec<String> = Vec::new();
+    let mut 模块表项: Vec<String> = Vec::new();
+    for (i, (名, 码)) in 导入模块.iter().enumerate() {
+        let mut 元素: Vec<String> = Vec::new();
+        for 子 in &码.代码表 {
+            let 指针 = &**子 as *const 代码对象 as usize;
+            if let Some(id) = id映射.get(&指针) {
+                元素.push(format!("{{ {}, {} }}", c文本(&子.名称), id - 1));
+            }
+        }
+        模块项声明.push(format!(
+            "static const sy_模块项 模块项_{}[] = {{ {} }};",
+            i,
+            if 元素.is_empty() {
+                "{ \"\", 0 }".to_string()
+            } else {
+                元素.join(", ")
+            }
+        ));
+        模块表项.push(format!("{{ {}, {}, 模块项_{} }}", c文本(名), 元素.len(), i));
+    }
+
     let mut 出 = String::new();
     let _ = writeln!(出, "/* 由 嵌入式/导出器 生成，勿手改。源文件：{} */", 路径);
     let _ = writeln!(出, "#include \"sy_program.h\"");
@@ -399,6 +468,14 @@ fn 生成C(路径: &str, 根: &代码对象) -> Result<String, String> {
     for 行 in &捕获声明 {
         let _ = writeln!(出, "{}", 行);
     }
+    for 行 in &模块项声明 {
+        let _ = writeln!(出, "{}", 行);
+    }
+    if 模块表项.is_empty() {
+        let _ = writeln!(出, "static const sy_模块 模块表[] = {{ {{ NULL, 0, NULL }} }};");
+    } else {
+        let _ = writeln!(出, "static const sy_模块 模块表[] = {{ {} }};", 模块表项.join(", "));
+    }
     let _ = writeln!(出, "static const sy_函数 函数表[] = {{ {} }};", 函数项.join(", "));
     let _ = writeln!(出);
     let _ = writeln!(出, "const sy_程序 SY_主程序 = {{");
@@ -412,6 +489,8 @@ fn 生成C(路径: &str, 根: &代码对象) -> Result<String, String> {
     let _ = writeln!(出, "    .指令数 = {},", 操作码.len());
     let _ = writeln!(出, "    .函数表 = 函数表,");
     let _ = writeln!(出, "    .函数数 = {},", 函数数);
+    let _ = writeln!(出, "    .模块表 = 模块表,");
+    let _ = writeln!(出, "    .模块数 = {},", 导入模块.len());
     let _ = writeln!(出, "}};");
     Ok(出)
 }
