@@ -8,6 +8,7 @@
 
 #include <math.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #define SY_名字上限 256
@@ -92,6 +93,48 @@ static int 相等(const sy_值 *a, const sy_值 *b) {
     }
 }
 
+/* 与桌面 float_repr 对齐：整数形式带 `.0`，其余用「逐字节加长直到往返」的
+ * 最短十进制表示，不使用指数记法。 */
+static void 写浮点(char *缓, size_t 大, double v) {
+    int n;
+    if (v != v) { snprintf(缓, 大, "nan"); return; }
+    if (v == (double)1 / 0 || v == (double)-1 / 0) {
+        snprintf(缓, 大, v < 0 ? "-inf" : "inf");
+        return;
+    }
+    if (v == floor(v) && fabs(v) < 1e18) { snprintf(缓, 大, "%.1f", v); return; }
+    for (n = 1; n <= 17; n++) {
+        char *点;
+        char *尾;
+        snprintf(缓, 大, "%.*f", n, v);
+        if (strtod(缓, NULL) != v) continue;
+        点 = strchr(缓, '.');
+        if (点) {
+            尾 = 缓 + strlen(缓) - 1;
+            while (尾 > 点 + 1 && *尾 == '0') *尾-- = '\0';
+        }
+        return;
+    }
+    snprintf(缓, 大, "%.17g", v);
+}
+
+/* 把值转成短文本：文本直接返回，其余写进调用者的缓冲。
+ * 与 文本化 不同，本函数不分配文本池，可安全用于构建文本的测量/拷贝两趟。 */
+static const char *短文本(sy_值 v, char *缓, size_t 大) {
+    switch (v.标签) {
+        case SY_标签_文本: return v.数据.文本;
+        case SY_标签_空: return "空";
+        case SY_标签_布尔: return v.数据.整数 ? "真" : "假";
+        case SY_标签_整数:
+            snprintf(缓, 大, "%lld", (long long)v.数据.整数);
+            return 缓;
+        case SY_标签_浮点:
+            写浮点(缓, 大, v.数据.浮点);
+            return 缓;
+        default: return "<?>";
+    }
+}
+
 void sy_打印值(const sy_值 *v) {
     switch (v->标签) {
         case SY_标签_空: fputs("空", stdout); break;
@@ -99,12 +142,7 @@ void sy_打印值(const sy_值 *v) {
         case SY_标签_整数: printf("%lld", (long long)v->数据.整数); break;
         case SY_标签_浮点: {
             char 缓[64];
-            if (v->数据.浮点 == floor(v->数据.浮点) &&
-                fabs(v->数据.浮点) < 1e15) {
-                snprintf(缓, sizeof 缓, "%.1f", v->数据.浮点);
-            } else {
-                snprintf(缓, sizeof 缓, "%g", v->数据.浮点);
-            }
+            写浮点(缓, sizeof 缓, v->数据.浮点);
             fputs(缓, stdout);
             break;
         }
@@ -137,7 +175,7 @@ static const char *文本化(sy_值 v) {
             snprintf(缓, sizeof 缓, "%lld", (long long)v.数据.整数);
             break;
         case SY_标签_浮点:
-            snprintf(缓, sizeof 缓, "%g", v.数据.浮点);
+            写浮点(缓, sizeof 缓, v.数据.浮点);
             break;
         default: return "<?>";
     }
@@ -405,7 +443,14 @@ int sy_运行(const sy_程序 *程序) {
                     case SY_内建_长度: {
                         sy_值 x = 值栈[栈顶 - 1];
                         long long 长;
-                        if (x.标签 == SY_标签_文本) 长 = (long long)strlen(x.数据.文本);
+                        if (x.标签 == SY_标签_文本) {
+                            const unsigned char *p = (const unsigned char *)x.数据.文本;
+                            长 = 0;
+                            while (*p) {
+                                if ((*p & 0xC0) != 0x80) 长++;
+                                p++;
+                            }
+                        }
                         else if (x.标签 == SY_标签_元组) 长 = (long long)x.数据.元组.个数;
                         else { 报错(程序, (int)指, "长度不支持该类型"); 返回码 = 4; goto 结束; }
                         栈顶 -= 参数量 + 1;
@@ -429,15 +474,15 @@ int sy_运行(const sy_程序 *程序) {
                 int i;
                 sy_值 s;
                 for (i = 0; i < n; i++) {
-                    const char *p = 文本化(值栈[起 + i]);
-                    if (!p) { 报错(程序, (int)指, "文本池溢出"); 返回码 = 5; goto 结束; }
-                    长 += strlen(p);
+                    char 缓[64];
+                    长 += strlen(短文本(值栈[起 + i], 缓, sizeof 缓));
                 }
                 if (文本偏移 + 长 + 1 > sizeof 文本池) { 报错(程序, (int)指, "文本池溢出"); 返回码 = 5; goto 结束; }
                 {
                     char *目 = 文本池 + 文本偏移;
                     for (i = 0; i < n; i++) {
-                        const char *p = 文本化(值栈[起 + i]);
+                        char 缓[64];
+                        const char *p = 短文本(值栈[起 + i], 缓, sizeof 缓);
                         memcpy(目, p, strlen(p));
                         目 += strlen(p);
                     }
@@ -448,6 +493,22 @@ int sy_运行(const sy_程序 *程序) {
                     文本偏移 += 长 + 1;
                 }
                 栈顶 = 起;
+                值栈[栈顶++] = s;
+                break;
+            }
+            case SY_操作_格式化值: {
+                sy_值 规范;
+                sy_值 v;
+                const char *p;
+                规范 = 值栈[--栈顶]; /* 栈顶是格式说明文本，M1 忽略其内容 */
+                v = 值栈[--栈顶];
+                (void)规范;
+                p = 文本化(v);
+                sy_值 s;
+                if (!p) { 报错(程序, (int)指, "文本池溢出"); 返回码 = 5; goto 结束; }
+                memset(&s, 0, sizeof s);
+                s.标签 = SY_标签_文本;
+                s.数据.文本 = p;
                 值栈[栈顶++] = s;
                 break;
             }
@@ -463,7 +524,8 @@ int sy_运行(const sy_程序 *程序) {
                     it.数据.迭代器.个数 = x.数据.元组.个数;
                     it.数据.迭代器.下标 = 0;
                 } else if (x.标签 == SY_标签_文本) {
-                    报错(程序, (int)指, "文本迭代 M1 未实现"); 返回码 = 4; goto 结束;
+                    it.数据.迭代器.文本 = x.数据.文本;
+                    it.数据.迭代器.下标 = 0; /* 字节偏移 */
                 } else {
                     报错(程序, (int)指, "该类型不可迭代"); 返回码 = 4; goto 结束;
                 }
@@ -474,7 +536,34 @@ int sy_运行(const sy_程序 *程序) {
                 sy_值 *it = &值栈[栈顶 - 1];
                 int 有 = 0;
                 if (it->标签 != SY_标签_迭代器) { 报错(程序, (int)指, "迭代栈顶不是迭代器"); 返回码 = 4; goto 结束; }
-                if (it->数据.迭代器.元素) {
+                if (it->数据.迭代器.文本) {
+                    const unsigned char *源 = (const unsigned char *)it->数据.迭代器.文本;
+                    size_t 长 = strlen((const char *)源);
+                    size_t 起 = it->数据.迭代器.下标;
+                    if (起 < 长) {
+                        size_t 宽 = 1;
+                        char *目;
+                        sy_值 字;
+                        unsigned char c = 源[起];
+                        if ((c & 0xF8) == 0xF0) 宽 = 4;
+                        else if ((c & 0xF0) == 0xE0) 宽 = 3;
+                        else if ((c & 0xE0) == 0xC0) 宽 = 2;
+                        if (起 + 宽 > 长) 宽 = 1;
+                        if (文本偏移 + 宽 + 1 > sizeof 文本池) {
+                            报错(程序, (int)指, "文本池溢出"); 返回码 = 5; goto 结束;
+                        }
+                        目 = 文本池 + 文本偏移;
+                        memcpy(目, 源 + 起, 宽);
+                        目[宽] = '\0';
+                        文本偏移 += 宽 + 1;
+                        it->数据.迭代器.下标 = 起 + 宽;
+                        memset(&字, 0, sizeof 字);
+                        字.标签 = SY_标签_文本;
+                        字.数据.文本 = 目;
+                        值栈[栈顶++] = 字;
+                        有 = 1;
+                    }
+                } else if (it->数据.迭代器.元素) {
                     if (it->数据.迭代器.下标 < it->数据.迭代器.个数) {
                         值栈[栈顶++] = it->数据.迭代器.元素[it->数据.迭代器.下标++];
                         有 = 1;
