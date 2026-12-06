@@ -3090,6 +3090,31 @@ print(f"{x=!r}")
 print(f"{x = }")
 """
 
+CASES['182_数据库查询'] = r"""
+import sqlite3, json
+甲 = sqlite3.connect(":memory:")
+甲.execute("CREATE TABLE 人 (编号, 姓名, 年龄)")
+甲.execute("INSERT INTO 人 VALUES (1, '甲', 30)")
+甲.execute("INSERT INTO 人 VALUES (2, '乙', 25)")
+甲.execute("INSERT INTO 人 VALUES (3, '丙', 27)")
+甲.execute("INSERT INTO 人 VALUES (4, '丁', 40)")
+def 查询(s):
+    return [list(r) for r in 甲.execute(s).fetchall()]
+def 打印(名, 值):
+    print(名, json.dumps(值, ensure_ascii=False))
+打印("表名", [r[0] for r in 甲.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()])
+打印("全部", 查询("SELECT 姓名 FROM 人"))
+打印("大于", 查询("SELECT 姓名 FROM 人 WHERE 年龄 > 26"))
+打印("小于等于", 查询("SELECT 姓名 FROM 人 WHERE 年龄 <= 27"))
+打印("升序", 查询("SELECT 姓名 FROM 人 ORDER BY 年龄"))
+甲.execute("UPDATE 人 SET 年龄 = 31 WHERE 姓名 = '乙'")
+打印("更新后", 查询("SELECT 姓名 FROM 人 WHERE 年龄 = 31"))
+甲.execute("DELETE FROM 人 WHERE 姓名 = '丁'")
+打印("删除后", 查询("SELECT 姓名 FROM 人"))
+甲.execute("DELETE FROM 人")
+打印("删空后", 查询("SELECT 姓名 FROM 人"))
+"""
+
 for name, code in CASES.items():
     src = os.path.join(tmp, name + '.py')
     io.open(src, 'w', encoding='utf-8', newline='').write(code)
