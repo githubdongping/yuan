@@ -3874,6 +3874,21 @@ vars()
 print(int(len(vars()) >= 3))
 """
 
+CASES['218_动态代码命名空间'] = r"""
+def 局部求值():
+    局 = 41
+    return eval("局 + 1")
+
+def 局部执行():
+    局 = 1
+    exec("局 = 2")
+    return 局
+
+print(局部求值())
+print(局部执行())
+print(eval("1 + 2"))
+"""
+
 CASES['216_局部未绑定'] = r"""
 def 读未赋值():
     try:
