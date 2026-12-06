@@ -3401,7 +3401,7 @@ for n in [1, 7, 12]:
     print(n, 检查(n))
 """
 
-CASES['181_属性与惰性迭代'] = r"""
+CASES['194_属性与惰性迭代'] = r"""
 from itertools import chain, takewhile, accumulate
 
 class 温度:
