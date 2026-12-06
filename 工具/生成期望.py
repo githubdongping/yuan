@@ -2760,6 +2760,19 @@ print(时间文本_utc(1700000000))
 print(时间文本_utc(0))
 """
 
+CASES['172_开始结束与元组比较'] = r"""
+print(int("abc".startswith(("x", "a"))))
+print(int("abc".endswith(("c", "y"))))
+print(int("abc".startswith("b", 1)))
+print(int("xyz".endswith("y", 0, 2)))
+print(int("abc".startswith(("x", "y"))))
+print(sorted([(2, 1), (1, 3), (1, 2)]))
+print(int((1, 2) < (1, 3)))
+print(int((1, 2) <= (1, 2)))
+print(int((2, 0) > (1, 9)))
+print(int([1, 2] < [1, 3]))
+"""
+
 CASES['169_编码族'] = r"""
 import binascii
 print(len('中'.encode()))

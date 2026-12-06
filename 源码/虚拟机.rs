@@ -5160,6 +5160,23 @@ impl 虚拟机 {
             }
             return Ok(Some(x.len().cmp(&y.len())));
         }
+        // 元组按字典序比较（CPython `(1, 2) < (1, 3)`）。
+        if let (值::元组(x), 值::元组(y)) = (a, b) {
+            for (u, v) in x.iter().zip(y.iter()) {
+                if u != v {
+                    match self.有序比较(u, v)? {
+                        Some(序) => return Ok(Some(序)),
+                        None => {
+                            return Err(self.构造运行时错误(
+                                "TypeError",
+                                format!("无法比较 {} 和 {}", u.类型名(), v.类型名()),
+                            ))
+                        }
+                    }
+                }
+            }
+            return Ok(Some(x.len().cmp(&y.len())));
+        }
         Err(self.构造运行时错误(
             "TypeError",
             format!("无法比较 {} 和 {}", a.类型名(), b.类型名()),

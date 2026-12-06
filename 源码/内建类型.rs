@@ -686,15 +686,91 @@ fn 文本_连接(虚机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> 
     }
     Ok(文本值(输出.join(分隔符.as_str())))
 }
+/// 取出 startswith/endswith 的「前缀参数」：单个文本或文本元组/列表。
+fn 取文本群(实参: &[值], i: usize, 英文值: &str) -> Result<Vec<String>, 运行时错误> {
+    match 取实参(实参, i, 英文值)? {
+        值::文本(s) => Ok(vec![s.to_string()]),
+        值::元组(t) => t
+            .iter()
+            .map(|项| match 项 {
+                值::文本(s) => Ok(s.to_string()),
+                _ => Err(类型错误(
+                    英文值,
+                    "元组元素应当是文本".to_string(),
+                )),
+            })
+            .collect(),
+        值::列表(l) => l
+            .borrow()
+            .iter()
+            .map(|项| match 项 {
+                值::文本(s) => Ok(s.to_string()),
+                _ => Err(类型错误(
+                    英文值,
+                    "列表元素应当是文本".to_string(),
+                )),
+            })
+            .collect(),
+        _ => Err(类型错误(
+            英文值,
+            "第 2 个参数应当是文本或文本元组".to_string(),
+        )),
+    }
+}
+
+/// 按码位切出 startswith/endswith 的搜索范围。
+fn 文本范围(s: &str, 实参: &[值], 英文值: &str) -> Result<(String, usize, usize), 运行时错误> {
+    let 码位: Vec<char> = s.chars().collect();
+    let 总 = 码位.len();
+    let mut 起 = 0i64;
+    let mut 止 = 总 as i64;
+    if let Some(值) = 实参.get(2) {
+        match 值 {
+            值::整数(n) => 起 = *n,
+            值::布尔(b) => 起 = if *b { 1 } else { 0 },
+            _ => return Err(类型错误(英文值, "起始位置应当是整数".to_string())),
+        }
+    }
+    if let Some(值) = 实参.get(3) {
+        match 值 {
+            值::整数(n) => 止 = *n,
+            值::布尔(b) => 止 = if *b { 1 } else { 0 },
+            _ => return Err(类型错误(英文值, "结束位置应当是整数".to_string())),
+        }
+    }
+    if 起 < 0 {
+        起 += 总 as i64;
+        if 起 < 0 {
+            起 = 0;
+        }
+    }
+    if 止 < 0 {
+        止 += 总 as i64;
+    }
+    if 起 > 总 as i64 {
+        起 = 总 as i64;
+    }
+    if 止 > 总 as i64 {
+        止 = 总 as i64;
+    }
+    if 止 < 起 {
+        止 = 起;
+    }
+    let 片: String = 码位[起 as usize..止 as usize].iter().collect();
+    Ok((片, 起 as usize, 止 as usize))
+}
+
 fn 文本_开始于(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let s = 取文本(&实参, 0, "startswith")?;
-    let p = 取文本(&实参, 1, "startswith")?;
-    Ok(值::布尔(s.starts_with(p.as_str())))
+    let 群 = 取文本群(&实参, 1, "startswith")?;
+    let (片, _, _) = 文本范围(&s, &实参, "startswith")?;
+    Ok(值::布尔(群.iter().any(|p| 片.starts_with(p.as_str()))))
 }
 fn 文本_结束于(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let s = 取文本(&实参, 0, "endswith")?;
-    let p = 取文本(&实参, 1, "endswith")?;
-    Ok(值::布尔(s.ends_with(p.as_str())))
+    let 群 = 取文本群(&实参, 1, "endswith")?;
+    let (片, _, _) = 文本范围(&s, &实参, "endswith")?;
+    Ok(值::布尔(群.iter().any(|p| 片.ends_with(p.as_str()))))
 }
 fn 文本_查找(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let s = 取文本(&实参, 0, "find")?;
