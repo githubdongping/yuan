@@ -7,6 +7,9 @@
 #ifndef SY_PROGRAM_H
 #define SY_PROGRAM_H
 
+#include <stddef.h>
+#include <stdint.h>
+
 #include <stdint.h>
 
 #include "sy_config.h"

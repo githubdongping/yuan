@@ -1,20 +1,11 @@
-/* sy_主.c —— 宿主（x86-64 / PC）入口：把板级回调接到 stdio，然后跑 SY_主程序。
+/* sy_主.c —— 与板无关的入口：初始化板级，然后跑 `SY_主程序`。
  *
- * MCU 上由 `板级/<板>.c` 提供 `main()`，不要链接本文件。
+ * 谁提供 main：宿主用 `sy_平台_主机.c`；MCU 用 `板级/<板>/启动.c`。
  */
 #include "sy_program.h"
+#include "sy_平台.h"
 
-#include <stdio.h>
-
-void 板级_初始化(void) {}
-
-void 板级_写(const char *文本, unsigned 长度) {
-    fwrite(文本, 1, 长度, stdout);
-}
-
-unsigned long 板级_毫秒(void) { return 0; }
-
-int main(void) {
+int sy_入口(void) {
     板级_初始化();
     return sy_运行(&SY_主程序);
 }

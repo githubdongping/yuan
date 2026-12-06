@@ -33,3 +33,34 @@ jobs:
         env:
           CARGO_HOME: ${{ runner.temp }}\cargo
           RUSTUP_HOME: ${{ runner.temp }}\rustup
+
+  嵌入式:
+    # M6：Cortex-M3 交叉编译 + QEMU 半主机冒烟（本地无工具链时只做程序.c 检查）
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: 安装交叉工具链与 QEMU
+        run: sudo apt-get update && sudo apt-get install -y gcc-arm-none-eabi qemu-system-arm
+      - name: 编译导出器
+        run: cargo build --manifest-path 嵌入式/导出器/Cargo.toml
+      - name: 导出 050_串口打印.y
+        run: |
+          mkdir -p 构建/嵌入式
+          ./嵌入式/导出器/target/debug/导出器 测试/嵌入式/050_串口打印.y --输出 构建/嵌入式/程序.c
+      - name: 交叉编译（链接脚本 嵌入式/板级/qemu/链接.ld）
+        run: |
+          arm-none-eabi-gcc -std=c99 -O2 -mcpu=cortex-m3 -mthumb -ffreestanding -nostartfiles \
+            -I 嵌入式/运行时 -T 嵌入式/板级/qemu/链接.ld \
+            构建/嵌入式/程序.c 嵌入式/运行时/sy_vm.c 嵌入式/运行时/sy_主.c \
+            嵌入式/板级/qemu/平台.c 嵌入式/板级/qemu/启动.c \
+            --specs=nano.specs -Wl,--gc-sections -o 构建/嵌入式/程序.elf
+          arm-none-eabi-size 构建/嵌入式/程序.elf
+      - name: QEMU 冒烟（mps2-an385 + semihosting）
+        run: |
+          timeout 30 qemu-system-arm -machine mps2-an385 -cpu cortex-m3 \
+            -kernel 构建/嵌入式/程序.elf -nographic -semihosting -monitor none \
+            > 构建/嵌入式/输出.txt || true
+          cat 构建/嵌入式/输出.txt
+          grep -q "1..10 = 55" 构建/嵌入式/输出.txt
+          grep -q "^49$" 构建/嵌入式/输出.txt

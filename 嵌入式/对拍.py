@@ -89,6 +89,7 @@ def 对拍M1() -> tuple[int, list]:
                 str(program_c),
                 str(运行时 / "sy_vm.c"),
                 str(运行时 / "sy_主.c"),
+                str(运行时 / "sy_平台_主机.c"),
                 "-o",
                 str(exe),
             ]

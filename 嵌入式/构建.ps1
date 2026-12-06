@@ -1,0 +1,83 @@
+# 嵌入式构建 —— 导出 .y 为 C，再按目标平台编译（M6）。
+#
+# 用法：
+#   pwsh -File 嵌入式/构建.ps1 -程序 测试/嵌入式/050_串口打印.y            # 宿主跑（gcc）
+#   pwsh -File 嵌入式/构建.ps1 -程序 测试/嵌入式/050_串口打印.y -目标 qemu   # Cortex-M3 ELF
+#   pwsh -File 嵌入式/构建.ps1 -程序 ... -目标 qemu -运行                  # 再交给 qemu 跑
+#   pwsh -File 嵌入式/构建.ps1 -程序 ... -目标 qemu -只检查                # 无交叉工具链时仅编译检查
+param(
+    [string]$程序 = "测试/嵌入式/050_串口打印.y",
+    [ValidateSet("主机", "qemu")] [string]$目标 = "主机",
+    [string]$输出目录 = "构建/嵌入式",
+    [switch]$运行,
+    [switch]$只检查
+)
+
+$ErrorActionPreference = "Stop"
+$根 = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
+Set-Location $根
+
+$导出器 = "嵌入式/导出器/target/debug/导出器.exe"
+if (-not (Test-Path $导出器)) {
+    cargo build --manifest-path 嵌入式/导出器/Cargo.toml
+    if ($LASTEXITCODE -ne 0) { throw "导出器编译失败" }
+}
+New-Item -ItemType Directory -Force $输出目录 | Out-Null
+$C文件 = Join-Path $输出目录 "程序.c"
+& $导出器 $程序 --输出 $C文件
+if ($LASTEXITCODE -ne 0) { throw "导出失败" }
+
+$运行时 = "嵌入式/运行时"
+$板级 = "嵌入式/板级/qemu"
+
+if ($目标 -eq "主机") {
+    $gcc = (Get-Command gcc -ErrorAction SilentlyContinue).Source
+    if (-not $gcc) { throw "找不到 gcc（宿主目标）" }
+    $exe = Join-Path $输出目录 "程序.exe"
+    & $gcc -std=c99 -O1 -Wall -Wextra -I $运行时 $C文件 "$运行时/sy_vm.c" "$运行时/sy_主.c" "$运行时/sy_平台_主机.c" -o $exe
+    if ($LASTEXITCODE -ne 0) { throw "gcc 编译失败" }
+    if ($运行) { & $exe; Write-Host "退出码：$LASTEXITCODE" }
+    Write-Host "已生成：$exe"
+    exit 0
+}
+
+# 目标 qemu：Cortex-M3 + 半主机
+$交叉gcc = (Get-Command arm-none-eabi-gcc -ErrorAction SilentlyContinue).Source
+$Clang = (Get-Command clang -ErrorAction SilentlyContinue).Source
+
+if (-not $交叉gcc) {
+    Write-Warning "找不到 arm-none-eabi-gcc：无法链接/运行 Cortex-M 目标。"
+    Write-Host "安装建议：https://developer.arm.com/downloads/-/arm-gnu-toolchain-downloads（解压后把 bin 加 PATH）"
+    Write-Host "本次只检查生成的程序.c 是否能被 C99 编译器接受（板级文件需要交叉工具链才能验证）。"
+    if (-not $Clang) { throw "也没有 clang，无法做编译检查" }
+    & $Clang -std=c99 -fsyntax-only -I $运行时 $C文件
+    if ($LASTEXITCODE -ne 0) { throw "clang 检查失败：$C文件" }
+    Write-Host "程序.c 编译检查通过（未链接、未运行）。"
+    exit 0
+}
+
+$elf = Join-Path $输出目录 "程序.elf"
+$链接参数 = @(
+    "-std=c99", "-O2", "-mcpu=cortex-m3", "-mthumb", "-ffreestanding", "-nostartfiles",
+    "-I", $运行时, "-T", "$板级/链接.ld",
+    $C文件, "$运行时/sy_vm.c", "$运行时/sy_主.c", "$板级/平台.c", "$板级/启动.c",
+    "--specs=nano.specs", "-Wl,--gc-sections", "-o", $elf
+)
+& $交叉gcc @链接参数
+if ($LASTEXITCODE -ne 0) { throw "arm-none-eabi-gcc 链接失败" }
+
+$大小 = (& arm-none-eabi-size $elf | Select-Object -Last 1) -split "\s+" | Where-Object { $_ }
+$字节数 = [int]$大小[0] + [int]$大小[1]
+Write-Host "ELF：$elf（text+data = $字节数 字节，上限 65536）"
+if ($字节数 -gt 65536) { throw "超出 64KB 上限：$字节数" }
+
+if ($只检查) { exit 0 }
+
+$qemu = (Get-Command qemu-system-arm -ErrorAction SilentlyContinue).Source
+if (-not $运行) {
+    Write-Host "未加 -运行，跳过 QEMU。"
+    exit 0
+}
+if (-not $qemu) { throw "找不到 qemu-system-arm（-运行 需要）" }
+& $qemu -machine mps2-an385 -cpu cortex-m3 -kernel $elf -nographic -semihosting -monitor none
+Write-Host "QEMU 退出码：$LASTEXITCODE"
