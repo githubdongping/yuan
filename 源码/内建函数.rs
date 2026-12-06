@@ -90,6 +90,7 @@ pub fn 安装(虚机: &mut 虚拟机) -> Result<(), 运行时错误> {
     注册函数(&mut b, "全局变量", "globals", 全局变量);
     注册函数(&mut b, "局部变量", "局部", 局部变量);
     注册函数(&mut b, "目录", "dir", 目录);
+    注册函数(&mut b, "属性列表", "dir", 属性列表);
     注册函数(&mut b, "变量", "vars", 变量);
     注册函数(&mut b, "商余", "divmod", 商余);
     注册函数(&mut b, "幂", "pow", 幂);
@@ -109,6 +110,8 @@ pub fn 安装(虚机: &mut 虚拟机) -> Result<(), 运行时错误> {
     注册函数(&mut b, "获取属性", "getattr", 取属性);
     注册函数(&mut b, "设置属性", "setattr", 设属性);
     注册函数(&mut b, "有属性", "hasattr", 有属性);
+    注册函数(&mut b, "取属性", "getattr", 取属性);
+    注册函数(&mut b, "删除属性", "delattr", 删属性);
     注册函数(&mut b, "十六进制文本", "hex", 取十六进制文本);
     注册函数(&mut b, "八进制文本", "oct", 取八进制文本);
     注册函数(&mut b, "二进制文本", "bin", 取二进制文本);
@@ -1184,14 +1187,19 @@ fn 全局变量(虚机: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行�
 fn 局部变量(虚机: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行时错误> {
     let mut d = 字典::新建();
     let 对组: Vec<(String, 值)> = match 虚机.帧列表.last() {
-        Some(f) => f
+        Some(f) if f.代码.名称 != "<模块>" => f
             .代码
             .变量名表
             .iter()
             .cloned()
             .zip(f.局部.iter().cloned())
             .collect(),
-        None => Vec::new(),
+        _ => 虚机
+            .全局变量表
+            .borrow()
+            .iter()
+            .map(|(k, v)| (k.clone(), v.clone()))
+            .collect(),
     };
     for (k, v) in 对组 {
         d.插入(值::文本(Rc::from(k)), v);
@@ -1256,6 +1264,13 @@ fn 目录(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错�
     名称集.dedup();
     let 项目: Vec<值> = 名称集.into_iter().map(|n| 值::文本(Rc::from(n))).collect();
     Ok(值::新建列表(项目))
+}
+
+fn 属性列表(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    if 实参.is_empty() {
+        return Err(类型错误("属性列表() 需要一个参数"));
+    }
+    目录(虚机, 实参)
 }
 
 fn 反转(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
@@ -1323,6 +1338,16 @@ fn 有属性(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时�
         其他 => return Err(类型错误(format!("有属性()：属性名必须是文本，不是「{}」", 其他.类型名()))),
     };
     Ok(值::布尔(虚机.取属性(对象, &名称).is_ok()))
+}
+
+fn 删属性(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let 对象 = 取实参(&实参, 0, "delattr")?.clone();
+    let 名称 = match 取实参(&实参, 1, "delattr")? {
+        值::文本(s) => s.to_string(),
+        其他 => return Err(类型错误(format!("删除属性()：属性名必须是文本，不是「{}」", 其他.类型名()))),
+    };
+    虚机.删属性(&对象, &名称)?;
+    Ok(值::空)
 }
 
 fn 转进制(mut n: u64, 基准: u32) -> String {

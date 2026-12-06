@@ -3804,6 +3804,30 @@ print(甲.hex(), len(甲))
 """
 
 
+CASES['211_内省内建'] = r"""
+class Box:
+    项目 = 1
+    def 方法(self):
+        return 2
+
+a = Box()
+a.额外 = 3
+
+名称 = dir(a)
+print(int(名称 == sorted(名称)))
+print(int("项目" in 名称), int("额外" in 名称), int("方法" in 名称))
+print(int(hasattr(a, "方法")), int(hasattr(a, "缺失")))
+print(getattr(a, "项目"))
+print(getattr(a, "缺失", 99))
+delattr(a, "额外")
+print(int(hasattr(a, "额外")))
+setattr(a, "新字段", 5)
+print(a.新字段)
+print(int(isinstance(vars(), dict)), int(isinstance(globals(), dict)))
+print(int("a" in vars()), int("Box" in globals()))
+print(int("方法" in dir(Box)))
+"""
+
 for name, code in CASES.items():
     src = os.path.join(tmp, name + '.py')
     io.open(src, 'w', encoding='utf-8', newline='').write(code)
