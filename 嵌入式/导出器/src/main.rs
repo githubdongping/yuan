@@ -212,6 +212,7 @@ fn 映射指令(
     id映射: &std::collections::HashMap<usize, usize>,
     导入表: &std::collections::HashMap<String, usize>,
     异常表: &mut Vec<i32>,
+    星号表: &mut Vec<i32>,
     入口: usize,
 ) -> Result<(u8, i32), String> {
     Ok(match 操作码 {
@@ -287,6 +288,15 @@ fn 映射指令(
             异常表.push(绑定.map(|b| b as i32).unwrap_or(-1));
             (38, 下标 as i32)
         }
+        操作::检查星号 { 目标, 失败目标, 绑定, 剩余 } => {
+            let 下标 = 星号表.len() / 4;
+            星号表.push((入口 + *目标) as i32);
+            星号表.push((入口 + *失败目标) as i32);
+            星号表.push(*绑定 as i32);
+            星号表.push(*剩余 as i32);
+            (47, 下标 as i32)
+        }
+        操作::星号结束 { 剩余 } => (48, *剩余 as i32),
         操作::抛出 => (39, 0),
         操作::弹出异常 => (40, 0),
         操作::断言失败 => (41, 0),
@@ -382,6 +392,7 @@ fn 生成C(路径: &str, 根: &代码对象) -> Result<String, String> {
     let (常量项, 常量附加) = 常量定义(&常量总)?;
 
     let mut 异常表: Vec<i32> = Vec::new();
+    let mut 星号表: Vec<i32> = Vec::new();
     let mut 操作码: Vec<u8> = Vec::new();
     let mut 操作数: Vec<i32> = Vec::new();
     let mut 行号: Vec<i32> = Vec::new();
@@ -397,6 +408,7 @@ fn 生成C(路径: &str, 根: &代码对象) -> Result<String, String> {
                 &id映射,
                 &导入表,
                 &mut 异常表,
+                &mut 星号表,
                 入口[ci],
             )?;
             操作码.push(op);
@@ -564,6 +576,15 @@ fn 生成C(路径: &str, 根: &代码对象) -> Result<String, String> {
             异常表.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(", ")
         );
     }
+    if 星号表.is_empty() {
+        let _ = writeln!(出, "static const int 星号表[] = {{ 0 }};");
+    } else {
+        let _ = writeln!(
+            出,
+            "static const int 星号表[] = {{ {} }};",
+            星号表.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(", ")
+        );
+    }
     let _ = writeln!(出, "static const sy_函数 函数表[] = {{ {} }};", 函数项.join(", "));
     let _ = writeln!(出);
     let _ = writeln!(出, "const sy_程序 SY_主程序 = {{");
@@ -581,6 +602,8 @@ fn 生成C(路径: &str, 根: &代码对象) -> Result<String, String> {
     let _ = writeln!(出, "    .模块数 = {},", 导入模块.len());
     let _ = writeln!(出, "    .异常表 = 异常表,");
     let _ = writeln!(出, "    .异常项数 = {},", 异常表.len() / 4);
+    let _ = writeln!(出, "    .星号表 = 星号表,");
+    let _ = writeln!(出, "    .星号项数 = {},", 星号表.len() / 4);
     let _ = writeln!(出, "}};");
     Ok(出)
 }
