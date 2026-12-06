@@ -1,6 +1,7 @@
-﻿// —— 哈希（hashlib 的 SHA-256 部分） ——
+// —— 哈希（hashlib 的 SHA-256 部分） ——
 
-const 哈希常量表: [u32; 64] = [
+use super::*;
+pub(crate) const 哈希常量表: [u32; 64] = [
     0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
     0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
     0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
@@ -11,7 +12,7 @@ const 哈希常量表: [u32; 64] = [
     0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,
 ];
 
-fn 哈希摘要(数据: &[u8]) -> [u8; 32] {
+pub(crate) fn 哈希摘要(数据: &[u8]) -> [u8; 32] {
     let mut h: [u32; 8] = [
         0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab,
         0x5be0cd19,
@@ -80,7 +81,7 @@ fn 哈希摘要(数据: &[u8]) -> [u8; 32] {
     输出
 }
 
-fn 哈希_输入字节(实参: &[值]) -> Result<Vec<u8>, 运行时错误> {
+pub(crate) fn 哈希_输入字节(实参: &[值]) -> Result<Vec<u8>, 运行时错误> {
     let v = 取实参(实参, 0)?;
     match &v {
         值::文本(s) => Ok(s.as_bytes().to_vec()),
@@ -93,7 +94,7 @@ fn 哈希_输入字节(实参: &[值]) -> Result<Vec<u8>, 运行时错误> {
     }
 }
 
-fn 建哈希() -> 值 {
+pub(crate) fn 建哈希() -> 值 {
     let mut b = 模块构建器::新建();
     b.函数("摘要", "sha256", 哈希_摘要);
     b.函数("摘要字节", "digest", 哈希_摘要字节);
@@ -102,14 +103,14 @@ fn 建哈希() -> 值 {
 
 // —— MD5 / SHA-1（哈希.摘要 的算法参数） ——
 
-const MD5位移: [u32; 64] = [
+pub(crate) const MD5位移: [u32; 64] = [
     7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22,
     5, 9, 14, 20, 5, 9, 14, 20, 5, 9, 14, 20, 5, 9, 14, 20,
     4, 11, 16, 23, 4, 11, 16, 23, 4, 11, 16, 23, 4, 11, 16, 23,
     6, 10, 15, 21, 6, 10, 15, 21, 6, 10, 15, 21, 6, 10, 15, 21,
 ];
 
-fn MD5常量() -> [u32; 64] {
+pub(crate) fn MD5常量() -> [u32; 64] {
     let mut 表 = [0u32; 64];
     for (i, 项) in 表.iter_mut().enumerate() {
         *项 = ((i as f64 + 1.0).sin().abs() * 4294967296.0) as u32;
@@ -117,7 +118,7 @@ fn MD5常量() -> [u32; 64] {
     表
 }
 
-fn 哈希摘要_md5(数据: &[u8]) -> [u8; 16] {
+pub(crate) fn 哈希摘要_md5(数据: &[u8]) -> [u8; 16] {
     let mut 消息 = 数据.to_vec();
     let 位值长度 = 数据.len() as u64 * 8;
     消息.push(0x80);
@@ -162,7 +163,7 @@ fn 哈希摘要_md5(数据: &[u8]) -> [u8; 16] {
     出
 }
 
-fn 哈希摘要_sha1(数据: &[u8]) -> [u8; 20] {
+pub(crate) fn 哈希摘要_sha1(数据: &[u8]) -> [u8; 20] {
     let mut 消息 = 数据.to_vec();
     let 位值长度 = 数据.len() as u64 * 8;
     消息.push(0x80);
@@ -212,7 +213,7 @@ fn 哈希摘要_sha1(数据: &[u8]) -> [u8; 20] {
     出
 }
 
-fn 选算法(实参: &[值]) -> Result<String, 运行时错误> {
+pub(crate) fn 选算法(实参: &[值]) -> Result<String, 运行时错误> {
     let 算法 = if 实参.len() > 1 && !matches!(实参[1], 值::空) {
         match &实参[1] {
             值::文本(s) => s.trim().to_ascii_lowercase(),
@@ -229,7 +230,7 @@ fn 选算法(实参: &[值]) -> Result<String, 运行时错误> {
     Ok(算法)
 }
 
-fn 哈希_摘要(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 哈希_摘要(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 数据 = 哈希_输入字节(&实参)?;
     let 算法 = 选算法(&实参)?;
     let 十六进制值: String = match 算法.as_str() {
@@ -246,7 +247,7 @@ fn 哈希_摘要(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, �
     Ok(文本值(十六进制值))
 }
 
-fn 哈希_摘要字节(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 哈希_摘要字节(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 数据 = 哈希_输入字节(&实参)?;
     let 算法 = 选算法(&实参)?;
     match 算法.as_str() {

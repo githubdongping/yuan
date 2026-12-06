@@ -9,109 +9,10 @@
 //!   `数学.开方(2)` 里当方法用，也能通过 `从 数学 导入 开方` 拿出来当普通函数用；
 //! - 不引入任何第三方 crate —— 外部网络不可达是本项目的硬约束。
 
-use std::cell::Cell;
-use std::collections::HashMap;
-use std::rc::Rc;
+#[path = "公共.rs"]
+mod 公共;
+pub(crate) use 公共::*;
 
-use crate::错误::运行时错误;
-use crate::值模块::{内建函数对象, 模块对象, 原生函数, 值};
-use crate::虚拟机::虚拟机;
-
-// -- 小工具 -------------------------------------------------------------
-
-fn 文本错误(m: impl Into<String>) -> 运行时错误 {
-    运行时错误::新建("TypeError", m)
-}
-
-fn 取实参(实参: &[值], i: usize) -> Result<值, 运行时错误> {
-    实参.get(i)
-        .cloned()
-        .ok_or_else(|| 运行时错误::新建("TypeError", format!("缺少第 {} 个参数", i + 1)))
-}
-
-fn 数值实参(实参: &[值], i: usize) -> Result<f64, 运行时错误> {
-    let v = 取实参(实参, i)?;
-    match v.取数值() {
-        Some(n) => Ok(n.取浮点()),
-        None => Err(运行时错误::新建(
-            "TypeError",
-            format!("第 {} 个参数必须是数字，却得到 {}", i + 1, v.类型名()),
-        )),
-    }
-}
-
-fn 整数实参(实参: &[值], i: usize) -> Result<i64, 运行时错误> {
-    match 取实参(实参, i)? {
-        值::整数(v) => Ok(v),
-        值::布尔(b) => Ok(b as i64),
-        值::浮点(f) => Ok(f as i64),
-        其他 => Err(运行时错误::新建(
-            "TypeError",
-            format!("第 {} 个参数必须是整数，却得到 {}", i + 1, 其他.类型名()),
-        )),
-    }
-}
-
-fn 字符串(实参: &[值], i: usize) -> Result<String, 运行时错误> {
-    match 取实参(实参, i)? {
-        值::文本(s) => Ok(s.to_string()),
-        其他 => Err(文本错误(format!(
-            "第 {} 个参数必须是文本，却得到 {}",
-            i + 1,
-            其他.类型名()
-        ))),
-    }
-}
-
-fn 浮点值(v: f64) -> 值 {
-    值::浮点(v)
-}
-
-fn 列表值(项目: Vec<值>) -> 值 {
-    值::列表(Rc::new(std::cell::RefCell::new(项目)))
-}
-
-fn 文本值(s: impl Into<String>) -> 值 {
-    值::文本(Rc::from(s.into().as_str()))
-}
-
-/// 建一个模块字典并注册中英双名。
-struct 模块构建器 {
-    字典字段: HashMap<String, 值>,
-}
-
-impl 模块构建器 {
-    fn 新建() -> Self {
-        模块构建器 {
-            字典字段: HashMap::new(),
-        }
-    }
-
-    fn 函数(&mut self, 中文值2: &str, 英文值: &str, f: 原生函数) -> &mut Self {
-        let b = Rc::new(内建函数对象 {
-            名称: 中文值2.to_string(),
-            英文名: 英文值.to_string(),
-            函数值: f,
-            文档: None,
-        });
-        self.字典字段.insert(中文值2.to_string(), 值::内建(b.clone()));
-        self.字典字段.insert(英文值.to_string(), 值::内建(b));
-        self
-    }
-
-    fn 值(&mut self, 中文值2: &str, 英文值: &str, v: 值) -> &mut Self {
-        self.字典字段.insert(中文值2.to_string(), v.clone());
-        self.字典字段.insert(英文值.to_string(), v);
-        self
-    }
-
-    fn 完成(self, 名称: &str) -> 值 {
-        值::模块(Rc::new(std::cell::RefCell::new(模块对象 {
-            名称: 名称.to_string(),
-            字典字段: std::cell::RefCell::new(self.字典字段),
-        })))
-    }
-}
 
 
 pub fn 安装(虚拟机: &mut 虚拟机) -> Result<(), 运行时错误> {
@@ -223,9 +124,13 @@ pub fn 是内建模块(名称: &str) -> bool {
 
 
 
-include!("标准库_数学.rs");
+#[path = "标准库_数学.rs"]
+mod 标准库_数学;
+use 标准库_数学::*;
 include!("标准库_时间.rs");
-include!("标准库_随机.rs");
+#[path = "标准库_随机.rs"]
+mod 标准库_随机;
+use 标准库_随机::*;
 include!("标准库_文件.rs");
 include!("标准库_路径.rs");
 include!("标准库_路径库.rs");
@@ -234,9 +139,15 @@ include!("标准库_临时文件.rs");
 include!("标准库_通配符.rs");
 include!("标准库_表格.rs");
 include!("标准库_系统.rs");
-include!("标准库_哈希.rs");
-include!("标准库_编码.rs");
-include!("标准库_统计.rs");
+#[path = "标准库_哈希.rs"]
+mod 标准库_哈希;
+use 标准库_哈希::*;
+#[path = "标准库_编码.rs"]
+mod 标准库_编码;
+use 标准库_编码::*;
+#[path = "标准库_统计.rs"]
+mod 标准库_统计;
+use 标准库_统计::*;
 include!("标准库_日历.rs");
 include!("标准库_结构化.rs");
 include!("标准库_复制.rs");
@@ -259,7 +170,9 @@ include!("标准库_调试.rs");
 include!("标准库_配置.rs");
 include!("标准库_文本包装.rs");
 include!("标准库_美化打印.rs");
-include!("标准库_字符串常量.rs");
+#[path = "标准库_字符串常量.rs"]
+mod 标准库_字符串常量;
+use 标准库_字符串常量::*;
 include!("标准库_队列.rs");
 include!("标准库_队列收尾.rs");
 include!("动态库模块.rs");

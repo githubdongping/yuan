@@ -1,6 +1,7 @@
 // —— 编码（十六进制 / Base64，binascii 与 base64 的核心部分） ——
 
-fn 编码_输入字节(实参: &[值]) -> Result<Vec<u8>, 运行时错误> {
+use super::*;
+pub(crate) fn 编码_输入字节(实参: &[值]) -> Result<Vec<u8>, 运行时错误> {
     let v = 取实参(实参, 0)?;
     match &v {
         值::文本(s) => Ok(s.as_bytes().to_vec()),
@@ -13,9 +14,9 @@ fn 编码_输入字节(实参: &[值]) -> Result<Vec<u8>, 运行时错误> {
     }
 }
 
-const 六十四字符表: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+pub(crate) const 六十四字符表: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
-fn 编码_Base64编码字节(数据: &[u8]) -> String {
+pub(crate) fn 编码_Base64编码字节(数据: &[u8]) -> String {
     let mut 输出 = String::new();
     for 块值 in 数据.chunks(3) {
         let 块零 = 块值[0] as u32;
@@ -38,7 +39,7 @@ fn 编码_Base64编码字节(数据: &[u8]) -> String {
     输出
 }
 
-fn 编码_Base64解码字节(文本错误: &str) -> Result<Vec<u8>, 运行时错误> {
+pub(crate) fn 编码_Base64解码字节(文本错误: &str) -> Result<Vec<u8>, 运行时错误> {
     let mut 值集: Vec<u8> = Vec::new();
     let mut 填充值 = 0usize;
     for c in 文本错误.chars() {
@@ -81,13 +82,13 @@ fn 编码_Base64解码字节(文本错误: &str) -> Result<Vec<u8>, 运行时错
     Ok(输出)
 }
 
-fn 编码_十六进制化(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 编码_十六进制化(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 数据 = 编码_输入字节(&实参)?;
     let 十六进制值: String = 数据.iter().map(|b| format!("{:02x}", b)).collect();
     Ok(文本值(十六进制值))
 }
 
-fn 编码_从十六进制(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 编码_从十六进制(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 文本错误 = 字符串(&实参, 0)?;
     let chars: Vec<char> = 文本错误.chars().filter(|c| !c.is_whitespace()).collect();
     if chars.len() % 2 != 0 {
@@ -102,17 +103,17 @@ fn 编码_从十六进制(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Resul
     Ok(值::字节串(std::rc::Rc::new(输出)))
 }
 
-fn 编码_Base64编码(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 编码_Base64编码(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 数据 = 编码_输入字节(&实参)?;
     Ok(文本值(编码_Base64编码字节(&数据)))
 }
 
-fn 编码_Base64解码(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 编码_Base64解码(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 文本错误 = 字符串(&实参, 0)?;
     Ok(值::字节串(std::rc::Rc::new(编码_Base64解码字节(&文本错误)?)))
 }
 
-fn 建编码() -> 值 {
+pub(crate) fn 建编码() -> 值 {
     let mut b = 模块构建器::新建();
     b.函数("十六进制化", "hexlify", 编码_十六进制化);
     b.函数("从十六进制", "unhexlify", 编码_从十六进制);

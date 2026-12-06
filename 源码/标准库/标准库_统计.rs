@@ -1,6 +1,7 @@
 // —— 统计（statistics 的常用函数） ——
 
-fn 统计值(虚拟机: &mut 虚拟机, v: &值) -> Result<Vec<f64>, 运行时错误> {
+use super::*;
+pub(crate) fn 统计值(虚拟机: &mut 虚拟机, v: &值) -> Result<Vec<f64>, 运行时错误> {
     let 项目 = 虚拟机.迭代为列表(v)?;
     let mut 输出 = Vec::with_capacity(项目.len());
     for 迭代项 in &项目 {
@@ -26,7 +27,7 @@ fn 统计值(虚拟机: &mut 虚拟机, v: &值) -> Result<Vec<f64>, 运行时�
     Ok(输出)
 }
 
-fn 统计数值(x: f64) -> 值 {
+pub(crate) fn 统计数值(x: f64) -> 值 {
     if x.is_finite() && x.fract() == 0.0 && x.abs() < 9.2e18 {
         值::整数(x as i64)
     } else {
@@ -34,7 +35,7 @@ fn 统计数值(x: f64) -> 值 {
     }
 }
 
-fn 统计_平均值(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 统计_平均值(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 值集 = 统计值(虚拟机, &取实参(&实参, 0)?)?;
     if 值集.is_empty() {
         return Err(运行时错误::新建("StatisticsError", "空序列没有平均值"));
@@ -42,7 +43,7 @@ fn 统计_平均值(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 
     Ok(统计数值(值集.iter().sum::<f64>() / 值集.len() as f64))
 }
 
-fn 统计_中位数(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 统计_中位数(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let mut 值集 = 统计值(虚拟机, &取实参(&实参, 0)?)?;
     if 值集.is_empty() {
         return Err(运行时错误::新建("StatisticsError", "空序列没有中位数"));
@@ -56,7 +57,7 @@ fn 统计_中位数(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 
     }
 }
 
-fn 统计_方差(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 统计_方差(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 值集 = 统计值(虚拟机, &取实参(&实参, 0)?)?;
     if 值集.len() < 2 {
         return Err(运行时错误::新建("StatisticsError", "方差至少需要两个数据"));
@@ -66,7 +67,7 @@ fn 统计_方差(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运
     Ok(统计数值(状态集值 / (值集.len() - 1) as f64))
 }
 
-fn 统计_总体方差(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 统计_总体方差(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 值集 = 统计值(虚拟机, &取实参(&实参, 0)?)?;
     if 值集.is_empty() {
         return Err(运行时错误::新建("StatisticsError", "总体方差至少需要一个数据"));
@@ -76,7 +77,7 @@ fn 统计_总体方差(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<�
     Ok(统计数值(状态集值 / 值集.len() as f64))
 }
 
-fn 统计_标准差(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 统计_标准差(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     match 统计_方差(虚拟机, 实参)? {
         值::浮点(f) => Ok(值::浮点(f.sqrt())),
         值::整数(i) => Ok(值::浮点((i as f64).sqrt())),
@@ -84,7 +85,7 @@ fn 统计_标准差(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 
     }
 }
 
-fn 统计_总体标准差(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 统计_总体标准差(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     match 统计_总体方差(虚拟机, 实参)? {
         值::浮点(f) => Ok(值::浮点(f.sqrt())),
         值::整数(i) => Ok(值::浮点((i as f64).sqrt())),
@@ -92,7 +93,7 @@ fn 统计_总体标准差(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result
     }
 }
 
-fn 统计_众数(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 统计_众数(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 项目: Vec<值> = 虚拟机.迭代为列表(&取实参(&实参, 0)?)?;
     if 项目.is_empty() {
         return Err(运行时错误::新建("StatisticsError", "空序列没有众数"));
@@ -107,7 +108,7 @@ fn 统计_众数(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运
     Ok(最优值.map(|(v, _)| v).unwrap_or(值::空))
 }
 
-fn 建统计() -> 值 {
+pub(crate) fn 建统计() -> 值 {
     let mut b = 模块构建器::新建();
     b.函数("平均值", "mean", 统计_平均值);
     b.函数("中位数", "median", 统计_中位数);

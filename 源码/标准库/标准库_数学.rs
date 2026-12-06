@@ -1,6 +1,7 @@
 // -- 数学 ---------------------------------------------------------------
 
-fn 数学_平方根(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+use super::*;
+pub(crate) fn 数学_平方根(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let x = 数值实参(&实参, 0)?;
     if x < 0.0 {
         return Err(运行时错误::新建("ValueError", "开方：不能对负数开平方"));
@@ -8,11 +9,11 @@ fn 数学_平方根(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值,
     Ok(浮点值(x.sqrt()))
 }
 
-fn 数学_乘方(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 数学_乘方(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     Ok(浮点值(数值实参(&实参, 0)?.powf(数值实参(&实参, 1)?)))
 }
 
-fn 数学_截断(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 数学_截断(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     match 实参.first() {
         Some(v @ 值::整数(_)) => Ok(v.clone()),
         Some(值::浮点(x)) => {
@@ -34,19 +35,19 @@ fn 数学_截断(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, �
     }
 }
 
-fn 数学_向上取整(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 数学_向上取整(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     Ok(值::整数(数值实参(&实参, 0)?.ceil() as i64))
 }
 
-fn 数学_向下取整(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 数学_向下取整(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     Ok(值::整数(数值实参(&实参, 0)?.floor() as i64))
 }
 
-fn 数学_绝对值(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 数学_绝对值(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     Ok(浮点值(数值实参(&实参, 0)?.abs()))
 }
 
-fn 数学_对数(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 数学_对数(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let x = 数值实参(&实参, 0)?;
     let 基准 = if 实参.len() > 1 { Some(数值实参(&实参, 1)?) } else { None };
     if x <= 0.0 {
@@ -58,7 +59,7 @@ fn 数学_对数(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, �
     }))
 }
 
-fn 数学_对数2(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 数学_对数2(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let x = 数值实参(&实参, 0)?;
     if x <= 0.0 {
         return Err(运行时错误::新建("ValueError", "对数：参数必须为正数"));
@@ -66,7 +67,7 @@ fn 数学_对数2(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, �
     Ok(浮点值(x.log2()))
 }
 
-fn 数学_对数10(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 数学_对数10(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let x = 数值实参(&实参, 0)?;
     if x <= 0.0 {
         return Err(运行时错误::新建("ValueError", "对数：参数必须为正数"));
@@ -74,47 +75,47 @@ fn 数学_对数10(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 
     Ok(浮点值(x.log10()))
 }
 
-fn 数学_正弦(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 数学_正弦(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     Ok(浮点值(数值实参(&实参, 0)?.sin()))
 }
 
-fn 数学_余弦(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 数学_余弦(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     Ok(浮点值(数值实参(&实参, 0)?.cos()))
 }
 
-fn 数学_正切(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 数学_正切(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     Ok(浮点值(数值实参(&实参, 0)?.tan()))
 }
 
-fn 数学_反正弦(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 数学_反正弦(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     Ok(浮点值(数值实参(&实参, 0)?.asin()))
 }
 
-fn 数学_反余弦(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 数学_反余弦(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     Ok(浮点值(数值实参(&实参, 0)?.acos()))
 }
 
-fn 数学_反正切(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 数学_反正切(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     Ok(浮点值(数值实参(&实参, 0)?.atan()))
 }
 
-fn 数学_反正切2(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 数学_反正切2(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     Ok(浮点值(数值实参(&实参, 0)?.atan2(数值实参(&实参, 1)?)))
 }
 
-fn 数学_斜边(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 数学_斜边(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     Ok(浮点值(数值实参(&实参, 0)?.hypot(数值实参(&实参, 1)?)))
 }
 
-fn 数学_角度(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 数学_角度(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     Ok(浮点值(数值实参(&实参, 0)?.to_degrees()))
 }
 
-fn 数学_弧度(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 数学_弧度(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     Ok(浮点值(数值实参(&实参, 0)?.to_radians()))
 }
 
-fn 数学_最大公约数(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 数学_最大公约数(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let mut a = 整数实参(&实参, 0)?.abs();
     let mut b = 整数实参(&实参, 1)?.abs();
     while b != 0 {
@@ -125,7 +126,7 @@ fn 数学_最大公约数(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Resul
     Ok(值::整数(a))
 }
 
-fn 数学_阶乘(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 数学_阶乘(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let n = 整数实参(&实参, 0)?;
     if n < 0 {
         return Err(运行时错误::新建("ValueError", "阶乘：参数不能为负数"));
@@ -137,25 +138,25 @@ fn 数学_阶乘(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, �
     Ok(值::整数(累加器))
 }
 
-fn 数学_有限(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 数学_有限(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     Ok(值::布尔(数值实参(&实参, 0)?.is_finite()))
 }
 
-fn 数学_非数值(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 数学_非数值(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     Ok(值::布尔(数值实参(&实参, 0)?.is_nan()))
 }
 
-fn 数学_无穷(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 数学_无穷(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     Ok(值::布尔(数值实参(&实参, 0)?.is_infinite()))
 }
 
 /// 指数。
-fn 数学_指数(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 数学_指数(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     Ok(浮点值(数值实参(&实参, 0)?.exp()))
 }
 
 /// 伽马函数（Lanczos 近似，与 CPython 的 lgamma 同量级精度）。
-fn 数学_伽马(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 数学_伽马(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let x = 数值实参(&实参, 0)?;
     if x == 0.0 || (x < 0.0 && x.fract() == 0.0) {
         return Err(运行时错误::新建("ValueError", "math domain error"));
@@ -170,7 +171,7 @@ fn 数学_伽马(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, �
     Ok(浮点值(g))
 }
 
-fn 伽马近似(x: f64) -> f64 {
+pub(crate) fn 伽马近似(x: f64) -> f64 {
     const 哈希G表: f64 = 7.0;
     const 哈希常量表: [f64; 9] = [
         0.999_999_999_999_809_93,
@@ -196,7 +197,7 @@ fn 伽马近似(x: f64) -> f64 {
 }
 
 /// 精确求和（Kahan 补偿，`数学.fsum([0.1, 0.2, 0.3]) == 0.6`）。
-fn 数学_精确求和(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 数学_精确求和(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 项目 = 取迭代项(虚拟机, 实参.get(0).ok_or_else(|| 运行时错误::新建("TypeError", "精确求和 需要一个可迭代对象"))?)?;
     let mut s = 0.0f64;
     let mut c = 0.0f64;
@@ -210,7 +211,7 @@ fn 数学_精确求和(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<�
     Ok(浮点值(s))
 }
 
-fn 建数学() -> 值 {
+pub(crate) fn 建数学() -> 值 {
     let mut b = 模块构建器::新建();
     b.值("圆周率", "pi", 浮点值(std::f64::consts::PI))
         .值("自然常数", "e", 浮点值(std::f64::consts::E))
