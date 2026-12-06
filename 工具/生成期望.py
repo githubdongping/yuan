@@ -2200,6 +2200,19 @@ print(列表)
 print(字典)
 """
 
+CASES['141_字典视图实时性'] = r"""
+字典 = {'甲': 1}
+键 = 字典.keys()
+项 = 字典.items()
+值 = 字典.values()
+字典['乙'] = 2
+print(len(键), len(项), len(值))
+print(list(项))
+print('甲' in 键, '丙' in 字典)
+del 字典['甲']
+print(len(项), list(项), list(值))
+"""
+
 for name, code in CASES.items():
     src = os.path.join(tmp, name + '.py')
     io.open(src, 'w', encoding='utf-8', newline='').write(code)
