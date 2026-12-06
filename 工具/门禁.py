@@ -127,6 +127,60 @@ def 跑测试():
     return 通过("测试", "%d 个测试全部通过（%d 个测试二进制）" % (总数, len(结果)))
 
 
+
+def 检查源码结构(快速=False):
+    """禁 include!（硬失败）；单文件 >1500 行计为待拆分（警告，不阻断）。"""
+    ok = True
+    include数 = 0
+    include处 = []
+    超长 = []
+    for 目录, _, 文件集 in os.walk(os.path.join(根, "源码")):
+        for 文件 in 文件集:
+            if not 文件.endswith(".rs"):
+                continue
+            路径 = os.path.join(目录, 文件)
+            with open(路径, encoding="utf-8", errors="replace") as f:
+                内容 = f.read()
+            行数 = 内容.count("\n") + 1
+            if "include!(" in 内容:
+                include数 += 内容.count("include!(")
+                include处.append(os.path.relpath(路径, 根))
+            if 行数 > 1500:
+                超长.append((os.path.relpath(路径, 根), 行数))
+    超长.sort(key=lambda x: -x[1])
+    if include数:
+        ok = 失败("源码结构", "仍有 %d 处 include!：%s" % (include数, "、".join(include处[:3]))) and ok
+    else:
+        ok = 通过("源码结构", "include! 0 处") and ok
+    if 超长:
+        print(
+            "[提示] 源码结构：%d 个文件超过 1500 行（待拆分）：%s"
+            % (len(超长), "、".join("%s %d 行" % x for x in 超长[:4]))
+        )
+    警告 = 数编译警告()
+    if 警告:
+        print("[提示] 源码结构：编译警告 %d 条（目标 0）" % 警告)
+    return ok
+
+
+def 数编译警告():
+    """编译一次（缓存命中时很快），统计 warning 行数。"""
+    try:
+        r = subprocess.run(
+            ["cargo", "build", "--release", "--quiet"],
+            cwd=根,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            env=dict(os.environ),
+        )
+    except OSError:
+        return 0
+    return sum(1 for 行 in (r.stdout or "").splitlines() if 行.startswith("warning:"))
+
+
 def 主():
     快速 = "--快速" in sys.argv
     ok = True
@@ -140,6 +194,7 @@ def 主():
     else:
         ok = 通过("体积", "%.2f MB（上限 4.5 MB）" % (体积 / 1048576.0)) and ok
 
+    ok = 检查源码结构() and ok
     if not 快速:
         ok = 跑测试() and ok
         ok = 跑插件() and ok
