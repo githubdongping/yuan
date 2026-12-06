@@ -2035,7 +2035,7 @@ print(" 你好 ".strip())
 print("a,b,,c".split(","))
 '''
 
-CASES['122_字典方法补充'] = r'''d = {"一": 1, "二": 2}
+CASES['130_字典方法补充'] = r'''d = {"一": 1, "二": 2}
 print(d.get("一"), d.get("九", 0))
 print(d.setdefault("三", 3), len(d))
 d.update({"四": 4})
@@ -2044,7 +2044,7 @@ print(d.pop("四"), len(d))
 print("三" in d, "四" in d)
 '''
 
-CASES['123_继承与超级'] = r'''class 动物:
+CASES['131_继承与超级'] = r'''class 动物:
     def __init__(self, 名字):
         self.名字 = 名字
     def 叫声(self):
