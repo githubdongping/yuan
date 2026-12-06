@@ -227,6 +227,9 @@ pub struct 插件运行时宽 {
     pub 分配: *const c_void,
     pub 释放: unsafe extern "C" fn(*mut c_void),
     pub 写日志: *const c_void,
+    /// v1.1 追加：返回一个 `空` 值的句柄（插件函数无返回值时使用，
+    /// 返回 NULL 会被加载器视为「没有返回值」而报错）。
+    pub 分配空: unsafe extern "C" fn() -> *mut c_void,
 }
 
 mod 宽 {
@@ -378,6 +381,10 @@ mod 宽 {
         crate::窄接口::抛出(名, 消息)
     }
 
+    pub unsafe extern "C" fn 分配空() -> *mut c_void {
+        句柄(值::空)
+    }
+
     pub unsafe extern "C" fn 释放值(p: *mut c_void) {
         释放句柄(p);
     }
@@ -423,6 +430,7 @@ pub fn 宽运行时表() -> &'static 插件运行时宽 {
         分配: std::ptr::null(),
         释放: 宽::释放值,
         写日志: std::ptr::null(),
+        分配空: 宽::分配空,
     }))
     .0
 }
