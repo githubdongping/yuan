@@ -2172,6 +2172,18 @@ except ValueError:
     print('已捕获')
 """
 
+CASES['139_格式化占位符'] = r"""
+print('{0}{1}'.format('甲','乙'))
+print('{名}'.format(名='值'))
+print('|'.join(['a','b']))
+print('{:>5}'.format('甲'))
+print('{:05.2f}'.format(3.14159))
+print('{0}-{名字:>4}'.format('序', 名字='名'))
+print('{a}{b}{a}'.format(a='甲', b='乙'))
+print('{:^7}'.format('中'))
+print('{} {}'.format('甲','乙'))
+"""
+
 for name, code in CASES.items():
     src = os.path.join(tmp, name + '.py')
     io.open(src, 'w', encoding='utf-8', newline='').write(code)

@@ -749,6 +749,8 @@ fn 文本_编码(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>)
 fn 文本_格式化(虚机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     // 支持 `{}`、`{0}`、`{0.属性}`、`{!r}`、`{:.2f}`、`{0:>8}` 等常见写法。
     let s = 取文本(&实参, 0, "format")?;
+    // 关键字占位符 `"{名}".格式化(名="值")` 走待定关键字。
+    let 关键字 = std::mem::take(&mut 虚机.待定关键字);
     let chars: Vec<char> = s.chars().collect();
     let mut 输出 = String::new();
     let mut i = 0usize;
@@ -796,6 +798,8 @@ fn 文本_格式化(虚机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) 
                 取实参(&实参, 自动值, "format")?.clone()
             } else if let Ok(n) = 基准.parse::<usize>() {
                 取实参(&实参, n + 1, "format")?.clone()
+            } else if let Some((_, v)) = 关键字.iter().find(|(名, _)| *名 == 基准) {
+                v.clone()
             } else {
                 return Err(运行时错误::新建(
                     "KeyError",
