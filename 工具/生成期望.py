@@ -2391,6 +2391,76 @@ print(首, 中, 尾)
 print(sorted(甲.keys()))
 """
 
+CASES['150_上下文与装饰器'] = r"""
+class 资源:
+    def __init__(self, 名):
+        self.名 = 名
+    def __enter__(self):
+        print("进入", self.名)
+        return self.名
+    def __exit__(self, 类型, 值, 回溯):
+        print("退出", self.名)
+
+with 资源("甲") as r:
+    print("内部", r)
+
+def 计时(函数):
+    def 包装(*实参, **键):
+        print("调用前")
+        结果 = 函数(*实参, **键)
+        print("调用后")
+        return 结果
+    return 包装
+
+@计时
+def 加法(a, b):
+    return a + b
+
+print(加法(2, 3))
+
+def 三次(函数):
+    def 包装(*实参, **键):
+        return 函数(*实参, **键) + "!"
+    return 包装
+
+@三次
+def 问候(名):
+    return "你好，" + 名
+
+print(问候("源语言"))
+"""
+
+CASES['151_数学模块扩展'] = r"""
+import math
+print(math.sqrt(16))
+print(math.floor(3.7), math.ceil(3.2), int(math.trunc(-2.7)))
+print(math.fabs(-3))
+print(math.gcd(12, 18))
+print(math.pow(2, 8))
+print(math.isfinite(1.5), math.isinf(math.inf))
+print(math.log(1), math.log10(100), math.log2(8))
+print(math.sin(0), math.cos(0))
+print(math.pi > 3.14, math.e > 2.71)
+print(math.factorial(5))
+"""
+
+CASES['152_文本方法汇总'] = r"""
+print("abc" * 3)
+s = "  源语言 Python  "
+print(s.strip())
+print(s.lstrip(), "|")
+print(s.rstrip(), "|")
+print("源语言".startswith("源"), "源语言".endswith("言"))
+print("a,b,,c".split(","))
+print("a,b,,c".rsplit(",", 2))
+print("源语言".find("语"), "源语言".rfind("语"))
+print("abcabc".count("bc"))
+print("abc".replace("b", "X"))
+print("abc".replace("b", "X", 0))
+print("42".zfill(5), "42".ljust(5, "-"), "42".rjust(5, "-"), "42".center(6, "-"))
+print("5a".isalnum(), "  \t\n".strip() == "")
+"""
+
 for name, code in CASES.items():
     src = os.path.join(tmp, name + '.py')
     io.open(src, 'w', encoding='utf-8', newline='').write(code)
