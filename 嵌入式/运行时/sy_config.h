@@ -26,6 +26,12 @@
 // 单次分配上限（防止 8KB 芯片上误判成「内存泄漏」）。
 #ifndef SY_单块上限
 #define SY_单块上限 (SY_堆大小)
+
+/* 类（M4）：类对象个数 / 每个类的方法数 / 实例个数 / 每个实例的属性数 */
+#define SY_类槽 8u
+#define SY_类项数 16u
+#define SY_实例槽 16u
+#define SY_实例属性数 8u
 #endif
 
 // 列表元素池槽数（每槽 16 字节；`[a, b, c]` 与 append 类构造从这里切）。

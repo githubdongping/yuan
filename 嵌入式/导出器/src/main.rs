@@ -245,6 +245,22 @@ fn 映射指令(
                 .ok_or_else(|| "创建函数：找不到函数对象".to_string())?;
             (27, (*id - 1) as i32) /* 函数表下标 = 全局 id - 1（0 是模块体） */
         }
+        操作::创建类 { 代码, 基类个数, .. } => {
+            if *基类个数 != 0 {
+                return Err("M4 暂不支持继承（基类数为 0）".to_string());
+            }
+            let 子: &代码对象 = 当前码
+                .代码表
+                .get(*代码)
+                .ok_or_else(|| "创建类：代码下标越界".to_string())?;
+            let id = id映射
+                .get(&(子 as *const 代码对象 as usize))
+                .ok_or_else(|| "创建类：找不到类体".to_string())?;
+            (33, *id as i32)
+        }
+        操作::存储属性(i) => (34, 名称映射[*i] as i32),
+        操作::交换 => (35, 0),
+        操作::装载属性(i) => (22, 名称映射[*i] as i32),
         操作::导入(n) => {
             let 名 = 当前码
                 .名称表
@@ -378,11 +394,25 @@ fn 生成C(路径: &str, 根: &代码对象) -> Result<String, String> {
             });
         }
         let 有参元 = 参元.iter().any(|x| *x != 0);
+        // 参数槽：参数名表顺序 → 变量名表槽位；被内层捕获的形参不在局部表里，记 0xFFFF。
+        let 参槽: Vec<u16> = c
+            .参数名表
+            .iter()
+            .map(|n| c.变量名表.iter().position(|x| x == n).map(|j| j as u16).unwrap_or(0xFFFFu16))
+            .collect();
+        let 有参槽 = !参槽.is_empty();
         if 有参元 {
             捕获声明.push(format!(
                 "static const unsigned short 参数单元_{}[] = {{ {} }};",
                 i,
                 参元.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(", ")
+            ));
+        }
+        if 有参槽 {
+            捕获声明.push(format!(
+                "static const unsigned short 参数槽_{}[] = {{ {} }};",
+                i,
+                参槽.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(", ")
             ));
         }
         if let Some(项) = 表 {
@@ -393,7 +423,7 @@ fn 生成C(路径: &str, 根: &代码对象) -> Result<String, String> {
             ));
         }
         函数项.push(format!(
-            "{{ .入口 = {}, .参数数 = {}, .局部数 = {}, .自由数 = {}, .单元数 = {}, .捕获数 = {}, .捕获表 = {}, .参数单元 = {}, .参数单元数 = {}, .名称 = {} }}",
+            "{{ .入口 = {}, .参数数 = {}, .局部数 = {}, .自由数 = {}, .单元数 = {}, .捕获数 = {}, .捕获表 = {}, .参数单元 = {}, .参数单元数 = {}, .参数槽 = {}, .参数槽数 = {}, .名称 = {} }}",
             入口[i],
             c.参数个数,
             c.变量名表.len(),
@@ -403,12 +433,14 @@ fn 生成C(路径: &str, 根: &代码对象) -> Result<String, String> {
             表名,
             if 有参元 { format!("参数单元_{}", i) } else { "NULL".to_string() },
             if 有参元 { 参元.len() } else { 0 },
+            if 有参槽 { format!("参数槽_{}", i) } else { "NULL".to_string() },
+            参槽.len(),
             c文本(&c.名称)
         ));
     }
     if 函数项.is_empty() {
         函数项.push(
-            "{ .入口 = 0, .参数数 = 0, .局部数 = 0, .自由数 = 0, .单元数 = 0, .捕获数 = 0, .捕获表 = NULL, .参数单元 = NULL, .参数单元数 = 0, .名称 = \"\" }"
+            "{ .入口 = 0, .参数数 = 0, .局部数 = 0, .自由数 = 0, .单元数 = 0, .捕获数 = 0, .捕获表 = NULL, .参数单元 = NULL, .参数单元数 = 0, .参数槽 = NULL, .参数槽数 = 0, .名称 = \"\" }"
                 .to_string(),
         );
     }
