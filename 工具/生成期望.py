@@ -3078,6 +3078,18 @@ print(len(a))
 print(sorted([向量(2, 0), 向量(1, 5)]))
 """
 
+CASES['181_自文档格式'] = r"""
+x = 42
+print(f"{x=}")
+print(f"{x+1=}")
+print(f"{[1, 2]=}")
+print(f"{(1, 2)=}")
+print(f"{2.5=}")
+print(f"{x=:>5}")
+print(f"{x=!r}")
+print(f"{x = }")
+"""
+
 for name, code in CASES.items():
     src = os.path.join(tmp, name + '.py')
     io.open(src, 'w', encoding='utf-8', newline='').write(code)
