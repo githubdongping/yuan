@@ -348,9 +348,28 @@ impl 虚拟机 {
             值::布尔(b) => Ok(*b as i64 as f64),
             值::大整数(b) => Ok(b.到_f64()),
             值::分数(n, d) => Ok(*n as f64 / *d as f64),
-            值::文本(s) => s.trim().parse::<f64>().map_err(|_| {
-                self.构造运行时错误("ValueError", format!("无法把文本“{}”转换成浮点数", s))
-            }),
+            值::文本(s) => {
+                // CPython 允许数字之间用 `_` 分组（如 "1_000.5"），出现在别处是错误。
+                let 字符: Vec<char> = s.chars().collect();
+                let mut 清洗 = String::with_capacity(s.len());
+                for (i, c) in 字符.iter().enumerate() {
+                    if *c == '_' {
+                        let 前是数字 = i > 0 && 字符[i - 1].is_ascii_digit();
+                        let 后是数字 = i + 1 < 字符.len() && 字符[i + 1].is_ascii_digit();
+                        if !前是数字 || !后是数字 {
+                            return Err(self.构造运行时错误(
+                                "ValueError",
+                                format!("无法把文本“{}”转换成浮点数", s),
+                            ));
+                        }
+                        continue;
+                    }
+                    清洗.push(*c);
+                }
+                清洗.trim().parse::<f64>().map_err(|_| {
+                    self.构造运行时错误("ValueError", format!("无法把文本“{}”转换成浮点数", s))
+                })
+            }
             其他 => Err(self.构造运行时错误(
                 "TypeError",
                 format!("需要浮点数，却得到「{}」", 其他.类型名()),
@@ -5702,14 +5721,8 @@ impl 虚拟机 {
             "浮点数" => {
                 let v = 实参.first().cloned().unwrap_or(值::浮点(0.0));
                 if let 值::文本(s) = &v {
-                    let t = s.trim();
-                    return match t.parse::<f64>() {
-                        Ok(x) => Ok(值::浮点(x)),
-                        Err(_) => Err(self.构造运行时错误(
-                            "ValueError",
-                            format!("无法把文本“{}”转换成浮点数", t),
-                        )),
-                    };
+                    // 统一走 `取浮点`：下划线分组、inf/nan 等都按 CPython 规则解析。
+                    return self.取浮点(&v).map(值::浮点);
                 }
                 if let 值::大整数(b) = &v {
                     return Ok(值::浮点(b.到_f64()));
@@ -7278,6 +7291,22 @@ fn 浮点表示(f: f64) -> String {
     }
     if f.is_infinite() {
         return if f > 0.0 { "inf".to_string() } else { "-inf".to_string() };
+    }
+    // CPython 的 repr 规则：绝对值 >= 1e16 或 < 1e-4（且非零）时用科学计数法。
+    // 尾数用最短往返表示（Rust 的 `to_string`/`{:e}` 都是最短往返）。
+    let 绝对值 = f.abs();
+    if f != 0.0 && (绝对值 >= 1e16 || 绝对值 < 1e-4) {
+        let 原始 = format!("{:e}", f); // 形如 "1e20"、"1.5e-7"
+        if let Some((尾数, 指数)) = 原始.split_once('e') {
+            let 指数值: i32 = 指数.parse().unwrap_or(0);
+            return format!(
+                "{}e{}{:02}",
+                尾数,
+                if 指数值 < 0 { '-' } else { '+' },
+                指数值.abs()
+            );
+        }
+        return 原始;
     }
     let s = f.to_string();
     if s.contains('.') || s.contains('e') || s.contains('E') {

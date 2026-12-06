@@ -2962,6 +2962,39 @@ print(加一(), 加一(), x)
 print(丁)
 """
 
+
+CASES['177_浮点表示与解析'] = r"""
+# 浮点表示（repr）与字符串解析：科学计数法阈值、最短往返、下划线分组、inf/nan。
+print(1e20)
+print(1.5e-7)
+print(1e-10)
+print(1e16)
+print(1e15)
+print(123456789012345678.0)
+print(0.0001)
+print(0.00001)
+print(-1e20)
+print(-0.0)
+print(3.0)
+print(float("1e5"))
+print(float(" 1e5 "))
+print(float("1_000.000_1"))
+print(float("inf"))
+print(float("-inf"))
+print(float("Infinity"))
+print(float("1e-7"))
+print(float("  2.5  "))
+print(float(7))
+try:
+    float("abc")
+except ValueError:
+    print("解析失败")
+try:
+    float("1__0")
+except ValueError:
+    print("非法分组")
+"""
+
 for name, code in CASES.items():
     src = os.path.join(tmp, name + '.py')
     io.open(src, 'w', encoding='utf-8', newline='').write(code)

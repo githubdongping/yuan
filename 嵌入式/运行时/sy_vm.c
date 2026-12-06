@@ -304,6 +304,28 @@ static void 写浮点(char *缓, size_t 大, double v) {
         snprintf(缓, 大, v < 0 ? "-inf" : "inf");
         return;
     }
+    /* 与桌面一致：绝对值 >= 1e16 或 < 1e-4（且非零）时用科学计数法，尾数最短往返。 */
+    if (v != 0.0 && (fabs(v) >= 1e16 || fabs(v) < 1e-4)) {
+        for (n = 0; n <= 16; n++) {
+            char 试[64];
+            char 尾[64];
+            char *e;
+            int i = 0;
+            int j = 0;
+            snprintf(试, sizeof 试, "%.*e", n, v);
+            if (strtod(试, NULL) != v) continue;
+            e = strchr(试, 'e');
+            if (!e) break;
+            while (试 + i < e) {
+                尾[j++] = 试[i++];
+            }
+            尾[j] = '\0';
+            while (j > 1 && 尾[j - 1] == '0') 尾[--j] = '\0';
+            if (j > 1 && 尾[j - 1] == '.') 尾[--j] = '\0';
+            snprintf(缓, 大, "%s%s", 尾, e);
+            return;
+        }
+    }
     if (v == floor(v) && fabs(v) < 1e18) { snprintf(缓, 大, "%.1f", v); return; }
     for (n = 1; n <= 17; n++) {
         char *点;
