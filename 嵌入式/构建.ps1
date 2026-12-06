@@ -5,10 +5,11 @@
 #   pwsh -File 嵌入式/构建.ps1 -程序 测试/嵌入式/050_串口打印.y -目标 qemu   # Cortex-M3 ELF（半主机）
 #   pwsh -File 嵌入式/构建.ps1 -程序 ... -目标 qemu -运行                  # 再交给 qemu 跑
 #   pwsh -File 嵌入式/构建.ps1 -程序 ... -目标 stm32f4                    # Cortex-M4F ELF（UART1）
+#   pwsh -File 嵌入式/构建.ps1 -程序 ... -目标 esp32                      # ESP32（IDF 形态，只编译/语法检查）
 #   pwsh -File 嵌入式/构建.ps1 -程序 ... -目标 qemu -只检查                # 无交叉工具链时仅编译检查
 param(
     [string]$程序 = "测试/嵌入式/050_串口打印.y",
-    [ValidateSet("主机", "qemu", "stm32f4")] [string]$目标 = "主机",
+    [ValidateSet("主机", "qemu", "stm32f4", "esp32")] [string]$目标 = "主机",
     [string]$输出目录 = "构建/嵌入式",
     [switch]$运行,
     [switch]$只检查
@@ -38,6 +39,28 @@ if ($目标 -eq "主机") {
     if ($LASTEXITCODE -ne 0) { throw "gcc 编译失败" }
     if ($运行) { & $exe; Write-Host "退出码：$LASTEXITCODE" }
     Write-Host "已生成：$exe"
+    exit 0
+}
+
+if ($目标 -eq "esp32") {
+    $板级 = "嵌入式/板级/esp32"
+    $xtensa = (Get-Command xtensa-esp32-elf-gcc -ErrorAction SilentlyContinue).Source
+    if ($xtensa) {
+        & $xtensa -std=c99 -O2 -mlongcalls -ffreestanding -c -I $运行时 -I $板级 $C文件 -o (Join-Path $输出目录 "程序.o")
+        if ($LASTEXITCODE -ne 0) { throw "xtensa 编译失败：程序.c" }
+        & $xtensa -std=c99 -O2 -mlongcalls -ffreestanding -c -I $运行时 -I $板级 "$板级/平台.c" -o (Join-Path $输出目录 "平台.o")
+        if ($LASTEXITCODE -ne 0) { throw "xtensa 编译失败：平台.c" }
+        Write-Host "已生成目标文件：$输出目录（链接与烧录见 嵌入式/板级/esp32/README.md）"
+        exit 0
+    }
+    Write-Warning "找不到 xtensa-esp32-elf-gcc：只做语法检查（未链接、未烧录）。"
+    $gcc = (Get-Command gcc -ErrorAction SilentlyContinue).Source
+    if (-not $gcc) { throw "也没有 gcc，无法做编译检查" }
+    & $gcc -std=c99 -fsyntax-only -I $运行时 -I $板级 $C文件
+    if ($LASTEXITCODE -ne 0) { throw "语法检查失败：$C文件" }
+    & $gcc -std=c99 -fsyntax-only -I $运行时 -I $板级 "$板级/平台.c" "$板级/启动.c"
+    if ($LASTEXITCODE -ne 0) { throw "语法检查失败：esp32 板级" }
+    Write-Host "程序.c 与 esp32 板级语法检查通过（未链接、未烧录）。"
     exit 0
 }
 
