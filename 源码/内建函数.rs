@@ -903,7 +903,8 @@ fn 舍入(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错�
             }
             Some(d) => {
                 let m = 10f64.powi((-d).min(308) as i32);
-                值::整数((f / m).round_ties_even() as i64 * m as i64)
+                // CPython：浮点只要给了位数（哪怕负数）结果仍是浮点。
+                值::浮点((f / m).round_ties_even() * m)
             }
         }),
         其他 => Err(类型错误(format!("舍入()：不支持「{}」", 其他.类型名()))),

@@ -3621,6 +3621,42 @@ print(list(itertools.dropwhile(lambda x: x < 3, [1, 2, 3, 4])))
 print(list(itertools.accumulate([1, 2, 3])))
 """
 
+CASES['203_舍入与副本语义'] = r"""
+import math
+print("%(名)s" % {"名": "甲"})
+print(round(1234.5678, -2))
+print(round(1234, -2))
+print(round(2.5, 0))
+print(round(3.5, 0))
+print((255).bit_length())
+print(format(1234567, ","))
+print(bytes(b"aabb").hex())
+print("中".center(6, "*"))
+print(math.floor(-2.5))
+甲 = [1, [2]]
+乙 = 甲.copy()
+乙[0] = 9
+乙[1].append(3)
+print(甲)
+d = {"a": [1]}
+e = d.copy()
+e["a"].append(2)
+e["b"] = 5
+print(len(d))
+print(d["a"])
+def 外():
+    计数 = 0
+    def 内():
+        nonlocal 计数
+        计数 = 计数 + 1
+        return 计数
+    return 内
+f = 外()
+print(f())
+print(f())
+"""
+
+
 for name, code in CASES.items():
     src = os.path.join(tmp, name + '.py')
     io.open(src, 'w', encoding='utf-8', newline='').write(code)
