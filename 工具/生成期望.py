@@ -2995,6 +2995,31 @@ except ValueError:
     print("非法分组")
 """
 
+
+CASES['178_格式通用与指数'] = r"""
+# 格式说明：通用 g/G、指数 e/E 与百分比；g 去掉尾零，指数固定两位。
+print(format(3.0, "g"))
+print(format(1e20, "g"))
+print(format(0.0001, "g"))
+print(format(1234567.0, "g"))
+print(format(1.5, "g"))
+print(format(0.00001234, "g"))
+print(format(1.0, "e"))
+print(format(1.5e-7, "e"))
+print(format(12345.678, "e"))
+print(format(0.0, "e"))
+print(format(1.0, ".2e"))
+print(format(1234.5, "E"))
+print(format(3.14, "g"))
+print(format(1000000.0, "g"))
+print(format(99.0, "g"))
+print(format(0.5, "%"))
+print(format(0.125, ".2%"))
+print(f"{2.5:g}")
+print(f"{1e20:g}")
+print(f"{1234.5:e}")
+"""
+
 for name, code in CASES.items():
     src = os.path.join(tmp, name + '.py')
     io.open(src, 'w', encoding='utf-8', newline='').write(code)

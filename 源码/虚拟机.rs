@@ -7662,7 +7662,7 @@ fn 填充文本(主体: String, 宽度: usize, 左侧值: bool, 零值: bool, �
 }
 
 /// `%g` 的近似实现。
-fn 格式化通用(x: f64, p: usize, 上界: bool) -> String {
+pub fn 格式化通用(x: f64, p: usize, 上界: bool) -> String {
     if x == 0.0 {
         return "0".to_string();
     }
