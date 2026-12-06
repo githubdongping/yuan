@@ -1,6 +1,7 @@
 // —— 函数工具（functools 的核心部分） ——
 
-fn 函数工具_归约(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+use super::*;
+pub(crate) fn 函数工具_归约(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let f = 取实参(&实参, 0)?;
     let 项目 = 虚拟机.迭代为列表(&取实参(&实参, 1)?)?;
     let mut 累加器 = match 实参.get(2) {
@@ -26,7 +27,7 @@ fn 函数工具_归约(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<�
     Ok(累加器)
 }
 
-fn 函数工具_部分(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 函数工具_部分(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let f = 取实参(&实参, 0)?;
     let 绑定: Vec<值> = 实参.iter().skip(1).cloned().collect();
     Ok(值::部分(Rc::new(crate::值模块::部分函数对象 {
@@ -40,7 +41,7 @@ thread_local! {
         std::cell::RefCell::new(None);
 }
 
-fn 函数工具_缓存类型(虚拟机: &mut 虚拟机) -> Result<Rc<crate::类型对象::类型对象>, 运行时错误> {
+pub(crate) fn 函数工具_缓存类型(虚拟机: &mut 虚拟机) -> Result<Rc<crate::类型对象::类型对象>, 运行时错误> {
     if let Some(t) = 缓存函数类型.with(|c| c.borrow().clone()) {
         return Ok(t);
     }
@@ -62,7 +63,7 @@ fn 函数工具_缓存类型(虚拟机: &mut 虚拟机) -> Result<Rc<crate::类�
     Ok(t)
 }
 
-fn 函数工具_缓存(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 函数工具_缓存(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let f = 取实参(&实参, 0)?;
     let mut 字段集: HashMap<String, 值> = HashMap::new();
     字段集.insert("被包装".to_string(), f);
@@ -73,7 +74,7 @@ fn 函数工具_缓存(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<�
     Ok(值::新建实例带字典(&t, 字段集))
 }
 
-fn 函数工具_最近最少使用(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 函数工具_最近最少使用(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let v = 函数工具_缓存(虚拟机, 实参.clone())?;
     let n = match 实参.get(1) {
         Some(值::整数(i)) => *i,
@@ -88,7 +89,7 @@ fn 函数工具_最近最少使用(虚拟机: &mut 虚拟机, 实参: Vec<值>) 
     Ok(v)
 }
 
-fn 函数工具_缓存调用(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 函数工具_缓存调用(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 实例 = match 取实参(&实参, 0)? {
         值::实例(i) => i,
         _ => return Err(文本错误("缓存函数调用需要实例")),
@@ -139,7 +140,7 @@ fn 函数工具_缓存调用(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Res
     Ok(结果)
 }
 
-fn 建函数工具() -> 值 {
+pub(crate) fn 建函数工具() -> 值 {
     let mut b = 模块构建器::新建();
     b.函数("归约", "reduce", 函数工具_归约);
     b.函数("部分", "partial", 函数工具_部分);

@@ -5,11 +5,12 @@
 // 这些模块在 stdlib.rs 恢复时丢失，这里按测试用例 `75_压缩与数据库.y`
 // 与 `76_线程与网络与子进程.y` 的契约重新实现。
 
+use super::*;
 use std::process::Command;
 
 // —— 通用小工具 ——
 
-fn 取字节值(v: &值) -> Option<Vec<u8>> {
+pub(crate) fn 取字节值(v: &值) -> Option<Vec<u8>> {
     match v {
         值::字节串(b) => Some((**b).clone()),
         值::字节数组(b) => Some(b.borrow().clone()),
@@ -18,11 +19,11 @@ fn 取字节值(v: &值) -> Option<Vec<u8>> {
     }
 }
 
-fn 字节值(v: &值) -> Result<Vec<u8>, 运行时错误> {
+pub(crate) fn 字节值(v: &值) -> Result<Vec<u8>, 运行时错误> {
     取字节值(v).ok_or_else(|| 运行时错误::新建("TypeError", "需要字节串或文本"))
 }
 
-fn 校验和字节(数据: &[u8]) -> u32 {
+pub(crate) fn 校验和字节(数据: &[u8]) -> u32 {
     let mut 校验值 = 0xFFFF_FFFFu32;
     for &b in 数据 {
         校验值 ^= b as u32;
@@ -39,15 +40,15 @@ fn 校验和字节(数据: &[u8]) -> u32 {
 
 // —— 压缩（gzip：存储块，RFC 1951 类型 00）——
 
-fn 压缩数据(数据: &[u8]) -> Vec<u8> {
+pub(crate) fn 压缩数据(数据: &[u8]) -> Vec<u8> {
     crate::压缩编解码::gzip压缩(数据)
 }
 
-fn 解压数据(数据: &[u8]) -> Result<Vec<u8>, 运行时错误> {
+pub(crate) fn 解压数据(数据: &[u8]) -> Result<Vec<u8>, 运行时错误> {
     crate::压缩编解码::gzip解压(数据).map_err(|e| 运行时错误::新建("OSError", e))
 }
 
-fn 建压缩() -> 值 {
+pub(crate) fn 建压缩() -> 值 {
     let mut b = 模块构建器::新建();
     b.函数("压缩", "compress", 压缩函数)
         .函数("解压", "decompress", 解压函数)
@@ -56,17 +57,17 @@ fn 建压缩() -> 值 {
     b.完成("压缩")
 }
 
-fn 压缩函数(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 压缩函数(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 数据 = 字节值(&取实参(&实参, 0)?)?;
     Ok(值::字节串(Rc::new(压缩数据(&数据))))
 }
 
-fn 解压函数(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 解压函数(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 数据 = 字节值(&取实参(&实参, 0)?)?;
     Ok(值::字节串(Rc::new(解压数据(&数据)?)))
 }
 
-fn 压缩文件(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 压缩文件(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 来源 = 字符串(&实参, 0)?;
     let 目标缓冲 = 字符串(&实参, 1)?;
     let 数据 = std::fs::read(&来源).map_err(|e| {
@@ -78,7 +79,7 @@ fn 压缩文件(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运
     Ok(值::空)
 }
 
-fn 解压文件(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 解压文件(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 来源 = 字符串(&实参, 0)?;
     let 目标缓冲 = 字符串(&实参, 1)?;
     let 数据 = std::fs::read(&来源).map_err(|e| {
@@ -93,7 +94,7 @@ fn 解压文件(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运
 
 // —— 压缩包（zip：仅存储模式）——
 
-fn 压缩包打包(entries: &[(String, Vec<u8>)]) -> Vec<u8> {
+pub(crate) fn 压缩包打包(entries: &[(String, Vec<u8>)]) -> Vec<u8> {
     let mut 输出: Vec<u8> = Vec::new();
     let mut 中央值: Vec<u8> = Vec::new();
     for (名称, 数据) in entries {
@@ -146,14 +147,14 @@ fn 压缩包打包(entries: &[(String, Vec<u8>)]) -> Vec<u8> {
     输出
 }
 
-fn 取16位(数据: &[u8], 位置: usize) -> Option<u16> {
+pub(crate) fn 取16位(数据: &[u8], 位置: usize) -> Option<u16> {
     if 位置 + 2 > 数据.len() {
         return None;
     }
     Some(u16::from_le_bytes([数据[位置], 数据[位置 + 1]]))
 }
 
-fn 取32位(数据: &[u8], 位置: usize) -> Option<u32> {
+pub(crate) fn 取32位(数据: &[u8], 位置: usize) -> Option<u32> {
     if 位置 + 4 > 数据.len() {
         return None;
     }
@@ -165,7 +166,7 @@ fn 取32位(数据: &[u8], 位置: usize) -> Option<u32> {
     ]))
 }
 
-fn 压缩包条目(数据: &[u8]) -> Result<Vec<(String, Vec<u8>)>, 运行时错误> {
+pub(crate) fn 压缩包条目(数据: &[u8]) -> Result<Vec<(String, Vec<u8>)>, 运行时错误> {
     // 从目录末尾往前找 EOCD。
     let mut 中央目录 = None;
     let mut i = 数据.len().saturating_sub(22);
@@ -218,7 +219,7 @@ fn 压缩包条目(数据: &[u8]) -> Result<Vec<(String, Vec<u8>)>, 运行时错
     Ok(输出)
 }
 
-fn 建压缩包() -> 值 {
+pub(crate) fn 建压缩包() -> 值 {
     let mut b = 模块构建器::新建();
     b.函数("打包", "make_archive", 压缩包打包到)
         .函数("条目", "namelist", 压缩包列表)
@@ -227,7 +228,7 @@ fn 建压缩包() -> 值 {
     b.完成("压缩包")
 }
 
-fn 压缩包打包到(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 压缩包打包到(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let mut entries: Vec<(String, Vec<u8>)> = Vec::new();
     let mut i = 0usize;
     while i + 1 < 实参.len() {
@@ -242,7 +243,7 @@ fn 压缩包打包到(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<�
     Ok(值::字节串(Rc::new(压缩包打包(&entries))))
 }
 
-fn 压缩包列表(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 压缩包列表(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 数据 = 字节值(&取实参(&实参, 0)?)?;
     let entries = 压缩包条目(&数据)?;
     let 输出: Vec<值> = entries
@@ -257,7 +258,7 @@ fn 压缩包列表(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 
     Ok(值::新建列表(输出))
 }
 
-fn 压缩包读(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 压缩包读(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 数据 = 字节值(&取实参(&实参, 0)?)?;
     let 名称 = 字符串(&实参, 1)?;
     let entries = 压缩包条目(&数据)?;
@@ -272,7 +273,7 @@ fn 压缩包读(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运
     ))
 }
 
-fn 压缩包写文件(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 压缩包写文件(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 数据 = 字节值(&取实参(&实参, 0)?)?;
     let path = 字符串(&实参, 1)?;
     std::fs::write(&path, 数据).map_err(|e| {
@@ -284,13 +285,13 @@ fn 压缩包写文件(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<�
 // —— 数据库（迷你 SQL）——
 
 #[derive(Clone)]
-struct 数据库表 {
+pub(crate) struct 数据库表 {
     列数: Vec<String>,
     行数: Vec<Vec<值>>,
 }
 
 #[derive(Clone, Default)]
-struct 数据库状态 {
+pub(crate) struct 数据库状态 {
     表集: Vec<(String, 数据库表)>,
 }
 
@@ -299,7 +300,7 @@ thread_local! {
         std::cell::RefCell::new(Vec::new());
 }
 
-fn 数据库分词(SQL语句: &str) -> Vec<String> {
+pub(crate) fn 数据库分词(SQL语句: &str) -> Vec<String> {
     let mut 输出: Vec<String> = Vec::new();
     let mut 当前 = String::new();
     for 字符 in SQL语句.chars() {
@@ -318,7 +319,7 @@ fn 数据库分词(SQL语句: &str) -> Vec<String> {
     输出
 }
 
-fn 数据库值(记号值: &str) -> 值 {
+pub(crate) fn 数据库值(记号值: &str) -> 值 {
     if let Ok(i) = 记号值.parse::<i64>() {
         值::整数(i)
     } else {
@@ -326,7 +327,7 @@ fn 数据库值(记号值: &str) -> 值 {
     }
 }
 
-fn 数据行相等(行项: &[值], 列数: &[String], cond_col: &str, cond_val: &值) -> bool {
+pub(crate) fn 数据行相等(行项: &[值], 列数: &[String], cond_col: &str, cond_val: &值) -> bool {
     match 列数.iter().position(|c| c == cond_col) {
         Some(i) => 行项.get(i).map(|v| v == cond_val).unwrap_or(false),
         None => false,
@@ -334,7 +335,7 @@ fn 数据行相等(行项: &[值], 列数: &[String], cond_col: &str, cond_val: 
 }
 
 /// 数据库里可排序/可比较的严格顺序：整数、浮点、文本、布尔。
-fn 数据库比较(a: &值, b: &值) -> Option<std::cmp::Ordering> {
+pub(crate) fn 数据库比较(a: &值, b: &值) -> Option<std::cmp::Ordering> {
     use std::cmp::Ordering;
     match (a, b) {
         (值::整数(x), 值::整数(y)) => Some(x.cmp(y)),
@@ -348,7 +349,7 @@ fn 数据库比较(a: &值, b: &值) -> Option<std::cmp::Ordering> {
 }
 
 /// 行是否满足 `列 运算符 值`；未知运算符视为不匹配。
-fn 数据库满足(行项: &[值], 列数: &[String], 列: &str, 运算符: &str, 值2: &值) -> bool {
+pub(crate) fn 数据库满足(行项: &[值], 列数: &[String], 列: &str, 运算符: &str, 值2: &值) -> bool {
     use std::cmp::Ordering;
     let 序 = match 列数.iter().position(|c| c == 列) {
         Some(i) => match 行项.get(i) {
@@ -374,7 +375,7 @@ fn 数据库满足(行项: &[值], 列数: &[String], 列: &str, 运算符: &str
     }
 }
 
-fn 数据库执行语句(状态值: &mut 数据库状态, SQL语句: &str) -> Result<值, 运行时错误> {
+pub(crate) fn 数据库执行语句(状态值: &mut 数据库状态, SQL语句: &str) -> Result<值, 运行时错误> {
     let 记号集 = 数据库分词(SQL语句);
     if 记号集.is_empty() {
         return Ok(值::空);
@@ -660,7 +661,7 @@ fn 数据库执行语句(状态值: &mut 数据库状态, SQL语句: &str) -> Re
     }
 }
 
-fn 建数据库() -> 值 {
+pub(crate) fn 建数据库() -> 值 {
     let mut b = 模块构建器::新建();
     b.函数("连接", "connect", 数据库连接)
         .函数("执行", "execute", 数据库执行)
@@ -668,7 +669,7 @@ fn 建数据库() -> 值 {
     b.完成("数据库")
 }
 
-fn 数据库连接(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 数据库连接(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 名称 = match 实参.first() {
         Some(值::文本(s)) => s.to_string(),
         _ => ":内存:".to_string(),
@@ -682,7 +683,7 @@ fn 数据库连接(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 
     Ok(值::新建字典(d))
 }
 
-fn 数据库名字(实参: &[值], i: usize) -> Result<String, 运行时错误> {
+pub(crate) fn 数据库名字(实参: &[值], i: usize) -> Result<String, 运行时错误> {
     match 取实参(实参, i)? {
         值::字典(d) => match d.borrow().取(&文本值("名字")) {
             Some(值::文本(s)) => Ok(s.to_string()),
@@ -693,7 +694,7 @@ fn 数据库名字(实参: &[值], i: usize) -> Result<String, 运行时错误> 
     }
 }
 
-fn 数据库执行(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 数据库执行(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 名称 = 数据库名字(&实参, 0)?;
     let SQL语句 = 字符串(&实参, 1)?;
     数据库状态.with(|c| {
@@ -706,7 +707,7 @@ fn 数据库执行(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 
     })
 }
 
-fn 数据库表名(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 数据库表名(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 名称 = 数据库名字(&实参, 0)?;
     数据库状态.with(|c| {
         let 状态集 = c.borrow();
@@ -727,7 +728,7 @@ fn 数据库表名(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 
 // —— 线程（协作式排队执行）——
 
 #[derive(Clone)]
-struct 任务 {
+pub(crate) struct 任务 {
     名称: String,
     函数值: 值,
     实参: Vec<值>,
@@ -739,7 +740,7 @@ thread_local! {
         std::cell::RefCell::new(Vec::new());
 }
 
-fn 建线程() -> 值 {
+pub(crate) fn 建线程() -> 值 {
     let mut b = 模块构建器::新建();
     b.函数("起线程", "Thread", 线程启动)
         .函数("等待全部", "join_all", 线程等待全部)
@@ -752,7 +753,7 @@ fn 建线程() -> 值 {
     b.完成("线程")
 }
 
-fn 线程启动(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 线程启动(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 函数 = 取实参(&实参, 0)?;
     let 名称 = match 实参.get(1) {
         Some(值::文本(s)) => s.to_string(),
@@ -769,14 +770,14 @@ fn 线程启动(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运
     Ok(文本值(名称))
 }
 
-fn 线程运行一个(虚机: &mut 虚拟机, 下标: usize) -> Result<(String, 值), 运行时错误> {
+pub(crate) fn 线程运行一个(虚机: &mut 虚拟机, 下标: usize) -> Result<(String, 值), 运行时错误> {
     let 任务值 = 线程任务.with(|c| c.borrow_mut().remove(下标));
     let r = 虚机.调用值(&任务值.函数值, 任务值.实参, vec![])?;
     线程已完成.with(|c| c.borrow_mut().push((任务值.名称.clone(), r.clone())));
     Ok((任务值.名称, r))
 }
 
-fn 线程等待(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 线程等待(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 名称 = 字符串(&实参, 0)?;
     if let Some(v) = 线程已完成.with(|c| {
         c.borrow()
@@ -792,14 +793,14 @@ fn 线程等待(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行�
     Ok(v)
 }
 
-fn 线程等待全部(虚机: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 线程等待全部(虚机: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行时错误> {
     while 线程任务.with(|c| !c.borrow().is_empty()) {
         线程运行一个(虚机, 0)?;
     }
     Ok(值::空)
 }
 
-fn 线程待运行(_虚拟机: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 线程待运行(_虚拟机: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行时错误> {
     let 名称集: Vec<值> = 线程任务.with(|c| {
         c.borrow()
             .iter()
@@ -809,7 +810,7 @@ fn 线程待运行(_虚拟机: &mut 虚拟机, _args: Vec<值>) -> Result<值, �
     Ok(值::新建列表(名称集))
 }
 
-fn 线程已结束(_虚拟机: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 线程已结束(_虚拟机: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行时错误> {
     let 名称集: Vec<值> = 线程已完成.with(|c| {
         c.borrow()
             .iter()
@@ -819,12 +820,12 @@ fn 线程已结束(_虚拟机: &mut 虚拟机, _args: Vec<值>) -> Result<值, �
     Ok(值::新建列表(名称集))
 }
 
-fn 线程数(_虚拟机: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 线程数(_虚拟机: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行时错误> {
     let n = 线程任务.with(|c| c.borrow().len()) + 线程已完成.with(|c| c.borrow().len());
     Ok(值::整数(n as i64))
 }
 
-fn 线程睡眠(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 线程睡眠(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     if let Some(值::浮点(secs)) = 实参.first() {
         let 毫秒值 = (*secs * 1000.0) as u64;
         std::thread::sleep(std::time::Duration::from_millis(毫秒值.min(5000)));
@@ -832,7 +833,7 @@ fn 线程睡眠(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运
     Ok(值::空)
 }
 
-fn 线程加锁(_虚拟机: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 线程加锁(_虚拟机: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行时错误> {
     let mut d = crate::值模块::字典::新建();
     d.插入(文本值("种类"), 文本值("锁"));
     Ok(值::新建字典(d))
@@ -840,7 +841,7 @@ fn 线程加锁(_虚拟机: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运�
 
 // —— 网络套接字（内存模拟）——
 
-struct 套接字状态 {
+pub(crate) struct 套接字状态 {
     名称: String,
     地址: String,
     端口: i64,
@@ -854,14 +855,14 @@ thread_local! {
     static 套接字号: std::cell::Cell<usize> = std::cell::Cell::new(0);
 }
 
-fn 解析地址(地址值: &str) -> (String, i64) {
+pub(crate) fn 解析地址(地址值: &str) -> (String, i64) {
     match 地址值.rsplit_once(':') {
         Some((host, 端口)) => (host.to_string(), 端口.parse::<i64>().unwrap_or(0)),
         None => (地址值.to_string(), 0),
     }
 }
 
-fn 套接字名字(实参: &[值], i: usize) -> Result<String, 运行时错误> {
+pub(crate) fn 套接字名字(实参: &[值], i: usize) -> Result<String, 运行时错误> {
     match 取实参(实参, i)? {
         值::文本(s) => Ok(s.to_string()),
         值::字典(d) => match d.borrow().取(&文本值("名字")) {
@@ -872,7 +873,7 @@ fn 套接字名字(实参: &[值], i: usize) -> Result<String, 运行时错误> 
     }
 }
 
-fn 套接字查找(名称: &str) -> Option<Rc<std::cell::RefCell<套接字状态>>> {
+pub(crate) fn 套接字查找(名称: &str) -> Option<Rc<std::cell::RefCell<套接字状态>>> {
     套接字表.with(|c| {
         c.borrow()
             .iter()
@@ -881,7 +882,7 @@ fn 套接字查找(名称: &str) -> Option<Rc<std::cell::RefCell<套接字状态
     })
 }
 
-fn 建套接字() -> 值 {
+pub(crate) fn 建套接字() -> 值 {
     let mut b = 模块构建器::新建();
     b.函数("套接字", "socket", 套接字新建)
         .函数("绑定", "bind", 套接字绑定)
@@ -893,7 +894,7 @@ fn 建套接字() -> 值 {
     b.完成("网络套接字")
 }
 
-fn 套接字新建(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 套接字新建(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 种类2 = match 实参.first() {
         Some(值::文本(s)) => s.to_string(),
         _ => "tcp".to_string(),
@@ -919,7 +920,7 @@ fn 套接字新建(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 
     Ok(值::新建字典(d))
 }
 
-fn 套接字绑定(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 套接字绑定(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 名称 = 套接字名字(&实参, 0)?;
     let 地址值 = 字符串(&实参, 1)?;
     let (host, 端口) = 解析地址(&地址值);
@@ -931,7 +932,7 @@ fn 套接字绑定(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 
     Ok(文本值(地址值))
 }
 
-fn 套接字连接(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 套接字连接(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 名称 = 套接字名字(&实参, 0)?;
     let 地址值 = 字符串(&实参, 1)?;
     if let Some(s) = 套接字查找(&名称) {
@@ -940,7 +941,7 @@ fn 套接字连接(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 
     Ok(文本值(地址值))
 }
 
-fn 套接字发送(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 套接字发送(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 名称 = 套接字名字(&实参, 0)?;
     let 数据 = 字节值(&取实参(&实参, 1)?)?;
     let 对端 = 套接字查找(&名称).and_then(|s| s.borrow().对端.clone());
@@ -962,7 +963,7 @@ fn 套接字发送(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 
     Ok(值::整数(n))
 }
 
-fn 套接字接收(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 套接字接收(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 名称 = 套接字名字(&实参, 0)?;
     let s = 套接字查找(&名称).ok_or_else(|| 运行时错误::新建("OSError", "套接字已关闭"))?;
     let 数据 = {
@@ -975,7 +976,7 @@ fn 套接字接收(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 
     Ok(值::字节串(Rc::new(数据)))
 }
 
-fn 套接字取地址(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 套接字取地址(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 名称 = 套接字名字(&实参, 0)?;
     let s = 套接字查找(&名称).ok_or_else(|| 运行时错误::新建("OSError", "套接字已关闭"))?;
     let (host, 端口) = {
@@ -988,7 +989,7 @@ fn 套接字取地址(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<�
     Ok(值::新建字典(d))
 }
 
-fn 套接字关闭(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 套接字关闭(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 名称 = 套接字名字(&实参, 0)?;
     套接字表.with(|c| c.borrow_mut().retain(|s| s.borrow().名称 != 名称));
     Ok(值::空)
@@ -996,7 +997,7 @@ fn 套接字关闭(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 
 
 // —— 子进程 ——
 
-fn 建子进程() -> 值 {
+pub(crate) fn 建子进程() -> 值 {
     let mut b = 模块构建器::新建();
     b.函数("运行", "run", 子进程运行)
         .函数("调用", "call", 子进程调用)
@@ -1004,7 +1005,7 @@ fn 建子进程() -> 值 {
     b.完成("子进程")
 }
 
-fn 子进程运行(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 子进程运行(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 命令值 = 字符串(&实参, 0)?;
     let (外壳, 外壳参数) = crate::平台::外壳命令();
     let 输出 = Command::new(外壳)
@@ -1024,7 +1025,7 @@ fn 子进程运行(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 
     Ok(值::新建字典(d))
 }
 
-fn 子进程调用(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 子进程调用(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let r = 子进程运行(虚机, 实参)?;
     if let 值::字典(d) = &r {
         return Ok(d.borrow().取(&文本值("返回码")).cloned().unwrap_or(值::整数(-1)));
@@ -1032,7 +1033,7 @@ fn 子进程调用(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运�
     Ok(值::整数(-1))
 }
 
-fn 子进程启动(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 子进程启动(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 命令值 = 字符串(&实参, 0)?;
     let (外壳, 外壳参数) = crate::平台::外壳命令();
     let 子项 = Command::new(外壳)

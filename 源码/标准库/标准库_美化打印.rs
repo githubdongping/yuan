@@ -1,4 +1,5 @@
-fn 文本包装_宽度(实参: &[值], i: usize, default: usize) -> usize {
+use super::*;
+pub(crate) fn 文本包装_宽度(实参: &[值], i: usize, default: usize) -> usize {
     match 实参.get(i) {
         Some(值::整数(n)) => (*n).max(1) as usize,
         Some(值::布尔(b)) => (if *b { 1 } else { 1 }) as usize,
@@ -6,7 +7,7 @@ fn 文本包装_宽度(实参: &[值], i: usize, default: usize) -> usize {
     }
 }
 
-fn 文本包装_断词(文本错误: &str, 宽度值: usize) -> Vec<String> {
+pub(crate) fn 文本包装_断词(文本错误: &str, 宽度值: usize) -> Vec<String> {
     let 宽度值 = 宽度值.max(1);
     let mut 输出: Vec<String> = Vec::new();
     let mut 行 = String::new();
@@ -52,20 +53,20 @@ fn 文本包装_断词(文本错误: &str, 宽度值: usize) -> Vec<String> {
     输出
 }
 
-fn 文本包装_换行(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 文本包装_换行(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 文本错误 = 字符串(&实参, 0)?;
     let 宽度值 = 文本包装_宽度(&实参, 1, 70);
     let lines = 文本包装_断词(&文本错误, 宽度值);
     Ok(值::新建列表(lines.into_iter().map(文本值).collect()))
 }
 
-fn 文本包装_填充(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 文本包装_填充(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 文本错误 = 字符串(&实参, 0)?;
     let 宽度值 = 文本包装_宽度(&实参, 1, 70);
     Ok(文本值(文本包装_断词(&文本错误, 宽度值).join("\n")))
 }
 
-fn 文本包装_缩进函数(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 文本包装_缩进函数(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 文本错误 = 字符串(&实参, 0)?;
     let 前缀 = match 实参.get(1) {
         Some(值::文本(s)) => s.to_string(),
@@ -84,7 +85,7 @@ fn 文本包装_缩进函数(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Re
     Ok(文本值(输出.join("\n")))
 }
 
-fn 文本包装_去缩进函数(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 文本包装_去缩进函数(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 文本错误 = 字符串(&实参, 0)?;
     let lines: Vec<&str> = 文本错误.split('\n').collect();
     let mut 最小值缩进: Option<usize> = None;
@@ -106,7 +107,7 @@ fn 文本包装_去缩进函数(_虚拟机: &mut 虚拟机, 实参: Vec<值>) ->
     Ok(文本值(输出.join("\n")))
 }
 
-fn 文本包装_缩短(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 文本包装_缩短(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 文本错误 = 字符串(&实参, 0)?;
     let 宽度值 = 文本包装_宽度(&实参, 1, 70);
     let 占位符值 = match 实参.get(2) {
@@ -152,7 +153,7 @@ fn 文本包装_缩短(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<�
 // 美化打印（pprint 子集）
 // ———————————————————————————————————————————————————————————
 
-fn 建美化打印() -> 值 {
+pub(crate) fn 建美化打印() -> 值 {
     let mut b = 模块构建器::新建();
     b.函数("格式", "pformat", 美化打印_格式)
         .函数("美化", "pprint", 美化打印_美化);

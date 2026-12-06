@@ -1,6 +1,7 @@
 // 唯一标识（uuid）与密钥（secrets）模块。
 
-fn 随机字节(n: usize) -> Vec<u8> {
+use super::*;
+pub(crate) fn 随机字节(n: usize) -> Vec<u8> {
     use std::hash::{BuildHasher, Hasher};
     let mut 输出: Vec<u8> = Vec::with_capacity(n + 8);
     let mut 计数器: u64 = 0;
@@ -20,7 +21,7 @@ fn 随机字节(n: usize) -> Vec<u8> {
     输出
 }
 
-fn 生成唯一标识四(_虚拟机: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 生成唯一标识四(_虚拟机: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行时错误> {
     let mut b = 随机字节(16);
     b[6] = (b[6] & 0x0f) | 0x40;
     b[8] = (b[8] & 0x3f) | 0x80;
@@ -35,7 +36,7 @@ fn 生成唯一标识四(_虚拟机: &mut 虚拟机, _args: Vec<值>) -> Result<
     )))
 }
 
-fn 密钥令牌十六进制(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 密钥令牌十六进制(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let _ = 虚机;
     let n = match 实参.first() {
         Some(值::整数(n)) => (*n).max(0) as usize,
@@ -46,7 +47,7 @@ fn 密钥令牌十六进制(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<
     Ok(文本值(&十六进制值))
 }
 
-fn 密钥令牌字节(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 密钥令牌字节(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let _ = 虚机;
     let n = match 实参.first() {
         Some(值::整数(n)) => (*n).max(0) as usize,
@@ -55,7 +56,7 @@ fn 密钥令牌字节(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, �
     Ok(值::字节串(std::rc::Rc::new(随机字节(n))))
 }
 
-fn 密钥选择(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 密钥选择(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 项目 = match 实参.first() {
         Some(v) => 虚机.迭代为列表(v)?,
         None => return Err(运行时错误::新建("TypeError", "选择元素() 需要序列")),
@@ -71,13 +72,13 @@ fn 密钥选择(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行�
     Ok(项目[(v % 项目.len() as u64) as usize].clone())
 }
 
-fn 建唯一标识() -> 值 {
+pub(crate) fn 建唯一标识() -> 值 {
     let mut b = 模块构建器::新建();
     b.函数("四", "uuid4", 生成唯一标识四);
     b.完成("唯一标识")
 }
 
-fn 建密钥() -> 值 {
+pub(crate) fn 建密钥() -> 值 {
     let mut b = 模块构建器::新建();
     b.函数("令牌十六进制", "token_hex", 密钥令牌十六进制);
     b.函数("令牌字节", "token_bytes", 密钥令牌字节);

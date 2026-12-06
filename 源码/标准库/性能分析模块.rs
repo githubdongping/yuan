@@ -3,10 +3,11 @@
 // 与 CPython 的差异：只统计本语言函数调用（不含内建）；累计耗时包含子调用；
 // 结果按累计耗时降序排列。
 
+use super::*;
 use crate::虚拟机::{性能数据, 性能报告};
 
 /// 生成只读快照。
-fn 快照(虚机: &虚拟机) -> Option<性能报告> {
+pub(crate) fn 快照(虚机: &虚拟机) -> Option<性能报告> {
     let p = 虚机.性能.as_ref()?;
     let 合计 = p.开始时刻.map(|s| s.elapsed().as_nanos() as u64).unwrap_or(0);
     let mut entries: Vec<(String, u64, u64)> = p
@@ -18,7 +19,7 @@ fn 快照(虚机: &虚拟机) -> Option<性能报告> {
     Some(性能报告 { 条目: entries, 总纳秒: 合计 })
 }
 
-fn 性能分析开始(虚机: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 性能分析开始(虚机: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行时错误> {
     虚机.性能 = Some(性能数据 {
         开始时刻: Some(std::time::Instant::now()),
         ..Default::default()
@@ -26,7 +27,7 @@ fn 性能分析开始(虚机: &mut 虚拟机, _args: Vec<值>) -> Result<值, �
     Ok(值::空)
 }
 
-fn 性能分析停止(虚机: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 性能分析停止(虚机: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行时错误> {
     let 报告 = 快照(虚机);
     虚机.性能 = None;
     let Some(报告) = 报告 else {
@@ -43,7 +44,7 @@ fn 性能分析停止(虚机: &mut 虚拟机, _args: Vec<值>) -> Result<值, �
     Ok(值::新建列表(输出))
 }
 
-fn 性能分析报告(虚机: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 性能分析报告(虚机: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行时错误> {
     let Some(报告) = 快照(虚机) else {
         return Ok(值::空);
     };
@@ -59,11 +60,11 @@ fn 性能分析报告(虚机: &mut 虚拟机, _args: Vec<值>) -> Result<值, �
     Ok(文本值(s))
 }
 
-fn 性能分析是否启用(虚机: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 性能分析是否启用(虚机: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行时错误> {
     Ok(值::布尔(虚机.性能.is_some()))
 }
 
-fn 性能分析重置(虚机: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 性能分析重置(虚机: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行时错误> {
     if let Some(p) = 虚机.性能.as_mut() {
         p.调用记录.clear();
         p.累计纳秒.clear();
@@ -73,7 +74,7 @@ fn 性能分析重置(虚机: &mut 虚拟机, _args: Vec<值>) -> Result<值, �
 }
 
 /// 报告里指定函数的调用次数（按键名后缀匹配，便于用例做确定性断言）。
-fn 性能分析调用次数(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 性能分析调用次数(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 名称 = 字符串(&实参, 0)?;
     let Some(报告) = 快照(虚机) else {
         return Ok(值::整数(0));

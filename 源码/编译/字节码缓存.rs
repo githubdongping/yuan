@@ -439,4 +439,6 @@ pub fn 写缓存(path: &Path, src: &[u8], code: &代码对象) {
     let _ = std::fs::write(path, 全部);
 }
 
-include!("字节码缓存_操作码.rs");
+#[path = "字节码缓存_操作码.rs"]
+mod 字节码缓存_操作码;
+use 字节码缓存_操作码::*;

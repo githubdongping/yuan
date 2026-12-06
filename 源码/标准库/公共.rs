@@ -9,7 +9,9 @@ pub(crate) use std::rc::Rc;
 
 pub(crate) use crate::错误::运行时错误;
 pub(crate) use crate::值模块::{内建函数对象, 模块对象, 原生函数, 值};
+pub(crate) use crate::值模块::字典;
 pub(crate) use crate::虚拟机::虚拟机;
+pub(crate) use crate::语法树::二元运算;
 
 // -- 小工具 -------------------------------------------------------------
 
@@ -105,4 +107,8 @@ impl 模块构建器 {
             字典字段: std::cell::RefCell::new(self.字典字段),
         })))
     }
+}
+thread_local! {
+    /// 默认字典类型的惰性缓存（有序字典与默认字典共用）。
+    pub(crate) static 默认字典类型缓存: RefCell<Option<Rc<crate::类型对象::类型对象>>> = RefCell::new(None);
 }

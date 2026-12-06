@@ -1,30 +1,31 @@
-fn 日期_差(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+use super::*;
+pub(crate) fn 日期_差(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     Ok(浮点值(数值实参(&实参, 1)? - 数值实参(&实参, 0)?))
 }
 
-fn 日期_加天(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 日期_加天(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     Ok(浮点值(数值实参(&实参, 0)? + 数值实参(&实参, 1)? * 86_400.0))
 }
 
-fn 日期_加秒(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 日期_加秒(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     Ok(浮点值(数值实参(&实参, 0)? + 数值实参(&实参, 1)?))
 }
 
-fn 日期_是否闰年(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 日期_是否闰年(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let y = 数值实参(&实参, 0)? as i64;
     Ok(值::布尔((y % 4 == 0 && y % 100 != 0) || y % 400 == 0))
 }
 
-fn 日期_现在(_虚拟机: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 日期_现在(_虚拟机: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行时错误> {
     Ok(浮点值(当前秒数()))
 }
 
-fn 日期_今天(_虚拟机: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 日期_今天(_虚拟机: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行时错误> {
     let 秒集 = 当前秒数().floor() as i64;
     Ok(浮点值((秒集.div_euclid(86_400) * 86_400) as f64))
 }
 
-fn 数据类_字段(秒集: f64) -> (i64, u32, u32, u32, u32, u32, i64) {
+pub(crate) fn 数据类_字段(秒集: f64) -> (i64, u32, u32, u32, u32, u32, i64) {
     let 合计 = 秒集.floor() as i64;
     let 天数 = 合计.div_euclid(86_400);
     let 余数 = 合计.rem_euclid(86_400);
@@ -40,7 +41,7 @@ fn 数据类_字段(秒集: f64) -> (i64, u32, u32, u32, u32, u32, i64) {
     )
 }
 
-fn 日期_构造(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 日期_构造(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let y = 数值实参(&实参, 0)? as i64;
     let 月值 = 数值实参(&实参, 1)? as u32;
     let d = 数值实参(&实参, 2)? as u32;
@@ -57,7 +58,7 @@ fn 日期_构造(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, �
     Ok(浮点值((天数 * 86_400 + h * 3600 + 成员索引 * 60 + 集合值) as f64))
 }
 
-fn 日期_格式化(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 日期_格式化(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 秒集 = 数值实参(&实参, 0)?;
     let fmt = match 实参.get(1) {
         Some(值::文本(s)) => s.to_string(),
@@ -66,7 +67,7 @@ fn 日期_格式化(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值,
     Ok(文本值(格式化纪元(秒集, &fmt)))
 }
 
-fn 日期_解析(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 日期_解析(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 文本错误 = match 实参.first() {
         Some(值::文本(s)) => s.to_string(),
         _ => return Err(运行时错误::新建("TypeError", "日期.解析 需要一个文本参数")),
@@ -124,37 +125,37 @@ fn 日期_解析(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, �
     Ok(浮点值((天数 * 86_400 + h * 3600 + 成员索引 * 60 + 集合值) as f64))
 }
 
-fn 日期_年(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 日期_年(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     Ok(值::整数(数据类_字段(数值实参(&实参, 0)?).0))
 }
 
-fn 日期_月(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 日期_月(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     Ok(值::整数(数据类_字段(数值实参(&实参, 0)?).1 as i64))
 }
 
-fn 日期_日(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 日期_日(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     Ok(值::整数(数据类_字段(数值实参(&实参, 0)?).2 as i64))
 }
 
-fn 日期_时(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 日期_时(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     Ok(值::整数(数据类_字段(数值实参(&实参, 0)?).3 as i64))
 }
 
-fn 日期_分(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 日期_分(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     Ok(值::整数(数据类_字段(数值实参(&实参, 0)?).4 as i64))
 }
 
-fn 日期_秒(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 日期_秒(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     Ok(值::整数(数据类_字段(数值实参(&实参, 0)?).5 as i64))
 }
 
-fn 日期_星期(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 日期_星期(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 天数 = 数据类_字段(数值实参(&实参, 0)?).6;
     // 1970-01-01 是星期四；以周一为 0。
     Ok(值::整数((天数 + 3).rem_euclid(7)))
 }
 
-fn 日期_星期名(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 日期_星期名(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 天数 = 数据类_字段(数值实参(&实参, 0)?).6;
     let 下标 = (天数 + 3).rem_euclid(7) as usize;
     const 名称表: [&str; 7] = ["星期一", "星期二", "星期三", "星期四", "星期五", "星期六", "星期日"];
@@ -168,7 +169,7 @@ use std::cell::RefCell;
 use crate::语法树::二元运算;
 use crate::值模块::{迭代来源, 迭代器对象};
 
-fn 序列迭代(项目: Vec<值>) -> 值 {
+pub(crate) fn 序列迭代(项目: Vec<值>) -> 值 {
     值::迭代器(Rc::new(RefCell::new(迭代器对象 {
         来源: 迭代来源::序列 {
                     项目,
@@ -178,7 +179,7 @@ fn 序列迭代(项目: Vec<值>) -> 值 {
     })))
 }
 
-fn 迭代工具_链(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 迭代工具_链(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let mut 输出 = Vec::new();
     for a in 实参.iter() {
         输出.extend(虚拟机.迭代为列表(a)?);
@@ -186,7 +187,7 @@ fn 迭代工具_链(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 
     Ok(序列迭代(输出))
 }
 
-fn 迭代工具_切片(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 迭代工具_切片(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 项目 = 虚拟机.迭代为列表(&取实参(&实参, 0)?)?;
     let n = 项目.len() as i64;
     let (起点, 停止值, step) = match 实参.len() {
@@ -207,7 +208,7 @@ fn 迭代工具_切片(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<�
     Ok(序列迭代(输出))
 }
 
-fn 迭代工具_重复(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 迭代工具_重复(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let v = 取实参(&实参, 0)?;
     let n = 整数实参(&实参, 1)?;
     if n < 0 {
@@ -216,7 +217,7 @@ fn 迭代工具_重复(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<�
     Ok(序列迭代(vec![v; n as usize]))
 }
 
-fn 迭代工具_累加(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 迭代工具_累加(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 项目 = 虚拟机.迭代为列表(&取实参(&实参, 0)?)?;
     let 函数 = 实参.get(1).cloned().filter(|v| !matches!(v, 值::空));
     let mut 输出 = Vec::with_capacity(项目.len());
@@ -234,7 +235,7 @@ fn 迭代工具_累加(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<�
     Ok(序列迭代(输出))
 }
 
-fn 迭代工具_压缩(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 迭代工具_压缩(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     if 实参.is_empty() {
         return Ok(序列迭代(Vec::new()));
     }
@@ -261,7 +262,7 @@ fn 迭代工具_压缩(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<�
     Ok(序列迭代(输出))
 }
 
-fn 迭代工具_组合(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 迭代工具_组合(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 项目 = 虚拟机.迭代为列表(&取实参(&实参, 0)?)?;
     let r = 整数实参(&实参, 1)?;
     if r < 0 || r as usize > 项目.len() {
@@ -296,7 +297,7 @@ fn 迭代工具_组合(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<�
     Ok(序列迭代(输出))
 }
 
-fn 迭代工具_排列(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 迭代工具_排列(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 项目 = 虚拟机.迭代为列表(&取实参(&实参, 0)?)?;
     let r = match 实参.get(1) {
         Some(v) => v.取整数().unwrap_or(项目.len() as i64),
@@ -334,7 +335,7 @@ fn 迭代工具_排列(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<�
     Ok(序列迭代(输出))
 }
 
-fn 迭代工具_乘积(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 迭代工具_乘积(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let mut 列表集: Vec<Vec<值>> = Vec::new();
     for a in 实参.iter() {
         列表集.push(虚拟机.迭代为列表(a)?);
@@ -358,7 +359,7 @@ fn 迭代工具_乘积(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<�
     ))
 }
 
-fn 迭代工具_星图(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 迭代工具_星图(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let f = 取实参(&实参, 0)?;
     let 行集 = 虚拟机.迭代为列表(&取实参(&实参, 1)?)?;
     let mut 输出 = Vec::new();
@@ -370,7 +371,7 @@ fn 迭代工具_星图(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<�
 }
 
 /// 取出「默认字典」这个类型本身。
-fn 默认字典类型值(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 默认字典类型值(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let t = 默认字典类型(虚拟机)?;
     Ok(值::类型(t))
 }
@@ -379,7 +380,7 @@ fn 默认字典类型值(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<
 ///
 /// 类型造一次就复用，这样 `类型(d) == 默认字典` 才为真；
 /// 不同工厂靠实例里的「工厂」字段区分。
-fn 默认字典类型(虚拟机: &mut 虚拟机) -> Result<Rc<crate::类型对象::类型对象>, 运行时错误> {
+pub(crate) fn 默认字典类型(虚拟机: &mut 虚拟机) -> Result<Rc<crate::类型对象::类型对象>, 运行时错误> {
     let 已缓存 = 默认字典类型缓存.with(|c| c.borrow().clone());
     if let Some(t) = 已缓存 {
         return Ok(t);
@@ -430,21 +431,21 @@ fn 默认字典类型(虚拟机: &mut 虚拟机) -> Result<Rc<crate::类型对�
     Ok(t)
 }
 
-fn 默认字典_实例(实参: &[值]) -> Result<Rc<RefCell<crate::值模块::实例>>, 运行时错误> {
+pub(crate) fn 默认字典_实例(实参: &[值]) -> Result<Rc<RefCell<crate::值模块::实例>>, 运行时错误> {
     match 取实参(实参, 0)? {
         值::实例(i) => Ok(i),
         其他 => Err(文本错误(format!("需要默认字典实例，得到「{}」", 其他.类型名()))),
     }
 }
 
-fn 默认字典_键(实参: &[值]) -> Result<String, 运行时错误> {
+pub(crate) fn 默认字典_键(实参: &[值]) -> Result<String, 运行时错误> {
     match 取实参(实参, 1)? {
         值::文本(s) => Ok(s.to_string()),
         其他 => Err(文本错误(format!("默认字典的键必须是文本，得到「{}」", 其他.类型名()))),
     }
 }
 
-fn 默认字典_工厂(虚拟机: &mut 虚拟机, 实例: &Rc<RefCell<crate::值模块::实例>>, 键值: &str) -> Result<值, 运行时错误> {
+pub(crate) fn 默认字典_工厂(虚拟机: &mut 虚拟机, 实例: &Rc<RefCell<crate::值模块::实例>>, 键值: &str) -> Result<值, 运行时错误> {
     let 工厂值 = 实例.borrow().字典字段.borrow().get("工厂").cloned();
     let 工厂值 = match 工厂值 {
         Some(f) => f,
@@ -459,7 +460,7 @@ fn 默认字典_工厂(虚拟机: &mut 虚拟机, 实例: &Rc<RefCell<crate::值
     Ok(已构造)
 }
 
-fn 默认字典_顺序(实例: &Rc<RefCell<crate::值模块::实例>>) -> Vec<String> {
+pub(crate) fn 默认字典_顺序(实例: &Rc<RefCell<crate::值模块::实例>>) -> Vec<String> {
     let d = 实例.borrow();
     let 字典 = d.字典字段.borrow();
     match 字典.get("键序") {
@@ -472,7 +473,7 @@ fn 默认字典_顺序(实例: &Rc<RefCell<crate::值模块::实例>>) -> Vec<St
     }
 }
 
-fn 默认字典_标记(实例: &Rc<RefCell<crate::值模块::实例>>, 键值: &str) {
+pub(crate) fn 默认字典_标记(实例: &Rc<RefCell<crate::值模块::实例>>, 键值: &str) {
     let mut 顺序值 = 默认字典_顺序(实例);
     if !顺序值.iter().any(|k| k == 键值) {
         顺序值.push(键值.to_string());
@@ -487,7 +488,7 @@ fn 默认字典_标记(实例: &Rc<RefCell<crate::值模块::实例>>, 键值: &
         .insert("键序".to_string(), 值::新建列表(值集));
 }
 
-fn 默认字典取项(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 默认字典取项(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 实例 = 默认字典_实例(&实参)?;
     let 键值 = 默认字典_键(&实参)?;
     if let Some(v) = 实例.borrow().字典字段.borrow().get(&键值).cloned() {
@@ -496,7 +497,7 @@ fn 默认字典取项(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值
     默认字典_工厂(虚拟机, &实例, &键值)
 }
 
-fn 默认字典设项(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 默认字典设项(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 实例 = 默认字典_实例(&实参)?;
     let 键值 = 默认字典_键(&实参)?;
     let 值 = 取实参(&实参, 2)?;
@@ -508,7 +509,7 @@ fn 默认字典设项(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<�
     Ok(值::空)
 }
 
-fn 默认字典删项(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 默认字典删项(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 实例 = 默认字典_实例(&实参)?;
     let 键值 = 默认字典_键(&实参)?;
     实例.borrow_mut().字典字段.borrow_mut().remove(&键值);
@@ -525,19 +526,19 @@ fn 默认字典删项(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<�
     Ok(值::空)
 }
 
-fn 默认字典包含(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 默认字典包含(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 实例 = 默认字典_实例(&实参)?;
     let 键值 = 默认字典_键(&实参)?;
     let 已有值 = 实例.borrow().字典字段.borrow().contains_key(&键值);
     Ok(值::布尔(已有值))
 }
 
-fn 默认字典长度(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 默认字典长度(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 实例 = 默认字典_实例(&实参)?;
     Ok(值::整数(默认字典_顺序(&实例).len() as i64))
 }
 
-fn 默认字典迭代(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 默认字典迭代(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 实例 = 默认字典_实例(&实参)?;
     let 输出: Vec<值> = 默认字典_顺序(&实例)
         .iter()
@@ -546,7 +547,7 @@ fn 默认字典迭代(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<�
     Ok(序列迭代(输出))
 }
 
-fn 默认字典表示(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 默认字典表示(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 实例 = 默认字典_实例(&实参)?;
     let 工厂值 = 实例.borrow().字典字段.borrow().get("工厂").cloned();
     let 文件名2 = match 工厂值 {
@@ -574,7 +575,7 @@ fn 默认字典表示(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值
     Ok(文本值(format!("默认字典({}, {{{}}})", 文件名2, 片段.join(", "))))
 }
 
-fn 建默认字典(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 建默认字典(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 工厂值 = 取实参(&实参, 0)?;
     let mut 字段集: HashMap<String, 值> = HashMap::new();
     字段集.insert("工厂".to_string(), 工厂值);

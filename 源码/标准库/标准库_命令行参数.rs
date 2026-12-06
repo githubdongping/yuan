@@ -1,5 +1,6 @@
 /// 日志配置：设定级别。
-fn 日志_基础配置(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+use super::*;
+pub(crate) fn 日志_基础配置(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 层级值 = if 实参.is_empty() {
         "警告".to_string()
     } else {
@@ -10,7 +11,7 @@ fn 日志_基础配置(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<�
 }
 
 /// 级别值转名字。
-fn 日志_级别名(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 日志_级别名(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let n = 整数实参(&实参, 0)?;
     let 名称 = match n {
         10 => "调试",
@@ -24,12 +25,12 @@ fn 日志_级别名(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值,
 }
 
 /// 当前日志级别。
-fn 日志_级别() -> String {
+pub(crate) fn 日志_级别() -> String {
     日志等级.with(|l| l.borrow().clone())
 }
 
 /// 写一条日志记录（返回格式化后的文本）。
-fn 日志_输出(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 日志_输出(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 层级值 = if 实参.is_empty() {
         "信息".to_string()
     } else {
@@ -53,19 +54,19 @@ thread_local! {
 }
 
 /// 日志记录列表（返回克隆，避免借用跨越作用域）。
-fn 日志_记录快照() -> Vec<值> {
+pub(crate) fn 日志_记录快照() -> Vec<值> {
     日志记录.with(|r| r.borrow().clone())
 }
 
 /// 追加一条日志记录。
-fn 日志_追加(行: 值) {
+pub(crate) fn 日志_追加(行: 值) {
     日志记录.with(|r| r.borrow_mut().push(行));
 }
 
 // -- 命令行参数（argparse 的轻量子集） ----------------------------------
 
 /// 参数解析器：构造时给出「位置参数名」与「选项名」。
-fn 命令行解析_构造(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 命令行解析_构造(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 程序值 = 字符串(&实参, 0)?;
     let mut 仅位置实参集: Vec<值> = Vec::new();
     let mut 选项集: Vec<值> = Vec::new();
@@ -101,7 +102,7 @@ fn 命令行解析_构造(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result
 }
 
 /// 解析命令行参数：返回字典（位置参数按声明顺序，选项用长名）。
-fn 命令行解析_已知参数(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 命令行解析_已知参数(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 说明 = 取实参(&实参, 0)?;
     let 参数集: Vec<值> = if 实参.len() > 1 {
         match &实参[1] {
@@ -241,7 +242,7 @@ fn 命令行解析_已知参数(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> 
 }
 
 /// 参数解析模块。
-fn 建命令行参数() -> 值 {
+pub(crate) fn 建命令行参数() -> 值 {
     let mut b = 模块构建器::新建();
     b.函数("解析器", "ArgumentParser", 命令行解析_构造)
         .函数("解析", "parse_known_args", 命令行解析_已知参数)

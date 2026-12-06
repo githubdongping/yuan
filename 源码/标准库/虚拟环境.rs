@@ -4,7 +4,8 @@
 // ———————————————————————————————————————————————————————————
 
 /// `创建(目录)` → `{目录, 解释器}`；已存在则直接复用（存在 `Scripts\源语言.exe` 时）。
-fn 虚拟环境创建(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+use super::*;
+pub(crate) fn 虚拟环境创建(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 目录 = 字符串(&实参, 0)?;
     let 根 = std::path::PathBuf::from(&目录);
     let 脚本目录 = 根.join("Scripts");
@@ -55,7 +56,7 @@ fn 虚拟环境创建(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<�
 }
 
 /// 写 `Scripts\激活.bat` 与 `Scripts\Activate.ps1`，返回两个路径。
-fn 写激活脚本(
+pub(crate) fn 写激活脚本(
     根: &std::path::Path,
     脚本目录: &std::path::Path,
 ) -> Result<Vec<std::path::PathBuf>, 运行时错误> {
@@ -76,7 +77,7 @@ fn 写激活脚本(
 }
 
 /// `激活脚本(目录)` → `[.bat, .ps1]` 路径列表；缺失则 `值错误`。
-fn 虚拟环境脚本(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 虚拟环境脚本(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 目录 = 字符串(&实参, 0)?;
     let 脚本目录 = std::path::PathBuf::from(&目录).join("Scripts");
     let 批值 = 脚本目录.join("激活.bat");
@@ -91,7 +92,7 @@ fn 虚拟环境脚本(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<�
 }
 
 /// `是虚拟环境(目录?)`：目录里有 `Scripts\源语言.exe` 就算。
-fn 虚拟环境是否(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 虚拟环境是否(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 目录 = match 实参.first() {
         Some(值::文本(s)) => s.to_string(),
         _ => std::env::current_dir()
@@ -105,7 +106,7 @@ fn 虚拟环境是否(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<�
     Ok(值::布尔(成功值))
 }
 
-fn 建虚拟环境() -> 值 {
+pub(crate) fn 建虚拟环境() -> 值 {
     let mut b = 模块构建器::新建();
     b.函数("创建", "create", 虚拟环境创建);
     b.函数("是虚拟环境", "is_venv", 虚拟环境是否);

@@ -1,4 +1,5 @@
-fn 计数器最常见(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+use super::*;
+pub(crate) fn 计数器最常见(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let v = 取实参(&实参, 0)?;
     let d = match &v {
         值::字典(d) => d.clone(),
@@ -33,7 +34,7 @@ fn 计数器最常见(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<�
     ))))
 }
 
-fn 双端队列构造(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 双端队列构造(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     match 实参.first() {
         Some(v) if !matches!(v, 值::空) => {
             let 项目 = 虚拟机.迭代为列表(v)?;
@@ -43,14 +44,14 @@ fn 双端队列构造(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值
     }
 }
 
-fn 队列左添加(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 队列左添加(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 列表值2 = 取列表(&取实参(&实参, 0)?, "左添加")?;
     let v = 取实参(&实参, 1)?;
     列表值2.borrow_mut().insert(0, v);
     Ok(值::空)
 }
 
-fn 队列左弹出(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 队列左弹出(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 列表值2 = 取列表(&取实参(&实参, 0)?, "左弹出")?;
     let mut b = 列表值2.borrow_mut();
     if b.is_empty() {
@@ -59,7 +60,7 @@ fn 队列左弹出(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 
     Ok(b.remove(0))
 }
 
-fn 队列左扩展(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 队列左扩展(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 列表值2 = 取列表(&取实参(&实参, 0)?, "左扩展")?;
     let 项目 = 虚拟机.迭代为列表(&取实参(&实参, 1)?)?;
     for 迭代项 in 项目 {
@@ -68,7 +69,7 @@ fn 队列左扩展(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, �
     Ok(值::空)
 }
 
-fn 队列轮转(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 队列轮转(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 列表值2 = 取列表(&取实参(&实参, 0)?, "轮转")?;
     let n = match 实参.get(1) {
         Some(v) => v.取整数().unwrap_or(0),
@@ -104,7 +105,7 @@ thread_local! {
 /// 与 CPython 一致：`默认字典(列表)` 缺键时得到一个空列表并存回字典。
 /// 实现方式是给这个类型挂 `__缺失__` 槽（CPython 的 `__missing__`），
 /// 工厂本身存进类字典的 `工厂` 名字里。/// `__缺失__` 的实现：用类字典里的「工厂」造一个值，存进字典并返回。
-fn 默认字典缺失(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 默认字典缺失(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 字典值2 = 取实参(&实参, 0)?;
     let 键值 = 取实参(&实参, 1)?;
     let 工厂值 = match &字典值2 {
@@ -137,7 +138,7 @@ fn 默认字典缺失(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值
 
 /// 有序字典：保留插入顺序（底层 `字典` 已经是顺序表，这里是同义别名，
 /// 额外提供 `移动到末尾`/`移动到开头`）。
-fn 建有序字典(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 建有序字典(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let mut d = 字典::新建();
     if let Some(init) = 实参.first() {
         if !matches!(init, 值::空) {

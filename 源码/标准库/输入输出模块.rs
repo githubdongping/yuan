@@ -1,6 +1,7 @@
 // 输入输出（io）模块：内存里的文本/字节缓冲（StringIO / BytesIO 子集）。
 
-fn 输入输出新建(种类2: &str) -> 值 {
+use super::*;
+pub(crate) fn 输入输出新建(种类2: &str) -> 值 {
     let mut d = 字典::新建();
     d.插入(文本值(种类2), 值::布尔(true));
     d.插入(文本值("数据"), 文本值(""));
@@ -11,16 +12,16 @@ fn 输入输出新建(种类2: &str) -> 值 {
 }
 
 /// 取出字典字段。
-fn 输入输出取(d: &std::rc::Rc<std::cell::RefCell<字典>>, 键: &str) -> Option<值> {
+pub(crate) fn 输入输出取(d: &std::rc::Rc<std::cell::RefCell<字典>>, 键: &str) -> Option<值> {
     d.borrow().取(&文本值(键)).cloned()
 }
 
 /// 写入字典字段。
-fn 输入输出写入(d: &std::rc::Rc<std::cell::RefCell<字典>>, 键: &str, v: 值) {
+pub(crate) fn 输入输出写入(d: &std::rc::Rc<std::cell::RefCell<字典>>, 键: &str, v: 值) {
     d.borrow_mut().插入(文本值(键), v);
 }
 
-fn 输入输出缓冲(实参: &[值], 英文值: &str) -> Result<std::rc::Rc<std::cell::RefCell<字典>>, 运行时错误> {
+pub(crate) fn 输入输出缓冲(实参: &[值], 英文值: &str) -> Result<std::rc::Rc<std::cell::RefCell<字典>>, 运行时错误> {
     match 实参.first() {
         Some(值::字典(d)) => Ok(d.clone()),
         None => Err(运行时错误::新建("TypeError", format!("{}() 缺少缓冲对象", 英文值))),
@@ -31,40 +32,40 @@ fn 输入输出缓冲(实参: &[值], 英文值: &str) -> Result<std::rc::Rc<std
     }
 }
 
-fn 输入输出取文本(d: &std::rc::Rc<std::cell::RefCell<字典>>) -> String {
+pub(crate) fn 输入输出取文本(d: &std::rc::Rc<std::cell::RefCell<字典>>) -> String {
     match 输入输出取(d, "数据") {
         Some(值::文本(s)) => s.to_string(),
         _ => String::new(),
     }
 }
 
-fn 输入输出取字节(d: &std::rc::Rc<std::cell::RefCell<字典>>) -> Vec<u8> {
+pub(crate) fn 输入输出取字节(d: &std::rc::Rc<std::cell::RefCell<字典>>) -> Vec<u8> {
     match 输入输出取(d, "字节数据") {
         Some(值::字节串(b)) => b.as_ref().clone(),
         _ => Vec::new(),
     }
 }
 
-fn 输入输出是否关闭(d: &std::rc::Rc<std::cell::RefCell<字典>>) -> bool {
+pub(crate) fn 输入输出是否关闭(d: &std::rc::Rc<std::cell::RefCell<字典>>) -> bool {
     matches!(输入输出取(d, "关闭"), Some(值::布尔(true)))
 }
 
-fn 输入输出检查(d: &std::rc::Rc<std::cell::RefCell<字典>>) -> Result<(), 运行时错误> {
+pub(crate) fn 输入输出检查(d: &std::rc::Rc<std::cell::RefCell<字典>>) -> Result<(), 运行时错误> {
     if 输入输出是否关闭(d) {
         return Err(运行时错误::新建("ValueError", "对已关闭的缓冲进行读写"));
     }
     Ok(())
 }
 
-fn 字符串缓冲构造(_虚拟机: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 字符串缓冲构造(_虚拟机: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行时错误> {
     Ok(输入输出新建("文本"))
 }
 
-fn 字节缓冲构造(_虚拟机: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 字节缓冲构造(_虚拟机: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行时错误> {
     Ok(输入输出新建("字节"))
 }
 
-fn 输入输出写(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 输入输出写(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let d = 输入输出缓冲(&实参, "write")?;
     输入输出检查(&d)?;
     let v = 实参
@@ -105,7 +106,7 @@ fn 输入输出写(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运�
     Ok(值::整数(n))
 }
 
-fn 输入输出取值(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 输入输出取值(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let d = 输入输出缓冲(&实参, "getvalue")?;
     let _ = 虚机;
     if matches!(输入输出取(&d, "文本"), Some(值::布尔(true))) {
@@ -115,7 +116,7 @@ fn 输入输出取值(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, �
     }
 }
 
-fn 输入输出位置(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 输入输出位置(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let d = 输入输出缓冲(&实参, "tell")?;
     match 输入输出取(&d, "位置") {
         Some(值::整数(n)) => Ok(值::整数(n)),
@@ -123,7 +124,7 @@ fn 输入输出位置(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<�
     }
 }
 
-fn 输入输出查找(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 输入输出查找(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let d = 输入输出缓冲(&实参, "seek")?;
     输入输出检查(&d)?;
     let 位置 = match 实参.get(1) {
@@ -134,7 +135,7 @@ fn 输入输出查找(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<�
     Ok(值::整数(位置))
 }
 
-fn 输入输出读(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 输入输出读(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let d = 输入输出缓冲(&实参, "read")?;
     输入输出检查(&d)?;
     let _ = 虚机;
@@ -167,7 +168,7 @@ fn 输入输出读(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运�
     }
 }
 
-fn 输入输出读行(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 输入输出读行(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let d = 输入输出缓冲(&实参, "readline")?;
     输入输出检查(&d)?;
     let _ = 虚机;
@@ -204,19 +205,19 @@ fn 输入输出读行(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, �
     }
 }
 
-fn 输入输出关闭(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 输入输出关闭(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let d = 输入输出缓冲(&实参, "close")?;
     let _ = 虚机;
     输入输出写入(&d, "关闭", 值::布尔(true));
     Ok(值::空)
 }
 
-fn 输入输出已关闭(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 输入输出已关闭(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let d = 输入输出缓冲(&实参, "closed")?;
     Ok(值::布尔(输入输出是否关闭(&d)))
 }
 
-fn 建输入输出() -> 值 {
+pub(crate) fn 建输入输出() -> 值 {
     let mut b = 模块构建器::新建();
     b.函数("字符串缓冲", "StringIO", 字符串缓冲构造);
     b.函数("字节缓冲", "BytesIO", 字节缓冲构造);

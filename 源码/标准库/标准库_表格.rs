@@ -1,6 +1,7 @@
 // -- CSV ----------------------------------------------------------------
 
-fn 表格_分隔符(实参: &[值]) -> char {
+use super::*;
+pub(crate) fn 表格_分隔符(实参: &[值]) -> char {
     实参.get(1)
         .and_then(|v| match v {
             值::文本(sm) => sm.chars().next(),
@@ -9,7 +10,7 @@ fn 表格_分隔符(实参: &[值]) -> char {
         .unwrap_or(',')
 }
 
-fn 表格_解析(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 表格_解析(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 文本错误 = 字符串(&实参, 0)?;
     let 分隔符2 = 表格_分隔符(&实参);
     let mut 行集: Vec<值> = Vec::new();
@@ -56,7 +57,7 @@ fn 表格_解析(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, �
     Ok(列表值(行集))
 }
 
-fn 表格_转义字段(字段: &str, 分隔符2: char) -> String {
+pub(crate) fn 表格_转义字段(字段: &str, 分隔符2: char) -> String {
     if 字段.contains(分隔符2) || 字段.contains('"') || 字段.contains('\n') || 字段.contains('\r') {
         format!("\"{}\"", 字段.replace('"', "\"\""))
     } else {
@@ -64,7 +65,7 @@ fn 表格_转义字段(字段: &str, 分隔符2: char) -> String {
     }
 }
 
-fn 表格_格式化(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 表格_格式化(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 分隔符2 = 表格_分隔符(&实参);
     let 外部值 = 虚拟机.迭代为列表(&取实参(&实参, 0)?)?;
     let mut 输出 = String::new();
@@ -80,7 +81,7 @@ fn 表格_格式化(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 
     Ok(文本值(输出))
 }
 
-fn 建表格() -> 值 {
+pub(crate) fn 建表格() -> 值 {
     let mut b = 模块构建器::新建();
     b.函数("解析", "解析为", 表格_解析);
     b.函数("生成", "format", 表格_格式化);

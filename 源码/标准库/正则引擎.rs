@@ -2,8 +2,9 @@
 // 正则引擎（回溯匹配 + 捕获组 + 命名组 + 前后环视 + 懒惰量词）
 // ———————————————————————————————————————————————————————————
 
+use super::*;
 #[derive(Clone)]
-enum 正则式 {
+pub(crate) enum 正则式 {
     Empty,
     Char(char),
     CharCi(char),
@@ -25,7 +26,7 @@ enum 正则式 {
     条件(usize, Box<正则式>, Box<正则式>),
 }
 
-struct 正则式解析器 {
+pub(crate) struct 正则式解析器 {
     chars: Vec<char>,
     位置: usize,
     忽略大小写: bool,
@@ -468,9 +469,9 @@ impl 正则式解析器 {
     }
 }
 
-type 分组表 = Vec<Option<(usize, usize)>>;
+pub(crate) type 分组表 = Vec<Option<(usize, usize)>>;
 
-fn 新正则_结束位置(节点: &正则式, t: &[char], 位置: usize, 捕获: &分组表) -> Vec<(usize, 分组表)> {
+pub(crate) fn 新正则_结束位置(节点: &正则式, t: &[char], 位置: usize, 捕获: &分组表) -> Vec<(usize, 分组表)> {
     match 节点 {
         正则式::Empty => vec![(位置, 捕获.clone())],
         正则式::Char(c) => {
@@ -681,19 +682,19 @@ fn 新正则_结束位置(节点: &正则式, t: &[char], 位置: usize, 捕获:
     }
 }
 
-struct 正则编译体 {
+pub(crate) struct 正则编译体 {
     节点: 正则式,
     分组: usize,
     名称表: Vec<(String, usize)>,
 }
 
-struct 正则命中 {
+pub(crate) struct 正则命中 {
     起点: usize,
     终点: usize,
     捕获: 分组表,
 }
 
-fn 新正则_编译(模式: &str) -> Result<正则编译体, 运行时错误> {
+pub(crate) fn 新正则_编译(模式: &str) -> Result<正则编译体, 运行时错误> {
     let mut 模式值 = 模式.to_string();
     let mut 忽略大小写 = false;
     let mut 多行模式 = false;
@@ -719,7 +720,7 @@ fn 新正则_编译(模式: &str) -> Result<正则编译体, 运行时错误> {
     })
 }
 
-fn 新正则_查找(c: &正则编译体, t: &[char], from: usize) -> Option<正则命中> {
+pub(crate) fn 新正则_查找(c: &正则编译体, t: &[char], from: usize) -> Option<正则命中> {
     for s in from..=t.len() {
         let 捕获: 分组表 = vec![None; c.分组 + 1];
         if let Some((e, caps2)) = 新正则_结束位置(&c.节点, t, s, &捕获).into_iter().next() {
@@ -733,7 +734,7 @@ fn 新正则_查找(c: &正则编译体, t: &[char], from: usize) -> Option<正�
     None
 }
 
-fn 新正则_查找全部位置(c: &正则编译体, t: &[char]) -> Vec<正则命中> {
+pub(crate) fn 新正则_查找全部位置(c: &正则编译体, t: &[char]) -> Vec<正则命中> {
     let mut 输出: Vec<正则命中> = Vec::new();
     let mut from = 0usize;
     while let Some(h) = 新正则_查找(c, t, from) {
@@ -747,32 +748,32 @@ fn 新正则_查找全部位置(c: &正则编译体, t: &[char]) -> Vec<正则�
     输出
 }
 
-fn 捕获组文本(t: &[char], 跨度: Option<(usize, usize)>) -> String {
+pub(crate) fn 捕获组文本(t: &[char], 跨度: Option<(usize, usize)>) -> String {
     match 跨度 {
         Some((s, e)) => t[s..e].iter().collect(),
         None => String::new(),
     }
 }
 
-fn 正则文本(t: &[char], h: &正则命中) -> String {
+pub(crate) fn 正则文本(t: &[char], h: &正则命中) -> String {
     t[h.起点..h.终点].iter().collect()
 }
 
-fn 正则串(v: &值, 英文值: &str) -> Result<String, 运行时错误> {
+pub(crate) fn 正则串(v: &值, 英文值: &str) -> Result<String, 运行时错误> {
     match v {
         值::文本(s) => Ok(s.to_string()),
         _ => Err(运行时错误::新建("TypeError", format!("{} 需要文本", 英文值))),
     }
 }
 
-fn 新正则_计数参数(实参: &[值]) -> Option<usize> {
+pub(crate) fn 新正则_计数参数(实参: &[值]) -> Option<usize> {
     match 实参.get(3) {
         Some(值::整数(n)) => Some((*n).max(0) as usize),
         _ => None,
     }
 }
 
-fn 构建正则() -> 值 {
+pub(crate) fn 构建正则() -> 值 {
     let mut b = 模块构建器::新建();
     b.函数("搜索", "search", 新正则_搜索)
         .函数("全部匹配", "findall", 新正则_全部匹配)
@@ -792,7 +793,7 @@ fn 构建正则() -> 值 {
 
 /// 把可选标志参数（`忽略大小写`/`i`/`多行`/`m`，可用 `|`、`,`、空格分隔）
 /// 转成内联前缀 `(?i)(?m)`，`新正则_编译` 会识别并消掉。
-fn 正则_标志前缀(实参: &[值], 下标: usize) -> String {
+pub(crate) fn 正则_标志前缀(实参: &[值], 下标: usize) -> String {
     let Some(值::文本(t)) = 实参.get(下标) else {
         return String::new();
     };
@@ -815,7 +816,7 @@ fn 正则_标志前缀(实参: &[值], 下标: usize) -> String {
     前缀
 }
 
-fn 新正则_搜索(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 新正则_搜索(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 模式值 = format!("{}{}", 正则_标志前缀(&实参, 2), 正则串(&取实参(&实参, 0)?, "搜索")?);
     let 文本错误 = 正则串(&取实参(&实参, 1)?, "搜索")?;
     let c = 新正则_编译(&模式值)?;
@@ -826,7 +827,7 @@ fn 新正则_搜索(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值,
     }
 }
 
-fn 新正则_全部匹配(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 新正则_全部匹配(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 模式值 = format!("{}{}", 正则_标志前缀(&实参, 2), 正则串(&取实参(&实参, 0)?, "全部匹配")?);
     let 文本错误 = 正则串(&取实参(&实参, 1)?, "全部匹配")?;
     let c = 新正则_编译(&模式值)?;
@@ -849,7 +850,7 @@ fn 新正则_全部匹配(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Resul
     Ok(值::新建列表(输出))
 }
 
-fn 正则替换串(
+pub(crate) fn 正则替换串(
     虚机: &mut 虚拟机,
     编译体: &正则编译体,
     交互解释器: &值,
@@ -925,7 +926,7 @@ fn 正则替换串(
     }
 }
 
-fn 正则替换实现(
+pub(crate) fn 正则替换实现(
     虚机: &mut 虚拟机,
     实参: Vec<值>,
     含计数: bool,
@@ -952,17 +953,17 @@ fn 正则替换实现(
     Ok((输出, n))
 }
 
-fn 正则替换(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 正则替换(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let (s, _) = 正则替换实现(虚机, 实参, false)?;
     Ok(文本值(s))
 }
 
-fn 正则替换计数(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 正则替换计数(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let (s, n) = 正则替换实现(虚机, 实参, true)?;
     Ok(值::元组(std::rc::Rc::new(vec![文本值(s), 值::整数(n as i64)])))
 }
 
-fn 正则分割(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 正则分割(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 模式值 = format!("{}{}", 正则_标志前缀(&实参, 2), 正则串(&取实参(&实参, 0)?, "分割")?);
     let 文本错误 = 正则串(&取实参(&实参, 1)?, "分割")?;
     let c = 新正则_编译(&模式值)?;
@@ -981,7 +982,7 @@ fn 正则分割(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运
     Ok(值::新建列表(输出))
 }
 
-fn 正则是否匹配(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 正则是否匹配(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 模式值 = format!("{}{}", 正则_标志前缀(&实参, 2), 正则串(&取实参(&实参, 0)?, "是否匹配")?);
     let 文本错误 = 正则串(&取实参(&实参, 1)?, "是否匹配")?;
     let c = 新正则_编译(&模式值)?;
@@ -989,7 +990,7 @@ fn 正则是否匹配(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<�
     Ok(值::布尔(新正则_查找(&c, &t, 0).is_some()))
 }
 
-fn 新正则_全匹配(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 新正则_全匹配(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 模式值 = format!("{}{}", 正则_标志前缀(&实参, 2), 正则串(&取实参(&实参, 0)?, "全匹配")?);
     let 文本错误 = 正则串(&取实参(&实参, 1)?, "全匹配")?;
     let c = 新正则_编译(&模式值)?;
@@ -1001,7 +1002,7 @@ fn 新正则_全匹配(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<�
     Ok(值::布尔(成功值))
 }
 
-fn 新正则_查找全部(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 新正则_查找全部(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 模式值 = format!("{}{}", 正则_标志前缀(&实参, 2), 正则串(&取实参(&实参, 0)?, "查找全部")?);
     let 文本错误 = 正则串(&取实参(&实参, 1)?, "查找全部")?;
     let c = 新正则_编译(&模式值)?;
@@ -1013,7 +1014,7 @@ fn 新正则_查找全部(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Resul
     Ok(值::新建列表(输出))
 }
 
-fn 新正则_搜索组(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 新正则_搜索组(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 模式值 = format!("{}{}", 正则_标志前缀(&实参, 2), 正则串(&取实参(&实参, 0)?, "搜索组")?);
     let 文本错误 = 正则串(&取实参(&实参, 1)?, "搜索组")?;
     let c = 新正则_编译(&模式值)?;
@@ -1027,7 +1028,7 @@ fn 新正则_搜索组(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<�
     Ok(值::新建列表(输出))
 }
 
-fn 新正则_全部匹配组(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 新正则_全部匹配组(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 模式值 = format!("{}{}", 正则_标志前缀(&实参, 2), 正则串(&取实参(&实参, 0)?, "全部匹配组")?);
     let 文本错误 = 正则串(&取实参(&实参, 1)?, "全部匹配组")?;
     let c = 新正则_编译(&模式值)?;
@@ -1043,7 +1044,7 @@ fn 新正则_全部匹配组(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Re
     Ok(值::新建列表(输出))
 }
 
-fn 新正则_分组字典(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 新正则_分组字典(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 模式值 = format!("{}{}", 正则_标志前缀(&实参, 2), 正则串(&取实参(&实参, 0)?, "分组字典")?);
     let 文本错误 = 正则串(&取实参(&实参, 1)?, "分组字典")?;
     let c = 新正则_编译(&模式值)?;
@@ -1060,7 +1061,7 @@ fn 新正则_分组字典(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Resul
     Ok(值::新建字典(d))
 }
 
-fn 新正则_搜索对象(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 新正则_搜索对象(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 模式值 = format!("{}{}", 正则_标志前缀(&实参, 2), 正则串(&取实参(&实参, 0)?, "搜索对象")?);
     let 文本错误 = 正则串(&取实参(&实参, 1)?, "搜索对象")?;
     let c = 新正则_编译(&模式值)?;
@@ -1080,7 +1081,7 @@ fn 新正则_搜索对象(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Resul
     Ok(值::新建字典(d))
 }
 
-fn 新正则_转义(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 新正则_转义(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 文本错误 = 正则串(&取实参(&实参, 0)?, "转义")?;
     let mut 输出 = String::new();
     for 字符 in 文本错误.chars() {

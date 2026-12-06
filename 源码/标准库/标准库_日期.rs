@@ -1,18 +1,19 @@
-fn 数据交换_可选关键字(虚拟机: &mut 虚拟机, 中文值2: &str, 英文值: &str) -> Option<值> {
+use super::*;
+pub(crate) fn 数据交换_可选关键字(虚拟机: &mut 虚拟机, 中文值2: &str, 英文值: &str) -> Option<值> {
     虚拟机.待定关键字
         .iter()
         .find(|(k, _)| k == 中文值2 || k == 英文值)
         .map(|(_, v)| v.clone())
 }
 
-fn 数据交换_仅ASCII(虚拟机: &mut 虚拟机) -> bool {
+pub(crate) fn 数据交换_仅ASCII(虚拟机: &mut 虚拟机) -> bool {
     match 数据交换_可选关键字(虚拟机, "保证ASCII", "ensure_ascii") {
         Some(v) => v.为真(),
         None => true,
     }
 }
 
-fn 数据交换_缩进宽度(虚拟机: &mut 虚拟机) -> Option<usize> {
+pub(crate) fn 数据交换_缩进宽度(虚拟机: &mut 虚拟机) -> Option<usize> {
     match 数据交换_可选关键字(虚拟机, "缩进", "indent") {
         Some(值::空) => None,
         Some(v) => v.取整数().map(|n| n.max(0) as usize),
@@ -20,7 +21,7 @@ fn 数据交换_缩进宽度(虚拟机: &mut 虚拟机) -> Option<usize> {
     }
 }
 
-fn 数据交换_转文本(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 数据交换_转文本(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let v = 实参.first().cloned().unwrap_or(值::空);
     let ASCII值 = 数据交换_仅ASCII(虚拟机);
     let 缩进 = 数据交换_缩进宽度(虚拟机).unwrap_or(0);
@@ -31,7 +32,7 @@ fn 数据交换_转文本(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result
     Ok(文本值(r?))
 }
 
-fn 数据交换_美化(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 数据交换_美化(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let v = 实参.first().cloned().unwrap_or(值::空);
     数据交换ASCII.with(|c| c.set(true));
     数据交换缩进宽.with(|c| c.set(2));
@@ -40,7 +41,7 @@ fn 数据交换_美化(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<�
     Ok(文本值(r?))
 }
 
-fn 数据交换_从文本(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 数据交换_从文本(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 来源值 = match 实参.first() {
         Some(值::文本(s)) => s.to_string(),
         _ => return Err(运行时错误::新建("TypeError", "JSON.解析 需要一个文本参数")),
@@ -66,12 +67,12 @@ thread_local! {
     static 数据交换ASCII: std::cell::Cell<bool> = std::cell::Cell::new(true);
 }
 
-fn 数据交换_缩进(深度值: usize) -> String {
+pub(crate) fn 数据交换_缩进(深度值: usize) -> String {
     let w = 数据交换缩进宽.with(|c| c.get());
     " ".repeat(w * 深度值)
 }
 
-fn 数据交换_编码(v: &值, 深度值: usize, pretty: bool) -> Result<String, 运行时错误> {
+pub(crate) fn 数据交换_编码(v: &值, 深度值: usize, pretty: bool) -> Result<String, 运行时错误> {
     let 换行 = |d: usize| -> String {
         if pretty {
             format!("\n{}", 数据交换_缩进(d))
@@ -152,7 +153,7 @@ fn 数据交换_编码(v: &值, 深度值: usize, pretty: bool) -> Result<String
     })
 }
 
-fn 数据交换_转义(s: &str) -> String {
+pub(crate) fn 数据交换_转义(s: &str) -> String {
     let ASCII值 = 数据交换ASCII.with(|c| c.get());
     let mut 输出 = String::with_capacity(s.len() + 2);
     输出.push('"');
@@ -180,7 +181,7 @@ fn 数据交换_转义(s: &str) -> String {
     输出
 }
 
-struct 数据交换解析器 {
+pub(crate) struct 数据交换解析器 {
     chars: Vec<char>,
     位置: usize,
 }
@@ -407,7 +408,7 @@ impl 数据交换解析器 {
 // 日期
 // ———————————————————————————————————————————————————————————
 
-fn 建日期() -> 值 {
+pub(crate) fn 建日期() -> 值 {
     let mut b = 模块构建器::新建();
     b.函数("现在", "now", 日期_现在)
         .函数("今天", "today", 日期_今天)

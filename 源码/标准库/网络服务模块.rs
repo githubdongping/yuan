@@ -3,7 +3,12 @@
 // 用真正的 `std::net::TcpListener` 起一个后台线程，按 `GET` 请求返回
 // 指定目录下的文件内容；`网络请求.打开` 可以直接访问它。
 
-struct 服务器句柄 {
+use super::*;
+
+use std::io::{Read, Write};
+use std::net::TcpStream;
+use std::time::Duration;
+pub(crate) struct 服务器句柄 {
     停止: Arc<AtomicBool>,
     地址: String,
 }
@@ -17,7 +22,7 @@ use std::net::TcpListener;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
-fn 服务字典(对组: Vec<(&str, 值)>) -> 值 {
+pub(crate) fn 服务字典(对组: Vec<(&str, 值)>) -> 值 {
     let mut d = 字典::新建();
     for (k, v) in 对组 {
         d.插入(值::文本(Rc::from(k)), v);
@@ -25,7 +30,7 @@ fn 服务字典(对组: Vec<(&str, 值)>) -> 值 {
     值::新建字典(d)
 }
 
-fn 响应(流值: &mut TcpStream, 代码: u16, reason: &str, 主体: &[u8]) {
+pub(crate) fn 响应(流值: &mut TcpStream, 代码: u16, reason: &str, 主体: &[u8]) {
     let 头部 = format!(
         "HTTP/1.1 {} {}\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
         代码,
@@ -37,7 +42,7 @@ fn 响应(流值: &mut TcpStream, 代码: u16, reason: &str, 主体: &[u8]) {
     let _ = 流值.flush();
 }
 
-fn 处理连接(流值: &mut TcpStream, 目录: &str) {
+pub(crate) fn 处理连接(流值: &mut TcpStream, 目录: &str) {
     let _ = 流值.set_read_timeout(Some(Duration::from_millis(2000)));
     let mut 缓冲 = [0u8; 4096];
     let n = match 流值.read(&mut 缓冲) {
@@ -66,7 +71,7 @@ fn 处理连接(流值: &mut TcpStream, 目录: &str) {
 }
 
 /// `静态服务器(目录, 端口?)` → `{地址, 端口, 目录}`。
-fn 服务启动(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 服务启动(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 目录2 = 字符串(&实参, 0)?;
     let 端口2 = match 实参.get(1) {
         Some(值::整数(n)) => *n as u16,
@@ -118,7 +123,7 @@ fn 服务启动(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) 
 }
 
 /// `停止服务器(服务器对象或地址)`。
-fn 服务停止(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 服务停止(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 地址值 = match 实参.first() {
         Some(值::字典(d)) => match d.borrow().取(&值::文本(Rc::from("地址"))) {
             Some(值::文本(s)) => s.to_string(),
@@ -147,7 +152,7 @@ fn 服务停止(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) 
     Ok(值::空)
 }
 
-fn 建网络服务() -> 值 {
+pub(crate) fn 建网络服务() -> 值 {
     let mut b = 模块构建器::新建();
     b.函数("静态服务器", "serve_static", 服务启动)
         .函数("停止服务器", "stop", 服务停止);

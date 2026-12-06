@@ -1,8 +1,9 @@
-fn 配置_新建(_虚拟机: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行时错误> {
+use super::*;
+pub(crate) fn 配置_新建(_虚拟机: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行时错误> {
     Ok(值::新建字典(crate::值模块::字典::新建()))
 }
 
-fn 配置_读(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 配置_读(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 原文 = 字符串(&实参, 0)?;
     // 是真实文件就读文件，否则当配置文本本身（方便 `读文本`）。
     let 文本错误 = match std::fs::read_to_string(&原文) {
@@ -12,7 +13,7 @@ fn 配置_读(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运�
     Ok(配置_解析(&文本错误))
 }
 
-fn 配置_解析(文本错误: &str) -> 值 {
+pub(crate) fn 配置_解析(文本错误: &str) -> 值 {
     let cfg = 值::新建字典(crate::值模块::字典::新建());
     let mut 当前: Option<Rc<RefCell<crate::值模块::字典>>> = None;
     for 原文 in 文本错误.lines() {
@@ -41,7 +42,7 @@ fn 配置_解析(文本错误: &str) -> 值 {
     cfg
 }
 
-fn 配置_写(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 配置_写(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let cfg = 取实参(&实参, 0)?;
     let path = 字符串(&实参, 1)?;
     let 值::字典(d) = &cfg else {
@@ -65,14 +66,14 @@ fn 配置_写(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运�
     Ok(值::空)
 }
 
-fn 配置_转文本(v: &值) -> String {
+pub(crate) fn 配置_转文本(v: &值) -> String {
     match v {
         值::文本(s) => s.to_string(),
         其他 => format!("{:?}", 其他),
     }
 }
 
-fn 配置_段(cfg: &值, 名称: &str) -> Option<Rc<RefCell<crate::值模块::字典>>> {
+pub(crate) fn 配置_段(cfg: &值, 名称: &str) -> Option<Rc<RefCell<crate::值模块::字典>>> {
     let 值::字典(d) = cfg else { return None };
     let b = d.borrow();
     match b.取(&值::文本(Rc::from(名称))) {
@@ -81,7 +82,7 @@ fn 配置_段(cfg: &值, 名称: &str) -> Option<Rc<RefCell<crate::值模块::�
     }
 }
 
-fn 配置_取(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 配置_取(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let cfg = 取实参(&实参, 0)?;
     let 秒值 = 字符串(&实参, 1)?;
     let 键值 = 字符串(&实参, 2)?;
@@ -106,7 +107,7 @@ fn 配置_取(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运�
     }
 }
 
-fn 配置_设(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 配置_设(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let cfg = 取实参(&实参, 0)?;
     let 秒值 = 字符串(&实参, 1)?;
     let 键值 = 字符串(&实参, 2)?;
@@ -129,14 +130,14 @@ fn 配置_设(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运�
     Ok(值::空)
 }
 
-fn 配置_段名(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 配置_段名(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let cfg = 取实参(&实参, 0)?;
     let 值::字典(d) = &cfg else { return Ok(值::新建列表(Vec::new())) };
     let keys: Vec<值> = d.borrow().键().into_iter().collect();
     Ok(值::新建列表(keys))
 }
 
-fn 配置_项(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 配置_项(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let cfg = 取实参(&实参, 0)?;
     let 秒值 = 字符串(&实参, 1)?;
     match 配置_段(&cfg, &秒值) {
@@ -151,7 +152,7 @@ fn 配置_项(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运�
     }
 }
 
-fn 配置_有(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 配置_有(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let cfg = 取实参(&实参, 0)?;
     let 秒值 = 字符串(&实参, 1)?;
     let 键值 = 字符串(&实参, 2)?;
@@ -161,7 +162,7 @@ fn 配置_有(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运�
     Ok(值::布尔(已有值))
 }
 
-fn 配置_有段(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 配置_有段(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let cfg = 取实参(&实参, 0)?;
     let 秒值 = 字符串(&实参, 1)?;
     Ok(值::布尔(配置_段(&cfg, &秒值).is_some()))
@@ -171,7 +172,7 @@ fn 配置_有段(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, �
 // 文本包装（textwrap 子集）
 // ———————————————————————————————————————————————————————————
 
-fn 建文本包装() -> 值 {
+pub(crate) fn 建文本包装() -> 值 {
     let mut b = 模块构建器::新建();
     b.函数("换行", "wrap", 文本包装_换行)
         .函数("填充", "fill", 文本包装_填充)

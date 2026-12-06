@@ -1,6 +1,7 @@
 // —— 数学补齐（math 的其余常用函数） ——
 
-fn 数学_相等近似(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+use super::*;
+pub(crate) fn 数学_相等近似(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let a = 数值实参(&实参, 0)?;
     let b = 数值实参(&实参, 1)?;
     let 相对值 = if 实参.len() > 2 { 数值实参(&实参, 2)? } else { 1e-9 };
@@ -13,7 +14,7 @@ fn 数学_相等近似(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<�
     Ok(值::布尔(差集值 <= 容差值))
 }
 
-fn 数学_整数开方(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 数学_整数开方(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let n = 整数实参(&实参, 0)?;
     if n < 0 {
         return Err(文本错误("isqrt() argument must be nonnegative"));
@@ -28,7 +29,7 @@ fn 数学_整数开方(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<�
     Ok(值::整数(r))
 }
 
-fn 组合数计算(n: i64, k: i64) -> Result<i64, 运行时错误> {
+pub(crate) fn 组合数计算(n: i64, k: i64) -> Result<i64, 运行时错误> {
     if n < 0 || k < 0 || k > n {
         return Err(文本错误("组合数/排列数的参数非法"));
     }
@@ -42,7 +43,7 @@ fn 组合数计算(n: i64, k: i64) -> Result<i64, 运行时错误> {
     Ok(结果 as i64)
 }
 
-fn 数学_组合数(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 数学_组合数(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let n = 整数实参(&实参, 0)?;
     let k = 整数实参(&实参, 1)?;
     if n < 0 || k < 0 {
@@ -54,7 +55,7 @@ fn 数学_组合数(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值,
     Ok(值::整数(组合数计算(n, k.min(n - k))?))
 }
 
-fn 数学_排列数(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 数学_排列数(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let n = 整数实参(&实参, 0)?;
     let k = match 实参.get(1) {
         Some(v) => v.取整数().unwrap_or(n),
@@ -76,7 +77,7 @@ fn 数学_排列数(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值,
     Ok(值::整数(结果 as i64))
 }
 
-fn 数学_连乘(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 数学_连乘(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 项目 = 虚拟机.迭代为列表(&取实参(&实参, 0)?)?;
     let mut 累加器 = 值::整数(1);
     for 迭代项 in 项目 {
@@ -85,7 +86,7 @@ fn 数学_连乘(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运
     Ok(累加器)
 }
 
-fn 数学_浮点余数(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 数学_浮点余数(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let a = 数值实参(&实参, 0)?;
     let b = 数值实参(&实参, 1)?;
     if b == 0.0 {
@@ -94,13 +95,13 @@ fn 数学_浮点余数(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<�
     Ok(浮点值(a % b))
 }
 
-fn 数学_复制符号(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 数学_复制符号(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let a = 数值实参(&实参, 0)?;
     let b = 数值实参(&实参, 1)?;
     Ok(浮点值(a.copysign(b)))
 }
 
-fn 数学_欧几里得距离(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 数学_欧几里得距离(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let p = 虚拟机.迭代为列表(&取实参(&实参, 0)?)?;
     let q = 虚拟机.迭代为列表(&取实参(&实参, 1)?)?;
     if p.len() != q.len() {
@@ -123,7 +124,7 @@ fn 数学_欧几里得距离(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Res
     Ok(浮点值(求和值.sqrt()))
 }
 
-fn 数学_最小公倍数(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 数学_最小公倍数(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let a = 整数实参(&实参, 0)?.abs();
     let b = 整数实参(&实参, 1)?.abs();
     if a == 0 || b == 0 {
@@ -140,11 +141,11 @@ fn 数学_最小公倍数(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Resul
     Ok(值::整数(a / 最大公因数(a, b) * b))
 }
 
-fn 数学_对数1加(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 数学_对数1加(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     Ok(浮点值(数值实参(&实参, 0)?.ln_1p()))
 }
 
-fn 数学_自然幂减一(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 数学_自然幂减一(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     Ok(浮点值(数值实参(&实参, 0)?.exp_m1()))
 }
 
@@ -155,7 +156,7 @@ fn 数学_自然幂减一(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Resul
 // 量词 `* + ?`（贪婪）。不支持 `{m,n}`、反向引用、环视和非贪婪量词。
 
 #[derive(Clone, Debug)]
-enum 正则节点 {
+pub(crate) enum 正则节点 {
     字符(char),
     字符忽略大小写(char),
     任意,
@@ -169,7 +170,7 @@ enum 正则节点 {
     重复(Box<正则节点>, usize, Option<usize>),
 }
 
-struct 正则解析器 {
+pub(crate) struct 正则解析器 {
     chars: Vec<char>,
     位置: usize,
     忽略大小写: bool,
@@ -373,7 +374,7 @@ impl 正则解析器 {
     }
 }
 
-fn 正则_结束位置(节点: &正则节点, t: &[char], 位置: usize) -> Vec<usize> {
+pub(crate) fn 正则_结束位置(节点: &正则节点, t: &[char], 位置: usize) -> Vec<usize> {
     match 节点 {
         正则节点::字符忽略大小写(c) => {
             if 位置 < t.len() && t[位置].to_lowercase().eq(c.to_lowercase()) {
@@ -495,7 +496,7 @@ fn 正则_结束位置(节点: &正则节点, t: &[char], 位置: usize) -> Vec<
     }
 }
 
-fn 正则_编译(模式: &str) -> Result<正则节点, 运行时错误> {
+pub(crate) fn 正则_编译(模式: &str) -> Result<正则节点, 运行时错误> {
     let mut 模式值 = 模式.to_string();
     let mut 忽略大小写 = false;
     let mut 多行模式 = false;
@@ -520,7 +521,7 @@ fn 正则_编译(模式: &str) -> Result<正则节点, 运行时错误> {
 }
 
 /// 从 `from` 开始找最左匹配（贪婪：取最远结束位置）。
-fn 正则_查找(模式值: &正则节点, t: &[char], from: usize) -> Option<(usize, usize)> {
+pub(crate) fn 正则_查找(模式值: &正则节点, t: &[char], from: usize) -> Option<(usize, usize)> {
     let mut i = from;
     while i <= t.len() {
         if let Some(结束) = 正则_结束位置(模式值, t, i).into_iter().max() {
@@ -531,7 +532,7 @@ fn 正则_查找(模式值: &正则节点, t: &[char], from: usize) -> Option<(u
     None
 }
 
-fn 正则_搜索(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 正则_搜索(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 模式 = 字符串(&实参, 0)?;
     let 主体文本 = 字符串(&实参, 1)?;
     let 模式值 = 正则_编译(&模式)?;
@@ -542,7 +543,7 @@ fn 正则_搜索(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, �
     }
 }
 
-fn 正则_全部匹配(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 正则_全部匹配(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 模式 = 字符串(&实参, 0)?;
     let 主体文本 = 字符串(&实参, 1)?;
     let 模式值 = 正则_编译(&模式)?;
@@ -561,7 +562,7 @@ fn 正则_全部匹配(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<�
     Ok(值::列表(Rc::new(RefCell::new(输出))))
 }
 
-fn 正则_替换(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 正则_替换(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 模式 = 字符串(&实参, 0)?;
     let 交互解释器 = 字符串(&实参, 1)?;
     let 主体文本 = 字符串(&实参, 2)?;
@@ -585,7 +586,7 @@ fn 正则_替换(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, �
     Ok(文本值(输出))
 }
 
-fn 正则_分割(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 正则_分割(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 模式 = 字符串(&实参, 0)?;
     let 主体文本 = 字符串(&实参, 1)?;
     let 模式值 = 正则_编译(&模式)?;
@@ -607,7 +608,7 @@ fn 正则_分割(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, �
     Ok(值::列表(Rc::new(RefCell::new(输出))))
 }
 
-fn 正则_是否匹配(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 正则_是否匹配(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 模式 = 字符串(&实参, 0)?;
     let 主体文本 = 字符串(&实参, 1)?;
     let 模式值 = 正则_编译(&模式)?;
@@ -615,7 +616,7 @@ fn 正则_是否匹配(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<�
     Ok(值::布尔(正则_查找(&模式值, &chars, 0).is_some()))
 }
 
-fn 正则_全匹配(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 正则_全匹配(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 模式 = 字符串(&实参, 0)?;
     let 主体文本 = 字符串(&实参, 1)?;
     let 模式值 = 正则_编译(&模式)?;
@@ -626,7 +627,7 @@ fn 正则_全匹配(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值,
 }
 
 /// `正则.转义(文本错误)`：把正则元字符转义，返回可直接当字面量用的模式。
-fn 正则_转义(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 正则_转义(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 文本错误 = 字符串(&实参, 0)?;
     let mut 输出 = String::new();
     for c in 文本错误.chars() {
@@ -638,7 +639,7 @@ fn 正则_转义(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, �
     Ok(文本值(输出))
 }
 
-fn 正则_替换计数(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 正则_替换计数(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 模式 = 字符串(&实参, 0)?;
     let 交互解释器 = 字符串(&实参, 1)?;
     let 主体文本 = 字符串(&实参, 2)?;
@@ -675,7 +676,7 @@ fn 正则_替换计数(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<�
     ]))))
 }
 
-fn 正则_查找全部(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 正则_查找全部(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 模式 = 字符串(&实参, 0)?;
     let 主体文本 = 字符串(&实参, 1)?;
     let 模式值 = 正则_编译(&模式)?;
@@ -695,7 +696,7 @@ fn 正则_查找全部(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<�
 }
 
 #[allow(dead_code)]
-fn 建正则_旧() -> 值 {
+pub(crate) fn 建正则_旧() -> 值 {
     let mut b = 模块构建器::新建();
     b.函数("搜索", "search", 正则_搜索);
     b.函数("全部匹配", "findall", 正则_全部匹配);

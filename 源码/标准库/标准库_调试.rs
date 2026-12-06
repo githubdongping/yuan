@@ -1,4 +1,5 @@
-fn 类型变量(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+use super::*;
+pub(crate) fn 类型变量(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 名称 = match 实参.first() {
         Some(值::文本(s)) => s.to_string(),
         _ => "T".to_string(),
@@ -6,7 +7,7 @@ fn 类型变量(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运
     Ok(文本值(&format!("类型变量({})", 名称)))
 }
 
-fn 类型泛型(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 类型泛型(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 名称 = match 实参.first() {
         Some(值::文本(s)) => s.to_string(),
         _ => "泛型".to_string(),
@@ -18,7 +19,7 @@ fn 类型泛型(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运
 // 调试器模块（精简 pdb：程序内断点）
 // ———————————————————————————————————————————————————————————
 
-fn 建调试() -> 值 {
+pub(crate) fn 建调试() -> 值 {
     let mut b = 模块构建器::新建();
     b.函数("断点", "breakpoint", 调试_断点)
         .函数("启用", "enable", 调试_启用)

@@ -5,14 +5,15 @@
 
 // ---------------------------------------------------------------- 取值工具
 
-fn 取文本(v: &值) -> String {
+use super::*;
+pub(crate) fn 取文本(v: &值) -> String {
     match v {
         值::文本(s) => s.to_string(),
         _ => String::new(),
     }
 }
 
-fn 取字段(v: &值, 名称: &str) -> Option<值> {
+pub(crate) fn 取字段(v: &值, 名称: &str) -> Option<值> {
     if let 值::字典(d) = v {
         let k = 值::文本(名称.into());
         let 输出 = d.borrow().取(&k).cloned();
@@ -22,7 +23,7 @@ fn 取字段(v: &值, 名称: &str) -> Option<值> {
     }
 }
 
-fn 建字典(项: &[(&str, 值)]) -> 值 {
+pub(crate) fn 建字典(项: &[(&str, 值)]) -> 值 {
     let mut d = 字典::新建();
     for (k, v) in 项 {
         d.插入(值::文本((*k).into()), v.clone());
@@ -32,7 +33,7 @@ fn 建字典(项: &[(&str, 值)]) -> 值 {
 
 // ---------------------------------------------------------------- html 转义
 
-fn 标记转义(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 标记转义(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 文本错误 = 字符串(&实参, 0)?;
     let mut 输出 = String::new();
     for c in 文本错误.chars() {
@@ -48,7 +49,7 @@ fn 标记转义(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运
     Ok(值::文本(输出.into()))
 }
 
-fn 标记反转义(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 标记反转义(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 文本错误 = 字符串(&实参, 0)?;
     let mut 输出 = String::new();
     let chars: Vec<char> = 文本错误.chars().collect();
@@ -92,14 +93,14 @@ fn 标记反转义(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 
 
 // ---------------------------------------------------------------- XML 解析
 
-struct 元素 {
+pub(crate) struct 元素 {
     标签: String,
     属性: Vec<(String, String)>,
     文本: String,
     子: Vec<元素>,
 }
 
-fn 解析元素(字符: &[char], 位置: &mut usize) -> Result<元素, String> {
+pub(crate) fn 解析元素(字符: &[char], 位置: &mut usize) -> Result<元素, String> {
     *位置 += 1; // '<'
     let mut 标签 = String::new();
     while *位置 < 字符.len() {
@@ -211,7 +212,7 @@ fn 解析元素(字符: &[char], 位置: &mut usize) -> Result<元素, String> {
     Ok(元素 { 标签, 属性, 文本: 文本.trim().to_string(), 子 })
 }
 
-fn 元素到值(e: &元素) -> 值 {
+pub(crate) fn 元素到值(e: &元素) -> 值 {
     let 属性 = {
         let mut d = 字典::新建();
         for (k, v) in &e.属性 {
@@ -230,7 +231,7 @@ fn 元素到值(e: &元素) -> 值 {
     ])
 }
 
-fn 标记解析(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 标记解析(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 文本错误 = 字符串(&实参, 0)?;
     let 字符: Vec<char> = 文本错误.chars().collect();
     let mut 位置 = 0;
@@ -244,7 +245,7 @@ fn 标记解析(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运
     Ok(元素到值(&根))
 }
 
-fn 查找(v: &值, 名称: &str) -> Option<值> {
+pub(crate) fn 查找(v: &值, 名称: &str) -> Option<值> {
     let 标签 = 取字段(v, "标签").map(|x| 取文本(&x)).unwrap_or_default();
     if 标签 == 名称 {
         return Some(v.clone());
@@ -260,7 +261,7 @@ fn 查找(v: &值, 名称: &str) -> Option<值> {
     None
 }
 
-fn 收集(v: &值, 名称: &str, 输出: &mut Vec<值>) {
+pub(crate) fn 收集(v: &值, 名称: &str, 输出: &mut Vec<值>) {
     let 标签 = 取字段(v, "标签").map(|x| 取文本(&x)).unwrap_or_default();
     if 标签 == 名称 {
         输出.push(v.clone());
@@ -273,13 +274,13 @@ fn 收集(v: &值, 名称: &str, 输出: &mut Vec<值>) {
     }
 }
 
-fn 标记查找(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 标记查找(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 树 = 实参.get(0).cloned().ok_or_else(|| 运行时错误::新建("TypeError", "查找 需要两个参数（元素, 标签）"))?;
     let 名称 = 字符串(&实参, 1)?;
     Ok(查找(&树, &名称).unwrap_or(值::空))
 }
 
-fn 标记查找全部(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 标记查找全部(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 树 = 实参.get(0).cloned().ok_or_else(|| 运行时错误::新建("TypeError", "查找全部 需要两个参数（元素, 标签）"))?;
     let 名称 = 字符串(&实参, 1)?;
     let mut 输出 = Vec::new();
@@ -287,7 +288,7 @@ fn 标记查找全部(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<�
     Ok(值::列表(std::rc::Rc::new(std::cell::RefCell::new(输出))))
 }
 
-fn 标记取(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 标记取(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 元素值 = 实参.get(0).cloned().ok_or_else(|| 运行时错误::新建("TypeError", "取属性 需要两个参数（元素, 属性名）"))?;
     let 名称 = 字符串(&实参, 1)?;
     if let Some(attrs) = 取字段(&元素值, "属性") {
@@ -304,7 +305,7 @@ fn 标记取(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行
     Err(运行时错误::新建("KeyError", &format!("元素没有属性 “{}”", 名称)))
 }
 
-fn 标记找文本(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 标记找文本(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 树 = 实参
         .get(0)
         .cloned()
@@ -323,7 +324,7 @@ fn 标记找文本(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 
     }
 }
 
-fn 收集文本(v: &值, 输出: &mut Vec<值>) {
+pub(crate) fn 收集文本(v: &值, 输出: &mut Vec<值>) {
     if let Some(t) = 取字段(v, "文本") {
         if let 值::文本(s) = &t {
             if !s.is_empty() {
@@ -339,7 +340,7 @@ fn 收集文本(v: &值, 输出: &mut Vec<值>) {
     }
 }
 
-fn 标记遍历文本(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 标记遍历文本(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 树 = 实参
         .get(0)
         .cloned()
@@ -350,7 +351,7 @@ fn 标记遍历文本(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<�
 }
 
 
-fn 转义文本(s: &str) -> String {
+pub(crate) fn 转义文本(s: &str) -> String {
     let mut 输出 = String::new();
     for c in s.chars() {
         match c {
@@ -363,7 +364,7 @@ fn 转义文本(s: &str) -> String {
     输出
 }
 
-fn 转义属性(s: &str) -> String {
+pub(crate) fn 转义属性(s: &str) -> String {
     let mut 输出 = String::new();
     for c in s.chars() {
         match c {
@@ -377,7 +378,7 @@ fn 转义属性(s: &str) -> String {
     输出
 }
 
-fn 序列化(e: &值, 输出: &mut String) {
+pub(crate) fn 序列化(e: &值, 输出: &mut String) {
     let 标签 = 取字段(e, "标签").map(|x| 取文本(&x)).unwrap_or_default();
     输出.push('<');
     输出.push_str(&标签);
@@ -410,7 +411,7 @@ fn 序列化(e: &值, 输出: &mut String) {
     输出.push('>');
 }
 
-fn 标记转文本(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 标记转文本(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 树 = 实参
         .get(0)
         .cloned()
@@ -420,7 +421,7 @@ fn 标记转文本(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 
     Ok(值::文本(输出.into()))
 }
 
-fn 标记添加(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 标记添加(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 父 = 实参
         .get(0)
         .cloned()
@@ -452,7 +453,7 @@ pub fn 建标记() -> 值 {
 
 // ---------------------------------------------------------------- 文本模板
 
-fn 模板文本(v: &值) -> Option<String> {
+pub(crate) fn 模板文本(v: &值) -> Option<String> {
     if let 值::字典(_) = v {
         取字段(v, "文本").map(|x| 取文本(&x))
     } else {
@@ -460,12 +461,12 @@ fn 模板文本(v: &值) -> Option<String> {
     }
 }
 
-fn 标记模板(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 标记模板(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 文本错误 = 字符串(&实参, 0)?;
     Ok(建字典(&[("文本", 值::文本(文本错误.into()))]))
 }
 
-fn 替换核心(_虚拟机: &mut 虚拟机, 实参: Vec<值>, safe: bool) -> Result<值, 运行时错误> {
+pub(crate) fn 替换核心(_虚拟机: &mut 虚拟机, 实参: Vec<值>, safe: bool) -> Result<值, 运行时错误> {
     let 模板 = 实参.get(0).cloned().ok_or_else(|| 运行时错误::新建("TypeError", "替换 需要两个参数（模板, 映射）"))?;
     let 文本错误 = 模板文本(&模板).or_else(|| match &模板 { 值::文本(s) => Some(s.to_string()), _ => None })
         .ok_or_else(|| 运行时错误::新建("TypeError", "替换 的第一个参数必须是模板或文本"))?;
@@ -539,11 +540,11 @@ fn 替换核心(_虚拟机: &mut 虚拟机, 实参: Vec<值>, safe: bool) -> Res
     Ok(值::文本(输出.into()))
 }
 
-fn 标记替换(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 标记替换(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     替换核心(虚机, 实参, false)
 }
 
-fn 标记安全替换(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 标记安全替换(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     替换核心(虚机, 实参, true)
 }
 

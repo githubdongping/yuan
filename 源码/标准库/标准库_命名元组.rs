@@ -3,7 +3,8 @@
 /// CPython 的 `namedtuple` 用 `type` 现场造一个元组子类，字段可以
 /// `点.甲` 访问。这里返回的是这个**类型**（`值::类型`），
 /// 之后 `点(1, 2)` 就能造出带字段的元组实例。
-fn 建命名元组(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+use super::*;
+pub(crate) fn 建命名元组(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 名称 = 字符串(&实参, 0)?;
     let 字段集: Vec<String> = match 实参.get(1) {
         Some(值::文本(s)) => s

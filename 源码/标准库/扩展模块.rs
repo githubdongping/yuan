@@ -2,7 +2,8 @@
 // 枚举 / 数据类（第 87 轮：恢复后的补回实现）
 // ———————————————————————————————————————————————————————————
 
-fn 枚举成员字典(v: &值) -> Result<Rc<RefCell<字典>>, 运行时错误> {
+use super::*;
+pub(crate) fn 枚举成员字典(v: &值) -> Result<Rc<RefCell<字典>>, 运行时错误> {
     if let 值::字典(d) = v {
         Ok(d.clone())
     } else {
@@ -14,7 +15,7 @@ fn 枚举成员字典(v: &值) -> Result<Rc<RefCell<字典>>, 运行时错误> {
 ///
 /// 把成员平铺到外层字典里，这样 `颜色.红` 这种点号访问能直接命中
 /// （字典点号访问是源语言的语言扩展）。
-fn 枚举构造(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 枚举构造(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 名称 = 字符串(&实参, 0)?;
     let 来源 = 取实参(&实参, 1)?;
     let 项目 = match &来源 {
@@ -30,7 +31,7 @@ fn 枚举构造(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运
     Ok(值::新建字典(d))
 }
 
-fn 枚举名字(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 枚举名字(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let d = 枚举成员字典(&取实参(&实参, 0)?)?;
     let 内部 = d.borrow().取(&值::文本(Rc::from("成员"))).cloned();
     let 内部 = match 内部 {
@@ -41,7 +42,7 @@ fn 枚举名字(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运
     Ok(值::新建列表(名称集))
 }
 
-fn 枚举值(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 枚举值(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let d = 枚举成员字典(&取实参(&实参, 0)?)?;
     let 内部 = d.borrow().取(&值::文本(Rc::from("成员"))).cloned();
     let 内部 = match 内部 {
@@ -52,7 +53,7 @@ fn 枚举值(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行
     Ok(值::新建列表(values))
 }
 
-fn 建枚举() -> 值 {
+pub(crate) fn 建枚举() -> 值 {
     let mut b = 模块构建器::新建();
     b.函数("枚举", "Enum", 枚举构造)
         .函数("成员", "names", 枚举名字)
@@ -62,7 +63,7 @@ fn 建枚举() -> 值 {
 
 // —— 数据类 ——
 
-fn 字段名列表(t: &Rc<crate::类型对象::类型对象>) -> Vec<String> {
+pub(crate) fn 字段名列表(t: &Rc<crate::类型对象::类型对象>) -> Vec<String> {
     let d = t.字典字段.borrow();
     match d.get("__字段__") {
         Some(值::列表(l)) => l
@@ -74,14 +75,14 @@ fn 字段名列表(t: &Rc<crate::类型对象::类型对象>) -> Vec<String> {
     }
 }
 
-fn 数据类实例(实参: &[值]) -> Result<Rc<RefCell<crate::值模块::实例>>, 运行时错误> {
+pub(crate) fn 数据类实例(实参: &[值]) -> Result<Rc<RefCell<crate::值模块::实例>>, 运行时错误> {
     match 取实参(实参, 0)? {
         值::实例(i) => Ok(i),
         其他 => Err(文本错误(format!("需要数据类实例，得到「{}」", 其他.类型名()))),
     }
 }
 
-fn 数据类初始化(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 数据类初始化(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 实例 = 数据类实例(&实参)?;
     let 字段集 = 字段名列表(&实例.borrow().所属类);
     for (i, f) in 字段集.iter().enumerate() {
@@ -91,7 +92,7 @@ fn 数据类初始化(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<�
     Ok(值::空)
 }
 
-fn 数据类表示(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 数据类表示(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 实例 = 数据类实例(&实参)?;
     let 名称 = 实例.borrow().所属类.名称.borrow().clone();
     let 字段集 = 字段名列表(&实例.borrow().所属类);
@@ -109,7 +110,7 @@ fn 数据类表示(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运�
     Ok(文本值(format!("{}({})", 名称, 片段.join(", "))))
 }
 
-fn 数据类字段(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 数据类字段(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 实例 = 数据类实例(&实参)?;
     let 字段集 = 字段名列表(&实例.borrow().所属类);
     let 输出: Vec<值> = 字段集
@@ -119,7 +120,7 @@ fn 数据类字段(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 
     Ok(值::新建列表(输出))
 }
 
-fn 数据类替换(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 数据类替换(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 实例 = 数据类实例(&实参)?;
     let 类 = 实例.borrow().所属类.clone();
     let 字段集 = 字段名列表(&类);
@@ -135,7 +136,7 @@ fn 数据类替换(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运�
     Ok(值::新建实例带字典(&类, values))
 }
 
-fn 数据类构造(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 数据类构造(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 名称 = 字符串(&实参, 0)?;
     let 字段列表 = match 取实参(&实参, 1)? {
         值::列表(l) => l.borrow().clone(),
@@ -176,7 +177,7 @@ fn 数据类构造(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运�
     Ok(值::类型(t))
 }
 
-fn 建数据类() -> 值 {
+pub(crate) fn 建数据类() -> 值 {
     let mut b = 模块构建器::新建();
     b.函数("数据类", "dataclass", 数据类构造)
         .函数("字段", "fields", 数据类字段)
