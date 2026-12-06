@@ -2713,6 +2713,31 @@ print(int(base64.b64decode(base64.b64encode("中文".encode())) == "中文".enco
 print(int(binascii.unhexlify(binascii.hexlify("源语言".encode())) == "源语言".encode()))
 """
 
+CASES['166_表格与配置'] = r"""
+import csv, io, configparser
+表 = list(csv.reader(io.StringIO("甲,乙\n1,2\n3,4")))
+print(len(表))
+print("|".join(表[0]))
+print("|".join(表[2]))
+out = io.StringIO()
+w = csv.writer(out, lineterminator="\n")
+w.writerows([["甲", "乙"], ["1", "2"]])
+print(out.getvalue())
+配 = configparser.ConfigParser()
+配.read_string("[段一]\n键 = 值\n数 = 7\n[段二]\n甲 = 乙\n")
+print(配.get("段一", "键"))
+print(配.get("段一", "数"))
+print(配.get("段一", "缺", fallback="默认值"))
+print(int(配.has_option("段一", "键")))
+print(int(配.has_option("段一", "缺")))
+print(int(配.has_section("段二")))
+print(len(配.sections()))
+print(配.sections()[1])
+配.set("段二", "新键", "新值")
+print(配.get("段二", "新键"))
+print(len(dict(配.items("段二"))))
+"""
+
 for name, code in CASES.items():
     src = os.path.join(tmp, name + '.py')
     io.open(src, 'w', encoding='utf-8', newline='').write(code)
