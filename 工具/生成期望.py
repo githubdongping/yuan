@@ -3401,6 +3401,41 @@ for n in [1, 7, 12]:
     print(n, 检查(n))
 """
 
+CASES['181_属性与惰性迭代'] = r"""
+from itertools import chain, takewhile, accumulate
+
+class 温度:
+    def __init__(self, 摄氏):
+        self._摄氏 = 摄氏
+    def 获取摄氏(self):
+        return self._摄氏
+    def 设置摄氏(self, 值):
+        self._摄氏 = 值
+    摄氏 = property(获取摄氏, 设置摄氏)
+
+t = 温度(20)
+print(t.摄氏)
+t.摄氏 = 25
+print(t.摄氏)
+
+class 计数器:
+    总数 = 0
+    def __init__(self):
+        计数器.总数 = 计数器.总数 + 1
+
+计数器()
+计数器()
+print(计数器.总数)
+print(list(chain([1, 2], [3])))
+print(list(takewhile(lambda x: x < 3, [1, 2, 3, 1])))
+print(list(accumulate([1, 2, 3])))
+print(list(reversed([1, 2, 3])))
+print(list(enumerate([10, 20])))
+print(list(zip([1, 2], [30, 40])))
+print(list(map(lambda x: x * x, [1, 2, 3])))
+print(list(filter(lambda x: x % 2 == 0, [1, 2, 3, 4])))
+"""
+
 for name, code in CASES.items():
     src = os.path.join(tmp, name + '.py')
     io.open(src, 'w', encoding='utf-8', newline='').write(code)
