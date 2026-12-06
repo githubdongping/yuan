@@ -3115,6 +3115,45 @@ def 打印(名, 值):
 打印("删空后", 查询("SELECT 姓名 FROM 人"))
 """
 
+CASES['183_容器修改操作'] = r"""
+甲 = [3, 1, 2]
+甲.append(4)
+print("添加", 甲)
+甲.insert(0, 0)
+print("插入", 甲)
+print("弹出", 甲.pop())
+del 甲[1]
+print("删除后", 甲)
+print("计数", 甲.count(2))
+print("求位", 甲.index(2))
+复制后 = 甲.copy()
+复制后.append(99)
+print("复制隔离", 甲, 复制后)
+甲.reverse()
+print("反转", 甲)
+
+乙 = {"一": 1, "二": 2}
+print("键序", "".join(list(乙.keys())))
+print("获取缺省", 乙.get("三", 0))
+print("设置默认返回", 乙.setdefault("三", 3))
+print("设置默认后长度", len(乙))
+print("弹出返回", 乙.pop("一"))
+print("弹出后键序", "".join(list(乙.keys())))
+乙.update({"四": 4})
+print("更新后长度", len(乙))
+乙.clear()
+print("字典清空后", len(乙))
+
+丙 = {1, 2}
+丙.add(3)
+print("集合添加", sorted(丙))
+丙.discard(2)
+print("集合丢弃", sorted(丙))
+print("集合清空前", len(丙))
+丙.clear()
+print("集合清空后", len(丙))
+"""
+
 for name, code in CASES.items():
     src = os.path.join(tmp, name + '.py')
     io.open(src, 'w', encoding='utf-8', newline='').write(code)
