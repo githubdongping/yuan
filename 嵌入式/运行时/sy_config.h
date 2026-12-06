@@ -31,6 +31,7 @@
 #define SY_类槽 8u
 #define SY_类项数 16u
 #define SY_实例槽 16u
+#define SY_处理器深 16u
 #define SY_实例属性数 8u
 #endif
 

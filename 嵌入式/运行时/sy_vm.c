@@ -53,6 +53,57 @@ static void 报错(const sy_程序 *程序, int 指令号, const char *说明) {
     fprintf(stderr, "运行时错误（行 %d）：%s\n", 行, 说明);
 }
 
+typedef struct {
+    uint32_t 目标;
+    int 栈顶;
+    int 局部基;
+    int 帧顶;
+    unsigned 单元偏移;
+} sy_处理器;
+
+static sy_处理器 处理器栈[SY_处理器深];
+static unsigned 处理器顶;
+static int 有异常;
+static uint32_t 异常种类;
+static const char *异常消息;
+
+static void 抛出错误(uint32_t 种类, const char *消息) {
+    有异常 = 1;
+    异常种类 = 种类;
+    异常消息 = 消息;
+}
+
+static sy_值 值_错误类型(uint32_t 种类) {
+    sy_值 v;
+    memset(&v, 0, sizeof v);
+    v.标签 = SY_标签_错误类型;
+    v.数据.错误类型.种类 = 种类;
+    return v;
+}
+
+static sy_值 值_错误(uint32_t 种类, const char *消息) {
+    sy_值 v;
+    memset(&v, 0, sizeof v);
+    v.标签 = SY_标签_错误;
+    v.数据.错误.种类 = 种类;
+    v.数据.错误.消息 = 消息;
+    return v;
+}
+
+static int 错误种类_按名(const char *名) {
+    if (strcmp(名, "异常") == 0) return SY_错_异常;
+    if (strcmp(名, "索引错误") == 0) return SY_错_索引;
+    if (strcmp(名, "除零错误") == 0) return SY_错_零除;
+    if (strcmp(名, "断言失败") == 0) return SY_错_断言;
+    if (strcmp(名, "名称错误") == 0) return SY_错_名称;
+    if (strcmp(名, "类型错误") == 0) return SY_错_类型;
+    if (strcmp(名, "属性错误") == 0) return SY_错_属性;
+    if (strcmp(名, "运行错误") == 0) return SY_错_运行时;
+    if (strcmp(名, "值错误") == 0) return SY_错_值;
+    if (strcmp(名, "键错误") == 0) return SY_错_键;
+    return -1;
+}
+
 static sy_值 值_空(void) {
     sy_值 v;
     memset(&v, 0, sizeof v);
@@ -246,6 +297,8 @@ static const char *短文本(sy_值 v, char *缓, size_t 大) {
         case SY_标签_浮点:
             写浮点(缓, 大, v.数据.浮点);
             return 缓;
+        case SY_标签_错误: return v.数据.错误.消息;
+        case SY_标签_错误类型: return "<错误类型>";
         default: return "<?>";
     }
 }
@@ -285,6 +338,8 @@ void sy_打印值(const sy_值 *v) {
         }
         case SY_标签_函数: fputs("<函数>", stdout); break;
         case SY_标签_内建: fputs("<内建函数>", stdout); break;
+        case SY_标签_错误: fputs(v->数据.错误.消息, stdout); break;
+        case SY_标签_错误类型: fputs("<错误类型>", stdout); break;
         default: fputs("<?>", stdout); break;
     }
 }
@@ -325,15 +380,16 @@ static int 运算(int op, const sy_值 *a, const sy_值 *b, sy_值 *出) {
             case SY_二元_减: *出 = 值_整数(x - y); return 0;
             case SY_二元_乘: *出 = 值_整数(x * y); return 0;
             case SY_二元_整除:
-                if (y == 0) return -1;
+                if (y == 0) return -3;
                 *出 = 值_整数(x / y);
                 return 0;
             case SY_二元_取模:
-                if (y == 0) return -1;
+                if (y == 0) return -3;
                 *出 = 值_整数(x % y);
                 return 0;
             case SY_二元_除: {
                 sy_值 f;
+                if (y == 0) return -3;
                 memset(&f, 0, sizeof f);
                 f.标签 = SY_标签_浮点;
                 f.数据.浮点 = (double)x / (double)y;
@@ -359,9 +415,15 @@ static int 运算(int op, const sy_值 *a, const sy_值 *b, sy_值 *出) {
             case SY_二元_加: f.数据.浮点 = xf + yf; break;
             case SY_二元_减: f.数据.浮点 = xf - yf; break;
             case SY_二元_乘: f.数据.浮点 = xf * yf; break;
-            case SY_二元_除: f.数据.浮点 = xf / yf; break;
-            case SY_二元_整除: f.数据.浮点 = floor(xf / yf); break;
-            case SY_二元_取模: f.数据.浮点 = fmod(xf, yf); break;
+            case SY_二元_除:
+                if (yf == 0) return -3;
+                f.数据.浮点 = xf / yf; break;
+            case SY_二元_整除:
+                if (yf == 0) return -3;
+                f.数据.浮点 = floor(xf / yf); break;
+            case SY_二元_取模:
+                if (yf == 0) return -3;
+                f.数据.浮点 = fmod(xf, yf); break;
             default: return -2;
         }
         *出 = f;
@@ -437,8 +499,30 @@ int sy_运行(const sy_程序 *程序) {
     int 返回码 = 0;
 
     while (指 < 程序->指令数) {
-        unsigned char 码 = 程序->操作码[指];
-        int 参 = 程序->操作数[指];
+        unsigned char 码;
+        int 参;
+        if (有异常) {
+            有异常 = 0;
+            if (处理器顶 == 0) {
+                fprintf(stderr, "未捕获的错误：%s\n", 异常消息 ? 异常消息 : "未知");
+                fflush(stdout);
+                返回码 = 4;
+                goto 结束;
+            }
+            处理器顶--;
+            {
+                sy_处理器 处 = 处理器栈[处理器顶];
+                栈顶 = 处.栈顶;
+                局部基 = 处.局部基;
+                帧顶 = 处.帧顶;
+                单元偏移 = 处.单元偏移;
+                if (栈顶 < (int)SY_栈深) 值栈[栈顶++] = 值_错误(异常种类, 异常消息);
+                指 = 处.目标;
+            }
+            continue;
+        }
+        码 = 程序->操作码[指];
+        参 = 程序->操作数[指];
         switch (码) {
             case SY_操作_装载常量:
                 if ((uint32_t)参 >= 程序->常量数) { 报错(程序, (int)指, "常量下标越界"); 返回码 = 3; goto 结束; }
@@ -454,9 +538,15 @@ int sy_运行(const sy_程序 *程序) {
                     if (方 >= 0) v = 类池[帧栈[帧顶 - 1].类基].项[方].值;
                 }
                 if (v.标签 == SY_标签_空) {
-                    int 内建号 = 找内建(程序->名表[参]);
-                    if (内建号 < 0) { 报错(程序, (int)指, "名字未定义"); 返回码 = 3; goto 结束; }
-                    v = 值_内建(内建号);
+                    int 错号 = 错误种类_按名(程序->名表[参]);
+                    int 内建号 = -1;
+                    if (错号 >= 0) {
+                        v = 值_错误类型((uint32_t)错号);
+                    } else {
+                        内建号 = 找内建(程序->名表[参]);
+                        if (内建号 < 0) { 报错(程序, (int)指, "名字未定义"); 返回码 = 3; goto 结束; }
+                        v = 值_内建(内建号);
+                    }
                 }
                 值栈[栈顶++] = v;
                 break;
@@ -479,9 +569,15 @@ int sy_运行(const sy_程序 *程序) {
             case SY_操作_装载全局: {
                 sy_值 v = 全局空间[参];
                 if (v.标签 == SY_标签_空) {
-                    int 内建号 = 找内建(程序->名表[参]);
-                    if (内建号 < 0) { 报错(程序, (int)指, "全局名未定义"); 返回码 = 3; goto 结束; }
-                    v = 值_内建(内建号);
+                    int 错号 = 错误种类_按名(程序->名表[参]);
+                    int 内建号 = -1;
+                    if (错号 >= 0) {
+                        v = 值_错误类型((uint32_t)错号);
+                    } else {
+                        内建号 = 找内建(程序->名表[参]);
+                        if (内建号 < 0) { 报错(程序, (int)指, "全局名未定义"); 返回码 = 3; goto 结束; }
+                        v = 值_内建(内建号);
+                    }
                 }
                 值栈[栈顶++] = v;
                 break;
@@ -512,6 +608,7 @@ int sy_运行(const sy_程序 *程序) {
                 b = 值栈[--栈顶];
                 a = 值栈[--栈顶];
                 r = 运算(参, &a, &b, &出);
+                if (r == -3) { 抛出错误(SY_错_零除, "除以零"); break; }
                 if (r == -1) { 报错(程序, (int)指, "除零"); 返回码 = 4; goto 结束; }
                 if (r < 0) { 报错(程序, (int)指, "不支持的操作数类型"); 返回码 = 4; goto 结束; }
                 值栈[栈顶++] = 出;
@@ -886,7 +983,7 @@ int sy_运行(const sy_程序 *程序) {
                 sy_值 容器 = 值栈[--栈顶];
                 sy_值 出;
                 long long 位置;
-                if (下标值.标签 != SY_标签_整数) { 报错(程序, (int)指, "下标必须是整数"); 返回码 = 4; goto 结束; }
+                if (下标值.标签 != SY_标签_整数) { 抛出错误(SY_错_类型, "下标必须是整数"); break; }
                 位置 = 下标值.数据.整数;
                 if (容器.标签 == SY_标签_文本) {
                     const unsigned char *p = (const unsigned char *)容器.数据.文本;
@@ -904,7 +1001,7 @@ int sy_运行(const sy_程序 *程序) {
                         起 += (p[起] & 0xF8) == 0xF0 ? 4 : (p[起] & 0xF0) == 0xE0 ? 3 : (p[起] & 0xE0) == 0xC0 ? 2 : 1;
                         计数++;
                     }
-                    if (起 >= 长 || 剩余 < 0) { 报错(程序, (int)指, "下标越界"); 返回码 = 4; goto 结束; }
+                    if (起 >= 长 || 剩余 < 0) { 抛出错误(SY_错_索引, "下标越界"); break; }
                     {
                         size_t 宽 = (p[起] & 0xF8) == 0xF0 ? 4 : (p[起] & 0xF0) == 0xE0 ? 3 : (p[起] & 0xE0) == 0xC0 ? 2 : 1;
                         char *目;
@@ -922,10 +1019,10 @@ int sy_运行(const sy_程序 *程序) {
                     sy_值 *元素 = 容器.标签 == SY_标签_列表 ? 容器.数据.列表.元素 : (sy_值 *)容器.数据.元组.元素;
                     long long i = 位置;
                     if (i < 0) i += (long long)个数;
-                    if (i < 0 || i >= (long long)个数) { 报错(程序, (int)指, "下标越界"); 返回码 = 4; goto 结束; }
+                    if (i < 0 || i >= (long long)个数) { 抛出错误(SY_错_索引, "下标越界"); break; }
                     出 = 元素[i];
                 } else {
-                    报错(程序, (int)指, "该类型不支持下标"); 返回码 = 4; goto 结束;
+                    抛出错误(SY_错_类型, "该类型不支持下标"); break;
                 }
                 值栈[栈顶++] = 出;
                 break;
@@ -944,11 +1041,11 @@ int sy_运行(const sy_程序 *程序) {
                 sy_值 下标值 = 值栈[--栈顶];
                 sy_值 容器 = 值栈[--栈顶];
                 long long i;
-                if (容器.标签 != SY_标签_列表) { 报错(程序, (int)指, "只有列表支持下标赋值"); 返回码 = 4; goto 结束; }
-                if (下标值.标签 != SY_标签_整数) { 报错(程序, (int)指, "下标必须是整数"); 返回码 = 4; goto 结束; }
+                if (容器.标签 != SY_标签_列表) { 抛出错误(SY_错_类型, "只有列表支持下标赋值"); break; }
+                if (下标值.标签 != SY_标签_整数) { 抛出错误(SY_错_类型, "下标必须是整数"); break; }
                 i = 下标值.数据.整数;
                 if (i < 0) i += (long long)容器.数据.列表.个数;
-                if (i < 0 || i >= (long long)容器.数据.列表.个数) { 报错(程序, (int)指, "下标越界"); 返回码 = 4; goto 结束; }
+                if (i < 0 || i >= (long long)容器.数据.列表.个数) { 抛出错误(SY_错_索引, "下标越界"); break; }
                 容器.数据.列表.元素[i] = 值;
                 break;
             }
@@ -1117,6 +1214,65 @@ int sy_运行(const sy_程序 *程序) {
                 v.标签 = SY_标签_模块;
                 v.数据.模块.序号 = (uint32_t)参;
                 值栈[栈顶++] = v;
+                break;
+            }
+            case SY_操作_压入处理器:
+                if (处理器顶 >= SY_处理器深) { 报错(程序, (int)指, "处理器栈溢出"); 返回码 = 5; goto 结束; }
+                处理器栈[处理器顶].目标 = (uint32_t)参;
+                处理器栈[处理器顶].栈顶 = 栈顶;
+                处理器栈[处理器顶].局部基 = 局部基;
+                处理器栈[处理器顶].帧顶 = 帧顶;
+                处理器栈[处理器顶].单元偏移 = 单元偏移;
+                处理器顶++;
+                break;
+            case SY_操作_弹出处理器:
+                if (处理器顶 > 0) 处理器顶--;
+                break;
+            case SY_操作_异常分派: {
+                int 模式, 目标, 失败目标, 绑定;
+                sy_值 类型, 异常;
+                int 匹配 = 0;
+                if (参 < 0 || (uint32_t)(参 * 4 + 3) >= 程序->异常项数 * 4) { 报错(程序, (int)指, "异常表下标越界"); 返回码 = 4; goto 结束; }
+                模式 = 程序->异常表[参 * 4];
+                目标 = 程序->异常表[参 * 4 + 1];
+                失败目标 = 程序->异常表[参 * 4 + 2];
+                绑定 = 程序->异常表[参 * 4 + 3];
+                if (栈顶 < 1) { 报错(程序, (int)指, "栈下溢"); 返回码 = 3; goto 结束; }
+                类型 = 值栈[--栈顶];
+                异常 = 值栈[栈顶 - 1];
+                if (模式 == 1) {
+                    匹配 = 1;
+                } else if (异常.标签 == SY_标签_错误 && 类型.标签 == SY_标签_错误类型) {
+                    匹配 = (异常.数据.错误.种类 == 类型.数据.错误类型.种类) ||
+                           (类型.数据.错误类型.种类 == SY_错_异常);
+                }
+                if (!匹配) { 指 = (uint32_t)失败目标; continue; }
+                if (绑定 >= 0) {
+                    int 基 = 帧顶 > 0 ? 局部基 : 0;
+                    if (基 + 绑定 < (int)(sizeof 局部空间 / sizeof 局部空间[0])) {
+                        局部空间[基 + 绑定] = 异常;
+                    }
+                }
+                指 = (uint32_t)目标;
+                continue;
+            }
+            case SY_操作_抛出: {
+                sy_值 v;
+                if (栈顶 < 1) { 报错(程序, (int)指, "栈下溢"); 返回码 = 3; goto 结束; }
+                v = 值栈[--栈顶];
+                if (v.标签 == SY_标签_错误) 抛出错误(v.数据.错误.种类, v.数据.错误.消息);
+                else 抛出错误(SY_错_类型, "只能抛出错误对象");
+                break;
+            }
+            case SY_操作_弹出异常:
+                break;
+            case SY_操作_断言失败: {
+                sy_值 v;
+                const char *消 = "断言失败";
+                if (栈顶 < 1) { 报错(程序, (int)指, "栈下溢"); 返回码 = 3; goto 结束; }
+                v = 值栈[--栈顶];
+                if (v.标签 == SY_标签_文本) 消 = v.数据.文本;
+                抛出错误(SY_错_断言, 消);
                 break;
             }
             default:

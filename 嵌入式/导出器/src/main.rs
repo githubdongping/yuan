@@ -211,6 +211,7 @@ fn 映射指令(
     名称映射: &[usize],
     id映射: &std::collections::HashMap<usize, usize>,
     导入表: &std::collections::HashMap<String, usize>,
+    异常表: &mut Vec<i32>,
     入口: usize,
 ) -> Result<(u8, i32), String> {
     Ok(match 操作码 {
@@ -259,6 +260,27 @@ fn 映射指令(
             (33, *id as i32)
         }
         操作::存储属性(i) => (34, 名称映射[*i] as i32),
+        操作::压入处理器 { 目标, .. } => (36, (入口 + *目标) as i32),
+        操作::弹出处理器 => (37, 0),
+        操作::检查异常 { 目标, 绑定, 失败目标 } => {
+            let 下标 = 异常表.len() / 4;
+            异常表.push(0);
+            异常表.push((入口 + *目标) as i32);
+            异常表.push((入口 + *失败目标) as i32);
+            异常表.push(绑定.map(|b| b as i32).unwrap_or(-1));
+            (38, 下标 as i32)
+        }
+        操作::捕获全部 { 目标, 绑定 } => {
+            let 下标 = 异常表.len() / 4;
+            异常表.push(1);
+            异常表.push((入口 + *目标) as i32);
+            异常表.push(0);
+            异常表.push(绑定.map(|b| b as i32).unwrap_or(-1));
+            (38, 下标 as i32)
+        }
+        操作::抛出 => (39, 0),
+        操作::弹出异常 => (40, 0),
+        操作::断言失败 => (41, 0),
         操作::交换 => (35, 0),
         操作::装载属性(i) => (22, 名称映射[*i] as i32),
         操作::导入(n) => {
@@ -348,6 +370,7 @@ fn 生成C(路径: &str, 根: &代码对象) -> Result<String, String> {
     }
     let (常量项, 常量附加) = 常量定义(&常量总)?;
 
+    let mut 异常表: Vec<i32> = Vec::new();
     let mut 操作码: Vec<u8> = Vec::new();
     let mut 操作数: Vec<i32> = Vec::new();
     let mut 行号: Vec<i32> = Vec::new();
@@ -355,7 +378,16 @@ fn 生成C(路径: &str, 根: &代码对象) -> Result<String, String> {
     for (ci, c) in 全部.iter().enumerate() {
         入口.push(操作码.len());
         for 指 in &c.指令表 {
-            let (op, 参) = 映射指令(&指.操作码, c, 常量基[ci], &名称映射[ci], &id映射, &导入表, 入口[ci])?;
+            let (op, 参) = 映射指令(
+                &指.操作码,
+                c,
+                常量基[ci],
+                &名称映射[ci],
+                &id映射,
+                &导入表,
+                &mut 异常表,
+                入口[ci],
+            )?;
             操作码.push(op);
             操作数.push(参);
             行号.push(指.行 as i32);
@@ -508,6 +540,15 @@ fn 生成C(路径: &str, 根: &代码对象) -> Result<String, String> {
     } else {
         let _ = writeln!(出, "static const sy_模块 模块表[] = {{ {} }};", 模块表项.join(", "));
     }
+    if 异常表.is_empty() {
+        let _ = writeln!(出, "static const int 异常表[] = {{ 0 }};");
+    } else {
+        let _ = writeln!(
+            出,
+            "static const int 异常表[] = {{ {} }};",
+            异常表.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(", ")
+        );
+    }
     let _ = writeln!(出, "static const sy_函数 函数表[] = {{ {} }};", 函数项.join(", "));
     let _ = writeln!(出);
     let _ = writeln!(出, "const sy_程序 SY_主程序 = {{");
@@ -523,6 +564,8 @@ fn 生成C(路径: &str, 根: &代码对象) -> Result<String, String> {
     let _ = writeln!(出, "    .函数数 = {},", 函数数);
     let _ = writeln!(出, "    .模块表 = 模块表,");
     let _ = writeln!(出, "    .模块数 = {},", 导入模块.len());
+    let _ = writeln!(出, "    .异常表 = 异常表,");
+    let _ = writeln!(出, "    .异常项数 = {},", 异常表.len() / 4);
     let _ = writeln!(出, "}};");
     Ok(出)
 }
