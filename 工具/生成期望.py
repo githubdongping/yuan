@@ -3533,6 +3533,26 @@ for k in d2:
 print('改值不报错', d2['一'])
 """
 
+CASES['200_使用协议校验'] = r"""
+class NoEnter:
+    def value(self):
+        return 1
+class NoExit:
+    def __enter__(self):
+        return self
+try:
+    with NoEnter() as a:
+        print('不应该执行')
+except TypeError:
+    print('缺少进入')
+try:
+    with NoExit() as b:
+        print('不应该执行')
+except TypeError:
+    print('缺少退出')
+print('结束')
+"""
+
 for name, code in CASES.items():
     src = os.path.join(tmp, name + '.py')
     io.open(src, 'w', encoding='utf-8', newline='').write(code)

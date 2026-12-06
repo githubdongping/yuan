@@ -1823,6 +1823,19 @@ impl 虚拟机 {
                 let 上下文值 = 弹出!();
                 let 进入值 = self.特殊方法(&上下文值, "__进入__", "__enter__")?;
                 let exit = self.特殊方法(&上下文值, "__退出__", "__exit__")?;
+                let 类型名称 = self.显示类型名(&self.类型(&上下文值));
+                if 进入值.is_none() {
+                    return Err(运行时错误::新建(
+                        "TypeError",
+                        format!("{} 不支持使用语句（缺少 __进入__）", 类型名称),
+                    ));
+                }
+                if exit.is_none() {
+                    return Err(运行时错误::新建(
+                        "TypeError",
+                        format!("{} 不支持使用语句（缺少 __退出__）", 类型名称),
+                    ));
+                }
                 let 退出值边界值 = match &exit {
                     Some(e) => self.绑定描述符(e, &上下文值)?,
                     None => 值::空,
