@@ -1,20 +1,21 @@
 // —— 结构化（struct 子集：打包 / 解包） ——
 
+use super::*;
 #[derive(Clone, Copy, PartialEq)]
-enum 结构化字节序 {
+pub(crate) enum 结构化字节序 {
     小端,
     大端,
 }
 
 #[derive(Clone)]
-enum 结构化项 {
+pub(crate) enum 结构化项 {
     数值(char, usize),
     文本(usize),
     填充(usize),
     布尔(usize),
 }
 
-fn 结构化格式(fmt: &str) -> Result<(结构化字节序, Vec<结构化项>), 运行时错误> {
+pub(crate) fn 结构化格式(fmt: &str) -> Result<(结构化字节序, Vec<结构化项>), 运行时错误> {
     let chars: Vec<char> = fmt.chars().filter(|c| !c.is_whitespace()).collect();
     let mut i = 0;
     let mut 顺序值 = 结构化字节序::小端;
@@ -56,7 +57,7 @@ fn 结构化格式(fmt: &str) -> Result<(结构化字节序, Vec<结构化项>),
     Ok((顺序值, 项目))
 }
 
-fn 结构化写数字(输出: &mut Vec<u8>, 顺序值: 结构化字节序, 代码值: char, v: &值) -> Result<(), 运行时错误> {
+pub(crate) fn 结构化写数字(输出: &mut Vec<u8>, 顺序值: 结构化字节序, 代码值: char, v: &值) -> Result<(), 运行时错误> {
     let 取整数 = |v: &值| -> Result<i64, 运行时错误> {
         match v {
             值::整数(i) => Ok(*i),
@@ -105,7 +106,7 @@ fn 结构化写数字(输出: &mut Vec<u8>, 顺序值: 结构化字节序, 代�
     Ok(())
 }
 
-fn 结构化字节(v: &值) -> Option<Vec<u8>> {
+pub(crate) fn 结构化字节(v: &值) -> Option<Vec<u8>> {
     match v {
         值::文本(s) => Some(s.as_bytes().to_vec()),
         值::字节串(b) => Some((**b).clone()),
@@ -114,7 +115,7 @@ fn 结构化字节(v: &值) -> Option<Vec<u8>> {
     }
 }
 
-fn 结构化_打包(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 结构化_打包(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let fmt = 字符串(&实参, 0)?;
     let (顺序值, 项目) = 结构化格式(&fmt)?;
     let mut 输出 = Vec::new();
@@ -151,7 +152,7 @@ fn 结构化_打包(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值,
     Ok(值::字节串(std::rc::Rc::new(输出)))
 }
 
-fn 结构化_解包(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 结构化_解包(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let fmt = 字符串(&实参, 0)?;
     let (顺序值, 项目) = 结构化格式(&fmt)?;
     let 数据 = match 取实参(&实参, 1)? {
@@ -240,7 +241,7 @@ fn 结构化_解包(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值,
     Ok(值::列表(std::rc::Rc::new(std::cell::RefCell::new(输出))))
 }
 
-fn 建结构化() -> 值 {
+pub(crate) fn 建结构化() -> 值 {
     let mut b = 模块构建器::新建();
     b.函数("打包", "打包可执行", 结构化_打包);
     b.函数("解包", "unpack", 结构化_解包);

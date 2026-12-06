@@ -1,4 +1,5 @@
-fn 文件_读取字节(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+use super::*;
+pub(crate) fn 文件_读取字节(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let p = 字符串(&实参, 0)?;
     let 数据 = std::fs::read(&p).map_err(|e| {
         运行时错误::新建("OSError", format!("无法读取文件 “{}”：{}", p, e.kind()))
@@ -6,7 +7,7 @@ fn 文件_读取字节(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<�
     Ok(值::字节串(std::rc::Rc::new(数据)))
 }
 
-fn 文件_写入字节(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 文件_写入字节(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let p = 字符串(&实参, 0)?;
     let 数据 = match 取实参(&实参, 1)? {
         值::字节串(b) => (*b).clone(),
@@ -20,7 +21,7 @@ fn 文件_写入字节(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<�
     Ok(值::空)
 }
 
-fn 路径_绝对路径(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 路径_绝对路径(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let p = 字符串(&实参, 0)?;
     let abs = std::path::Path::new(&p);
     let 输出 = if abs.is_absolute() {
@@ -35,7 +36,7 @@ fn 路径_绝对路径(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<�
 
 // -- 路径 ---------------------------------------------------------------
 
-fn 路径_拼接(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 路径_拼接(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let mut 缓冲 = std::path::PathBuf::new();
     for i in 0..实参.len() {
         缓冲.push(字符串(&实参, i)?);
@@ -43,7 +44,7 @@ fn 路径_拼接(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, �
     Ok(文本值(缓冲.to_string_lossy().into_owned()))
 }
 
-fn 路径_目录名(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 路径_目录名(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let p = 字符串(&实参, 0)?;
     let 输出 = std::path::Path::new(&p)
         .parent()
@@ -52,7 +53,7 @@ fn 路径_目录名(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值,
     Ok(文本值(输出))
 }
 
-fn 路径_基名(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 路径_基名(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let p = 字符串(&实参, 0)?;
     let 输出 = std::path::Path::new(&p)
         .file_name()
@@ -61,7 +62,7 @@ fn 路径_基名(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, �
     Ok(文本值(输出))
 }
 
-fn 路径_主名(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 路径_主名(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let p = 字符串(&实参, 0)?;
     let 输出 = std::path::Path::new(&p)
         .file_stem()
@@ -70,7 +71,7 @@ fn 路径_主名(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, �
     Ok(文本值(输出))
 }
 
-fn 路径_后缀(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 路径_后缀(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let p = 字符串(&实参, 0)?;
     let 输出 = std::path::Path::new(&p)
         .extension()
@@ -79,7 +80,7 @@ fn 路径_后缀(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, �
     Ok(文本值(输出))
 }
 
-fn 路径_规范绝对路径(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 路径_规范绝对路径(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let p = 字符串(&实参, 0)?;
     match std::path::absolute(std::path::Path::new(&p)) {
         Ok(x) => Ok(文本值(x.to_string_lossy().into_owned())),
@@ -87,12 +88,12 @@ fn 路径_规范绝对路径(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Re
     }
 }
 
-fn 路径_是否绝对(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 路径_是否绝对(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let p = 字符串(&实参, 0)?;
     Ok(值::布尔(std::path::Path::new(&p).is_absolute()))
 }
 
-fn 路径_规范化(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 路径_规范化(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let p = 字符串(&实参, 0)?;
     let 分隔符 = std::path::MAIN_SEPARATOR;
     // 词法规范化：去空段与 "."，遇到 ".." 回退一段（不越过根）。
@@ -137,7 +138,7 @@ fn 路径_规范化(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值,
     Ok(文本值(输出))
 }
 
-fn 建路径() -> 值 {
+pub(crate) fn 建路径() -> 值 {
     let mut b = 模块构建器::新建();
     b.值("分隔符", "sep", 文本值(std::path::MAIN_SEPARATOR.to_string()))
         .函数("拼接", "join", 路径_拼接)

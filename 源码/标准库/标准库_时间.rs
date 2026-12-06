@@ -1,6 +1,7 @@
 // -- 时间 ---------------------------------------------------------------
 
-fn 当前秒数() -> f64 {
+use super::*;
+pub(crate) fn 当前秒数() -> f64 {
     use std::time::{SystemTime, UNIX_EPOCH};
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -8,7 +9,7 @@ fn 当前秒数() -> f64 {
         .unwrap_or(0.0)
 }
 
-fn 拒绝参数(实参: &[值], 中文名: &str) -> Result<(), 运行时错误> {
+pub(crate) fn 拒绝参数(实参: &[值], 中文名: &str) -> Result<(), 运行时错误> {
     if !实参.is_empty() {
         return Err(运行时错误::新建(
             "TypeError",
@@ -18,12 +19,12 @@ fn 拒绝参数(实参: &[值], 中文名: &str) -> Result<(), 运行时错误> 
     Ok(())
 }
 
-fn 时间_当前时间(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 时间_当前时间(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     拒绝参数(&实参, "时间戳")?;
     Ok(浮点值(当前秒数()))
 }
 
-fn 时间_单调(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 时间_单调(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     拒绝参数(&实参, "单调时钟")?;
     use std::time::Instant;
     // 进程级单调时钟，报告自首次调用以来经过的秒数。
@@ -40,11 +41,11 @@ fn 时间_单调(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, �
     Ok(浮点值(已用时))
 }
 
-fn 时间_性能计数(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 时间_性能计数(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     时间_单调(_虚拟机, 实参)
 }
 
-fn 时间_睡眠(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 时间_睡眠(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 秒集 = 数值实参(&实参, 0)?;
     if 秒集 < 0.0 {
         return Err(运行时错误::新建("ValueError", "睡眠：秒数不能为负数"));
@@ -53,7 +54,7 @@ fn 时间_睡眠(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, �
     Ok(值::空)
 }
 
-fn 时间_世界时(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 时间_世界时(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 秒集 = 数值实参(&实参, 0)?;
     let (y, 月值, d, h, 成员索引, 集合值, 天数) = 数据类_字段(秒集);
     let 年内第几天 = 天数 - 日期转天数(y, 1, 1) + 1;
@@ -71,7 +72,7 @@ fn 时间_世界时(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值,
 }
 
 /// 参数既可以是时间戳，也可以是 `世界时`/`解析时间` 返回的时间结构字典。
-fn 取秒或结构(实参: &[值], 下标: usize) -> Result<f64, 运行时错误> {
+pub(crate) fn 取秒或结构(实参: &[值], 下标: usize) -> Result<f64, 运行时错误> {
     let v = 取实参(实参, 下标)?;
     match &v {
         值::字典(d) => {
@@ -103,7 +104,7 @@ fn 取秒或结构(实参: &[值], 下标: usize) -> Result<f64, 运行时错误
 }
 
 /// 某年某月某日是当年第几天（1 起）。
-fn 自年初天数(年: i64, 月值: i64, 日: i64) -> i64 {
+pub(crate) fn 自年初天数(年: i64, 月值: i64, 日: i64) -> i64 {
     let 各月 = [0, 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
     let 闰 = (年 % 4 == 0 && 年 % 100 != 0) || 年 % 400 == 0;
     let mut 天 = 日;
@@ -117,7 +118,7 @@ fn 自年初天数(年: i64, 月值: i64, 日: i64) -> i64 {
     天
 }
 
-fn 时间_格式化时间(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 时间_格式化时间(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     // 兼容两种顺序：`格式化时间(时间戳, 格式)` 与 `格式化时间(格式, 时间戳)`。
     // 第二个参数也可以是 `世界时`/`解析时间` 的时间结构字典（对应 time.strftime(fmt, t)）。
     let (秒集, fmt) = if matches!(&实参.first(), Some(值::文本(_))) {
@@ -145,7 +146,7 @@ fn 时间_格式化时间(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Resul
 }
 
 /// 把 Unix 时间戳按格式串渲染。支持 `%Y %y %m %d %e %H %M %S %j %w %I %p %a %A %b %B %h %%`。
-fn 格式化纪元(秒集: f64, fmt: &str) -> String {
+pub(crate) fn 格式化纪元(秒集: f64, fmt: &str) -> String {
     let 合计 = 秒集.floor() as i64;
     let 天数 = 合计.div_euclid(86_400);
     let 余数 = 合计.rem_euclid(86_400);
@@ -246,7 +247,7 @@ fn 格式化纪元(秒集: f64, fmt: &str) -> String {
 }
 
 /// 霍华德·辛顿的 `days -> (year, month, day)` 算法（1970-01-01 起的天数）。
-fn 天数转日期(z: i64) -> (i64, u32, u32) {
+pub(crate) fn 天数转日期(z: i64) -> (i64, u32, u32) {
     let z = z + 719_468;
     let 纪元 = if z >= 0 { z } else { z - 146_096 } / 146_097;
     let 已判定 = (z - 纪元 * 146_097) as i64;
@@ -260,12 +261,12 @@ fn 天数转日期(z: i64) -> (i64, u32, u32) {
 }
 
 
-fn 时间_纳秒时间戳(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 时间_纳秒时间戳(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     拒绝参数(&实参, "纳秒时间戳")?;
     Ok(值::整数((当前秒数() * 1_000_000_000.0) as i64))
 }
 
-fn 单调纳秒() -> i64 {
+pub(crate) fn 单调纳秒() -> i64 {
     use std::time::Instant;
     thread_local! {
         static 起始: Cell<Option<Instant>> = const { Cell::new(None) };
@@ -279,22 +280,22 @@ fn 单调纳秒() -> i64 {
     })
 }
 
-fn 时间_单调纳秒(_虚拟机: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 时间_单调纳秒(_虚拟机: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行时错误> {
     Ok(值::整数(单调纳秒()))
 }
 
-fn 时间_性能计数纳秒(_虚拟机: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 时间_性能计数纳秒(_虚拟机: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行时错误> {
     Ok(值::整数(单调纳秒()))
 }
 
-fn 时间_时间文本(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 时间_时间文本(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     // 与 C 的 `ctime` / Python `time.ctime` 同形：`Thu Jan  1 00:00:00 1970`
     let 秒集 = 取秒或结构(&实参, 0)?;
     Ok(文本值(格式化纪元(秒集, "%a %b %e %H:%M:%S %Y")))
 }
 
 /// `strptime` 的最小子集：`%Y %m %d %H %M %S %j`，返回与世界时同形的字典。
-fn 时间_解析时间(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 时间_解析时间(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     // 兼容两种顺序：`解析时间(格式, 文本)`（旧）与 `解析时间(文本, 格式)`（Python strptime）。
     let 首参 = 字符串(&实参, 0)?;
     let 次参 = 字符串(&实参, 1)?;
@@ -377,7 +378,7 @@ fn 时间_解析时间(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<�
     Ok(值::字典(Rc::new(RefCell::new(字典))))
 }
 
-fn 建时间() -> 值 {
+pub(crate) fn 建时间() -> 值 {
     let mut b = 模块构建器::新建();
     b.函数("时间戳", "time", 时间_当前时间)
         .函数("单调时钟", "monotonic", 时间_单调)

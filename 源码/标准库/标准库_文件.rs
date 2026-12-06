@@ -1,6 +1,7 @@
 // -- 文件 ---------------------------------------------------------------
 
 /// 读文本文件。UTF-8 BOM 会被自动去掉（Windows 记事本写的文件带 BOM）。
+use super::*;
 pub fn 读文本文件(path: &str) -> Result<String, 运行时错误> {
     let 数据 = std::fs::read(path).map_err(|e| {
         运行时错误::新建(
@@ -12,7 +13,7 @@ pub fn 读文本文件(path: &str) -> Result<String, 运行时错误> {
     Ok(文本错误.strip_prefix('\u{feff}').unwrap_or(&文本错误).to_string())
 }
 
-fn 文件_读文件(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 文件_读文件(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let path = 字符串(&实参, 0)?;
     let 是真 = |v: &值| match v {
         值::布尔(b) => *b,
@@ -37,7 +38,7 @@ fn 文件_读文件(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 
     }
 }
 
-fn 文件_写文件(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 文件_写文件(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let path = 字符串(&实参, 0)?;
     let 数据 = 文件数据(&实参, 1)?;
     std::fs::write(&path, 数据).map_err(|e| {
@@ -46,7 +47,7 @@ fn 文件_写文件(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值,
     Ok(值::空)
 }
 
-fn 文件_追加(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 文件_追加(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     use std::io::Write;
     let path = 字符串(&实参, 0)?;
     let 数据 = 文件数据(&实参, 1)?;
@@ -63,7 +64,7 @@ fn 文件_追加(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, �
     Ok(值::空)
 }
 
-fn 文件数据(实参: &[值], i: usize) -> Result<Vec<u8>, 运行时错误> {
+pub(crate) fn 文件数据(实参: &[值], i: usize) -> Result<Vec<u8>, 运行时错误> {
     match 取实参(实参, i)? {
         值::文本(s) => Ok(s.as_bytes().to_vec()),
         值::字节串(b) => Ok(b.as_ref().clone()),
@@ -75,12 +76,12 @@ fn 文件数据(实参: &[值], i: usize) -> Result<Vec<u8>, 运行时错误> {
     }
 }
 
-fn 文件_存在(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 文件_存在(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let p = 字符串(&实参, 0)?;
     Ok(值::布尔(std::path::Path::new(&p).exists()))
 }
 
-fn 文件_复制(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 文件_复制(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let from = 字符串(&实参, 0)?;
     let 终点 = 字符串(&实参, 1)?;
     std::fs::copy(&from, &终点).map_err(|e| {
@@ -89,7 +90,7 @@ fn 文件_复制(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, �
     Ok(值::空)
 }
 
-fn 文件_重命名(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 文件_重命名(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let from = 字符串(&实参, 0)?;
     let 终点 = 字符串(&实参, 1)?;
     std::fs::rename(&from, &终点).map_err(|e| {
@@ -98,17 +99,17 @@ fn 文件_重命名(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值,
     Ok(值::空)
 }
 
-fn 文件_是文件(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 文件_是文件(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let p = 字符串(&实参, 0)?;
     Ok(值::布尔(std::path::Path::new(&p).is_file()))
 }
 
-fn 文件_是目录(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 文件_是目录(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let p = 字符串(&实参, 0)?;
     Ok(值::布尔(std::path::Path::new(&p).is_dir()))
 }
 
-fn 文件_列目录(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 文件_列目录(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let p = 字符串(&实参, 0)?;
     let 读取值 = std::fs::read_dir(&p).map_err(|e| {
         运行时错误::新建("OSError", format!("无法列出目录 “{}”：{}", p, e.kind()))
@@ -120,7 +121,7 @@ fn 文件_列目录(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值,
     Ok(列表值(项目))
 }
 
-fn 文件_删除(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 文件_删除(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let p = 字符串(&实参, 0)?;
     std::fs::remove_file(&p).map_err(|e| {
         运行时错误::新建("OSError", format!("无法删除文件 “{}”：{}", p, e.kind()))
@@ -128,7 +129,7 @@ fn 文件_删除(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, �
     Ok(值::空)
 }
 
-fn 文件_建目录(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 文件_建目录(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let p = 字符串(&实参, 0)?;
     std::fs::create_dir_all(&p).map_err(|e| {
         运行时错误::新建("OSError", format!("无法创建目录 “{}”：{}", p, e.kind()))
@@ -136,14 +137,14 @@ fn 文件_建目录(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值,
     Ok(值::空)
 }
 
-fn 文件_当前目录(_虚拟机: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 文件_当前目录(_虚拟机: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行时错误> {
     match std::env::current_dir() {
         Ok(p) => Ok(文本值(p.to_string_lossy().into_owned())),
         Err(e) => Err(运行时错误::新建("OSError", format!("无法读取当前目录：{}", e.kind()))),
     }
 }
 
-fn 文件_文件大小(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 文件_文件大小(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let p = 字符串(&实参, 0)?;
     let 中间值 = std::fs::metadata(&p).map_err(|e| {
         运行时错误::新建("OSError", format!("无法读取文件信息 “{}”：{}", p, e.kind()))
@@ -151,7 +152,7 @@ fn 文件_文件大小(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<�
     Ok(值::整数(中间值.len() as i64))
 }
 
-fn 文件_按行拆分(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 文件_按行拆分(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let p = 字符串(&实参, 0)?;
     let 文本错误 = 读文本文件(&p)?;
     let 项目: Vec<值> = 文本错误
@@ -163,7 +164,7 @@ fn 文件_按行拆分(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<�
     Ok(列表值(项目))
 }
 
-fn 文件_删目录(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 文件_删目录(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let path = 字符串(&实参, 0)?;
     match std::fs::remove_dir_all(&path) {
         Ok(()) => Ok(值::空),
@@ -175,7 +176,7 @@ fn 文件_删目录(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值,
     }
 }
 
-fn 文件_遍历(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 文件_遍历(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 根 = 字符串(&实参, 0)?;
     fn 收集遍历(基准: &std::path::Path, 目录: &std::path::Path, 输出: &mut Vec<String>) {
         let mut entries: Vec<std::path::PathBuf> = match std::fs::read_dir(目录) {
@@ -200,7 +201,7 @@ fn 文件_遍历(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, �
     Ok(列表值(输出.into_iter().map(文本值).collect()))
 }
 
-fn 建文件() -> 值 {
+pub(crate) fn 建文件() -> 值 {
     let mut b = 模块构建器::新建();
     b.函数("读文件", "read", 文件_读文件)
         .函数("写文件", "write", 文件_写文件)

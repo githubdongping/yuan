@@ -1,12 +1,13 @@
 // -- 临时文件（tempfile 轻量） --------------------------------------------
 
+use super::*;
 thread_local! {
     /// 记着本进程建过的临时目录，退出时清理。
     static 临时目录: RefCell<Vec<String>> = RefCell::new(Vec::new());
 }
 
 /// 建一个临时目录，返回它的路径。
-fn 临时文件_建临时目录(_虚拟机: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 临时文件_建临时目录(_虚拟机: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行时错误> {
     let 基准 = std::env::temp_dir();
     let 时间戳 = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -23,7 +24,7 @@ fn 临时文件_建临时目录(_虚拟机: &mut 虚拟机, _args: Vec<值>) -> 
 }
 
 /// 建一个临时文件，返回它的路径（内容为空）。
-fn 临时文件_命名临时文件(_虚拟机: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 临时文件_命名临时文件(_虚拟机: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行时错误> {
     let 基准 = std::env::temp_dir();
     let 时间戳 = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -38,13 +39,13 @@ fn 临时文件_命名临时文件(_虚拟机: &mut 虚拟机, _args: Vec<值>) 
 }
 
 /// 临时目录的名字（不真的建目录）。
-fn 临时文件_临时目录(_虚拟机: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 临时文件_临时目录(_虚拟机: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行时错误> {
     Ok(文本值(
         std::env::temp_dir().to_string_lossy().into_owned(),
     ))
 }
 
-fn 建临时文件() -> 值 {
+pub(crate) fn 建临时文件() -> 值 {
     let mut b = 模块构建器::新建();
     b.函数("建临时目录", "mkdtemp", 临时文件_建临时目录)
         .函数("建临时文件", "NamedTemporaryFile", 临时文件_命名临时文件)

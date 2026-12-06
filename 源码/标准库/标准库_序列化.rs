@@ -1,6 +1,7 @@
 // —— 序列化（Python 字面量文本） ——
 
-fn 引号(s: &str, 引号2: char) -> String {
+use super::*;
+pub(crate) fn 引号(s: &str, 引号2: char) -> String {
     let mut 输出 = String::new();
     输出.push(引号2);
     for 字符值 in s.chars() {
@@ -18,7 +19,7 @@ fn 引号(s: &str, 引号2: char) -> String {
     输出
 }
 
-fn 表示文本(v: &值) -> Result<String, 运行时错误> {
+pub(crate) fn 表示文本(v: &值) -> Result<String, 运行时错误> {
     match v {
         值::空 => Ok("None".to_string()),
         值::布尔(b) => Ok(if *b { "真" } else { "假" }.to_string()),
@@ -53,7 +54,7 @@ fn 表示文本(v: &值) -> Result<String, 运行时错误> {
     }
 }
 
-struct 字面量解析器 {
+pub(crate) struct 字面量解析器 {
     chars: Vec<char>,
     位置: usize,
 }
@@ -180,7 +181,7 @@ impl 字面量解析器 {
     }
 }
 
-fn 序列化文本(v: &值) -> String {
+pub(crate) fn 序列化文本(v: &值) -> String {
     match v {
         值::空 => "空".to_string(),
         值::布尔(true) => "真".to_string(),
@@ -213,18 +214,18 @@ fn 序列化文本(v: &值) -> String {
     }
 }
 
-fn 序列化转文本(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 序列化转文本(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let v = 取实参(&实参, 0)?;
     Ok(文本值(序列化文本(&v)))
 }
 
-fn 序列化从文本(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 序列化从文本(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let t = 字符串(&实参, 0)?;
     let mut p = 字面量解析器 { chars: t.chars().collect(), 位置: 0 };
     p.解析为()
 }
 
-fn 建序列化() -> 值 {
+pub(crate) fn 建序列化() -> 值 {
     let mut b = 模块构建器::新建();
     b.函数("转文本", "dumps", 序列化转文本);
     b.函数("从文本", "loads", 序列化从文本);

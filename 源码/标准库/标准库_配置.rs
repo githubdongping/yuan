@@ -1,9 +1,10 @@
-fn 调试_断点(虚拟机: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行时错误> {
+use super::*;
+pub(crate) fn 调试_断点(虚拟机: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行时错误> {
     虚拟机.调试断点()?;
     Ok(值::空)
 }
 
-fn 调试_启用(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 调试_启用(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     if 虚拟机.调试.is_none() {
         虚拟机.启用调试(Vec::new());
     }
@@ -19,18 +20,18 @@ fn 调试_启用(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运
     Ok(值::空)
 }
 
-fn 调试_断点函数(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 调试_断点函数(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 名称 = 字符串(&实参, 0)?;
     虚拟机.加函数断点(名称);
     Ok(值::空)
 }
 
-fn 调试_清除(虚拟机: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 调试_清除(虚拟机: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行时错误> {
     虚拟机.清除断点();
     Ok(值::空)
 }
 
-fn 调试_设置断点(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 调试_设置断点(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 行 = 整数实参(&实参, 0)? as u32;
     let 文件 = 虚拟机
         .帧列表
@@ -56,7 +57,7 @@ fn 调试_设置断点(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<�
 // CPython 的 configparser 会把键名小写化（optionxform），这里保持原样——
 // 中文字典键本来就不分大小写，英文键小写的差异在文档里注明。
 
-fn 建配置() -> 值 {
+pub(crate) fn 建配置() -> 值 {
     let mut b = 模块构建器::新建();
     b.函数("配置", "ConfigParser", 配置_新建)
         .函数("读", "read", 配置_读)

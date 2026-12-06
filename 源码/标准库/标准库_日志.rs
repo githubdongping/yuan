@@ -1,7 +1,8 @@
 // -- 日志（logging 的轻量子集） ------------------------------------------
 
 /// 日志记录器：保存级别与已写出的记录。
-fn 日志_取记录器(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+use super::*;
+pub(crate) fn 日志_取记录器(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 名称 = if 实参.is_empty() {
         "根".to_string()
     } else {
@@ -17,7 +18,7 @@ fn 日志_取记录器(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<�
 }
 
 /// 造（并缓存）记录器的类型。
-fn 日志_记录器类型(虚拟机: &mut 虚拟机) -> Result<Rc<crate::类型对象::类型对象>, 运行时错误> {
+pub(crate) fn 日志_记录器类型(虚拟机: &mut 虚拟机) -> Result<Rc<crate::类型对象::类型对象>, 运行时错误> {
     let mut d: HashMap<String, 值> = HashMap::new();
     d.insert(
         "记录".to_string(),
@@ -34,7 +35,7 @@ fn 日志_记录器类型(虚拟机: &mut 虚拟机) -> Result<Rc<crate::类型�
 }
 
 /// 日志级别常量。
-fn 建日志() -> 值 {
+pub(crate) fn 建日志() -> 值 {
     let mut b = 模块构建器::新建();
     // 级别值与 CPython 一致（10/20/30/40/50）。
     b.值("调试", "DEBUG", 值::整数(10))

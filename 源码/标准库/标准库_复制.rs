@@ -1,8 +1,9 @@
 // —— 复制 ——
 
+use super::*;
 use crate::值模块::实例;
 
-fn 复制_深拷贝(v: &值) -> Result<值, 运行时错误> {
+pub(crate) fn 复制_深拷贝(v: &值) -> Result<值, 运行时错误> {
     match v {
         值::列表(项目) => {
             let mut 输出 = Vec::new();
@@ -54,7 +55,7 @@ fn 复制_深拷贝(v: &值) -> Result<值, 运行时错误> {
     }
 }
 
-fn 复制_浅拷贝(v: &值) -> Result<值, 运行时错误> {
+pub(crate) fn 复制_浅拷贝(v: &值) -> Result<值, 运行时错误> {
     match v {
         值::列表(项目) => Ok(值::列表(std::rc::Rc::new(std::cell::RefCell::new(项目.borrow().clone())))),
         值::字典(d) => { let mut 数值维度 = crate::值模块::字典::新建(); for (k, v) in d.borrow().项() { 数值维度.插入(k, v); } Ok(值::字典(std::rc::Rc::new(std::cell::RefCell::new(数值维度)))) }
@@ -88,17 +89,17 @@ fn 复制_浅拷贝(v: &值) -> Result<值, 运行时错误> {
     }
 }
 
-fn 复制_深拷贝执行(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 复制_深拷贝执行(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let v = 取实参(&实参, 0)?;
     复制_深拷贝(&v)
 }
 
-fn 复制_浅拷贝执行(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 复制_浅拷贝执行(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let v = 取实参(&实参, 0)?;
     复制_浅拷贝(&v)
 }
 
-fn 建复制() -> 值 {
+pub(crate) fn 建复制() -> 值 {
     let mut b = 模块构建器::新建();
     b.函数("深拷贝", "deepcopy", 复制_深拷贝执行);
     b.函数("浅拷贝", "copy", 复制_浅拷贝执行);
