@@ -3154,6 +3154,77 @@ print("集合清空前", len(丙))
 print("集合清空后", len(丙))
 """
 
+CASES['184_整数位运算边界'] = r"""
+print(7 & 3, 7 | 8, 7 ^ 2, ~7, 1 << 10, -16 >> 2)
+print((-7) // 2, (-7) % 2, 7 // -2, 7 % -2)
+print(2 ** 100 // 10 ** 20)
+print(int("123456789012345678901234567890") + 1)
+print(123456789 * 987654321)
+print(0b1010, 0o17, 0xFF)
+甲 = pow(2, 62)
+print(甲 > 2 ** 61, int(甲 / 2 ** 60))
+"""
+
+CASES['185_函数参数与闭包'] = r"""
+def 汇总(基础, 增量=1, 倍数=2):
+    return (基础 + 增量) * 倍数
+
+print(汇总(10))
+print(汇总(10, 5))
+print(汇总(倍数=3, 基础=2))
+
+def 收集(*项, **键):
+    return [len(项), 键.get("甲", 0)]
+
+print(收集(1, 2, 3, 甲=9))
+print(收集())
+
+def 递归(层):
+    if 层 <= 0:
+        return 1
+    return 层 * 递归(层 - 1)
+
+print(递归(6))
+
+def 计数器(起点):
+    计数 = 起点
+    def 下一():
+        nonlocal 计数
+        计数 = 计数 + 1
+        return 计数
+    return 下一
+
+记 = 计数器(10)
+print(记(), 记(), 记())
+
+def 累加器():
+    合计 = 0
+    def 加(值):
+        nonlocal 合计
+        合计 = 合计 + 值
+        return 合计
+    return 加
+
+加 = 累加器()
+print(加(5), 加(7), 加(-2))
+"""
+
+CASES['186_比较与布尔语义'] = r"""
+print(1 < 2 < 3, 3 > 2 > 1, 1 < 3 > 2 > 1)
+print(1 == 1 == 1, 1 != 2 != 3)
+print(2 in [1, 2, 3], 5 not in [1, 2, 3], "a" in "abc")
+print(int(0 or 5), int(3 and 4), int(None or True))
+print(int(False or False), int(True and True), int(not True))
+甲 = 0
+def 记():
+    global 甲
+    甲 = 甲 + 1
+    return True
+print(int(False and 记()), 甲)
+print(int(True or 记()), 甲)
+print(int(not False), int(None == None))
+"""
+
 for name, code in CASES.items():
     src = os.path.join(tmp, name + '.py')
     io.open(src, 'w', encoding='utf-8', newline='').write(code)
