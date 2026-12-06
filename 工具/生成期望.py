@@ -2213,6 +2213,26 @@ del 字典['甲']
 print(len(项), list(项), list(值))
 """
 
+CASES['142_内存视图赋值与比较'] = r"""
+视图 = memoryview(bytearray(b'abcd'))
+视图[1:3] = b'XY'
+print(视图.tobytes() == b'aXYd')
+print(视图 == memoryview(bytearray(b'aXYd')))
+视图[0] = 90
+print(视图.tolist(), 视图.hex(), 视图.nbytes)
+print(视图.format, 视图.itemsize, list(视图.shape))
+
+只读视图 = memoryview(b'ab')
+try:
+    只读视图[0] = 1
+except TypeError:
+    print('只读视图不能赋值')
+print(只读视图.tobytes() == b'ab')
+
+视图[-1] = 65
+print(视图.hex())
+"""
+
 for name, code in CASES.items():
     src = os.path.join(tmp, name + '.py')
     io.open(src, 'w', encoding='utf-8', newline='').write(code)

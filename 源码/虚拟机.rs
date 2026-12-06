@@ -3222,6 +3222,69 @@ impl 虚拟机 {
                     )),
                 }
             }
+            值::内存视图(m) => {
+                if !m.可写 {
+                    return Err(self.构造运行时错误(
+                        "TypeError",
+                        "内存视图来自不可变对象，不能赋值",
+                    ));
+                }
+                match 下标 {
+                    值::整数(i) => {
+                        let n = m.长度() as i64;
+                        let i = if *i < 0 { i + n } else { *i };
+                        if i < 0 || i >= n {
+                            return Err(self.构造运行时错误(
+                                "IndexError",
+                                format!("内存视图索引越界：{}", i),
+                            ));
+                        }
+                        if !m.编码(i as usize, &值) {
+                            return Err(self.构造运行时错误(
+                                "TypeError",
+                                "内存视图元素赋值失败（格式不支持）",
+                            ));
+                        }
+                        Ok(())
+                    }
+                    值::切片 { .. } => {
+                        let 条目 = self.迭代为列表(&值)?;
+                        let (起点, 停止值, 状态) = self.切片边界(m.长度(), 下标)?;
+                        let mut 位置集: Vec<usize> = Vec::new();
+                        let mut i = 起点;
+                        if 状态 > 0 {
+                            while i < 停止值 && i < m.长度() as i64 {
+                                位置集.push(i as usize);
+                                i += 状态;
+                            }
+                        } else {
+                            while i > 停止值 && i >= 0 {
+                                位置集.push(i as usize);
+                                i += 状态;
+                            }
+                        }
+                        if 位置集.len() != 条目.len() {
+                            return Err(self.构造运行时错误(
+                                "ValueError",
+                                "内存视图的切片赋值必须等长",
+                            ));
+                        }
+                        for (位置, 项) in 位置集.iter().zip(条目.iter()) {
+                            if !m.编码(*位置, 项) {
+                                return Err(self.构造运行时错误(
+                                    "TypeError",
+                                    "内存视图元素赋值失败（格式不支持）",
+                                ));
+                            }
+                        }
+                        Ok(())
+                    }
+                    其他 => Err(self.构造运行时错误(
+                        "TypeError",
+                        format!("内存视图的索引必须是整数，得到的是{}", 其他.类型名()),
+                    )),
+                }
+            }
             值::字典(d) => {
                 d.borrow_mut().插入(下标.clone(), 值);
                 Ok(())
@@ -4947,6 +5010,22 @@ impl 虚拟机 {
                 }
             }
         }
+        if let (值::内存视图(x), 值::内存视图(y)) = (a, b) {
+            if matches!(操作, 相等 | 不等) {
+                let mut 同 = x.格式 == y.格式 && x.形状 == y.形状;
+                if 同 {
+                    let n = x.长度();
+                    for i in 0..n {
+                        if x.解码(i) != y.解码(i) {
+                            同 = false;
+                            break;
+                        }
+                    }
+                }
+                let 结果 = if matches!(操作, 不等) { !同 } else { 同 };
+                return Ok(值::布尔(结果));
+            }
+        }
         let 结果值2 = match 操作 {
             相等 => a == b,
             不等 => a != b,
@@ -5578,13 +5657,15 @@ impl 虚拟机 {
                 };
                 return match &v {
                     值::内存视图(m) => Ok(值::内存视图(m.clone())),
-                    值::字节串(b) => Ok(值::内存视图(Rc::new(
-                        crate::值模块::内存视图对象::新建(
+                    值::字节串(b) => {
+                        let mut m = crate::值模块::内存视图对象::新建(
                             Rc::new(RefCell::new(b.as_ref().clone())),
                             0,
                             b.len(),
-                        ),
-                    ))),
+                        );
+                        m.可写 = false;
+                        Ok(值::内存视图(Rc::new(m)))
+                    }
                     值::字节数组(b) => {
                         let len = b.borrow().len();
                         Ok(值::内存视图(Rc::new(
