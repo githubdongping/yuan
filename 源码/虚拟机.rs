@@ -5014,6 +5014,21 @@ impl 虚拟机 {
 
     pub fn 比较(&mut self, 操作: 比较运算, a: &值, b: &值) -> Result<值, 运行时错误> {
         use 比较运算::*;
+        // 集合 / 冻结集合的子集与超集比较（与 CPython 的 `<=`/`<`/`>=`/`>` 一致）。
+        if let (Some(甲), Some(乙)) = (集合快照(a), 集合快照(b)) {
+            let 子集 = 甲.iter().all(|x| 集合含(b, x));
+            let 超集 = 乙.iter().all(|x| 集合含(a, x));
+            let 结果 = match 操作 {
+                小于 => Some(子集 && 甲.len() < 乙.len()),
+                小于等于 => Some(子集),
+                大于 => Some(超集 && 甲.len() > 乙.len()),
+                大于等于 => Some(超集),
+                _ => None,
+            };
+            if let Some(结果值) = 结果 {
+                return Ok(值::布尔(结果值));
+            }
+        }
         match 操作 {
             是 => return Ok(值::布尔(值同一(a, b))),
             不是 => return Ok(值::布尔(!值同一(a, b))),
@@ -7594,5 +7609,21 @@ fn 格式化通用(x: f64, p: usize, 上界: bool) -> String {
         s.to_uppercase()
     } else {
         s
+    }
+}
+
+fn 集合快照(v: &值) -> Option<Vec<值>> {
+    match v {
+        值::集合(s) => Some(s.borrow().迭代().cloned().collect()),
+        值::冻结集合(s) => Some(s.iter().cloned().collect()),
+        _ => None,
+    }
+}
+
+fn 集合含(v: &值, 项: &值) -> bool {
+    match v {
+        值::集合(s) => s.borrow().包含(项),
+        值::冻结集合(s) => s.contains(项),
+        _ => false,
     }
 }

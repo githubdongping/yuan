@@ -2782,6 +2782,13 @@ except UnicodeDecodeError:
     print('非法 UTF-8')
 """
 
+CASES['170_集合比较'] = r"""
+甲 = {1, 2, 3}; 乙 = {1, 2, 3, 4}
+print(int(甲 <= 乙)); print(int(甲 < 乙)); print(int(甲 <= {1, 2, 3})); print(int(甲 < {1, 2, 3}))
+print(int(甲 >= {2})); print(int(甲 > {2})); print(int(甲 == {1, 2, 3}))
+print(int(frozenset(甲) <= 甲)); print(int({1} <= frozenset({1, 2}))); print(int({1, 2} >= {1, 2, 3}))
+"""
+
 for name, code in CASES.items():
     src = os.path.join(tmp, name + '.py')
     io.open(src, 'w', encoding='utf-8', newline='').write(code)
