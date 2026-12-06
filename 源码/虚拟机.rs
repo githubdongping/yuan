@@ -4818,19 +4818,30 @@ fn 切片显示(下界: &Option<Box<值>>, 上界: &Option<Box<值>>, step: &Opt
                     x1.checked_sub(y1)
                 };
                 match v {
-                    Some(v) => Ok(创建(v, s)),
+                    Some(v) => {
+                        let (系数, 比例) = 十进制舍入精度(v, s, 28);
+                        Ok(创建(系数, 比例))
+                    }
                     None => Err(溢出值()),
                 }
             }
             乘 => match x.0.checked_mul(y.0) {
-                Some(v) => Ok(创建(v, x.1 + y.1)),
+                Some(v) => {
+                    let (系数, 比例) = 十进制舍入精度(v, x.1 + y.1, 28);
+                    Ok(创建(系数, 比例))
+                }
                 None => Err(溢出值()),
             },
             除 => {
                 if y.0 == 0 {
                     return Err(零值(self));
                 }
-                // 精确除法：尝试让结果为有限小数。
+                // CPython Decimal 默认上下文：28 位有效数字、ROUND_HALF_EVEN。
+                if let Some((系数, 比例)) = 十进制除法舍入(x.0, x.1, y.0, y.1, 28) {
+                    let (系数, 比例) = 十进制舍入精度(系数, 比例, 28);
+                    return Ok(创建(系数, 比例));
+                }
+                // 兜底（结果超出 i128 表示范围时）：尝试让结果为有限小数。
                 let mut 数值实参 = x.0;
                 let mut 分母 = y.0;
                 let mut 比例值: i64 = x.1 as i64 - y.1 as i64;
@@ -4873,31 +4884,18 @@ fn 切片显示(下界: &Option<Box<值>>, 上界: &Option<Box<值>>, step: &Opt
                     Some(t) => t,
                     None => return Err(溢出值()),
                 };
-                let mut q = x1 / y1;
-                let r = x1 % y1;
-                if r != 0 && (r < 0) != (y1 < 0) {
-                    q -= 1;
-                }
+                // CPython 的 Decimal：// 向零截断、% 与被除数同号（与整数不同）。
+                let q = x1 / y1;
                 if matches!(操作, 整除) {
-                    if s == 0 {
-                        if q < i64::MIN as i128 || q > i64::MAX as i128 {
-                            return Err(溢出值());
-                        }
-                        return Ok(值::整数(q as i64));
-                    }
-                    // 向下取整结果：floor(x/y)
                     let mut 系数值 = q;
                     let mut k = s;
                     while k > 0 {
-                        系数值 = match 系数值.checked_mul(10) {
-                            Some(c) => c,
-                            None => return Err(溢出值()),
-                        };
+                        系数值 /= 10;
                         k -= 1;
                     }
-                    return Ok(创建(系数值, s));
+                    return Ok(创建(系数值, 0));
                 }
-                // 取模：x - floor(x/y) * y
+                // 取模：x - trunc(x/y) * y
                 let 余数 = x1 - q * y1;
                 Ok(创建(余数, s))
             }
@@ -7877,4 +7875,84 @@ fn 集合含(v: &值, 项: &值) -> bool {
         值::冻结集合(s) => s.contains(项),
         _ => false,
     }
+}
+
+/// 十进制除法：按 CPython `Decimal` 默认上下文（28 位有效数字、ROUND_HALF_EVEN）舍入。
+/// 返回 None 表示中间结果超出 `u128` 范围（调用方回退到旧算法）。
+fn 十进制除法舍入(a: i128, sa: u32, b: i128, sb: u32, 精度: u32) -> Option<(i128, u32)> {
+    if b == 0 {
+        return None;
+    }
+    let 负号 = (a < 0) != (b < 0);
+    let a = a.unsigned_abs();
+    let b = b.unsigned_abs();
+    let 十的 = |n: u32| -> Option<u128> { (0..n).try_fold(1u128, |acc, _| acc.checked_mul(10)) };
+    let 甲 = a.checked_mul(十的(sb)?)?;
+    let 乙 = b.checked_mul(十的(sa)?)?;
+    let mut 商 = 甲 / 乙;
+    let mut 余 = 甲 % 乙;
+    let mut 已产出 = if 商 == 0 { 0 } else { 十进制数字位数(商) };
+    let mut 小数位 = 0u32;
+    while 已产出 < 精度 && 余 != 0 {
+        let t = 余.checked_mul(10)?;
+        let d = t / 乙;
+        余 = t % 乙;
+        商 = 商.checked_mul(10)?.checked_add(d)?;
+        小数位 += 1;
+        if d != 0 || 已产出 > 0 {
+            已产出 += 1;
+        }
+    }
+    let 双倍 = 余.checked_mul(2)?;
+    if 双倍 > 乙 || (双倍 == 乙 && 商 % 2 == 1) {
+        商 = 商.checked_add(1)?;
+    }
+    let 商 = if 负号 { -(商 as i128) } else { 商 as i128 };
+    Some((商, 小数位))
+}
+
+fn 十进制数字位数(mut n: u128) -> u32 {
+    let mut k = 0u32;
+    while n > 0 {
+        n /= 10;
+        k += 1;
+    }
+    k
+}
+
+/// 把一个十进制数舍入到 `精度` 位有效数字（ROUND_HALF_EVEN），必要时丢弃尾部小数位。
+fn 十进制舍入精度(系数: i128, 比例: u32, 精度: u32) -> (i128, u32) {
+    if 比例 == 0 || 系数 == 0 {
+        return (系数, 比例);
+    }
+    let 位数 = 十进制数字位数(系数.unsigned_abs());
+    if 位数 <= 精度 {
+        return (系数, 比例);
+    }
+    let 多余 = 位数 - 精度;
+    if 多余 > 比例 {
+        // 需要舍掉的位数比小数位还多：整体截断到 0 附近。
+        return (系数, 比例);
+    }
+    let 除子 = match (0..多余).try_fold(1i128, |acc, _| acc.checked_mul(10)) {
+        Some(v) => v,
+        None => return (系数, 比例),
+    };
+    let 商 = 系数 / 除子;
+    let 余 = 系数 % 除子;
+    let 半 = 除子 / 2;
+    let 进一 = 余 > 半 || (余 == 半 && 商 % 2 != 0) || (余 < 0 && (-余) > 半)
+        || (余 < 0 && (-余) == 半 && 商 % 2 != 0);
+    let mut 商 = if 进一 {
+        if 商 < 0 { 商 - 1 } else { 商 + 1 }
+    } else {
+        商
+    };
+    let mut 比例 = 比例 - 多余;
+    // 进位可能多出一位（如 999…9 → 1000…0），再削一位保持精度。
+    while 比例 > 0 && 十进制数字位数(商.unsigned_abs()) > 精度 {
+        商 /= 10;
+        比例 -= 1;
+    }
+    (商, 比例)
 }

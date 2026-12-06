@@ -3657,6 +3657,41 @@ print(f())
 """
 
 
+CASES['204_十进制与数值格式'] = r"""
+import math
+from fractions import Fraction
+from decimal import Decimal
+print(format(1234.5678, ",.2f"))
+print(format(0.5, ".0%"))
+print("%+.2f" % 3.14159)
+print("%-6d|" % 42)
+print("%06.2f" % 3.14159)
+print(int(3.99))
+print(int(-3.99))
+print(round(-0.5))
+print(round(0.5))
+print(math.isqrt(17))
+print(math.comb(5, 2))
+print(math.perm(5, 2))
+print(math.gcd(12, 18, 24))
+print(math.prod([2, 3, 4]))
+print(math.hypot(3, 4))
+print(Fraction(3, 4) + Fraction(1, 4))
+print(Fraction(2, 3) * 3)
+print(Decimal("0.1") + Decimal("0.2"))
+print(Decimal("10") / Decimal("3"))
+print(Decimal("1") / Decimal("7"))
+print(Decimal("2") / Decimal("3") * Decimal("3"))
+print(Decimal("-7") // Decimal("2"))
+print(Decimal("7") % Decimal("2"))
+print(Decimal("1") / Decimal("4"))
+print(complex(3, 4) * complex(1, 2))
+print(abs(complex(3, 4)))
+print(complex(3, 4) ** 2)
+print(min([5, 2, 8], key=lambda x: -x))
+"""
+
+
 for name, code in CASES.items():
     src = os.path.join(tmp, name + '.py')
     io.open(src, 'w', encoding='utf-8', newline='').write(code)
