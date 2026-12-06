@@ -2500,6 +2500,18 @@ print(int(len(s) > 0))
 print(原[0], 原[1], int(原[2]), int(原[3] is None), 原[4])
 """
 
+CASES['156_系统路径'] = r"""
+import os
+print(os.path.join("甲", "乙", "丙"))
+print(os.path.basename(os.path.join("甲", "乙.txt")))
+print(os.path.splitext("说明.txt")[0])
+print(os.path.splitext("说明.txt")[1])
+print(os.path.dirname("甲/乙/丙.txt"))
+print(os.path.normpath("甲/./乙/../丙"))
+print(int(len(os.getcwd()) > 0))
+print(os.environ.get("不存在变量XYZ", "缺省"))
+"""
+
 for name, code in CASES.items():
     src = os.path.join(tmp, name + '.py')
     io.open(src, 'w', encoding='utf-8', newline='').write(code)
