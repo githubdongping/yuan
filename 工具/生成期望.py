@@ -3366,6 +3366,41 @@ print(求和())
 print(求和(1, 2, 3, 4))
 """
 
+CASES['193_异常上下文与时间'] = r"""
+import time
+
+def 外层():
+    try:
+        raise ValueError("内层错误")
+    except ValueError:
+        raise RuntimeError("外层错误")
+
+try:
+    外层()
+except RuntimeError as 原:
+    print("外层:", str(原))
+    print("上下文:", str(原.__context__))
+
+结构 = time.strptime("2024-01-02 03:04:05", "%Y-%m-%d %H:%M:%S")
+print(time.strftime("%Y-%m-%d", 结构))
+print(结构.tm_hour, 结构.tm_min, 结构.tm_sec)
+try:
+    time.time(1)
+except TypeError:
+    print("拒绝参数")
+
+def 检查(值):
+    if 值 > 10:
+        return "大"
+    elif 值 > 5:
+        return "中"
+    else:
+        return "小"
+
+for n in [1, 7, 12]:
+    print(n, 检查(n))
+"""
+
 for name, code in CASES.items():
     src = os.path.join(tmp, name + '.py')
     io.open(src, 'w', encoding='utf-8', newline='').write(code)
