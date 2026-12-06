@@ -2773,6 +2773,28 @@ print(int((2, 0) > (1, 9)))
 print(int([1, 2] < [1, 3]))
 """
 
+CASES['173_查找参数与弹出项'] = r"""
+print("abab".find("b", 2))
+print("abab".find("b", 0, 1))
+print("abab".rfind("a"))
+print("abab".count("a", 1))
+print("abcd".index("d"))
+try:
+    "abc".partition("")
+except ValueError:
+    print("分区空分隔 值错误")
+try:
+    "abc".rpartition("")
+except ValueError:
+    print("右分区空分隔 值错误")
+d = {"x": 1, "y": 2}
+k, v = d.popitem()
+print(k, v, len(d))
+print([1, 2, 1, 2].index(2, 2))
+print([1, 2, 1, 2].index(1, 1, 3))
+print([1, 2, 3].index(3, -1))
+"""
+
 CASES['169_编码族'] = r"""
 import binascii
 print(len('中'.encode()))

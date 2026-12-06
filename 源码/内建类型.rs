@@ -772,37 +772,44 @@ fn 文本_结束于(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<�
     let (片, _, _) = 文本范围(&s, &实参, "endswith")?;
     Ok(值::布尔(群.iter().any(|p| 片.ends_with(p.as_str()))))
 }
+/// 在 `[起, 止)` 码位区间里查找子串，返回相对于整个字符串的码位下标。
+fn 文本区间查找(s: &str, 实参: &[值], 英文值: &str, 从右: bool) -> Result<Option<usize>, 运行时错误> {
+    let (片, 起, _) = 文本范围(s, 实参, 英文值)?;
+    let p = 取文本(实参, 1, 英文值)?;
+    let 字节偏移 = if 从右 {
+        片.rfind(p.as_str())
+    } else {
+        片.find(p.as_str())
+    };
+    Ok(字节偏移.map(|i| 起 + 片[..i].chars().count()))
+}
+
 fn 文本_查找(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let s = 取文本(&实参, 0, "find")?;
-    let p = 取文本(&实参, 1, "find")?;
-    Ok(值::整数(match s.find(p.as_str()) {
-        Some(i) => s[..i].chars().count() as i64,
-        None => -1,
-    }))
+    match 文本区间查找(&取文本(&实参, 0, "find")?, &实参, "find", false)? {
+        Some(i) => Ok(值::整数(i as i64)),
+        None => Ok(值::整数(-1)),
+    }
 }
 fn 文本_右查找(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let s = 取文本(&实参, 0, "rfind")?;
-    let p = 取文本(&实参, 1, "rfind")?;
-    Ok(值::整数(match s.rfind(p.as_str()) {
-        Some(i) => s[..i].chars().count() as i64,
-        None => -1,
-    }))
+    match 文本区间查找(&取文本(&实参, 0, "rfind")?, &实参, "rfind", true)? {
+        Some(i) => Ok(值::整数(i as i64)),
+        None => Ok(值::整数(-1)),
+    }
 }
 fn 文本_索引(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let s = 取文本(&实参, 0, "index")?;
-    let p = 取文本(&实参, 1, "index")?;
-    match s.find(p.as_str()) {
-        Some(i) => Ok(值::整数(s[..i].chars().count() as i64)),
+    match 文本区间查找(&取文本(&实参, 0, "index")?, &实参, "index", false)? {
+        Some(i) => Ok(值::整数(i as i64)),
         None => Err(运行时错误::新建("ValueError", "索引：子串未找到")),
     }
 }
 fn 文本_计数(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let s = 取文本(&实参, 0, "count")?;
     let p = 取文本(&实参, 1, "count")?;
+    let (片, _, _) = 文本范围(&s, &实参, "count")?;
     if p.is_empty() {
-        return Ok(值::整数(s.chars().count() as i64 + 1));
+        return Ok(值::整数(片.chars().count() as i64 + 1));
     }
-    Ok(值::整数(s.matches(p.as_str()).count() as i64))
+    Ok(值::整数(片.matches(p.as_str()).count() as i64))
 }
 fn 文本_替换(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let s = 取文本(&实参, 0, "replace")?;
@@ -1387,6 +1394,9 @@ fn 文本_展开制表(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec
 fn 文本_分区(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let s = 取文本(&实参, 0, "partition")?;
     let 分隔符 = 取文本(&实参, 1, "partition")?;
+    if 分隔符.is_empty() {
+        return Err(运行时错误::新建("ValueError", "分区：空的分隔符"));
+    }
     let 片段: Vec<值> = match s.find(分隔符.as_str()) {
         Some(i) => vec![
             文本值(s[..i].to_string()),
@@ -1400,6 +1410,9 @@ fn 文本_分区(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>)
 fn 文本_右分区(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let s = 取文本(&实参, 0, "rpartition")?;
     let 分隔符 = 取文本(&实参, 1, "rpartition")?;
+    if 分隔符.is_empty() {
+        return Err(运行时错误::新建("ValueError", "右分区：空的分隔符"));
+    }
     let 片段: Vec<值> = match s.rfind(分隔符.as_str()) {
         Some(i) => vec![
             文本值(s[..i].to_string()),
@@ -1727,8 +1740,43 @@ fn 列表_索引(虚机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> 
     let l = 取列表(&实参, 0, "index")?;
     let 目标 = 取实参(&实参, 1, "index")?;
     let 项目 = l.borrow().clone();
-    for (i, 迭代项) in 项目.iter().enumerate() {
-        if 虚机.比较(crate::语法树::比较运算::相等, 迭代项, 目标)?.为真() {
+    let 总 = 项目.len() as i64;
+    let mut 起 = 0i64;
+    let mut 止 = 总;
+    if let Some(值) = 实参.get(2) {
+        match 值 {
+            值::整数(n) => 起 = *n,
+            值::布尔(b) => 起 = if *b { 1 } else { 0 },
+            _ => return Err(运行时错误::新建("TypeError", "索引：起始位置应当是整数")),
+        }
+    }
+    if let Some(值) = 实参.get(3) {
+        match 值 {
+            值::整数(n) => 止 = *n,
+            值::布尔(b) => 止 = if *b { 1 } else { 0 },
+            _ => return Err(运行时错误::新建("TypeError", "索引：结束位置应当是整数")),
+        }
+    }
+    if 起 < 0 {
+        起 += 总;
+        if 起 < 0 {
+            起 = 0;
+        }
+    }
+    if 止 < 0 {
+        止 += 总;
+    }
+    if 起 > 总 {
+        起 = 总;
+    }
+    if 止 > 总 {
+        止 = 总;
+    }
+    if 止 < 起 {
+        止 = 起;
+    }
+    for i in 起 as usize..止 as usize {
+        if 虚机.比较(crate::语法树::比较运算::相等, &项目[i], 目标)?.为真() {
             return Ok(值::整数(i as i64));
         }
     }
@@ -1871,7 +1919,7 @@ fn 字典_弹出(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>)
 }
 fn 字典_弹出项(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let d = 取字典(&实参, 0, "popitem")?;
-    let first = d.borrow().键().first().cloned();
+    let first = d.borrow().键().last().cloned();
     match first {
         Some(k) => {
             let v = d.borrow_mut().移除(&k).unwrap_or(值::空);
