@@ -24,7 +24,8 @@ typedef enum {
     SY_标签_元组,
     SY_标签_列表,
     SY_标签_迭代器,
-    SY_标签_内建
+    SY_标签_内建,
+    SY_标签_函数
 } sy_标签;
 
 typedef struct sy_值 sy_值;
@@ -53,6 +54,9 @@ struct sy_值 {
             int64_t 步长;
         } 迭代器;
         int 内建;
+        struct {
+            uint32_t 序号; /* 函数表下标 */
+        } 函数;
     } 数据;
 };
 
@@ -84,7 +88,8 @@ enum {
     SY_操作_格式化值 = 23,
     SY_操作_取项 = 24,
     SY_操作_设项 = 25,
-    SY_操作_旋转三 = 26
+    SY_操作_旋转三 = 26,
+    SY_操作_创建函数 = 27
 };
 
 /* 二元运算 / 一元运算 / 比较的编号：与 `.yc` 编码一致（见 源码/字节码缓存_操作码.rs）。 */
@@ -109,6 +114,13 @@ enum {
 };
 
 typedef struct {
+    uint32_t 入口;      /* 指令表下标 */
+    uint32_t 参数数;    /* 位置参数个数 */
+    uint32_t 局部数;    /* 该帧的局部槽数 */
+    const char *名称;
+} sy_函数;
+
+typedef struct {
     const char *const *名表;
     uint32_t 名字数;
     const sy_值 *常量表;
@@ -117,6 +129,8 @@ typedef struct {
     const int *操作数;
     const int *行号;
     uint32_t 指令数;
+    const sy_函数 *函数表;
+    uint32_t 函数数;
 } sy_程序;
 
 /* 导出器生成的入口程序。 */

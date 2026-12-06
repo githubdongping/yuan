@@ -33,6 +33,11 @@
 #define SY_列表槽 256u
 #endif
 
+// 每层调用帧的局部槽数（函数参数 + 临时变量）。
+#ifndef SY_局部深
+#define SY_局部深 8u
+#endif
+
 // 文本拼接池（M1 的 `+` 与 构建文本 从这里切；只增不减）。
 #ifndef SY_文本池大小
 #define SY_文本池大小 4096u

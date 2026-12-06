@@ -192,49 +192,166 @@ fn 常量表达式(v: &值, id: usize, 附加: &mut String) -> Result<String, St
     })
 }
 
-fn 生成C(路径: &str, 码: &代码对象) -> Result<String, String> {
-    if !码.代码表.is_empty() {
-        return Err("M1 暂不支持函数/类定义（代码表非空）".to_string());
+fn 收集码<'a>(码: &'a 代码对象, 出: &mut Vec<&'a 代码对象>) {
+    出.push(码);
+    for 子 in &码.代码表 {
+        收集码(子, 出);
     }
-    let (常量项, 常量附加) = 常量定义(&码.常量表)?;
+}
+
+/// 把一条字节码映射成（操作码, 操作数）：常量/名字统一到合并后的全局池。
+fn 映射指令(
+    操作码: &操作,
+    当前码: &代码对象,
+    常量基: usize,
+    名称映射: &[usize],
+    id映射: &std::collections::HashMap<usize, usize>,
+    入口: usize,
+) -> Result<(u8, i32), String> {
+    Ok(match 操作码 {
+        操作::装载常量(i) => (0, (常量基 + *i) as i32),
+        操作::装载名称(i) => (1, 名称映射[*i] as i32),
+        操作::存储名称(i) => (2, 名称映射[*i] as i32),
+        操作::装载全局(i) => (3, 名称映射[*i] as i32),
+        操作::存储全局(i) => (4, 名称映射[*i] as i32),
+        操作::装载局部(i) => (5, *i as i32),
+        操作::存储局部(i) => (6, *i as i32),
+        操作::跳转(t) => (12, (入口 + *t) as i32),
+        操作::弹出并假跳转(t) => (13, (入口 + *t) as i32),
+        操作::弹出并真跳转(t) => (14, (入口 + *t) as i32),
+        操作::循环迭代(t) => (21, (入口 + *t) as i32),
+        操作::创建函数 {
+            代码,
+            默认值个数,
+            仅关键字默认值个数,
+            标志,
+            闭包,
+        } => {
+            if *默认值个数 != 0 || *仅关键字默认值个数 != 0 || *标志 != 0 || !闭包.is_empty() {
+                return Err(format!("M3 暂不支持默认值/闭包/生成器：{:?}", 操作码));
+            }
+            let 子: &代码对象 = 当前码
+                .代码表
+                .get(*代码)
+                .ok_or_else(|| "创建函数：代码下标越界".to_string())?;
+            let id = id映射
+                .get(&(子 as *const 代码对象 as usize))
+                .ok_or_else(|| "创建函数：找不到函数对象".to_string())?;
+            (27, (*id - 1) as i32) /* 函数表下标 = 全局 id - 1（0 是模块体） */
+        }
+        _ => 操作编号(操作码).ok_or_else(|| format!("M1 暂不支持操作：{:?}", 操作码))?,
+    })
+}
+
+fn 生成C(路径: &str, 根: &代码对象) -> Result<String, String> {
+    use std::collections::{BTreeMap, HashMap};
+
+    let mut 全部: Vec<&代码对象> = Vec::new();
+    收集码(根, &mut 全部);
+    let mut id映射: HashMap<usize, usize> = HashMap::new();
+    for (i, c) in 全部.iter().enumerate() {
+        id映射.insert(*c as *const 代码对象 as usize, i);
+    }
+
+    // 名字：按字符串去重合并成全局名表，各代码对象保留自己的下标映射。
+    let mut 名表: Vec<String> = Vec::new();
+    let mut 名索引: BTreeMap<String, usize> = BTreeMap::new();
+    let mut 名称映射: Vec<Vec<usize>> = Vec::new();
+    for c in &全部 {
+        let mut m = Vec::new();
+        for n in &c.名称表 {
+            let idx = *名索引.entry(n.clone()).or_insert_with(|| {
+                名表.push(n.clone());
+                名表.len() - 1
+            });
+            m.push(idx);
+        }
+        名称映射.push(m);
+    }
+
+    // 常量：逐代码对象追加到全局常量池。
+    let mut 常量总: Vec<值> = Vec::new();
+    let mut 常量基: Vec<usize> = Vec::new();
+    for c in &全部 {
+        常量基.push(常量总.len());
+        for k in &c.常量表 {
+            常量总.push(k.clone());
+        }
+    }
+    let (常量项, 常量附加) = 常量定义(&常量总)?;
+
+    let mut 操作码: Vec<u8> = Vec::new();
+    let mut 操作数: Vec<i32> = Vec::new();
+    let mut 行号: Vec<i32> = Vec::new();
+    let mut 入口: Vec<usize> = Vec::new();
+    for (ci, c) in 全部.iter().enumerate() {
+        入口.push(操作码.len());
+        for 指 in &c.指令表 {
+            let (op, 参) = 映射指令(&指.操作码, c, 常量基[ci], &名称映射[ci], &id映射, 入口[ci])?;
+            操作码.push(op);
+            操作数.push(参);
+            行号.push(指.行 as i32);
+        }
+    }
+
+    let 函数数 = 全部.len() - 1;
+    let mut 函数项: Vec<String> = Vec::new();
+    for (i, c) in 全部.iter().enumerate().skip(1) {
+        函数项.push(format!(
+            "{{ .入口 = {}, .参数数 = {}, .局部数 = {}, .名称 = {} }}",
+            入口[i],
+            c.参数个数,
+            c.变量名表.len(),
+            c文本(&c.名称)
+        ));
+    }
+    if 函数项.is_empty() {
+        函数项.push("{ .入口 = 0, .参数数 = 0, .局部数 = 0, .名称 = \"\" }".to_string());
+    }
+
     let mut 出 = String::new();
     let _ = writeln!(出, "/* 由 嵌入式/导出器 生成，勿手改。源文件：{} */", 路径);
     let _ = writeln!(出, "#include \"sy_program.h\"");
     let _ = writeln!(出);
     出.push_str(&常量附加);
-
-    let mut 操作码 = Vec::new();
-    let mut 操作数 = Vec::new();
-    let mut 行号 = Vec::new();
-    for 指 in &码.指令表 {
-        let (op, 参) = 操作编号(&指.操作码)
-            .ok_or_else(|| format!("M1 暂不支持操作：{:?}", 指.操作码))?;
-        操作码.push(op);
-        操作数.push(参);
-        行号.push(指.行 as i32);
-    }
-
-    let _ = writeln!(出, "static const char* const 名表[] = {{ {} }};",
-        if 码.名称表.is_empty() { "空指针".to_string() } else {
-            码.名称表.iter().map(|n| c文本(n)).collect::<Vec<_>>().join(", ")
-        });
+    let _ = writeln!(
+        出,
+        "static const char* const 名表[] = {{ {} }};",
+        if 名表.is_empty() {
+            "空指针".to_string()
+        } else {
+            名表.iter().map(|n| c文本(n)).collect::<Vec<_>>().join(", ")
+        }
+    );
     let _ = writeln!(出, "static const sy_值 常量表[] = {{ {} }};", 常量项.join(", "));
-    let _ = writeln!(出, "static const unsigned char 操作码表[] = {{ {} }};",
-        操作码.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(", "));
-    let _ = writeln!(出, "static const int 操作数表[] = {{ {} }};",
-        操作数.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(", "));
-    let _ = writeln!(出, "static const int 行表[] = {{ {} }};",
-        行号.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(", "));
+    let _ = writeln!(
+        出,
+        "static const unsigned char 操作码表[] = {{ {} }};",
+        操作码.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(", ")
+    );
+    let _ = writeln!(
+        出,
+        "static const int 操作数表[] = {{ {} }};",
+        操作数.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(", ")
+    );
+    let _ = writeln!(
+        出,
+        "static const int 行表[] = {{ {} }};",
+        行号.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(", ")
+    );
+    let _ = writeln!(出, "static const sy_函数 函数表[] = {{ {} }};", 函数项.join(", "));
     let _ = writeln!(出);
     let _ = writeln!(出, "const sy_程序 SY_主程序 = {{");
     let _ = writeln!(出, "    .名表 = 名表,");
-    let _ = writeln!(出, "    .名字数 = {},", 码.名称表.len());
+    let _ = writeln!(出, "    .名字数 = {},", 名表.len());
     let _ = writeln!(出, "    .常量表 = 常量表,");
-    let _ = writeln!(出, "    .常量数 = {},", 码.常量表.len());
+    let _ = writeln!(出, "    .常量数 = {},", 常量总.len());
     let _ = writeln!(出, "    .操作码 = 操作码表,");
     let _ = writeln!(出, "    .操作数 = 操作数表,");
     let _ = writeln!(出, "    .行号 = 行表,");
-    let _ = writeln!(出, "    .指令数 = {},", 码.指令表.len());
+    let _ = writeln!(出, "    .指令数 = {},", 操作码.len());
+    let _ = writeln!(出, "    .函数表 = 函数表,");
+    let _ = writeln!(出, "    .函数数 = {},", 函数数);
     let _ = writeln!(出, "}};");
     Ok(出)
 }
