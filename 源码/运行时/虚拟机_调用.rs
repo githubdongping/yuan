@@ -133,7 +133,7 @@ impl 虚拟机 {
         关键字实参: Vec<(String, 值)>,
     ) -> Result<值, 运行时错误> {
         let 代码值 = f.代码.clone();
-        let mut 帧 = 帧::新建(代码值.clone(), f.全局变量表.clone(), f.闭包.clone());
+        let mut 帧 = self.取帧(代码值.clone(), f.全局变量表.clone(), f.闭包.clone());
         self.绑定实参(&代码值, &f.默认值, &f.关键字默认值, 实参, 关键字实参, &mut 帧)?;
                 let 性能已开始 = if self.性能.is_some() { Some(std::time::Instant::now()) } else { None };
         // 性能剖析未开启时不要构造键（每次调用两次 String 克隆 + format 分配，是热路径开销）。
@@ -1023,7 +1023,7 @@ impl 虚拟机 {
             .last()
             .map(|f| f.全局变量表.clone())
             .unwrap_or_else(|| self.全局变量表.clone());
-        let mut 帧 = 帧::新建(代码值.clone(), 全局表, Vec::new());
+        let mut 帧 = self.取帧(代码值.clone(), 全局表, Vec::new());
         帧.类命名空间 = Some(命名空间.clone());
         let 基准 = self.帧列表.len();
         self.帧列表.push(帧);

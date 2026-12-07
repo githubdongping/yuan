@@ -545,7 +545,7 @@ impl 虚拟机 {
         关键字实参: Vec<(String, 值)>,
     ) -> Result<值, 运行时错误> {
         let 代码值 = f.代码.clone();
-        let mut 帧 = 帧::新建(代码值.clone(), f.全局变量表.clone(), f.闭包.clone());
+        let mut 帧 = self.取帧(代码值.clone(), f.全局变量表.clone(), f.闭包.clone());
         self.绑定实参(&代码值, &f.默认值, &f.关键字默认值, 实参, 关键字实参, &mut 帧)?;
         帧.生成器 = true;
         let g = Rc::new(RefCell::new(生成器对象 {

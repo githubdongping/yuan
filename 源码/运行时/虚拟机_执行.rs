@@ -20,7 +20,7 @@ impl 虚拟机 {
     }
 
     pub fn 运行代码(&mut self, 代码值: Rc<代码对象>) -> Result<值, 运行时错误> {
-        let 帧 = 帧::新建(代码值, self.全局变量表.clone(), Vec::new());
+        let 帧 = self.取帧(代码值, self.全局变量表.clone(), Vec::new());
         let 基准 = self.帧列表.len();
         self.帧列表.push(帧);
         let r = self.运行(基准);
@@ -173,7 +173,7 @@ impl 虚拟机 {
                     let f = self.帧列表.pop().unwrap();
                     if self.保留已完成 {
                         self.已完成 = Some(f);
-                    }
+                    } else { self.归还帧(f); }
                     if self.帧列表.len() <= 基准 {
                         结果值2 = v;
                     } else {
@@ -710,7 +710,7 @@ impl 虚拟机 {
                     self.生成器已完成 = true;
                     if self.保留已完成 {
                         self.已完成 = Some(f);
-                    }
+                    } else { self.归还帧(f); }
                     return Ok(流程::Suspend);
                 }
                 return Ok(流程::返回(v));

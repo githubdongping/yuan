@@ -110,6 +110,47 @@ pub struct 帧 {
     pub 已处理异常: Vec<值>,
 }
 
+impl 虚拟机 {
+    /// 从池里取一个可复用帧（避免每次调用都分配栈/局部数组）。
+    pub(crate) fn 取帧(
+        &mut self,
+        代码值: Rc<代码对象>,
+        全局表: Rc<RefCell<HashMap<String, 值>>>,
+        闭包: Vec<Rc<RefCell<值>>>,
+    ) -> 帧 {
+        let 局部表长度 = 代码值.变量名表.len();
+        if let Some(mut f) = self.帧池.pop() {
+            f.代码 = 代码值;
+            f.程序计数器 = 0;
+            f.栈.clear();
+            f.局部.clear();
+            f.局部.resize(局部表长度, 值::未绑定);
+            f.单元.clear();
+            f.单元.extend(闭包);
+            let 单元数 = f.代码.单元变量表.len();
+            for _ in 0..单元数 {
+                f.单元.push(Rc::new(RefCell::new(值::空)));
+            }
+            f.处理器.clear();
+            f.全局变量表 = 全局表;
+            f.生成器 = false;
+            f.等待目标 = None;
+            f.类命名空间 = None;
+            f.类项.clear();
+            f.已处理异常.clear();
+            return f;
+        }
+        帧::新建(代码值, 全局表, 闭包)
+    }
+
+    /// 归还帧到池（上限 256，防止无限增长）。
+    pub(crate) fn 归还帧(&mut self, f: 帧) {
+        if self.帧池.len() < 256 {
+            self.帧池.push(f);
+        }
+    }
+}
+
 impl 帧 {
     fn 新建(
         代码值: Rc<代码对象>,
@@ -213,6 +254,8 @@ pub struct 虚拟机 {
     pub 上次错误: Option<运行时错误>,
     /// 最近一个执行完毕的帧（`执行类体` 用它取类命名空间）。
     pub 已完成: Option<帧>,
+    /// 帧复用池：`返回` 弹出的帧放这里，下次调用复用其栈/局部数组。
+    pub 帧池: Vec<帧>,
     /// 交互模式：记录模块层最后一个被丢弃的表达式值，供 REPL 回显。
     pub 交互回显: bool,
     /// 性能分析状态；`性能分析.开始()` 时置为 Some。
@@ -307,6 +350,7 @@ impl 虚拟机 {
             最大深度: 200,
             上次错误: None,
             已完成: None,
+            帧池: Vec::new(),
             交互回显: false,
             性能: None,
             上次弹出: None,
