@@ -4070,6 +4070,21 @@ print(分类(点(3, 4)))
 print(分类(42))
 """
 
+CASES['224_异步生成器'] = r"""
+import asyncio
+
+async def 计数(n):
+    for i in range(n):
+        yield i
+
+async def 主():
+    async for 值 in 计数(3):
+        print(值)
+    return 7
+
+print(asyncio.run(主()))
+"""
+
 for name, code in CASES.items():
     src = os.path.join(tmp, name + '.py')
     io.open(src, 'w', encoding='utf-8', newline='').write(code)

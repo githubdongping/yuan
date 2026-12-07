@@ -577,6 +577,11 @@ impl 虚拟机 {
             }
             操作::取异步迭代器 => {
                 let v = 弹出!();
+                // 原生异步生成器（`异步 定义` + `让出`）自己就是异步迭代器。
+                if matches!(&v, 值::生成器(_)) {
+                    帧!().栈.push(v);
+                    return Ok(流程::继续);
+                }
                 match self.取属性(&v, "__异步迭代__") {
                     Ok(f) => {
                         let r = self.调用值(&f, vec![], vec![])?;
@@ -592,6 +597,21 @@ impl 虚拟机 {
             }
             操作::异步循环迭代(目标2) => {
                 let 迭代项 = 帧!().栈.last().cloned().unwrap_or(值::空);
+                // 原生异步生成器：直接恢复它的帧，让出即取值、返回即结束。
+                if let 值::生成器(g) = &迭代项 {
+                    let g = g.clone();
+                    match self.恢复生成器(&g)? {
+                        Some(v) => {
+                            帧!().栈.push(v);
+                            return Ok(流程::继续);
+                        }
+                        None => {
+                            帧!().栈.pop();
+                            帧!().程序计数器 = 目标2;
+                            return Ok(流程::继续);
+                        }
+                    }
+                }
                 let next = self.取属性(&迭代项, "__异步下一个__")?;
                 let 可等待值 = match self.调用值(&next, vec![], vec![]) {
                     Ok(v) => v,
