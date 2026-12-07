@@ -106,6 +106,24 @@ def 主():
     码, 输出 = 跑(exe, ["包", "安装", 来源, "~1.2"], 临时, 环境)
     记("波浪约束可安装", 码 == 0 and "已安装" in 输出, 输出.strip()[:120])
 
+    # ---- 发布清单（sha256）----
+    发布目录 = os.path.join(临时, "发布")
+    码, 输出 = 跑(exe, ["包", "发布", 来源, 发布目录], 临时, 环境)
+    记("发布生成压缩包", 码 == 0 and "发布：" in 输出, 输出.strip()[-120:])
+
+    清单路径 = os.path.join(发布目录, "发布.json")
+    import json
+    清单 = json.load(open(清单路径, encoding="utf-8")) if os.path.exists(清单路径) else {}
+    记("发布清单字段齐全", 清单.get("名称") == "问候" and 清单.get("版本") == "1.2.0"
+       and 清单.get("字节", 0) > 0 and len(清单.get("sha256", "")) == 64,
+       str(清单)[:120])
+
+    包路径 = os.path.join(发布目录, 清单.get("文件", ""))
+    import hashlib
+    记("清单 sha256 与文件一致",
+       os.path.exists(包路径) and hashlib.sha256(open(包路径, "rb").read()).hexdigest() == 清单.get("sha256"),
+       str(清单.get("sha256", ""))[:16])
+
     # ---- .ypk（ZIP 存储格式）打包与安装 ----
     包文件 = os.path.join(临时, "问候.ypk")
     码, 输出 = 跑(exe, ["包", "打包", 来源, 包文件], 临时, 环境)

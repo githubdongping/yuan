@@ -446,7 +446,7 @@ pub fn 安装压缩包(根: &Path, 包文件: &Path) -> Result<String, String> {
     结果
 }
 
-/// 命令行入口：`源语言 包 安装|列表|卸载|冻结 …`。返回进程退出码。
+/// 命令行入口：`源语言 包 打包|发布|安装|列表|卸载|冻结|锁定 …`。返回进程退出码。
 pub fn 命令(参数: &[String]) -> Result<(), String> {
     let 根 = 包根();
     let 子命令 = 参数.first().map(|s| s.as_str()).unwrap_or("");
@@ -484,6 +484,31 @@ pub fn 命令(参数: &[String]) -> Result<(), String> {
             println!("安装根：{}", 根.display());
             Ok(())
         }
+        "发布" | "publish" => {
+            let 目录 = 参数.get(1).ok_or("用法：源语言 包 发布 <目录> [输出目录]")?;
+            let (名称, 版本, _) = 读清单(Path::new(目录))?;
+            let 输出目录 = PathBuf::from(参数.get(2).map(|s| s.as_str()).unwrap_or("发布"));
+            std::fs::create_dir_all(&输出目录).map_err(|e| format!("建目录失败：{}", e))?;
+            let 包文件 = 输出目录.join(format!("{}-{}.ypk", 名称, 版本));
+            let 消息 = 打包(Path::new(目录), &包文件)?;
+            let 数据 =
+                std::fs::read(&包文件).map_err(|e| format!("读压缩包失败 {}：{}", 包文件.display(), e))?;
+            let 摘要 = crate::标准库::标准库_哈希::哈希摘要(&数据);
+            let 十六进制: String = 摘要.iter().map(|b| format!("{:02x}", b)).collect();
+            let 清单 = format!(
+                "{{ \"名称\": \"{}\", \"版本\": \"{}\", \"文件\": \"{}\", \"sha256\": \"{}\", \"字节\": {} }}\n",
+                名称,
+                版本,
+                包文件.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default(),
+                十六进制,
+                数据.len()
+            );
+            std::fs::write(输出目录.join("发布.json"), 清单)
+                .map_err(|e| format!("写发布.json 失败：{}", e))?;
+            println!("{}", 消息);
+            println!("发布：{} sha256={}", 包文件.display(), 十六进制);
+            Ok(())
+        }
         "列表" | "list" => {
             println!("安装根：{}", 根.display());
             let 包集 = 列出(&根);
@@ -509,7 +534,7 @@ pub fn 命令(参数: &[String]) -> Result<(), String> {
             println!("锁定：项目锁.json 与已安装版本一致");
             Ok(())
         }
-        _ => Err("用法：源语言 包 打包|安装|列表|卸载|冻结|锁定 …".to_string()),
+        _ => Err("用法：源语言 包 打包|发布|安装|列表|卸载|冻结|锁定 …".to_string()),
     }
 }
 
