@@ -177,14 +177,33 @@ impl 虚拟机 {
                     if self.帧列表.len() <= 基准 {
                         结果值2 = v;
                     } else {
-                        self.帧列表.last_mut().unwrap().栈.push(v);
+                        let 帧2 = self.帧列表.last_mut().unwrap();
+                        帧2.栈.push(v);
+                        // `异步 使用` 进入：进入结果之后紧跟退出对象。
+                        if let Some(退出值) = self.待压退出.take() {
+                            帧2.栈.push(退出值);
+                        }
+                        if self.待弃结果 {
+                            帧2.栈.pop();
+                            self.待弃结果 = false;
+                        }
                     }
                 }
                 Err(错误值) => {
                     // 尝试在当前帧处理异常。
-                    match self.处理异常(错误值)? {
+                    match self.处理异常(错误值.clone())? {
                         Some(()) => continue,
                         None => {
+                            // 异步循环的子协程抛 StopAsyncIteration：跳出循环。
+                            if 错误值.异常类型.as_ref() == "StopAsyncIteration" {
+                                if let Some((_, 目标2)) = self.异步循环栈.pop() {
+                                    if let Some(f) = self.帧列表.last_mut() {
+                                        f.栈.pop();
+                                        f.程序计数器 = 目标2;
+                                    }
+                                    continue;
+                                }
+                            }
                             self.帧列表.truncate(基准);
                             return Err(self
                                 .上次错误
@@ -574,18 +593,43 @@ impl 虚拟机 {
             操作::异步循环迭代(目标2) => {
                 let 迭代项 = 帧!().栈.last().cloned().unwrap_or(值::空);
                 let next = self.取属性(&迭代项, "__异步下一个__")?;
-                let step = self
-                    .调用值(&next, vec![], vec![])
-                    .and_then(|可等待值| self.等待值(可等待值));
-                match step {
-                    Ok(v) => {
-                        帧!().栈.push(v);
-                    }
+                let 可等待值 = match self.调用值(&next, vec![], vec![]) {
+                    Ok(v) => v,
                     Err(e) if e.异常类型.as_ref() == "StopAsyncIteration" => {
                         帧!().栈.pop();
                         帧!().程序计数器 = 目标2;
+                        return Ok(流程::继续);
                     }
                     Err(e) => return Err(e),
+                };
+                // 协程对象：把它的帧压进来当子帧（与 `等待` 同一条路径）。
+                // 正常结束由 `返回` 把结果压回本帧栈；异常走 `处理异常` 的
+                // 「等待子帧」回收，再由 `运行` 的错误分支识别 StopAsyncIteration。
+                let 是活协程 = match &可等待值 {
+                    值::生成器(g) => {
+                        let b = g.borrow();
+                        !b.已完成 && b.是协程
+                    }
+                    _ => false,
+                };
+                if 是活协程 {
+                    let g = match &可等待值 {
+                        值::生成器(g) => g.clone(),
+                        _ => unreachable!(),
+                    };
+                    let 帧值 = g.borrow_mut().帧.take();
+                    match 帧值 {
+                        Some(mut f) => {
+                            f.生成器 = false;
+                            f.等待目标 = Some(g.clone());
+                            self.异步循环栈.push((g.clone(), 目标2));
+                            self.帧列表.push(f);
+                        }
+                        None => 帧!().栈.push(值::空),
+                    }
+                } else {
+                    let v = self.等待值(可等待值)?;
+                    帧!().栈.push(v);
                 }
             }
             操作::循环迭代(目标2) => {
@@ -622,6 +666,12 @@ impl 虚拟机 {
                     b.已完成 = true;
                     b.返回值 = Some(v.clone());
                     b.帧 = None;
+                    drop(b);
+                    if let Some((顶部, _)) = self.异步循环栈.last() {
+                        if Rc::ptr_eq(顶部, &g) {
+                            self.异步循环栈.pop();
+                        }
+                    }
                 }
                 // 生成器帧的「返回」表示迭代结束，不返回值。
                 let 是否生成值 = self
@@ -1008,15 +1058,24 @@ impl 虚拟机 {
                 let 进入值 = self.取属性(&上下文值, "__异步进入__")?;
                 let exit = self.取属性(&上下文值, "__异步退出__")?;
                 let 已进入 = self.调用值(&进入值, vec![], vec![])?;
-                let 结果值2 = self.等待值(已进入)?;
-                // 栈序：先压 `__进入异步__` 的结果，再压退出可调用对象。
-                帧!().栈.push(结果值2);
-                帧!().栈.push(exit);
+                if self.压协程子帧(已进入.clone())? {
+                    // 子帧跑完后 `返回` 会把进入结果压栈，随后补压退出对象。
+                    self.待压退出 = Some(exit);
+                } else {
+                    let 结果值2 = self.等待值(已进入)?;
+                    // 栈序：先压 `__异步进入__` 的结果，再压退出可调用对象。
+                    帧!().栈.push(结果值2);
+                    帧!().栈.push(exit);
+                }
             }
             操作::结束异步使用 { 退出槽 } => {
                 let exit = 帧!().局部.get(退出槽).cloned().unwrap_or(值::空);
                 let r = self.调用值(&exit, vec![值::空, 值::空, 值::空], vec![])?;
-                self.等待值(r)?;
+                if self.压协程子帧(r.clone())? {
+                    self.待弃结果 = true;
+                } else {
+                    self.等待值(r)?;
+                }
             }
             操作::结束使用 { 退出槽 } => {
                 let exit = 帧!().局部.get(退出槽).cloned().unwrap_or(值::空);

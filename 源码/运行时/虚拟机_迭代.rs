@@ -485,6 +485,31 @@ impl 虚拟机 {
         }
     }
 
+    /// 把协程对象压成子帧（与 `等待` 同一条路径）。成功压入返回 true；
+    /// 不是「活协程」返回 false，由调用方走普通值/驱动路径。
+    pub(super) fn 压协程子帧(&mut self, 可等待值: 值) -> Result<bool, 运行时错误> {
+        let g = match &可等待值 {
+            值::生成器(g) => {
+                let b = g.borrow();
+                if b.已完成 || !b.是协程 {
+                    return Ok(false);
+                }
+                g.clone()
+            }
+            _ => return Ok(false),
+        };
+        let 帧值 = g.borrow_mut().帧.take();
+        match 帧值 {
+            Some(mut f) => {
+                f.生成器 = false;
+                f.等待目标 = Some(g);
+                self.帧列表.push(f);
+                Ok(true)
+            }
+            None => Ok(false),
+        }
+    }
+
     /// 驱动一个等待对象（`等待` 的值）：协程跑到结束返回结果，其他值原样返回。
     pub fn 等待值(&mut self, v: 值) -> Result<值, 运行时错误> {
         match v {

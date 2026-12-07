@@ -4011,6 +4011,41 @@ print(format("中", "*^9"))
 print(format(3.14159, ",.2f"))
 """
 
+CASES['222_异步循环与异步使用'] = r"""
+import asyncio
+
+class 源:
+    def __init__(self):
+        self.序号 = 0
+    def __aiter__(self):
+        return self
+    async def __anext__(self):
+        self.序号 = self.序号 + 1
+        if self.序号 > 3:
+            raise StopAsyncIteration("完")
+        return self.序号 * 100
+
+class 资源:
+    def __init__(self, 名):
+        self.名 = 名
+    async def __aenter__(self):
+        print("进入 " + self.名)
+        return self
+    async def __aexit__(self, 类型项, 值项, 回溯项):
+        print("退出 " + self.名)
+        return False
+
+async def 主():
+    合计 = 0
+    async for 值 in 源():
+        合计 = 合计 + 值
+    print(合计)
+    async with 资源("甲") as r:
+        print("主体 " + r.名)
+
+asyncio.run(主())
+"""
+
 for name, code in CASES.items():
     src = os.path.join(tmp, name + '.py')
     io.open(src, 'w', encoding='utf-8', newline='').write(code)
