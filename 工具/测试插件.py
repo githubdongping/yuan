@@ -60,6 +60,15 @@ def 找解释器():
         "ba7816bf",
         "未知算法： 不支持的哈希算法：crc32",
     ],
+    "网络请求.y": [
+        "200",
+        "你好，网络",
+        "你好，网络",
+        "甲",
+        "8080",
+        "/乙",
+        "q=1",
+    ],
     "数据库.y": [
         '表名 ["人"]',
         '全部 [["甲"], ["乙"], ["丙"], ["丁"]]',
@@ -88,8 +97,9 @@ def 主():
             continue
         源 = os.path.join(根, "插件", "示例", 文件)
         目标 = os.path.join(输出目录, 文件[:-2] + ".dll")
+        额外 = ["-lws2_32"] if 文件 == "网络请求.c" else []
         r = subprocess.run(
-            [gcc, "-shared", "-std=c99", "-O2", "-I", 运行时, 源, "-o", 目标],
+            [gcc, "-shared", "-std=c99", "-O2", "-I", 运行时, 源, "-o", 目标] + 额外,
             capture_output=True,
             text=True,
         )
@@ -101,6 +111,27 @@ def 主():
     环境["源语言插件路径"] = 输出目录
     通过 = 0
     失败 = []
+    # 本地 HTTP 服务（网络请求用例用）：127.0.0.1 随机端口，响应固定正文。
+    import threading
+    from http.server import BaseHTTPRequestHandler, HTTPServer
+
+    class 处理器(BaseHTTPRequestHandler):
+        def do_GET(self):
+            体 = "你好，网络".encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "text/plain; charset=utf-8")
+            self.send_header("Content-Length", str(len(体)))
+            self.end_headers()
+            self.wfile.write(体)
+
+        def log_message(self, *args):
+            pass
+
+    服务 = HTTPServer(("127.0.0.1", 0), 处理器)
+    线程 = threading.Thread(target=服务.serve_forever, daemon=True)
+    线程.start()
+    环境["源语言测试网址"] = "http://127.0.0.1:%d/页" % 服务.server_port
+
     for 名, 预期 in 期望.items():
         源 = os.path.join(用例目录, 名)
         if not os.path.exists(源):
