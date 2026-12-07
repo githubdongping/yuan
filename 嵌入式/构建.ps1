@@ -1,4 +1,4 @@
-# 嵌入式构建 —— 导出 .y 为 C，再按目标平台编译（M6）。
+﻿# 嵌入式构建 —— 导出 .y 为 C，再按目标平台编译（M6）。
 #
 # 用法：
 #   pwsh -File 嵌入式/构建.ps1 -程序 测试/嵌入式/050_串口打印.y            # 宿主跑（gcc）
@@ -12,7 +12,8 @@ param(
     [ValidateSet("主机", "qemu", "stm32f4", "esp32")] [string]$目标 = "主机",
     [string]$输出目录 = "构建/嵌入式",
     [switch]$运行,
-    [switch]$只检查
+    [switch]$只检查,
+    [switch]$内存报告
 )
 
 $ErrorActionPreference = "Stop"
@@ -23,6 +24,10 @@ $导出器 = "嵌入式/导出器/target/debug/导出器.exe"
 if (-not (Test-Path $导出器)) {
     cargo build --manifest-path 嵌入式/导出器/Cargo.toml
     if ($LASTEXITCODE -ne 0) { throw "导出器编译失败" }
+}
+if ($内存报告) {
+    & $导出器 $程序 --内存报告
+    exit $LASTEXITCODE
 }
 New-Item -ItemType Directory -Force $输出目录 | Out-Null
 $C文件 = Join-Path $输出目录 "程序.c"

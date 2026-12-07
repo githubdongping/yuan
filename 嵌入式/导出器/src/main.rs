@@ -38,9 +38,10 @@ fn 操作名(操作: &操作) -> String {
 }
 
 fn 用法() {
-    eprintln!("用法：导出器 <文件.y> [--反汇编 | --输出 <输出.c>]");
+    eprintln!("用法：导出器 <文件.y> [--反汇编 | --输出 <输出.c> | --内存报告]");
     eprintln!("  --反汇编       打印与桌面 `源语言.exe --反汇编` 完全一致的反汇编文本");
     eprintln!("  --输出 <路径>  生成嵌入式运行时约定格式的 C 源码（M1 子集）");
+    eprintln!("  --内存报告     估算生成的静态数据与运行时堆占用");
 }
 
 /// 导出用操作码编号（与 `嵌入式/运行时/sy_program.h` 中的 `SY_操作_*` 一一对应）。
@@ -608,11 +609,101 @@ fn 生成C(路径: &str, 根: &代码对象) -> Result<String, String> {
     Ok(出)
 }
 
+/// 估算一次导出在 MCU 上占用的静态数据与固定运行时池。
+fn 内存报告(路径: &str, 根: &代码对象) -> String {
+    let mut 码 = Vec::new();
+    收集码(根, &mut 码);
+
+    let mut 指令数 = 0usize;
+    let mut 常量数 = 0usize;
+    let mut 常量字节 = 0usize;
+    let mut 名称表 = BTreeMap::<String, usize>::new();
+    let mut 局部槽最大 = 0usize;
+    for c in &码 {
+        指令数 += c.指令表.len();
+        局部槽最大 = 局部槽最大.max(c.变量名表.len());
+        for k in &c.常量表 {
+            常量数 += 1;
+            常量字节 += match k {
+                值::文本(s) => s.len() + 1,
+                _ => 16,
+            };
+        }
+        for n in c.名称表.iter().chain(c.变量名表.iter()) {
+            *名称表.entry(n.clone()).or_insert(0) += 1;
+        }
+    }
+    let 名称字节: usize = 名称表.keys().map(|n| n.len() + 1).sum();
+    // 运行时是「uint8 操作码[] + int32 操作数[]」平行数组，每条 5 字节。
+    let 指令字节 = 指令数 * 5;
+    let 静态合计 = 指令字节 + 常量字节 + 名称字节;
+
+    let 配置 = 读配置();
+    let 堆 = 配置.get("SY_堆大小").copied().unwrap_or(0);
+    let 文本池 = 配置.get("SY_文本池大小").copied().unwrap_or(0);
+    let 列表池 = 配置
+        .get("SY_列表槽")
+        .copied()
+        .unwrap_or(0)
+        * 16usize;
+
+    let mut 行 = Vec::new();
+    行.push(format!("程序：{}", 路径));
+    行.push(format!("函数对象：{} 个（最深层局部槽 {} 个）", 码.len(), 局部槽最大));
+    行.push(format!("指令：{} 条 / {} 字节（5 字节/条）", 指令数, 指令字节));
+    行.push(format!("常量池：{} 个 / {} 字节", 常量数, 常量字节));
+    行.push(format!("名称表：{} 个 / {} 字节（去重后）", 名称表.len(), 名称字节));
+    行.push(format!("静态数据合计：{} 字节（约 {:.1} KB）", 静态合计, 静态合计 as f64 / 1024.0));
+    行.push(format!(
+        "固定池：堆 {} 字节、文本池 {} 字节、列表池 {} 字节",
+        堆, 文本池, 列表池
+    ));
+    行.join("\n")
+}
+
+/// 从 `嵌入式/运行时/sy_config.h` 读 `#define SY_xxx 数字`。
+fn 读配置() -> BTreeMap<String, usize> {
+    let mut 出 = BTreeMap::new();
+    let mut 候选 = Vec::new();
+    if let Ok(exe) = std::env::current_exe() {
+        let mut p = exe.as_path();
+        for _ in 0..6 {
+            if let Some(父) = p.parent() {
+                p = 父;
+                候选.push(p.join("嵌入式/运行时/sy_config.h"));
+                候选.push(p.join("运行时/sy_config.h"));
+            } else {
+                break;
+            }
+        }
+    }
+    候选.push(std::path::PathBuf::from("嵌入式/运行时/sy_config.h"));
+    for 路径 in 候选 {
+        let Ok(文本) = std::fs::read_to_string(&路径) else { continue };
+        for 行 in 文本.lines() {
+            let 行 = 行.trim();
+            let Some(余) = 行.strip_prefix("#define SY_") else { continue };
+            let mut 部件 = 余.split_whitespace();
+            let Some(名) = 部件.next() else { continue };
+            let Some(值) = 部件.next() else { continue };
+            let 值 = 值.trim_end_matches('u').trim_end_matches('U');
+            if let Ok(n) = 值.parse::<usize>() {
+                出.insert(format!("SY_{}", 名), n);
+            }
+        }
+        if !出.is_empty() {
+            break;
+        }
+    }
+    出
+}
+
 fn main() -> ExitCode {
     let 实参: Vec<String> = std::env::args().skip(1).collect();
 
     let mut 文件名: Option<String> = None;
     let mut 要反汇编 = false;
+    let mut 要内存报告 = false;
     let mut 输出路径: Option<String> = None;
     let mut 等输出 = false;
     for a in &实参 {
@@ -623,6 +714,7 @@ fn main() -> ExitCode {
         }
         match a.as_str() {
             "--反汇编" | "--dis" => 要反汇编 = true,
+            "--内存报告" | "--mem" => 要内存报告 = true,
             "--输出" | "-o" => 等输出 = true,
             "-h" | "--帮助" | "--help" => {
                 用法();
@@ -689,6 +781,11 @@ fn main() -> ExitCode {
 
     if 要反汇编 {
         println!("{}", 代码值.反汇编文本());
+        return ExitCode::SUCCESS;
+    }
+
+    if 要内存报告 {
+        println!("{}", 内存报告(&路径, &代码值));
         return ExitCode::SUCCESS;
     }
 
