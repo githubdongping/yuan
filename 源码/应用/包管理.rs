@@ -48,6 +48,82 @@ fn 清单字段(文本: &str, 键: &str) -> Option<String> {
     None
 }
 
+/// 从清单文本里取出一个字符串数组字段（如 `"权限": ["文件读", "网络"]`）。
+fn 清单数组(文本: &str, 键: &str) -> Vec<String> {
+    let 位置值 = match 文本.find(&format!("\"{}\"", 键)) {
+        Some(p) => p,
+        None => return Vec::new(),
+    };
+    let 余下 = &文本[位置值..];
+    let 起 = match 余下.find('[') {
+        Some(p) => p,
+        None => return Vec::new(),
+    };
+    let 止 = match 余下[起..].find(']') {
+        Some(p) => 起 + p,
+        None => return Vec::new(),
+    };
+    let 内容 = &余下[起 + 1..止];
+    let mut 结果 = Vec::new();
+    let mut 当前 = String::new();
+    let mut 在串 = false;
+    for c in 内容.chars() {
+        match c {
+            '"' => {
+                if 在串 {
+                    结果.push(当前.trim().to_string());
+                    当前.clear();
+                }
+                在串 = !在串;
+            }
+            _ if 在串 => 当前.push(c),
+            _ => {}
+        }
+    }
+    结果.retain(|x| !x.is_empty());
+    结果
+}
+
+/// 读一个包的完整清单：`(名称, 版本, 入口, 权限)`。
+pub fn 读清单完整(包目录: &Path) -> Result<(String, String, String, Vec<String>), String> {
+    let 路径 = 包目录.join("包清单.json");
+    let 原文 = std::fs::read_to_string(&路径)
+        .map_err(|e| format!("读不到 {}：{}", 路径.display(), e))?;
+    let 名称 = 清单字段(&原文, "名称")
+        .ok_or_else(|| format!("{} 缺少「名称」字段", 路径.display()))?;
+    let 版本 = 清单字段(&原文, "版本").unwrap_or_else(|| "0.0.0".to_string());
+    let 入口 = 清单字段(&原文, "入口").unwrap_or_else(|| "__init__.y".to_string());
+    let 权限 = 清单数组(&原文, "权限");
+    Ok((名称, 版本, 入口, 权限))
+}
+
+/// 安装根下的允许清单：`<根>/允许.txt`，每行一个权限名，`#` 开头为注释。
+pub fn 允许清单(根: &Path) -> Vec<String> {
+    let 路径 = 根.join("允许.txt");
+    let 原文 = match std::fs::read_to_string(&路径) {
+        Ok(s) => s,
+        Err(_) => return Vec::new(),
+    };
+    let mut 结果 = Vec::new();
+    for 行 in 原文.lines() {
+        let 名 = 行.trim();
+        if 名.is_empty() || 名.starts_with('#') {
+            continue;
+        }
+        结果.push(名.to_string());
+    }
+    结果
+}
+
+/// 校验包声明的权限都在允许清单里；返回第一个缺失的权限名。
+fn 缺失权限(根: &Path, 权限: &[String]) -> Option<String> {
+    if 权限.is_empty() {
+        return None;
+    }
+    let 允许 = 允许清单(根);
+    权限.iter().find(|p| !允许.contains(p)).cloned()
+}
+
 /// 读一个包的清单：返回 `(名称, 版本, 入口)`。
 pub fn 读清单(包目录: &Path) -> Result<(String, String, String), String> {
     let 路径 = 包目录.join("包清单.json");
@@ -92,6 +168,16 @@ pub fn 安装到(根: &Path, 来源: &Path) -> Result<String, String> {
     }
     std::fs::create_dir_all(根).map_err(|e| format!("建安装根失败：{}", e))?;
     递归复制(来源, &目标)?;
+    let (_, _, _, 权限) = 读清单完整(&目标)?;
+    if let Some(缺) = 缺失权限(根, &权限) {
+        let _ = std::fs::remove_dir_all(&目标);
+        return Err(format!(
+            "包 {} 需要权限“{}”，未在允许清单中（{}/允许.txt）",
+            名称,
+            缺,
+            根.display()
+        ));
+    }
     Ok(format!("已安装 {} {}", 名称, 版本))
 }
 
@@ -516,7 +602,13 @@ pub fn 命令(参数: &[String]) -> Result<(), String> {
                 println!("（还没有安装任何包）");
             }
             for (名称, 版本) in 包集 {
-                println!("{} {}", 名称, 版本);
+                let 目录 = 根.join(&名称);
+                let 权限 = 读清单完整(&目录).map(|x| x.3).unwrap_or_default();
+                if 权限.is_empty() {
+                    println!("{} {}", 名称, 版本);
+                } else {
+                    println!("{} {} [权限: {}]", 名称, 版本, 权限.join(","));
+                }
             }
             Ok(())
         }
