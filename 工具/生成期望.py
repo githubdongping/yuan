@@ -4189,6 +4189,13 @@ print(len(乙.__mro__))
 print(乙.__mro__[0] is 乙)
 print(type(乙.__mro__) is tuple)
 """
+CASES['231_模块名称属性'] = r'''import math
+import sys as 系
+print(len(math.__name__) > 0)
+print(系.__name__ != '')
+print(type(math.__name__) is str)
+print(math.sqrt(16))
+'''
 
 for name, code in CASES.items():
     src = os.path.join(tmp, name + '.py')

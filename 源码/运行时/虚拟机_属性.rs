@@ -187,8 +187,13 @@ impl 虚拟机 {
                 ))
             }
             值::模块(m) => {
-                if let Some(v) = m.borrow().字典字段.borrow().get(名称) {
+                let 模块副本 = m.borrow();
+                if let Some(v) = 模块副本.字典字段.borrow().get(名称) {
                     return Ok(v.clone());
+                }
+                // CPython 的 `module.__name__`：模块名由构造时记录，不占命名空间。
+                if 名称 == "__名称__" || 名称 == "__name__" {
+                    return Ok(值::文本(Rc::from(模块副本.名称.as_str())));
                 }
                 Err(self.构造运行时错误(
                     "AttributeError",
