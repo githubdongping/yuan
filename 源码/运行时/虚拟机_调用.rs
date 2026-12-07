@@ -229,8 +229,32 @@ impl 虚拟机 {
             }
         }
 
-        let mut 已赋值: Vec<String> = Vec::new();
         let 无位置 = 代码值.参数个数;
+        // 快路径：纯位置参数、无默认值、无 *args/**kwargs/仅关键字时，
+        // 直接把实参写进参数槽（省掉 `已赋值` 的 String 收集与重复查找）。
+        if 关键字实参.is_empty()
+            && defaults.is_empty()
+            && 关键字默认值.is_empty()
+            && 代码值.仅关键字参数个数 == 0
+            && 代码值.可变参数名.is_none()
+            && 代码值.可变关键字参数名.is_none()
+            && 实参.len() == 无位置
+        {
+            let mut 成功 = true;
+            for i in 0..实参.len() {
+                match 槽位(代码值, &代码值.参数名表[i]) {
+                    Some(槽::局部(idx)) => 帧.局部[idx] = 实参[i].clone(),
+                    _ => {
+                        成功 = false;
+                        break;
+                    }
+                }
+            }
+            if 成功 {
+                return Ok(());
+            }
+        }
+        let mut 已赋值: Vec<String> = Vec::new();
         if 实参.len() > 无位置 && 代码值.可变参数名.is_none() {
             return Err(self.构造运行时错误(
                 "TypeError",
