@@ -4085,6 +4085,15 @@ async def 主():
 print(asyncio.run(主()))
 """
 
+CASES['225_文本映射格式化'] = r"""
+print("{a}-{b}".format_map({"a": 1, "b": "x"}))
+print("{a:>5}".format_map({"a": 3}))
+try:
+    print("{缺}".format_map({"a": 1}))
+except KeyError:
+    print("键错误")
+"""
+
 for name, code in CASES.items():
     src = os.path.join(tmp, name + '.py')
     io.open(src, 'w', encoding='utf-8', newline='').write(code)
