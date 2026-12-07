@@ -349,6 +349,8 @@ pub enum 操作 {
 
 /// 代码对象 —— 对应 CPython 的 `PyCodeObject`。
 pub struct 代码对象 {
+    /// 文档字符串（函数体首条字符串）。
+    pub 文档: Option<String>,
     /// 代码名（函数名 / `<模块>`）。
     pub 名称: String,
     /// 限定名。

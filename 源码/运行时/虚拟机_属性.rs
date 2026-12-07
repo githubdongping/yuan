@@ -171,6 +171,53 @@ impl 虚拟机 {
             ),
                 ))
             }
+            值::函数(_) | 值::绑定方法(_) => {
+                // 函数自省：CPython 的 `__name__` / `__qualname__` / `__doc__` / `__module__`。
+                let 函数 = match 对象 {
+                    值::函数(f) => f.clone(),
+                    值::绑定方法(b) => match &b.函数值 {
+                        值::函数(f) => f.clone(),
+                        _ => {
+                            return Err(self.构造运行时错误(
+                                "AttributeError",
+                                format!("函数 没有属性 “{}”", 名称),
+                            ))
+                        }
+                    },
+                    _ => unreachable!(),
+                };
+                match 名称 {
+                    "__名称__" => return Ok(值::文本(Rc::from(函数.名称.as_str()))),
+                    "__限定名__" => return Ok(值::文本(Rc::from(函数.限定名.as_str()))),
+                    "__模块__" => {
+                        return Ok(函数
+                            .全局变量表
+                            .borrow()
+                            .get("__名称__")
+                            .cloned()
+                            .unwrap_or_else(|| 值::文本(Rc::from("内建"))))
+                    }
+                    "__文档__" => {
+                        return Ok(match &函数.文档 {
+                            Some(文档) => 值::文本(Rc::from(文档.as_str())),
+                            None => 值::空,
+                        })
+                    }
+                    _ => {}
+                }
+                let t = self.类型(对象);
+                if let Some(v) = t.在继承链查找(名称) {
+                    return self.绑定描述符(&v, 对象);
+                }
+                Err(self.构造运行时错误(
+                    "AttributeError",
+                    format!(
+                        "函数 没有属性 “{}”{}",
+                        名称,
+                        crate::语法规范::提示后缀(名称)
+                    ),
+                ))
+            }
             值::复数(正则值, 导入值) => match 名称 {
                 "实部" => Ok(值::浮点(*正则值)),
                 "虚部" => Ok(值::浮点(*导入值)),

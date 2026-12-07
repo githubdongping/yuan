@@ -268,6 +268,10 @@ fn 写代码对象(w: &mut 写器, c: &代码对象) -> Result<(), String> {
     w.写文本(&c.名称);
     w.写文本(&c.限定名);
     w.写文本(&c.文件名);
+    match &c.文档 {
+        Some(文档) => { w.写u8(1); w.写文本(文档); }
+        None => w.写u8(0),
+    }
     w.变量(c.首行号 as u64);
     w.变量(c.常量表.len() as u64);
     for v in &c.常量表 {
@@ -315,6 +319,7 @@ fn 读代码对象(r: &mut 读器<'_>) -> Result<Rc<代码对象>, String> {
     let 名称 = r.读文本()?;
     let 限定名2 = r.读文本()?;
     let 文件名值 = r.读文本()?;
+    let 文档值 = if r.读u8()? == 0 { None } else { Some(r.读文本()?) };
     let 首行号2 = r.变量()? as u32;
     let 常量数 = r.变量()? as usize;
     let mut 常量集 = Vec::with_capacity(常量数);
@@ -351,6 +356,7 @@ fn 读代码对象(r: &mut 读器<'_>) -> Result<Rc<代码对象>, String> {
         名称: 名称,
         限定名: 限定名2,
         文件名: 文件名值,
+        文档: 文档值,
         首行号: 首行号2,
         所属类: std::cell::RefCell::new(None),
         常量表: 常量集,

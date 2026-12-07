@@ -110,6 +110,8 @@ pub struct 单元 {
     pub(crate) 仅关键字参数个数: usize,
     /// 标志位。
     pub(crate) 标志: u32,
+    /// 文档字符串（函数体首条字符串，对应 CPython 的 `__doc__`）。
+    pub(crate) 文档: Option<String>,
 }
 
 impl 单元 {

@@ -4105,6 +4105,28 @@ print(abs(z))
 print(type(2j) is complex)
 """
 
+
+CASES['227_函数与类文档'] = r'''
+def 甲():
+    """甲的函数文档"""
+    return 1
+
+def 乙(x):
+    return x
+
+class 戊:
+    """戊的类文档"""
+    def f(self):
+        return 2
+
+print(甲.__name__)
+print(甲.__doc__)
+print(int(乙.__doc__ is None))
+print(戊.__name__)
+print(戊.__doc__)
+print(int(type(甲) is type(lambda: 0)))
+'''
+
 for name, code in CASES.items():
     src = os.path.join(tmp, name + '.py')
     io.open(src, 'w', encoding='utf-8', newline='').write(code)
