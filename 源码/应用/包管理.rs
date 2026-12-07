@@ -377,6 +377,50 @@ fn 解开压缩包(数据: &[u8]) -> Result<Vec<(String, Vec<u8>)>, String> {
 }
 
 /// 安装 `.ypk`：先解到临时目录，再走目录安装（复用覆盖/清单校验逻辑）。
+/// 解析 `1.2` / `1.2.3` 为三元组（缺位按 0）。
+fn 解析版本(文本: &str) -> Option<(u64, u64, u64)> {
+    let 段: Vec<&str> = 文本.trim().split('.').collect();
+    if 段.is_empty() || 段.len() > 3 {
+        return None;
+    }
+    let mut 位 = [0u64; 3];
+    for (i, s) in 段.iter().enumerate() {
+        位[i] = s.parse::<u64>().ok()?;
+    }
+    Some((位[0], 位[1], 位[2]))
+}
+
+/// 版本是否满足约束。支持：`^1.2`、`~1.2`、`>=1.2`、`<=1.2`、`=1.2.3`、`1.2`（同主次版本）。
+pub fn 满足约束(版本: &str, 约束: &str) -> bool {
+    let Some(当前) = 解析版本(版本) else {
+        return false;
+    };
+    let 约束 = 约束.trim();
+    let (运算符, 主体) = if let Some(rest) = 约束.strip_prefix(">=") {
+        (">=", rest)
+    } else if let Some(rest) = 约束.strip_prefix("<=") {
+        ("<=", rest)
+    } else if let Some(rest) = 约束.strip_prefix('^') {
+        ("^", rest)
+    } else if let Some(rest) = 约束.strip_prefix('~') {
+        ("~", rest)
+    } else if let Some(rest) = 约束.strip_prefix('=') {
+        ("=", rest)
+    } else {
+        ("=", 约束)
+    };
+    let Some(目标) = 解析版本(主体) else {
+        return false;
+    };
+    match 运算符 {
+        ">=" => 当前 >= 目标,
+        "<=" => 当前 <= 目标,
+        "^" => 当前 >= 目标 && 当前.0 == 目标.0,
+        "~" => 当前 >= 目标 && 当前.0 == 目标.0 && 当前.1 == 目标.1,
+        _ => 当前 == 目标 || (当前.0, 当前.1) == (目标.0, 目标.1),
+    }
+}
+
 pub fn 安装压缩包(根: &Path, 包文件: &Path) -> Result<String, String> {
     let 数据 = std::fs::read(包文件).map_err(|e| format!("读压缩包失败：{}", e))?;
     let 文件 = 解开压缩包(&数据)?;
@@ -418,12 +462,24 @@ pub fn 命令(参数: &[String]) -> Result<(), String> {
             Ok(())
         }
         "安装" | "install" => {
-            let 来源 = 参数.get(1).ok_or("用法：源语言 包 安装 <目录|.ypk>")?;
+            let 来源 = 参数
+                .get(1)
+                .ok_or("用法：源语言 包 安装 <目录|.ypk> [版本约束，如 ^1.2]")?;
             let 消息 = if 来源.to_ascii_lowercase().ends_with(".ypk") {
                 安装压缩包(&根, Path::new(来源))?
             } else {
                 安装到(&根, Path::new(来源))?
             };
+            if let Some(约束) = 参数.get(2) {
+                // 消息形如「已安装 问候 2.0.0」；不满足约束就回滚。
+                let 段: Vec<&str> = 消息.split_whitespace().collect();
+                let 名称 = 段.get(1).copied().unwrap_or("");
+                let 版本 = 段.get(2).copied().unwrap_or("");
+                if !名称.is_empty() && !满足约束(版本, 约束) {
+                    let _ = 卸载从(&根, 名称);
+                    return Err(format!("版本不满足约束：{} {} 不满足 {}", 名称, 版本, 约束));
+                }
+            }
             println!("{}", 消息);
             println!("安装根：{}", 根.display());
             Ok(())
