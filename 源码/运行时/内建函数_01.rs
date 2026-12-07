@@ -589,6 +589,13 @@ pub(crate) fn 是否实例(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<�
             None => return Err(类型错误("isinstance()：第二个参数必须是类型或类型元组")),
         },
     };
+    // CPython 里 `bool` 是 `int` 的子类：`isinstance(True, int)` 为真。
+    if matches!(对象, 值::布尔(_)) {
+        let 整数类型 = 虚机.类型(&值::整数(0));
+        if 目标集.iter().any(|t| Rc::ptr_eq(t, &整数类型)) {
+            return Ok(值::布尔(true));
+        }
+    }
     let 实际值 = 虚机.类型(对象);
     for t in &目标集 {
         if Rc::ptr_eq(&实际值, t)
@@ -607,14 +614,35 @@ pub(crate) fn 是否实例(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<�
 pub(crate) fn 是否子类(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let a = 取实参(&实参, 0, "issubclass")?;
     let b = 取实参(&实参, 1, "issubclass")?;
-    let (ta, tb) = match (取类型(a), 取类型(b)) {
-        (Some(x), Some(y)) => (x, y),
-        _ => return Err(类型错误("issubclass()：参数必须是类型")),
+    let ta = match 取类型(a) {
+        Some(x) => x,
+        None => return Err(类型错误("issubclass()：第一个参数必须是类型")),
     };
-    let _ = 虚机;
-    Ok(值::布尔(
-        Rc::ptr_eq(&ta, &tb) || ta.方法解析顺序.borrow().iter().any(|x| Rc::ptr_eq(x, &tb)),
-    ))
+    let 目标集: Vec<Rc<crate::类型对象::类型对象>> = match b {
+        值::元组(t) => {
+            let mut 集 = Vec::new();
+            for 项 in t.iter() {
+                match 取类型(项) {
+                    Some(x) => 集.push(x),
+                    None => return Err(类型错误("issubclass()：第二个参数必须是类型或类型元组")),
+                }
+            }
+            集
+        }
+        其他 => match 取类型(其他) {
+            Some(x) => vec![x],
+            None => return Err(类型错误("issubclass()：第二个参数必须是类型或类型元组")),
+        },
+    };
+    // CPython 里 `bool` 是 `int` 的子类：`issubclass(bool, int)` 为真。
+    let 布尔类型 = 虚机.类型(&值::布尔(false));
+    let 整数类型 = 虚机.类型(&值::整数(0));
+    if Rc::ptr_eq(&ta, &布尔类型) && 目标集.iter().any(|t| Rc::ptr_eq(t, &整数类型)) {
+        return Ok(值::布尔(true));
+    }
+    Ok(值::布尔(目标集.iter().any(|tb| {
+        Rc::ptr_eq(&ta, tb) || ta.方法解析顺序.borrow().iter().any(|x| Rc::ptr_eq(x, tb))
+    })))
 }
 
 pub(crate) fn 是否可调用(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {

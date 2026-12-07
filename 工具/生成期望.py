@@ -4196,6 +4196,17 @@ print(系.__name__ != '')
 print(type(math.__name__) is str)
 print(math.sqrt(16))
 '''
+CASES['232_类型判定与布尔子类'] = r'''class 甲: pass
+class 乙: pass
+a = 甲()
+print(isinstance(a, (甲, 乙)))
+print(isinstance(True, int))
+print(type(True) is int)
+print(issubclass(bool, int))
+print(issubclass(int, object))
+print(issubclass(int, (int, str)))
+print(isinstance(3, bool))
+'''
 
 for name, code in CASES.items():
     src = os.path.join(tmp, name + '.py')
