@@ -4152,6 +4152,27 @@ print(int('f' in 乙.__dict__))
 print(int('不存在' in 乙.__dict__))
 """
 
+
+CASES['229_模块目录与实例字典'] = r"""
+import math
+
+
+class 甲:
+    def __init__(self):
+        self.x = 1
+        self.y = 2
+
+
+a = 甲()
+a.额外 = 3
+print(int('sqrt' in dir(math)))
+print(int('额外' in dir(a)))
+print(int('不存在' in dir(a)))
+print(a.__dict__['额外'])
+print(len(a.__dict__))
+print(int('x' in dir(a)))
+"""
+
 for name, code in CASES.items():
     src = os.path.join(tmp, name + '.py')
     io.open(src, 'w', encoding='utf-8', newline='').write(code)

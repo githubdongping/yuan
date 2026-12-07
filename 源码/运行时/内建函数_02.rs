@@ -490,6 +490,7 @@ pub(crate) fn 目录项(对象: &值) -> Vec<String> {
             收集类名(t, &mut 输出);
             输出
         }
+        值::模块(m) => m.borrow().字典字段.borrow().keys().cloned().collect(),
         值::字典(d) => d
             .borrow()
             .键()

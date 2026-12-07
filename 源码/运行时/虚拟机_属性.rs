@@ -7,6 +7,21 @@ impl 虚拟机 {
     pub fn 取属性(&mut self, 对象: &值, 名称: &str) -> Result<值, 运行时错误> {
         match 对象 {
             值::实例(实例) => {
+                // CPython 的 `object.__dict__`：实例属性的快照字典。
+                if 名称 == "__字典__" {
+                    let mut 输出 = crate::值模块::字典::新建();
+                    let 快照: Vec<(值, 值)> = 实例
+                        .borrow()
+                        .字典字段
+                        .borrow()
+                        .iter()
+                        .map(|(k, v)| (值::文本(Rc::from(k.as_str())), v.clone()))
+                        .collect();
+                    for (k, v) in 快照 {
+                        输出.插入(k, v);
+                    }
+                    return Ok(值::新建字典(输出));
+                }
                 let t = 实例.borrow().所属类.clone();
                 if t.名称.borrow().as_str() == "超级" {
                     return self.父类属性(实例, 名称);
