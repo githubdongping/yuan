@@ -4046,6 +4046,30 @@ async def 主():
 asyncio.run(主())
 """
 
+CASES['223_类模式位置匹配'] = r"""
+class 点:
+    __match_args__ = ("x", "y")
+    def __init__(自身, x, y):
+        自身.x = x
+        自身.y = y
+
+def 分类(值项):
+    match 值项:
+        case 点(0, 0):
+            return "原点"
+        case 点(x=0, y=n):
+            return "竖轴 " + str(n)
+        case 点(a, b):
+            return "点 " + str(a) + "," + str(b)
+        case _:
+            return "其他"
+
+print(分类(点(0, 0)))
+print(分类(点(0, 5)))
+print(分类(点(3, 4)))
+print(分类(42))
+"""
+
 for name, code in CASES.items():
     src = os.path.join(tmp, name + '.py')
     io.open(src, 'w', encoding='utf-8', newline='').write(code)
