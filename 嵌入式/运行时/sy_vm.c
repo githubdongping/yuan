@@ -68,6 +68,18 @@ typedef struct {
 static sy_处理器 处理器栈[SY_处理器深];
 static unsigned 处理器顶;
 static sy_值 待用退出;
+#if SY_统计内存
+static unsigned 文本峰值;
+static unsigned 列表峰值;
+static unsigned 单元峰值;
+#define 记文本(n) do { if ((unsigned)(n) > 文本峰值) 文本峰值 = (unsigned)(n); } while (0)
+#define 记列表(n) do { if ((unsigned)(n) > 列表峰值) 列表峰值 = (unsigned)(n); } while (0)
+#define 记单元(n) do { if ((unsigned)(n) > 单元峰值) 单元峰值 = (unsigned)(n); } while (0)
+#else
+#define 记文本(n) ((void)0)
+#define 记列表(n) ((void)0)
+#define 记单元(n) ((void)0)
+#endif
 static unsigned 局部顶 = 32;  /* 模块帧保留 0..31 个局部槽，函数帧从 32 起分配 */
 static sy_值 退出栈[SY_栈深];
 static unsigned 退出顶;
@@ -497,6 +509,7 @@ static const char *文本化(sy_值 v) {
         char *目 = 文本池 + 文本偏移;
         memcpy(目, 缓, 长);
         文本偏移 += 长;
+记文本(文本偏移);
         return 目;
     }
 }
@@ -574,6 +587,7 @@ static int 运算(int op, const sy_值 *a, const sy_值 *b, sy_值 *出) {
         s.标签 = SY_标签_文本;
         s.数据.文本 = 文本池 + 文本偏移;
         文本偏移 += 长;
+记文本(文本偏移);
         *出 = s;
         return 0;
     }
@@ -1091,6 +1105,7 @@ int sy_运行(const sy_程序 *程序) {
                     s.标签 = SY_标签_文本;
                     s.数据.文本 = 文本池 + 文本偏移;
                     文本偏移 += 长 + 1;
+记文本(文本偏移);
                 }
                 栈顶 = 起;
                 值栈[栈顶++] = s;
@@ -1160,6 +1175,7 @@ int sy_运行(const sy_程序 *程序) {
                         memcpy(目, 源 + 起, 宽);
                         目[宽] = '\0';
                         文本偏移 += 宽 + 1;
+记文本(文本偏移);
                         it->数据.迭代器.下标 = 起 + 宽;
                         memset(&字, 0, sizeof 字);
                         字.标签 = SY_标签_文本;
@@ -1212,6 +1228,7 @@ int sy_运行(const sy_程序 *程序) {
                 memcpy(列表池 + 列表偏移, 值栈 + 起, sizeof(sy_值) * (size_t)n);
                 v = 值_列表((n > 0) ? 列表池 + 列表偏移 : NULL, (uint32_t)n);
                 列表偏移 += (unsigned)n;
+记列表(列表偏移);
                 栈顶 = 起;
                 值栈[栈顶++] = v;
                 break;
@@ -1248,6 +1265,7 @@ int sy_运行(const sy_程序 *程序) {
                         memcpy(目, p + 起, 宽);
                         目[宽] = '\0';
                         文本偏移 += 宽 + 1;
+记文本(文本偏移);
                         memset(&出, 0, sizeof 出);
                         出.标签 = SY_标签_文本;
                         出.数据.文本 = 目;
@@ -1692,9 +1710,11 @@ int sy_运行(const sy_程序 *程序) {
                 }
                 for (k = 0; k < 其余数; k++) 列表池[列表偏移 + k] = 其余[k];
                 列表偏移 += (unsigned)其余数;
+记列表(列表偏移);
                 for (k = 0; k < 认领数; k++) 列表池[列表偏移 + k] = 认领[k];
                 局部空间[基 + 绑定] = (认领数 == 1) ? 认领[0] : 值_异常组(列表池 + 列表偏移, (uint32_t)认领数);
                 列表偏移 += (unsigned)认领数;
+记列表(列表偏移);
                 if (其余数 == 0) {
                     余值 = 值_空();
                 } else if (其余数 == 1) {
@@ -1707,6 +1727,7 @@ int sy_运行(const sy_程序 *程序) {
                     for (k = 0; k < 其余数; k++) 列表池[列表偏移 + k] = 其余[k];
                     余值 = 值_异常组(列表池 + 列表偏移, (uint32_t)其余数);
                     列表偏移 += (unsigned)其余数;
+记列表(列表偏移);
                 }
                 值栈[栈顶 - 1] = 余值;
                 局部空间[基 + 剩余] = 余值;
@@ -1727,6 +1748,7 @@ int sy_运行(const sy_程序 *程序) {
                     异常消息 = v.数据.错误.消息;
                     异常值 = 值_异常组(列表池 + 列表偏移, 1);
                     列表偏移 += 1;
+记列表(列表偏移);
                     异常是组 = 1;
                     有异常 = 1;
                 } else if (v.标签 == SY_标签_异常组 && v.数据.异常组.个数 > 0) {
@@ -1748,6 +1770,19 @@ int sy_运行(const sy_程序 *程序) {
     }
 
 结束:
+#if SY_统计内存
+    {
+        char 缓冲[96];
+        int 长 = snprintf(缓冲, sizeof(缓冲),
+                          "[内存] 文本峰值 %u / %u 字节，列表峰值 %u / %u 槽，单元峰值 %u / %u 槽\n",
+                          文本峰值, (unsigned)SY_文本池大小,
+                          列表峰值, (unsigned)SY_列表槽,
+                          单元峰值, (unsigned)SY_单元槽);
+        if (长 > 0) {
+            fwrite(缓冲, 1, (size_t)长, stdout);
+        }
+    }
+#endif
     fflush(stdout);
     return 返回码;
 }
