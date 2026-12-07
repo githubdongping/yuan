@@ -497,6 +497,18 @@ impl 服务 {
                     写消息(&响应(&id, 结果));
                 }
             }
+            "textDocument/formatting" => {
+                if let Some(id) = id {
+                    let 结果 = self.格式化();
+                    写消息(&响应(&id, 结果));
+                }
+            }
+            "textDocument/codeAction" => {
+                if let Some(id) = id {
+                    let 结果 = self.代码动作(&参数);
+                    写消息(&响应(&id, 结果));
+                }
+            }
             "textDocument/documentHighlight" => {
                 if let Some(id) = id {
                     let 结果 = self.高亮(&参数);
@@ -531,6 +543,8 @@ impl 服务 {
                     ("definitionProvider".into(), JSON::布尔(true)),
                     ("renameProvider".into(), JSON::布尔(true)),
                     ("documentHighlightProvider".into(), JSON::布尔(true)),
+                    ("documentFormattingProvider".into(), JSON::布尔(true)),
+                    ("codeActionProvider".into(), JSON::布尔(true)),
                 ]),
             ),
             (
@@ -797,6 +811,130 @@ impl 服务 {
         JSON::数组(项)
     }
 
+    /// 整篇文档格式化：去行尾空白、连续空行压到最多 2 行、保证以换行结尾。
+    ///
+    /// 只做**不改变语义**的空白整理：不重排缩进（制表符宽度由词法器决定，
+    /// 改动缩进可能改变块结构），不动运算符两侧空格。
+    fn 格式化(&self) -> JSON {
+        let 原文行: Vec<&str> = self.文档.lines().collect();
+        if 原文行.is_empty() {
+            return JSON::数组(Vec::new());
+        }
+        let mut 新行: Vec<String> = Vec::new();
+        let mut 空行数 = 0usize;
+        for 行 in &原文行 {
+            let 去尾 = 行.trim_end();
+            if 去尾.is_empty() {
+                空行数 += 1;
+                if 空行数 > 2 {
+                    continue;
+                }
+                新行.push(String::new());
+            } else {
+                空行数 = 0;
+                新行.push(去尾.to_string());
+            }
+        }
+        let mut 新文本 = 新行.join("\n");
+        if !新文本.ends_with('\n') {
+            新文本.push('\n');
+        }
+        if 新文本 == self.文档 {
+            return JSON::数组(Vec::new());
+        }
+        let 末行 = 原文行.len().saturating_sub(1) as f64;
+        let 末列 = 原文行.last().map(|l| l.chars().count()).unwrap_or(0) as f64;
+        JSON::数组(vec![JSON::对象(vec![
+            (
+                "range".into(),
+                JSON::对象(vec![
+                    (
+                        "start".into(),
+                        JSON::对象(vec![
+                            ("line".into(), JSON::数字(0.0)),
+                            ("character".into(), JSON::数字(0.0)),
+                        ]),
+                    ),
+                    (
+                        "end".into(),
+                        JSON::对象(vec![
+                            ("line".into(), JSON::数字(末行)),
+                            ("character".into(), JSON::数字(末列)),
+                        ]),
+                    ),
+                ]),
+            ),
+            ("newText".into(), JSON::字符串(新文本)),
+        ])])
+    }
+
+    /// 代码动作：把诊断里的「未定义名」变成「补充 `让 名字 = …` 占位」建议。
+    fn 代码动作(&self, 参数: &JSON) -> JSON {
+        let 诊断集 = 参数
+            .取("context")
+            .and_then(|c| c.取("diagnostics"))
+            .and_then(|d| match d {
+                JSON::数组(项) => Some(项.clone()),
+                _ => None,
+            })
+            .unwrap_or_default();
+        let mut 动作 = Vec::new();
+        for 诊断 in 诊断集 {
+            let 消息 = 诊断.取("message").and_then(JSON::文本).unwrap_or("");
+            let 名字 = 消息
+                .split('“')
+                .nth(1)
+                .and_then(|r| r.split('”').next())
+                .unwrap_or("");
+            if 名字.is_empty() {
+                continue;
+            }
+            let 行 = 诊断
+                .取("range")
+                .and_then(|r| r.取("start"))
+                .and_then(|p| p.取("line"))
+                .and_then(JSON::整数)
+                .unwrap_or(0);
+            let 缩进: String = self
+                .行文本(行 as u32)
+                .chars()
+                .take_while(|c| *c == ' ' || *c == '\t')
+                .collect();
+            let 编辑 = JSON::对象(vec![
+                ("file".into(), JSON::字符串(self.地址.clone())),
+                (
+                    "range".into(),
+                    JSON::对象(vec![
+                        (
+                            "start".into(),
+                            JSON::对象(vec![
+                                ("line".into(), JSON::数字(行 as f64)),
+                                ("character".into(), JSON::数字(0.0)),
+                            ]),
+                        ),
+                        (
+                            "end".into(),
+                            JSON::对象(vec![
+                                ("line".into(), JSON::数字(行 as f64)),
+                                ("character".into(), JSON::数字(0.0)),
+                            ]),
+                        ),
+                    ]),
+                ),
+                ("newText".into(), JSON::字符串(format!("{}让 {} = 0\n", 缩进, 名字))),
+            ]);
+            动作.push(JSON::对象(vec![
+                ("title".into(), JSON::字符串(format!("补充变量 `{}` 的赋值", 名字))),
+                ("kind".into(), JSON::字符串("quickfix".into())),
+                ("edit".into(), JSON::对象(vec![("changes".into(), JSON::对象(vec![(
+                    self.地址.clone(),
+                    JSON::数组(vec![编辑]),
+                )]))])),
+            ]));
+        }
+        JSON::数组(动作)
+    }
+
     fn 发布诊断(&self) {
         let mut 项 = Vec::new();
         match 解析器::解析_源码(&self.文档, "当前.y") {
@@ -892,6 +1030,28 @@ mod 测试 {
             _ => None,
         });
         assert_eq!(编辑, Some(3));
+    }
+
+    #[test]
+    fn 格式化去行尾空白并压空行() {
+        let s = 造服务("甲 = 1   \n\n\n\n打印(甲)");
+        match s.格式化() {
+            JSON::数组(项) => {
+                assert_eq!(项.len(), 1);
+                let 新文本 = 项[0].取("newText").and_then(JSON::文本).unwrap_or("");
+                assert_eq!(新文本, "甲 = 1\n\n\n打印(甲)\n");
+            }
+            _ => panic!("应为数组"),
+        }
+    }
+
+    #[test]
+    fn 格式化已规范时无编辑() {
+        let s = 造服务("甲 = 1\n打印(甲)\n");
+        match s.格式化() {
+            JSON::数组(项) => assert!(项.is_empty()),
+            _ => panic!("应为数组"),
+        }
     }
 
     #[test]
