@@ -13,7 +13,8 @@ param(
     [string]$输出目录 = "构建/嵌入式",
     [switch]$运行,
     [switch]$只检查,
-    [switch]$内存报告
+    [switch]$内存报告,
+    [switch]$烧录
 )
 
 $ErrorActionPreference = "Stop"
@@ -55,6 +56,16 @@ if ($目标 -eq "esp32") {
         if ($LASTEXITCODE -ne 0) { throw "xtensa 编译失败：程序.c" }
         & $xtensa -std=c99 -O2 -mlongcalls -ffreestanding -c -I $运行时 -I $板级 "$板级/平台.c" -o (Join-Path $输出目录 "平台.o")
         if ($LASTEXITCODE -ne 0) { throw "xtensa 编译失败：平台.c" }
+        if ($烧录) {
+            $esptool = (Get-Command esptool.py -ErrorAction SilentlyContinue).Source
+            if (-not $esptool) { $esptool = (Get-Command esptool -ErrorAction SilentlyContinue).Source }
+            if ($esptool) {
+                & $esptool --chip esp32 write_flash 0x10000 (Join-Path $输出目录 "程序.o")
+                Write-Host "已调用 esptool 烧录程序.o（完整固件请用 idf.py flash）"
+            } else {
+                Write-Warning "找不到 esptool：请用 idf.py flash 烧录。"
+            }
+        }
         Write-Host "已生成目标文件：$输出目录（链接与烧录见 嵌入式/板级/esp32/README.md）"
         exit 0
     }
@@ -98,6 +109,7 @@ if (-not $交叉gcc) {
     if (-not $Clang) { throw "也没有 clang，无法做编译检查" }
     & $Clang --target=arm-none-eabi -mcpu=cortex-m4 -mthumb -std=c99 -fsyntax-only -I $运行时 $C文件
     if ($LASTEXITCODE -ne 0) { throw "clang 检查失败：$C文件" }
+    if ($烧录) { throw "没有 arm-none-eabi-gcc，无法生成 ELF 也就无法烧录" }
     # stm32f4 板级只依赖 stdint.h，可一起做语法检查；qemu 板级用了 newlib 头，需真实交叉工具链
     if ($目标 -eq "stm32f4") {
         & $Clang --target=arm-none-eabi -mcpu=cortex-m4 -mthumb -std=c99 -fsyntax-only -I $运行时 "$板级/平台.c" "$板级/启动.c"
@@ -120,8 +132,24 @@ Write-Host "ELF：$elf（text+data = $字节数 字节，上限 65536）"
 if ($字节数 -gt 65536) { throw "超出 64KB 上限：$字节数" }
 
 if ($只检查) { exit 0 }
+
 if ($目标 -eq "stm32f4") {
-    Write-Host "STM32F4 目标没有本地仿真器：请烧录到实板（ST-Link）或用 QEMU 的 stm32 机型另配。"
+    $bin = Join-Path $输出目录 "程序.bin"
+    & arm-none-eabi-objcopy -O binary $elf $bin
+    if ($LASTEXITCODE -ne 0) { throw "objcopy 生成 .bin 失败" }
+    Write-Host "已生成：$bin（SPI/DFU 实测路径见 嵌入式/板级/stm32f4）"
+    if (-not $烧录) {
+        Write-Host "STM32F4 目标没有本地仿真器：加 -烧录 可经 ST-Link 写入（需 st-flash）。"
+        exit 0
+    }
+    $stflash = (Get-Command st-flash -ErrorAction SilentlyContinue).Source
+    if (-not $stflash) {
+        Write-Warning "找不到 st-flash（stlink-tools）：跳过烧录。"
+        exit 0
+    }
+    & $stflash write $bin 0x08000000
+    if ($LASTEXITCODE -ne 0) { throw "st-flash 烧录失败" }
+    Write-Host "已烧录：$bin → 0x08000000"
     exit 0
 }
 
