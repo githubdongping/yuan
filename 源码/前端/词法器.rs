@@ -32,6 +32,8 @@ pub enum 记号种类 {
     大整数文本(String),
     /// 浮点数字面量。
     浮点(f64),
+    /// 虚数字面量（`2j`，等价于 `复数(0, 2)`）。
+    虚数(f64),
     /// 字符串字面量（已完成转义解码）。
     文本(String),
     /// f-字符串 字面量。
@@ -607,6 +609,14 @@ impl 词法分析器 {
             .collect();
         if 文本错误.is_empty() {
             return Err(self.错误("数字字面量缺少有效数字"));
+        }
+        if matches!(self.当前(), Some('j') | Some('J')) {
+            self.前进();
+            let 幅值: f64 = 文本错误
+                .parse()
+                .map_err(|_| self.错误("虚数字面量无效"))?;
+            self.压入(记号种类::虚数(幅值));
+            return Ok(());
         }
         if 是否浮点 {
             let 值: f64 = 文本错误.parse().map_err(|_| self.错误("浮点数字面量无效"))?;

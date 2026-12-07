@@ -206,6 +206,7 @@ fn 渲染记号(记号表: &[记号]) -> String {
             记号种类::整数(v) => 输出.push_str(&v.to_string()),
             记号种类::大整数文本(v) => 输出.push_str(v),
             记号种类::浮点(v) => 输出.push_str(&v.to_string()),
+            记号种类::虚数(v) => 输出.push_str(&format!("{}j", v)),
             记号种类::文本(v) => {
                 输出.push('"');
                 输出.push_str(&v.replace('\\', "\\\\").replace('"', "\\\""));

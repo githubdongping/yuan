@@ -4094,6 +4094,17 @@ except KeyError:
     print("键错误")
 """
 
+CASES['226_虚数字面量'] = r"""
+print(2j)
+print(1 + 2j)
+print(3j * 2j)
+print((2j).conjugate())
+z = 1 + 2j
+print(z.real, z.imag)
+print(abs(z))
+print(type(2j) is complex)
+"""
+
 for name, code in CASES.items():
     src = os.path.join(tmp, name + '.py')
     io.open(src, 'w', encoding='utf-8', newline='').write(code)
