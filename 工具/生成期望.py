@@ -4127,6 +4127,31 @@ print(戊.__doc__)
 print(int(type(甲) is type(lambda: 0)))
 '''
 
+
+CASES['228_函数缺省值与类字典'] = r"""
+def 甲(a, b=2):
+    return a + b
+
+def 丙(x):
+    return x
+
+class 乙:
+    x = 1
+    def f(self):
+        return 2
+
+try:
+    1 / 0
+except Exception as e:
+    print(len(e.args))
+
+print(甲.__defaults__)
+print(int(丙.__defaults__ is None))
+print(int('x' in 乙.__dict__))
+print(int('f' in 乙.__dict__))
+print(int('不存在' in 乙.__dict__))
+"""
+
 for name, code in CASES.items():
     src = os.path.join(tmp, name + '.py')
     io.open(src, 'w', encoding='utf-8', newline='').write(code)

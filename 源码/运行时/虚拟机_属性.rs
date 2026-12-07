@@ -98,6 +98,20 @@ impl 虚拟机 {
                             .cloned()
                             .unwrap_or(值::空))
                     }
+                    "__字典__" => {
+                        // CPython 的 `type.__dict__`（返回快照字典，只读语义足够）。
+                        let mut 输出 = crate::值模块::字典::新建();
+                        let 快照: Vec<(值, 值)> = t
+                            .字典字段
+                            .borrow()
+                            .iter()
+                            .map(|(k, v)| (值::文本(Rc::from(k.as_str())), v.clone()))
+                            .collect();
+                        for (k, v) in 快照 {
+                            输出.插入(k, v);
+                        }
+                        return Ok(值::新建字典(输出));
+                    }
                     "__基类__" => {
                         let 基类集: Vec<值> = t
                             .基类
@@ -202,6 +216,13 @@ impl 虚拟机 {
                             Some(文档) => 值::文本(Rc::from(文档.as_str())),
                             None => 值::空,
                         })
+                    }
+                    "__缺省值__" => {
+                        return Ok(if 函数.默认值.is_empty() {
+                            值::空
+                        } else {
+                            值::元组(Rc::new(函数.默认值.clone()))
+                        });
                     }
                     _ => {}
                 }
