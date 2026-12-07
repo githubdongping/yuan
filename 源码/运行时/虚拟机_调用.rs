@@ -1,4 +1,4 @@
-use super::*;
+﻿use super::*;
 
 impl 虚拟机 {
     // —— 调用 ——
@@ -176,7 +176,7 @@ impl 虚拟机 {
                     let 条目 = crate::错误::回溯项 {
                         文件: Rc::from(caller.代码.文件名.as_str()),
                         行: 行号,
-                        函数值: Rc::from(caller.名称.as_str()),
+                        函数值: Rc::from(caller.代码.名称.as_str()),
                     };
                     if e.回溯.last().map(|t| (t.文件.clone(), t.行, t.函数值.clone()))
                         != Some((条目.文件.clone(), 条目.行, 条目.函数值.clone()))

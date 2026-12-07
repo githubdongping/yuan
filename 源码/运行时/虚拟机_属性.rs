@@ -43,10 +43,11 @@ impl 虚拟机 {
                     }
                     _ => {}
                 }
-                // 1. 数据描述符优先。
-                if let Some(desc) = t.在继承链查找(名称) {
-                    if crate::类型对象::是数据描述符(&desc) {
-                        return self.绑定描述符(&desc, 对象);
+                // 1/3. 类型 MRO 只查一次（数据描述符优先，普通方法稍后绑定）。
+                let 类成员 = t.在继承链查找(名称);
+                if let Some(desc) = &类成员 {
+                    if crate::类型对象::是数据描述符(desc) {
+                        return self.绑定描述符(desc, 对象);
                     }
                 }
                 // 2. 实例字典。
@@ -54,7 +55,7 @@ impl 虚拟机 {
                     return Ok(v.clone());
                 }
                 // 3. 类型 MRO（普通方法要绑定）。
-                if let Some(v) = t.在继承链查找(名称) {
+                if let Some(v) = 类成员 {
                     return self.绑定描述符(&v, 对象);
                 }
                 // 4. `__获取属性__` 兜底。

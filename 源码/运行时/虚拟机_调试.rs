@@ -37,7 +37,7 @@ impl 虚拟机 {
             (
                 f.代码.文件名.clone(),
                 指令2.行,
-                f.名称.clone(),
+                f.代码.名称.clone(),
                 self.帧列表.len(),
             )
         };
@@ -83,7 +83,7 @@ impl 虚拟机 {
                     .get(f.程序计数器.saturating_sub(1))
                     .map(|i| i.行)
                     .unwrap_or(f.代码.首行号);
-                (f.代码.文件名.clone(), 行号, f.名称.clone(), self.帧列表.len())
+                (f.代码.文件名.clone(), 行号, f.代码.名称.clone(), self.帧列表.len())
             }
             None => return Ok(()),
         };
@@ -211,7 +211,7 @@ impl 虚拟机 {
                 .get(f.程序计数器.saturating_sub(1))
                 .map(|x| x.行)
                 .unwrap_or(f.代码.首行号);
-            println!("  #{} {}:{} 在 {}", i, f.代码.文件名, 行号, f.名称);
+            println!("  #{} {}:{} 在 {}", i, f.代码.文件名, 行号, f.代码.名称);
         }
     }
 
@@ -266,7 +266,7 @@ impl 虚拟机 {
             e.回溯.push(回溯项 {
                 文件: Rc::from(f.代码.文件名.as_str()),
                 行: 行号,
-                函数值: Rc::from(f.名称.as_str()),
+                函数值: Rc::from(f.代码.名称.as_str()),
             });
         }
         e
@@ -284,7 +284,7 @@ impl 虚拟机 {
             let 条目 = 回溯项 {
                 文件: Rc::from(f.代码.文件名.as_str()),
                 行: 行号,
-                函数值: Rc::from(f.名称.as_str()),
+                函数值: Rc::from(f.代码.名称.as_str()),
             };
             if e.回溯.last().map(|t| (t.文件.clone(), t.行, t.函数值.clone()))
                 != Some((条目.文件.clone(), 条目.行, 条目.函数值.clone()))
@@ -305,7 +305,7 @@ impl 虚拟机 {
                     .get(f.程序计数器.saturating_sub(1))
                     .map(|i| i.行)
                     .unwrap_or(f.代码.首行号);
-                帧集.push((f.代码.文件名.to_string(), 行号 as usize, f.名称.to_string()));
+                帧集.push((f.代码.文件名.to_string(), 行号 as usize, f.代码.名称.to_string()));
             }
         } else {
             for e in entries {
