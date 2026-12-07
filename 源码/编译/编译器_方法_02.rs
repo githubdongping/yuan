@@ -509,6 +509,20 @@ impl 编译器对象 {
         限定名2: &str,
         位置: 位置,
     ) -> Result<usize, 编译错误> {
+        // CPython 的私有名字改编需要知道「当前类名」，类体及其方法都在这个作用域内。
+        let 旧类名 = self.当前类名.replace(c.名称.clone());
+        let 结果值 = self.编译类体内(c, 作用域, 限定名2, 位置);
+        self.当前类名 = 旧类名;
+        结果值
+    }
+
+    fn 编译类体内(
+        &mut self,
+        c: &类定义,
+        作用域: usize,
+        限定名2: &str,
+        位置: 位置,
+    ) -> Result<usize, 编译错误> {
         let 单元 = self.新建单元(作用域, &c.名称, 限定名2, 位置.行);
         self.单元s.push(单元);
         if let Some(文档) = &c.文档 {

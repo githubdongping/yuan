@@ -139,4 +139,24 @@ pub struct 编译器对象 {
     pub(crate) 单元s: Vec<单元>,
     /// 文件名。
     pub(crate) 文件名: String,
+    /// 当前正在编译的类名（CPython 私有名字改编：`__名` → `_类名__名`）。
+    pub(crate) 当前类名: Option<String>,
+}
+
+impl 编译器对象 {
+    /// CPython 的私有名字改编：类体内的 `__名`（不以 `__` 结尾）改成 `_类名__名`。
+    pub(crate) fn 改编名字(&self, 名: &str) -> String {
+        match &self.当前类名 {
+            Some(类名) if 名.starts_with("__") && !名.ends_with("__") && 名.len() > 2 => {
+                format!("_{}__{}", 类名.trim_start_matches('_'), &名[2..])
+            }
+            _ => 名.to_string(),
+        }
+    }
+
+    /// 属性名：改编后驻留。
+    pub(crate) fn 属性名(&mut self, 名: &str) -> usize {
+        let 最终值 = self.改编名字(名);
+        self.驻留名称(&最终值)
+    }
 }

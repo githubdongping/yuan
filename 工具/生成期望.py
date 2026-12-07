@@ -4208,6 +4208,28 @@ print(issubclass(int, (int, str)))
 print(isinstance(3, bool))
 '''
 
+CASES["233_私有名字改编"] = r"""class 甲:
+    __私有 = 5
+
+    def __init__(self):
+        self.__实例私有 = 7
+
+    def 取(self):
+        return self.__实例私有
+
+    def 类值(self):
+        return 甲.__私有
+
+
+a = 甲()
+print(a.取())
+print(a.类值())
+print(a._甲__实例私有)
+print(int("_甲__私有" in dir(甲)))
+print(int(hasattr(a, "__实例私有")))
+print(int(hasattr(a, "_甲__实例私有")))
+"""
+
 for name, code in CASES.items():
     src = os.path.join(tmp, name + '.py')
     io.open(src, 'w', encoding='utf-8', newline='').write(code)
