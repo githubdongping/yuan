@@ -136,7 +136,7 @@ impl 虚拟机 {
                             .collect();
                         return Ok(值::元组(Rc::new(基类集)));
                     }
-                    "__方法解析顺序__" => {
+                    "__方法解析顺序__" | "__mro__" => {
                         let 方法序: Vec<值> = t
                             .方法解析顺序
                             .borrow()
@@ -561,4 +561,22 @@ impl 虚拟机 {
         Ok(t.查特殊方法(中文值2, 英文值))
     }
 
+}
+
+/// 类建成后的收尾：让类体函数记住所属类，并补写 `__模块__`
+///（对应 CPython 的 `type.__module__`）。
+pub(crate) fn 类建成(
+    结果值: &值,
+    代码对象: &std::rc::Rc<crate::字节码::代码对象>,
+    模块名: 值,
+) {
+    if let 值::类型(t) = 结果值 {
+        for 子项 in &代码对象.代码表 {
+            *子项.所属类.borrow_mut() = Some(t.clone());
+        }
+        t.字典字段
+            .borrow_mut()
+            .entry("__模块__".to_string())
+            .or_insert(模块名);
+    }
 }

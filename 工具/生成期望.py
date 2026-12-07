@@ -4173,6 +4173,23 @@ print(len(a.__dict__))
 print(int('x' in dir(a)))
 """
 
+
+CASES['230_类模块与MRO'] = r"""
+class 甲:
+    def __init__(self):
+        self.x = 1
+
+
+class 乙(甲):
+    pass
+
+
+print(甲.__module__ == __name__)
+print(len(乙.__mro__))
+print(乙.__mro__[0] is 乙)
+print(type(乙.__mro__) is tuple)
+"""
+
 for name, code in CASES.items():
     src = os.path.join(tmp, name + '.py')
     io.open(src, 'w', encoding='utf-8', newline='').write(code)
