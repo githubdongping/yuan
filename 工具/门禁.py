@@ -103,6 +103,26 @@ def 跑包管理():
     return 通过("包管理", "%s/%s 一致" % (m.group(1), m.group(2)))
 
 
+def 跑模糊测试():
+    """鲁棒性：随机小程序只允许正常退出或中文错误，不允许 panic/崩溃/卡死。"""
+    结果 = subprocess.run(
+        [sys.executable, os.path.join(根, "工具", "模糊测试.py"), "120"],
+        cwd=根,
+        capture_output=True,
+        text=True,
+    )
+    输出 = (结果.stdout or "") + (结果.stderr or "")
+    尾 = (输出.strip().splitlines() or ["无输出"])[-1]
+    if 结果.returncode == 2:
+        return 通过("模糊测试", "跳过（没有 release 可执行文件）")
+    if 结果.returncode != 0:
+        return 失败("模糊测试", 尾)
+    m = re.search(r"模糊测试：(\d+) 个随机程序，异常 (\d+) 个", 输出)
+    if not m:
+        return 失败("模糊测试", "输出无法解析")
+    return 通过("模糊测试", "%s 个随机程序无崩溃" % m.group(1))
+
+
 def 读基准():
     if not os.path.exists(结果文件):
         return None
@@ -208,6 +228,7 @@ def 主():
         ok = 跑测试() and ok
         ok = 跑插件() and ok
         ok = 跑包管理() and ok
+        ok = 跑模糊测试() and ok
         ok = 跑嵌入式() and ok
         r = subprocess.run(
             [sys.executable, os.path.join(根, "工具", "基准.py"), "--次数", "3"], cwd=根
