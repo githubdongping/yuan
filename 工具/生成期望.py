@@ -4230,6 +4230,13 @@ print(int(hasattr(a, "__实例私有")))
 print(int(hasattr(a, "_甲__实例私有")))
 """
 
+CASES["234_按行分割保留结尾"] = r"""print(repr("a\nb\n".splitlines(True)))
+print(repr("a\nb\n".splitlines()))
+print(repr("a\r\nb".splitlines(True)))
+print(len(("甲" + chr(8232) + "乙").splitlines(True)))
+print(len(("甲" + chr(8233) + "乙").splitlines()))
+"""
+
 for name, code in CASES.items():
     src = os.path.join(tmp, name + '.py')
     io.open(src, 'w', encoding='utf-8', newline='').write(code)

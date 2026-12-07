@@ -168,10 +168,64 @@ pub(crate) fn 文本_右索引(虚机: &mut crate::虚拟机::虚拟机, 实参:
     }
 }
 
-pub(crate) fn 文本_分割行(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 文本_分割行(虚机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let s = 取文本(&实参, 0, "splitlines")?;
-    let 片段: Vec<值> = s.lines().map(文本值).collect();
-    Ok(值::列表(Rc::new(std::cell::RefCell::new(片段))))
+    let 保留 = match 实参.get(1) {
+        Some(v) => 虚机.为真(&v)?,
+        None => false,
+    };
+    let 片段 = 按行切割(s.as_str(), 保留);
+    let 值集: Vec<值> = 片段.into_iter().map(文本值).collect();
+    Ok(值::列表(Rc::new(std::cell::RefCell::new(值集))))
+}
+
+/// 按 CPython `str.splitlines` 的语义切行：识别 `\r\n`、`\r`、`\n`、
+/// `\v`、`\f`、`\x1c`、`\x1d`、`\x1e`、`\x85`、`\u{2028}`、`\u{2029}`。
+fn 按行切割(s: &str, 保留: bool) -> Vec<String> {
+    let 字符集: Vec<char> = s.chars().collect();
+    let mut 出: Vec<String> = Vec::new();
+    let mut 当前 = String::new();
+    let mut i = 0;
+    while i < 字符集.len() {
+        let c = 字符集[i];
+        let 分隔长度 = if c == '\r' {
+            if i + 1 < 字符集.len() && 字符集[i + 1] == '\n' {
+                2
+            } else {
+                1
+            }
+        } else if c == '\n'
+            || c == '\x0b'
+            || c == '\x0c'
+            || c == '\u{1c}'
+            || c == '\u{1d}'
+            || c == '\u{1e}'
+            || c == '\u{85}'
+            || c == '\u{2028}'
+            || c == '\u{2029}'
+        {
+            1
+        } else {
+            0
+        };
+        if 分隔长度 == 0 {
+            当前.push(c);
+            i += 1;
+            continue;
+        }
+        if 保留 {
+            for j in 0..分隔长度 {
+                当前.push(字符集[i + j]);
+            }
+        }
+        出.push(当前);
+        当前 = String::new();
+        i += 分隔长度;
+    }
+    if !当前.is_empty() {
+        出.push(当前);
+    }
+    出
 }
 
 pub(crate) fn 文本_连接(虚机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
