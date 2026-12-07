@@ -136,7 +136,12 @@ impl 虚拟机 {
         let mut 帧 = 帧::新建(代码值.clone(), f.全局变量表.clone(), f.闭包.clone());
         self.绑定实参(&代码值, &f.默认值, &f.关键字默认值, 实参, 关键字实参, &mut 帧)?;
                 let 性能已开始 = if self.性能.is_some() { Some(std::time::Instant::now()) } else { None };
-        let 性能键值 = format!("{}:{}", 代码值.文件名, 代码值.名称);
+        // 性能剖析未开启时不要构造键（每次调用两次 String 克隆 + format 分配，是热路径开销）。
+        let 性能键值 = if 性能已开始.is_some() {
+            format!("{}:{}", 代码值.文件名, 代码值.名称)
+        } else {
+            String::new()
+        };
         let 基准 = self.帧列表.len();
         self.帧列表.push(帧);
         // 函数断点：进入该函数时立刻停下（在跑第一行之前）。

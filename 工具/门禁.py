@@ -39,14 +39,19 @@ def 通过(项, 说明):
 def 跑嵌入式():
     """嵌入式主线：导出器 + C 运行时对拍（M0 反汇编 115 + M1 程序输出）。"""
     print("[嵌入式] 编译导出器并对拍 …")
+    env = dict(os.environ)
+    env.setdefault("CARGO_HOME", r"D:\rust\cargo")
+    env.setdefault("RUSTUP_HOME", r"D:\rust\rustup")
     构建 = subprocess.run(
         ["cargo", "build", "--manifest-path", os.path.join(根, "嵌入式", "导出器", "Cargo.toml")],
         cwd=根,
-        stdout=subprocess.DEVNULL,
+        env=env,
+        stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
     )
     if 构建.returncode != 0:
-        return 失败("嵌入式", "导出器编译失败")
+        构建文本 = 构建.stdout.decode("utf-8", "replace")
+        return 失败("嵌入式", "导出器编译失败：%s" % 构建文本[-300:])
     结果 = subprocess.run(
         [sys.executable, os.path.join(根, "嵌入式", "对拍.py")], cwd=根, capture_output=True, text=True
     )
