@@ -2,18 +2,24 @@
 
 //! 源语言 —— 一门仿照 CPython 架构、完全以中文为母语的动态语言。
 //!
-//! 模块划分刻意对齐 CPython 源码树：
+//! 模块划分刻意对齐 CPython 源码树，并按「层」组织成五个目录：
+//! `编译/`（前端与编译器）、`对象/`（对象模型）、`运行时/`（执行引擎）、
+//! `标准库/`、`接口/`、`应用/`。
 //!
-//! | CPython | 源语言 |
-//! |---|---|
-//! | `解析器对象/tokenizer.c` | [`词法器`] |
-//! | `解析器对象/parser.c` | [`解析器`] |
-//! | `Python/ast.c` | [`语法树`] |
-//! | `Python/symtable.c` | [`符号表`] |
-//! | `Python/编译源码.c` | [`编译器`] |
-//! | `Python/ceval.c` | [`虚拟机`] |
-//! | `Objects/typeobject.c` | [`类型对象`] |
-//! | `Python/异常项.c` | [`异常`] |
+//! | CPython | 源语言 | 层 |
+//! |---|---|---|
+//! | `解析器对象/tokenizer.c` | [`词法器`] | 编译 |
+//! | `解析器对象/parser.c` | [`解析器`] | 编译 |
+//! | `Python/ast.c` | [`语法树`] | 编译 |
+//! | `Python/symtable.c` | [`符号表`] | 编译 |
+//! | `Python/编译源码.c` | [`编译器`] | 编译 |
+//! | `Include/object.h` | [`值模块`] | 对象 |
+//! | `Objects/typeobject.c` | [`类型对象`] | 对象 |
+//! | `Objects/typeobject.c` 的 `slotdefs` | [`类型槽`] | 对象 |
+//! | `Python/exceptions.c` | [`异常`] | 对象 |
+//! | `Python/ceval.c` | [`虚拟机`] | 运行时 |
+//!
+//! 详见 `架构/底层架构设计.md`（对象头、类型槽、状态分离、迭代式执行的规划）。
 //!
 //! 与 CPython 最大的不同：**不靠改写标识符实现汉化**。
 //! 中文关键字由词法器原生识别，中文魔术方法由槽表按中文名查找，
@@ -45,7 +51,7 @@ pub mod 编译器;
 pub mod 错误;
 #[path = "运行时/事件循环.rs"]
 pub mod 事件循环;
-#[path = "运行时/异常.rs"]
+#[path = "对象/异常.rs"]
 pub mod 异常;
 #[path = "编译/词法器.rs"]
 pub mod 词法器;
@@ -63,9 +69,11 @@ pub mod 标准库;
 pub mod 符号表;
 #[path = "编译/类型检查.rs"]
 pub mod 类型检查;
-#[path = "运行时/类型对象.rs"]
+#[path = "对象/类型对象.rs"]
 pub mod 类型对象;
-#[path = "运行时/值.rs"]
+#[path = "对象/类型槽.rs"]
+pub mod 类型槽;
+#[path = "对象/值.rs"]
 pub mod 值模块;
 #[path = "运行时/虚拟机.rs"]
 pub mod 虚拟机;

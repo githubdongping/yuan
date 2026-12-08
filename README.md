@@ -166,15 +166,15 @@ D:\8\参数.exe 甲 乙 "丙 丁"
 
 | CPython | 源语言 | 说明 |
 |---|---|---|
-| `Include/object.h` `PyObject` | `源码/运行时/值.rs` | 引用语义值 + 内部可变性（`Rc<RefCell<…>>`） |
-| `Objects/typeobject.c` `PyTypeObject` | `源码/运行时/类型对象.rs` | 槽表 + C3 MRO，魔术方法走槽分派 |
+| `Include/object.h` `PyObject` | `源码/对象/值.rs` | 引用语义值 + 内部可变性（`Rc<RefCell<…>>`） |
+| `Objects/typeobject.c` `PyTypeObject` | `源码/对象/类型对象.rs` | 槽表 + C3 MRO，魔术方法走槽分派 |
 | `Parser/tokenizer`, `Parser/pegen` | `源码/编译/词法器.rs` `源码/编译/解析器.rs` | 手写词法 + 递归下降 |
 | `Python/ast.c` | `源码/编译/语法树.rs` | 带位置信息的 AST |
 | `Python/symtable.c` | `源码/编译/符号表.rs` | 作用域分析与闭包判定 |
 | `Python/compile.c` | `源码/编译/编译器.rs` | AST → 字节码 |
 | `Include/code.h` | `源码/编译/字节码.rs` | 代码对象与指令集 |
 | `Python/ceval.c` | `源码/运行时/虚拟机.rs` | 显式帧栈求值循环 |
-| `Python/exceptions.c` | `源码/运行时/异常.rs` | 异常类层次 |
+| `Python/exceptions.c` | `源码/对象/异常.rs` | 异常类层次 |
 | `Objects/unicodeobject.c` 等 | `源码/运行时/内建类型.rs` | 内建类型与方法表 |
 | `Python/bltinmodule.c` | `源码/运行时/内建函数.rs` | 内建函数 |
 | `Modules/gcmodule.c` | `源码/运行时/回收器.rs` | 标记-清除循环回收（`Rc` 管引用计数，环交给它） |
@@ -580,9 +580,10 @@ Get-ChildItem 测试\*.y | ForEach-Object { .\target\release\源语言.exe $_.Fu
 源码/
   编译/       编译流水线：词法器.rs 语法树.rs 解析器*.rs 符号表.rs 类型检查.rs
               编译器*.rs 字节码*.rs 错误.rs 语法/（关键字对照表） 后端/（机器码后端）
-  运行时/     执行引擎：虚拟机*.rs（显式帧栈求值）值.rs 类型对象.rs
-              内建类型*.rs 内建函数*.rs 异常.rs 异常组.y 大整数.rs 对照表.rs
-              事件循环.rs 回收器.rs
+  对象/       对象模型：值.rs 类型对象.rs 类型槽.rs 异常.rs
+              （对应 CPython 的 Include/object.h + Objects/typeobject.c + Objects/exceptions.c）
+  运行时/     执行引擎：虚拟机*.rs（显式帧栈求值）内建类型*.rs 内建函数*.rs
+              异常组.y 大整数.rs 对照表.rs 事件循环.rs 回收器.rs
   标准库/     标准库.rs + 54 个标准库_*.rs（模块表与各模块实现）
   接口/       对外 ABI：窄接口.rs 扩展加载.rs 插件加载.rs
   应用/       交付形态：主程序.rs（CLI/REPL/打包）平台.rs 可执行文件.rs
