@@ -554,7 +554,23 @@ pub(crate) fn 注解记录(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<�
 
 pub(crate) fn 属性列表(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     if 实参.is_empty() {
-        return Err(类型错误("属性列表() 需要一个参数"));
+        // CPython 的 `dir()`：不传参数时返回当前作用域里的名字。
+        let mut 名单: Vec<String> = Vec::new();
+        if let Some(帧) = 虚机.线程.帧列表.last() {
+            for 名 in 帧.代码.变量名表.iter() {
+                名单.push(名.clone());
+            }
+            for (名, _) in 帧.全局变量表.borrow().iter() {
+                名单.push(名.clone());
+            }
+        }
+        名单.sort();
+        名单.dedup();
+        let 项目: Vec<值> = 名单
+            .iter()
+            .map(|名| 值::文本(Rc::from(名.as_str())))
+            .collect();
+        return Ok(值::新建列表(项目));
     }
     目录(虚机, 实参)
 }

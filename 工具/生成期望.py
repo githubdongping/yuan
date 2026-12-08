@@ -4237,6 +4237,18 @@ print(len(("甲" + chr(8232) + "乙").splitlines(True)))
 print(len(("甲" + chr(8233) + "乙").splitlines()))
 """
 
+CASES["235_英文别名与作用域"] = r"""甲 = 1
+乙 = 2
+print("甲在作用域：", "甲" in dir())
+print("属性列表非空：", len(dir()) > 0)
+print("函数名在作用域：", "print" in dir())
+try:
+    print(未定义的名字)
+except NameError:
+    print("未定义名报错")
+print("结束")
+"""
+
 for name, code in CASES.items():
     src = os.path.join(tmp, name + '.py')
     io.open(src, 'w', encoding='utf-8', newline='').write(code)
