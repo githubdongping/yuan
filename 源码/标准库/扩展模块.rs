@@ -64,8 +64,7 @@ pub(crate) fn 建枚举() -> 值 {
 // —— 数据类 ——
 
 pub(crate) fn 字段名列表(t: &Rc<crate::类型对象::类型对象>) -> Vec<String> {
-    let d = t.字典字段.borrow();
-    match d.get("__字段__") {
+    match t.取成员("__字段__") {
         Some(值::列表(l)) => l
             .borrow()
             .iter()

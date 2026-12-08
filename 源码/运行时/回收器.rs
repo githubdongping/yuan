@@ -213,8 +213,8 @@ fn 子项(v: &值, 输出: &mut Vec<值>) {
             }
         }
         值::类型(t) => {
-            for 值项 in t.字典字段.borrow().values() {
-                输出.push(值项.clone());
+            for (_, 值项) in t.成员快照() {
+                输出.push(值项);
             }
             for b in t.基类.borrow().iter() {
                 输出.push(值::类型(b.clone()));

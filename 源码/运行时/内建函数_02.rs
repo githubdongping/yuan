@@ -353,12 +353,7 @@ pub(crate) fn 变量(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, �
         }
         Some(值::类型(t)) => {
             let mut 输出 = 字典::新建();
-            let 对组: Vec<(String, 值)> = t
-                .字典字段
-                .borrow()
-                .iter()
-                .map(|(k, v)| (k.clone(), v.clone()))
-                .collect();
+            let 对组: Vec<(String, 值)> = t.成员快照();
             for (k, v) in 对组 {
                 输出.插入(值::文本(Rc::from(k)), v);
             }
@@ -469,7 +464,7 @@ pub(crate) fn 局部变量(虚机: &mut 虚拟机, _args: Vec<值>) -> Result<�
 
 pub(crate) fn 收集类名(类: &Rc<crate::类型对象::类型对象>, 输出: &mut Vec<String>) {
     for t in 类.方法解析顺序.borrow().iter() {
-        输出.extend(t.字典字段.borrow().keys().cloned());
+        输出.extend(t.成员快照().into_iter().map(|(k, _)| k));
     }
 }
 

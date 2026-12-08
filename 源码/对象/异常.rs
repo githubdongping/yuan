@@ -1,4 +1,4 @@
-﻿//! 异常体系 —— 对应 CPython 的 `Python/异常项.c` 与 `Include/pyerrors.h`。
+//! 异常体系 —— 对应 CPython 的 `Python/异常项.c` 与 `Include/pyerrors.h`。
 //!
 //! CPython 在 `Python/异常项.c` 里用一张静态表描述全部内置异常：
 //! 每条记录给出**异常名**与**直接基类**。`PyErr_NewException` 依此建出
@@ -236,12 +236,11 @@ fn 安装名字(t: &Rc<类型对象>, 英文值: &str) {
     let 中文值 = 语法规范::异常中文名(英文值).unwrap_or(英文值);
     语法规范::登记中文别名(英文值, 中文值);
     let doc = 文档(英文值);
-    let mut d = t.字典字段.borrow_mut();
-    d.insert(中文值.to_string(), 值::类型(t.clone()));
-    d.insert("__名字__".to_string(), 值::文本(Rc::from(中文值)));
-    d.insert("__名称__".to_string(), 值::文本(Rc::from(中文值)));
-    d.insert("__限定名__".to_string(), 值::文本(Rc::from(中文值)));
-    d.insert("__文档__".to_string(), 值::文本(Rc::from(doc)));
+    t.设成员(中文值, 值::类型(t.clone()));
+    t.设成员("__名字__", 值::文本(Rc::from(中文值)));
+    t.设成员("__名称__", 值::文本(Rc::from(中文值)));
+    t.设成员("__限定名__", 值::文本(Rc::from(中文值)));
+    t.设成员("__文档__", 值::文本(Rc::from(doc)));
 }
 
 impl 异常登记表 {
@@ -423,12 +422,15 @@ mod tests {
             assert!(Rc::ptr_eq(按英文值, 按中文值), "{} 与 {} 不是同一个类型", 英文值, 中文值);
 
             // 运行时 API 只保留中文名：类型字典里只有中文名指向自身。
-            let d = 按英文值.字典字段.borrow();
-            match d.get(中文值) {
-                Some(值::类型(x)) => assert!(Rc::ptr_eq(x, 按英文值)),
+            match 按英文值.取成员(中文值) {
+                Some(值::类型(x)) => assert!(Rc::ptr_eq(&x, 按英文值)),
                 _ => panic!("{} 的字典里没有自身", 中文值),
             }
-            assert!(d.get(英文值).is_none(), "{} 的字典里不应再有英文名", 英文值);
+            assert!(
+                按英文值.取成员(英文值).is_none(),
+                "{} 的字典里不应再有英文名",
+                英文值
+            );
         }
     }
 

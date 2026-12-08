@@ -99,28 +99,19 @@ impl 虚拟机 {
                     }
                     "__模块__" => {
                         return Ok(t
-                            .字典字段
-                            .borrow()
-                            .get("__模块__")
-                            .cloned()
+                            .取成员("__模块__")
                             .unwrap_or_else(|| 值::文本(Rc::from("内建"))))
                     }
                     "__文档__" => {
-                        return Ok(t
-                            .字典字段
-                            .borrow()
-                            .get("__文档__")
-                            .cloned()
-                            .unwrap_or(值::空))
+                        return Ok(t.取成员("__文档__").unwrap_or(值::空))
                     }
                     "__字典__" => {
                         // CPython 的 `type.__dict__`（返回快照字典，只读语义足够）。
                         let mut 输出 = crate::值模块::字典::新建();
                         let 快照: Vec<(值, 值)> = t
-                            .字典字段
-                            .borrow()
-                            .iter()
-                            .map(|(k, v)| (值::文本(Rc::from(k.as_str())), v.clone()))
+                            .成员快照()
+                            .into_iter()
+                            .map(|(k, v)| (值::文本(Rc::from(k.as_str())), v))
                             .collect();
                         for (k, v) in 快照 {
                             输出.插入(k, v);
@@ -411,7 +402,7 @@ impl 虚拟机 {
             }
             值::类型(t) => {
                 // 给类设属性（`计数.总数 = ...`）。CPython 里这是完全合法的。
-                t.字典字段.borrow_mut().insert(名称.to_string(), 值);
+                t.设成员(名称, 值);
                 Ok(())
             }
             其他 => Err(self.构造运行时错误(
@@ -427,7 +418,7 @@ impl 虚拟机 {
             值::实例(实例) => {
                 let t = 实例.borrow().所属类.clone();
                 // 1) 类上的数据描述符：`__删除描述器__(描述符, 实例)`。
-                if let Some(v) = t.字典字段.borrow().get(名称).cloned() {
+                if let Some(v) = t.取成员(名称) {
                     if let 值::实例(d) = &v {
                         let 描述符类型 = d.borrow().所属类.clone();
                         if let Some(删除) =
@@ -535,7 +526,7 @@ impl 虚拟机 {
             }
         };
         for 类型值 in 方法序.iter().skip(位置 + 1) {
-            if let Some(v) = 类型值.字典字段.borrow().get(名称).cloned() {
+            if let Some(v) = 类型值.取成员(名称) {
                 return self.绑定描述符(&v, &对象);
             }
         }
@@ -592,9 +583,6 @@ pub(crate) fn 类建成(
         for 子项 in &代码对象.代码表 {
             *子项.所属类.borrow_mut() = Some(t.clone());
         }
-        t.字典字段
-            .borrow_mut()
-            .entry("__模块__".to_string())
-            .or_insert(模块名);
+        t.设成员若缺("__模块__", 模块名);
     }
 }

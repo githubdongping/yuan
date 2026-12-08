@@ -734,7 +734,9 @@ fn 取槽位表(t: &Rc<crate::类型对象::类型对象>) -> Option<Vec<String>
     let mut 输出: Vec<String> = Vec::new();
     let mut 已找到 = false;
     for 类型值 in t.方法解析顺序.borrow().iter() {
-        let v = 类型值.字典字段.borrow().get("__槽__").cloned().or_else(|| 类型值.字典字段.borrow().get("__槽位__").cloned());
+        let v = 类型值
+            .取成员("__槽__")
+            .or_else(|| 类型值.取成员("__槽位__"));
         if let Some(v) = v {
             已找到 = true;
             match v {

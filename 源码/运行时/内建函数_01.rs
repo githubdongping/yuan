@@ -136,20 +136,18 @@ pub fn 安装(虚机: &mut 虚拟机) -> Result<(), 运行时错误> {
     // `对象.__新建__` 是所有普通类的默认实例构造。
     let 类型标记 = 基础表.类型类型.clone();
     {
-        let mut d = 类型标记.字典字段.borrow_mut();
         let new = 按格式("__新建__", "__new__", 类型新建);
-        d.insert("__新建__".to_string(), new.clone());
+        类型标记.设成员("__新建__", new.clone());
         let 初始值 = 按格式("__初始化__", "__init__", 类型初始化);
-        d.insert("__初始化__".to_string(), 初始值.clone());
+        类型标记.设成员("__初始化__", 初始值.clone());
     }
     类型标记.槽位表.borrow_mut().填充(&类型标记);
     let 对象值临时值 = 基础表.对象类型.clone();
     {
-        let mut d = 对象值临时值.字典字段.borrow_mut();
         let new = 按格式("__新建__", "__new__", 对象新建);
-        d.insert("__新建__".to_string(), new.clone());
+        对象值临时值.设成员("__新建__", new.clone());
         let 钩子 = 按格式("__初始化子类__", "__init_subclass__", 对象初始化子类);
-        d.insert("__初始化子类__".to_string(), 钩子.clone());
+        对象值临时值.设成员("__初始化子类__", 钩子.clone());
     }
     对象值临时值.槽位表.borrow_mut().填充(&对象值临时值);
 
