@@ -71,6 +71,7 @@ impl 虚拟机 {
         let 模块 = 模块对象 {
             名称: 名称.clone(),
             字典字段: RefCell::new(HashMap::new()),
+            英文别名: RefCell::new(HashMap::new()),
         };
         let 值 = 值::模块(Rc::new(RefCell::new(模块)));
         self.模块表.borrow_mut().insert(名称.clone(), 值.clone());
@@ -148,6 +149,7 @@ impl 虚拟机 {
         let 模块 = 模块对象 {
             名称: 名称.to_string(),
             字典字段: RefCell::new(map),
+            英文别名: RefCell::new(HashMap::new()),
         };
         self.模块表
             .borrow_mut()
@@ -230,8 +232,19 @@ impl 虚拟机 {
     ) -> Result<值, 运行时错误> {
         let m = self.导入模块(模块)?;
         if let 值::模块(mm) = &m {
-            if let Some(v) = mm.borrow().字典字段.borrow().get(属性).cloned() {
+            let 命中 = mm.borrow().字典字段.borrow().get(属性).cloned();
+            if let Some(v) = 命中 {
                 return Ok(v);
+            }
+            // 英文别名：默认关（库里不写英文名）；`--兼容英文` 打开后才生效。
+            if self.允许英文别名 {
+                let 中文名 = mm.borrow().英文别名.borrow().get(属性).cloned();
+                if let Some(中文名) = 中文名 {
+                    let 命中2 = mm.borrow().字典字段.borrow().get(&中文名).cloned();
+                    if let Some(v) = 命中2 {
+                        return Ok(v);
+                    }
+                }
             }
         }
         // 不是属性，那可能是子模块：`从 包 导入 子`。
@@ -279,6 +292,7 @@ impl 虚拟机 {
         let m = 模块对象 {
             名称: 名称.to_string(),
             字典字段: RefCell::new(字典),
+            英文别名: RefCell::new(HashMap::new()),
         };
         self.模块表
             .borrow_mut()

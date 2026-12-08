@@ -72,15 +72,28 @@ pub(crate) fn 文本值(s: impl Into<String>) -> 值 {
 }
 
 /// 建一个模块字典并注册中英双名。
+///
+/// 中文名进命名空间（用户可见），英文名只进 `英文别名表`（兼容用）。
 pub(crate) struct 模块构建器 {
     pub(crate) 字典字段: HashMap<String, 值>,
+    /// 英文名 → 中文名。
+    pub(crate) 英文别名表: HashMap<String, String>,
 }
 
 impl 模块构建器 {
     pub(crate) fn 新建() -> Self {
         模块构建器 {
             字典字段: HashMap::new(),
+            英文别名表: HashMap::new(),
         }
+    }
+
+    /// 记一条「英文名 → 中文名」的别名。
+    pub(crate) fn 别名(&mut self, 中文值2: &str, 英文值: &str) {
+        if 英文值.is_empty() || 中文值2.is_empty() || 中文值2 == 英文值 {
+            return;
+        }
+        self.英文别名表.insert(英文值.to_string(), 中文值2.to_string());
     }
 
     pub(crate) fn 函数(&mut self, 中文值2: &str, 英文值: &str, f: 原生函数) -> &mut Self {
@@ -90,14 +103,14 @@ impl 模块构建器 {
             函数值: f,
             文档: None,
         });
-        self.字典字段.insert(中文值2.to_string(), 值::内建(b.clone()));
-        self.字典字段.insert(英文值.to_string(), 值::内建(b));
+        self.字典字段.insert(中文值2.to_string(), 值::内建(b));
+        self.别名(中文值2, 英文值);
         self
     }
 
     pub(crate) fn 值(&mut self, 中文值2: &str, 英文值: &str, v: 值) -> &mut Self {
-        self.字典字段.insert(中文值2.to_string(), v.clone());
-        self.字典字段.insert(英文值.to_string(), v);
+        self.字典字段.insert(中文值2.to_string(), v);
+        self.别名(中文值2, 英文值);
         self
     }
 
@@ -105,6 +118,7 @@ impl 模块构建器 {
         值::模块(Rc::new(std::cell::RefCell::new(模块对象 {
             名称: 名称.to_string(),
             字典字段: std::cell::RefCell::new(self.字典字段),
+            英文别名: std::cell::RefCell::new(self.英文别名表),
         })))
     }
 }

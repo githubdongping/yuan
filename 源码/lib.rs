@@ -23,7 +23,7 @@
 //! 注意：模块名是中文，Rust 无法按文件名自动发现，所以每个 `mod`
 //! 都显式标了 `#[path = "…"]`。
 
-#[path = "前端/语法树.rs"]
+#[path = "编译/语法树.rs"]
 pub mod 语法树;
 #[path = "运行时/大整数.rs"]
 pub mod 大整数;
@@ -47,21 +47,21 @@ pub mod 错误;
 pub mod 事件循环;
 #[path = "运行时/异常.rs"]
 pub mod 异常;
-#[path = "前端/词法器.rs"]
+#[path = "编译/词法器.rs"]
 pub mod 词法器;
-#[path = "前端/解析器.rs"]
+#[path = "编译/解析器.rs"]
 pub mod 解析器;
 #[path = "应用/平台.rs"]
 pub mod 平台;
 #[path = "应用/可执行文件.rs"]
 pub mod 可执行文件;
-#[path = "前端/语法/模块.rs"]
+#[path = "编译/语法/模块.rs"]
 pub mod 语法规范;
 #[path = "标准库/标准库.rs"]
 pub mod 标准库;
-#[path = "前端/符号表.rs"]
+#[path = "编译/符号表.rs"]
 pub mod 符号表;
-#[path = "前端/类型检查.rs"]
+#[path = "编译/类型检查.rs"]
 pub mod 类型检查;
 #[path = "运行时/类型对象.rs"]
 pub mod 类型对象;

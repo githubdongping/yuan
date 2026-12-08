@@ -188,12 +188,25 @@ impl 虚拟机 {
             }
             值::模块(m) => {
                 let 模块副本 = m.borrow();
-                if let Some(v) = 模块副本.字典字段.borrow().get(名称) {
-                    return Ok(v.clone());
+                let 命中 = 模块副本.字典字段.borrow().get(名称).cloned();
+                if let Some(v) = 命中 {
+                    return Ok(v);
                 }
                 // CPython 的 `module.__name__`：模块名由构造时记录，不占命名空间。
                 if 名称 == "__名称__" || 名称 == "__name__" {
                     return Ok(值::文本(Rc::from(模块副本.名称.as_str())));
+                }
+                // 英文别名：**默认关**（库里不写英文名）。
+                // 打开 `--兼容英文` 后才允许 `数学.sqrt` 这种写法，
+                // 用于兼容第三方 Python 代码。
+                if self.允许英文别名 {
+                    let 中文名 = 模块副本.英文别名.borrow().get(名称).cloned();
+                    if let Some(中文名) = 中文名 {
+                        let 命中2 = 模块副本.字典字段.borrow().get(&中文名).cloned();
+                        if let Some(v) = 命中2 {
+                            return Ok(v);
+                        }
+                    }
                 }
                 Err(self.构造运行时错误(
                     "AttributeError",

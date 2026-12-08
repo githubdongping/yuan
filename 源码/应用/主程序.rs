@@ -123,6 +123,20 @@ static 原生模式开关: AtomicBool = AtomicBool::new(false);
 /// `--调试` 开关：打开后 VM 在主循环里挂上调试器钩子。
 static 调试模式开关: AtomicBool = AtomicBool::new(false);
 
+/// `--兼容英文` 开关：**默认关**。
+///
+/// 默认纯中文——库的命名空间里只有中文名，不写英文别名。
+/// 打开后允许 `数学.sqrt` 这种英文写法，用于兼容第三方 Python 代码。
+static 英文别名开关: AtomicBool = AtomicBool::new(false);
+
+fn 英文别名模式() -> bool {
+    英文别名开关.load(Ordering::Relaxed)
+}
+
+fn 设置英文别名模式(v: bool) {
+    英文别名开关.store(v, Ordering::Relaxed);
+}
+
 fn 调试模式() -> bool {
     调试模式开关.load(Ordering::Relaxed)
         || std::env::var("源语言调试")
@@ -249,6 +263,8 @@ fn 运行源码参数(
         }
     };
     装载扩展(&mut 虚机);
+    // 默认纯中文（库里不写英文名）；`--兼容英文` 才允许英文写法。
+    虚机.允许英文别名 = 英文别名模式();
     // 脚本所在目录优先作为模块搜索目录。
     if 调试模式() {
         let 说明集: Vec<String> = 调试断点表()
@@ -835,6 +851,10 @@ fn 运行() -> ExitCode {
                 设置调试模式(true);
                 下标 += 1;
             }
+            "--兼容英文" | "--english-alias" => {
+                设置英文别名模式(true);
+                下标 += 1;
+            }
             "--断点" | "--break" | "-b" => {
                 if 下标 + 1 >= 实参.len() {
                     eprintln!("错误：--断点 后面要跟行号（或 文件:行）");
@@ -1119,6 +1139,7 @@ fn 打印用法() {
     println!("  源语言 --原生 <文件>      把整数函数编译成机器码并与解释器对拍");
     println!("  源语言 --原生exe <源> <输出.exe>  生成独立的原生可执行文件");
     println!("  源语言 --对照表 [筛选]    列出中文名 ↔ 英文名对照表");
+    println!("  源语言 --兼容英文 <文件>   允许按英文名取模块成员（默认纯中文）");
     println!("  源语言 --符号表           列出宿主 .yysym 里的可调用符号");
     println!("  源语言 --打包 <源> <输出.exe>   把脚本打包成独立可执行文件");
     println!("  源语言 --终端             强制在 Windows Terminal 里重新打开");
