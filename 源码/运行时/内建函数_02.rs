@@ -68,7 +68,7 @@ pub(crate) fn 排序(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, �
     };
     // 第二参数是「键函数」，第三参数是「是否倒序」；也接受关键字 `键=`/`key=`、`逆序=`/`reverse=`。
     let mut 键值 = 实参.get(1).cloned().filter(|v| !matches!(v, 值::空));
-    let 关键字 = std::mem::take(&mut 虚机.待定关键字);
+    let 关键字 = std::mem::take(&mut 虚机.线程.待定关键字);
     for (k, v) in 关键字 {
         match k.as_str() {
             "键" | "key" => 键值 = Some(v),
@@ -428,6 +428,7 @@ pub(crate) fn 切片(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值
 pub(crate) fn 全局变量(虚机: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行时错误> {
     let mut d = 字典::新建();
     let 对组: Vec<(String, 值)> = 虚机
+        .解释器
         .全局变量表
         .borrow()
         .iter()
@@ -441,7 +442,7 @@ pub(crate) fn 全局变量(虚机: &mut 虚拟机, _args: Vec<值>) -> Result<�
 
 pub(crate) fn 局部变量(虚机: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行时错误> {
     let mut d = 字典::新建();
-    let 对组: Vec<(String, 值)> = match 虚机.帧列表.last() {
+    let 对组: Vec<(String, 值)> = match 虚机.线程.帧列表.last() {
         Some(f) if f.代码.名称 != "<模块>" => f
             .代码
             .变量名表
@@ -450,6 +451,7 @@ pub(crate) fn 局部变量(虚机: &mut 虚拟机, _args: Vec<值>) -> Result<�
             .zip(f.局部.iter().cloned())
             .collect(),
         _ => 虚机
+            .解释器
             .全局变量表
             .borrow()
             .iter()
@@ -503,10 +505,10 @@ pub(crate) fn 目录(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, �
     let mut 名称集: Vec<String> = match 实参.first() {
         None => {
             let mut 输出: Vec<String> = Vec::new();
-            if let Some(f) = 虚机.帧列表.last() {
+            if let Some(f) = 虚机.线程.帧列表.last() {
                 输出.extend(f.代码.变量名表.iter().cloned());
             }
-            输出.extend(虚机.全局变量表.borrow().keys().cloned());
+            输出.extend(虚机.解释器.全局变量表.borrow().keys().cloned());
             输出
         }
         Some(v) => {
@@ -525,7 +527,7 @@ pub(crate) fn 目录(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, �
 pub(crate) fn 注解(虚机: &mut 虚拟机, _实参: Vec<值>) -> Result<值, 运行时错误> {
     // CPython：模块级 `__annotations__` 是字典；这里返回注解表的快照。
     let mut d = 字典::新建();
-    for (k, v) in 虚机.注解表.条目.iter() {
+    for (k, v) in 虚机.解释器.注解表.条目.iter() {
         if let 值::文本(名) = k {
             d.插入(值::文本(Rc::from(名.as_ref())), v.clone());
         }
@@ -544,6 +546,7 @@ pub(crate) fn 注解记录(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<�
         .cloned()
         .ok_or_else(|| 类型错误("__记录注解__ 需要两个参数"))?;
     虚机
+        .解释器
         .注解表
         .插入(值::文本(Rc::from(名称.as_str())), 注解值);
     Ok(值::空)
@@ -668,8 +671,8 @@ pub(crate) fn 编译动态源码(来源: &str, 文件名: &str) -> Result<Rc<cra
 /// 与 CPython 的 `exec`/`eval` 对齐：把当前帧的局部变量叠进一份临时全局表，
 /// 让动态编译的代码能看到调用者的局部名字（赋值不回写）。
 fn 合并调用者命名空间(虚机: &虚拟机) -> std::collections::HashMap<String, 值> {
-    let mut 表 = 虚机.全局变量表.borrow().clone();
-    if let Some(帧) = 虚机.帧列表.last() {
+    let mut 表 = 虚机.解释器.全局变量表.borrow().clone();
+    if let Some(帧) = 虚机.线程.帧列表.last() {
         for (i, 名) in 帧.代码.变量名表.iter().enumerate() {
             if let Some(v) = 帧.局部.get(i) {
                 if !matches!(v, 值::未绑定) {
@@ -687,14 +690,14 @@ pub(crate) fn 执行(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, �
         其他 => return Err(类型错误(format!("执行() 需要文本，不是「{}」", 其他.类型名()))),
     };
     let 代码值 = 编译动态源码(&来源, "<执行>")?;
-    if 虚机.帧列表.len() <= 1 {
+    if 虚机.线程.帧列表.len() <= 1 {
         // 模块级：等价于在当前全局命名空间里执行，赋值写回。
         虚机.运行代码(代码值)?;
     } else {
         let 临时表 = std::rc::Rc::new(std::cell::RefCell::new(合并调用者命名空间(虚机)));
-        let 原表 = std::mem::replace(&mut 虚机.全局变量表, 临时表);
+        let 原表 = std::mem::replace(&mut 虚机.解释器.全局变量表, 临时表);
         let 结果 = 虚机.运行代码(代码值);
-        虚机.全局变量表 = 原表;
+        虚机.解释器.全局变量表 = 原表;
         结果?;
     }
     Ok(值::空)
@@ -706,13 +709,13 @@ pub(crate) fn 求值(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, �
         其他 => return Err(类型错误(format!("求值() 需要文本，不是「{}」", 其他.类型名()))),
     };
     let 代码值 = 编译动态源码(&来源, "<求值>")?;
-    if 虚机.帧列表.len() <= 1 {
+    if 虚机.线程.帧列表.len() <= 1 {
         虚机.运行交互代码(代码值)
     } else {
         let 临时表 = std::rc::Rc::new(std::cell::RefCell::new(合并调用者命名空间(虚机)));
-        let 原表 = std::mem::replace(&mut 虚机.全局变量表, 临时表);
+        let 原表 = std::mem::replace(&mut 虚机.解释器.全局变量表, 临时表);
         let 结果 = 虚机.运行交互代码(代码值);
-        虚机.全局变量表 = 原表;
+        虚机.解释器.全局变量表 = 原表;
         结果
     }
 }

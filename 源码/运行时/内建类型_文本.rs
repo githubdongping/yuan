@@ -358,7 +358,7 @@ pub(crate) fn 文本_格式化(虚机: &mut crate::虚拟机::虚拟机, 实参:
     // 支持 `{}`、`{0}`、`{0.属性}`、`{!r}`、`{:.2f}`、`{0:>{1}}` 等常见写法。
     let s = 取文本(&实参, 0, "format")?;
     // 关键字占位符 `"{名}".格式化(名="值")` 走待定关键字。
-    let 关键字 = std::mem::take(&mut 虚机.待定关键字);
+    let 关键字 = std::mem::take(&mut 虚机.线程.待定关键字);
     let chars: Vec<char> = s.chars().collect();
     let mut 输出 = String::new();
     let mut i = 0usize;

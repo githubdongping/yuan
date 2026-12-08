@@ -74,10 +74,10 @@ pub fn 安装(虚拟机: &mut 虚拟机) -> Result<(), 运行时错误> {
     ];
     for (名称, build) in 模块表 {
         let m = build();
-        虚拟机.模块表.borrow_mut().insert(名称.to_string(), m);
+        虚拟机.解释器.模块表.borrow_mut().insert(名称.to_string(), m);
     }
     let 系统值 = 建系统();
-    虚拟机.模块表.borrow_mut().insert("系统".to_string(), 系统值);
+    虚拟机.解释器.模块表.borrow_mut().insert("系统".to_string(), 系统值);
     // 纯中文：不再给模块挂英文别名。
     Ok(())
 }

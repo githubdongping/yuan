@@ -259,7 +259,7 @@ impl 虚拟机 {
                     return Ok(v.clone());
                 }
                 // `__缺失__` 钩子。
-                let t = self.内建类型表.字典类型.clone();
+                let t = self.解释器.内建类型表.字典类型.clone();
                 if let Some(missing) = t.查特殊方法("__缺失__", "__missing__") {
                     let 字典值 = 对象.clone();
                     return self.调用值(&missing, vec![字典值, 下标.clone()], vec![]);

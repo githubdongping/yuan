@@ -409,7 +409,7 @@ impl 服务 {
         let mut 名字集 = Vec::new();
         if let Ok(mut 虚机) = crate::虚拟机::虚拟机::新建() {
             if crate::内建函数::安装(&mut 虚机).is_ok() {
-                for 键 in 虚机.全局变量表.borrow().keys() {
+                for 键 in 虚机.解释器.全局变量表.borrow().keys() {
                     名字集.push(键.clone());
                 }
             }

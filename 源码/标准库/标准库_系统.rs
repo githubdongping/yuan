@@ -78,7 +78,7 @@ pub(crate) fn 系统_设置环境变量(_虚拟机: &mut 虚拟机, 实参: Vec<
 }
 
 pub(crate) fn 系统_递归限制(虚拟机: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行时错误> {
-    Ok(值::整数(虚拟机.最大深度 as i64))
+    Ok(值::整数(虚拟机.解释器.最大深度 as i64))
 }
 
 pub(crate) fn 系统_设置递归限制(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
@@ -86,7 +86,7 @@ pub(crate) fn 系统_设置递归限制(虚拟机: &mut 虚拟机, 实参: Vec<�
     if n < 10 {
         return Err(运行时错误::新建("ValueError", "递归限制不能小于 10"));
     }
-    虚拟机.最大深度 = n as usize;
+    虚拟机.解释器.最大深度 = n as usize;
     Ok(值::空)
 }
 

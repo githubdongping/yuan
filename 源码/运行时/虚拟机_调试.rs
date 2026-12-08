@@ -6,10 +6,10 @@ impl 虚拟机 {
     /// 开启调试器（可带初始断点）。
     /// 追加一个函数断点：进入名字匹配的函数时停下。
     pub fn 加函数断点(&mut self, 名: String) {
-        if self.调试.is_none() {
-            self.调试 = Some(调试状态::新建());
+        if self.线程.调试.is_none() {
+            self.线程.调试 = Some(调试状态::新建());
         }
-        if let Some(状态) = self.调试.as_mut() {
+        if let Some(状态) = self.线程.调试.as_mut() {
             if !状态.断点函数.iter().any(|n| n == &名) {
                 状态.断点函数.push(名);
             }
@@ -18,7 +18,7 @@ impl 虚拟机 {
 
     /// 清掉所有断点（行断点与函数断点），保留调试会话本身。
     pub fn 清除断点(&mut self) {
-        if let Some(状态) = self.调试.as_mut() {
+        if let Some(状态) = self.线程.调试.as_mut() {
             状态.断点.clear();
             状态.断点函数.clear();
         }
@@ -27,22 +27,22 @@ impl 虚拟机 {
     pub fn 启用调试(&mut self, 断点: Vec<(String, u32)>) {
         let mut 状态 = 调试状态::新建();
         状态.断点 = 断点;
-        self.调试 = Some(状态);
+        self.线程.调试 = Some(状态);
     }
 
     /// 主循环里每条指令调用一次：只在换行时判断要不要停下。
     pub(super) fn 调试检查(&mut self, 指令2: &指令) -> Result<(), 运行时错误> {
         let (文件2, 行号, 函数, 深度值) = {
-            let f = self.帧列表.last().unwrap();
+            let f = self.线程.帧列表.last().unwrap();
             (
                 f.代码.文件名.clone(),
                 指令2.行,
                 f.代码.名称.clone(),
-                self.帧列表.len(),
+                self.线程.帧列表.len(),
             )
         };
         let 停止值 = {
-            let 状态 = match self.调试.as_mut() {
+            let 状态 = match self.线程.调试.as_mut() {
                 Some(s) => s,
                 None => return Ok(()),
             };
@@ -72,10 +72,10 @@ impl 虚拟机 {
 
     /// 程序里调用 `调试.断点()`：在当前位置停下（没有调试状态就临时开一个）。
     pub fn 调试断点(&mut self) -> Result<(), 运行时错误> {
-        if self.调试.is_none() {
-            self.调试 = Some(调试状态::新建());
+        if self.线程.调试.is_none() {
+            self.线程.调试 = Some(调试状态::新建());
         }
-        let (文件2, 行号, 函数, 深度值) = match self.帧列表.last() {
+        let (文件2, 行号, 函数, 深度值) = match self.线程.帧列表.last() {
             Some(f) => {
                 let 行号 = f
                     .代码
@@ -83,11 +83,11 @@ impl 虚拟机 {
                     .get(f.程序计数器.saturating_sub(1))
                     .map(|i| i.行)
                     .unwrap_or(f.代码.首行号);
-                (f.代码.文件名.clone(), 行号, f.代码.名称.clone(), self.帧列表.len())
+                (f.代码.文件名.clone(), 行号, f.代码.名称.clone(), self.线程.帧列表.len())
             }
             None => return Ok(()),
         };
-        if let Some(状态) = self.调试.as_mut() {
+        if let Some(状态) = self.线程.调试.as_mut() {
             状态.上次位置 = Some((文件2.clone(), 行号));
         }
         self.调试会话(&文件2, 行号, &函数, 深度值)
@@ -127,13 +127,13 @@ impl 虚拟机 {
             match 头部 {
                 "继续" | "c" | "cont" | "continue" | "g" => return Ok(()),
                 "单步" | "s" | "step" => {
-                    if let Some(状态) = self.调试.as_mut() {
+                    if let Some(状态) = self.线程.调试.as_mut() {
                         状态.单步 = true;
                     }
                     return Ok(());
                 }
                 "步出" | "finish" => {
-                    if let Some(状态) = self.调试.as_mut() {
+                    if let Some(状态) = self.线程.调试.as_mut() {
                         状态.步过深度 = Some(深度值);
                         状态.步出深度 = Some(深度值);
                     }
@@ -141,7 +141,7 @@ impl 虚拟机 {
                     return Ok(());
                 }
                 "下一步" | "n" | "next" => {
-                    if let Some(状态) = self.调试.as_mut() {
+                    if let Some(状态) = self.线程.调试.as_mut() {
                         状态.步过深度 = Some(深度值);
                     }
                     return Ok(());
@@ -154,7 +154,7 @@ impl 虚拟机 {
                 "源码" | "行" | "src" => self.打印源码行(文件2, 行号),
                 "断点" | "b" | "break" => match 片段.next().and_then(|s| s.parse::<u32>().ok()) {
                     Some(l) => {
-                        if let Some(状态) = self.调试.as_mut() {
+                        if let Some(状态) = self.线程.调试.as_mut() {
                             if !状态.断点.iter().any(|(f, x)| f == 文件2 && *x == l) {
                                 状态.断点.push((文件2.to_string(), l));
                             }
@@ -163,7 +163,7 @@ impl 虚拟机 {
                     }
                     None => {
                         let mut 列表值 = String::new();
-                        if let Some(状态) = self.调试.as_ref() {
+                        if let Some(状态) = self.线程.调试.as_ref() {
                             for (f, l) in &状态.断点 {
                                 列表值.push_str(&format!("  {}:{}\n", f, l));
                             }
@@ -203,8 +203,8 @@ impl 虚拟机 {
 
     /// 打印从内到外的帧栈。
     pub(super) fn 调试打印栈(&self) {
-        for i in (0..self.帧列表.len()).rev() {
-            let f = &self.帧列表[i];
+        for i in (0..self.线程.帧列表.len()).rev() {
+            let f = &self.线程.帧列表[i];
             let 行号 = f
                 .代码
                 .指令表
@@ -217,7 +217,7 @@ impl 虚拟机 {
 
     /// 当前帧的局部变量文本。
     pub(super) fn 调试局部文本(&mut self) -> Result<String, 运行时错误> {
-        let (名称集, 值集) = match self.帧列表.last() {
+        let (名称集, 值集) = match self.线程.帧列表.last() {
             Some(f) => (f.代码.变量名表.clone(), f.局部.clone()),
             None => return Ok("（没有帧）\n".into()),
         };
@@ -234,9 +234,9 @@ impl 虚拟机 {
 
     /// 按名字查值：从最内层帧的局部变量往外找，再找全局。
     pub(super) fn 调试查名字(&mut self, 名称: &str) -> Result<String, 运行时错误> {
-        for i in (0..self.帧列表.len()).rev() {
+        for i in (0..self.线程.帧列表.len()).rev() {
             let v = {
-                let f = &self.帧列表[i];
+                let f = &self.线程.帧列表[i];
                 match f.代码.变量名表.iter().position(|n| n == 名称) {
                     Some(位置) => Some(f.局部[位置].clone()),
                     None => None,
@@ -246,7 +246,7 @@ impl 虚拟机 {
                 return Ok(format!("{} = {}", 名称, self.表示(&v)?));
             }
         }
-        let 全局值 = self.全局变量表.borrow().get(名称).cloned();
+        let 全局值 = self.解释器.全局变量表.borrow().get(名称).cloned();
         if let Some(v) = 全局值 {
             return Ok(format!("{} = {}", 名称, self.表示(&v)?));
         }
@@ -256,7 +256,7 @@ impl 虚拟机 {
     /// 构造运行时错误（附带当前帧的行号）。
     pub fn 构造运行时错误(&self, 异常类型: &str, 消息值: impl Into<String>) -> 运行时错误 {
         let mut e = 运行时错误::新建(异常类型, 消息值);
-        if let Some(f) = self.帧列表.last() {
+        if let Some(f) = self.线程.帧列表.last() {
             let 行号 = f
                 .代码
                 .指令表
@@ -274,7 +274,7 @@ impl 虚拟机 {
 
     /// 把当前帧记进错误的回溯里（`抛出` 时调用；同一帧重复记录会去重）。
     pub(super) fn 压入回溯帧(&self, e: &mut 运行时错误) {
-        if let Some(f) = self.帧列表.last() {
+        if let Some(f) = self.线程.帧列表.last() {
             let 行号 = f
                 .代码
                 .指令表
@@ -298,7 +298,7 @@ impl 虚拟机 {
     pub(super) fn 回溯链(&self, entries: &[回溯项]) -> 值 {
         let mut 帧集: Vec<(String, usize, String)> = Vec::new();
         if entries.is_empty() {
-            if let Some(f) = self.帧列表.last() {
+            if let Some(f) = self.线程.帧列表.last() {
                 let 行号 = f
                     .代码
                     .指令表
@@ -324,7 +324,7 @@ impl 虚拟机 {
             d.insert("tb_frame".to_string(), 值::空);
             d.insert("下一层".to_string(), next);
             next = 值::新建实例(实例 {
-                所属类: self.内建类型表.回溯类型.clone(),
+                所属类: self.解释器.内建类型表.回溯类型.clone(),
                 字典字段: RefCell::new(d),
                 载荷: RefCell::new(None),
             });
@@ -334,11 +334,11 @@ impl 虚拟机 {
 
     /// 在当前帧寻找处理器。返回 `None` 表示没有处理器，异常继续向上传播。
     pub(super) fn 处理异常(&mut self, 错误值: 运行时错误) -> Result<Option<()>, 运行时错误> {
-        self.上次错误 = Some(错误值.clone());
+        self.线程.上次错误 = Some(错误值.clone());
         let 异常值 = match 错误值.载荷.clone() {
             Some(v) => v,
             None => {
-                self.异常项.创建实例(&错误值.异常类型, &错误值.消息)?
+                self.解释器.异常项.创建实例(&错误值.异常类型, &错误值.消息)?
             }
         };
         // 异常实例上的 `__回溯__`：把错误里收集到的帧链物化成 `回溯` 对象。
@@ -357,15 +357,16 @@ impl 虚拟机 {
             // 所以这里没处理器时要把它弹掉、让父帧继续处理 ——
             // 否则异常会跳过父帧的 `尝试`，直接从最外层漏出去。
             let 已等待 = self
+                .线程
                 .帧列表
                 .last()
                 .map(|f| f.等待目标.is_some() && f.处理器.is_empty())
                 .unwrap_or(false);
             if 已等待 {
-                self.帧列表.pop();
+                self.线程.帧列表.pop();
                 continue;
             }
-            let 处理 = match self.帧列表.last_mut() {
+            let 处理 = match self.线程.帧列表.last_mut() {
                 Some(f) => f.处理器.pop(),
                 None => return Ok(None),
             };
@@ -376,7 +377,7 @@ impl 虚拟机 {
             match 处理.种类 {
                 处理器种类::捕获 => {
                     let 回溯值 = self.回溯链(&错误值.回溯);
-                    let f = self.帧列表.last_mut().unwrap();
+                    let f = self.线程.帧列表.last_mut().unwrap();
                     // 与 CPython 的 exc_info 栈一致：进入新的 `except` 体时，
                     // 只有仍然挂在本帧处理器栈上的那些「正在处理」才算数，
                     // 处理器体里逃逸出去的旧异常要丢掉。
@@ -397,7 +398,7 @@ impl 虚拟机 {
                     return Ok(Some(()));
                 }
                 处理器种类::最终 => {
-                    let f = self.帧列表.last_mut().unwrap();
+                    let f = self.线程.帧列表.last_mut().unwrap();
                     f.栈.push(异常值.clone());
                     f.程序计数器 = 处理.目标;
                     return Ok(Some(()));
@@ -414,7 +415,7 @@ impl 虚拟机 {
                     };
                     let r = self.调用值(&exit, vec![异常类型, 异常值.clone(), 值::空], vec![])?;
                     if r.为真() {
-                        let f = self.帧列表.last_mut().unwrap();
+                        let f = self.线程.帧列表.last_mut().unwrap();
                         f.程序计数器 = 处理.目标;
                         return Ok(Some(()));
                     }
@@ -434,7 +435,7 @@ impl 虚拟机 {
                     let r = self.调用值(&exit, vec![异常类型, 异常值.clone(), 值::空], vec![])?;
                     let r = self.等待值(r)?;
                     if r.为真() {
-                        let f = self.帧列表.last_mut().unwrap();
+                        let f = self.线程.帧列表.last_mut().unwrap();
                         f.程序计数器 = 处理.目标;
                         return Ok(Some(()));
                     }

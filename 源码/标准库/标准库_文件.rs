@@ -22,6 +22,7 @@ pub(crate) fn 文件_读文件(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> R
     };
     let 二进制 = 实参.get(1).map(是真).unwrap_or(false)
         || 虚拟机
+            .线程
             .待定关键字
             .iter()
             .any(|(名, 值)| (名 == "二进制" || 名 == "binary") && 是真(值));

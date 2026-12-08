@@ -132,7 +132,7 @@ pub(crate) fn 列表_排序(虚机: &mut crate::虚拟机::虚拟机, 实参: Ve
     } else {
         false
     };
-    let 关键字 = std::mem::take(&mut 虚机.待定关键字);
+    let 关键字 = std::mem::take(&mut 虚机.线程.待定关键字);
     let mut 键值函数: Option<值> = None;
     for (k, v) in 关键字 {
         match k.as_str() {

@@ -5,13 +5,13 @@ pub(crate) fn 调试_断点(虚拟机: &mut 虚拟机, _args: Vec<值>) -> Resul
 }
 
 pub(crate) fn 调试_启用(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    if 虚拟机.调试.is_none() {
+    if 虚拟机.线程.调试.is_none() {
         虚拟机.启用调试(Vec::new());
     }
     if let Some(值::文本(s)) = 实参.first() {
         if let Some((f, l)) = s.rsplit_once(':') {
             if let Ok(行) = l.parse::<u32>() {
-                if let Some(状态) = 虚拟机.调试.as_mut() {
+                if let Some(状态) = 虚拟机.线程.调试.as_mut() {
                     状态.断点.push((f.to_string(), 行));
                 }
             }
@@ -34,14 +34,15 @@ pub(crate) fn 调试_清除(虚拟机: &mut 虚拟机, _args: Vec<值>) -> Resul
 pub(crate) fn 调试_设置断点(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 行 = 整数实参(&实参, 0)? as u32;
     let 文件 = 虚拟机
+        .线程
         .帧列表
         .last()
         .map(|f| f.代码.文件名.clone())
         .unwrap_or_default();
-    if 虚拟机.调试.is_none() {
+    if 虚拟机.线程.调试.is_none() {
         虚拟机.启用调试(Vec::new());
     }
-    if let Some(状态) = 虚拟机.调试.as_mut() {
+    if let Some(状态) = 虚拟机.线程.调试.as_mut() {
         状态.断点.push((文件, 行));
     }
     Ok(值::空)

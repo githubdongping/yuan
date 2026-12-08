@@ -145,7 +145,7 @@ pub(crate) fn 父类型(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值,
     let (类, 对象) = match 实参.len() {
         0 => {
             let (代码值, first_name) = {
-                let f = match 虚机.帧列表.last() {
+                let f = match 虚机.线程.帧列表.last() {
                     Some(f) => f,
                     None => {
                         return Err(虚机.构造运行时错误("RuntimeError", "超级() 只能在方法里调用"))
@@ -185,7 +185,7 @@ pub(crate) fn 父类型(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值,
         ));
     }
     // 实例的类是「超级」类型，而不是传进来的那个类（传进来的类只是查找起点）。
-    let 超级类型 = match 虚机.内建表.borrow().get("__超级类型__").cloned() {
+    let 超级类型 = match 虚机.解释器.内建表.borrow().get("__超级类型__").cloned() {
         Some(值::类型(t)) => t,
         _ => return Err(虚机.构造运行时错误("SystemError", "找不到 超级 类型")),
     };
@@ -200,7 +200,7 @@ pub(crate) fn 属性(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, �
     if 实参.is_empty() {
         return Err(类型错误("属性() 至少需要一个获取器"));
     }
-    let 位置二 = 虚机.内建类型表.属性类型.clone();
+    let 位置二 = 虚机.解释器.内建类型表.属性类型.clone();
     let mut 字典 = HashMap::new();
     字典.insert("获取器".to_string(), 实参[0].clone());
     字典.insert(
@@ -217,7 +217,7 @@ pub(crate) fn 属性(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, �
 /// `类方法(函数)`：把函数包成绑定到类的描述符。
 pub(crate) fn 类方法(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let f = 实参.first().cloned().ok_or_else(|| 类型错误("类方法() 需要一个函数"))?;
-    let t = 虚机.内建类型表.类方法类型.clone();
+    let t = 虚机.解释器.内建类型表.类方法类型.clone();
     let mut 字典 = HashMap::new();
     字典.insert("函数".to_string(), f);
     Ok(值::新建实例(实例 {
@@ -233,7 +233,7 @@ pub(crate) fn 静态方法(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<�
         .first()
         .cloned()
         .ok_or_else(|| 类型错误("静态方法() 需要一个函数"))?;
-    let t = 虚机.内建类型表.静态方法类型.clone();
+    let t = 虚机.解释器.内建类型表.静态方法类型.clone();
     let mut 字典 = HashMap::new();
     字典.insert("函数".to_string(), f);
     Ok(值::新建实例(实例 {

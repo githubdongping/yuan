@@ -16,14 +16,14 @@ impl 虚拟机 {
         if 名称.is_empty() {
             return Err(self.构造运行时错误("ImportError", "导入的模块名是空的"));
         }
-        if let Some(v) = self.模块表.borrow().get(&名称) {
+        if let Some(v) = self.解释器.模块表.borrow().get(&名称) {
             return Ok(v.clone());
         }
 
         // 父包先就位（`导入 包.子` 之前，`包` 必须已经执行过）。
         let 父 = 拆分父类(&名称);
         if let Some((包值, _)) = &父 {
-            if !包值.is_empty() && !self.模块表.borrow().contains_key(包值) {
+            if !包值.is_empty() && !self.解释器.模块表.borrow().contains_key(包值) {
                 self.导入模块(包值)?;
             }
         }
@@ -40,7 +40,7 @@ impl 虚拟机 {
                             Some(中文值2) => format!("（中文名是 “{}”）", 中文值2),
                             None => String::new(),
                         },
-                        self.脚本目录
+                        self.解释器.脚本目录
                             .iter()
                             .map(|d| d.display().to_string())
                             .collect::<Vec<_>>()
@@ -74,8 +74,8 @@ impl 虚拟机 {
             英文别名: RefCell::new(HashMap::new()),
         };
         let 值 = 值::模块(Rc::new(RefCell::new(模块)));
-        self.模块表.borrow_mut().insert(名称.clone(), 值.clone());
-        self.是包.insert(名称.clone(), is_package);
+        self.解释器.模块表.borrow_mut().insert(名称.clone(), 值.clone());
+        self.解释器.是包.insert(名称.clone(), is_package);
 
         // 在**独立的全局命名空间**里执行模块体。
         let 模块值全局表: Rc<RefCell<HashMap<String, 值>>> =
@@ -90,11 +90,11 @@ impl 虚拟机 {
             g.insert("__文件__".to_string(), 值::文本(Rc::from(已显示.as_str())));
             g.insert("__包名__".to_string(), 值::文本(Rc::from(包.as_str())));
         }
-        let 已保存值 = std::mem::replace(&mut self.全局变量表, 模块值全局表.clone());
-        self.导入栈.push(名称.clone());
+        let 已保存值 = std::mem::replace(&mut self.解释器.全局变量表, 模块值全局表.clone());
+        self.解释器.导入栈.push(名称.clone());
         let 结果值2 = self.运行代码(代码值);
-        self.导入栈.pop();
-        self.全局变量表 = 已保存值;
+        self.解释器.导入栈.pop();
+        self.解释器.全局变量表 = 已保存值;
 
         // 无论成败，都把已经跑出来的名字收进模块字典（循环导入能看到部分内容）。
         if let 值::模块(mm) = &值 {
@@ -103,7 +103,7 @@ impl 虚拟机 {
         }
         // 挂成父包的属性。
         if let Some((包值, 子项)) = &父 {
-            if let Some(值::模块(p)) = self.模块表.borrow().get(包值).cloned() {
+            if let Some(值::模块(p)) = self.解释器.模块表.borrow().get(包值).cloned() {
                 p.borrow()
                     .字典字段
                     .borrow_mut()
@@ -141,9 +141,9 @@ impl 虚拟机 {
             g.insert("__文件__".to_string(), 值::文本(Rc::from(已显示.as_str())));
             g.insert("__包名__".to_string(), 值::文本(Rc::from("")));
         }
-        let 已保存值 = std::mem::replace(&mut self.全局变量表, 模块值全局表.clone());
+        let 已保存值 = std::mem::replace(&mut self.解释器.全局变量表, 模块值全局表.clone());
         let 结果值2 = self.运行代码(代码值);
-        self.全局变量表 = 已保存值;
+        self.解释器.全局变量表 = 已保存值;
 
         let map: HashMap<String, 值> = 模块值全局表.borrow().clone();
         let 模块 = 模块对象 {
@@ -151,7 +151,7 @@ impl 虚拟机 {
             字典字段: RefCell::new(map),
             英文别名: RefCell::new(HashMap::new()),
         };
-        self.模块表
+        self.解释器.模块表
             .borrow_mut()
             .insert(名称.to_string(), 值::模块(Rc::new(RefCell::new(模块))));
         结果值2.map(|_| ())
@@ -162,7 +162,7 @@ impl 虚拟机 {
     /// `捕获*` 的拆分逻辑用源语言写在 `src/异常组.y` 里，启动时执行成
     /// 模块对象；虚拟机按名字取函数调用，避免在 Rust 侧重复实现一遍。
     pub(super) fn 异常组调用(&mut self, 名称: &str, 实参: Vec<值>) -> Result<值, 运行时错误> {
-        let 模块 = self.模块表.borrow().get("异常组").cloned();
+        let 模块 = self.解释器.模块表.borrow().get("异常组").cloned();
         let 函数 = match 模块 {
             Some(值::模块(m)) => m.borrow().字典字段.borrow().get(名称).cloned(),
             _ => None,
@@ -214,8 +214,8 @@ impl 虚拟机 {
 
     /// 当前模块所属的包名（用于相对导入）。主程序没有包，返回 `None`。
     pub(super) fn 当前包(&self) -> Option<String> {
-        let 当前 = self.导入栈.last()?;
-        if self.是包.get(当前).copied().unwrap_or(false) {
+        let 当前 = self.解释器.导入栈.last()?;
+        if self.解释器.是包.get(当前).copied().unwrap_or(false) {
             return Some(当前.clone());
         }
         match 当前.rfind('.') {
@@ -237,7 +237,7 @@ impl 虚拟机 {
                 return Ok(v);
             }
             // 英文别名：默认关（库里不写英文名）；`--兼容英文` 打开后才生效。
-            if self.允许英文别名 {
+            if self.解释器.允许英文别名 {
                 let 中文名 = mm.borrow().英文别名.borrow().get(属性).cloned();
                 if let Some(中文名) = 中文名 {
                     let 命中2 = mm.borrow().字典字段.borrow().get(&中文名).cloned();
@@ -270,7 +270,7 @@ impl 虚拟机 {
     /// 在 `脚本目录` 里找 `<名字>.y` 或 `<名字>/__初始化__.y`（兼容旧名 `__init__.y`）。
     pub(super) fn 查找模块文件(&self, 名称: &str) -> Option<(std::path::PathBuf, bool)> {
         let 相对值 = 名称.replace('.', "/");
-        for 目录 in &self.脚本目录 {
+        for 目录 in &self.解释器.脚本目录 {
             let 扁平集 = 目录.join(format!("{}.y", 相对值));
             if 扁平集.is_file() {
                 return Some((扁平集, false));
@@ -294,7 +294,7 @@ impl 虚拟机 {
             字典字段: RefCell::new(字典),
             英文别名: RefCell::new(HashMap::new()),
         };
-        self.模块表
+        self.解释器.模块表
             .borrow_mut()
             .insert(名称.to_string(), 值::模块(Rc::new(RefCell::new(m))));
     }
@@ -311,7 +311,7 @@ mod 测试 {
     #[test]
     pub(super) fn 相对导入按点数上溯() {
         let mut 虚机 = 造_vm();
-        虚机.导入栈.push("外.内.深".to_string());
+        虚机.解释器.导入栈.push("外.内.深".to_string());
         // 深.y 所在包是 外.内
         assert_eq!(虚机.解析导入名("", 1).unwrap(), "外.内");
         assert_eq!(虚机.解析导入名("兄弟", 1).unwrap(), "外.内.兄弟");
@@ -324,8 +324,8 @@ mod 测试 {
     #[test]
     pub(super) fn 包自身的基准是它自己() {
         let mut 虚机 = 造_vm();
-        虚机.导入栈.push("外.内".to_string());
-        虚机.是包.insert("外.内".to_string(), true);
+        虚机.解释器.导入栈.push("外.内".to_string());
+        虚机.解释器.是包.insert("外.内".to_string(), true);
         assert_eq!(虚机.解析导入名("子", 1).unwrap(), "外.内.子");
         assert_eq!(虚机.解析导入名("外.内", 0).unwrap(), "外.内");
     }
@@ -333,7 +333,7 @@ mod 测试 {
     #[test]
     pub(super) fn 主程序没有包() {
         let mut 虚机 = 造_vm();
-        虚机.导入栈.push("主程序".to_string());
+        虚机.解释器.导入栈.push("主程序".to_string());
         assert!(虚机.解析导入名("工具", 1).is_err());
         assert_eq!(虚机.解析导入名("工具", 0).unwrap(), "工具");
     }

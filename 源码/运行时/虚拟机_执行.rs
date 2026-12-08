@@ -3,37 +3,13 @@ use super::*;
 impl 虚拟机 {
     // —— 执行 ——
 
-    /// 执行一段代码（模块）。
-    /// 交互模式执行：返回模块层最后一个表达式语句的值。
-    pub fn 运行交互代码(&mut self, 代码值: Rc<代码对象>) -> Result<值, 运行时错误> {
-        self.上次弹出 = None;
-        self.交互回显 = true;
-        self.强制回显 += 1;
-        let 结果值2 = self.运行代码(代码值);
-        self.强制回显 -= 1;
-        self.交互回显 = false;
-        match 结果值2 {
-            Ok(值::空) => Ok(self.上次弹出.take().unwrap_or(值::空)),
-            Ok(v) => Ok(v),
-            Err(e) => Err(e),
-        }
-    }
-
-    pub fn 运行代码(&mut self, 代码值: Rc<代码对象>) -> Result<值, 运行时错误> {
-        let 帧 = self.取帧(代码值, self.全局变量表.clone(), Vec::new());
-        let 基准 = self.帧列表.len();
-        self.帧列表.push(帧);
-        let r = self.运行(基准);
-        self.帧列表.truncate(基准);
-        r
-    }
 
     /// 主循环：一直执行，直到帧栈深度回到 `base`。
     pub(super) fn 运行(&mut self, 基准: usize) -> Result<值, 运行时错误> {
         let mut 结果值2 = 值::空;
         let mut 检查计数: usize = 0;
         loop {
-            if self.帧列表.len() <= 基准 {
+            if self.线程.帧列表.len() <= 基准 {
                 return Ok(结果值2);
             }
             // 安全点：这里处在指令边界上，做循环垃圾回收是安全的。
@@ -43,23 +19,23 @@ impl 虚拟机 {
                 self.回收垃圾();
             }
             let 指令2 = {
-                let f = self.帧列表.last().unwrap();
+                let f = self.线程.帧列表.last().unwrap();
                 if f.程序计数器 >= f.代码.指令表.len() {
                     return Err(self.构造运行时错误("SystemError", "代码对象意外结束"));
                 }
                 f.代码.指令表[f.程序计数器].clone()
             };
             {
-                let f = self.帧列表.last_mut().unwrap();
+                let f = self.线程.帧列表.last_mut().unwrap();
                 f.程序计数器 += 1;
             }
             // 调试钩子：只在显式开启调试时生效，且只在「换行」时判断。
-            if self.调试.is_some() {
+            if self.线程.调试.is_some() {
                 self.调试检查(&指令2)?;
             }
             // 快路径：最常见的几条指令直接在这里处理，省掉一次函数调用与完整分发。
             let 快速值完成值 = {
-                let f = self.帧列表.last_mut().unwrap();
+                let f = self.线程.帧列表.last_mut().unwrap();
                 match &指令2.操作码 {
                     crate::字节码::操作::装载局部(i) => {
                         let v = f.局部.get(*i).cloned().unwrap_or(值::空);
@@ -165,27 +141,27 @@ impl 虚拟机 {
                 }
                 Ok(流程::Suspend) => {
                     // 生成器让出或结束：帧已经被取走，若已到 base 层就收尾。
-                    if self.帧列表.len() <= 基准 {
+                    if self.线程.帧列表.len() <= 基准 {
                         return Ok(结果值2);
                     }
                 }
                 Ok(流程::返回(v)) => {
-                    let f = self.帧列表.pop().unwrap();
-                    if self.保留已完成 {
-                        self.已完成 = Some(f);
+                    let f = self.线程.帧列表.pop().unwrap();
+                    if self.线程.保留已完成 {
+                        self.线程.已完成 = Some(f);
                     } else { self.归还帧(f); }
-                    if self.帧列表.len() <= 基准 {
+                    if self.线程.帧列表.len() <= 基准 {
                         结果值2 = v;
                     } else {
-                        let 帧2 = self.帧列表.last_mut().unwrap();
+                        let 帧2 = self.线程.帧列表.last_mut().unwrap();
                         帧2.栈.push(v);
                         // `异步 使用` 进入：进入结果之后紧跟退出对象。
-                        if let Some(退出值) = self.待压退出.take() {
+                        if let Some(退出值) = self.线程.待压退出.take() {
                             帧2.栈.push(退出值);
                         }
-                        if self.待弃结果 {
+                        if self.线程.待弃结果 {
                             帧2.栈.pop();
-                            self.待弃结果 = false;
+                            self.线程.待弃结果 = false;
                         }
                     }
                 }
@@ -196,16 +172,17 @@ impl 虚拟机 {
                         None => {
                             // 异步循环的子协程抛 StopAsyncIteration：跳出循环。
                             if 错误值.异常类型.as_ref() == "StopAsyncIteration" {
-                                if let Some((_, 目标2)) = self.异步循环栈.pop() {
-                                    if let Some(f) = self.帧列表.last_mut() {
+                                if let Some((_, 目标2)) = self.线程.异步循环栈.pop() {
+                                    if let Some(f) = self.线程.帧列表.last_mut() {
                                         f.栈.pop();
                                         f.程序计数器 = 目标2;
                                     }
                                     continue;
                                 }
                             }
-                            self.帧列表.truncate(基准);
+                            self.线程.帧列表.truncate(基准);
                             return Err(self
+                                .线程
                                 .上次错误
                                 .clone()
                                 .unwrap_or_else(|| 运行时错误::新建("RuntimeError", "未知错误")));
@@ -216,12 +193,13 @@ impl 虚拟机 {
         }
     }
 
-    pub(super) fn 执行(&mut self, 指令2: crate::字节码::指令) -> Result<流程, 运行时错误> {        let 操作 = 指令2.操作码;
+    pub(super) fn 执行(&mut self, 指令2: crate::字节码::指令) -> Result<流程, 运行时错误> {
+        let 操作 = 指令2.操作码;
         let 行号 = 指令2.行;
         let _ = 行号;
         macro_rules! 帧 {
             () => {
-                self.帧列表.last_mut().unwrap()
+                self.线程.帧列表.last_mut().unwrap()
             };
         }
         macro_rules! 弹出 {
@@ -371,8 +349,8 @@ impl 虚拟机 {
             }
             操作::弹出值 => {
                 let v = 帧!().栈.pop();
-                if self.交互回显 && (self.帧列表.len() <= 1 || self.强制回显 > 0) {
-                    self.上次弹出 = v;
+                if self.线程.交互回显 && (self.线程.帧列表.len() <= 1 || self.线程.强制回显 > 0) {
+                    self.线程.上次弹出 = v;
                 }
             }
             操作::复制栈顶 => {
@@ -642,8 +620,8 @@ impl 虚拟机 {
                         Some(mut f) => {
                             f.生成器 = false;
                             f.等待目标 = Some(g.clone());
-                            self.异步循环栈.push((g.clone(), 目标2));
-                            self.帧列表.push(f);
+                            self.线程.异步循环栈.push((g.clone(), 目标2));
+                            self.线程.帧列表.push(f);
                         }
                         None => 帧!().栈.push(值::空),
                     }
@@ -680,36 +658,37 @@ impl 虚拟机 {
             操作::返回 => {
                 let v = 弹出!();
                 // 「等待 某协程」压进来的子帧：返回时把结果交回协程对象。
-                let 已等待 = self.帧列表.last().and_then(|f| f.等待目标.clone());
+                let 已等待 = self.线程.帧列表.last().and_then(|f| f.等待目标.clone());
                 if let Some(g) = 已等待 {
                     let mut b = g.borrow_mut();
                     b.已完成 = true;
                     b.返回值 = Some(v.clone());
                     b.帧 = None;
                     drop(b);
-                    if let Some((顶部, _)) = self.异步循环栈.last() {
+                    if let Some((顶部, _)) = self.线程.异步循环栈.last() {
                         if Rc::ptr_eq(顶部, &g) {
-                            self.异步循环栈.pop();
+                            self.线程.异步循环栈.pop();
                         }
                     }
                 }
                 // 生成器帧的「返回」表示迭代结束，不返回值。
                 let 是否生成值 = self
+                    .线程
                     .帧列表
                     .last()
                     .map(|f| f.生成器)
                     .unwrap_or(false);
                 if 是否生成值 {
-                    let f = self.帧列表.pop().unwrap();
-                    if let Some(g) = self.生成器栈.last() {
+                    let f = self.线程.帧列表.pop().unwrap();
+                    if let Some(g) = self.线程.生成器栈.last() {
                         let mut b = g.borrow_mut();
                         b.帧 = None;
                         b.已完成 = true;
                         b.返回值 = Some(v.clone());
                     }
-                    self.生成器已完成 = true;
-                    if self.保留已完成 {
-                        self.已完成 = Some(f);
+                    self.线程.生成器已完成 = true;
+                    if self.线程.保留已完成 {
+                        self.线程.已完成 = Some(f);
                     } else { self.归还帧(f); }
                     return Ok(流程::Suspend);
                 }
@@ -725,13 +704,13 @@ impl 虚拟机 {
                         match 就绪值 {
                             Some(r) => 帧!().栈.push(r),
                             None => {
-                                if !self.任务模式 {
+                                if !self.线程.任务模式 {
                                     return Err(self.构造运行时错误(
                                         "RuntimeError",
                                         "等待 一个还没完成的未来只能在任务里做（先用 运行(协程) 或 创建任务 调度它）",
                                     ));
                                 }
-                                self.待定未来 = Some(f);
+                                self.线程.待定未来 = Some(f);
                                 return Ok(流程::等待);
                             }
                         }
@@ -756,7 +735,7 @@ impl 虚拟机 {
                                 Some(mut f) => {
                                     f.生成器 = false;
                                     f.等待目标 = Some(g.clone());
-                                    self.帧列表.push(f);
+                                    self.线程.帧列表.push(f);
                                 }
                                 None => 帧!().栈.push(值::空),
                             }
@@ -767,11 +746,11 @@ impl 虚拟机 {
             }
             操作::让出 => {
                 let v = 弹出!();
-                self.上次让出 = Some(v);
-                self.生成器已完成 = false;
+                self.线程.上次让出 = Some(v);
+                self.线程.生成器已完成 = false;
                 // 把当前帧整个存进生成器对象，退出执行循环实现「挂起」。
-                if let Some(f) = self.帧列表.pop() {
-                    match self.生成器栈.last() {
+                if let Some(f) = self.线程.帧列表.pop() {
+                    match self.线程.生成器栈.last() {
                         Some(g) => g.borrow_mut().帧 = Some(f),
                         None => {
                             return Err(self.构造运行时错误(
@@ -785,7 +764,7 @@ impl 虚拟机 {
             }
             操作::让出自 => {
                 let v = 弹出!();
-                let 父 = match self.生成器栈.last() {
+                let 父 = match self.线程.生成器栈.last() {
                     Some(g) => g.clone(),
                     None => {
                         return Err(
@@ -802,9 +781,9 @@ impl 虚拟机 {
                 match self.驱动委托(&父) {
                     Ok(Some(y)) => {
                         // 委托目标让出了一个值：父生成器跟着挂起。
-                        self.上次让出 = Some(y);
-                        self.生成器已完成 = false;
-                        if let Some(f) = self.帧列表.pop() {
+                        self.线程.上次让出 = Some(y);
+                        self.线程.生成器已完成 = false;
+                        if let Some(f) = self.线程.帧列表.pop() {
                             父.borrow_mut().帧 = Some(f);
                         }
                         return Ok(流程::Suspend);
@@ -869,7 +848,7 @@ impl 虚拟机 {
                 return Err(错误值);
             }
             操作::重新抛出 => {
-                let 当前 = self.帧列表.last().and_then(|f| f.已处理异常.last()).cloned();
+                let 当前 = self.线程.帧列表.last().and_then(|f| f.已处理异常.last()).cloned();
                 return match 当前 {
                     Some(v) => Err(self.异常值转错误(&v)?),
                     None => Err(self.构造运行时错误("RuntimeError", "没有正在处理的异常")),
@@ -921,7 +900,7 @@ impl 虚拟机 {
                         .collect();
                     for (k, v) in 项目 {
                         if !k.starts_with('_') {
-                            self.全局变量表.borrow_mut().insert(k, v);
+                            self.解释器.全局变量表.borrow_mut().insert(k, v);
                         }
                     }
                 }
@@ -1080,7 +1059,7 @@ impl 虚拟机 {
                 let 已进入 = self.调用值(&进入值, vec![], vec![])?;
                 if self.压协程子帧(已进入.clone())? {
                     // 子帧跑完后 `返回` 会把进入结果压栈，随后补压退出对象。
-                    self.待压退出 = Some(exit);
+                    self.线程.待压退出 = Some(exit);
                 } else {
                     let 结果值2 = self.等待值(已进入)?;
                     // 栈序：先压 `__异步进入__` 的结果，再压退出可调用对象。
@@ -1092,7 +1071,7 @@ impl 虚拟机 {
                 let exit = 帧!().局部.get(退出槽).cloned().unwrap_or(值::空);
                 let r = self.调用值(&exit, vec![值::空, 值::空, 值::空], vec![])?;
                 if self.压协程子帧(r.clone())? {
-                    self.待弃结果 = true;
+                    self.线程.待弃结果 = true;
                 } else {
                     self.等待值(r)?;
                 }
@@ -1195,7 +1174,7 @@ impl 虚拟机 {
                     }
                 }
                 // 元类：显式指定优先；否则取所有基类元类里最派生的那个。
-                let 类型标记 = self.内建类型表.类型类型.clone();
+                let 类型标记 = self.解释器.内建类型表.类型类型.clone();
                 let 元信息 = match 显式值元信息 {
                     Some(值::类型(m)) => m,
                     Some(其他) => {
@@ -1281,13 +1260,13 @@ impl 虚拟机 {
                 }
                 // 执行类体，再把命名空间交给元类建类。
                 let (命名空间, entries) = self.执行类体(&代码对象2, 命名空间)?;
-                self.待定类项 = Some(entries);
+                self.线程.待定类项 = Some(entries);
                 let 结果值2 = self.调用值(
                     &值::类型(元信息.clone()),
                     vec![值::文本(Rc::from(类名值.as_str())), 基类集元组, 命名空间],
                     关键字实参,
                 );
-                self.待定类项 = None;
+                self.线程.待定类项 = None;
                 let 结果值2 = 结果值2?;
                 // 让直接写在类体里的函数知道「自己定义在哪个类」，零参 `超级()` 要用。
                 let 模块名 = {

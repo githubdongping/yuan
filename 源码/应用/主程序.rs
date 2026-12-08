@@ -264,7 +264,7 @@ fn 运行源码参数(
     };
     装载扩展(&mut 虚机);
     // 默认纯中文（库里不写英文名）；`--兼容英文` 才允许英文写法。
-    虚机.允许英文别名 = 英文别名模式();
+    虚机.解释器.允许英文别名 = 英文别名模式();
     // 脚本所在目录优先作为模块搜索目录。
     if 调试模式() {
         let 说明集: Vec<String> = 调试断点表()
@@ -296,15 +296,15 @@ fn 运行源码参数(
     if let Some(目录) = std::path::Path::new(文件名值).parent() {
         if !目录.as_os_str().is_empty() {
             let abs = 目录.to_path_buf();
-            if !虚机.脚本目录.iter().any(|d| d == &abs) {
-                虚机.脚本目录.insert(0, abs);
+            if !虚机.解释器.脚本目录.iter().any(|d| d == &abs) {
+                虚机.解释器.脚本目录.insert(0, abs);
             }
         }
     }
     // 模块元信息：主程序的 `__名称__` 是 `__主程序__`，
     // 这样 `如果 __名称__ == "__主程序__":` 这种惯用法才成立。
     {
-        let mut g = 虚机.全局变量表.borrow_mut();
+        let mut g = 虚机.解释器.全局变量表.borrow_mut();
         g.insert(
             "__名称__".to_string(),
             值::文本(Rc::from("__主程序__")),
@@ -320,7 +320,7 @@ fn 运行源码参数(
         .iter()
         .map(|s| 值::文本(Rc::from(s.as_str())))
         .collect();
-    虚机.全局变量表.borrow_mut().insert(
+    虚机.解释器.全局变量表.borrow_mut().insert(
         "命令行参数".to_string(),
         值::新建列表(参数集),
     );
@@ -624,7 +624,7 @@ fn 运行解释(来源: &str, 文件名值: &str, 条目: &str) -> Result<i64, i
         打印运行时错误(&e);
         return Err(1);
     }
-    let f = match 虚机.全局变量表.borrow().get(条目).cloned() {
+    let f = match 虚机.解释器.全局变量表.borrow().get(条目).cloned() {
         Some(f) => f,
         None => {
             eprintln!("全局里没有 `{}`", 条目);
@@ -1115,14 +1115,14 @@ fn 装载扩展(虚机: &mut yuanyu::虚拟机::虚拟机) {
         }
     }
     for (名称, 模块值) in 模块集 {
-        虚机.模块表.borrow_mut().insert(名称, 模块值);
+        虚机.解释器.模块表.borrow_mut().insert(名称, 模块值);
     }
     // 插件（第一方模块外置）：<exe目录>\插件、当前目录\插件、源语言插件路径。
     let 程序目录 = std::env::current_exe()
         .ok()
         .and_then(|p| p.parent().map(|x| x.to_path_buf()));
     for (名称, 模块值) in yuanyu::插件加载::加载全部(程序目录.as_deref()) {
-        虚机.模块表.borrow_mut().insert(名称, 模块值);
+        虚机.解释器.模块表.borrow_mut().insert(名称, 模块值);
     }
 }
 

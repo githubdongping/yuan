@@ -240,7 +240,7 @@ pub(crate) fn 迭代工具_压缩(虚拟机: &mut 虚拟机, 实参: Vec<值>) -
         return Ok(序列迭代(Vec::new()));
     }
     let mut 填充字符 = 值::空;
-    let 关键字 = std::mem::take(&mut 虚拟机.待定关键字);
+    let 关键字 = std::mem::take(&mut 虚拟机.线程.待定关键字);
     for (k, v) in 关键字 {
         if k == "填充值" || k == "填充" || k == "fillvalue" {
             填充字符 = v;
@@ -420,7 +420,7 @@ pub(crate) fn 默认字典类型(虚拟机: &mut 虚拟机) -> Result<Rc<crate::
     );
     let t = crate::类型对象::新建类型(
         "默认字典",
-        &[虚拟机.内建类型表.对象类型.clone()],
+        &[虚拟机.解释器.内建类型表.对象类型.clone()],
         d,
         crate::类型对象::类型种类::对象,
         false,

@@ -190,7 +190,7 @@ impl 虚拟机 {
                 // 英文别名：**默认关**（库里不写英文名）。
                 // 打开 `--兼容英文` 后才允许 `数学.sqrt` 这种写法，
                 // 用于兼容第三方 Python 代码。
-                if self.允许英文别名 {
+                if self.解释器.允许英文别名 {
                     let 中文名 = 模块副本.英文别名.borrow().get(名称).cloned();
                     if let Some(中文名) = 中文名 {
                         let 命中2 = 模块副本.字典字段.borrow().get(&中文名).cloned();
@@ -547,7 +547,7 @@ impl 虚拟机 {
         代码值: &Rc<代码对象>,
         名称: &str,
     ) -> Result<值, 运行时错误> {
-        let f = match self.帧列表.last() {
+        let f = match self.线程.帧列表.last() {
             Some(f) => f,
             None => return Err(self.构造运行时错误("RuntimeError", "当前没有正在执行的帧")),
         };

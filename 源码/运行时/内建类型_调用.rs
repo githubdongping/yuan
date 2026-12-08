@@ -29,7 +29,7 @@ pub(crate) fn 生成器_关闭(虚机: &mut crate::虚拟机::虚拟机, 实参:
     if g.borrow().已完成 {
         return Ok(值::空);
     }
-    let 异常 = 虚机.异常项.创建实例("GeneratorExit", "")?;
+    let 异常 = 虚机.解释器.异常项.创建实例("GeneratorExit", "")?;
     match 虚机.恢复生成器扩展(&g, None, Some(异常)) {
         // 生成器接住 GeneratorExit 之后还继续让出：CPython 报 运行时错误。
         Ok(Some(_)) => Err(虚机.构造运行时错误("RuntimeError", "生成器忽略了 GeneratorExit")),

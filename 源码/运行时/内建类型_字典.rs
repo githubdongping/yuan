@@ -11,7 +11,7 @@ pub(crate) fn 字典_更新(虚机: &mut crate::虚拟机::虚拟机, 实参: Ve
     let d = 取字典(&实参, 0, "update")?;
     // `d.update()` 允许零个参数（空操作）；`d.update(x)` 与 `d.update(**k)` 都走这里。
     let Some(源) = 实参.get(1) else {
-        for (k, v) in std::mem::take(&mut 虚机.待定关键字) {
+        for (k, v) in std::mem::take(&mut 虚机.线程.待定关键字) {
             d.borrow_mut().插入(值::文本(k.into()), v);
         }
         return Ok(值::空);
@@ -40,7 +40,7 @@ pub(crate) fn 字典_更新(虚机: &mut crate::虚拟机::虚拟机, 实参: Ve
             ))
         }
     }
-    for (k, v) in std::mem::take(&mut 虚机.待定关键字) {
+    for (k, v) in std::mem::take(&mut 虚机.线程.待定关键字) {
         d.borrow_mut().插入(值::文本(k.into()), v);
     }
     Ok(值::空)

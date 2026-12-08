@@ -8,23 +8,23 @@ impl 虚拟机 {
     /// 返回这次清掉的对象数。调用方应当保证处在**指令边界**上（安全点）。
     pub fn 回收垃圾(&mut self) -> usize {
         let mut 根集: Vec<值> = Vec::new();
-        for (k, v) in self.全局变量表.borrow().iter() {
+        for (k, v) in self.解释器.全局变量表.borrow().iter() {
             根集.push(值::文本(Rc::from(k.as_str())));
             根集.push(v.clone());
         }
-        for v in self.内建表.borrow().values() {
+        for v in self.解释器.内建表.borrow().values() {
             根集.push(v.clone());
         }
-        for v in self.模块表.borrow().values() {
+        for v in self.解释器.模块表.borrow().values() {
             根集.push(v.clone());
         }
-        for f in self.帧列表.iter() {
+        for f in self.线程.帧列表.iter() {
             压帧根(f, &mut 根集);
         }
-        if let Some(f) = self.已完成.as_ref() {
+        if let Some(f) = self.线程.已完成.as_ref() {
             压帧根(f, &mut 根集);
         }
-        for g in self.生成器栈.iter() {
+        for g in self.线程.生成器栈.iter() {
             let b = g.borrow();
             if let Some(f) = b.帧.as_ref() {
                 压帧根(f, &mut 根集);
@@ -33,13 +33,13 @@ impl 虚拟机 {
                 根集.push(根值2.clone());
             }
         }
-        if let Some(v) = self.上次让出.as_ref() {
+        if let Some(v) = self.线程.上次让出.as_ref() {
             根集.push(v.clone());
         }
-        if let Some(v) = self.上次弹出.as_ref() {
+        if let Some(v) = self.线程.上次弹出.as_ref() {
             根集.push(v.clone());
         }
-        if let Some(e) = self.上次错误.as_ref() {
+        if let Some(e) = self.线程.上次错误.as_ref() {
             if let Some(v) = e.载荷.as_ref() {
                 根集.push(v.clone());
             }
@@ -62,7 +62,7 @@ impl 虚拟机 {
         if let Some(v) = 全局表.borrow().get(名称) {
             return Ok(v.clone());
         }
-        if let Some(v) = self.内建表.borrow().get(名称) {
+        if let Some(v) = self.解释器.内建表.borrow().get(名称) {
             return Ok(v.clone());
         }
         Err(self.构造运行时错误(

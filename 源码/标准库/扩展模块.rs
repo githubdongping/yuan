@@ -124,7 +124,7 @@ pub(crate) fn 数据类替换(虚机: &mut 虚拟机, 实参: Vec<值>) -> Resul
     let 类 = 实例.borrow().所属类.clone();
     let 字段集 = 字段名列表(&类);
     let mut values: HashMap<String, 值> = 实例.borrow().字典字段.borrow().clone();
-    let 关键字实参 = std::mem::take(&mut 虚机.待定关键字);
+    let 关键字实参 = std::mem::take(&mut 虚机.线程.待定关键字);
     for (k, v) in 关键字实参 {
         if 字段集.contains(&k) {
             values.insert(k, v);
@@ -168,7 +168,7 @@ pub(crate) fn 数据类构造(虚机: &mut 虚拟机, 实参: Vec<值>) -> Resul
     );
     let t = crate::类型对象::新建类型(
         &名称,
-        &[虚机.内建类型表.对象类型.clone()],
+        &[虚机.解释器.内建类型表.对象类型.clone()],
         d,
         crate::类型对象::类型种类::对象,
         false,

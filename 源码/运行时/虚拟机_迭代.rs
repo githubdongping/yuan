@@ -292,7 +292,7 @@ impl 虚拟机 {
                 None => {
                     let 根值2 = 子项.borrow().返回值.clone().unwrap_or(值::空);
                     g.borrow_mut().委托 = None;
-                    if let Some(f) = self.帧列表.last_mut() {
+                    if let Some(f) = self.线程.帧列表.last_mut() {
                         f.栈.push(根值2);
                     }
                     Ok(None)
@@ -302,7 +302,7 @@ impl 虚拟机 {
                 Some(v) => Ok(Some(v)),
                 None => {
                     g.borrow_mut().委托 = None;
-                    if let Some(f) = self.帧列表.last_mut() {
+                    if let Some(f) = self.线程.帧列表.last_mut() {
                         f.栈.push(值::空);
                     }
                     Ok(None)
@@ -365,7 +365,7 @@ impl 虚拟机 {
         if g.borrow().委托.is_some() {
             match self.步进委托(g, 已发送.clone(), 已抛出.take()) {
                 Ok(Some(v)) => {
-                    self.上次让出 = Some(v.clone());
+                    self.线程.上次让出 = Some(v.clone());
                     return Ok(Some(v));
                 }
                 Ok(None) => {
@@ -378,7 +378,7 @@ impl 虚拟机 {
                     g.borrow_mut().委托 = None;
                     let 异常 = match e.载荷.clone() {
                         Some(p) => p,
-                        None => self.异常项.创建实例(&e.异常类型, &e.消息)?,
+                        None => self.解释器.异常项.创建实例(&e.异常类型, &e.消息)?,
                     };
                     已抛出 = Some(异常);
                 }
@@ -404,11 +404,11 @@ impl 虚拟机 {
         if 帧.程序计数器 > 0 && 已抛出.is_none() && !已压入 {
             帧.栈.push(已发送.unwrap_or(值::空));
         }
-        let 基准 = self.帧列表.len();
-        self.帧列表.push(帧);
-        self.生成器栈.push(g.clone());
-        self.上次让出 = None;
-        self.生成器已完成 = false;
+        let 基准 = self.线程.帧列表.len();
+        self.线程.帧列表.push(帧);
+        self.线程.生成器栈.push(g.clone());
+        self.线程.上次让出 = None;
+        self.线程.生成器已完成 = false;
         let 结果值2 = (|| -> Result<(), 运行时错误> {
             if let Some(异常) = 已抛出 {
                 // 注入异常：生成器内部有处理器就跳进去，否则异常从这里出去。
@@ -421,19 +421,19 @@ impl 虚拟机 {
             self.运行(基准)?;
             Ok(())
         })();
-        self.生成器栈.pop();
+        self.线程.生成器栈.pop();
         if let Err(e) = 结果值2 {
             // 异常穿出生成器：它从此结束，帧不再保留。
-            self.帧列表.truncate(基准);
+            self.线程.帧列表.truncate(基准);
             let mut b = g.borrow_mut();
             b.已完成 = true;
             b.帧 = None;
             return Err(e);
         }
-        if self.生成器已完成 && self.上次让出.is_none() {
+        if self.线程.生成器已完成 && self.线程.上次让出.is_none() {
             g.borrow_mut().已完成 = true;
         }
-        Ok(self.上次让出.take())
+        Ok(self.线程.上次让出.take())
     }
 
     /// 跑一个任务，直到它结束或挂起在某个未来上。
@@ -447,23 +447,23 @@ impl 虚拟机 {
         let (outer, waiting) = {
             let mut t = 任务值.borrow_mut();
             let 帧集 = std::mem::take(&mut t.帧列表);
-            (std::mem::replace(&mut self.帧列表, 帧集), t.等待中.take())
+            (std::mem::replace(&mut self.线程.帧列表, 帧集), t.等待中.take())
         };
         // 上次挂起是因为 `等待` 一个未来：这次恢复要把它的结果压回栈上
         // （`等待` 挂起时已经把未来从栈上弹掉了）。
         if let Some(f) = waiting {
             if let Some(r) = f.borrow().结果() {
-                if let Some(栈顶) = self.帧列表.last_mut() {
+                if let Some(栈顶) = self.线程.帧列表.last_mut() {
                     栈顶.栈.push(r);
                 }
             }
         }
-        self.任务模式 = true;
-        self.待定未来 = None;
+        self.线程.任务模式 = true;
+        self.线程.待定未来 = None;
         let r = self.运行(0);
-        self.任务模式 = false;
-        let 内部 = std::mem::replace(&mut self.帧列表, outer);
-        let 已挂起 = self.待定未来.take();
+        self.线程.任务模式 = false;
+        let 内部 = std::mem::replace(&mut self.线程.帧列表, outer);
+        let 已挂起 = self.线程.待定未来.take();
         match r {
             Ok(v) => {
                 let mut t = 任务值.borrow_mut();
@@ -503,7 +503,7 @@ impl 虚拟机 {
             Some(mut f) => {
                 f.生成器 = false;
                 f.等待目标 = Some(g);
-                self.帧列表.push(f);
+                self.线程.帧列表.push(f);
                 Ok(true)
             }
             None => Ok(false),

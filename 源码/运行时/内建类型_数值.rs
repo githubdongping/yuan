@@ -45,7 +45,7 @@ pub(crate) fn 整数_转字节(虚机: &mut crate::虚拟机::虚拟机, 实参:
     let 小端值 = 字节序参数(&实参, 2)?;
     let mut 有符号 = matches!(实参.get(3), Some(值::布尔(true)));
     // 关键字形式 `转字节(n, "大端", 有符号=真)`（CPython 里 signed 也是关键字专用）。
-    for (键, 值) in std::mem::take(&mut 虚机.待定关键字) {
+    for (键, 值) in std::mem::take(&mut 虚机.线程.待定关键字) {
         if 键 == "有符号" || 键 == "signed" {
             有符号 = matches!(值, 值::布尔(true));
         }

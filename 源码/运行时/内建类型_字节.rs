@@ -531,7 +531,7 @@ pub(crate) fn 字节数组_反转(_虚拟机: &mut crate::虚拟机::虚拟机, 
 
 pub(crate) fn 字节数组_排序(虚机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let b = 取字节数组(&实参, "sort")?;
-    let 关键字 = std::mem::take(&mut 虚机.待定关键字);
+    let 关键字 = std::mem::take(&mut 虚机.线程.待定关键字);
     let mut 反转值 = false;
     for (k, v) in 关键字 {
         if k == "负序" {

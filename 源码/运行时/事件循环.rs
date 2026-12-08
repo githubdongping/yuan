@@ -217,22 +217,22 @@ impl 事件循环对象 {
         }
 
         // 0. 任务运行期间用 `创建任务` / `睡眠` / `完成` 登记的东西，先收进来。
-        if !虚机.待定唤醒.is_empty() {
-            let 标识集: Vec<u64> = 虚机.待定唤醒.drain(..).collect();
+        if !虚机.线程.待定唤醒.is_empty() {
+            let 标识集: Vec<u64> = 虚机.线程.待定唤醒.drain(..).collect();
             for 标识 in 标识集 {
                 self.就绪.push_back(标识);
             }
             return Ok(true);
         }
-        if !虚机.待定提交.is_empty() {
-            let 提交集: Vec<_> = 虚机.待定提交.drain(..).collect();
+        if !虚机.线程.待定提交.is_empty() {
+            let 提交集: Vec<_> = 虚机.线程.待定提交.drain(..).collect();
             for (协程值, 句柄2) in 提交集 {
                 self.接管(&协程值, 句柄2)?;
             }
             return Ok(true);
         }
-        if !虚机.待定定时器.is_empty() {
-            let 定时器集: Vec<_> = 虚机.待定定时器.drain(..).collect();
+        if !虚机.线程.待定定时器.is_empty() {
+            let 定时器集: Vec<_> = 虚机.线程.待定定时器.drain(..).collect();
             for (at, f) in 定时器集 {
                 self.定时器表.push((at, f));
             }

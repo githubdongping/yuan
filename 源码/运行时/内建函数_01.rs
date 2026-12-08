@@ -37,10 +37,10 @@ pub(crate) fn 注册类型(map: &mut HashMap<String, 值>, 中文值2: &str, 英
     map.entry(中文值2.to_string()).or_insert(v);
 }
 
-/// 把内建函数与内建类型装入 `vm.内建表`。
+/// 把内建函数与内建类型装入 `vm.解释器.内建表`。
 pub fn 安装(虚机: &mut 虚拟机) -> Result<(), 运行时错误> {
     crate::语法规范::植入中文别名();
-    let 基础表: Rc<内建类型表> = 虚机.内建类型表.clone();
+    let 基础表: Rc<内建类型表> = 虚机.解释器.内建类型表.clone();
     let mut b: HashMap<String, 值> = HashMap::new();
 
     // —— 内建函数 ——
@@ -158,8 +158,8 @@ pub fn 安装(虚机: &mut 虚拟机) -> Result<(), 运行时错误> {
     b.insert("未实现".to_string(), 值::未实现);
 
     // —— 异常类型（中文名与英文名指向同一类型对象）——
-    for 英文值 in 虚机.异常项.名字表() {
-        if let Some(t) = 虚机.异常项.取(&英文值) {
+    for 英文值 in 虚机.解释器.异常项.名字表() {
+        if let Some(t) = 虚机.解释器.异常项.取(&英文值) {
             let 中文值2 = crate::语法规范::异常中文名(&英文值)
                 .map(|s| s.to_string())
                 .unwrap_or_else(|| 英文值.clone());
@@ -236,7 +236,7 @@ pub fn 安装(虚机: &mut 虚拟机) -> Result<(), 运行时错误> {
     b.insert("__超级类型__".to_string(), 值::类型(超级类型.clone()));
     注册函数(&mut b, "超级", "super", 父类型);
 
-    *虚机.内建表.borrow_mut() = b;
+    *虚机.解释器.内建表.borrow_mut() = b;
     // 用源语言写的内建模块：启动时执行一遍，登记成模块对象。
     虚机.安装源模块("异常组", include_str!("异常组.y"))?;
     Ok(())
@@ -268,8 +268,8 @@ pub(crate) fn 睡眠(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, �
     }
     let 截止时间 = std::time::Instant::now() + std::time::Duration::from_secs_f64(秒集);
     let f = crate::事件循环::未来对象::待定(crate::事件循环::待办操作::睡眠(截止时间));
-    // 任务运行期间 `vm.事件循环` 正被借出去跑，先暂存，循环下一步会收走。
-    虚机.待定定时器.push((截止时间, f.clone()));
+    // 任务运行期间 `vm.线程.事件循环` 正被借出去跑，先暂存，循环下一步会收走。
+    虚机.线程.待定定时器.push((截止时间, f.clone()));
     Ok(值::未来(f))
 }
 
@@ -285,11 +285,11 @@ pub(crate) fn 运行(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, �
         }
         None => return Err(虚机.构造运行时错误("TypeError", "运行 需要一个协程")),
     };
-    let 句柄 = 虚机.事件循环.提交(&协程值)?;
+    let 句柄 = 虚机.线程.事件循环.提交(&协程值)?;
     // 循环需要 `&mut 虚拟机`，而它自己也是 `虚拟机` 的字段 —— 先搬出来再还给回去。
-    let mut 低位指针 = std::mem::take(&mut 虚机.事件循环);
+    let mut 低位指针 = std::mem::take(&mut 虚机.线程.事件循环);
     let r = 低位指针.运行(虚机);
-    虚机.事件循环 = 低位指针;
+    虚机.线程.事件循环 = 低位指针;
     r?;
     let 输出 = 句柄.borrow().结果();
     Ok(输出.unwrap_or(值::空))
@@ -308,7 +308,7 @@ pub(crate) fn 创建任务(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<�
         None => return Err(虚机.构造运行时错误("TypeError", "创建任务 需要一个协程")),
     };
     let 句柄 = crate::事件循环::未来对象::待定(crate::事件循环::待办操作::手动);
-    虚机.待定提交.push((协程值, 句柄.clone()));
+    虚机.线程.待定提交.push((协程值, 句柄.clone()));
     Ok(值::未来(句柄))
 }
 
@@ -334,7 +334,7 @@ pub(crate) fn 完成未来(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<�
     };
     let v = 实参.get(1).cloned().unwrap_or(值::空);
     let 等待集 = f.borrow_mut().完成(v);
-    虚机.待定唤醒.extend(等待集);
+    虚机.线程.待定唤醒.extend(等待集);
     Ok(值::空)
 }
 
@@ -538,7 +538,7 @@ pub(crate) fn 类型新建(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<�
         值::类型(t) => t,
         _ => return Err(类型错误("类型.__新建__() 的第一个参数必须是类型")),
     };
-    let 关键字实参 = std::mem::take(&mut 虚机.待定关键字);
+    let 关键字实参 = std::mem::take(&mut 虚机.线程.待定关键字);
     虚机.创建类值(&类, rest, &关键字实参)
 }
 
@@ -549,7 +549,7 @@ pub(crate) fn 类型初始化(_虚拟机: &mut 虚拟机, _args: Vec<值>) -> Re
 
 /// `对象.__初始化子类__`：默认实现不接受任何类关键字，与 CPython 一致。
 pub(crate) fn 对象初始化子类(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let 关键字 = std::mem::take(&mut 虚机.待定关键字);
+    let 关键字 = std::mem::take(&mut 虚机.线程.待定关键字);
     if !关键字.is_empty() {
         return Err(类型错误("对象.__初始化子类__() 不接受关键字参数"));
     }
@@ -684,7 +684,7 @@ pub(crate) fn 收集候选(虚机: &mut 虚拟机, 实参: &[值]) -> Result<Vec
 pub(crate) fn 取极值(虚机: &mut 虚拟机, 实参: Vec<值>, want_max: bool, 英文值: &str) -> Result<值, 运行时错误> {
     let 候选集 = 收集候选(虚机, &实参)?;
     // 关键字 `键=`/`key=`（先映射再比较）与 `默认=`/`default=`（空序列时的返回值）。
-    let 关键字 = std::mem::take(&mut 虚机.待定关键字);
+    let 关键字 = std::mem::take(&mut 虚机.线程.待定关键字);
     let mut 键值: Option<值> = None;
     let mut 默认值: Option<值> = None;
     for (k, v) in 关键字 {

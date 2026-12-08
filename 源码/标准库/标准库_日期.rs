@@ -1,6 +1,6 @@
 use super::*;
 pub(crate) fn 数据交换_可选关键字(虚拟机: &mut 虚拟机, 中文值2: &str, 英文值: &str) -> Option<值> {
-    虚拟机.待定关键字
+    虚拟机.线程.待定关键字
         .iter()
         .find(|(k, _)| k == 中文值2 || k == 英文值)
         .map(|(_, v)| v.clone())

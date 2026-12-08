@@ -709,6 +709,7 @@ mod tests {
         let mut 虚机 = crate::虚拟机::虚拟机::新建().expect("初始化失败");
         虚机.运行代码(代码值).expect("解释失败");
         let f = 虚机
+            .解释器
             .全局变量表
             .borrow()
             .get(名称)

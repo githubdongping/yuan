@@ -8,7 +8,7 @@ use crate::虚拟机::{性能数据, 性能报告};
 
 /// 生成只读快照。
 pub(crate) fn 快照(虚机: &虚拟机) -> Option<性能报告> {
-    let p = 虚机.性能.as_ref()?;
+    let p = 虚机.线程.性能.as_ref()?;
     let 合计 = p.开始时刻.map(|s| s.elapsed().as_nanos() as u64).unwrap_or(0);
     let mut entries: Vec<(String, u64, u64)> = p
         .调用记录
@@ -20,7 +20,7 @@ pub(crate) fn 快照(虚机: &虚拟机) -> Option<性能报告> {
 }
 
 pub(crate) fn 性能分析开始(虚机: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行时错误> {
-    虚机.性能 = Some(性能数据 {
+    虚机.线程.性能 = Some(性能数据 {
         开始时刻: Some(std::time::Instant::now()),
         ..Default::default()
     });
@@ -29,7 +29,7 @@ pub(crate) fn 性能分析开始(虚机: &mut 虚拟机, _args: Vec<值>) -> Res
 
 pub(crate) fn 性能分析停止(虚机: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行时错误> {
     let 报告 = 快照(虚机);
-    虚机.性能 = None;
+    虚机.线程.性能 = None;
     let Some(报告) = 报告 else {
         return Ok(值::新建列表(Vec::new()));
     };
@@ -61,11 +61,11 @@ pub(crate) fn 性能分析报告(虚机: &mut 虚拟机, _args: Vec<值>) -> Res
 }
 
 pub(crate) fn 性能分析是否启用(虚机: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行时错误> {
-    Ok(值::布尔(虚机.性能.is_some()))
+    Ok(值::布尔(虚机.线程.性能.is_some()))
 }
 
 pub(crate) fn 性能分析重置(虚机: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行时错误> {
-    if let Some(p) = 虚机.性能.as_mut() {
+    if let Some(p) = 虚机.线程.性能.as_mut() {
         p.调用记录.clear();
         p.累计纳秒.clear();
         p.开始时刻 = Some(std::time::Instant::now());

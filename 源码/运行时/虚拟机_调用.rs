@@ -10,7 +10,7 @@ impl 虚拟机 {
         实参: Vec<值>,
         关键字实参: Vec<(String, 值)>,
     ) -> Result<值, 运行时错误> {
-        if self.帧列表.len() > self.最大深度 {
+        if self.线程.帧列表.len() > self.解释器.最大深度 {
             return Err(self.构造运行时错误(
                 "RecursionError",
                 "递归层数太多（也许忘了写终止条件）",
@@ -28,9 +28,9 @@ impl 虚拟机 {
                 let 函数 = b.函数值;
                 // 内建函数没有关键字形参，但 `类型.__新建__` 这类内建需要
                 // 看到类关键字（转发给 `__初始化子类__`），先暂存起来。
-                let 已保存值 = std::mem::replace(&mut self.待定关键字, 关键字实参);
+                let 已保存值 = std::mem::replace(&mut self.线程.待定关键字, 关键字实参);
                 let r = 函数(self, 实参);
-                self.待定关键字 = 已保存值;
+                self.线程.待定关键字 = 已保存值;
                 r
             }
             值::扩展函数(f) => {
@@ -92,7 +92,7 @@ impl 虚拟机 {
                 // 元类自己可以定义 `__调用__`，此时调用类对象走元类的
                 // `__调用__`，而不是默认的实例化流程。
                 let 元信息 = self.类型(被调对象);
-                if !Rc::ptr_eq(&元信息, &self.内建类型表.类型类型) {
+                if !Rc::ptr_eq(&元信息, &self.解释器.内建类型表.类型类型) {
                     if let Some(f) = 元信息.查特殊方法("__调用__", "__call__") {
                         let mut 全部 = Vec::with_capacity(实参.len() + 1);
                         全部.push(被调对象.clone());
@@ -135,17 +135,18 @@ impl 虚拟机 {
         let 代码值 = f.代码.clone();
         let mut 帧 = self.取帧(代码值.clone(), f.全局变量表.clone(), f.闭包.clone());
         self.绑定实参(&代码值, &f.默认值, &f.关键字默认值, 实参, 关键字实参, &mut 帧)?;
-                let 性能已开始 = if self.性能.is_some() { Some(std::time::Instant::now()) } else { None };
+                let 性能已开始 = if self.线程.性能.is_some() { Some(std::time::Instant::now()) } else { None };
         // 性能剖析未开启时不要构造键（每次调用两次 String 克隆 + format 分配，是热路径开销）。
         let 性能键值 = if 性能已开始.is_some() {
             format!("{}:{}", 代码值.文件名, 代码值.名称)
         } else {
             String::new()
         };
-        let 基准 = self.帧列表.len();
-        self.帧列表.push(帧);
+        let 基准 = self.线程.帧列表.len();
+        self.线程.帧列表.push(帧);
         // 函数断点：进入该函数时立刻停下（在跑第一行之前）。
         let 命中值函数值 = self
+            .线程
             .调试
             .as_ref()
             .map(|状态| 状态.断点函数.iter().any(|n| n == &代码值.名称))
@@ -157,16 +158,16 @@ impl 虚拟机 {
             self.调试会话(&主机, ln, &名称值, 基准)?;
         }
         let r = self.运行(基准);
-        if let (Some(t0), Some(p)) = (性能已开始, self.性能.as_mut()) {
+        if let (Some(t0), Some(p)) = (性能已开始, self.线程.性能.as_mut()) {
             *p.调用记录.entry(性能键值.clone()).or_insert(0) += 1;
             *p.累计纳秒.entry(性能键值).or_insert(0) += t0.elapsed().as_nanos() as u64;
         }
         match r {
             Ok(v) => Ok(v),
             Err(mut e) => {
-                self.帧列表.truncate(基准);
+                self.线程.帧列表.truncate(基准);
                 // 回溯按「每层活动调用一条」收集，这里补上调用者那一帧。
-                if let Some(caller) = self.帧列表.last() {
+                if let Some(caller) = self.线程.帧列表.last() {
                     let 行号 = caller
                         .代码
                         .指令表
@@ -371,7 +372,7 @@ impl 虚拟机 {
         关键字实参: Vec<(String, 值)>,
     ) -> Result<值, 运行时错误> {
         // `类型(x)` 的单参数形式：返回 `x` 的类型。
-        if Rc::ptr_eq(t, &self.内建类型表.类型类型) && 实参.len() == 1 && 关键字实参.is_empty() {
+        if Rc::ptr_eq(t, &self.解释器.内建类型表.类型类型) && 实参.len() == 1 && 关键字实参.is_empty() {
             return Ok(值::类型(self.类型(&实参[0])));
         }
         // 内建类型的实例化。
@@ -871,16 +872,16 @@ impl 虚拟机 {
 
     /// `t` 是不是元类（`类型` 或它的子类）。
     pub(super) fn 是元类(&self, t: &Rc<crate::类型对象::类型对象>) -> bool {
-        if Rc::ptr_eq(t, &self.内建类型表.类型类型) {
+        if Rc::ptr_eq(t, &self.解释器.内建类型表.类型类型) {
             return true;
         }
-        let 类型标记 = &self.内建类型表.类型类型;
+        let 类型标记 = &self.解释器.内建类型表.类型类型;
         t.方法解析顺序.borrow().iter().any(|b| Rc::ptr_eq(b, 类型标记))
     }
 
     /// 找到的 `__新建__` 是不是 `类型.__新建__` 这个默认实现。
     pub(super) fn 是默认类新建(&self, v: &值) -> bool {
-        let 类型标记 = &self.内建类型表.类型类型;
+        let 类型标记 = &self.解释器.内建类型表.类型类型;
         match (v, 类型标记.取成员("__新建__")) {
             (值::内建(a), Some(值::内建(b))) => Rc::ptr_eq(a, &b),
             _ => false,
@@ -895,7 +896,7 @@ impl 虚拟机 {
                     .元类
                     .borrow()
                     .clone()
-                    .unwrap_or_else(|| self.内建类型表.类型类型.clone());
+                    .unwrap_or_else(|| self.解释器.内建类型表.类型类型.clone());
                 let 命中 = 元信息.方法解析顺序.borrow().iter().any(|b| Rc::ptr_eq(b, t));
                 命中
             }
@@ -960,7 +961,7 @@ impl 虚拟机 {
         };
         // 没有基类时隐式继承 `对象`，与 CPython 一致（`对象` 自己显式传空）。
         if 基础值类型集.is_empty() {
-            基础值类型集.push(self.内建类型表.对象类型.clone());
+            基础值类型集.push(self.解释器.内建类型表.对象类型.clone());
         }
         // 命名空间：字典直接取；自定义映射用类体执行时记录下来的有序表。
         let (mut 字典, entries) = match &实参[2] {
@@ -977,13 +978,14 @@ impl 虚拟机 {
             }
             _ => (HashMap::new(), Vec::new()),
         };
-        let entries = self.待定类项.take().unwrap_or(entries);
+        let entries = self.线程.待定类项.take().unwrap_or(entries);
         // 自定义映射（`__准备__` 返回的实例）没法直接读出键值，用类体执行时
         // 记下的有序表补进类字典。
         for (k, v) in &entries {
             字典.insert(k.clone(), v.clone());
         }
         let 模块 = self
+            .解释器
             .全局变量表
             .borrow()
             .get("__名称__")
@@ -1043,22 +1045,23 @@ impl 虚拟机 {
         命名空间: 值,
     ) -> Result<(值, Vec<(String, 值)>), 运行时错误> {
         let 全局表 = self
+            .线程
             .帧列表
             .last()
             .map(|f| f.全局变量表.clone())
-            .unwrap_or_else(|| self.全局变量表.clone());
+            .unwrap_or_else(|| self.解释器.全局变量表.clone());
         let mut 帧 = self.取帧(代码值.clone(), 全局表, Vec::new());
         帧.类命名空间 = Some(命名空间.clone());
-        let 基准 = self.帧列表.len();
-        self.帧列表.push(帧);
-        let 保留值之前值 = self.保留已完成;
-        self.保留已完成 = true;
+        let 基准 = self.线程.帧列表.len();
+        self.线程.帧列表.push(帧);
+        let 保留值之前值 = self.线程.保留已完成;
+        self.线程.保留已完成 = true;
         let r = self.运行(基准);
-        self.保留已完成 = 保留值之前值;
-        self.帧列表.truncate(基准);
+        self.线程.保留已完成 = 保留值之前值;
+        self.线程.帧列表.truncate(基准);
         r?;
         // `run` 会把结束的帧放进 `已完成`。
-        let 已完成 = self.已完成.take();
+        let 已完成 = self.线程.已完成.take();
         let entries = match 已完成 {
             Some(f) => f.类项,
             None => Vec::new(),

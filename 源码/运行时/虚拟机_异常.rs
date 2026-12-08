@@ -8,7 +8,7 @@ impl 虚拟机 {
         match v {
             值::实例(实例) => {
                 let t = 实例.borrow().所属类.clone();
-                let 异常类型 = self.异常项.英文名(&t.名称.borrow());
+                let 异常类型 = self.解释器.异常项.英文名(&t.名称.borrow());
                 let 消息值 = 实例
                     .borrow()
                     .字典字段
@@ -179,7 +179,7 @@ impl 虚拟机 {
             Some(v @ 值::实例(_)) => v.clone(),
             _ => return,
         };
-        let 当前 = match self.帧列表.last().and_then(|f| f.已处理异常.last()) {
+        let 当前 = match self.线程.帧列表.last().and_then(|f| f.已处理异常.last()) {
             Some(v @ 值::实例(_)) => v.clone(),
             _ => return,
         };
