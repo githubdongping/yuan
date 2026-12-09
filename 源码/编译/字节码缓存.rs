@@ -18,6 +18,12 @@ use crate::值模块::值;
 const 魔数: &[u8; 8] = b"YYCACHE1";
 /// 格式版本；不兼容时改这个数让旧缓存全部作废。
 const 格式版本: u32 = 1;
+/// 编译器版本：源码没变、但编译器会编出不同字节码时 +1。
+///
+/// 与 `格式版本` 分工不同 —— `格式版本` 管**文件布局**（读器认不认得这堆字节），
+/// 这个数管**编译结果**（同一份布局下，语义/优化/名字表生成方式变了）。
+/// 两者任一不符都当作没缓存，回落到重新编译。
+const 编译器版本: u32 = 1;
 
 // ---------------------------------------------------------------------------
 // 写器 / 读器
@@ -398,7 +404,7 @@ pub fn 读缓存(path: &Path, src: &[u8]) -> Option<Rc<代码对象>> {
     let mut f = std::fs::File::open(path).ok()?;
     let mut 缓冲区 = Vec::new();
     f.read_to_end(&mut 缓冲区).ok()?;
-    if 缓冲区.len() < 8 + 8 + 8 + 4 {
+    if 缓冲区.len() < 8 + 8 + 8 + 4 + 4 {
         return None;
     }
     if &缓冲区[0..8] != 魔数 {
@@ -417,7 +423,12 @@ pub fn 读缓存(path: &Path, src: &[u8]) -> Option<Rc<代码对象>> {
     let 大小 = u64::from_le_bytes(take(8)?.try_into().ok()?);
     let hash = u64::from_le_bytes(take(8)?.try_into().ok()?);
     let 版本值 = u32::from_le_bytes(take(4)?.try_into().ok()?);
-    if 版本值 != 格式版本 || 大小 != src.len() as u64 || hash != 源哈希(src) {
+    let 编译版本值 = u32::from_le_bytes(take(4)?.try_into().ok()?);
+    if 版本值 != 格式版本
+        || 编译版本值 != 编译器版本
+        || 大小 != src.len() as u64
+        || hash != 源哈希(src)
+    {
         return None;
     }
     let mut r = 读器::新建(&缓冲区[p..]);
@@ -439,10 +450,40 @@ pub fn 写缓存(path: &Path, src: &[u8], code: &代码对象) {
     输出.写u64(src.len() as u64);
     输出.写u64(源哈希(src));
     输出.写u32(格式版本);
+    输出.写u32(编译器版本);
     输出.写u64(负载.len() as u64);
     let mut 全部 = 输出.完成();
     全部.extend_from_slice(&负载);
     let _ = std::fs::write(path, 全部);
+}
+
+#[cfg(test)]
+mod 版本测试 {
+    use super::*;
+
+    /// 编译器版本不符的缓存必须判废：否则升级编译器后还会读到旧字节码。
+    ///
+    /// 这里手工拼一个只有头部、负载为空的缓存文件，把编译器版本写成
+    /// 「当前 + 1」，读缓存应当直接返回 `None`，而不是继续解析负载。
+    #[test]
+    fn 编译器版本不符即作废() {
+        let 目录 = std::env::temp_dir().join("源语言_缓存版本测试");
+        std::fs::create_dir_all(&目录).unwrap();
+        let 路径 = 目录.join("版本.yc");
+        let 源码 = "打印(1)\n".as_bytes();
+        let mut 缓冲 = Vec::new();
+        缓冲.extend_from_slice(魔数);
+        缓冲.extend_from_slice(&(源码.len() as u64).to_le_bytes());
+        缓冲.extend_from_slice(&源哈希(源码).to_le_bytes());
+        缓冲.extend_from_slice(&格式版本.to_le_bytes());
+        缓冲.extend_from_slice(&(编译器版本 + 1).to_le_bytes());
+        缓冲.extend_from_slice(&0u64.to_le_bytes());
+        std::fs::write(&路径, &缓冲).unwrap();
+        assert!(读缓存(&路径, 源码).is_none());
+        // 版本对了才会往下读负载；空负载解析失败同样返回 `None`，
+        // 但那条路径不在这里断言（避免把「解析失败」和「版本不符」混在一起）。
+        let _ = std::fs::remove_file(&路径);
+    }
 }
 
 #[path = "字节码缓存_操作码.rs"]

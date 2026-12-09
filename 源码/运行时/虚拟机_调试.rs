@@ -315,13 +315,25 @@ impl 虚拟机 {
         // `err.回溯` 按「最内层在最前」收集；逐层向后串，链头就是最外层。
         let mut next = 值::空;
         for (文件2, 行号, 函数) in 帧集.into_iter() {
+            // `tb_frame`：一层的帧快照（CPython 里是活的 frame 对象，
+            // 这里把回溯要用的三项拷出来，`f_lineno` 留作英文别名）。
+            let mut 帧字段: HashMap<String, 值> = HashMap::new();
+            帧字段.insert("文件名".to_string(), 值::文本(Rc::from(文件2.as_str())));
+            帧字段.insert("行号".to_string(), 值::整数(行号 as i64));
+            帧字段.insert("f_lineno".to_string(), 值::整数(行号 as i64));
+            帧字段.insert("函数名".to_string(), 值::文本(Rc::from(函数.as_str())));
+            let 帧值 = 值::新建实例(实例 {
+                所属类: self.解释器.内建类型表.帧类型.clone(),
+                字典字段: RefCell::new(帧字段),
+                载荷: RefCell::new(None),
+            });
             let mut d = HashMap::new();
             d.insert("文件名".to_string(), 值::文本(Rc::from(文件2.as_str())));
             d.insert("行号".to_string(), 值::整数(行号 as i64));
             d.insert("函数名".to_string(), 值::文本(Rc::from(函数.as_str())));
             d.insert("tb_lineno".to_string(), 值::整数(行号 as i64));
             d.insert("tb_next".to_string(), next.clone());
-            d.insert("tb_frame".to_string(), 值::空);
+            d.insert("tb_frame".to_string(), 帧值);
             d.insert("下一层".to_string(), next);
             next = 值::新建实例(实例 {
                 所属类: self.解释器.内建类型表.回溯类型.clone(),

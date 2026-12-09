@@ -4326,6 +4326,65 @@ print(无注解.__annotations__)
 print(len(无注解.__annotations__))
 """
 
+CASES["240_帧对象"] = r"""import types
+
+def 危险():
+    return 1 // 0
+
+try:
+    危险()
+except ZeroDivisionError as 原因:
+    层 = 原因.__traceback__
+    print(int(type(层.tb_frame) is types.FrameType))
+    print(type(层.tb_frame).__name__)
+    内 = 层.tb_next
+    print(内.tb_frame.f_code.co_name)
+    print(内.tb_frame.f_code.co_name)
+    print(int(内.tb_frame.f_lineno == 内.tb_lineno))
+    print(int(内.tb_frame.f_code.co_filename == 内.tb_frame.f_code.co_filename))
+    print(int(层.tb_frame is 内.tb_frame))
+"""
+
+CASES["241_描述符优先级"] = r"""class 数据描述符:
+    def __get__(self, 实例, 属主=None):
+        return "数据描述符值"
+    def __set__(self, 实例, 值):
+        实例.记下 = 值
+
+class 只读描述符:
+    def __get__(self, 实例, 属主=None):
+        return "只读描述符值"
+
+class 基:
+    def 说明(self):
+        return "基"
+
+a = 基()
+a.值 = "实例值"
+基.值 = 数据描述符()
+print(a.值)
+
+class 基2:
+    def 说明(self):
+        return "基2"
+
+b = 基2()
+b.值 = "实例值"
+基2.值 = 只读描述符()
+print(b.值)
+
+class 子(基):
+    def 说明3(self):
+        return "子"
+
+c = 子()
+c.值 = "子实例值"
+print(c.值)
+c.值 = "再写一次"
+print(c.记下)
+print(int(type(c.值) is str))
+"""
+
 for name, code in CASES.items():
     src = os.path.join(tmp, name + '.py')
     io.open(src, 'w', encoding='utf-8', newline='').write(code)
@@ -4420,6 +4479,9 @@ for name, code in CASES.items():
     # 源语言用中文「返回」，这里把 CPython 的输出改写成中文键。
     if name.startswith('239_'):
         text = text.replace("'return':", "'返回':")
+    # 240 用例：CPython 的帧类型显示名是 `frame`，源语言叫 `帧`。
+    if name.startswith('240_'):
+        text = _re.sub(r"^frame$", '帧', text, flags=_re.M)
 
     # 77 用例的字节串/字节数组定界符，现在由「翻译字符串定界符」统一处理，不再需要专门的后处理规则。
     # 最后再统一翻译字符串定界符：其他规则可能插入了新的引号
