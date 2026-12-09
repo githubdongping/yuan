@@ -1506,6 +1506,23 @@ for 参数, 消息 in (
         print(消息)
 """
 
+CASES['245_排序键'] = """from functools import cmp_to_key
+
+
+def 倒比(a, b):
+    return 1 if a < b else (-1 if a > b else 0)
+
+
+def 按长度(a, b):
+    return -1 if len(a) < len(b) else (1 if len(a) > len(b) else 0)
+
+
+print(sorted([3, 1, 2], key=cmp_to_key(倒比)))
+print(sorted(["甲乙", "甲", "甲乙丙"], key=cmp_to_key(按长度)))
+print(min(["甲乙", "甲", "甲乙丙"], key=cmp_to_key(按长度)))
+print(max(["甲乙", "甲", "甲乙丙"], key=cmp_to_key(按长度)))
+"""
+
 CASES['244_链式映射'] = """from collections import ChainMap
 
 基础 = {"甲": 1, "乙": 2}
