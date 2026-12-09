@@ -223,81 +223,103 @@ impl 虚拟机 {
             }
             // 模块作用域的名字就是模块的全局命名空间；类体帧有 `类命名空间`，
             // 先查类命名空间，再落到全局命名空间与内建命名空间。
+            // 名字读写都改成「先克隆 `Rc<代码对象>`、再借用 `&str`」：原来是
+            // 每条指令 `名称表[i].clone()` 一次（每次 malloc），现在是引用计数
+            // +1（无分配）。`代码` 是独立的所有者，借用它不与 `帧!()` 打架。
             操作::装载名称(i) => {
-                let (名称, 类命名空间, 已记录) = {
+                let 代码 = 帧!().代码.clone();
+                let 名称 = 代码.名称表[i].as_str();
+                let (类命名空间, 已记录) = {
                     let f = 帧!();
                     let 已记录 = f
                         .类项
                         .iter()
                         .rev()
-                        .find(|(n, _)| n == &f.代码.名称表[i])
+                        .find(|(n, _)| n.as_str() == 名称)
                         .map(|(_, v)| v.clone());
-                    (f.代码.名称表[i].clone(), f.类命名空间.clone(), 已记录)
+                    (f.类命名空间.clone(), 已记录)
                 };
-                let mut 值 = 已记录;
-                if 值.is_none() {
-                    if let Some(命名空间) = &类命名空间 {
-                        值 = self.命名空间查找(命名空间, &名称)?;
-                    }
-                }
-                match 值 {
-                    Some(v) => 帧!().栈.push(v),
+                let 查到的 = match 已记录 {
+                    Some(v) => Some(v),
+                    None => match &类命名空间 {
+                        Some(命名空间) => self.命名空间查找(命名空间, 名称)?,
+                        None => None,
+                    },
+                };
+                let v = match 查到的 {
+                    Some(v) => v,
                     None => {
                         let g = 帧!().全局变量表.clone();
-                        let v = self.在其中查找(&g, &名称)?;
-                        帧!().栈.push(v);
+                        self.在其中查找(&g, 名称)?
                     }
-                }
+                };
+                帧!().栈.push(v);
             }
             操作::存储名称(i) => {
-                let (名称, 类命名空间, 全局表) = {
-                    let f = 帧!();
-                    (f.代码.名称表[i].clone(), f.类命名空间.clone(), f.全局变量表.clone())
-                };
+                let 代码 = 帧!().代码.clone();
+                let 名称 = 代码.名称表[i].as_str();
                 let v = 弹出!();
+                let 类命名空间 = 帧!().类命名空间.clone();
                 match 类命名空间 {
                     Some(命名空间) => {
-                        self.命名空间设置(&命名空间, &名称, &v)?;
+                        self.命名空间设置(&命名空间, 名称, &v)?;
                         let f = 帧!();
-                        记录类入口(&mut f.类项, &名称, v);
+                        记录类入口(&mut f.类项, 名称, v);
                     }
                     None => {
-                        全局表.borrow_mut().insert(名称, v);
+                        let g = 帧!().全局变量表.clone();
+                        // 键已存在就地赋值：省掉每轮 `名称.to_string()` 的分配。
+                        let mut 表 = g.borrow_mut();
+                        match 表.get_mut(名称) {
+                            Some(槽) => *槽 = v,
+                            None => {
+                                表.insert(名称.to_string(), v);
+                            }
+                        }
                     }
                 }
             }
             操作::删除名称(i) => {
-                let (名称, 类命名空间, 全局表) = {
+                let 代码 = 帧!().代码.clone();
+                let 名称 = 代码.名称表[i].as_str();
+                let (类命名空间, 全局表) = {
                     let f = 帧!();
-                    (f.代码.名称表[i].clone(), f.类命名空间.clone(), f.全局变量表.clone())
+                    (f.类命名空间.clone(), f.全局变量表.clone())
                 };
                 match 类命名空间 {
                     Some(命名空间) => {
-                        self.命名空间删除(&命名空间, &名称)?;
+                        self.命名空间删除(&命名空间, 名称)?;
                         let f = 帧!();
-                        f.类项.retain(|(n, _)| n != &名称);
+                        f.类项.retain(|(n, _)| n != 名称);
                     }
                     None => {
-                        全局表.borrow_mut().remove(&名称);
+                        全局表.borrow_mut().remove(名称);
                     }
                 }
             }
             操作::装载全局(i) => {
-                let 名称 = 帧!().代码.名称表[i].clone();
+                let 代码 = 帧!().代码.clone();
                 let g = 帧!().全局变量表.clone();
-                let v = self.在其中查找(&g, &名称)?;
+                let v = self.在其中查找(&g, 代码.名称表[i].as_str())?;
                 帧!().栈.push(v);
             }
             操作::存储全局(i) => {
-                let 名称 = 帧!().代码.名称表[i].clone();
+                let 代码 = 帧!().代码.clone();
+                let 名称 = 代码.名称表[i].as_str();
                 let v = 弹出!();
                 let g = 帧!().全局变量表.clone();
-                g.borrow_mut().insert(名称, v);
+                let mut 表 = g.borrow_mut();
+                match 表.get_mut(名称) {
+                    Some(槽) => *槽 = v,
+                    None => {
+                        表.insert(名称.to_string(), v);
+                    }
+                }
             }
             操作::删除全局(i) => {
-                let 名称 = 帧!().代码.名称表[i].clone();
+                let 代码 = 帧!().代码.clone();
                 let g = 帧!().全局变量表.clone();
-                g.borrow_mut().remove(&名称);
+                g.borrow_mut().remove(代码.名称表[i].as_str());
             }
             操作::装载局部(i) => {
                 let v = 帧!().局部.get(i).cloned().unwrap_or(值::空);
@@ -373,86 +395,40 @@ impl 虚拟机 {
                 }
             }
             操作::装载属性(i) => {
-                let 名称 = 帧!().代码.名称表[i].clone();
+                let 代码 = 帧!().代码.clone();
                 let 对象 = 弹出!();
-                let v = self.取属性(&对象, &名称)?;
+                let v = self.取属性(&对象, 代码.名称表[i].as_str())?;
                 帧!().栈.push(v);
             }
             操作::存储属性(i) => {
-                let 名称 = 帧!().代码.名称表[i].clone();
+                let 代码 = 帧!().代码.clone();
                 let 值 = 弹出!();
                 let 对象 = 弹出!();
-                self.设属性(&对象, &名称, 值)?;
+                self.设属性(&对象, 代码.名称表[i].as_str(), 值)?;
             }
             操作::删除属性(i) => {
-                let 名称 = 帧!().代码.名称表[i].clone();
+                let 代码 = 帧!().代码.clone();
                 let 对象 = 弹出!();
-                self.删属性(&对象, &名称)?;
+                self.删属性(&对象, 代码.名称表[i].as_str())?;
             }
             操作::调用(n) => {
-                let 实参 = 弹出多个!(n);
-                let 被调者 = 弹出!();
-                let v = self.调用值(&被调者, 实参, vec![])?;
+                let v = self.执行调用(n)?;
                 帧!().栈.push(v);
             }
             操作::关键字调用 { 参数个数, 关键字个数, 关键字名 } => {
-                let 关键字名集值项 = 帧!().代码.常量表.get(关键字名).cloned();
-                let 名称集: Vec<String> = match 关键字名集值项 {
-                    Some(值::元组(t)) => t.iter().filter_map(|v| v.as_str().map(|s| s.to_string())).collect(),
-                    _ => Vec::new(),
-                };
-                let 值集 = 弹出多个!(关键字个数);
-                let 实参 = 弹出多个!(参数个数);
-                let 被调者 = 弹出!();
-                let 关键字实参: Vec<(String, 值)> = 名称集
-                    .into_iter()
-                    .zip(值集)
-                    .collect();
-                let v = self.调用值(&被调者, 实参, 关键字实参)?;
+                let v = self.执行关键字调用(参数个数, 关键字个数, 关键字名)?;
                 帧!().栈.push(v);
             }
             操作::解包调用 => {
-                let 关键字 = 弹出!();
-                let 元组2 = 弹出!();
-                let 被调者 = 弹出!();
-                let 实参: Vec<值> = match 元组2 {
-                    值::元组(t) => t.as_ref().clone(),
-                    其他 => vec![其他],
-                };
-                let 关键字实参: Vec<(String, 值)> = match &关键字 {
-                    值::字典(d) => d
-                        .borrow()
-                        .项()
-                        .into_iter()
-                        .filter_map(|(k, v)| k.as_str().map(|s| (s.to_string(), v)))
-                        .collect(),
-                    _ => Vec::new(),
-                };
-                let v = self.调用值(&被调者, 实参, 关键字实参)?;
+                let v = self.执行解包调用()?;
                 帧!().栈.push(v);
             }
             操作::调用方法(name_i, n) => {
-                let 名称 = 帧!().代码.名称表[name_i].clone();
-                let 实参 = 弹出多个!(n);
-                let 对象 = 弹出!();
-                let m = self.取属性(&对象, &名称)?;
-                let v = self.调用值(&m, 实参, vec![])?;
+                let v = self.执行调用方法(name_i, n)?;
                 帧!().栈.push(v);
             }
             操作::调用方法带关键字(name_i, n, kwnames_i) => {
-                let 名称 = 帧!().代码.名称表[name_i].clone();
-                let 关键字名集值项 = 帧!().代码.常量表.get(kwnames_i).cloned();
-                let 名称集: Vec<String> = match 关键字名集值项 {
-                    Some(值::元组(t)) => t.iter().filter_map(|v| v.as_str().map(|s| s.to_string())).collect(),
-                    _ => Vec::new(),
-                };
-                let 关键字数 = 名称集.len();
-                let 值集 = 弹出多个!(关键字数);
-                let 实参 = 弹出多个!(n);
-                let 对象 = 弹出!();
-                let m = self.取属性(&对象, &名称)?;
-                let 关键字实参: Vec<(String, 值)> = 名称集.into_iter().zip(值集).collect();
-                let v = self.调用值(&m, 实参, 关键字实参)?;
+                let v = self.执行调用方法带关键字(name_i, n, kwnames_i)?;
                 帧!().栈.push(v);
             }
             操作::二元运算(操作) => {

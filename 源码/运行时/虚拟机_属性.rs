@@ -437,7 +437,15 @@ impl 虚拟机 {
                         ));
                     }
                 }
-                实例.borrow_mut().字典字段.borrow_mut().insert(名称.to_string(), 值);
+                // 键已存在就地赋值：省掉每轮 `名称.to_string()` 的分配与重哈希。
+                let 实例借用 = 实例.borrow();
+                let mut 字段 = 实例借用.字典字段.borrow_mut();
+                match 字段.get_mut(名称) {
+                    Some(槽) => *槽 = 值,
+                    None => {
+                        字段.insert(名称.to_string(), 值);
+                    }
+                }
                 Ok(())
             }
             值::模块(m) => {

@@ -125,6 +125,161 @@ impl 虚拟机 {
         }
     }
 
+    // —— 调用指令（从执行循环里搬出来，免得主文件过长）——
+
+    fn 弹出1_帧(&mut self) -> 值 {
+        self.线程
+            .帧列表
+            .last_mut()
+            .unwrap()
+            .栈
+            .pop()
+            .unwrap_or(值::空)
+    }
+
+    fn 弹出多个_帧(&mut self, n: usize) -> Vec<值> {
+        let f = self.线程.帧列表.last_mut().unwrap();
+        let 位置值 = f.栈.len() - n;
+        f.栈.drain(位置值..).collect()
+    }
+
+    /// `调用` 指令：弹出 `n` 个实参与被调者，纯位置调用。
+    pub(super) fn 执行调用(&mut self, n: usize) -> Result<值, 运行时错误> {
+        let 实参 = self.弹出多个_帧(n);
+        let 被调者 = self.弹出1_帧();
+        self.调用值(&被调者, 实参, vec![])
+    }
+
+    /// `关键字调用` 指令。
+    pub(super) fn 执行关键字调用(
+        &mut self,
+        参数个数: usize,
+        关键字个数: usize,
+        关键字名: usize,
+    ) -> Result<值, 运行时错误> {
+        let 关键字名集值项 = {
+            let f = self.线程.帧列表.last().unwrap();
+            f.代码.常量表.get(关键字名).cloned()
+        };
+        let 名称集: Vec<String> = match 关键字名集值项 {
+            Some(值::元组(t)) => t
+                .iter()
+                .filter_map(|v| v.as_str().map(|s| s.to_string()))
+                .collect(),
+            _ => Vec::new(),
+        };
+        let 值集 = self.弹出多个_帧(关键字个数);
+        let 实参 = self.弹出多个_帧(参数个数);
+        let 被调者 = self.弹出1_帧();
+        let 关键字实参: Vec<(String, 值)> = 名称集.into_iter().zip(值集).collect();
+        self.调用值(&被调者, 实参, 关键字实参)
+    }
+
+    /// `解包调用` 指令（`f(*参数, **关键字)`）。
+    pub(super) fn 执行解包调用(&mut self) -> Result<值, 运行时错误> {
+        let 关键字 = self.弹出1_帧();
+        let 元组2 = self.弹出1_帧();
+        let 被调者 = self.弹出1_帧();
+        let 实参: Vec<值> = match 元组2 {
+            值::元组(t) => t.as_ref().clone(),
+            其他 => vec![其他],
+        };
+        let 关键字实参: Vec<(String, 值)> = match &关键字 {
+            值::字典(d) => d
+                .borrow()
+                .项()
+                .into_iter()
+                .filter_map(|(k, v)| k.as_str().map(|s| (s.to_string(), v)))
+                .collect(),
+            _ => Vec::new(),
+        };
+        self.调用值(&被调者, 实参, 关键字实参)
+    }
+
+    /// `调用方法` 指令：类成员是普通函数时直调，其余走通用路径。
+    pub(super) fn 执行调用方法(
+        &mut self,
+        name_i: usize,
+        n: usize,
+    ) -> Result<值, 运行时错误> {
+        let 代码 = self.线程.帧列表.last().unwrap().代码.clone();
+        let 实参 = self.弹出多个_帧(n);
+        let 对象 = self.弹出1_帧();
+        let 名称 = 代码.名称表[name_i].as_str();
+        match self.可直调的方法(&对象, 名称) {
+            Some(f) => {
+                let mut 全部 = Vec::with_capacity(实参.len() + 1);
+                全部.push(对象);
+                全部.extend(实参);
+                self.调用函数(&f, 全部, Vec::new())
+            }
+            None => {
+                let m = self.取属性(&对象, 名称)?;
+                self.调用值(&m, 实参, vec![])
+            }
+        }
+    }
+
+    /// `调用方法带关键字` 指令。
+    pub(super) fn 执行调用方法带关键字(
+        &mut self,
+        name_i: usize,
+        n: usize,
+        kwnames_i: usize,
+    ) -> Result<值, 运行时错误> {
+        let (代码, 关键字名集值项) = {
+            let f = self.线程.帧列表.last().unwrap();
+            (f.代码.clone(), f.代码.常量表.get(kwnames_i).cloned())
+        };
+        let 名称集: Vec<String> = match 关键字名集值项 {
+            Some(值::元组(t)) => t
+                .iter()
+                .filter_map(|v| v.as_str().map(|s| s.to_string()))
+                .collect(),
+            _ => Vec::new(),
+        };
+        let 关键字数 = 名称集.len();
+        let 值集 = self.弹出多个_帧(关键字数);
+        let 实参 = self.弹出多个_帧(n);
+        let 对象 = self.弹出1_帧();
+        let 名称 = 代码.名称表[name_i].as_str();
+        let m = self.取属性(&对象, 名称)?;
+        let 关键字实参: Vec<(String, 值)> = 名称集.into_iter().zip(值集).collect();
+        self.调用值(&m, 实参, 关键字实参)
+    }
+
+    /// 方法调用的「直调」判定：类成员就是普通函数时，直接拿这个函数调用，
+    /// 不必再造一个 `绑定方法` 对象（语义与「取属性得到绑定方法再调用」一致）。
+    ///
+    /// 下列情况一律返回 `None`、交给通用路径，保证语义不打折：
+    /// `超级` 实例（要从「当前类的下一个类型」开始找）、实例字典里有同名项
+    /// （实例属性压过类成员）、成员不是普通函数（内建/绑定方法/数据描述符）、
+    /// 生成器函数（要走创建生成器）、函数一个参数都没有（绑不上 `自身`）。
+    pub(super) fn 可直调的方法(&self, 对象: &值, 名称: &str) -> Option<Rc<函数对象>> {
+        let 实例 = match 对象 {
+            值::实例(i) => i,
+            _ => return None,
+        };
+        let (t, 有同名实例属性) = {
+            let 借用 = 实例.borrow();
+            let t = 借用.所属类.clone();
+            let 有 = 借用.字典字段.borrow().contains_key(名称);
+            (t, 有)
+        };
+        if 有同名实例属性 || t.名称.borrow().as_str() == "超级" {
+            return None;
+        }
+        match t.在继承链查找(名称)? {
+            值::函数(f) => {
+                if f.代码.标志 & crate::字节码::flags::生成器标志 != 0 || f.代码.参数个数 < 1 {
+                    return None;
+                }
+                Some(f)
+            }
+            _ => None,
+        }
+    }
+
     /// 调用 Python 函数。
     pub fn 调用函数(
         &mut self,
