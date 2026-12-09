@@ -1477,6 +1477,30 @@ bisect.insort_right(有序, 4)
 print(有序)
 print(bisect.bisect_left(有序, 3, 2))"""
 
+CASES['86_上下文'] = """import contextlib, os
+
+with contextlib.suppress(ValueError):
+    raise ValueError("吞掉")
+print("抑制之后继续走")
+
+with contextlib.suppress(ValueError, TypeError):
+    raise TypeError("都吞")
+print("两个都吞")
+
+with contextlib.nullcontext(42) as v:
+    print(v)
+
+路径 = os.path.join("构建", "临时", "上下文测试.txt")
+os.makedirs(os.path.dirname(路径), exist_ok=True)
+with open(路径, "w", encoding="utf-8") as f:
+    f.write("abc")
+with contextlib.closing(open(路径, "r", encoding="utf-8")) as 流:
+    print(流.read())
+try:
+    流.read()
+except ValueError:
+    print("已经关了")"""
+
 CASES['85_运算符'] = """import operator, functools
 
 print(operator.add(2, 3))
