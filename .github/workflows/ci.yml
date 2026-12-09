@@ -1,7 +1,10 @@
 name: CI
 
 # 三平台：Windows 是**阻塞**的（全量门禁），Linux / macOS 目前是**观测**（`continue-on-error`），
-# 等 P3「跨平台修复」把路径与进程语义补齐后再转阻塞。见 `文档/后续规划.md` §跨平台。
+# 等跨平台修复把路径与进程语义补齐后再转阻塞。见 `文档/后续规划.md` §跨平台。
+#
+# 失败自诊断：每个关键步骤都用 `tee` 留一份日志，失败时把**末尾 40 行**打成 `::error::`
+# 注解——注解不需要登录就能在 Actions 页面上看到，省掉「只知道 exit code、看不到报错」的来回。
 on:
   push:
     branches: [main]
@@ -27,9 +30,32 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - name: 编译
-        run: cargo build
+        shell: bash
+        run: |
+          set -o pipefail
+          cargo build 2>&1 | tee 编译.log || {
+            echo "::error::cargo build 失败，末尾 40 行："
+            tail -n 40 编译.log | tr -d '\r' | while IFS= read -r l; do echo "::error::$l"; done
+            exit 1
+          }
       - name: 测试（单元测试 + 一致性用例）
-        run: cargo test
+        shell: bash
+        run: |
+          set -o pipefail
+          cargo test 2>&1 | tee 测试.log || {
+            echo "::error::cargo test 失败，末尾 60 行："
+            tail -n 60 测试.log | tr -d '\r' | while IFS= read -r l; do echo "::error::$l"; done
+            exit 1
+          }
+      - name: 上传日志（失败也留档）
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: 测试日志-${{ matrix.os }}
+          path: |
+            编译.log
+            测试.log
+          if-no-files-found: ignore
 
   gate:
     name: 门禁
@@ -41,45 +67,86 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - name: 编译 release
-        run: cargo build --release
+        shell: bash
+        run: |
+          set -o pipefail
+          cargo build --release 2>&1 | tee 发布编译.log || {
+            echo "::error::cargo build --release 失败，末尾 40 行："
+            tail -n 40 发布编译.log | tr -d '\r' | while IFS= read -r l; do echo "::error::$l"; done
+            exit 1
+          }
       - name: 门禁（体积 ≤ 4.5MB、228 用例、性能不回归基线）
         # 不要在这里覆盖 CARGO_HOME / RUSTUP_HOME：runner 上的 toolchain 装在默认
         # 位置，覆盖成空目录会让 rustup 找不到工具链（门禁脚本自身只在 D:\rust
         # 存在的开发机上做兜底，CI 里不需要干预）。
-        run: python 工具/门禁.py
+        shell: bash
+        run: |
+          set -o pipefail
+          python 工具/门禁.py 2>&1 | tee 门禁.log || {
+            echo "::error::门禁失败，末尾 60 行："
+            tail -n 60 门禁.log | tr -d '\r' | while IFS= read -r l; do echo "::error::$l"; done
+            exit 1
+          }
+      - name: 上传日志（失败也留档）
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: 门禁日志
+          path: |
+            发布编译.log
+            门禁.log
+          if-no-files-found: ignore
 
   embedded:
     name: 嵌入式
-    # M6：Cortex-M3 交叉编译 + QEMU 半主机冒烟（宿主 gcc 也能跑 M1 对拍）。
+    # Cortex-M3 交叉编译 + QEMU 半主机冒烟。
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - name: 安装交叉工具链与 QEMU
-        run: sudo apt-get update && sudo apt-get install -y gcc-arm-none-eabi qemu-system-arm
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc-arm-none-eabi libnewlib-arm-none-eabi qemu-system-arm
+          arm-none-eabi-gcc --version | head -1
       - name: 编译导出器
-        run: cargo build --manifest-path 嵌入式/导出器/Cargo.toml
+        run: |
+          set -o pipefail
+          cargo build --manifest-path 嵌入式/导出器/Cargo.toml 2>&1 | tee 导出器.log || {
+            echo "::error::导出器编译失败，末尾 40 行："
+            tail -n 40 导出器.log | tr -d '\r' | while IFS= read -r l; do echo "::error::$l"; done
+            exit 1
+          }
       - name: 导出 050_串口打印.y
+        shell: bash
         run: |
           mkdir -p 构建/嵌入式
           ./嵌入式/导出器/target/debug/导出器 测试/嵌入式/050_串口打印.y --输出 构建/嵌入式/程序.c
+          head -20 构建/嵌入式/程序.c
       - name: 交叉编译（链接脚本 嵌入式/板级/qemu/链接.ld）
+        shell: bash
         run: |
+          set -o pipefail
           arm-none-eabi-gcc -std=c99 -O2 -mcpu=cortex-m3 -mthumb -ffreestanding -nostartfiles \
             -I 嵌入式/运行时 -T 嵌入式/板级/qemu/链接.ld \
             构建/嵌入式/程序.c 嵌入式/运行时/sy_vm.c 嵌入式/运行时/sy_主.c \
             嵌入式/板级/qemu/平台.c 嵌入式/板级/qemu/启动.c \
-            --specs=nano.specs -Wl,--gc-sections -o 构建/嵌入式/程序.elf
+            --specs=nano.specs -Wl,--gc-sections -o 构建/嵌入式/程序.elf 2>&1 | tee 交叉编译.log || {
+            echo "::error::交叉编译失败，末尾 40 行："
+            tail -n 40 交叉编译.log | tr -d '\r' | while IFS= read -r l; do echo "::error::$l"; done
+            exit 1
+          }
           arm-none-eabi-size 构建/嵌入式/程序.elf
       - name: QEMU 冒烟（mps2-an385 + semihosting）
+        shell: bash
         run: |
           timeout 30 qemu-system-arm -machine mps2-an385 -cpu cortex-m3 \
             -kernel 构建/嵌入式/程序.elf -nographic -semihosting -monitor none \
             > 构建/嵌入式/输出.txt || true
           cat 构建/嵌入式/输出.txt
-          grep -q "1..10 = 55" 构建/嵌入式/输出.txt
-          grep -q "^49$" 构建/嵌入式/输出.txt
+          grep -q "1..10 = 55" 构建/嵌入式/输出.txt || { echo "::error::输出里没有 1..10 = 55"; exit 1; }
+          grep -q "^49$" 构建/嵌入式/输出.txt || { echo "::error::输出里没有 49"; exit 1; }
       - name: 上传 elf 与输出（失败也留档）
         if: always()
         uses: actions/upload-artifact@v4
@@ -87,5 +154,8 @@ jobs:
           name: 嵌入式-elf
           path: |
             构建/嵌入式/程序.elf
+            构建/嵌入式/程序.c
             构建/嵌入式/输出.txt
-          if-no-files-found: warn
+            交叉编译.log
+            导出器.log
+          if-no-files-found: ignore
