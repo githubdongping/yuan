@@ -1548,6 +1548,18 @@ print(分派(甲()))
 print(分派(乙()))
 """
 
+CASES['251_迭代补全'] = """import itertools
+print(list(itertools.combinations_with_replacement([1, 2], 2)))
+print(list(itertools.combinations_with_replacement([1, 2], 0)))
+print(list(itertools.combinations_with_replacement([], 1)))
+print(list(itertools.batched([1, 2, 3, 4, 5], 2)))
+print(list(itertools.batched([], 3)))
+try:
+    list(itertools.batched([1], 0))
+except ValueError as e:
+    print("分批 的个数必须至少是 1")
+"""
+
 CASES['249_结构化'] = """import struct
 print(struct.calcsize("<IHH"), struct.calcsize("@IHH"), struct.calcsize(">dq"))
 b = struct.pack("<IHH", 1, 2, 3)

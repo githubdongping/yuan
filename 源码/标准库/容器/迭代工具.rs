@@ -144,5 +144,11 @@ pub(crate) fn 建迭代工具() -> 值 {
     b.函数("分叉", "tee", 迭代工具_分叉);
     b.函数("过滤假", "filterfalse", 迭代工具_过滤假);
     b.函数("压缩选择", "compress", 迭代工具_压缩选择);
+    b.函数("组合可重复", "combinations_with_replacement", 迭代工具_组合可重复);
+    b.函数("分批", "batched", 迭代工具_分批);
     b.完成("迭代工具")
 }
+
+#[path = "迭代工具_补全.rs"]
+mod 迭代工具_补全;
+pub(crate) use 迭代工具_补全::*;
