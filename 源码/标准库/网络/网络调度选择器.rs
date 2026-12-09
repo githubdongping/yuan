@@ -163,12 +163,101 @@ fn tls往返(
     }
 }
 
+/// 把字节串、文本或列表拼成字节。
+fn 取请求体(v: &值) -> Result<Vec<u8>, 运行时错误> {
+    match v {
+        值::字节串(b) => Ok(b.as_ref().clone()),
+        值::文本(t) => Ok(t.as_bytes().to_vec()),
+        值::列表(l) => {
+            let 项 = l.borrow().clone();
+            项.iter().map(取请求体).collect::<Result<Vec<Vec<u8>>, _>>().map(|r| r.concat())
+        }
+        其他 => Err(运行时错误::新建(
+            "TypeError",
+            format!("请求体只能是字节串、文本或它们的列表，却得到「{}」", 其他.类型名()),
+        )),
+    }
+}
+
+/// 请求行里的路径只把非 ASCII 字节和空格做百分号编码（保留 `?`/`&`/`=` 这类分隔符，
+/// 否则服务端会把查询串当成路径的一部分）。
+fn 编码请求路径(路径: &str) -> String {
+    let mut 出 = String::new();
+    for 字节 in 路径.bytes() {
+        if 字节 >= 0x80 || 字节 == b' ' {
+            出.push_str(&format!("%{:02X}", 字节));
+        } else {
+            出.push(字节 as char);
+        }
+    }
+    出
+}
+
+/// 请求头的名与值都按文本处理。
+fn 取头文本(v: &值) -> Result<String, 运行时错误> {
+    match v {
+        值::文本(t) => Ok(t.to_string()),
+        其他 => Err(运行时错误::新建(
+            "TypeError",
+            format!("请求头的名和值都得是文本，却得到「{}」", 其他.类型名()),
+        )),
+    }
+}
+
+/// 解析 `打开` 的可选第二实参：整数当超时（兼容老写法），字典认 超时/方法/头/数据。
+fn 解析请求参数(虚机: &mut 虚拟机, 实参: &[值]) -> Result<(u64, String, Vec<(String, String)>, Option<Vec<u8>>), 运行时错误> {
+    let mut 超时 = 5000u64;
+    let mut 方法 = String::new();
+    let mut 头: Vec<(String, String)> = Vec::new();
+    let mut 体: Option<Vec<u8>> = None;
+    match 实参.get(1) {
+        None | Some(值::空) => {}
+        Some(值::整数(n)) => 超时 = (*n).max(0) as u64,
+        Some(值::字典(d)) => {
+            let 借用 = d.borrow();
+            if let Some(值::整数(n)) = 借用.取(&值::文本(Rc::from("超时"))) {
+                超时 = (*n).max(0) as u64;
+            }
+            if let Some(值::文本(t)) = 借用.取(&值::文本(Rc::from("方法"))) {
+                方法 = t.to_string();
+            }
+            if let Some(v) = 借用.取(&值::文本(Rc::from("头"))) {
+                let 项 = 虚机.迭代为列表(v)?;
+                for 一 in 项 {
+                    match &一 {
+                        值::元组(t) if t.len() == 2 => {
+                            头.push((取头文本(&t[0])?, 取头文本(&t[1])?));
+                        }
+                        值::列表(l) if l.borrow().len() == 2 => {
+                            let 内 = l.borrow();
+                            头.push((取头文本(&内[0])?, 取头文本(&内[1])?));
+                        }
+                        其他 => {
+                            return Err(运行时错误::新建(
+                                "TypeError",
+                                format!("请求头得是 (名, 值) 的列表，碰到「{}」", 其他.类型名()),
+                            ))
+                        }
+                    }
+                }
+            }
+            if let Some(v) = 借用.取(&值::文本(Rc::from("数据"))) {
+                体 = Some(取请求体(v)?);
+            }
+        }
+        Some(其他) => {
+            return Err(运行时错误::新建(
+                "TypeError",
+                format!("第二个参数得是超时秒数或选项字典，却得到「{}」", 其他.类型名()),
+            ))
+        }
+    }
+    Ok((超时, 方法, 头, 体))
+}
+
 pub(crate) fn 网络打开(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 网址 = 字符串(&实参, 0)?;
-    let 超时值毫秒值 = match 实参.get(1) {
-        Some(值::整数(n)) => *n,
-        _ => 5000,
-    };
+    let (超时值毫秒值, 指定方法, 额外头, 请求体) = 解析请求参数(虚机, &实参)?;
     let (加密, 其余) = if let Some(剩) = 网址.strip_prefix("https://") {
         (true, 剩)
     } else if let Some(剩) = 网址.strip_prefix("http://") {
@@ -191,12 +280,46 @@ pub(crate) fn 网络打开(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<�
         ),
         None => (authority, 缺省端口),
     };
-    let 请求值 = format!(
-        "GET {} HTTP/1.1\r\nHost: {}\r\nConnection: close\r\n\r\n",
-        path, host
+    let 方法 = if !指定方法.is_empty() {
+        指定方法.to_uppercase()
+    } else if 请求体.is_some() {
+        "POST".to_string()
+    } else {
+        "GET".to_string()
+    };
+    let mut 头文本 = format!(
+        "{} {} HTTP/1.1\r\nHost: {}\r\nConnection: close\r\n",
+        方法,
+        编码请求路径(path),
+        host
     );
+    let 头有内容类型 = 额外头
+        .iter()
+        .any(|(k, _)| k.eq_ignore_ascii_case("content-type"));
+    let 头有长度 = 额外头.iter().any(|(k, _)| k.eq_ignore_ascii_case("content-length"));
+    if let Some(体) = &请求体 {
+        if !头有长度 {
+            头文本.push_str(&format!("Content-Length: {}\r\n", 体.len()));
+        }
+        if !头有内容类型 {
+            头文本.push_str("Content-Type: application/x-www-form-urlencoded\r\n");
+        }
+    }
+    for (名, 值文本) in &额外头 {
+        头文本.push_str(&format!("{}: {}\r\n", 名, 值文本));
+    }
+    头文本.push_str("\r\n");
+    let 体字节 = 请求体.unwrap_or_default();
+    let 请求值 = 头文本;
     let 响应文本 = if 加密 {
-        tls往返(虚机, host, port, &请求值)?
+        if !体字节.is_empty() && std::str::from_utf8(&体字节).is_err() {
+            return Err(运行时错误::新建(
+                "OSError",
+                "https 的请求体必须是 UTF-8 文本（二进制体请先用 http，或自己编码成 base64）".to_string(),
+            ));
+        }
+        let 完整 = format!("{}{}", 请求值, String::from_utf8_lossy(&体字节));
+        tls往返(虚机, host, port, &完整)?
     } else {
         let 地址 = format!("{}:{}", host, port);
         let mut 流值 = TcpStream::connect(&地址)
@@ -205,6 +328,7 @@ pub(crate) fn 网络打开(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<�
         let _ = 流值.set_write_timeout(Some(Duration::from_millis(超时值毫秒值 as u64)));
         流值
             .write_all(请求值.as_bytes())
+            .and_then(|_| 流值.write_all(&体字节))
             .map_err(|e| 运行时错误::新建("OSError", format!("发送请求失败：{}", e)))?;
         let mut 缓冲: Vec<u8> = Vec::new();
         流值
@@ -420,6 +544,21 @@ pub(crate) fn 建选择器() -> 值 {
 #[cfg(test)]
 mod 测试 {
     use super::*;
+
+    #[test]
+    fn 请求路径只编码非ASCII与空格() {
+        assert_eq!(编码请求路径("/甲?x=1"), "/%E7%94%B2?x=1");
+        assert_eq!(编码请求路径("/a b"), "/a%20b");
+        assert_eq!(编码请求路径("/纯"), "/%E7%BA%AF");
+    }
+
+    #[test]
+    fn 请求体能收文本与列表() {
+        assert_eq!(取请求体(&文本值("甲乙")).unwrap(), "甲乙".as_bytes().to_vec());
+        let 列表 = 列表值(vec![文本值("甲"), 文本值("乙")]);
+        assert_eq!(取请求体(&列表).unwrap(), "甲乙".as_bytes().to_vec());
+        assert!(取请求体(&值::整数(1)).is_err());
+    }
 
     #[test]
     fn 分块正文能解开() {

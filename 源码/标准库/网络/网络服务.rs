@@ -3,6 +3,27 @@
 // 用真正的 `std::net::TcpListener` 起一个后台线程，按 `GET` 请求返回
 // 指定目录下的文件内容；`网络请求.打开` 可以直接访问它。
 
+/// 把请求路径里的 `%XX` 还原成字节（按 UTF-8 解释），`+` 按原样保留（路径里不当空格）。
+fn 解码百分号(路径: &str) -> String {
+    let 字节 = 路径.as_bytes();
+    let mut 出: Vec<u8> = Vec::with_capacity(字节.len());
+    let mut i = 0;
+    while i < 字节.len() {
+        if 字节[i] == b'%' && i + 2 < 字节.len() {
+            let 高 = (字节[i + 1] as char).to_digit(16);
+            let 低 = (字节[i + 2] as char).to_digit(16);
+            if let (Some(高), Some(低)) = (高, 低) {
+                出.push((高 * 16 + 低) as u8);
+                i += 3;
+                continue;
+            }
+        }
+        出.push(字节[i]);
+        i += 1;
+    }
+    String::from_utf8_lossy(&出).to_string()
+}
+
 use super::*;
 
 use std::io::{Read, Write};
@@ -57,7 +78,7 @@ pub(crate) fn 处理连接(流值: &mut TcpStream, 目录: &str) {
     if 方法 != "GET" {
         return 响应(流值, 405, "Method Not Allowed", b"method not allowed");
     }
-    let 路径仅值 = path.split('?').next().unwrap_or("/");
+    let 路径仅值 = 解码百分号(path.split('?').next().unwrap_or("/"));
     let 相对值 = 路径仅值.trim_start_matches('/');
     let 相对值 = if 相对值.is_empty() { "index.html" } else { 相对值 };
     if 相对值.contains("..") {
