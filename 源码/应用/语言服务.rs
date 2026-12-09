@@ -1,4 +1,4 @@
-﻿//! 语言服务：LSP 3.17 的最小子集，stdio 上的 JSON-RPC。
+//! 语言服务：LSP 3.17 的最小子集，stdio 上的 JSON-RPC。
 //!
 //! 设计目标是「任何编辑器都能把源语言当第一公民」：
 //! VS Code / Neovim / Emacs 通过 `源语言 --lsp` 接进来即可，不需要 GUI 依赖。
@@ -551,7 +551,7 @@ impl 服务 {
                 "serverInfo".into(),
                 JSON::对象(vec![
                     ("name".into(), JSON::字符串("源语言语言服务".into())),
-                    ("version".into(), JSON::字符串("0.1.0".into())),
+                    ("version".into(), JSON::字符串(env!("CARGO_PKG_VERSION").into())),
                 ]),
             ),
         ])

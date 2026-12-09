@@ -25,7 +25,7 @@ import zipfile
 根 = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 os.chdir(根)
 
-版本 = "0.1.0"
+版本 = "0.9.0"
 for 行 in io.open("Cargo.toml", encoding="utf-8"):
     if 行.startswith("version"):
         版本 = 行.split("=")[1].strip().strip('"')
