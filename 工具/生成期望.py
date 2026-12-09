@@ -4311,6 +4311,21 @@ s = {1, 2}
 print(int(1 in s), int(3 in s))
 """
 
+CASES["239_函数注解"] = r"""def 加(a: int, b: str) -> bool:
+    return True
+
+print(加.__annotations__)
+print(len(加.__annotations__))
+print(加.__annotations__["a"] is int)
+print(加.__annotations__["return"] is bool)
+
+def 无注解(x):
+    return x
+
+print(无注解.__annotations__)
+print(len(无注解.__annotations__))
+"""
+
 for name, code in CASES.items():
     src = os.path.join(tmp, name + '.py')
     io.open(src, 'w', encoding='utf-8', newline='').write(code)
@@ -4334,6 +4349,14 @@ for name, code in CASES.items():
     # `defaultdict(<class 'list'>, {...})` → `默认字典(<类型 列表>, {...})`
     text = _re.sub(r"defaultdict\(<class '([^']*)'>, ",
                    lambda m: '默认字典(<类型 %s>, ' % _ZH.get(m.group(1), m.group(1)), text)
+    # 类型对象本身：CPython 显示 `<class 'int'>`，这里统一成 `<类型 整数>`。
+    _ZH类型 = {'int': '整数', 'str': '文本', 'bool': '布尔值', 'float': '浮点数',
+               'complex': '复数', 'bytes': '字节串', 'bytearray': '字节数组',
+               'list': '列表', 'dict': '字典', 'set': '集合', 'tuple': '元组',
+               'frozenset': '冻结集合', 'object': '对象', 'type': '类型',
+               'NoneType': '空值'}
+    text = _re.sub(r"<class '([^']*)'>",
+                   lambda m: '<类型 %s>' % _ZH类型.get(m.group(1), m.group(1)), text)
     # `deque([...])` → `[...]`
     text = _re.sub(r"deque\(\[", '[', text)
     text = _re.sub(r"\]\)", ']', text)
@@ -4393,6 +4416,11 @@ for name, code in CASES.items():
         text = _re.sub(r"^\[\"([^\"]*)\"\]$", lambda m: '["%s"]' % m.group(1), text, flags=_re.M)
         # unittest 的统计：CPython 打印 `1 0 0`，这里也保持三个数。
         text = _re.sub(r"^(\d+) (\d+) (\d+)$", lambda m: '%s %s %s' % (m.group(1), m.group(2), m.group(3)), text, flags=_re.M)
+    # 239 用例：函数注解字典里的「返回注解」键，CPython 用英文 "return"，
+    # 源语言用中文「返回」，这里把 CPython 的输出改写成中文键。
+    if name.startswith('239_'):
+        text = text.replace("'return':", "'返回':")
+
     # 77 用例的字节串/字节数组定界符，现在由「翻译字符串定界符」统一处理，不再需要专门的后处理规则。
     # 最后再统一翻译字符串定界符：其他规则可能插入了新的引号
     # （比如 74 用例的 argparse 字段名），必须在它们之后做。

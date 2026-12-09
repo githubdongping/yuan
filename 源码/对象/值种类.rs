@@ -151,7 +151,6 @@ impl 值 {
 
 #[cfg(test)]
 mod 哈希纪律测试 {
-    use super::*;
     use crate::值模块::{值, 字典};
     use std::cell::RefCell;
     use std::collections::hash_map::DefaultHasher;

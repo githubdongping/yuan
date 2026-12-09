@@ -579,6 +579,10 @@ pub struct 函数对象 {
     pub 关键字默认值: Vec<(String, 值)>,
     /// 文档字符串。
     pub 文档: Option<String>,
+    /// 函数自身的属性表（对应 CPython 的 `f.__dict__`）。
+    ///
+    /// 注解收集就落在这里：`__注解__` 是其中一项（CPython 的 `f.__annotations__`）。
+    pub 属性: RefCell<HashMap<String, 值>>,
 }
 
 /// 绑定方法。

@@ -246,6 +246,10 @@ impl 虚拟机 {
                     },
                     _ => unreachable!(),
                 };
+                // 用户自己设的属性优先（CPython 的 `f.__dict__`）。
+                if let Some(v) = 函数.属性.borrow().get(名称) {
+                    return Ok(v.clone());
+                }
                 match 名称 {
                     "__名称__" => return Ok(值::文本(Rc::from(函数.名称.as_str()))),
                     "__限定名__" => return Ok(值::文本(Rc::from(函数.限定名.as_str()))),
@@ -269,6 +273,27 @@ impl 虚拟机 {
                         } else {
                             值::元组(Rc::new(函数.默认值.clone()))
                         });
+                    }
+                    // 函数级注解：CPython 的 `f.__annotations__`。
+                    // 没写注解时是空字典（不是空值）。
+                    // 名字有三种写法：`__注解__`（双下划线式）、`注解`
+                    // （本语言给 `__annotations__` 定的中文名）与英文
+                    // `__annotations__`（`--兼容英文` 下经别名回退到「注解」）。
+                    "__注解__" | "注解" => {
+                        let 表 = 函数.属性.borrow();
+                        return Ok(表
+                            .get("__注解__")
+                            .cloned()
+                            .unwrap_or_else(|| 值::新建字典(crate::值模块::字典::新建())));
+                    }
+                    // 函数自己的属性表（CPython 的 `f.__dict__`）。
+                    "__字典__" => {
+                        let 表 = 函数.属性.borrow();
+                        let mut d = crate::值模块::字典::新建();
+                        for (k, v) in 表.iter() {
+                            d.插入(值::文本(Rc::from(k.as_str())), v.clone());
+                        }
+                        return Ok(值::新建字典(d));
                     }
                     _ => {}
                 }
@@ -425,6 +450,11 @@ impl 虚拟机 {
             值::类型(t) => {
                 // 给类设属性（`计数.总数 = ...`）。CPython 里这是完全合法的。
                 t.设成员(名称, 值);
+                Ok(())
+            }
+            值::函数(f) => {
+                // 函数属性表（CPython 的 `f.__dict__`）：注解收集也落在这里。
+                f.属性.borrow_mut().insert(名称.to_string(), 值);
                 Ok(())
             }
             其他 => Err(self.构造运行时错误(

@@ -212,7 +212,7 @@ mod 分派测试 {
     use crate::值模块::{值, 字典};
     use std::cell::RefCell;
     use std::collections::hash_map::DefaultHasher;
-    use std::hash::{Hash, Hasher};
+    use std::hash::Hash;
 
     #[test]
     fn 种类名与类型名一致() {
