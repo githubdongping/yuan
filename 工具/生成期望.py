@@ -1477,6 +1477,40 @@ bisect.insort_right(有序, 4)
 print(有序)
 print(bisect.bisect_left(有序, 3, 2))"""
 
+CASES['85_运算符'] = """import operator, functools
+
+print(operator.add(2, 3))
+print(operator.sub(10, 4))
+print(operator.mul(3, 4))
+print(operator.truediv(7, 2))
+print(operator.floordiv(7, 2))
+print(operator.mod(7, 3))
+print(operator.pow(2, 10))
+print(operator.neg(5))
+print(operator.pos(-5))
+print(operator.abs(-4.5))
+print(operator.invert(7))
+print(operator.and_(12, 10))
+print(operator.or_(12, 10))
+print(operator.xor(12, 10))
+print(operator.lshift(1, 4))
+print(operator.rshift(16, 2))
+print(operator.eq(1, 1))
+print(operator.ne(1, 2))
+print(operator.lt(1, 2))
+print(operator.le(2, 2))
+print(operator.gt(3, 2))
+print(operator.ge(2, 3))
+print(operator.is_([1], [1]))
+print(operator.is_not("甲", "乙"))
+print(operator.contains([1, 2, 3], 2))
+print(operator.concat([1], [2, 3]))
+print(operator.countOf([1, 2, 1, 1], 1))
+print(operator.indexOf([1, 2, 3], 2))
+print(operator.getitem([10, 20, 30], 1))
+print(functools.reduce(operator.add, [1, 2, 3, 4]))
+print(functools.reduce(operator.mul, [1, 2, 3, 4]))"""
+
 CASES['76_线程与网络与子进程'] = """import socket, subprocess, threading
 
 def 加一(值):
