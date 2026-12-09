@@ -1548,6 +1548,21 @@ print(分派(甲()))
 print(分派(乙()))
 """
 
+CASES['253_时间跨度'] = """from datetime import timedelta
+a = timedelta(days=1, seconds=2, microseconds=3)
+print(str(a))
+print(a.days, a.seconds, a.microseconds)
+print(a.total_seconds())
+print(timedelta(microseconds=1500000).seconds)
+print(str(timedelta(microseconds=-1)))
+print(str(-a))
+print(str(timedelta(seconds=90.5)))
+print(str(timedelta(seconds=90.5)))
+print(timedelta(seconds=10).total_seconds() - timedelta(seconds=1.5).total_seconds())
+print(timedelta() == timedelta())
+print(timedelta(seconds=60) == timedelta(microseconds=60000000))
+"""
+
 CASES['251_迭代补全'] = """import itertools
 print(list(itertools.combinations_with_replacement([1, 2], 2)))
 print(list(itertools.combinations_with_replacement([1, 2], 0)))
