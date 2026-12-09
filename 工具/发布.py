@@ -13,6 +13,7 @@
 """
 
 import io
+import json
 import os
 import shutil
 import subprocess
@@ -53,6 +54,11 @@ if not os.path.exists(可执行):
     ("文档/后续规划.md", "文档/后续规划.md"),
     ("示例/中文示例.y", "示例/中文示例.y"),
     ("示例/中文模块.y", "示例/中文模块.y"),
+    ("示例/源包/汉字数字/源包清单.json", "示例/源包/汉字数字/源包清单.json"),
+    ("示例/源包/汉字数字/__初始化__.y", "示例/源包/汉字数字/__初始化__.y"),
+    ("示例/源包/汉字数字/单位.y", "示例/源包/汉字数字/单位.y"),
+    ("示例/源包/汉字数字/自测.y", "示例/源包/汉字数字/自测.y"),
+    ("示例/源包/汉字数字自测.y", "示例/源包/汉字数字自测.y"),
     ("插件/示例/源语言_宽.h", "插件/示例/源语言_宽.h"),
     ("插件/示例/问候.c", "插件/示例/问候.c"),
 ]
@@ -61,23 +67,78 @@ if 缺失:
     sys.exit("缺少待打包文件：" + "、".join(缺失))
 
 os.makedirs("发布", exist_ok=True)
+
+# ---- 先把示例源包打成可安装的 .yb（源包 发布 会顺带写 发布.json）----
+示例源目录 = os.path.join("示例", "源包", "汉字数字")
+示例清单 = json.load(io.open(os.path.join(示例源目录, "源包清单.json"), encoding="utf-8"))
+示例包名 = f"{示例清单['名称']}-{示例清单['版本']}.yb"
+示例输出目录 = os.path.join("发布", "源包")
+os.makedirs(示例输出目录, exist_ok=True)
+结果 = subprocess.run([源包可执行, "发布", 示例源目录, 示例输出目录], capture_output=True)
+if 结果.returncode != 0:
+    sys.exit("示例源包打包失败：" + 结果.stderr.decode("utf-8", "replace"))
+携带.append((os.path.join(示例输出目录, 示例包名), "源包/" + 示例包名))
+
 zip名 = f"发布/源语言-{版本}-windows-x86_64.zip"
-with zipfile.ZipFile(zip名, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as 包:
-    for 源, 目标 in 携带:
-        包.write(源, 目标)
+
+
+def 落盘(目标名, 生成, 备用名):
+    """写文件并尽量替换旧文件：旧文件被资源管理器/预览窗口占用时也能发布。"""
+    临时名 = 目标名 + ".构建中"
+    生成(临时名)
+    try:
+        os.replace(临时名, 目标名)
+        return 目标名
+    except PermissionError:
+        pass
+    try:
+        os.replace(目标名, 目标名 + ".旧")
+    except PermissionError:
+        pass
+    else:
+        try:
+            os.replace(临时名, 目标名)
+        except PermissionError:
+            pass
+        else:
+            try:
+                os.remove(目标名 + ".旧")
+            except OSError:
+                pass
+            return 目标名
+    # 还是被占用：换个名字发布，别让流程卡死。
+    os.replace(临时名, 备用名)
+    print("提示：%s 正被其他程序占用（多半是打开着它的窗口），本次产物写到了 %s" % (目标名, 备用名))
+    return 备用名
+
+
+def 写zip(临时名):
+    with zipfile.ZipFile(临时名, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as 包:
+        for 源, 目标 in 携带:
+            包.write(源, 目标)
+
+
+戳 = __import__("time").strftime("%Y%m%d-%H%M%S")
+zip名 = 落盘(zip名, 写zip, f"发布/源语言-{版本}-windows-x86_64-{戳}.zip")
 print("已生成", zip名)
 
 # 源码 tarball（不含 target/.git/发布）
 排除目录 = {"target", ".git", "发布", "__源缓存__", "__pycache__"}
 tar名 = f"发布/源语言-{版本}-源码.tar.gz"
-with tarfile.open(tar名, "w:gz") as 包:
-    for 根目录, 目录集, 文件集 in os.walk("."):
-        目录集[:] = [d for d in 目录集 if d not in 排除目录 and not d.startswith("_")]
-        for 文件 in 文件集:
-            if 文件.startswith("_") or 文件.endswith(".exe") or 文件.endswith(".dll"):
-                continue
-            路径 = os.path.join(根目录, 文件)
-            包.add(路径, arcname=os.path.normpath(路径))
+
+
+def 写tar(临时名):
+    with tarfile.open(临时名, "w:gz") as 包:
+        for 根目录, 目录集, 文件集 in os.walk("."):
+            目录集[:] = [d for d in 目录集 if d not in 排除目录 and not d.startswith("_")]
+            for 文件 in 文件集:
+                if 文件.startswith("_") or 文件.endswith(".exe") or 文件.endswith(".dll"):
+                    continue
+                路径 = os.path.join(根目录, 文件)
+                包.add(路径, arcname=os.path.normpath(路径))
+
+
+tar名 = 落盘(tar名, 写tar, f"发布/源语言-{版本}-源码-{戳}.tar.gz")
 print("已生成", tar名)
 
 # 自检：解压 zip 并运行示例（Windows 下 exe 占用会让临时目录删不掉，用固定目录 + 忽略清理失败）
@@ -92,6 +153,26 @@ exe = os.path.join(临时, "源语言" + 平台后缀)
 if 结果.returncode != 0:
     sys.exit(f"发布包自检失败（退出码 {结果.returncode}）：{结果.stderr.decode('utf-8', 'replace')}")
 print("发布包自检：源语言.exe 示例/中文示例.y →", 输出.replace("\n", " | "))
+
+# 自检 2：把示例源包装上，再用装好的那一份跑一遍自测。
+源包exe = os.path.join(临时, "源包" + 平台后缀)
+环境 = dict(os.environ)
+环境["源包根"] = os.path.join(临时, "安装根")
+结果 = subprocess.run([源包exe, "安装", os.path.join(临时, "源包", 示例包名)],
+                      capture_output=True, env=环境)
+if 结果.returncode != 0:
+    sys.exit("发布包自检失败（安装 " + 示例包名 + "）："
+             + 结果.stderr.decode("utf-8", "replace"))
+安装测试 = os.path.join(临时, "安装自测")
+os.makedirs(安装测试, exist_ok=True)
+shutil.copy(os.path.join(临时, "示例", "源包", "汉字数字自测.y"),
+            os.path.join(安装测试, "自测.y"))
+结果 = subprocess.run([exe, os.path.join(安装测试, "自测.y")], capture_output=True, env=环境)
+输出 = 结果.stdout.decode("utf-8", "replace").strip()
+if 结果.returncode != 0 or "自测通过" not in 输出:
+    sys.exit("发布包自检失败（示例源包自测）："
+             + 输出 + " " + 结果.stderr.decode("utf-8", "replace"))
+print("发布包自检：装上 " + 示例包名 + " 后自测 →", 输出.replace("\n", " | "))
 shutil.rmtree(临时, ignore_errors=True)
 
 for 文件 in (zip名, tar名):
