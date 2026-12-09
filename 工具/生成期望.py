@@ -1477,6 +1477,45 @@ bisect.insort_right(有序, 4)
 print(有序)
 print(bisect.bisect_left(有序, 3, 2))"""
 
+CASES['87_数组'] = """import array
+
+a = array.array("b", [1, 2, 3])
+print(len(a))
+print(a[0])
+print(a[-1])
+print(a.tolist())
+print(a.tobytes())
+a.append(4)
+a.insert(0, 9)
+print(a.tolist())
+print(a.pop())
+a.remove(9)
+print(a.index(3))
+print(a.count(3))
+a.reverse()
+print(a.tolist())
+
+b = array.array("f", [1.5, 2.5])
+print(b.tobytes())
+
+c = array.array("h")
+c.frombytes("abcd".encode("utf-8"))
+print(c.tolist())
+
+try:
+    array.array("z")
+except ValueError:
+    print("类型码不对")
+try:
+    a[99]
+except IndexError:
+    print("越界")
+try:
+    array.array("b", [999])
+except OverflowError:
+    print("溢出")
+"""
+
 CASES['86_上下文'] = """import contextlib, os
 
 with contextlib.suppress(ValueError):
