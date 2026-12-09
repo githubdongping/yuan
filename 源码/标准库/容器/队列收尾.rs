@@ -1,8 +1,17 @@
 use super::*;
-pub(crate) fn 队列_新建(_虚拟机: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 队列_新建(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    // 与 CPython 的 `queue.Queue(maxsize=0)` 一致：0 表示不限长度。
+    let 最大长度 = match 实参.first() {
+        None | Some(值::空) => 0i64,
+        Some(v) => v
+            .取数值()
+            .map(|n| n.取整数())
+            .ok_or_else(|| 文本错误("队列.队列 的最大长度必须是整数"))?,
+    };
     let mut d = crate::值模块::字典::新建();
     d.插入(文本值("类型"), 文本值("先进先出"));
     d.插入(文本值("数据"), 值::新建列表(Vec::new()));
+    d.插入(文本值("最大长度"), 值::整数(最大长度.max(0)));
     Ok(值::新建字典(d))
 }
 
@@ -42,6 +51,11 @@ pub(crate) fn 队列_入队(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Res
     let 对象 = 取实参(&实参, 0)?;
     let q = 队列_数据(&对象).ok_or_else(|| 文本错误("队列.入队 的第一个参数必须是队列对象"))?;
     let v = 取实参(&实参, 1)?;
+    // CPython 的 `put_nowait` 在满了时抛 `queue.Full`；这里入队就是非阻塞的。
+    let 最大长度 = 队列_最大长度(&对象);
+    if 最大长度 > 0 && q.borrow().len() as i64 >= 最大长度 {
+        return Err(运行时错误::新建("队列已满", "队列已满"));
+    }
     if 队列_类型(&对象) == "优先" {
         // 优先队列：按数值升序插入（相等时保持入队顺序）。
         let mut q = q.borrow_mut();
@@ -87,6 +101,24 @@ pub(crate) fn 队列_大小(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Res
     let q = 队列_数据(&对象).ok_or_else(|| 文本错误("队列.大小 的第一个参数必须是队列对象"))?;
     let n = q.borrow().len() as i64;
     Ok(值::整数(n))
+}
+
+/// 队列的最大长度（0 表示不限）。
+pub(crate) fn 队列_最大长度(v: &值) -> i64 {
+    let 值::字典(d) = v else { return 0 };
+    match d.borrow().取(&文本值("最大长度")) {
+        Some(值::整数(n)) => *n,
+        _ => 0,
+    }
+}
+
+/// 队列是否已满（对应 CPython 的 `queue.full()`）。
+pub(crate) fn 队列_满(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let 对象 = 取实参(&实参, 0)?;
+    let q = 队列_数据(&对象).ok_or_else(|| 文本错误("队列.满 的第一个参数必须是队列对象"))?;
+    let 最大长度 = 队列_最大长度(&对象);
+    let 满了 = 最大长度 > 0 && q.borrow().len() as i64 >= 最大长度;
+    Ok(值::布尔(满了))
 }
 
 pub(crate) fn 队列_清空(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {

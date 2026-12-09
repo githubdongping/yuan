@@ -360,5 +360,7 @@ pub const 异常表: &[(&str, &str)] = &[
     ("UnicodeWarning", "Unicode警告"),
     ("BytesWarning", "字节警告"),
     ("ResourceWarning", "资源警告"),
+    ("Empty", "队列为空"),
+    ("Full", "队列已满"),
 ];
 

@@ -52,12 +52,24 @@ def 通过(项, 说明):
 
 
 def 跑嵌入式():
-    """嵌入式主线：导出器 + C 运行时对拍（M0 反汇编 115 + M1 程序输出）。"""
-    print("[嵌入式] 编译导出器并对拍 …")
+    """嵌入式线：导出器 + C 运行时对拍（M0 反汇编 228 + M1 程序输出 16）。
+
+    顺序：环境变量 `源语言嵌入式` → 本仓库 `嵌入式/` → 兄弟目录 `../源语言嵌入式`。
+    三条都不在就跳过（嵌入式已拆成独立项目时属于正常情况）。
+    """
+    候选 = []
+    if os.environ.get("源语言嵌入式"):
+        候选.append(os.environ["源语言嵌入式"])
+    候选.append(os.path.join(根, "嵌入式"))
+    候选.append(os.path.join(os.path.dirname(根), "源语言嵌入式"))
+    嵌入式 = next((p for p in 候选 if os.path.isdir(os.path.join(p, "导出器"))), None)
+    if 嵌入式 is None:
+        return 通过("嵌入式", "已拆为独立项目，本机没有源码可供对拍，跳过")
+    print("[嵌入式] 编译导出器并对拍（%s）…" % 嵌入式)
     env = 构建环境()
     构建 = subprocess.run(
-        [cargo命令(), "build", "--manifest-path", os.path.join(根, "嵌入式", "导出器", "Cargo.toml")],
-        cwd=根,
+        [cargo命令(), "build", "--manifest-path", os.path.join(嵌入式, "导出器", "Cargo.toml")],
+        cwd=嵌入式,
         env=env,
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
@@ -66,7 +78,7 @@ def 跑嵌入式():
         构建文本 = 构建.stdout.decode("utf-8", "replace")
         return 失败("嵌入式", "导出器编译失败：%s" % 构建文本[-300:])
     结果 = subprocess.run(
-        [sys.executable, os.path.join(根, "嵌入式", "对拍.py")], cwd=根, capture_output=True, text=True
+        [sys.executable, os.path.join(嵌入式, "对拍.py")], cwd=嵌入式, capture_output=True, text=True
     )
     输出 = (结果.stdout or "") + (结果.stderr or "")
     if 结果.returncode != 0:
@@ -262,6 +274,35 @@ def 读基准():
     return json.loads(行[-1])
 
 
+def 跑字节码格式():
+    """字节码格式版本：仓库根的 `字节码格式版本.txt` 必须等于解释器里的常量。
+
+    桌面与嵌入式两端共用这个数字（嵌入式那边还要跟 `运行时/sy_config.h`
+    的 `SY_字节码格式版本` 对表），所以它必须能被机器查，不能只写在注释里。
+    """
+    标记 = os.path.join(根, "字节码格式版本.txt")
+    if not os.path.isfile(标记):
+        return 失败("字节码格式", "缺少 %s" % 标记)
+    with open(标记, encoding="utf-8") as f:
+        文本 = f.read().strip()
+    if not 文本.isdigit():
+        return 失败("字节码格式", "字节码格式版本.txt 里应当是纯数字，实际是 %r" % 文本)
+    解释器 = os.path.join(根, "target", "release", "源语言" + (".exe" if os.name == "nt" else ""))
+    if not os.path.isfile(解释器):
+        return 失败("字节码格式", "找不到 %s（先编译）" % 解释器)
+    r = subprocess.run([解释器, "--字节码格式"], capture_output=True, text=True)
+    if r.returncode != 0:
+        return 失败("字节码格式", "`源语言 --字节码格式` 失败：%s" % (r.stderr or r.stdout)[-200:])
+    实际 = r.stdout.strip()
+    if 实际 != 文本:
+        return 失败(
+            "字节码格式",
+            "不一致：字节码格式版本.txt 写 %s，解释器是 v%s。改源码里的 `版本` 后记得同步这个文件"
+            "（以及嵌入式仓库的同名文件与 sy_config.h）" % (文本, 实际),
+        )
+    return 通过("字节码格式", "v%s（桌面与嵌入式共用这一版）" % 文本)
+
+
 def 跑测试():
     env = 构建环境()
     r = subprocess.run(
@@ -359,6 +400,7 @@ def 主():
         ) and ok
 
     ok = 检查源码结构() and ok
+    ok = 跑字节码格式() and ok
     if not 快速:
         ok = 跑测试() and ok
         if CI模式:

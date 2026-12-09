@@ -81,12 +81,51 @@ pub(crate) fn 数据类实例(实参: &[值]) -> Result<Rc<RefCell<crate::值模
     }
 }
 
-pub(crate) fn 数据类初始化(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 数据类初始化(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 实例 = 数据类实例(&实参)?;
     let 字段集 = 字段名列表(&实例.borrow().所属类);
-    for (i, f) in 字段集.iter().enumerate() {
-        let v = 实参.get(i + 1).cloned().unwrap_or(值::空);
-        实例.borrow_mut().字典字段.borrow_mut().insert(f.clone(), v);
+    let 类名 = 实例.borrow().所属类.名称.borrow().clone();
+    // 与 CPython 的 `@dataclass` 生成的 `__init__` 一致：位置实参与关键字实参
+    // 都可以，重复给值、未知字段、缺字段都要报错，而不是静默填空值。
+    let mut 值表: HashMap<String, 值> = HashMap::new();
+    for (i, 名字) in 字段集.iter().enumerate() {
+        if let Some(v) = 实参.get(i + 1) {
+            值表.insert(名字.clone(), v.clone());
+        }
+    }
+    if 实参.len() - 1 > 字段集.len() {
+        return Err(文本错误(format!(
+            "{}: 需要 {} 个字段，给了 {} 个位置实参",
+            类名,
+            字段集.len(),
+            实参.len() - 1
+        )));
+    }
+    for (键, v) in std::mem::take(&mut 虚拟机.线程.待定关键字) {
+        if !字段集.contains(&键) {
+            return Err(文本错误(format!("{} 没有字段 “{}”", 类名, 键)));
+        }
+        if 值表.contains_key(&键) {
+            return Err(文本错误(format!("{} 的字段 “{}” 被重复赋值", 类名, 键)));
+        }
+        值表.insert(键, v);
+    }
+    for 名字 in &字段集 {
+        if !值表.contains_key(名字) {
+            return Err(文本错误(format!(
+                "{} 缺少字段 “{}”（字段：{}）",
+                类名,
+                名字,
+                字段集.join(", ")
+            )));
+        }
+    }
+    {
+        let 实例 = 实例.borrow_mut();
+        let mut 字典 = 实例.字典字段.borrow_mut();
+        for (名字, v) in 值表 {
+            字典.insert(名字, v);
+        }
     }
     Ok(值::空)
 }

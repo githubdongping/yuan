@@ -581,6 +581,16 @@ fn 生成C(路径: &str, a: &汇编) -> Result<String, String> {
     let mut 出 = String::new();
     let _ = writeln!(出, "/* 由 嵌入式/导出器 生成，勿手改。源文件：{} */", 路径);
     let _ = writeln!(出, "#include \"sy_program.h\"");
+    let _ = writeln!(
+        出,
+        "/* {}（桌面解释器与 C 运行时共同约定的字节码格式）*/",
+        yuanyu::字节码格式::版本说明()
+    );
+    let _ = writeln!(
+        出,
+        "const unsigned SY_程序字节码格式版本 = {}u;",
+        yuanyu::字节码格式::版本
+    );
     let _ = writeln!(出);
     出.push_str(&常量附加);
     let _ = writeln!(
@@ -749,6 +759,28 @@ fn 读配置() -> BTreeMap<String, usize> {
     出
 }
 
+/// 校验本机 C 运行时声明的字节码格式版本与桌面解释器一致。
+///
+/// 不一致时**必须**停下来：硬着头皮生成出来的 C 数据，跑到板子上是
+/// 「能跑但结果是错的」，那种 bug 比编译不过难查一百倍。
+fn 校验格式版本() -> Result<(), String> {
+    let 配置 = 读配置();
+    let Some(运行时版本) = 配置.get("SY_字节码格式版本") else {
+        return Err(
+            "运行时/sy_config.h 里没有 SY_字节码格式版本；\n\n请补一行：\n  #define SY_字节码格式版本 {}u".to_string()
+                .replace("{}", &yuanyu::字节码格式::版本.to_string()),
+        );
+    };
+    let 桌面版本 = yuanyu::字节码格式::版本 as usize;
+    if *运行时版本 != 桌面版本 {
+        return Err(format!(
+            "字节码格式不一致：桌面解释器是 v{}，运行时/sy_config.h 写的是 v{}。\n\n两端必须同版本；改完记得同步两仓的 字节码格式版本.txt 并一起提交。",
+            桌面版本, 运行时版本
+        ));
+    }
+    Ok(())
+}
+
 fn main() -> ExitCode {
     let 实参: Vec<String> = std::env::args().skip(1).collect();
 
@@ -816,6 +848,11 @@ fn main() -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
+    // 字节码格式契约：桌面解释器 ↔ C 运行时。不一致就别往下走。
+    if let Err(e) = 校验格式版本() {
+        eprintln!("错误：{}", e);
+        return ExitCode::FAILURE;
+    }
     let 表 = yuanyu::符号表::构建(&模块);
     let 代码值 = match yuanyu::编译器::编译器对象::新建(表, &路径).编译源码(&模块) {
         Ok(c) => c,

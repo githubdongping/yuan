@@ -116,6 +116,41 @@ def 对拍M1() -> tuple[int, list]:
     return 通过, 失败
 
 
+import os
+import re as _re
+import sys
+
+
+def 检查格式版本() -> bool:
+    """字节码格式版本：本目录 txt 必须等于 运行时/sy_config.h 的宏。
+
+    桌面仓库另有自己的一份（仓库根 `字节码格式版本.txt`）。这边这份管的是
+    「C 运行时」的认知；两边对不上就先别跑对拍——那种错配在板子上只会
+    表现为「结果不对」，比编译失败难查得多。
+    """
+    这里 = os.path.dirname(os.path.abspath(__file__))
+    txt = os.path.join(这里, "字节码格式版本.txt")
+    头 = os.path.join(这里, "运行时", "sy_config.h")
+    if not os.path.isfile(txt):
+        print("缺少 字节码格式版本.txt")
+        return False
+    with open(txt, encoding="utf-8") as f:
+        期望 = f.read().strip()
+    with open(头, encoding="utf-8") as f:
+        m = _re.search(r"#define\s+SY_字节码格式版本\s+(\d+)", f.read())
+    if not m:
+        print("运行时/sy_config.h 里没有 SY_字节码格式版本")
+        return False
+    if m.group(1) != 期望:
+        print("字节码格式版本不一致：字节码格式版本.txt=%s，sy_config.h=%s" % (期望, m.group(1)))
+        return False
+    print("字节码格式：v%s（txt 与 sy_config.h 一致）" % 期望)
+    return True
+
+
+if not 检查格式版本():
+    sys.exit(1)
+
 总通过, 总失败 = 对拍反汇编()
 M1通过, M1失败 = 对拍M1()
 

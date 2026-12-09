@@ -45,6 +45,8 @@ pub mod 内建函数;
 pub mod 字节码;
 #[path = "运行时/对照表.rs"]
 pub mod 对照表;
+#[path = "编译/字节码格式.rs"]
+pub mod 字节码格式;
 #[path = "编译/字节码缓存.rs"]
 pub mod 字节码缓存;
 #[path = "编译/编译器.rs"]

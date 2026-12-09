@@ -142,6 +142,9 @@ pub const 异常层级: &[(&str, &str)] = &[
     ("UnicodeWarning", "Exception"),
     ("BytesWarning", "Exception"),
     ("ResourceWarning", "Exception"),
+    // —— 模块自带的异常类（CPython 里是 `queue.Empty` / `queue.Full`）——
+    ("Empty", "Exception"),
+    ("Full", "Exception"),
 ];
 
 /// 每个异常的文档字符串（英文名 -> 一句中文说明）。
@@ -406,7 +409,7 @@ mod tests {
         let 寄存器 = 异常登记表::新建();
         // 规格表里的异常必须一条不多一条不少地建出来。
         assert_eq!(寄存器.名字表().len(), 语法规范::异常表.len());
-        assert_eq!(寄存器.名字表().len(), 67);
+        assert_eq!(寄存器.名字表().len(), 69);
         for &(英文值, _) in 语法规范::异常表 {
             assert!(寄存器.取(英文值).is_some(), "缺少异常类型 {}", 英文值);
             assert!(寄存器.取中文(语法规范::异常中文名(英文值).unwrap()).is_some());

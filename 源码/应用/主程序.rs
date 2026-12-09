@@ -865,6 +865,11 @@ fn 运行() -> ExitCode {
                 println!("源语言 {}（仿 CPython 架构）", env!("CARGO_PKG_VERSION"));
                 return ExitCode::SUCCESS;
             }
+            "--字节码格式" => {
+                // 只打印数字：门禁/脚本要拿它跟 字节码格式版本.txt 对表。
+                println!("{}", yuanyu::字节码格式::版本);
+                return ExitCode::SUCCESS;
+            }
             "--类型" | "--type" => {
                 if 下标 + 1 >= 实参.len() {
                     eprintln!("错误：--类型 后面要跟 关闭|警告|错误");
