@@ -418,11 +418,11 @@ pub(crate) fn 切片(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值
     if 实参.len() > 3 {
         return Err(类型错误("切片() 最多三个参数"));
     }
-    Ok(值::切片 {
-        下界: 选项(实参.first()),
-        上界: 选项(实参.get(1)),
-        step: 选项(实参.get(2)),
-    })
+    Ok(值::新建切片(
+        选项(实参.first()),
+        选项(实参.get(1)),
+        选项(实参.get(2)),
+    ))
 }
 
 pub(crate) fn 全局变量(虚机: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行时错误> {

@@ -233,7 +233,7 @@ pub(crate) fn 分数_向上取整(_虚拟机: &mut crate::虚拟机::虚拟机, 
 
 pub(crate) fn 十进制_部分(v: &值) -> Result<(i128, u32), 运行时错误> {
     match v {
-        值::十进制(n, s) => Ok((*n, *s)),
+        值::十进制(d) => Ok((d.系数, d.小数位)),
         _ => Err(运行时错误::新建("TypeError", "需要十进制实参")),
     }
 }
@@ -264,7 +264,7 @@ pub(crate) fn 十进制_舍入到(值: i128, 比例值: u32, 目标: u32) -> Opt
 pub(crate) fn 十进制_量化(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let (v, s) = 十进制_部分(&实参[0])?;
     let (_, 目标) = match 实参.get(1) {
-        Some(值::十进制(_, t)) => (v, *t),
+        Some(值::十进制(d)) => (v, d.小数位),
         Some(值::整数(t)) => (v, *t as u32),
         _ => {
             return Err(运行时错误::新建(
@@ -274,7 +274,7 @@ pub(crate) fn 十进制_量化(_虚拟机: &mut crate::虚拟机::虚拟机, 实
         }
     };
     match 十进制_舍入到(v, s, 目标) {
-        Some(n) => Ok(值::十进制(n, 目标)),
+        Some(n) => Ok(值::新建十进制(n, 目标)),
         None => Err(运行时错误::新建("OverflowError", "量化结果超出范围")),
     }
 }

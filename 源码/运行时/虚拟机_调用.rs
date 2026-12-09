@@ -405,11 +405,7 @@ impl 虚拟机 {
                     Some(值::空) | None => None,
                     Some(其他) => Some(Box::new(其他.clone())),
                 };
-                return Ok(值::切片 {
-                    下界: 取(0),
-                    上界: 取(1),
-                    step: 取(2),
-                });
+                return Ok(值::新建切片(取(0), 取(1), 取(2)));
             }
             _ => {}
         }
@@ -570,11 +566,11 @@ impl 虚拟机 {
                     }
                 };
                 return match &v {
-                    值::十进制(n, s) => Ok(值::十进制(*n, *s)),
-                    值::整数(i) => Ok(值::十进制(*i as i128, 0)),
-                    值::布尔(b) => Ok(值::十进制(*b as i128, 0)),
+                    值::十进制(d) => Ok(值::新建十进制(d.系数, d.小数位)),
+                    值::整数(i) => Ok(值::新建十进制(*i as i128, 0)),
+                    值::布尔(b) => Ok(值::新建十进制(*b as i128, 0)),
                     值::文本(s) => match 十进制解析(s) {
-                        Some((n, sc)) => Ok(值::十进制(n, sc)),
+                        Some((n, sc)) => Ok(值::新建十进制(n, sc)),
                         None => Err(self.构造运行时错误(
                             "ValueError",
                             format!("无法把文本“{}”转换成十进制", s),
@@ -585,7 +581,7 @@ impl 虚拟机 {
                         // 这是刻意的简化）。
                         let 文本错误 = f.to_string();
                         match 十进制解析(&文本错误) {
-                            Some((n, sc)) => Ok(值::十进制(n, sc)),
+                            Some((n, sc)) => Ok(值::新建十进制(n, sc)),
                             None => Err(self.构造运行时错误(
                                 "ValueError",
                                 "无法把浮点数转换成十进制",

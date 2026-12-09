@@ -35,7 +35,7 @@ impl 虚拟机 {
                     } else {
                         (当前值 - 结束 + (-step) - 1) / (-step)
                     };
-                    if matches!(下标, 值::切片 { .. }) {
+                    if matches!(下标, 值::切片(_)) {
                         // 切片：范围本身不materialize，切片时才展开成列表。
                         let mut 项目 = Vec::new();
                         let mut 当前 = 当前值;
@@ -76,7 +76,7 @@ impl 虚拟机 {
                         }
                         Ok(项目[i as usize].clone())
                     }
-                    值::切片 { .. } => {
+                    值::切片(_) => {
                         let 输出 = self.切片项目(&项目, 下标)?;
                         Ok(值::新建列表(输出))
                     }
@@ -100,7 +100,7 @@ impl 虚拟机 {
                         }
                         Ok(项目[i as usize].clone())
                     }
-                    值::切片 { .. } => {
+                    值::切片(_) => {
                         let 输出 = self.切片项目(&项目, 下标)?;
                         Ok(值::元组(Rc::new(输出)))
                     }
@@ -124,7 +124,7 @@ impl 虚拟机 {
                         }
                         Ok(值::文本(Rc::from(chars[i as usize].to_string().as_str())))
                     }
-                    值::切片 { .. } => {
+                    值::切片(_) => {
                         let 输出 = self.切片项目(&chars, 下标)?;
                         Ok(值::文本(Rc::from(输出.iter().collect::<String>().as_str())))
                     }
@@ -148,7 +148,7 @@ impl 虚拟机 {
                         }
                         Ok(项目[i as usize].clone())
                     }
-                    值::切片 { .. } => {
+                    值::切片(_) => {
                         let 输出 = self.切片项目(&项目, 下标)?;
                         Ok(值::字节串(Rc::new(
                             输出.iter().map(|v| v.取整数().unwrap_or(0) as u8).collect(),
@@ -178,7 +178,7 @@ impl 虚拟机 {
                         }
                         Ok(项目[i as usize].clone())
                     }
-                    值::切片 { .. } => {
+                    值::切片(_) => {
                         let 输出 = self.切片项目(&项目, 下标)?;
                         Ok(值::字节数组(Rc::new(RefCell::new(
                             输出.iter().map(|v| v.取整数().unwrap_or(0) as u8).collect(),
@@ -221,7 +221,7 @@ impl 虚拟机 {
                             )),
                         }
                     }
-                    值::切片 { .. } => {
+                    值::切片(_) => {
                         if m.形状.len() > 1 && m.步长.first().copied() != Some(m.项大小 as isize) {
                             return Err(self.构造运行时错误(
                                 "TypeError",
@@ -304,7 +304,7 @@ impl 虚拟机 {
                         项目[i as usize] = 值;
                         Ok(())
                     }
-                    值::切片 { .. } => {
+                    值::切片(_) => {
                         let 新值条目集 = self.迭代为列表(&值)?;
                         let (起点, 停止值, 状态) = self.切片边界(项目.len(), 下标)?;
                         if 状态 == 1 {
@@ -374,7 +374,7 @@ impl 虚拟机 {
                         bytes[i as usize] = self.取字节(&值)?;
                         Ok(())
                     }
-                    值::切片 { .. } => {
+                    值::切片(_) => {
                         let 新值条目集 = self.迭代为列表(&值)?;
                         let (起点, 停止值, 状态) = self.切片边界(bytes.len(), 下标)?;
                         let mut 目标集: Vec<usize> = Vec::new();
@@ -432,7 +432,7 @@ impl 虚拟机 {
                         }
                         Ok(())
                     }
-                    值::切片 { .. } => {
+                    值::切片(_) => {
                         let 条目 = self.迭代为列表(&值)?;
                         let (起点, 停止值, 状态) = self.切片边界(m.长度(), 下标)?;
                         let mut 位置集: Vec<usize> = Vec::new();
@@ -510,7 +510,7 @@ impl 虚拟机 {
                         项目.remove(i as usize);
                         Ok(())
                     }
-                    值::切片 { .. } => {
+                    值::切片(_) => {
                         let (起点, 停止值, 状态) = self.切片边界(项目.len(), 下标)?;
                         let mut 目标集: Vec<i64> = Vec::new();
                         let mut i = 起点;
@@ -568,7 +568,7 @@ impl 虚拟机 {
     /// 计算切片边界：返回 `(起始, 结束, 步长)`，结束为开区间。
     pub(super) fn 切片边界(&self, len: usize, 下标: &值) -> Result<(i64, i64, i64), 运行时错误> {
         let (下界, 上界, step) = match 下标 {
-            值::切片 { 下界, 上界, step } => (下界, 上界, step),
+            值::切片(d) => (&d.下界, &d.上界, &d.步长),
             _ => return Ok((0, len as i64, 1)),
         };
         let n = len as i64;

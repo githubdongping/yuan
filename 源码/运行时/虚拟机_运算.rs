@@ -247,7 +247,7 @@ impl 虚拟机 {
                 return Ok(值::新建集合(输出));
             }
         }
-        if matches!(a, 值::十进制(_, _)) || matches!(b, 值::十进制(_, _)) {
+        if matches!(a, 值::十进制(_)) || matches!(b, 值::十进制(_)) {
             let (x, y) = match (转十进制(a), 转十进制(b)) {
                 (Some(x), Some(y)) => (x, y),
                 _ => {
@@ -255,7 +255,7 @@ impl 虚拟机 {
                         "TypeError",
                         format!(
                             "十进制不能与 {} 直接运算",
-                            if matches!(a, 值::十进制(_, _)) {
+                            if matches!(a, 值::十进制(_)) {
                                 b.类型名()
                             } else {
                                 a.类型名()
@@ -698,7 +698,7 @@ impl 虚拟机 {
         use 二元运算::*;
         let 溢出值 = || self.构造运行时错误("OverflowError", "十进制运算结果超出范围");
         let 零值 = |自身值: &mut Self| 自身值.构造运行时错误("ZeroDivisionError", "十进制除以零");
-        let 创建 = |v: i128, s: u32| 值::十进制(v, s);
+        let 创建 = |v: i128, s: u32| 值::新建十进制(v, s);
         match 操作 {
             加 | 减 => {
                 let (x1, y1, s) = match 十进制对齐(x.0, x.1, y.0, y.1) {
@@ -1024,8 +1024,8 @@ impl 虚拟机 {
         match 操作 {
             一元运算::非 => Ok(值::布尔(!self.为真(a)?)),
             一元运算::正 => {
-                if let 值::十进制(v, s) = a {
-                    return Ok(值::十进制(*v, *s));
+                if let 值::十进制(d) = a {
+                    return Ok(值::新建十进制(d.系数, d.小数位));
                 }
                 if let 值::分数(数值实参, 分母) = a {
                     return Ok(值::分数(*数值实参, *分母));
@@ -1045,8 +1045,8 @@ impl 虚拟机 {
                 self.槽一元(a, "__正数__", "__pos__")
             }
             一元运算::负 => {
-                if let 值::十进制(v, s) = a {
-                    return Ok(值::十进制(-*v, *s));
+                if let 值::十进制(d) = a {
+                    return Ok(值::新建十进制(-d.系数, d.小数位));
                 }
                 if let 值::分数(数值实参, 分母) = a {
                     return Ok(值::分数(-*数值实参, *分母));
@@ -1190,7 +1190,7 @@ impl 虚拟机 {
                 format!("无法比较 {} 和 {}", a.类型名(), b.类型名()),
             ));
         }
-        if matches!(a, 值::十进制(_, _)) || matches!(b, 值::十进制(_, _)) {
+        if matches!(a, 值::十进制(_)) || matches!(b, 值::十进制(_)) {
             let (x, y) = match (转十进制(a), 转十进制(b)) {
                 (Some(x), Some(y)) => (x, y),
                 _ => {

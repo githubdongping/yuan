@@ -530,23 +530,23 @@ impl 虚拟机 {
                 let step = 弹出!();
                 let 上界 = 弹出!();
                 let 下界 = 弹出!();
-                帧!().栈.push(值::切片 {
-                    下界: if matches!(下界, 值::空) {
+                帧!().栈.push(值::新建切片(
+                    if matches!(下界, 值::空) {
                         None
                     } else {
                         Some(Box::new(下界))
                     },
-                    上界: if matches!(上界, 值::空) {
+                    if matches!(上界, 值::空) {
                         None
                     } else {
                         Some(Box::new(上界))
                     },
-                    step: if matches!(step, 值::空) {
+                    if matches!(step, 值::空) {
                         None
                     } else {
                         Some(Box::new(step))
                     },
-                });
+                ));
             }
             操作::取迭代器 => {
                 let v = 弹出!();
