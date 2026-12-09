@@ -65,28 +65,97 @@ pub(crate) fn 函数工具_缓存类型(虚拟机: &mut 虚拟机) -> Result<Rc<
 
 pub(crate) fn 函数工具_缓存(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let f = 取实参(&实参, 0)?;
+    let (上限, 类型敏感) = 读缓存选项(&实参, 1)?;
     let mut 字段集: HashMap<String, 值> = HashMap::new();
     字段集.insert("被包装".to_string(), f);
     字段集.insert("缓存".to_string(), 值::新建字典(crate::值模块::字典::新建()));
     字段集.insert("顺序".to_string(), 值::新建列表(Vec::new()));
-    字段集.insert("上限".to_string(), 值::空);
+    字段集.insert("上限".to_string(), 上限);
+    字段集.insert("类型敏感".to_string(), 值::布尔(类型敏感));
     let t = 函数工具_缓存类型(虚拟机)?;
     Ok(值::新建实例带字典(&t, 字段集))
 }
 
-pub(crate) fn 函数工具_最近最少使用(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let v = 函数工具_缓存(虚拟机, 实参.clone())?;
-    let n = match 实参.get(1) {
-        Some(值::整数(i)) => *i,
-        _ => -1,
-    };
-    if let 值::实例(实例) = &v {
-        实例.borrow_mut()
-            .字典字段
-            .borrow_mut()
-            .insert("上限".to_string(), 值::整数(n));
+/// 读「上限 / 类型敏感」：第二个实参可以是整数（上限）、空值（无上限）或选项字典。
+fn 读缓存选项(实参: &[值], 起点: usize) -> Result<(值, bool), 运行时错误> {
+    match 实参.get(起点) {
+        None | Some(值::空) => Ok((值::空, false)),
+        Some(值::整数(n)) => {
+            if *n < 0 {
+                return Err(运行时错误::新建(
+                    "ValueError",
+                    "缓存容量不能是负数（要无上限就传 空值）",
+                ));
+            }
+            Ok((值::整数(*n), false))
+        }
+        Some(值::布尔(_)) => Ok((值::空, false)),
+        Some(值::字典(d)) => {
+            let 借 = d.borrow();
+            let 上限 = match 借.取(&值::文本(Rc::from("最大个数"))) {
+                Some(值::整数(n)) => {
+                    if *n < 0 {
+                        return Err(运行时错误::新建(
+                            "ValueError",
+                            "缓存容量不能是负数（要无上限就用 空值 或省略）",
+                        ));
+                    }
+                    值::整数(*n)
+                }
+                Some(值::空) | None => 值::空,
+                Some(other) => {
+                    return Err(运行时错误::新建(
+                        "TypeError",
+                        format!("最大个数 得是整数或空值，却得到 {}", other.类型名()),
+                    ))
+                }
+            };
+            let 类型敏感 = matches!(
+                借.取(&值::文本(Rc::from("类型敏感"))),
+                Some(值::布尔(true))
+            );
+            Ok((上限, 类型敏感))
+        }
+        Some(other) => Err(运行时错误::新建(
+            "TypeError",
+            format!("缓存的参数得是整数、空值或选项字典，却得到 {}", other.类型名()),
+        )),
     }
-    Ok(v)
+}
+
+pub(crate) fn 函数工具_最近最少使用(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    if 实参.len() < 2 {
+        return Err(运行时错误::新建(
+            "TypeError",
+            "最近最少使用(函数, 容量) 需要两个参数（容量不写就等于 空值，表示无上限）",
+        ));
+    }
+    函数工具_缓存(虚拟机, 实参)
+}
+
+
+/// 缓存键：类型敏感时把类型名也拼进去；不敏感时按 CPython 的相等语义，
+/// 让 `1`、`1.0`、`真` 落到同一个键上。
+fn 缓存键(实参集: &[值], 类型敏感: bool) -> String {
+    let 段: Vec<String> = 实参集
+        .iter()
+        .map(|v| 缓存键段(v, 类型敏感))
+        .collect();
+    段.join("|")
+}
+
+fn 缓存键段(v: &值, 类型敏感: bool) -> String {
+    if 类型敏感 {
+        return format!("{:?}#{}", v, v.类型名());
+    }
+    if let Some(数) = v.取数值() {
+        let f = 数.取浮点();
+        if f.is_finite() && f.fract() == 0.0 && f.abs() < 9.0e18 {
+            return format!("数:{}", f as i64);
+        }
+        return format!("数:{}", f);
+    }
+    format!("{:?}", v)
 }
 
 pub(crate) fn 函数工具_缓存调用(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
@@ -95,7 +164,12 @@ pub(crate) fn 函数工具_缓存调用(虚拟机: &mut 虚拟机, 实参: Vec<�
         _ => return Err(文本错误("缓存函数调用需要实例")),
     };
     let 调用实参集 = 实参[1..].to_vec();
-    let 键值 = format!("{:?}", 调用实参集);
+    let 类型敏感 = {
+        let i = 实例.borrow();
+        let d = i.字典字段.borrow();
+        matches!(d.get("类型敏感"), Some(值::布尔(true)))
+    };
+    let 键值 = 缓存键(&调用实参集, 类型敏感);
     let (缓存, 顺序值, 限制, 已包裹) = {
         let i = 实例.borrow();
         let d = i.字典字段.borrow();
