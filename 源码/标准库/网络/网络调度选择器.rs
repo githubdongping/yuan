@@ -255,19 +255,82 @@ fn 解析请求参数(虚机: &mut 虚拟机, 实参: &[值]) -> Result<(u64, St
     Ok((超时, 方法, 头, 体))
 }
 
-pub(crate) fn 网络打开(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let 网址 = 字符串(&实参, 0)?;
-    let (超时值毫秒值, 指定方法, 额外头, 请求体) = 解析请求参数(虚机, &实参)?;
-    let (加密, 其余) = if let Some(剩) = 网址.strip_prefix("https://") {
-        (true, 剩)
-    } else if let Some(剩) = 网址.strip_prefix("http://") {
-        (false, 剩)
+/// 解析重定向目标：绝对地址直接用；`//主机/…` 补当前方案；`/路径` 补当前源；其它按当前目录拼。
+fn 解析跳转(当前: &str, 位置: &str) -> Option<String> {
+    let 位置 = 位置.trim();
+    if 位置.is_empty() {
+        return None;
+    }
+    if 位置.starts_with("http://") || 位置.starts_with("https://") {
+        return Some(位置.to_string());
+    }
+    let 方案 = 当前.split("://").next().unwrap_or("http").to_string();
+    let 其余 = 当前.splitn(2, "://").nth(1).unwrap_or("");
+    let (authority, path) = match 其余.find('/') {
+        Some(i) => (&其余[..i], &其余[i..]),
+        None => (其余, "/"),
+    };
+    if let Some(剩) = 位置.strip_prefix("//") {
+        return Some(format!("{}://{}", 方案, 剩));
+    }
+    if 位置.starts_with('/') {
+        return Some(format!("{}://{}{}", 方案, authority, 位置));
+    }
+    // 相对路径：去掉当前路径最后一段再拼
+    let 目录 = match path.rfind('/') {
+        Some(i) => &path[..=i],
+        None => "/",
+    };
+    Some(format!("{}://{}{}{}", 方案, authority, 目录, 位置))
+}
+
+fn 取响应字段(响应: &值, 键: &str) -> Option<值> {
+    match 响应 {
+        值::字典(d) => d.borrow().取(&值::文本(Rc::from(键))).cloned(),
+        _ => None,
+    }
+}
+
+/// 按 `Location` 跟着跳（最多 5 跳）：303 一律改 GET；301/302 把 POST 改 GET；307/308 保持原样。
+fn 跳转方法(状态: i64, 方法: &str, 体: Option<Vec<u8>>) -> (String, Option<Vec<u8>>) {
+    match 状态 {
+        303 => ("GET".to_string(), None),
+        301 | 302 if 方法 == "POST" => ("GET".to_string(), None),
+        _ => (方法.to_string(), 体),
+    }
+}
+
+fn 头里取(头文本: &str, 名: &str) -> Option<String> {
+    for 行 in 头文本.lines() {
+        if let Some((键, 值文本)) = 行.split_once(':') {
+            if 键.trim().eq_ignore_ascii_case(名) {
+                return Some(值文本.trim().to_string());
+            }
+        }
+    }
+    None
+}
+
+fn 单次请求(
+    虚机: &mut 虚拟机,
+    网址: &str,
+    超时值毫秒值: u64,
+    指定方法: &str,
+    额外头: &[(String, String)],
+    请求体: Option<Vec<u8>>,
+) -> Result<值, 运行时错误> {
+    let 加密 = if let Some(剩) = 网址.strip_prefix("https://") {
+        let _ = 剩;
+        true
+    } else if 网址.strip_prefix("http://").is_some() {
+        false
     } else {
         return Err(运行时错误::新建(
             "OSError",
             format!("只支持 http:// 或 https:// 网址：{}", 网址),
         ));
     };
+    let 其余 = 网址.splitn(2, "://").nth(1).unwrap_or("");
     let (authority, path) = match 其余.find('/') {
         Some(i) => (&其余[..i], &其余[i..]),
         None => (其余, "/"),
@@ -296,7 +359,9 @@ pub(crate) fn 网络打开(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<�
     let 头有内容类型 = 额外头
         .iter()
         .any(|(k, _)| k.eq_ignore_ascii_case("content-type"));
-    let 头有长度 = 额外头.iter().any(|(k, _)| k.eq_ignore_ascii_case("content-length"));
+    let 头有长度 = 额外头
+        .iter()
+        .any(|(k, _)| k.eq_ignore_ascii_case("content-length"));
     if let Some(体) = &请求体 {
         if !头有长度 {
             头文本.push_str(&format!("Content-Length: {}\r\n", 体.len()));
@@ -305,7 +370,7 @@ pub(crate) fn 网络打开(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<�
             头文本.push_str("Content-Type: application/x-www-form-urlencoded\r\n");
         }
     }
-    for (名, 值文本) in &额外头 {
+    for (名, 值文本) in 额外头 {
         头文本.push_str(&format!("{}: {}\r\n", 名, 值文本));
     }
     头文本.push_str("\r\n");
@@ -324,8 +389,8 @@ pub(crate) fn 网络打开(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<�
         let 地址 = format!("{}:{}", host, port);
         let mut 流值 = TcpStream::connect(&地址)
             .map_err(|e| 运行时错误::新建("OSError", format!("连接 {} 失败：{}", 地址, e)))?;
-        let _ = 流值.set_read_timeout(Some(Duration::from_millis(超时值毫秒值 as u64)));
-        let _ = 流值.set_write_timeout(Some(Duration::from_millis(超时值毫秒值 as u64)));
+        let _ = 流值.set_read_timeout(Some(Duration::from_millis(超时值毫秒值)));
+        let _ = 流值.set_write_timeout(Some(Duration::from_millis(超时值毫秒值)));
         流值
             .write_all(请求值.as_bytes())
             .and_then(|_| 流值.write_all(&体字节))
@@ -337,6 +402,51 @@ pub(crate) fn 网络打开(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<�
         String::from_utf8_lossy(&缓冲).to_string()
     };
     Ok(拆响应(&响应文本))
+}
+
+pub(crate) fn 网络打开(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let 网址 = 字符串(&实参, 0)?;
+    let (超时值毫秒值, 指定方法, 额外头, 请求体) = 解析请求参数(虚机, &实参)?;
+    let mut 当前网址 = 网址;
+    let mut 当前方法 = 指定方法;
+    let mut 当前体 = 请求体;
+    for _ in 0..6 {
+        let 响应 = 单次请求(
+            虚机,
+            &当前网址,
+            超时值毫秒值,
+            &当前方法,
+            &额外头,
+            当前体.clone(),
+        )?;
+        let 状态 = match 取响应字段(&响应, "状态") {
+            Some(值::整数(n)) => n,
+            _ => 0,
+        };
+        let 跳转 = if matches!(状态, 301 | 302 | 303 | 307 | 308) {
+            let 头文本 = match 取响应字段(&响应, "头") {
+                Some(值::文本(t)) => t.to_string(),
+                _ => String::new(),
+            };
+            头里取(&头文本, "Location").and_then(|位置| 解析跳转(&当前网址, &位置))
+        } else {
+            None
+        };
+        match 跳转 {
+            Some(新网址) => {
+                let (新方法, 新体) = 跳转方法(状态, &当前方法, 当前体.clone());
+                当前网址 = 新网址;
+                当前方法 = 新方法;
+                当前体 = 新体;
+                continue;
+            }
+            None => return Ok(响应),
+        }
+    }
+    Err(运行时错误::新建(
+        "OSError",
+        format!("重定向次数太多（超过 5 次）：{}", 当前网址),
+    ))
 }
 
 pub(crate) fn 网络获取(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
@@ -544,6 +654,43 @@ pub(crate) fn 建选择器() -> 值 {
 #[cfg(test)]
 mod 测试 {
     use super::*;
+
+    #[test]
+    fn 跳转地址按当前网址拼() {
+        let 当前 = "http://例子.测试:8080/甲/乙?x=1";
+        assert_eq!(
+            解析跳转(当前, "https://别处/丙").as_deref(),
+            Some("https://别处/丙")
+        );
+        assert_eq!(
+            解析跳转(当前, "//cdn.别处/d").as_deref(),
+            Some("http://cdn.别处/d")
+        );
+        assert_eq!(
+            解析跳转(当前, "/新?来=1").as_deref(),
+            Some("http://例子.测试:8080/新?来=1")
+        );
+        assert_eq!(
+            解析跳转(当前, "丙").as_deref(),
+            Some("http://例子.测试:8080/甲/丙")
+        );
+        assert_eq!(解析跳转(当前, "   "), None);
+    }
+
+    #[test]
+    fn 跳转时按状态改方法() {
+        assert_eq!(跳转方法(303, "POST", Some(vec![1])), ("GET".to_string(), None));
+        assert_eq!(跳转方法(301, "POST", Some(vec![1])), ("GET".to_string(), None));
+        assert_eq!(跳转方法(302, "PUT", Some(vec![1])), ("PUT".to_string(), Some(vec![1])));
+        assert_eq!(跳转方法(307, "POST", Some(vec![1])), ("POST".to_string(), Some(vec![1])));
+    }
+
+    #[test]
+    fn 从响应头里取位置() {
+        let 头 = "HTTP/1.1 302 Found\r\nLocation: /新\r\nContent-Length: 0";
+        assert_eq!(头里取(头, "location").as_deref(), Some("/新"));
+        assert_eq!(头里取(头, "Content-Type"), None);
+    }
 
     #[test]
     fn 请求路径只编码非ASCII与空格() {
