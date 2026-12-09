@@ -1614,3 +1614,26 @@ P4「内建类型清点」收尾完成：`字节数组`、`冻结集合`、`字�
 - 第 374 轮：**阶段 B 收尾——B1 判定不适用，性能项结账**——goal 里最后一项 B1 是「小整数缓存」，但本实现的整数是内联 `i64`（`值::整数(i64)`，不装箱、不走 `Rc`），根本没有「跳过分配」可省；身份语义也已对齐 CPython：`值::标识指针()` 对标量返回 `None`（单测 `assert!(值::整数(1).标识指针().is_none())`），`a = 1000; b = 1000; 打印(a 是 b)` → `真`、`打印(1 是 1)` → `真`。故 B1 标为 **❌ 不适用**，在 `文档/后续规划.md` 写明「勿再投入」，免得后人照着 CPython 的对象模型重复劳动。阶段 B 至此结账：循环 **2.23×**（目标 ≤4.0× 已达成）、启动 0.90×、字典 1.85×、方法调用 **7.78×**（第 371 轮 12.56×→9.91×、第 372 轮→8.9×、第 373 轮→7.78×，三刀砍掉一半以上）、体积 3.55 MB；配套文档 `架构/底层架构设计.md` §3.4 留下了逐层成本表（调度底噪 ≈158 ns/指令、纯函数调用 ≈350–390 ns、读属性 ≈124 ns、写属性 ≈219 ns、方法调用 ≈740 ns），后续再要提速可照表取最粗的一段。
 - 第 375 轮：**CI 预演脚本 + 接远端脚本（把「推上去才发现」变成「推之前就知道」）**——目标里的 C 项（建远端）卡在账号上，但「推上去第一次 CI 能绿吗」是可以在本地先验的，本轮就做这件事：（一）新增 `工具/CI预演.py`：用 PyYAML 解析 `.github/workflows/ci.yml`，列出作业与步骤，检查工作流引用的 10 个仓库内路径是否真实存在，再把本机能演的四个步骤（`cargo build`、`cargo test`、`cargo build --release`、`python 工具/门禁.py`）按工作流里的原样命令跑一遍，没有 `arm-none-eabi-gcc` / `qemu-system-arm` 时明确标「跳过，交给 CI 的 ubuntu 作业」而不是假装通过；退出码 0 才提示「可以先推送」。（二）修了工作流里三处会在首次 CI 就翻车的地方：**门禁作业曾把 `CARGO_HOME`/`RUSTUP_HOME` 指到 `${{ runner.temp }}` 的空目录**——runner 上的工具链装在默认位置，这样覆盖会让 rustup 找不到工具链（门禁脚本本身只在 `D:\rust` 存在的开发机上兜底，CI 里根本不需要干预），已删掉该 `env` 块并写明原因；步骤名里写死的「70 个测试」改为不写数字（现在 74 个，写死就是给后人留一个必然过期的断言）；嵌入式作业补 `actions/upload-artifact@v4`（`if: always()`）留 elf 与 QEMU 输出。（三）新增 `工具/接远端.py`：校验 URL 形态（https / git / ssh 三种）、`origin` 已存在且不同则拒绝擅自改、检查分支与工作树、然后 `remote add` → 推 main → 推标签，`--预演` 只报告不动 git。本地打了注释标签 `v0.9.0`（228 用例、体积 3.55 MB、方法调用 7.78×）。实测：`python 工具\CI预演.py` 输出「3 个作业 / 19 个步骤」「路径检查 10 项通过」「本地步骤 4 项全部通过」「嵌入式作业跳过（本机无交叉工具链）」→「CI 预演结果：可以先推送」。
 - 第 376 轮：**CI 首跑修复（作业 id 必须是 ASCII）+ 首次推送成功**——推到 `github.com/githubdongping/yuan` 后 Actions 第 1 次运行以 `Invalid workflow file` 失败，注解写明 `(Line: 16, Col: 3): The identifier '测试' is invalid. IDs may only contain alphanumeric characters, '_', and '-'.`——GitHub 的**作业键**（`jobs.<id>`）只允许 ASCII 字母数字与 `_`/`-`，中文只能出现在 `name:` 里。三处因此改名：`测试` → `test`、`门禁` → `gate`、`嵌入式` → `embedded`，各自补上 `name: 测试`/`name: 门禁`/`name: 嵌入式` 保住界面上的中文显示；`工具/CI预演.py` 复跑确认 `YAML 解析通过（3 个作业 / 19 个步骤）`、`路径检查通过（10 个路径）`。顺带记录首个真机环境结论：**这台开发机的 git 推送必须放开命名管道**——`git push` 会拉起 Git for Windows 的 MSYS `sh.exe`，受限沙箱下它报 `fatal error - couldn't create signal pipe, Win32 error 5`，放开后 `main` 与标签 `v0.9.0`、`重构前` 全部推送成功；`core.sshCommand` 指向 `D:\8\.keys\id_ed25519_yuanyu`，`UserKnownHostsFile` 指到 `构建/ssh/known_hosts`（`%USERPROFILE%\.ssh` 在这台机器上不可写）。
+
+### 第 379 轮：CI 首跑修复（复位符号 ASCII 化、非 Windows 裁剪、门禁 CI 模式）
+
+CI 第一次真正跑起来后，三个作业的失败原因都不是"代码错了"，而是**环境差异**：
+
+- **嵌入式**：`arm-none-eabi-ld` 报 `链接.ld:2: syntax error` —— 链接脚本第 2 行
+  `ENTRY(sy_入口_复位)` 是**中文符号名**，GNU 工具链解析不了。开发机从没装过
+  `arm-none-eabi-gcc`，所以本地一直没暴露。改为 `sy_reset`（`启动.c` 三处 + `链接.ld`）。
+- **测试(ubuntu/macos)**：`后端::代码生成::tests::*` 与 `可执行文件::tests::*` 在非 Windows
+  上必然失败 —— 前者要执行生成的机器码（Win64 调用约定 + `VirtualAlloc`），后者要解析
+  "自己那个可执行文件"的 PE 头。两处 `mod tests` 改 `#[cfg(all(test, windows))]`。
+- **门禁(Windows)**：三个真问题。
+  1. `rustup could not choose a version of cargo to run` —— `跑测试()` 里把
+     `CARGO_HOME`/`RUSTUP_HOME` 硬写成 `D:\rust\*`（只有开发机才有这两个目录）。
+     抽出 `构建环境()`，只在工具目录存在时兜底，并顺手把 `工具目录()/cargo/bin` 补进 `PATH`。
+  2. 体积 4.94 MB > 4.5 MB —— 不是配置问题：CI runner 是 **MSVC** 工具链，开发机是
+     **GNU**（`x86_64-pc-windows-gnu`），同一份代码 MSVC 产物大 1.4 MB。4.5 MB 这条
+     针对的是**发布产物**，所以门禁加了 `YUANYU_体积上限_MB`（CI 给 6.0）。
+  3. 性能"回归" —— 共享 runner 的 CPU 与冷缓存不可比，门禁加 `--CI` 模式：体积与
+     性能数字**只记录不判定**，硬指标仍是"体积 ≤ 上限 + 全部功能项通过"；插件项在 CI
+     跳过（gcc 与 MSVC 产物的运行库组合不受控），留在开发机验证。
+- 顺带把 cargo 的调用改成绝对路径（`cargo命令()`）：某些受限终端里 PATH 检索不到
+  cargo，但按绝对路径能执行。

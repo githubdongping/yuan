@@ -1,5 +1,5 @@
 /* 链接.ld —— QEMU mps2-an385：4MB FLASH（0x0 起）+ 4MB RAM（0x20000000 起）。 */
-ENTRY(sy_入口_复位)
+ENTRY(sy_reset)
 
 MEMORY
 {

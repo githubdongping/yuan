@@ -695,7 +695,9 @@ impl 即时编译模块 {
     }
 }
 
-#[cfg(test)]
+// 这些测试要真的执行生成的机器码（Win64 调用约定 + VirtualAlloc），
+// 只有 Windows 上能跑，非 Windows 平台整块裁剪。
+#[cfg(all(test, windows))]
 mod tests {
     use super::*;
 

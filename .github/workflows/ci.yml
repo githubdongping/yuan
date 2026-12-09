@@ -37,8 +37,8 @@ jobs:
           cargo build 2>&1 | tee 编译.log || {
             echo "::error::cargo build 失败，错误行如下："
             grep -n -i -E "error(\[E[0-9]+\])?:|错误|cannot|failed to|panicked" 编译.log | head -30 | tr -d '\r' | while IFS= read -r l; do echo "::error::$l"; done
-            echo "::error::—— 末尾 10 行 ——"
-            tail -n 10 编译.log | tr -d '\r' | while IFS= read -r l; do echo "::error::$l"; done
+            echo "::error::—— 末尾 40 行 ——"
+            tail -n 40 编译.log | tr -d '\r' | while IFS= read -r l; do echo "::error::$l"; done
             exit 1
           }
       - name: 测试（单元测试 + 一致性用例）
@@ -48,8 +48,8 @@ jobs:
           cargo test 2>&1 | tee 测试.log || {
             echo "::error::cargo test 失败，错误行如下："
             grep -n -i -E "^error|panicked at|assertion|失败：|not ok" 测试.log | head -40 | tr -d '\r' | while IFS= read -r l; do echo "::error::$l"; done
-            echo "::error::—— 末尾 10 行 ——"
-            tail -n 10 测试.log | tr -d '\r' | while IFS= read -r l; do echo "::error::$l"; done
+            echo "::error::—— 末尾 60 行 ——"
+            tail -n 60 测试.log | tr -d '\r' | while IFS= read -r l; do echo "::error::$l"; done
             exit 1
           }
       - name: 上传日志（失败也留档）
@@ -71,10 +71,23 @@ jobs:
       # runner 的控制台是西文代码页，脚本里的中文 print 会 UnicodeEncodeError。
       PYTHONUTF8: "1"
       PYTHONIOENCODING: utf-8
+      # CI 只记录性能数字、不拿绝对性能当失败条件（共享 runner 的 CPU 与缓存都不可比）。
+      YUANYU_CI: "1"
+      # MSVC 工具链的产物比发布用的 GNU 产物大（4.94 MB vs 3.54 MB），
+      # 4.5 MB 是发布产物的硬指标，CI 这里单独放宽，免得测一个不是发布物的东西。
+      YUANYU_体积上限_MB: "6.0"
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
+      - name: 固定工具链
+        # 门禁脚本会从 Python 里再起 cargo 子进程；显式落一个默认工具链，
+        # 免得子进程拿到 `rustup could not choose a version of cargo to run`。
+        shell: bash
+        run: |
+          rustup default stable
+          rustup show active-toolchain
+          cargo --version
       - name: 编译 release
         shell: bash
         run: |
@@ -84,14 +97,14 @@ jobs:
             grep -n -i -E "error(\[E[0-9]+\])?:|错误|cannot|failed to" 发布编译.log | head -30 | tr -d '\r' | while IFS= read -r l; do echo "::error::$l"; done
             exit 1
           }
-      - name: 门禁（体积 ≤ 4.5MB、228 用例、性能不回归基线）
+      - name: 门禁（体积 ≤ 6MB(CI)、228 用例、功能项全通过）
         # 不要在这里覆盖 CARGO_HOME / RUSTUP_HOME：runner 上的 toolchain 装在默认
         # 位置，覆盖成空目录会让 rustup 找不到工具链（门禁脚本自身只在 D:\rust
         # 存在的开发机上做兜底，CI 里不需要干预）。
         shell: bash
         run: |
           set -o pipefail
-          python 工具/门禁.py 2>&1 | tee 门禁.log || {
+          python 工具/门禁.py --CI 2>&1 | tee 门禁.log || {
             echo "::error::门禁失败，错误行如下："
             grep -n -i -E "\[失败\]|Error|Exception|Traceback|错误" 门禁.log | head -30 | tr -d '\r' | while IFS= read -r l; do echo "::error::$l"; done
             echo "::error::—— 末尾 15 行 ——"

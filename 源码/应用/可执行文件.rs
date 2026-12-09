@@ -266,7 +266,9 @@ pub fn 虚拟地址转相对地址(可执行头: &可执行文件布局, 可变�
     Some(相对虚拟地址 as u32)
 }
 
-#[cfg(test)]
+// 这些测试会去解析「自己的可执行文件」并追加节区——那是 PE 格式，
+// 非 Windows 平台（ELF / Mach-O）整块裁剪。
+#[cfg(all(test, windows))]
 mod tests {
     use super::*;
 

@@ -9,7 +9,7 @@
 
 extern unsigned long __数据载入, __数据起, __数据止, __bss起, __bss止, __栈顶;
 
-void sy_入口_复位(void);
+void sy_reset(void);
 void _exit(int 码);
 int sy_入口(void);
 
@@ -76,7 +76,7 @@ void *_sbrk(int 增量) {
 
 /* ---- 复位处理 ---- */
 
-void sy_入口_复位(void) {
+void sy_reset(void) {
     unsigned long *p;
     for (p = &__数据起; p < &__数据止; p++) *p = *(&__数据载入 + (p - &__数据起));
     for (p = &__bss起; p < &__bss止; p++) *p = 0;
@@ -87,5 +87,5 @@ void sy_入口_复位(void) {
 __attribute__((section(".isr_vector"), used))
 const void *向量表[] = {
     &__栈顶,
-    (void *)sy_入口_复位,
+    (void *)sy_reset,
 };
