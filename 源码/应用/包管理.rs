@@ -1,21 +1,24 @@
 // 包管理（包格式 v1 的最小实现：安装 / 列表 / 卸载 / 冻结）
 //
-// 契约见 `架构/契约/包格式-v1.md`。安装根默认是 `<exe 目录>\包\`，可用环境变量
-// `源语言包根` 覆盖（测试与多环境安装用）。清单解析只做最小可用的字段提取：
+// 契约见 `架构/契约/源包格式-v1.md`。安装根默认是 `<exe 目录>\源包\`，可用环境变量
+// `源包根` 覆盖（旧名 `源语言包根` 仍然认；测试与多环境安装用）。单文件包后缀是 `.yb`，
+// 旧的 `.ypk` 仍可安装。清单解析只做最小可用的字段提取：
 // 「名称 / 版本 / 入口」，够本轮的安装/列表/卸载；依赖与版本约束留到下一轮。
 
 use std::path::{Path, PathBuf};
 
-/// 安装根：环境变量 `源语言包根` 优先，否则 `<exe 目录>\包`。
+/// 安装根：环境变量 `源包根`（旧名 `源语言包根`）优先，否则 `<exe 目录>\源包`。
 pub fn 包根() -> PathBuf {
-    if let Ok(值) = std::env::var("源语言包根") {
-        if !值.trim().is_empty() {
-            return PathBuf::from(值.trim());
+    for 变量 in ["源包根", "源语言包根"] {
+        if let Ok(值) = std::env::var(变量) {
+            if !值.trim().is_empty() {
+                return PathBuf::from(值.trim());
+            }
         }
     }
     let exe = std::env::current_exe().unwrap_or_else(|_| PathBuf::from("源语言.exe"));
     let 目录 = exe.parent().map(|p| p.to_path_buf()).unwrap_or_default();
-    目录.join("包")
+    目录.join("源包")
 }
 
 /// 从清单文本里取出某个字符串字段（最小 JSON 提取，够用即可）。
@@ -84,9 +87,32 @@ fn 清单数组(文本: &str, 键: &str) -> Vec<String> {
     结果
 }
 
-/// 读一个包的完整清单：`(名称, 版本, 入口, 权限)`。
-pub fn 读清单完整(包目录: &Path) -> Result<(String, String, String, Vec<String>), String> {
-    let 路径 = 包目录.join("包清单.json");
+/// 源包清单的文件名。
+pub const 清单文件名: &str = "源包清单.json";
+/// 旧清单文件名：老源包不改也能装。
+pub const 旧清单文件名: &str = "包清单.json";
+
+/// 找源包目录下的清单：新名优先，其次旧名。
+fn 清单路径(源包目录: &Path) -> Option<PathBuf> {
+    for 名 in [清单文件名, 旧清单文件名] {
+        let 路径 = 源包目录.join(名);
+        if 路径.is_file() {
+            return Some(路径);
+        }
+    }
+    None
+}
+
+/// 读一个源包的完整清单：`(名称, 版本, 入口, 权限)`。
+pub fn 读清单完整(源包目录: &Path) -> Result<(String, String, String, Vec<String>), String> {
+    let 路径 = 清单路径(源包目录).ok_or_else(|| {
+        format!(
+            "{} 里没有 {}（旧名 {} 也认）",
+            源包目录.display(),
+            清单文件名,
+            旧清单文件名
+        )
+    })?;
     let 原文 = std::fs::read_to_string(&路径)
         .map_err(|e| format!("读不到 {}：{}", 路径.display(), e))?;
     let 名称 = 清单字段(&原文, "名称")
@@ -124,9 +150,16 @@ fn 缺失权限(根: &Path, 权限: &[String]) -> Option<String> {
     权限.iter().find(|p| !允许.contains(p)).cloned()
 }
 
-/// 读一个包的清单：返回 `(名称, 版本, 入口)`。
-pub fn 读清单(包目录: &Path) -> Result<(String, String, String), String> {
-    let 路径 = 包目录.join("包清单.json");
+/// 读一个源包的清单：返回 `(名称, 版本, 入口)`。
+pub fn 读清单(源包目录: &Path) -> Result<(String, String, String), String> {
+    let 路径 = 清单路径(源包目录).ok_or_else(|| {
+        format!(
+            "{} 里没有 {}（旧名 {} 也认）",
+            源包目录.display(),
+            清单文件名,
+            旧清单文件名
+        )
+    })?;
     let 原文 = std::fs::read_to_string(&路径)
         .map_err(|e| format!("读不到 {}：{}", 路径.display(), e))?;
     let 名称 = 清单字段(&原文, "名称")
@@ -172,7 +205,7 @@ pub fn 安装到(根: &Path, 来源: &Path) -> Result<String, String> {
     if let Some(缺) = 缺失权限(根, &权限) {
         let _ = std::fs::remove_dir_all(&目标);
         return Err(format!(
-            "包 {} 需要权限“{}”，未在允许清单中（{}/允许.txt）",
+            "源包 {} 需要权限“{}”，未在允许清单中（{}/允许.txt）",
             名称,
             缺,
             根.display()
@@ -202,7 +235,7 @@ pub fn 列出(根: &Path) -> Vec<(String, String)> {
 pub fn 卸载从(根: &Path, 名称: &str) -> Result<String, String> {
     let 目标 = 根.join(名称);
     if !目标.is_dir() {
-        return Err(format!("没有安装包「{}」", 名称));
+        return Err(format!("没有安装源包「{}」", 名称));
     }
     std::fs::remove_dir_all(&目标).map_err(|e| format!("删除失败：{}", e))?;
     Ok(format!("已卸载 {}", 名称))
@@ -283,9 +316,10 @@ pub fn 冻结(根: &Path) -> Result<String, String> {
     Ok(format!("已写入 项目锁.json（{} 个包）", 包集.len()))
 }
 
-// ---------------- .ypk（ZIP 存储格式，无压缩） ----------------
+// ---------------- .yb（ZIP 存储格式，无压缩） ----------------
 //
-// 设计取舍：`.ypk` 用 ZIP 的「存储（stored）」方式，不引入压缩库；体积换简单。
+// 设计取舍：`.yb` 用 ZIP 的「存储（stored）」方式，不引入压缩库；体积换简单。
+// （旧后缀 `.ypk` 仍可安装；打包只产出 `.yb`。）
 // 后续要压缩时只改 `打包` 里的 方法 字段与数据段，读取端已按通用 ZIP 解析。
 
 /// 一个待打包的文件：`(ZIP 内的相对路径, 内容)`。
@@ -325,7 +359,7 @@ fn 写长(出: &mut Vec<u8>, 值: u32) {
     出.extend_from_slice(&值.to_le_bytes());
 }
 
-/// 把一个包目录打成 `<名称>-<版本>.ypk`（ZIP 存储格式，UTF-8 文件名）。
+/// 把一个源包目录打成 `<名称>-<版本>.yb`（ZIP 存储格式，UTF-8 文件名）。
 pub fn 打包(目录: &Path, 输出: &Path) -> Result<String, String> {
     if !目录.is_dir() {
         return Err(format!("打包来源必须是目录：{}", 目录.display()));
@@ -409,7 +443,7 @@ fn 取数(数据: &[u8], 位置: usize, 宽: usize) -> Option<u64> {
     Some(值)
 }
 
-/// 解出 `.ypk` 里的全部文件：`(相对路径, 内容)`。
+/// 解出 `.yb` 里的全部文件：`(相对路径, 内容)`。
 fn 解开压缩包(数据: &[u8]) -> Result<Vec<(String, Vec<u8>)>, String> {
     // 找中央目录结尾（EOCD，最后 65557 字节内）。
     let 下限 = 数据.len().saturating_sub(65557);
@@ -420,7 +454,7 @@ fn 解开压缩包(数据: &[u8]) -> Result<Vec<(String, Vec<u8>)>, String> {
             break;
         }
     }
-    let 结尾 = 结尾.ok_or("不是有效的 .ypk（找不到 ZIP 结尾记录）")?;
+    let 结尾 = 结尾.ok_or("不是有效的 .yb（找不到 ZIP 结尾记录）")?;
     let 项数 = 取数(数据, 结尾 + 10, 2).ok_or("压缩包结尾损坏")? as usize;
     let 中央偏移 = 取数(数据, 结尾 + 16, 4).ok_or("压缩包结尾损坏")? as usize;
     let mut 位置 = 中央偏移;
@@ -462,7 +496,7 @@ fn 解开压缩包(数据: &[u8]) -> Result<Vec<(String, Vec<u8>)>, String> {
     Ok(结果)
 }
 
-/// 安装 `.ypk`：先解到临时目录，再走目录安装（复用覆盖/清单校验逻辑）。
+/// 安装 `.yb`（或旧的 `.ypk`）：先解到临时目录，再走目录安装（复用覆盖/清单校验逻辑）。
 /// 解析 `1.2` / `1.2.3` 为三元组（缺位按 0）。
 fn 解析版本(文本: &str) -> Option<(u64, u64, u64)> {
     let 段: Vec<&str> = 文本.trim().split('.').collect();
@@ -532,17 +566,17 @@ pub fn 安装压缩包(根: &Path, 包文件: &Path) -> Result<String, String> {
     结果
 }
 
-/// 命令行入口：`源语言 包 打包|发布|安装|列表|卸载|冻结|锁定 …`。返回进程退出码。
+/// 命令行入口：`源包 打包|发布|安装|列表|卸载|冻结|锁定 …`（`源语言 包 …` 也走这里）。
 pub fn 命令(参数: &[String]) -> Result<(), String> {
     let 根 = 包根();
     let 子命令 = 参数.first().map(|s| s.as_str()).unwrap_or("");
     match 子命令 {
         "打包" | "pack" => {
-            let 目录 = 参数.get(1).ok_or("用法：源语言 包 打包 <目录> [输出.ypk]")?;
+            let 目录 = 参数.get(1).ok_or("用法：源包 打包 <目录> [输出.yb]")?;
             let (名称, 版本, _) = 读清单(Path::new(目录))?;
             let 输出 = match 参数.get(2) {
                 Some(p) => PathBuf::from(p),
-                None => PathBuf::from(format!("{}-{}.ypk", 名称, 版本)),
+                None => PathBuf::from(format!("{}-{}.yb", 名称, 版本)),
             };
             println!("{}", 打包(Path::new(目录), &输出)?);
             Ok(())
@@ -550,8 +584,9 @@ pub fn 命令(参数: &[String]) -> Result<(), String> {
         "安装" | "install" => {
             let 来源 = 参数
                 .get(1)
-                .ok_or("用法：源语言 包 安装 <目录|.ypk> [版本约束，如 ^1.2]")?;
-            let 消息 = if 来源.to_ascii_lowercase().ends_with(".ypk") {
+                .ok_or("用法：源包 安装 <目录|.yb> [版本约束，如 ^1.2]")?;
+            let 小写 = 来源.to_ascii_lowercase();
+            let 消息 = if 小写.ends_with(".yb") || 小写.ends_with(".ypk") {
                 安装压缩包(&根, Path::new(来源))?
             } else {
                 安装到(&根, Path::new(来源))?
@@ -571,35 +606,35 @@ pub fn 命令(参数: &[String]) -> Result<(), String> {
             Ok(())
         }
         "发布" | "publish" => {
-            let 目录 = 参数.get(1).ok_or("用法：源语言 包 发布 <目录> [输出目录]")?;
+            let 目录 = 参数.get(1).ok_or("用法：源包 发布 <目录> [输出目录]")?;
             let (名称, 版本, _) = 读清单(Path::new(目录))?;
             let 输出目录 = PathBuf::from(参数.get(2).map(|s| s.as_str()).unwrap_or("发布"));
             std::fs::create_dir_all(&输出目录).map_err(|e| format!("建目录失败：{}", e))?;
-            let 包文件 = 输出目录.join(format!("{}-{}.ypk", 名称, 版本));
-            let 消息 = 打包(Path::new(目录), &包文件)?;
+            let 源包文件 = 输出目录.join(format!("{}-{}.yb", 名称, 版本));
+            let 消息 = 打包(Path::new(目录), &源包文件)?;
             let 数据 =
-                std::fs::read(&包文件).map_err(|e| format!("读压缩包失败 {}：{}", 包文件.display(), e))?;
+                std::fs::read(&源包文件).map_err(|e| format!("读源包失败 {}：{}", 源包文件.display(), e))?;
             let 摘要 = crate::标准库::哈希::哈希摘要(&数据);
             let 十六进制: String = 摘要.iter().map(|b| format!("{:02x}", b)).collect();
             let 清单 = format!(
                 "{{ \"名称\": \"{}\", \"版本\": \"{}\", \"文件\": \"{}\", \"sha256\": \"{}\", \"字节\": {} }}\n",
                 名称,
                 版本,
-                包文件.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default(),
+                源包文件.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default(),
                 十六进制,
                 数据.len()
             );
             std::fs::write(输出目录.join("发布.json"), 清单)
                 .map_err(|e| format!("写发布.json 失败：{}", e))?;
             println!("{}", 消息);
-            println!("发布：{} sha256={}", 包文件.display(), 十六进制);
+            println!("发布：{} sha256={}", 源包文件.display(), 十六进制);
             Ok(())
         }
         "列表" | "list" => {
             println!("安装根：{}", 根.display());
             let 包集 = 列出(&根);
             if 包集.is_empty() {
-                println!("（还没有安装任何包）");
+                println!("（还没有安装任何源包）");
             }
             for (名称, 版本) in 包集 {
                 let 目录 = 根.join(&名称);
@@ -613,7 +648,7 @@ pub fn 命令(参数: &[String]) -> Result<(), String> {
             Ok(())
         }
         "卸载" | "uninstall" | "删除" => {
-            let 名称 = 参数.get(1).ok_or("用法：源语言 包 卸载 <名称>")?;
+            let 名称 = 参数.get(1).ok_or("用法：源包 卸载 <名称>")?;
             println!("{}", 卸载从(&根, 名称)?);
             Ok(())
         }
@@ -626,7 +661,7 @@ pub fn 命令(参数: &[String]) -> Result<(), String> {
             println!("锁定：项目锁.json 与已安装版本一致");
             Ok(())
         }
-        _ => Err("用法：源语言 包 打包|发布|安装|列表|卸载|冻结|锁定 …".to_string()),
+        _ => Err("用法：源包 打包|发布|安装|列表|卸载|冻结|锁定 …".to_string()),
     }
 }
 
@@ -648,7 +683,7 @@ mod 测试 {
     fn 造包(目录: &Path, 名称: &str, 版本: &str) {
         std::fs::create_dir_all(目录).unwrap();
         std::fs::write(
-            目录.join("包清单.json"),
+            目录.join(清单文件名),
             format!(
                 "{{ \"名称\": \"{}\", \"版本\": \"{}\", \"入口\": \"__init__.y\" }}\n",
                 名称, 版本
@@ -707,7 +742,7 @@ mod 测试 {
         let 根 = 临时根("坏包");
         let 来源 = 根.join("坏包");
         std::fs::create_dir_all(&来源).unwrap();
-        std::fs::write(来源.join("包清单.json"), "{ \"版本\": \"1.0.0\" }\n").unwrap();
+        std::fs::write(来源.join(清单文件名), "{ \"版本\": \"1.0.0\" }\n").unwrap();
         assert!(安装到(&根, &来源).is_err());
         let _ = std::fs::remove_dir_all(&根);
     }
