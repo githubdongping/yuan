@@ -51,6 +51,43 @@ def 通过(项, 说明):
     return True
 
 
+def 跑扩展():
+    """C 扩展（窄 ABI dll）：编出来就真加载一次，验证「导出表 + 模块表」都对得上。
+
+    dll 属于可选件（`扩展/` 目录），所以没编就跳过；编了就必须能加载，
+    因为宿主靠 `扩展\\源语言_tls.dll` 提供 https（等价于 CPython 的 `_ssl.pyd`）。
+    """
+    后缀 = ".exe" if os.name == "nt" else ""
+    目录 = os.path.join(根, "target", "release", "扩展")
+    dll = os.path.join(目录, "源语言_tls" + (".dll" if os.name == "nt" else ".so"))
+    if not os.path.isfile(dll):
+        print("[跳过] 扩展：没有 %s（要编就先跑 python 工具\\构建扩展.py）" % dll)
+        return True
+    解释器 = os.path.join(根, "target", "release", "源语言" + 后缀)
+    if not os.path.isfile(解释器):
+        return 失败("扩展", "找不到 %s（先编译）" % 解释器)
+    临时目录 = os.path.join(根, "构建", "临时")
+    os.makedirs(临时目录, exist_ok=True)
+    脚本 = os.path.join(临时目录, "_扩展冒烟.y")
+    结果文件 = os.path.join(临时目录, "_扩展冒烟.txt")
+    with open(脚本, "w", encoding="utf-8", newline="\n") as f:
+        f.write('导入 TLS\n打印(TLS.后端())\n打印(TLS.证书数())\n')
+    r = subprocess.run([解释器, 脚本], capture_output=True, text=True, timeout=120)
+    with open(结果文件, "w", encoding="utf-8") as f:
+        f.write((r.stdout or "") + "\n---\n" + (r.stderr or ""))
+    if r.returncode != 0:
+        return 失败(
+            "扩展",
+            "`导入 TLS` 失败（退出码 %s）：%s" % (r.returncode, (r.stderr or r.stdout)[-300:]),
+        )
+    行 = [x.strip() for x in (r.stdout or "").splitlines() if x.strip()]
+    if not 行 or 行[0] != "rustls":
+        return 失败("扩展", "TLS.后端() 应当输出 rustls，实际是 %r" % (行[:1],))
+    if len(行) > 1 and not 行[1].isdigit():
+        return 失败("扩展", "TLS.证书数() 应当输出数字，实际是 %r" % (行[1],))
+    return 通过("扩展", "TLS 扩展可加载（后端 rustls，根证书 %s 条）" % (行[1] if len(行) > 1 else "?"))
+
+
 def 跑嵌入式():
     """嵌入式线：导出器 + C 运行时对拍（M0 反汇编 228 + M1 程序输出 16）。
 
@@ -401,6 +438,7 @@ def 主():
 
     ok = 检查源码结构() and ok
     ok = 跑字节码格式() and ok
+    ok = 跑扩展() and ok
     if not 快速:
         ok = 跑测试() and ok
         if CI模式:

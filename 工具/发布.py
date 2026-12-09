@@ -88,6 +88,14 @@ if 结果.returncode != 0:
     sys.exit("示例源包建索引失败：" + 结果.stderr.decode("utf-8", "replace"))
 携带.append((os.path.join(示例输出目录, "索引.json"), "源包/索引.json"))
 
+# ---- C 扩展（可选件）：TLS 是 dll，等价于 CPython 的 _ssl.pyd ----
+# 编不出来（比如离线机器缺 crates）不算发布失败：扩展只影响 https，其余照旧。
+扩展源 = os.path.join("扩展", "tls", "target", "release", "源语言_tls.dll")
+if not os.path.exists(扩展源):
+    print("提示：没有 扩展/tls 的 dll，发布包不带 TLS 扩展（先跑 python 工具\\构建扩展.py）")
+else:
+    携带.append((扩展源, "扩展/源语言_tls.dll"))
+
 # ---- 顺带把 VS Code 插件打成 .vsix（用户装了就有高亮、诊断、跳转、快速修复）----
 结果 = subprocess.run(
     [sys.executable, os.path.join("工具", "打包vscode.py")], capture_output=True, text=True

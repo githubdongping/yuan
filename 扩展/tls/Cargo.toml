@@ -1,0 +1,16 @@
+﻿[package]
+name = "源语言_tls"
+version = "0.1.0"
+edition = "2021"
+description = "源语言 TLS 扩展（窄 ABI v1）：让 网络请求 / 源包 能走 https。独立 crate，不进主程序体积。"
+publish = false
+
+[lib]
+name = "源语言_tls"
+crate-type = ["cdylib"]
+
+[dependencies]
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+webpki-roots = "0.26"
+
+[workspace]

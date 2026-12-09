@@ -61,59 +61,158 @@ pub(crate) fn 网络解析网址(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -
     ]))
 }
 
-pub(crate) fn 网络打开(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let 网址 = 字符串(&实参, 0)?;
-    let 超时值毫秒值 = match 实参.get(1) {
-        Some(值::整数(n)) => *n,
-        _ => 5000,
-    };
-    if !网址.starts_with("http://") {
-        return Err(运行时错误::新建(
-            "OSError",
-            format!("只支持 http:// 网址：{}", 网址),
-        ));
+/// 解码 `Transfer-Encoding: chunked` 的正文（CPython 的 `http.client` 也会解）。
+fn 解分块块(正文: &str) -> String {
+    let mut 结果 = String::new();
+    let mut 余下 = 正文;
+    loop {
+        let (行, 后面) = match 余下.find("\r\n") {
+            Some(i) => (&余下[..i], &余下[i + 2..]),
+            None => break,
+        };
+        let 长度 = match usize::from_str_radix(行.trim().split(';').next().unwrap_or("").trim(), 16) {
+            Ok(n) => n,
+            Err(_) => break,
+        };
+        if 长度 == 0 {
+            break;
+        }
+        if 后面.len() < 长度 {
+            结果.push_str(后面);
+            break;
+        }
+        结果.push_str(&后面[..长度]);
+        余下 = &后面[长度..];
+        if 余下.starts_with("\r\n") {
+            余下 = &余下[2..];
+        }
     }
-    let 其余 = &网址[7..];
-    let (authority, path) = match 其余.find('/') {
-        Some(i) => (&其余[..i], &其余[i..]),
-        None => (其余, "/"),
+    结果
+}
+
+/// 把一个完整 HTTP 响应文本拆成 `{状态, 头, 正文}`。
+fn 拆响应(文本: &str) -> 值 {
+    let (head, 主体) = match 文本.find("\r\n\r\n") {
+        Some(i) => (文本[..i].to_string(), 文本[i + 4..].to_string()),
+        None => (文本.to_string(), String::new()),
     };
-    let (host, port) = match authority.rfind(':') {
-        Some(i) => (&authority[..i], authority[i + 1..].parse::<u16>().unwrap_or(80)),
-        None => (authority, 80),
-    };
-    let 地址 = format!("{}:{}", host, port);
-    let mut 流值 = TcpStream::connect(&地址)
-        .map_err(|e| 运行时错误::新建("OSError", format!("连接 {} 失败：{}", 地址, e)))?;
-    let _ = 流值.set_read_timeout(Some(Duration::from_millis(超时值毫秒值 as u64)));
-    let _ = 流值.set_write_timeout(Some(Duration::from_millis(超时值毫秒值 as u64)));
-    let 请求值 = format!(
-        "GET {} HTTP/1.1\r\nHost: {}\r\nConnection: close\r\n\r\n",
-        path, host
-    );
-    流值
-        .write_all(请求值.as_bytes())
-        .map_err(|e| 运行时错误::新建("OSError", format!("发送请求失败：{}", e)))?;
-    let mut 缓冲: Vec<u8> = Vec::new();
-    流值
-        .read_to_end(&mut 缓冲)
-        .map_err(|e| 运行时错误::新建("OSError", format!("读取响应失败：{}", e)))?;
-    let 文本错误 = String::from_utf8_lossy(&缓冲).to_string();
-    let (head, 主体) = match 文本错误.find("\r\n\r\n") {
-        Some(i) => (文本错误[..i].to_string(), 文本错误[i + 4..].to_string()),
-        None => (文本错误.clone(), String::new()),
-    };
+    let 分块 = head
+        .to_ascii_lowercase()
+        .contains("transfer-encoding: chunked");
+    let 主体 = if 分块 { 解分块块(&主体) } else { 主体 };
     let 状态值: i64 = head
         .lines()
         .next()
         .and_then(|l| l.split_whitespace().nth(1))
         .and_then(|s| s.parse().ok())
         .unwrap_or(0);
-    Ok(网络字典(vec![
+    网络字典(vec![
         ("状态", 值::整数(状态值)),
         ("头", 值::文本(Rc::from(head.as_str()))),
         ("正文", 值::文本(Rc::from(主体.as_str()))),
-    ]))
+    ])
+}
+
+/// 走 TLS 扩展（`扩展\源语言_tls.dll`，等价于 CPython 的 `_ssl.pyd`）。
+fn tls往返(
+    虚机: &mut 虚拟机,
+    主机: &str,
+    端口: u16,
+    请求: &str,
+) -> Result<String, 运行时错误> {
+    let 模块 = 虚机.导入模块("TLS").map_err(|e| {
+        运行时错误::新建(
+            "OSError",
+            format!(
+                "https 需要 TLS 扩展（把 源语言_tls.dll 放到 扩展\\ 目录）：{}",
+                e.消息
+            ),
+        )
+    })?;
+    let 函数 = match &模块 {
+        值::字典(d) => d
+            .borrow()
+            .取(&值::文本(Rc::from("加密请求")))
+            .cloned(),
+        _ => None,
+    };
+    let 函数 = match 函数 {
+        Some(f) => f,
+        None => {
+            return Err(运行时错误::新建(
+                "OSError",
+                "TLS 扩展里没有「加密请求」函数".to_string(),
+            ))
+        }
+    };
+    let 结果 = 虚机.调用值(
+        &函数,
+        vec![
+            值::文本(Rc::from(主机)),
+            值::文本(Rc::from(端口.to_string().as_str())),
+            值::文本(Rc::from(请求)),
+        ],
+        Vec::new(),
+    )?;
+    match 结果 {
+        值::文本(t) => Ok(t.to_string()),
+        其他 => Err(运行时错误::新建(
+            "OSError",
+            format!("TLS 扩展返回了意外的类型：{}", 其他.类型名()),
+        )),
+    }
+}
+
+pub(crate) fn 网络打开(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let 网址 = 字符串(&实参, 0)?;
+    let 超时值毫秒值 = match 实参.get(1) {
+        Some(值::整数(n)) => *n,
+        _ => 5000,
+    };
+    let (加密, 其余) = if let Some(剩) = 网址.strip_prefix("https://") {
+        (true, 剩)
+    } else if let Some(剩) = 网址.strip_prefix("http://") {
+        (false, 剩)
+    } else {
+        return Err(运行时错误::新建(
+            "OSError",
+            format!("只支持 http:// 或 https:// 网址：{}", 网址),
+        ));
+    };
+    let (authority, path) = match 其余.find('/') {
+        Some(i) => (&其余[..i], &其余[i..]),
+        None => (其余, "/"),
+    };
+    let 缺省端口 = if 加密 { 443 } else { 80 };
+    let (host, port) = match authority.rfind(':') {
+        Some(i) => (
+            &authority[..i],
+            authority[i + 1..].parse::<u16>().unwrap_or(缺省端口),
+        ),
+        None => (authority, 缺省端口),
+    };
+    let 请求值 = format!(
+        "GET {} HTTP/1.1\r\nHost: {}\r\nConnection: close\r\n\r\n",
+        path, host
+    );
+    let 响应文本 = if 加密 {
+        tls往返(虚机, host, port, &请求值)?
+    } else {
+        let 地址 = format!("{}:{}", host, port);
+        let mut 流值 = TcpStream::connect(&地址)
+            .map_err(|e| 运行时错误::新建("OSError", format!("连接 {} 失败：{}", 地址, e)))?;
+        let _ = 流值.set_read_timeout(Some(Duration::from_millis(超时值毫秒值 as u64)));
+        let _ = 流值.set_write_timeout(Some(Duration::from_millis(超时值毫秒值 as u64)));
+        流值
+            .write_all(请求值.as_bytes())
+            .map_err(|e| 运行时错误::新建("OSError", format!("发送请求失败：{}", e)))?;
+        let mut 缓冲: Vec<u8> = Vec::new();
+        流值
+            .read_to_end(&mut 缓冲)
+            .map_err(|e| 运行时错误::新建("OSError", format!("读取响应失败：{}", e)))?;
+        String::from_utf8_lossy(&缓冲).to_string()
+    };
+    Ok(拆响应(&响应文本))
 }
 
 pub(crate) fn 网络获取(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
@@ -271,4 +370,27 @@ pub(crate) fn 建选择器() -> 值 {
         .函数("选择", "select", 选择器选择)
         .函数("注销", "unregister", 选择器注销);
     b.完成("选择器")
+}
+
+#[cfg(test)]
+mod 测试 {
+    use super::*;
+
+    #[test]
+    fn 分块正文能解开() {
+        let 正文 = "4\r\nWiki\r\n5\r\npedia\r\n0\r\n\r\n";
+        assert_eq!(解分块块(正文), "Wikipedia");
+    }
+
+    #[test]
+    fn 分块带扩展参数也能解() {
+        let 正文 = "3;foo=bar\r\nabc\r\n0\r\n\r\n";
+        assert_eq!(解分块块(正文), "abc");
+    }
+
+    #[test]
+    fn 分块数据不全会尽力而为() {
+        let 正文 = "10\r\nabc";
+        assert_eq!(解分块块(正文), "abc");
+    }
 }

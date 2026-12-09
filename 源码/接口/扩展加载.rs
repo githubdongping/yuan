@@ -71,8 +71,15 @@ pub fn 加载扩展(路径: &Path) -> Result<Vec<(String, 值)>, String> {
             ));
         }
     };
+    let 调试 = std::env::var("源语言调试扩展").is_ok();
+    if 调试 {
+        eprintln!("[扩展] 库已打开 入口地址 = {:?}", 入口地址);
+    }
     let 入口: 入口函数 = unsafe { std::mem::transmute(入口地址) };
     let 表指针 = 入口(crate::窄接口::运行时表());
+    if 调试 {
+        eprintln!("[扩展] 入口返回 表指针 = {:?}", 表指针);
+    }
     if 表指针.is_null() {
         let (名, 文) = crate::窄接口::取走异常()
             .unwrap_or_else(|| ("ImportError".to_string(), "扩展入口返回空".to_string()));
@@ -89,12 +96,21 @@ pub fn 加载扩展(路径: &Path) -> Result<Vec<(String, 值)>, String> {
         }
         let 名称 = unsafe { 读文本(名称值) };
         let 个数 = unsafe { (*模块指针).个数 } as usize;
+        if 调试 {
+            eprintln!("[扩展] 第 {} 个模块：{} 函数 {} 个，版本 {}", 序号, 名称, 个数, unsafe { (*模块指针).版本 });
+        }
         let 函数指针 = unsafe { (*模块指针).函数 };
         let mut 字典 = crate::值模块::字典::新建();
         for i in 0..个数 {
             let f = unsafe { &*函数指针.add(i) };
+            if 调试 {
+                eprintln!("[扩展]   函数 {} 指针 {:?} 中文名指针 {:?}", i, f as *const 表函数, f.中文名);
+            }
             let 中文名 = unsafe { 读文本(f.中文名) };
             let 英文名 = unsafe { 读文本(f.英文名) };
+            if 调试 {
+                eprintln!("[扩展]   读出名：{} / {}，最少 {} 最多 {}", 中文名, 英文名, f.最少, f.最多);
+            }
             let 对象 = Rc::new(扩展函数对象 {
                 模块: 名称.clone(),
                 中文名: 中文名.clone(),
