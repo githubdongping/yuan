@@ -126,3 +126,18 @@ thread_local! {
     /// 默认字典类型的惰性缓存（有序字典与默认字典共用）。
     pub(crate) static 默认字典类型缓存: RefCell<Option<Rc<crate::类型对象::类型对象>>> = RefCell::new(None);
 }
+
+// —— 通用小工具（字节串 ↔ 文本）——
+
+pub(crate) fn 取字节值(v: &值) -> Option<Vec<u8>> {
+    match v {
+        值::字节串(b) => Some((**b).clone()),
+        值::字节数组(b) => Some(b.borrow().clone()),
+        值::文本(s) => Some(s.as_bytes().to_vec()),
+        _ => None,
+    }
+}
+
+pub(crate) fn 字节值(v: &值) -> Result<Vec<u8>, 运行时错误> {
+    取字节值(v).ok_or_else(|| 运行时错误::新建("TypeError", "需要字节串或文本"))
+}
