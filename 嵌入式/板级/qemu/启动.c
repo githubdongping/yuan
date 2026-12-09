@@ -87,6 +87,9 @@ void *_sbrk(int 增量) {
 
 void sy_reset(void) {
     unsigned long *p;
+    /* 先开串口：CMSDK 的 UART 必须在 TX_EN 打开后才能写，
+     * 否则第一个字节会卡在发送缓冲里（TXFULL 只读清不掉），后面全丢。 */
+    板级_初始化();
 #ifdef SY_调试启动
     /* 只有显式定义了 SY_调试启动 才输出（CI 的 QEMU 冒烟用）：
      * 用来区分「根本没跑到复位处理」和「跑到了但后面出错」。 */
