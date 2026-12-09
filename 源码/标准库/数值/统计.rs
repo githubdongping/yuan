@@ -237,6 +237,110 @@ pub(crate) fn 统计_线性回归(虚拟机: &mut 虚拟机, 实参: Vec<值>) -
     ])))
 }
 
+/// 中间偏下 median_low：偶数个时取较小的那个中间值。
+pub(crate) fn 统计_中间偏下(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let mut 值集 = 统计值(虚拟机, &取实参(&实参, 0)?)?;
+    if 值集.is_empty() {
+        return Err(运行时错误::新建("StatisticsError", "空序列没有中位数"));
+    }
+    值集.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+    Ok(统计数值(值集[(值集.len() - 1) / 2]))
+}
+
+/// 中间偏上 median_high：偶数个时取较大的那个中间值。
+pub(crate) fn 统计_中间偏上(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let mut 值集 = 统计值(虚拟机, &取实参(&实参, 0)?)?;
+    if 值集.is_empty() {
+        return Err(运行时错误::新建("StatisticsError", "空序列没有中位数"));
+    }
+    值集.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+    Ok(统计数值(值集[值集.len() / 2]))
+}
+
+/// 多个众数 multimode：按首次出现顺序返回所有频次最高的值。
+pub(crate) fn 统计_多个众数(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let 项目: Vec<值> = 虚拟机.迭代为列表(&取实参(&实参, 0)?)?;
+    if 项目.is_empty() {
+        return Err(运行时错误::新建("StatisticsError", "空序列没有众数"));
+    }
+    let mut 计数: Vec<(值, usize)> = Vec::new();
+    for v in &项目 {
+        match 计数.iter_mut().find(|(k, _)| k == v) {
+            Some((_, n)) => *n += 1,
+            None => 计数.push((v.clone(), 1)),
+        }
+    }
+    let 最高 = 计数.iter().map(|(_, n)| *n).max().unwrap_or(0);
+    Ok(值::列表(std::rc::Rc::new(std::cell::RefCell::new(
+        计数
+            .into_iter()
+            .filter(|(_, n)| *n == 最高)
+            .map(|(v, _)| v)
+            .collect::<Vec<值>>(),
+    ))))
+}
+
+/// 协方差 covariance：样本协方差，分母是 n-1。
+pub(crate) fn 统计_协方差(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let 甲 = 统计值(虚拟机, &取实参(&实参, 0)?)?;
+    let 乙 = 统计值(虚拟机, &取实参(&实参, 1)?)?;
+    if 甲.len() != 乙.len() {
+        return Err(运行时错误::新建(
+            "StatisticsError",
+            "协方差：两个序列长度必须相同",
+        ));
+    }
+    if 甲.len() < 2 {
+        return Err(运行时错误::新建(
+            "StatisticsError",
+            "协方差：至少要两个数据点",
+        ));
+    }
+    let 甲均 = 甲.iter().sum::<f64>() / 甲.len() as f64;
+    let 乙均 = 乙.iter().sum::<f64>() / 乙.len() as f64;
+    let 和: f64 = 甲
+        .iter()
+        .zip(乙.iter())
+        .map(|(a, b)| (a - 甲均) * (b - 乙均))
+        .sum();
+    Ok(值::浮点(和 / (甲.len() - 1) as f64))
+}
+
+/// 相关系数 correlation：皮尔逊相关系数（样本标准差归一）。
+pub(crate) fn 统计_相关系数(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let 甲 = 统计值(虚拟机, &取实参(&实参, 0)?)?;
+    let 乙 = 统计值(虚拟机, &取实参(&实参, 1)?)?;
+    if 甲.len() != 乙.len() {
+        return Err(运行时错误::新建(
+            "StatisticsError",
+            "相关系数：两个序列长度必须相同",
+        ));
+    }
+    if 甲.len() < 2 {
+        return Err(运行时错误::新建(
+            "StatisticsError",
+            "相关系数：至少要两个数据点",
+        ));
+    }
+    let 甲均 = 甲.iter().sum::<f64>() / 甲.len() as f64;
+    let 乙均 = 乙.iter().sum::<f64>() / 乙.len() as f64;
+    let mut 甲差 = 0.0;
+    let mut 乙差 = 0.0;
+    let mut 交叉 = 0.0;
+    for (a, b) in 甲.iter().zip(乙.iter()) {
+        甲差 += (a - 甲均) * (a - 甲均);
+        乙差 += (b - 乙均) * (b - 乙均);
+        交叉 += (a - 甲均) * (b - 乙均);
+    }
+    if 甲差 == 0.0 || 乙差 == 0.0 {
+        return Err(运行时错误::新建(
+            "StatisticsError",
+            "相关系数：序列里全是同一个值，算不出相关系数",
+        ));
+    }
+    Ok(值::浮点(交叉 / (甲差 * 乙差).sqrt()))
+}
+
 pub(crate) fn 建统计() -> 值 {
     let mut b = 模块构建器::新建();
     b.函数("平均值", "mean", 统计_平均值);
@@ -246,6 +350,11 @@ pub(crate) fn 建统计() -> 值 {
     b.函数("总体方差", "pvariance", 统计_总体方差);
     b.函数("标准差", "stdev", 统计_标准差);
     b.函数("总体标准差", "pstdev", 统计_总体标准差);
+    b.函数("中间偏下", "median_low", 统计_中间偏下);
+    b.函数("中间偏上", "median_high", 统计_中间偏上);
+    b.函数("多个众数", "multimode", 统计_多个众数);
+    b.函数("协方差", "covariance", 统计_协方差);
+    b.函数("相关系数", "correlation", 统计_相关系数);
     b.函数("分位数", "quantile", 统计_分位数);
     b.函数("几何平均", "geometric_mean", 统计_几何平均);
     b.函数("调和平均", "harmonic_mean", 统计_调和平均);

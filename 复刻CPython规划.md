@@ -2869,3 +2869,9 @@ CPython 的 `urllib.request` 默认不带 Cookie（要自己装 `HTTPCookieProce
 `相似度`（最长公共子序列的 `2*M/(len1+len2)`）、`是否接近`、`最佳匹配`（对应 `get_close_matches`）。
 `unified_diff` 这种生成差异文本的还没做——覆盖情况表里如实标了「部分」。
 
+## 第 437 轮：`统计` 补中位数变体与协方差/相关系数
+
+`statistics` 里剩下的都是「同一个数据换一种口径」：`median_low`/`median_high` 在偶数个时取较小/较大的那个中间值，
+`multimode` 返回所有并列众数（按首次出现顺序），`covariance`/`correlation` 是两个序列之间的关系（分母 n−1）。
+实现顺带修了一处输出差异：这两个函数必须恒返回浮点，否则 `1.0` 会被压成整数 `1`，与 CPython 打印不一致。
+
