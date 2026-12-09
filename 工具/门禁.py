@@ -70,8 +70,8 @@ def 跑嵌入式():
     )
     输出 = (结果.stdout or "") + (结果.stderr or "")
     if 结果.returncode != 0:
-        尾 = (输出.strip().splitlines() or ["无输出"])[-1]
-        return 失败("嵌入式", "对拍失败：" + 尾)
+        细节 = "\n".join(输出.strip().splitlines()[-15:])
+        return 失败("嵌入式", "对拍失败\n" + 细节)
     m = re.search(r"M0 反汇编对拍：通过 (\d+) / (\d+)", 输出)
     n = re.search(r"M1 C 运行时对拍：通过 (\d+) / (\d+)", 输出)
     if not m or not n:

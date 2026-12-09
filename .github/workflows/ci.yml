@@ -35,13 +35,8 @@ jobs:
         run: |
           set -o pipefail
           cargo build 2>&1 | tee 编译.log || {
-            echo "::error::cargo build 失败，错误行如下："
-            echo "::error::cargo=$(command -v cargo || echo 找不到) 日志字节=$(wc -c < 编译.log 2>/dev/null || echo 0)"
-            grep -n -i -E "error(\[E[0-9]+\])?:|错误|cannot|failed to|panicked|ld:|linker" 编译.log | head -30 | tr -d '\r' | while IFS= read -r l; do echo "::error::$l"; done
-            echo "::error::—— 日志开头 1500 字节 ——"
-            head -c 1500 编译.log | tr -d '\r' | fold -w 180 | head -20 | while IFS= read -r l; do echo "::error::$l"; done
-            echo "::error::—— 末尾 40 行 ——"
-            tail -c 1500 编译.log | tr -d '\r' | fold -w 180 | tail -20 | while IFS= read -r l; do echo "::error::$l"; done
+            echo "::error::cargo build 失败：cargo=$(command -v cargo || echo 找不到) 日志字节=$(wc -c < 编译.log 2>/dev/null || echo 0)"
+            python 工具/CI注记.py 编译.log "编译错误全文" 1700 || true
             exit 1
           }
       - name: 测试（单元测试 + 一致性用例）
@@ -49,12 +44,9 @@ jobs:
         run: |
           set -o pipefail
           cargo test 2>&1 | tee 测试.log || {
-            echo "::error::cargo test 失败，错误行如下："
-            grep -n -i -E "^error|panicked at|assertion|失败：|not ok" 测试.log | head -40 | tr -d '\r' | while IFS= read -r l; do echo "::error::$l"; done
-            echo "::error::—— 不符的用例（去重） ——"
-            grep -oE '用例 [^ ,]+\.y' 测试.log | sort -u | head -20 | while IFS= read -r l; do echo "::error::$l"; done
-            echo "::error::—— 末尾 60 行 ——"
-            tail -n 60 测试.log | tr -d '\r' | while IFS= read -r l; do echo "::error::$l"; done
+            grep -oE '用例 [^ ,]+\.y' 测试.log | sort -u > 不符用例.txt || true
+            python 工具/CI注记.py 不符用例.txt "不符的用例" 700 || true
+            python 工具/CI注记.py 测试.log "cargo test 失败" 1700 || true
             exit 1
           }
       - name: 上传日志（失败也留档）
@@ -110,10 +102,7 @@ jobs:
         run: |
           set -o pipefail
           python 工具/门禁.py --CI 2>&1 | tee 门禁.log || {
-            echo "::error::门禁失败，错误行如下："
-            grep -n -i -E "\[失败\]|Error|Exception|Traceback|错误" 门禁.log | head -30 | tr -d '\r' | while IFS= read -r l; do echo "::error::$l"; done
-            echo "::error::—— 末尾 15 行 ——"
-            tail -n 15 门禁.log | tr -d '\r' | while IFS= read -r l; do echo "::error::$l"; done
+            python 工具/CI注记.py 门禁.log "门禁失败" 1900 || true
             exit 1
           }
       - name: 上传日志（失败也留档）
@@ -178,11 +167,15 @@ jobs:
             > 构建/嵌入式/输出.txt || true
           cat 构建/嵌入式/输出.txt
           if ! grep -q "1..10 = 55" 构建/嵌入式/输出.txt; then
-            arm-none-eabi-readelf -h 构建/嵌入式/程序.elf | head -14 | tr -d '\r' | while IFS= read -r l; do echo "::error::ELF $l"; done
-            arm-none-eabi-objdump -s -j .isr_vector 构建/嵌入式/程序.elf | head -6 | tr -d '\r' | while IFS= read -r l; do echo "::error::VEC $l"; done
-            arm-none-eabi-nm 构建/嵌入式/程序.elf | grep -E "sy_reset|__stack_top|__data_start|__bss_start" | tr -d '\r' | while IFS= read -r l; do echo "::error::SYM $l"; done
+            { arm-none-eabi-readelf -hls 构建/嵌入式/程序.elf
+              echo "--- 向量表 ---"
+              arm-none-eabi-objdump -s -j .isr_vector 构建/嵌入式/程序.elf
+              echo "--- 符号 ---"
+              arm-none-eabi-nm 构建/嵌入式/程序.elf | grep -E "sy_reset|sy_主|__stack_top|__data_start|__bss_start|__data_load"
+            } > 构建/嵌入式/elf.log 2>&1 || true
+            python 工具/CI注记.py 构建/嵌入式/elf.log "ELF 概览" 1500 || true
+            python 工具/CI注记.py 构建/嵌入式/输出.txt "半主机输出" 500 || true
             echo "::error::输出里没有 1..10 = 55；输出字节=$(wc -c < 构建/嵌入式/输出.txt)"
-            head -c 800 构建/嵌入式/输出.txt | tr -d '\r' | while IFS= read -r l; do echo "::error::OUT $l"; done
             exit 1
           fi
           if ! grep -q "^49$" 构建/嵌入式/输出.txt; then
