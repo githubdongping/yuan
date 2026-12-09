@@ -5,6 +5,10 @@ dst
 假
 真
 moved.txt
+["a.txt", "b.txt"]
+["a.txt", "b.txt", "moved.txt"]
+["甲.txt"]
+a[*]b
 真
 真
 真

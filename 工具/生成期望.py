@@ -1418,6 +1418,11 @@ shutil.copy(os.path.join(src, "a.txt"), os.path.join(base, "d.txt"))
 print(os.path.exists(os.path.join(base, "d.txt")))
 moved = shutil.move(os.path.join(base, "d.txt"), os.path.join(base, "moved.txt"))
 print(os.path.basename(str(moved)))
+
+print(sorted(os.path.basename(p) for p in glob.glob(os.path.join(base, "*", "*.txt"))))
+print(sorted(os.path.basename(p) for p in glob.glob(os.path.join(base, "**", "*.txt"), recursive=True)))
+print(fnmatch.filter(["甲.txt", "乙.md"], "*.txt"))
+print(glob.escape("a*b"))
 print(os.path.exists(os.path.join(base, "moved.txt")))
 
 tmpdir = tempfile.mkdtemp()
