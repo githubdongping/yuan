@@ -338,6 +338,8 @@ pub(crate) fn 选择器注册(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> R
     let 选择器值 = 取实参(&实参, 0)?;
     let 项目 = 选择器项(&选择器值)?;
     let 对象 = 取实参(&实参, 1)?;
+    // 先探一下：不是套接字的话，注册当场就报错（跟 CPython 一样）。
+    super::网络套接字::就绪(&对象, "读")?;
     let 求值结果 = 实参.get(2).cloned().unwrap_or(值::文本(Rc::from("读")));
     let 键 = 网络字典(vec![("对象", 对象), ("事件", 求值结果)]);
     项目.borrow_mut().push(键.clone());
@@ -347,8 +349,51 @@ pub(crate) fn 选择器注册(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> R
 pub(crate) fn 选择器选择(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 选择器值 = 取实参(&实参, 0)?;
     let 项目 = 选择器项(&选择器值)?;
-    let 输出: Vec<值> = 项目.borrow().clone();
-    Ok(值::新建列表(输出))
+    let 超时: Option<f64> = match 实参.get(1) {
+        None | Some(值::空) => None,
+        Some(值::整数(n)) => Some(*n as f64),
+        Some(值::浮点(f)) => Some(*f),
+        Some(v) => {
+            return Err(运行时错误::新建(
+                "TypeError",
+                format!("超时得是秒数或空值，得到 {}", v.类型名()),
+            ))
+        }
+    };
+    let 开始 = std::time::Instant::now();
+    loop {
+        let 项集 = 项目.borrow().clone();
+        let mut 就绪项: Vec<值> = Vec::new();
+        for 键 in &项集 {
+            let (对象, 事件) = match 键 {
+                值::字典(d) => {
+                    let b = d.borrow();
+                    let 对象 = match b.取(&文本值("对象")) {
+                        Some(v) => v.clone(),
+                        None => continue,
+                    };
+                    let 事件 = match b.取(&文本值("事件")) {
+                        Some(值::文本(t)) => t.to_string(),
+                        _ => "读".to_string(),
+                    };
+                    (对象, 事件)
+                }
+                _ => continue,
+            };
+            if super::网络套接字::就绪(&对象, &事件)? {
+                就绪项.push(键.clone());
+            }
+        }
+        if !就绪项.is_empty() {
+            return Ok(值::新建列表(就绪项));
+        }
+        if let Some(秒) = 超时 {
+            if 秒 <= 0.0 || 开始.elapsed().as_secs_f64() >= 秒 {
+                return Ok(值::新建列表(Vec::new()));
+            }
+        }
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
 }
 
 pub(crate) fn 选择器注销(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {

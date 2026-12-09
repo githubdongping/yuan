@@ -26,6 +26,9 @@ struct 套接字项 {
     种类: String,
     端: 端,
     地址: String,
+    /// `选择器.选择` 为了判断「有没有新连接」会先 `accept` 一下，
+    /// 接到的连接先存在这里，真正的 `接受()` 直接从这里取。
+    待接: Vec<(TcpStream, String)>,
 }
 
 thread_local! {
@@ -137,6 +140,77 @@ fn 用条目<T>(
     })
 }
 
+/// 判断一个套接字现在「可读/可写」吗 —— 供 `选择器.选择` 用。
+///
+/// - 流套接字：用非阻塞的 `peek` 探一下（不消费数据）。对端关闭也算可读（EOF）。
+/// - 监听套接字：用非阻塞的 `accept` 试一下，接到的连接先存进 `待接` 队列。
+pub(crate) fn 就绪(对象: &值, 事件: &str) -> Result<bool, 运行时错误> {
+    let 号 = match 对象 {
+        值::字典(d) => match d.borrow().取(&文本值(字段句柄号)) {
+            Some(值::整数(n)) => *n as u64,
+            _ => {
+                return Err(运行时错误::新建(
+                    "TypeError",
+                    format!("选择器只能注册套接字，得到 {}", 对象.类型名()),
+                ))
+            }
+        },
+        _ => {
+            return Err(运行时错误::新建(
+                "TypeError",
+                format!("选择器只能注册套接字，得到 {}", 对象.类型名()),
+            ))
+        }
+    };
+    if 事件.contains('写') {
+        // 绝大多数流套接字都能立刻写，先当作就绪（写满的情况很少见）。
+        return Ok(true);
+    }
+    套接字表.with(|表| {
+        let mut 借用 = 表.borrow_mut();
+        let 项 = match 借用.get_mut(&号) {
+            Some(项) => 项,
+            None => {
+                return Err(运行时错误::新建(
+                    "OSError",
+                    format!("套接字已经关闭（句柄号 {}）", 号),
+                ))
+            }
+        };
+        match &mut 项.端 {
+            端::流(流) => {
+                let 原状态 = 流.set_nonblocking(true).is_ok();
+                let mut 缓冲 = [0u8; 1];
+                let 结果 = match 流.peek(&mut 缓冲) {
+                    Ok(_) => Ok(true), // 有数据，或者 0 字节（对端关闭，读会返回 EOF）
+                    Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => Ok(false),
+                    Err(_) => Ok(true),
+                };
+                if 原状态 {
+                    let _ = 流.set_nonblocking(false);
+                }
+                结果
+            }
+            端::监听(监听器) => {
+                let 原状态 = 监听器.set_nonblocking(true).is_ok();
+                let 结果 = match 监听器.accept() {
+                    Ok((流, 对端)) => {
+                        项.待接.push((流, 对端.to_string()));
+                        Ok(true)
+                    }
+                    Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => Ok(false),
+                    Err(_) => Ok(true),
+                };
+                if 原状态 {
+                    let _ = 监听器.set_nonblocking(false);
+                }
+                结果
+            }
+            端::空 => Ok(false),
+        }
+    })
+}
+
 pub(crate) fn 套接字_新建(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 种类 = if 实参.is_empty() {
         "tcp".to_string()
@@ -157,6 +231,7 @@ pub(crate) fn 套接字_新建(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> 
                 种类: 种类.clone(),
                 端: 端::空,
                 地址: String::new(),
+                待接: Vec::new(),
             },
         )
     });
@@ -192,10 +267,17 @@ pub(crate) fn 套接字_监听(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> 
 }
 
 pub(crate) fn 套接字_接受(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let (流, 对端) = 用条目(&实参, 0, |项| match &项.端 {
-        端::监听(监听器) => 监听器
-            .accept()
-            .map_err(|e| 运行时错误::新建("OSError", format!("接受连接失败：{}", e))),
+    let (流, 对端) = 用条目(&实参, 0, |项| match &mut 项.端 {
+        端::监听(监听器) => {
+            // `选择器.选择` 可能已经替我们 accept 过了，先看队列。
+            if let Some(接到的) = 项.待接.pop() {
+                return Ok(接到的);
+            }
+            监听器
+                .accept()
+                .map(|(流, 对端)| (流, 对端.to_string()))
+                .map_err(|e| 运行时错误::新建("OSError", format!("接受连接失败：{}", e)))
+        }
         _ => Err(运行时错误::新建(
             "OSError",
             "套接字不是监听套接字，不能 接受()",
@@ -210,6 +292,7 @@ pub(crate) fn 套接字_接受(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> 
                 种类: "tcp".to_string(),
                 端: 端::流(流),
                 地址: 地址.clone(),
+                待接: Vec::new(),
             },
         )
     });
