@@ -1,7 +1,7 @@
 {
   "name": "yuanyu-vscode",
   "displayName": "源语言",
-  "description": "源语言（.y）的语法高亮与语言服务（LSP）：补全、悬停、跳转定义、重命名、格式化、快速修复、文档大纲",
+  "description": "源语言（.y）：语法高亮、语言服务（补全/悬停/跳转/重命名/格式化/快速修复/大纲）、一键运行、解释器选择、主模块识别",
   "version": "0.9.0",
   "publisher": "yuanyu",
   "license": "MIT",
@@ -38,13 +38,82 @@
     ],
     "commands": [
       {
+        "command": "源语言.运行",
+        "title": "运行当前文件",
+        "category": "源语言",
+        "icon": "$(play)"
+      },
+      {
+        "command": "源语言.运行上一次",
+        "title": "运行上一次的文件",
+        "category": "源语言"
+      },
+      {
+        "command": "源语言.停止",
+        "title": "停止运行",
+        "category": "源语言",
+        "icon": "$(debug-stop)"
+      },
+      {
+        "command": "源语言.选择解释器",
+        "title": "选择解释器",
+        "category": "源语言"
+      },
+      {
         "command": "源语言.重启语言服务",
-        "title": "源语言：重启语言服务",
+        "title": "重启语言服务",
         "category": "源语言"
       }
     ],
+    "keybindings": [
+      {
+        "command": "源语言.运行",
+        "key": "ctrl+f5",
+        "when": "editorLangId == 源语言 && editorTextFocus"
+      },
+      {
+        "command": "源语言.停止",
+        "key": "ctrl+shift+f5",
+        "when": "editorLangId == 源语言 && editorTextFocus"
+      }
+    ],
     "menus": {
+      "editor/title": [
+        {
+          "command": "源语言.运行",
+          "when": "editorLangId == 源语言",
+          "group": "navigation@1"
+        }
+      ],
+      "editor/context": [
+        {
+          "command": "源语言.运行",
+          "when": "editorLangId == 源语言",
+          "group": "源语言@1"
+        },
+        {
+          "command": "源语言.停止",
+          "when": "editorLangId == 源语言",
+          "group": "源语言@2"
+        }
+      ],
       "commandPalette": [
+        {
+          "command": "源语言.运行",
+          "when": "editorLangId == 源语言"
+        },
+        {
+          "command": "源语言.运行上一次",
+          "when": "editorLangId == 源语言"
+        },
+        {
+          "command": "源语言.停止",
+          "when": "editorLangId == 源语言"
+        },
+        {
+          "command": "源语言.选择解释器",
+          "when": "editorLangId == 源语言"
+        },
         {
           "command": "源语言.重启语言服务",
           "when": "editorLangId == 源语言"
@@ -58,7 +127,30 @@
         "源语言.可执行文件": {
           "type": "string",
           "default": "",
-          "description": "源语言.exe 的路径；留空则依次尝试工作区 target/debug、target/release 与 PATH"
+          "description": "源语言.exe 的路径（运行与语言服务都用它）；留空则依次尝试环境变量 源语言可执行、工作区 target/release、target/debug、PATH。可用「源语言：选择解释器」来挑"
+        },
+        "源语言.运行参数": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "description": "运行 .y 文件时附加的命令行参数"
+        },
+        "源语言.工作目录": {
+          "type": "string",
+          "default": "",
+          "description": "运行 .y 文件时的工作目录；留空用文件所在目录"
+        },
+        "源语言.运行前保存": {
+          "type": "boolean",
+          "default": true,
+          "description": "运行前自动保存未保存的文件（不保存的话跑的是磁盘上的旧版本）"
+        },
+        "源语言.主模块提示": {
+          "type": "boolean",
+          "default": true,
+          "description": "在状态栏与主模块守卫那行标出「主模块入口」"
         },
         "源语言.语言服务参数": {
           "type": "array",

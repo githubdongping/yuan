@@ -111,6 +111,20 @@ def 检查(包):
     for 语法 in 包.get("contributes", {}).get("grammars", []):
         if not os.path.exists(os.path.join(扩展目录, 语法.get("path", ""))):
             问题.append("语法文件不存在：%s" % 语法.get("path"))
+    贡献 = 包.get("contributes", {})
+    命令名 = set(c.get("command") for c in 贡献.get("commands", []))
+    引用 = set()
+    for 项集 in (贡献.get("menus") or {}).values():
+        for 项 in 项集:
+            引用.add(项.get("command"))
+    for 键 in 贡献.get("keybindings", []):
+        引用.add(键.get("command"))
+    悬空 = sorted(名 for 名 in 引用 if 名 not in 命令名)
+    if 悬空:
+        问题.append("菜单或快捷键引用了没声明的命令：%s" % "、".join(悬空))
+    for 键 in 贡献.get("keybindings", []):
+        if not 键.get("key") or not 键.get("command"):
+            问题.append("快捷键缺 key 或 command：%r" % 键)
     return 问题
 
 

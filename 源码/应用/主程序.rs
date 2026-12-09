@@ -755,8 +755,11 @@ fn 运行() -> ExitCode {
         }
     }
 
-    // 排查用：把启动时看到的「父进程 / 是否在终端里 / 参数」写进临时目录的日志，
+    // 排查用：把「尝试重开终端」的结果写进临时目录的日志，
     // 便于定位「双击没有在 Windows Terminal 里打开」这类问题。
+    //
+    // **只在真的重开时写**：以前每次启动都先枚举一遍进程表（Toolhelp 快照要扫
+    // 几百个进程）再往临时目录追加一行，白花 10~20 ms，是启动耗时的头号开销。
     fn 记启动日志(内容: &str) {
         use std::io::Write as _;
         if let Ok(mut f) = std::fs::OpenOptions::new()
@@ -766,17 +769,6 @@ fn 运行() -> ExitCode {
         {
             let _ = f.write_all(内容.as_bytes());
         }
-    }
-    {
-        let 父 = yuanyu::平台::父进程名().unwrap_or_else(|| "<未知>".to_string());
-        let 行 = format!(
-            "父进程={} 在终端里={} WT_SESSION={:?} 参数={:?}\n",
-            父,
-            yuanyu::平台::在终端里(),
-            std::env::var("WT_SESSION").ok(),
-            实参
-        );
-        记启动日志(&行);
     }
 
     // 「把快捷方式集成进程序」：双击启动时自动用 Windows Terminal 重新打开，

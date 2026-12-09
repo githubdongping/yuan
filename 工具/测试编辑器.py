@@ -326,6 +326,89 @@ def 主():
         清单 = json.load(f)
     记("清单版本与工程一致", 清单.get("version") == "0.9.0", 清单.get("version"))
 
+    # ---- 一键运行：清单里的命令、快捷键、配置项 ----
+    贡献 = 清单.get("contributes", {}) or {}
+    命令名 = [c.get("command") for c in (贡献.get("commands") or [])]
+    for 名 in ("源语言.运行", "源语言.运行上一次", "源语言.停止", "源语言.选择解释器"):
+        记("清单声明命令：" + 名, 名 in 命令名, str(命令名))
+    键 = [(k.get("command"), k.get("key")) for k in (贡献.get("keybindings") or [])]
+    记("Ctrl+F5 绑到运行", ("源语言.运行", "ctrl+f5") in 键, str(键))
+    属性 = ((贡献.get("configuration") or {}).get("properties") or {})
+    for 项 in ("源语言.可执行文件", "源语言.运行参数", "源语言.工作目录",
+               "源语言.运行前保存", "源语言.主模块提示"):
+        记("清单声明配置：" + 项, 项 in 属性, "有 %d 项" % len(属性))
+    菜单命令 = []
+    for 位置, 项集 in (贡献.get("menus") or {}).items():
+        for 项 in 项集:
+            菜单命令.append(项.get("command"))
+    悬空 = sorted(set(菜单命令) - set(命令名))
+    记("菜单里的命令都声明过", not 悬空, str(悬空))
+
+    with io.open(os.path.join(插件目录, "extension.js"), encoding="utf-8") as f:
+        代码 = f.read()
+    for 记号 in ("registerCommand('源语言.运行'", "sendText(", "是主模块(", "选择解释器("):
+        记("插件实现了：" + 记号, 记号 in 代码)
+
+    # ---- 运行支持的纯逻辑（主模块判定 / 加引号 / 拼命令）真的跑一遍 ----
+    支持 = os.path.join(插件目录, "运行支持.js")
+    记("插件文件齐全：运行支持.js", os.path.exists(支持))
+    if shutil.which("node") and os.path.exists(支持):
+        带空格 = os.path.join(临时, "带 空格")
+        os.makedirs(带空格, exist_ok=True)
+        程序 = os.path.join(带空格, "你好 世界.y")
+        with io.open(程序, "w", encoding="utf-8") as f:
+            f.write('打印("运行起来了")\n')
+        探针 = os.path.join(临时, "_跑支持.js")
+        脚本 = r"""
+const 支持 = require(process.argv[2]);
+// 运行期主程序的 `__名称__` 是 "__主程序__"，只有这一种写法成立。
+const 样例 = [
+  ['甲 = 1\n如果 __名称__ == "__主程序__":\n    打印(1)\n', true],
+  ['# 如果 __名称__ == "__主程序__"\n甲 = 1', false],
+  ['__名称__ = "__主程序__"', false],
+  ['如果 __名称__ is "__主程序__":', true],
+  ['如果 __名称__ 是 "__主程序__":', true],
+  ["如果 '__名称__' == '__主程序__':", false],
+];
+const 判定 = 样例.map(([文, 望]) => 支持.是主模块(文).主模块 === 望);
+const 位置 = 支持.是主模块('甲 = 1\n乙 = 2\n如果 __名称__ == "__主程序__":').行;
+const 写错 = ['如果 __名称__ == "__main__":', '如果 __名称__ == "__主模块__":']
+  .map((文) => { const 判 = 支持.是主模块(文); return { 主模块: 判.主模块, 写错: 判.写错 }; });
+console.log(JSON.stringify({
+  判定,
+  位置,
+  写错,
+  引号: 支持.加引号('C:\\Program Files\\a.exe'),
+  裸: 支持.加引号('C:\\a\\b.exe'),
+  命令: 支持.拼命令(process.argv[3], process.argv[4], []),
+}));
+"""
+        with io.open(探针, "w", encoding="utf-8") as f:
+            f.write(脚本)
+        解释器 = 找解释器() or "源语言"
+        跑 = subprocess.run(["node", 探针, 支持, 解释器, 程序],
+                            capture_output=True, text=True, encoding="utf-8")
+        记("主模块逻辑脚本能跑", 跑.returncode == 0, (跑.stderr or "").strip()[:160])
+        if 跑.returncode == 0:
+            果 = json.loads((跑.stdout or "{}").strip().splitlines()[-1])
+            记("主模块判定 6 例全对", 果.get("判定") == [True] * 6, str(果.get("判定")))
+            记("主模块判定给出行号", 果.get("位置") == 2, str(果.get("位置")))
+            记("写错的守卫名要认出来",
+              果.get("写错") == [{"主模块": False, "写错": True}] * 2, str(果.get("写错")))
+            记("带空格的路径要加引号", 果.get("引号") == '"C:\\Program Files\\a.exe"', str(果.get("引号")))
+            记("普通路径不加引号", 果.get("裸") == 'C:\\a\\b.exe', str(果.get("裸")))
+            命令行 = 果.get("命令") or ""
+            记("拼出来的命令行带引号", 命令行.count('"') == 6
+               or ('"' in 命令行 and 程序 in 命令行.replace('""', '"')), 命令行[:120])
+            # 真的执行拼出来的那条命令：插件一键运行就是 sendText 它。
+            if os.path.exists(程序):
+                真跑 = subprocess.run(命令行, shell=True, capture_output=True, text=True,
+                                     encoding="utf-8", cwd=带空格, timeout=120)
+                记("一键运行的命令行真能跑", "运行起来了" in (真跑.stdout or ""),
+                   ((真跑.stdout or "") + (真跑.stderr or "")).strip()[:160])
+    else:
+        print("[编辑器] 跳过运行逻辑检查：没装 node")
+
     失败 = [t for t in 检查 if not t[1]]
     for 名, _, 说明 in 失败:
         print("[失败] %s：%s" % (名, 说明))

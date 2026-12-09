@@ -357,8 +357,19 @@ def 主():
         except OSError:
             return None
 
+    def 端口已占(端口):
+        """端口上已经有人在听（可能是别人的服务，也可能是上次没退干净的）。"""
+        try:
+            探 = socket.create_connection(("127.0.0.1", 端口), timeout=0.5)
+            探.close()
+            return True
+        except OSError:
+            return False
+
     def 起服务(端口, 绑定="127.0.0.1"):
-        """用 `源包库 服务` 起线上仓库；返回 (进程, 是否就绪)。"""
+        """用 `源包库 服务` 起线上仓库；返回 (进程, 是否就绪)。端口被占就返回 (None, False)。"""
+        if 端口已占(端口):
+            return None, False
         进程 = subprocess.Popen([库, "服务", 仓库, str(端口), 绑定],
                                 cwd=临时, env=环境, stdout=subprocess.DEVNULL,
                                 stderr=subprocess.DEVNULL)
@@ -511,11 +522,12 @@ def 主():
             else:
                 print("[跳过] 端口 %d 被占用，默认地址用例跳过" % 默认端口)
         finally:
-            默认进程.terminate()
-            try:
-                默认进程.wait(timeout=5)
-            except Exception:
-                默认进程.kill()
+            if 默认进程 is not None:
+                默认进程.terminate()
+                try:
+                    默认进程.wait(timeout=5)
+                except Exception:
+                    默认进程.kill()
     finally:
         服务进程.terminate()
         try:

@@ -173,6 +173,26 @@ def 跑编辑器():
     return 通过("编辑器", "%s/%s 一致" % (m.group(1), m.group(2)))
 
 
+def 跑插件接线():
+    """插件接线：用假 vscode 模块加载真 extension.js，验证命令注册/一键运行/终端复用/停止。"""
+    结果 = subprocess.run(
+        [sys.executable, os.path.join(根, "工具", "测试插件接线.py")],
+        cwd=根,
+        capture_output=True,
+        text=True,
+    )
+    输出 = (结果.stdout or "") + (结果.stderr or "")
+    尾 = (输出.strip().splitlines() or ["无输出"])[-1]
+    if 结果.returncode == 2:
+        return 通过("插件接线", "跳过（没有 release 可执行文件或 node）")
+    if 结果.returncode != 0:
+        return 失败("插件接线", 尾)
+    m = re.search(r"插件接线冒烟：通过 (\d+) / (\d+)", 输出)
+    if not m:
+        return 失败("插件接线", "输出无法解析")
+    return 通过("插件接线", "%s/%s 一致" % (m.group(1), m.group(2)))
+
+
 def 跑模糊测试():
     """鲁棒性：随机小程序只允许正常退出或中文错误，不允许 panic/崩溃/卡死。"""
     结果 = subprocess.run(
@@ -311,6 +331,7 @@ def 主():
             ok = 跑插件() and ok
         ok = 跑包管理() and ok
         ok = 跑编辑器() and ok
+        ok = 跑插件接线() and ok
         ok = 跑模糊测试() and ok
         ok = 跑嵌入式() and ok
         r = subprocess.run(
