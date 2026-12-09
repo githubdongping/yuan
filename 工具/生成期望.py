@@ -1506,6 +1506,46 @@ for 参数, 消息 in (
         print(消息)
 """
 
+CASES['246_包裹与缓存属性'] = """import functools
+
+
+def 原函数(甲):
+    "把甲原样返回"
+    return 甲
+
+
+@functools.wraps(原函数)
+def 包装(甲):
+    return 原函数(甲) * 2
+
+
+print(包装.__name__)
+print(包装.__doc__)
+print(包装(3))
+
+
+class 圆:
+    def __init__(self, 半径):
+        self.半径 = 半径
+        self.次数 = 0
+
+    @functools.cached_property
+    def 面积(self):
+        self.次数 += 1
+        return 3.14 * self.半径 * self.半径
+
+
+对象 = 圆(2)
+print(对象.面积)
+print(对象.面积)
+print(对象.次数)
+del 对象.面积
+print(对象.面积)
+print(对象.次数)
+对象.面积 = 100
+print(对象.面积)
+"""
+
 CASES['245_排序键'] = """from functools import cmp_to_key
 
 
