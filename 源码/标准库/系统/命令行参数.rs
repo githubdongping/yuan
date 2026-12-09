@@ -1,13 +1,45 @@
-/// 日志配置：设定级别。
+/// 日志配置：设定级别（CPython 的 `basicConfig(level=…)`）。
+/// 参数可以是级别文本（`"信息"` / `"INFO"`），也可以是数字（20）。
 use super::*;
 pub(crate) fn 日志_基础配置(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let 层级值 = if 实参.is_empty() {
-        "警告".to_string()
-    } else {
-        字符串(&实参, 0)?
+    let 级别 = match 实参.first() {
+        None => 30,
+        Some(值::整数(n)) => {
+            if !(0..=100).contains(n) {
+                return Err(运行时错误::新建(
+                    "ValueError",
+                    format!("未知的日志级别：{}", n),
+                ));
+            }
+            *n
+        }
+        Some(_) => {
+            let 名 = 字符串(&实参, 0)?;
+            match 级别数(&名) {
+                Some(n) => n,
+                None => {
+                    return Err(运行时错误::新建(
+                        "ValueError",
+                        format!("未知的日志级别：{}", 名),
+                    ))
+                }
+            }
+        }
     };
-    日志等级.with(|l| *l.borrow_mut() = 层级值);
+    日志等级.with(|l| *l.borrow_mut() = 级别);
     Ok(值::空)
+}
+
+/// 级别名（中文或 CPython 英文名）转数字；认不出返回 `None`。
+fn 级别数(名: &str) -> Option<i64> {
+    match 名.trim() {
+        "调试" | "DEBUG" | "debug" | "Debug" => Some(10),
+        "信息" | "INFO" | "info" | "Info" => Some(20),
+        "警告" | "WARNING" | "warning" | "Warning" | "WARN" => Some(30),
+        "错误" | "ERROR" | "error" | "Error" => Some(40),
+        "严重" | "CRITICAL" | "critical" | "FATAL" => Some(50),
+        _ => None,
+    }
 }
 
 /// 级别值转名字。
@@ -24,20 +56,40 @@ pub(crate) fn 日志_级别名(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> 
     Ok(文本值(名称))
 }
 
-/// 当前日志级别。
-pub(crate) fn 日志_级别() -> String {
-    日志等级.with(|l| l.borrow().clone())
+/// 当前日志级别（数字）。
+pub(crate) fn 日志_级别() -> i64 {
+    日志等级.with(|l| *l.borrow())
 }
 
-/// 写一条日志记录（返回格式化后的文本）。
+/// 写一条日志记录。
+/// 低于当前配置级别就**直接丢弃**（返回 `空值`，与 CPython 的 `logger.info()` 一致），
+/// 否则打印并把整行存进记录列表，返回这一行文本。
 pub(crate) fn 日志_输出(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    // 通过「记录器.记录(…)」调用时，第一个实参是记录器自身，要去掉。
+    let 实参: &[值] = if matches!(实参.first(), Some(值::实例(_))) {
+        &实参[1..]
+    } else {
+        &实参[..]
+    };
     let 层级值 = if 实参.is_empty() {
         "信息".to_string()
     } else {
-        字符串(&实参, 0)?
+        字符串(实参, 0)?
     };
+    let 本条级别 = match 级别数(&层级值) {
+        Some(n) => n,
+        None => {
+            return Err(运行时错误::新建(
+                "ValueError",
+                format!("未知的日志级别：{}", 层级值),
+            ))
+        }
+    };
+    if 本条级别 < 日志_级别() {
+        return Ok(值::空);
+    }
     let 消息 = if 实参.len() > 1 {
-        let v = 取实参(&实参, 1)?;
+        let v = 取实参(实参, 1)?;
         虚拟机.表示(&v)?
     } else {
         String::new()
@@ -50,7 +102,7 @@ pub(crate) fn 日志_输出(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Resu
 
 thread_local! {
     static 日志记录: RefCell<Vec<值>> = RefCell::new(Vec::new());
-    static 日志等级: RefCell<String> = RefCell::new("警告".to_string());
+    static 日志等级: RefCell<i64> = RefCell::new(30);
 }
 
 /// 日志记录列表（返回克隆，避免借用跨越作用域）。

@@ -1,4 +1,23 @@
 use super::*;
+/// `pprint.pformat(对象, 宽度)` 的宽度参数：和 CPython 一样，
+/// 非整数报 `TypeError`，`<= 0` 报 `ValueError: invalid width`。
+pub(crate) fn 美化打印_宽度(实参: &[值], i: usize) -> Result<usize, 运行时错误> {
+    match 实参.get(i) {
+        None => Ok(80),
+        Some(值::布尔(_)) => Ok(1),
+        Some(值::整数(n)) => {
+            if *n <= 0 {
+                return Err(运行时错误::新建("ValueError", "invalid width"));
+            }
+            Ok(*n as usize)
+        }
+        Some(其他) => Err(运行时错误::新建(
+            "TypeError",
+            format!("width 必须是整数，得到 {}", 其他.类型名()),
+        )),
+    }
+}
+
 pub(crate) fn 文本包装_宽度(实参: &[值], i: usize, default: usize) -> usize {
     match 实参.get(i) {
         Some(值::整数(n)) => (*n).max(1) as usize,

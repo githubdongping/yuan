@@ -13,7 +13,8 @@ pub(crate) fn 日志_取记录器(虚拟机: &mut 虚拟机, 实参: Vec<值>) -
     let mut 字段集: HashMap<String, 值> = HashMap::new();
     字段集.insert("名称".to_string(), 文本值(名称));
     字段集.insert("级别".to_string(), 值::整数(30));
-    字段集.insert("记录".to_string(), 值::新建列表(日志_记录快照()));
+    // 字段不能叫「记录」，否则会遮住同名的「记录」方法（实例字典优先于类型）。
+    字段集.insert("记录列表".to_string(), 值::新建列表(日志_记录快照()));
     Ok(值::新建实例带字典(&t, 字段集))
 }
 
