@@ -243,6 +243,9 @@ use 上下文::*;
 #[path = "容器/数组.rs"]
 mod 数组;
 use 数组::*;
+#[path = "系统/命令行_参数表.rs"]
+pub(crate) mod 命令行_参数表;
+
 #[path = "系统/检查.rs"]
 mod 检查;
 use 检查::*;

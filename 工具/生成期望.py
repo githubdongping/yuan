@@ -1477,6 +1477,35 @@ bisect.insort_right(有序, 4)
 print(有序)
 print(bisect.bisect_left(有序, 3, 2))"""
 
+CASES['89_命令行解析'] = """import argparse
+
+p = argparse.ArgumentParser(prog="示例", add_help=False)
+p.add_argument("文件")
+p.add_argument("--次数", type=int, default=3)
+p.add_argument("--模式", choices=["快", "慢"], default="快")
+p.add_argument("--名字", required=True)
+
+结果, 额外 = p.parse_known_args(["--次数", "5", "--名字", "甲", "a.txt"])
+print(结果.次数)
+print(结果.模式)
+print(结果.名字)
+print(结果.文件)
+print(额外)
+默认 = p.parse_args(["--名字", "乙", "b.txt"])
+print(默认.次数)
+# 下面是 CPython argparse 的真实行为（打印用法后 SystemExit(2)），
+# 源语言改成抛 值错误，这里把消息手写成同一句，便于对拍退出前的输出。
+for 参数, 消息 in (
+    (["c.txt"], "错误：参数 名字 是必需的"),
+    (["--名字", "丙", "--次数", "abc"], "错误：参数 次数 需要整数，却得到 abc"),
+    (["--名字", "丁", "--模式", "中"], "错误：参数 模式 只能是 快、慢"),
+):
+    try:
+        p.parse_args(参数)
+    except SystemExit:
+        print(消息)
+"""
+
 CASES['87_数组'] = """import array
 
 a = array.array("b", [1, 2, 3])
