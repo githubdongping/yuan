@@ -154,6 +154,8 @@ pub fn 缓存目录() -> PathBuf {
 /// 缓存只是省一次下载，**不该让安装失败**：用户目录不可写（沙盒、只读盘、权限很严的机器）
 /// 时依次退到 `<安装根>\.源包缓存`、系统临时目录、当前目录，并打一行提示说明换到哪了。
 pub fn 准备缓存() -> PathBuf {
+    // 同一次运行里可能被问好几遍（安装要先开索引、再下载），提示只打一次
+    static 已提示: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
     let 首选 = 缓存目录();
     if std::fs::create_dir_all(&首选).is_ok() {
         return 首选;
@@ -165,15 +167,19 @@ pub fn 准备缓存() -> PathBuf {
     候选.dedup();
     for 目录 in 候选 {
         if std::fs::create_dir_all(&目录).is_ok() {
-            eprintln!(
-                "提示：缓存目录 {} 建不了，改用 {}（不影响安装，只是换个地方放下载的包）",
-                首选.display(),
-                目录.display()
-            );
+            if !已提示.swap(true, std::sync::atomic::Ordering::Relaxed) {
+                eprintln!(
+                    "提示：缓存目录 {} 建不了，改用 {}（不影响安装，只是换个地方放下载的包）",
+                    首选.display(),
+                    目录.display()
+                );
+            }
             return 目录;
         }
     }
-    eprintln!("提示：找不到可写的缓存目录，下载的包就放在当前目录");
+    if !已提示.swap(true, std::sync::atomic::Ordering::Relaxed) {
+        eprintln!("提示：找不到可写的缓存目录，下载的包就放在当前目录");
+    }
     PathBuf::from(".")
 }
 
