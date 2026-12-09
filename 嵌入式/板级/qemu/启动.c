@@ -1,13 +1,13 @@
 /* 板级/qemu/启动.c —— 最小启动：向量表 + 复位处理 + newlib 所需的最小系统调用。
  *
- * 内存布局由 `链接.ld` 提供：`__数据载入/__数据起/__数据止/__bss起/__bss止/__栈顶`。
+ * 内存布局由 `链接.ld` 提供：`__data_load/__data_start/__data_end/__bss_start/__bss_end/__stack_top`。
  */
 #include <errno.h>
 #include <stddef.h>
 
 #include "sy_平台.h"
 
-extern unsigned long __数据载入, __数据起, __数据止, __bss起, __bss止, __栈顶;
+extern unsigned long __data_load, __data_start, __data_end, __bss_start, __bss_end, __stack_top;
 
 void sy_reset(void);
 void _exit(int 码);
@@ -78,14 +78,14 @@ void *_sbrk(int 增量) {
 
 void sy_reset(void) {
     unsigned long *p;
-    for (p = &__数据起; p < &__数据止; p++) *p = *(&__数据载入 + (p - &__数据起));
-    for (p = &__bss起; p < &__bss止; p++) *p = 0;
+    for (p = &__data_start; p < &__data_end; p++) *p = *(&__data_load + (p - &__data_start));
+    for (p = &__bss_start; p < &__bss_end; p++) *p = 0;
     sy_入口();
     _exit(0);
 }
 
 __attribute__((section(".isr_vector"), used))
 const void *向量表[] = {
-    &__栈顶,
+    &__stack_top,
     (void *)sy_reset,
 };

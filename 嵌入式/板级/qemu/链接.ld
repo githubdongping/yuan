@@ -19,19 +19,19 @@ SECTIONS
     } > FLASH
 
     .data : {
-        __数据起 = .;
+        __data_start = .;
         *(.data*)
-        __数据止 = .;
+        __data_end = .;
     } > RAM AT > FLASH
 
-    __数据载入 = LOADADDR(.data);
+    __data_load = LOADADDR(.data);
 
     .bss : {
-        __bss起 = .;
+        __bss_start = .;
         *(.bss*)
         *(COMMON)
-        __bss止 = .;
+        __bss_end = .;
     } > RAM
 
-    __栈顶 = ORIGIN(RAM) + LENGTH(RAM);
+    __stack_top = ORIGIN(RAM) + LENGTH(RAM);
 }

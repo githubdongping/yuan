@@ -36,7 +36,8 @@ jobs:
           set -o pipefail
           cargo build 2>&1 | tee 编译.log || {
             echo "::error::cargo build 失败，错误行如下："
-            grep -n -i -E "error(\[E[0-9]+\])?:|错误|cannot|failed to|panicked" 编译.log | head -30 | tr -d '\r' | while IFS= read -r l; do echo "::error::$l"; done
+            echo "::error::cargo=$(command -v cargo || echo 找不到) 日志字节=$(wc -c < 编译.log 2>/dev/null || echo 0)"
+            grep -n -i -E "error(\[E[0-9]+\])?:|错误|cannot|failed to|panicked|ld:|linker" 编译.log | head -30 | tr -d '\r' | while IFS= read -r l; do echo "::error::$l"; done
             echo "::error::—— 末尾 40 行 ——"
             tail -n 40 编译.log | tr -d '\r' | while IFS= read -r l; do echo "::error::$l"; done
             exit 1
@@ -157,7 +158,7 @@ jobs:
             -I 嵌入式/运行时 -T 嵌入式/板级/qemu/链接.ld \
             构建/嵌入式/程序.c 嵌入式/运行时/sy_vm.c 嵌入式/运行时/sy_主.c \
             嵌入式/板级/qemu/平台.c 嵌入式/板级/qemu/启动.c \
-            --specs=nano.specs -Wl,--gc-sections -o 构建/嵌入式/程序.elf 2>&1 | tee 交叉编译.log || {
+            --specs=nano.specs -lm -Wl,--gc-sections -o 构建/嵌入式/程序.elf 2>&1 | tee 交叉编译.log || {
             echo "::error::交叉编译失败，错误行如下："
             grep -n -i -E "error:|错误|undefined reference|cannot find" 交叉编译.log | head -30 | tr -d '\r' | while IFS= read -r l; do echo "::error::$l"; done
             echo "::error::—— 末尾 10 行 ——"

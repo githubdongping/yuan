@@ -69,7 +69,7 @@ def 对拍M1() -> tuple[int, list]:
         用例 = [p for p in 用例 if sys.argv[1] in p.name]
     通过 = 0
     失败 = []
-    临时 = 根 / "嵌入式" / ".对拍临时"
+    临时 = 根 / "嵌入式" / "对拍临时"
     shutil.rmtree(临时, ignore_errors=True)
     临时.mkdir(parents=True, exist_ok=True)
     for y in 用例:
@@ -95,7 +95,7 @@ def 对拍M1() -> tuple[int, list]:
             ]
         )
         if r != 0:
-            失败.append((y.name, f"编译失败：{e.strip()[:120]}", None, None))
+            失败.append((y.name, f"编译失败：{e.strip()[-500:]}", None, None))
             continue
         甲 = 跑([str(语言), str(y)])
         乙 = 跑([str(exe)])
