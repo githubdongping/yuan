@@ -579,7 +579,7 @@ pub fn 命令(参数: &[String]) -> Result<(), String> {
             let 消息 = 打包(Path::new(目录), &包文件)?;
             let 数据 =
                 std::fs::read(&包文件).map_err(|e| format!("读压缩包失败 {}：{}", 包文件.display(), e))?;
-            let 摘要 = crate::标准库::标准库_哈希::哈希摘要(&数据);
+            let 摘要 = crate::标准库::哈希::哈希摘要(&数据);
             let 十六进制: String = 摘要.iter().map(|b| format!("{:02x}", b)).collect();
             let 清单 = format!(
                 "{{ \"名称\": \"{}\", \"版本\": \"{}\", \"文件\": \"{}\", \"sha256\": \"{}\", \"字节\": {} }}\n",
