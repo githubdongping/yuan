@@ -324,7 +324,7 @@ impl 虚拟机 {
             帧字段.insert("函数名".to_string(), 值::文本(Rc::from(函数.as_str())));
             let 帧值 = 值::新建实例(实例 {
                 所属类: self.解释器.内建类型表.帧类型.clone(),
-                字典字段: RefCell::new(帧字段),
+                字典字段: RefCell::new(crate::快速表::转换(帧字段)),
                 载荷: RefCell::new(None),
             });
             let mut d = HashMap::new();
@@ -337,7 +337,7 @@ impl 虚拟机 {
             d.insert("下一层".to_string(), next);
             next = 值::新建实例(实例 {
                 所属类: self.解释器.内建类型表.回溯类型.clone(),
-                字典字段: RefCell::new(d),
+                字典字段: RefCell::new(crate::快速表::转换(d)),
                 载荷: RefCell::new(None),
             });
         }

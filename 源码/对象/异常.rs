@@ -364,7 +364,7 @@ impl 异常登记表 {
 
         Ok(值::新建实例(实例 {
             所属类: t.clone(),
-            字典字段: RefCell::new(字典),
+            字典字段: RefCell::new(crate::快速表::转换(字典)),
             载荷: RefCell::new(None),
         }))
     }

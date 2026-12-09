@@ -123,7 +123,8 @@ pub(crate) fn 数据类替换(虚机: &mut 虚拟机, 实参: Vec<值>) -> Resul
     let 实例 = 数据类实例(&实参)?;
     let 类 = 实例.borrow().所属类.clone();
     let 字段集 = 字段名列表(&类);
-    let mut values: HashMap<String, 值> = 实例.borrow().字典字段.borrow().clone();
+    let mut values: HashMap<String, 值> =
+        crate::快速表::还原(实例.borrow().字典字段.borrow().clone());
     let 关键字实参 = std::mem::take(&mut 虚机.线程.待定关键字);
     for (k, v) in 关键字实参 {
         if 字段集.contains(&k) {

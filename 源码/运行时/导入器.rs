@@ -113,7 +113,7 @@ mod 测试 {
             字典.insert("答案".to_string(), 值::整数(42));
             let 模块 = 模块对象 {
                 名称: "演示".to_string(),
-                字典字段: RefCell::new(字典),
+                字典字段: RefCell::new(crate::快速表::转换(字典)),
                 英文别名: RefCell::new(HashMap::new()),
             };
             Some(导入来源::就绪(值::模块(Rc::new(RefCell::new(模块)))))
@@ -164,7 +164,7 @@ mod 测试 {
         字典.insert("标记".to_string(), 值::文本(Rc::from("插件版")));
         let 假数学 = 模块对象 {
             名称: "数学".to_string(),
-            字典字段: RefCell::new(字典),
+            字典字段: RefCell::new(crate::快速表::转换(字典)),
             英文别名: RefCell::new(HashMap::new()),
         };
         let 模块集 = vec![(

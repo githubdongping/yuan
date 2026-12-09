@@ -69,6 +69,8 @@ pub mod 标准库;
 pub mod 符号表;
 #[path = "编译/类型检查.rs"]
 pub mod 类型检查;
+#[path = "对象/快速表.rs"]
+pub mod 快速表;
 #[path = "对象/类型对象.rs"]
 pub mod 类型对象;
 #[path = "对象/类型槽.rs"]

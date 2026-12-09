@@ -552,7 +552,7 @@ pub struct 实例 {
     /// 所属类。
     pub 所属类: Rc<类型对象>,
     /// 实例属性字典，对应 CPython 的 `tp_dictoffset` 指向的 `__dict__`。
-    pub 字典字段: RefCell<HashMap<String, 值>>,
+    pub 字典字段: RefCell<crate::快速表::快速表<String, 值>>,
     /// 内建基类的存储（继承自 列表/文本/字典/集合 时使用）。
     ///
     /// CPython 里内建类型的子类通过 `tp_basicsize` 共享基类布局；
@@ -644,7 +644,7 @@ pub struct 模块对象 {
     /// 模块名。
     pub 名称: String,
     /// 模块命名空间：**只放中文名**（用户可见的名字）。
-    pub 字典字段: RefCell<HashMap<String, 值>>,
+    pub 字典字段: RefCell<crate::快速表::快速表<String, 值>>,
     /// 英文别名表：`英文名 → 中文名`。
     ///
     /// 英文名不再进入命名空间（所以 `属性列表(模块)` 只列中文名），
@@ -758,13 +758,17 @@ impl 值 {
     }
 
     /// 造一个实例并直接带上初始字段（描述符、super 这类内建对象用）。
+    ///
+    /// 初始字段接受任何可迭代的 `(名字, 值)` 对——标准 `HashMap` 与
+    /// `快速表` 都能直接传进来（第 372 轮起实例字典本身是快速表）。
     pub fn 新建实例带字典(
         类值: &Rc<类型对象>,
-        字典: std::collections::HashMap<String, 值>,
+        字典: impl IntoIterator<Item = (String, 值)>,
     ) -> 值 {
+        let 表: crate::快速表::快速表<String, 值> = 字典.into_iter().collect();
         值::新建实例(实例 {
             所属类: 类值.clone(),
-            字典字段: std::cell::RefCell::new(字典),
+            字典字段: RefCell::new(表),
             载荷: std::cell::RefCell::new(None),
         })
     }

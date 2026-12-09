@@ -209,7 +209,7 @@ pub(crate) fn 属性(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, �
     );
     Ok(值::新建实例(实例 {
         所属类: 位置二,
-        字典字段: RefCell::new(字典),
+        字典字段: RefCell::new(crate::快速表::转换(字典)),
         载荷: RefCell::new(None),
     }))
 }
@@ -222,7 +222,7 @@ pub(crate) fn 类方法(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值,
     字典.insert("函数".to_string(), f);
     Ok(值::新建实例(实例 {
         所属类: t,
-        字典字段: RefCell::new(字典),
+        字典字段: RefCell::new(crate::快速表::转换(字典)),
         载荷: RefCell::new(None),
     }))
 }
@@ -238,7 +238,7 @@ pub(crate) fn 静态方法(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<�
     字典.insert("函数".to_string(), f);
     Ok(值::新建实例(实例 {
         所属类: t,
-        字典字段: RefCell::new(字典),
+        字典字段: RefCell::new(crate::快速表::转换(字典)),
         载荷: RefCell::new(None),
     }))
 }

@@ -76,14 +76,15 @@ pub struct 类型对象 {
     pub 基类: RefCell<Vec<Rc<类型对象>>>,
     /// 方法解析顺序（C3 线性化），第一个是自身。
     pub 方法解析顺序: RefCell<Vec<Rc<类型对象>>>,
-    /// 类型自己的**方法表**：类体里定义的函数、描述符、静态方法、类方法。
+    /// 类型自己的**成员表**：类体里定义的一切——函数、描述符、静态方法、
+    /// 类方法，以及普通数据（整数、文本、列表……）都在这张表里。
     ///
-    /// 对应 CPython 的 `tp_methods`（内建方法表）与 `tp_dict` 里的函数成员。
-    pub 方法表: RefCell<HashMap<String, 值>>,
-    /// 类型自己的**属性表**：类体里定义的普通数据（整数、文本、列表……）。
-    ///
-    /// 对应 CPython 的 `tp_members` / `tp_getset` 与 `tp_dict` 里的数据成员。
-    pub 属性表: RefCell<HashMap<String, 值>>,
+    /// 对应 CPython 的 `tp_dict`（`PyType_Ready` 里由 `tp_methods`/`tp_members`/
+    /// `tp_getset` 三处填进同一张 dict）。CPython 也是**一张表**，这里原先拆成
+    /// 「方法表 + 属性表」两张纯属多余：一次 `取成员` 要查两遍哈希表，而 MRO 查找
+    /// 是属性访问与方法解析的最内层（每次方法调用要走上十遍）。第 372 轮合并成一张，
+    /// 语义不变（一个名字只会有一个值，`设成员` 覆盖写）。
+    pub 成员表: RefCell<crate::快速表::快速表<String, 值>>,
     /// 特殊方法槽表。
     pub 槽位表: RefCell<槽位表>,
     /// 类型种类。
@@ -97,29 +98,14 @@ pub struct 类型对象 {
 }
 
 impl 类型对象 {
-    /// 取类型自己的成员：先方法表，再属性表。
-    ///
-    /// 一个名字只会出现在一张表里（`设成员` 保证），所以查两张表与查一张表等价。
+    /// 取类型自己的成员（对应 `_PyType_Lookup` 的单层版本）。
     pub fn 取成员(&self, 名称: &str) -> Option<值> {
-        if let Some(v) = self.方法表.borrow().get(名称) {
-            return Some(v.clone());
-        }
-        self.属性表.borrow().get(名称).cloned()
+        self.成员表.borrow().get(名称).cloned()
     }
 
-    /// 设类型自己的成员：按值的种类落进方法表或属性表。
-    ///
-    /// 同名先从另一张表里清掉——一个名字只能在一张表里，
-    /// 避免「先当数据、后变方法」时留下两份。
+    /// 设类型自己的成员（同名覆盖）。
     pub fn 设成员(&self, 名称: &str, 值: 值) {
-        let 是方法 = matches!(值, 值::函数(_) | 值::绑定方法(_) | 值::内建(_));
-        if 是方法 {
-            self.属性表.borrow_mut().remove(名称);
-            self.方法表.borrow_mut().insert(名称.to_string(), 值);
-        } else {
-            self.方法表.borrow_mut().remove(名称);
-            self.属性表.borrow_mut().insert(名称.to_string(), 值);
-        }
+        self.成员表.borrow_mut().insert(名称.to_string(), 值);
     }
 
     /// 只在名字不存在时写入（对应 `entry().or_insert()`）。
@@ -129,28 +115,19 @@ impl 类型对象 {
         }
     }
 
-    /// 删类型自己的成员（两张表都找）。
+    /// 删类型自己的成员。
     pub fn 删成员(&self, 名称: &str) -> bool {
-        let 删方法 = self.方法表.borrow_mut().remove(名称).is_some();
-        let 删属性 = self.属性表.borrow_mut().remove(名称).is_some();
-        删方法 || 删属性
+        self.成员表.borrow_mut().remove(名称).is_some()
     }
 
-    /// 类型命名空间的合并快照（方法 + 属性），按名字排序。
+    /// 类型命名空间的合并快照，按名字排序。
     pub fn 成员快照(&self) -> Vec<(String, 值)> {
-        let mut 输出: Vec<(String, 值)> = Vec::new();
-        输出.extend(
-            self.方法表
-                .borrow()
-                .iter()
-                .map(|(k, v)| (k.clone(), v.clone())),
-        );
-        输出.extend(
-            self.属性表
-                .borrow()
-                .iter()
-                .map(|(k, v)| (k.clone(), v.clone())),
-        );
+        let mut 输出: Vec<(String, 值)> = self
+            .成员表
+            .borrow()
+            .iter()
+            .map(|(k, v)| (k.clone(), v.clone()))
+            .collect();
         输出.sort_by(|a, b| a.0.cmp(&b.0));
         输出
     }
@@ -248,22 +225,16 @@ pub fn 新建类型(
     种类: 类型种类,
     用户定义: bool,
 ) -> Result<Rc<类型对象>, 运行时错误> {
-    // 建表时按值的种类分流：函数类进方法表，其余进属性表。
-    let mut 方法表集: HashMap<String, 值> = HashMap::new();
-    let mut 属性表集: HashMap<String, 值> = HashMap::new();
+    // 类体给出的字典整张收进成员表（CPython 的 `tp_dict` 也是这一张）。
+    let mut 成员表集: crate::快速表::快速表<String, 值> = crate::快速表::新建快速表();
     for (名, v) in 字典 {
-        if matches!(v, 值::函数(_) | 值::绑定方法(_) | 值::内建(_)) {
-            方法表集.insert(名, v);
-        } else {
-            属性表集.insert(名, v);
-        }
+        成员表集.insert(名, v);
     }
     let t = Rc::new(类型对象 {
         名称: RefCell::new(名称.to_string()),
         基类: RefCell::new(基类表.to_vec()),
         方法解析顺序: RefCell::new(Vec::new()),
-        方法表: RefCell::new(方法表集),
-        属性表: RefCell::new(属性表集),
+        成员表: RefCell::new(成员表集),
         槽位表: RefCell::new(槽位表::default()),
         种类: 种类,
         元类: RefCell::new(None),

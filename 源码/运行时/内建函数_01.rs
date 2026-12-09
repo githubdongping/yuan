@@ -566,7 +566,7 @@ pub(crate) fn 对象新建(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Resu
     };
     Ok(值::新建实例(crate::值模块::实例 {
         所属类: 类,
-        字典字段: RefCell::new(HashMap::new()),
+        字典字段: RefCell::new(crate::快速表::转换(HashMap::new())),
         载荷: RefCell::new(None),
     }))
 }

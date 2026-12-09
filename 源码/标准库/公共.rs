@@ -117,7 +117,7 @@ impl 模块构建器 {
     pub(crate) fn 完成(self, 名称: &str) -> 值 {
         值::模块(Rc::new(std::cell::RefCell::new(模块对象 {
             名称: 名称.to_string(),
-            字典字段: std::cell::RefCell::new(self.字典字段),
+            字典字段: std::cell::RefCell::new(crate::快速表::转换(self.字典字段)),
             英文别名: std::cell::RefCell::new(self.英文别名表),
         })))
     }

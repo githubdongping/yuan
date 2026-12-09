@@ -108,7 +108,7 @@ impl 虚拟机 {
         // 先登记空壳，跑完再填内容。
         let 模块 = 模块对象 {
             名称: 名称.clone(),
-            字典字段: RefCell::new(HashMap::new()),
+            字典字段: RefCell::new(crate::快速表::转换(HashMap::new())),
             英文别名: RefCell::new(HashMap::new()),
         };
         let 值 = 值::模块(Rc::new(RefCell::new(模块)));
@@ -137,7 +137,7 @@ impl 虚拟机 {
         // 无论成败，都把已经跑出来的名字收进模块字典（循环导入能看到部分内容）。
         if let 值::模块(mm) = &值 {
             let map: HashMap<String, 值> = 模块值全局表.borrow().clone();
-            *mm.borrow().字典字段.borrow_mut() = map;
+            *mm.borrow().字典字段.borrow_mut() = crate::快速表::转换(map);
         }
         // 挂成父包的属性。
         if let Some((包值, 子项)) = &父 {
@@ -186,7 +186,7 @@ impl 虚拟机 {
         let map: HashMap<String, 值> = 模块值全局表.borrow().clone();
         let 模块 = 模块对象 {
             名称: 名称.to_string(),
-            字典字段: RefCell::new(map),
+            字典字段: RefCell::new(crate::快速表::转换(map)),
             英文别名: RefCell::new(HashMap::new()),
         };
         self.解释器.模块表
@@ -329,7 +329,7 @@ impl 虚拟机 {
     pub fn 加模块(&mut self, 名称: &str, 字典: HashMap<String, 值>) {
         let m = 模块对象 {
             名称: 名称.to_string(),
-            字典字段: RefCell::new(字典),
+            字典字段: RefCell::new(crate::快速表::转换(字典)),
             英文别名: RefCell::new(HashMap::new()),
         };
         self.解释器.模块表

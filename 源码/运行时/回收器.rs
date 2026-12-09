@@ -428,7 +428,7 @@ mod 测试 {
         .unwrap();
         值::新建实例(实例 {
             所属类: t,
-            字典字段: RefCell::new(std::collections::HashMap::new()),
+            字典字段: RefCell::new(crate::快速表::转换(std::collections::HashMap::new())),
             载荷: RefCell::new(None),
         })
     }

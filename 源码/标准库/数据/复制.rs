@@ -46,7 +46,7 @@ pub(crate) fn 复制_深拷贝(v: &值) -> Result<值, 运行时错误> {
             let 所属类 = i.borrow().所属类.clone();
             Ok(值::新建实例(实例 {
                 所属类,
-                字典字段: std::cell::RefCell::new(新字典),
+                字典字段: RefCell::new(crate::快速表::转换(新字典)),
                 载荷: std::cell::RefCell::new(新载荷),
             }))
         }
@@ -80,7 +80,7 @@ pub(crate) fn 复制_浅拷贝(v: &值) -> Result<值, 运行时错误> {
             let 所属类 = i.borrow().所属类.clone();
             Ok(值::新建实例(实例 {
                 所属类,
-                字典字段: std::cell::RefCell::new(旧字典),
+                字典字段: RefCell::new(旧字典),
                 载荷: std::cell::RefCell::new(新载荷),
             }))
         }
