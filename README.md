@@ -584,7 +584,8 @@ Get-ChildItem 测试\*.y | ForEach-Object { .\target\release\源语言.exe $_.Fu
               （对应 CPython 的 Include/object.h + Objects/typeobject.c + Objects/exceptions.c）
   运行时/     执行引擎：虚拟机*.rs（显式帧栈求值）内建类型*.rs 内建函数*.rs
               异常组.y 大整数.rs 对照表.rs 事件循环.rs 回收器.rs
-  标准库/     标准库.rs + 54 个标准库_*.rs（模块表与各模块实现）
+  标准库/     标准库.rs（模块表 + #[path] 枢纽）+ 按主题分目录：
+              文本/ 容器/ 数值/ 时间/ 系统/ 网络/ 编码/ 测试/ 数据/ + 共享设施（标准库补充.rs 等）
   接口/       对外 ABI：窄接口.rs 扩展加载.rs 插件加载.rs
   应用/       交付形态：主程序.rs（CLI/REPL/打包）平台.rs 可执行文件.rs
               语言服务.rs（LSP）界面.rs 包管理.rs

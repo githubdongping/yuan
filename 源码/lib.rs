@@ -84,7 +84,7 @@ pub use 错误::{编译错误, 运行时错误, 回溯项};
 pub use 值模块::值;
 #[path = "应用/包管理.rs"]
 pub mod 包管理;
-#[path = "标准库/压缩编解码.rs"]
+#[path = "标准库/编码/压缩编解码.rs"]
 pub mod 压缩编解码;
 #[path = "接口/窄接口.rs"]
 pub mod 窄接口;
