@@ -38,8 +38,8 @@ jobs:
             echo "::error::cargo build 失败，错误行如下："
             echo "::error::cargo=$(command -v cargo || echo 找不到) 日志字节=$(wc -c < 编译.log 2>/dev/null || echo 0)"
             grep -n -i -E "error(\[E[0-9]+\])?:|错误|cannot|failed to|panicked|ld:|linker" 编译.log | head -30 | tr -d '\r' | while IFS= read -r l; do echo "::error::$l"; done
-            echo "::error::—— 开头 20 行 ——"
-            head -n 20 编译.log | tr -d '\r' | while IFS= read -r l; do echo "::error::$l"; done
+            echo "::error::—— 日志开头 1500 字节 ——"
+            head -c 1500 编译.log | tr -d '\r' | while IFS= read -r l; do echo "::error::$l"; done
             echo "::error::—— 末尾 40 行 ——"
             tail -n 40 编译.log | tr -d '\r' | while IFS= read -r l; do echo "::error::$l"; done
             exit 1
@@ -51,6 +51,8 @@ jobs:
           cargo test 2>&1 | tee 测试.log || {
             echo "::error::cargo test 失败，错误行如下："
             grep -n -i -E "^error|panicked at|assertion|失败：|not ok" 测试.log | head -40 | tr -d '\r' | while IFS= read -r l; do echo "::error::$l"; done
+            echo "::error::—— 不符的用例（去重） ——"
+            grep -oE '用例 [^ ,]+\.y' 测试.log | sort -u | head -20 | while IFS= read -r l; do echo "::error::$l"; done
             echo "::error::—— 末尾 60 行 ——"
             tail -n 60 测试.log | tr -d '\r' | while IFS= read -r l; do echo "::error::$l"; done
             exit 1
@@ -175,8 +177,16 @@ jobs:
             -kernel 构建/嵌入式/程序.elf -nographic -semihosting -monitor none \
             > 构建/嵌入式/输出.txt || true
           cat 构建/嵌入式/输出.txt
-          grep -q "1..10 = 55" 构建/嵌入式/输出.txt || { echo "::error::输出里没有 1..10 = 55"; exit 1; }
-          grep -q "^49$" 构建/嵌入式/输出.txt || { echo "::error::输出里没有 49"; exit 1; }
+          if ! grep -q "1..10 = 55" 构建/嵌入式/输出.txt; then
+            echo "::error::输出里没有 1..10 = 55；输出字节=$(wc -c < 构建/嵌入式/输出.txt)"
+            head -c 800 构建/嵌入式/输出.txt | tr -d '\r' | while IFS= read -r l; do echo "::error::OUT $l"; done
+            exit 1
+          fi
+          if ! grep -q "^49$" 构建/嵌入式/输出.txt; then
+            echo "::error::输出里没有 49"
+            head -c 800 构建/嵌入式/输出.txt | tr -d '\r' | while IFS= read -r l; do echo "::error::OUT $l"; done
+            exit 1
+          fi
       - name: 上传 elf 与输出（失败也留档）
         if: always()
         uses: actions/upload-artifact@v4
