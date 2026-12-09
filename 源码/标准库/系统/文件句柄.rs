@@ -185,6 +185,19 @@ pub(crate) fn 文件_打开(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Res
 }
 
 /// 文件对象的类型（带方法），进程内缓存一份。
+/// `for 行 in 文件` 的下一行：读到文件尾就抛 StopIteration。
+pub(crate) fn 文件_下一个(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let 文本 = 文件_读行(虚拟机, 实参)?;
+    let 到末尾 = match &文本 {
+        值::文本(t) => t.is_empty(),
+        _ => false,
+    };
+    if 到末尾 {
+        return Err(运行时错误::新建("StopIteration", ""));
+    }
+    Ok(文本)
+}
+
 pub(crate) fn 文件类型(_虚拟机: &mut 虚拟机) -> Result<Rc<crate::类型对象::类型对象>, 运行时错误> {
     if let Some(t) = 类型缓存.with(|c| c.borrow().clone()) {
         return Ok(t);
@@ -255,6 +268,15 @@ pub(crate) fn 文件类型(_虚拟机: &mut 虚拟机) -> Result<Rc<crate::类�
             "__exit__",
             文件_退出,
             "配合 使用 语句：离开时关闭文件",
+        )),
+    );
+    方法.insert(
+        "__下一个__".to_string(),
+        值::内建(内建函数对象::新建(
+            "__下一个__",
+            "__next__",
+            文件_下一个,
+            "每次读一行，读到末尾抛 StopIteration",
         )),
     );
     let 基准 = _虚拟机.解释器.内建类型表.对象类型.clone();
