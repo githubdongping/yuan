@@ -1506,6 +1506,48 @@ for 参数, 消息 in (
         print(消息)
 """
 
+CASES['247_单分派'] = """from functools import singledispatch
+
+
+def 默认(值参):
+    return "默认"
+
+
+def 整数版(值参):
+    return "整数"
+
+
+def 文本版(值参):
+    return "文本"
+
+
+def 甲版(值参):
+    return "甲类"
+
+
+分派 = singledispatch(默认)
+print(分派.register(int)(整数版) is 整数版)
+分派.register(str)(文本版)
+print(分派(1))
+print(分派("x"))
+print(分派(1.5))
+
+
+class 甲:
+    def __init__(self):
+        self.名字 = "甲"
+
+
+class 乙(甲):
+    def __init__(self):
+        self.名字 = "乙"
+
+
+分派.register(甲)(甲版)
+print(分派(甲()))
+print(分派(乙()))
+"""
+
 CASES['246_包裹与缓存属性'] = """import functools
 
 
