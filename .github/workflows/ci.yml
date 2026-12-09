@@ -27,7 +27,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - name: 编译
         run: cargo build
-      - name: 测试（70 个测试 / 228 个用例）
+      - name: 测试（单元测试 + 一致性用例）
         run: cargo test
 
   门禁:
@@ -41,10 +41,10 @@ jobs:
       - name: 编译 release
         run: cargo build --release
       - name: 门禁（体积 ≤ 4.5MB、228 用例、性能不回归基线）
+        # 不要在这里覆盖 CARGO_HOME / RUSTUP_HOME：runner 上的 toolchain 装在默认
+        # 位置，覆盖成空目录会让 rustup 找不到工具链（门禁脚本自身只在 D:\rust
+        # 存在的开发机上做兜底，CI 里不需要干预）。
         run: python 工具/门禁.py
-        env:
-          CARGO_HOME: ${{ runner.temp }}\cargo
-          RUSTUP_HOME: ${{ runner.temp }}\rustup
 
   嵌入式:
     # M6：Cortex-M3 交叉编译 + QEMU 半主机冒烟（宿主 gcc 也能跑 M1 对拍）。
@@ -77,3 +77,12 @@ jobs:
           cat 构建/嵌入式/输出.txt
           grep -q "1..10 = 55" 构建/嵌入式/输出.txt
           grep -q "^49$" 构建/嵌入式/输出.txt
+      - name: 上传 elf 与输出（失败也留档）
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: 嵌入式-elf
+          path: |
+            构建/嵌入式/程序.elf
+            构建/嵌入式/输出.txt
+          if-no-files-found: warn
