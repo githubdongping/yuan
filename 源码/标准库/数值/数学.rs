@@ -216,6 +216,66 @@ pub(crate) fn 数学_精确求和(虚拟机: &mut 虚拟机, 实参: Vec<值>) -
     Ok(浮点值(s))
 }
 
+
+pub(crate) fn 数学_余数(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let 甲 = 数值实参(&实参, 0)?;
+    let 乙 = 数值实参(&实参, 1)?;
+    if 乙 == 0.0 {
+        return Err(运行时错误::新建("ValueError", "余数：除数不能是 0"));
+    }
+    // IEEE 754 remainder：结果绝对值不超过 |乙|/2，负零要保留符号。
+    if !甲.is_finite() || !乙.is_finite() {
+        return Ok(浮点值(f64::NAN));
+    }
+    let 商 = (甲 / 乙).round_ties_even();
+    let 差 = 甲 - 乙 * 商;
+    Ok(浮点值(if 差 == 0.0 { 差.copysign(甲) } else { 差 }))
+}
+
+pub(crate) fn 数学_立方根(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    Ok(浮点值(数值实参(&实参, 0)?.cbrt()))
+}
+
+pub(crate) fn 数学_最小正差(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let x = 数值实参(&实参, 0)?;
+    if x.is_nan() || x.is_infinite() {
+        return Ok(浮点值(x));
+    }
+    let 正 = x.abs();
+    if 正 == 0.0 {
+        return Ok(浮点值(f64::from_bits(1)));
+    }
+    Ok(浮点值(正.next_up() - 正))
+}
+
+pub(crate) fn 数学_乘积和(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let 甲 = 虚机.迭代为列表(&取实参(&实参, 0)?)?;
+    let 乙 = 虚机.迭代为列表(&取实参(&实参, 1)?)?;
+    if 甲.len() != 乙.len() {
+        return Err(运行时错误::新建("ValueError", "乘积和：两个序列长度不一样"));
+    }
+    // CPython 3.12 起：全整数时返回整数，混入浮点才返回浮点。
+    let 全是整数 = 甲.iter().chain(乙.iter()).all(|v| {
+        matches!(v, 值::整数(_) | 值::布尔(_))
+    });
+    if 全是整数 {
+        let mut 和: i64 = 0;
+        for i in 0..甲.len() {
+            let a = 整数实参(&甲[i..i + 1], 0)?;
+            let b = 整数实参(&乙[i..i + 1], 0)?;
+            和 = 和.wrapping_add(a.wrapping_mul(b));
+        }
+        return Ok(值::整数(和));
+    }
+    let mut 和 = 0.0f64;
+    for i in 0..甲.len() {
+        let a = 数值实参(&甲[i..i + 1], 0)?;
+        let b = 数值实参(&乙[i..i + 1], 0)?;
+        和 += a * b;
+    }
+    Ok(浮点值(和))
+}
+
 pub(crate) fn 建数学() -> 值 {
     let mut b = 模块构建器::新建();
     b.值("圆周率", "pi", 浮点值(std::f64::consts::PI))
@@ -273,7 +333,11 @@ pub(crate) fn 建数学() -> 值 {
         .函数("模小数", "modf", 数学_模小数)
         .函数("拆分指数", "frexp", 数学_拆分指数)
         .函数("二进制缩放", "ldexp", 数学_二进制缩放)
-        .函数("相邻浮点", "nextafter", 数学_相邻浮点);
+        .函数("相邻浮点", "nextafter", 数学_相邻浮点)
+    .函数("余数", "remainder", 数学_余数)
+    .函数("立方根", "cbrt", 数学_立方根)
+    .函数("最小正差", "ulp", 数学_最小正差)
+    .函数("乘积和", "sumprod", 数学_乘积和);
     b.完成("数学")
 }
 

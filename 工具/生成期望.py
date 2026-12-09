@@ -1719,6 +1719,19 @@ with contextlib.ExitStack() as 栈2:
 os.remove(路径)
 """
 
+CASES['254_数学补全'] = """
+import math
+print(math.remainder(5.5, 2))
+print(math.remainder(-5.5, 2))
+print(math.cbrt(27))
+print(math.cbrt(-8))
+print(math.ulp(1.0))
+print(math.ulp(0.0))
+print(math.sumprod([1, 2, 3], [4, 5, 6]))
+print(math.sumprod([], []))
+print(math.sumprod([1.5, 2], [2, 4]))
+"""
+
 CASES['87_数组'] = """import array
 
 a = array.array("b", [1, 2, 3])
