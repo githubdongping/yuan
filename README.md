@@ -606,8 +606,12 @@ CPython 在分配时就地试删除，这里是攒到阈值（默认 5 万个容
 
 ### 安装
 
+发布包里已经带好了 `源语言-vscode-0.9.0.vsix`，直接装即可：
+
 ```powershell
-# 方式一：打成 .vsix 再装（推荐，走 zipfile，不需要 npm/vsce）
+code --install-extension 源语言-vscode-0.9.0.vsix
+
+# 或者从源码自己打（走 zipfile，不需要 npm/vsce）
 python 工具\打包vscode.py
 code --install-extension 发布\源语言-vscode-0.9.0.vsix
 

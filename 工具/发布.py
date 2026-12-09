@@ -85,6 +85,17 @@ if 结果.returncode != 0:
     sys.exit("示例源包建索引失败：" + 结果.stderr.decode("utf-8", "replace"))
 携带.append((os.path.join(示例输出目录, "索引.json"), "源包/索引.json"))
 
+# ---- 顺带把 VS Code 插件打成 .vsix（用户装了就有高亮、诊断、跳转、快速修复）----
+结果 = subprocess.run(
+    [sys.executable, os.path.join("工具", "打包vscode.py")], capture_output=True, text=True
+)
+if 结果.returncode != 0:
+    sys.exit("VS Code 插件打包失败：" + (结果.stdout or "") + (结果.stderr or ""))
+插件包 = os.path.join("发布", f"源语言-vscode-{版本}.vsix")
+if not os.path.exists(插件包):
+    sys.exit("VS Code 插件没生成：" + 插件包)
+携带.append((插件包, f"源语言-vscode-{版本}.vsix"))
+
 zip名 = f"发布/源语言-{版本}-windows-x86_64.zip"
 
 
