@@ -8,7 +8,7 @@
     发布/源语言-<版本>-windows-x86_64.zip
     发布/源语言-<版本>-源码.tar.gz
 
-打包内容：可执行文件、README、用户手册、库参考、示例、插件示例与宽 ABI 头。
+打包内容：可执行文件（源语言 + 源包）、README、用户手册、库参考、示例、插件示例与宽 ABI 头。
 发布前自检：解开 zip 后直接运行 `<解压目录>/源语言.exe 示例/hello.y`。
 """
 
@@ -34,16 +34,18 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__))))
 from 平台 import 后缀 as 平台后缀  # noqa: E402
 
 可执行 = os.path.join("target", "release", "源语言" + 平台后缀)
+源包可执行 = os.path.join("target", "release", "源包" + 平台后缀)
 if "--构建" in sys.argv or not os.path.exists(可执行):
     结果 = subprocess.run(["cargo", "build", "--release"])
     if 结果.returncode != 0:
         sys.exit("cargo build --release 失败")
 
 if not os.path.exists(可执行):
-    sys.exit("缺少 target/release/源语言%s，请先 cargo build --release" % 平台后缀)
+    sys.exit("缺少 target/release/源语言%s 或 源包%s，请先 cargo build --release" % (平台后缀, 平台后缀))
 
 携带 = [
     (可执行, "源语言" + 平台后缀),
+    (源包可执行, "源包" + 平台后缀),
     ("README.md", "README.md"),
     ("文档/用户手册.md", "文档/用户手册.md"),
     ("文档/库参考.md", "文档/库参考.md"),

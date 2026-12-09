@@ -134,7 +134,7 @@ def 跑插件():
 
 
 def 跑包管理():
-    """包管理主线：`包 安装/列表/冻结/锁定/卸载` 端到端 + 安装后 `导入` 可用。"""
+    """源包主线：`安装/列表/冻结/锁定/卸载` 端到端 + 装好后 `导入` 可用。"""
     结果 = subprocess.run(
         [sys.executable, os.path.join(根, "工具", "测试包管理.py")],
         cwd=根,
@@ -144,13 +144,13 @@ def 跑包管理():
     输出 = (结果.stdout or "") + (结果.stderr or "")
     尾 = (输出.strip().splitlines() or ["无输出"])[-1]
     if 结果.returncode == 2:
-        return 通过("包管理", "跳过（没有 release 可执行文件）")
+        return 通过("源包", "跳过（没有 release 可执行文件）")
     if 结果.returncode != 0:
-        return 失败("包管理", 尾)
-    m = re.search(r"包管理冒烟：通过 (\d+) / (\d+)", 输出)
+        return 失败("源包", 尾)
+    m = re.search(r"源包冒烟：通过 (\d+) / (\d+)", 输出)
     if not m:
-        return 失败("包管理", "输出无法解析")
-    return 通过("包管理", "%s/%s 一致" % (m.group(1), m.group(2)))
+        return 失败("源包", "输出无法解析")
+    return 通过("源包", "%s/%s 一致" % (m.group(1), m.group(2)))
 
 
 def 跑模糊测试():

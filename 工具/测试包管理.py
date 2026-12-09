@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""包管理端到端冒烟：用真实可执行文件跑 `包 安装|列表|冻结|锁定|卸载`，并验证安装后的包能被 `导入`。
+"""源包管理端到端冒烟：用真实可执行文件跑 `安装|列表|冻结|锁定|卸载`，并验证装好的源包能被 `导入`。
 
 用法：
     python 工具/测试包管理.py
@@ -17,6 +17,7 @@ import sys
 
 
 def 找解释器():
+    """跑 .y 脚本要用 `源语言`。"""
     for 名 in ("源语言.exe", "源语言"):
         路 = os.path.join(根, "target", "release", 名)
         if os.path.exists(路):
@@ -24,20 +25,45 @@ def 找解释器():
     return None
 
 
+def 找可执行():
+    """优先用独立的 `源包`；没有就退回 `源语言`（走 `源语言 包 …` 子命令）。"""
+    for 名 in ("源包.exe", "源包", "源语言.exe", "源语言"):
+        路 = os.path.join(根, "target", "release", 名)
+        if os.path.exists(路):
+            return 路
+    return None
+
+
+def 是独立源包(exe):
+    return os.path.basename(exe).startswith("源包")
+
+
 def 写(路径, 文本):
     os.makedirs(os.path.dirname(路径), exist_ok=True)
     io.open(路径, "w", encoding="utf-8", newline="\n").write(文本)
 
 
-def 跑(exe, 参数, cwd, 环境):
+def 跑(exe, 参数, cwd, 环境, 是包命令=True):
+    参数 = list(参数)
+    if not 是包命令:
+        r = subprocess.run([exe] + 参数, cwd=cwd, env=环境, capture_output=True, text=True)
+        return r.returncode, (r.stdout or "") + (r.stderr or "")
+    if 是独立源包(exe):
+        # `源包 安装 …`：去掉子命令名
+        if 参数 and 参数[0] == "包":
+            参数 = 参数[1:]
+    elif not 参数 or 参数[0] != "包":
+        # `源语言 包 安装 …`：补上子命令名
+        参数 = ["包"] + 参数
     r = subprocess.run([exe] + 参数, cwd=cwd, env=环境, capture_output=True, text=True)
     return r.returncode, (r.stdout or "") + (r.stderr or "")
 
 
 def 主():
-    exe = 找解释器()
-    if not exe:
-        print("[包管理] 跳过：找不到 target/release/源语言")
+    exe = 找可执行()
+    解释器 = 找解释器()
+    if not exe or not 解释器:
+        print("[源包] 跳过：找不到 target/release/源包 或 源语言")
         return 2
 
     shutil.rmtree(临时, ignore_errors=True)
@@ -47,13 +73,13 @@ def 主():
     项目 = os.path.join(临时, "项目")
     os.makedirs(项目, exist_ok=True)
 
-    写(os.path.join(来源, "包清单.json"),
+    写(os.path.join(来源, "源包清单.json"),
        '{\n  "名称": "问候",\n  "版本": "1.2.0",\n  "入口": "__init__.y"\n}\n')
     写(os.path.join(来源, "__init__.y"), "值 = 42\n\n定义 加一(x):\n    返回 x + 1\n")
     写(os.path.join(项目, "用包.y"), "导入 问候\n打印(问候.值)\n打印(问候.加一(1))\n")
 
     环境 = dict(os.environ)
-    环境["源语言包根"] = 包根
+    环境["源包根"] = 包根
 
     检查 = []
 
@@ -66,7 +92,7 @@ def 主():
     码, 输出 = 跑(exe, ["包", "列表"], 临时, 环境)
     记("列表", 码 == 0 and "问候 1.2.0" in 输出, 输出.strip()[:120])
 
-    码, 输出 = 跑(exe, ["用包.y"], 项目, 环境)
+    码, 输出 = 跑(解释器, ["用包.y"], 项目, 环境, 是包命令=False)
     记("导入已安装包", 码 == 0 and "42" in 输出 and "2" in 输出, 输出.strip()[:120])
 
     码, 输出 = 跑(exe, ["包", "冻结"], 项目, 环境)
@@ -87,7 +113,7 @@ def 主():
     码, 输出 = 跑(exe, ["包", "列表"], 临时, 环境)
     记("卸载后列表为空", 码 == 0 and "问候" not in 输出, 输出.strip()[:120])
 
-    码, 输出 = 跑(exe, ["用包.y"], 项目, 环境)
+    码, 输出 = 跑(解释器, ["用包.y"], 项目, 环境, 是包命令=False)
     记("卸载后导入失败", 码 != 0, 输出.strip()[:120])
 
     码, 输出 = 跑(exe, ["包", "安装", os.path.join(临时, "不存在")], 临时, 环境)
@@ -124,10 +150,10 @@ def 主():
        os.path.exists(包路径) and hashlib.sha256(open(包路径, "rb").read()).hexdigest() == 清单.get("sha256"),
        str(清单.get("sha256", ""))[:16])
 
-    # ---- .ypk（ZIP 存储格式）打包与安装 ----
-    包文件 = os.path.join(临时, "问候.ypk")
+    # ---- .yb（ZIP 存储格式）打包与安装 ----
+    包文件 = os.path.join(临时, "问候.yb")
     码, 输出 = 跑(exe, ["包", "打包", 来源, 包文件], 临时, 环境)
-    记("打包 .ypk", 码 == 0 and os.path.exists(包文件) and "已打包" in 输出, 输出.strip()[:120])
+    记("打包 .yb", 码 == 0 and os.path.exists(包文件) and "已打包" in 输出, 输出.strip()[:120])
 
     条目 = []
     合法 = False
@@ -140,20 +166,20 @@ def 主():
             条目 = 压缩.namelist()
         except Exception:
             合法 = False
-    记("压缩包是合法 ZIP", 合法 and "包清单.json" in 条目, str(条目)[:120])
+    记("压缩包是合法 ZIP", 合法 and "源包清单.json" in 条目, str(条目)[:120])
 
     码, 输出 = 跑(exe, ["包", "安装", 包文件], 临时, 环境)
-    记("安装 .ypk", 码 == 0 and "已安装 问候 1.2.0" in 输出, 输出.strip()[:120])
+    记("安装 .yb", 码 == 0 and "已安装 问候 1.2.0" in 输出, 输出.strip()[:120])
 
     码, 输出 = 跑(exe, ["包", "列表"], 临时, 环境)
-    记("列表含 .ypk 安装的包", 码 == 0 and "问候 1.2.0" in 输出, 输出.strip()[:120])
+    记("列表含 .yb 安装的源包", 码 == 0 and "问候 1.2.0" in 输出, 输出.strip()[:120])
 
-    码, 输出 = 跑(exe, ["用包.y"], 项目, 环境)
-    记("导入 .ypk 安装的包", 码 == 0 and "42" in 输出 and "2" in 输出, 输出.strip()[:120])
+    码, 输出 = 跑(解释器, ["用包.y"], 项目, 环境, 是包命令=False)
+    记("导入 .yb 安装的源包", 码 == 0 and "42" in 输出 and "2" in 输出, 输出.strip()[:120])
 
-    # ---- 包清单权限声明（D4）----
+    # ---- 源包清单权限声明（D4）----
     受限来源 = os.path.join(临时, "来源", "受限")
-    写(os.path.join(受限来源, "包清单.json"),
+    写(os.path.join(受限来源, "源包清单.json"),
        '{\n  "名称": "受限",\n  "版本": "0.1.0",\n  "入口": "__init__.y",\n'
        '  "权限": ["文件读", "网络"]\n}\n')
     写(os.path.join(受限来源, "__init__.y"), "值 = 1\n")
@@ -178,15 +204,15 @@ def 主():
     码, 输出 = 跑(exe, ["包", "卸载", "受限"], 临时, 环境)
     记("权限包可卸载", 码 == 0 and "已卸载" in 输出, 输出.strip()[:120])
 
-    坏包 = os.path.join(临时, "坏.ypk")
+    坏包 = os.path.join(临时, "坏.yb")
     写(坏包, "不是 zip")
     码, 输出 = 跑(exe, ["包", "安装", 坏包], 临时, 环境)
-    记("安装坏 .ypk 要报错", 码 != 0, 输出.strip()[:120])
+    记("安装坏 .yb 要报错", 码 != 0, 输出.strip()[:120])
 
     失败 = [t for t in 检查 if not t[1]]
     for 名, _, 说明 in 失败:
         print("[失败] %s：%s" % (名, 说明))
-    print("包管理冒烟：通过 %d / %d" % (len(检查) - len(失败), len(检查)))
+    print("源包冒烟：通过 %d / %d" % (len(检查) - len(失败), len(检查)))
     shutil.rmtree(临时, ignore_errors=True)
     return 0 if not 失败 else 1
 
