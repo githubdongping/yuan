@@ -124,9 +124,69 @@ pub(crate) fn 文件工具_移动(_虚拟机: &mut 虚拟机, 实参: Vec<值>) 
     Ok(文本值(目标.to_string_lossy().into_owned()))
 }
 
-/// 磁盘占用（`disk_usage` 的轻量版，只给总量）。
-pub(crate) fn 文件工具_磁盘用量(_虚拟机: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行时错误> {
-    Ok(值::空)
+/// 查询磁盘容量的系统调用（Windows）。
+#[cfg(windows)]
+mod 磁盘信息 {
+    #[repr(C)]
+    pub struct 可用空间 {
+        pub 空闲给用户: u64,
+        pub 总容量: u64,
+        pub 总空闲: u64,
+    }
+
+    #[link(name = "kernel32")]
+    extern "system" {
+        fn GetDiskFreeSpaceExW(
+            目录: *const u16,
+            空闲给用户: *mut u64,
+            总容量: *mut u64,
+            总空闲: *mut u64,
+        ) -> i32;
+    }
+
+    pub fn 查(路径: &str) -> Option<(u64, u64, u64)> {
+        let 宽: Vec<u16> = 路径.encode_utf16().chain(std::iter::once(0)).collect();
+        let mut 空闲给用户: u64 = 0;
+        let mut 总容量: u64 = 0;
+        let mut 总空闲: u64 = 0;
+        let 成功 = unsafe {
+            GetDiskFreeSpaceExW(宽.as_ptr(), &mut 空闲给用户, &mut 总容量, &mut 总空闲)
+        };
+        if 成功 == 0 {
+            None
+        } else {
+            Some((总容量, 总容量 - 空闲给用户, 空闲给用户))
+        }
+    }
+}
+
+/// 磁盘占用（`disk_usage`）：返回 `{"总": 字节, "已用": 字节, "空闲": 字节}`。
+pub(crate) fn 文件工具_磁盘用量(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let 路径 = if 实参.is_empty() {
+        ".".to_string()
+    } else {
+        字符串(&实参, 0)?
+    };
+    #[cfg(windows)]
+    {
+        // 给目录本身不一定能查到（比如网络路径），退到盘符根。
+        let 试 = if std::path::Path::new(&路径).is_dir() {
+            路径.clone()
+        } else {
+            ".".to_string()
+        };
+        if let Some((总, 已用, 空闲)) = 磁盘信息::查(&试).or_else(|| 磁盘信息::查(".")) {
+            let mut d = crate::值模块::字典::新建();
+            d.插入(文本值("总"), 值::整数(总 as i64));
+            d.插入(文本值("已用"), 值::整数(已用 as i64));
+            d.插入(文本值("空闲"), 值::整数(空闲 as i64));
+            return Ok(值::新建字典(d));
+        }
+    }
+    Err(运行时错误::新建(
+        "OSError",
+        format!("查不到 {} 所在磁盘的容量", 路径),
+    ))
 }
 
 /// 路径是否存在。
