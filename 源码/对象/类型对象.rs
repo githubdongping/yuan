@@ -19,6 +19,13 @@ use crate::错误::运行时错误;
 use crate::值模块::值;
 use crate::类型槽::槽位表;
 
+/// 全局「类型定义变更」计数：任何类型被 `设成员` / `删成员` 都会 +1。
+///
+/// 属性写入/读取策略缓存用它当指纹——比逐层折叠 MRO 版本号便宜得多
+/// （一次原子读 vs 一次 RefCell 借用 + N 次 Cell 读），代价是「别的类被改」
+/// 也会让缓存失效，宁可多算不会算错。
+pub static 类型变更计数: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
 /// 类型种类 —— 对应 CPython 的 `Py类型对象` 中的固定槽位组合。
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum 类型种类 {
@@ -95,6 +102,18 @@ pub struct 类型对象 {
     pub 是用户定义: bool,
     /// 是否为异常类。
     pub 是异常: bool,
+    /// 成员版本号：`设成员` / `删成员` 都会 +1。
+    ///
+    /// 缓存失效的唯一依据——属性写入策略缓存、方法直调缓存都靠它判断
+    /// 「这个类自上次缓存以来有没有被改过」（对应 CPython 的 `tp_version_tag`）。
+    pub 版本: std::cell::Cell<u64>,
+    /// 属性写入策略缓存：`(MRO 版本指纹, 有无 __设置属性__, 槽位表, 有无数据描述符)`。
+    ///
+    /// `设属性` 原本每次都要沿 MRO 查 `__设置属性__`（2 次）、`__槽__`
+    /// （最多 4 次）以及同名数据描述符（2 次），而绝大多数类三者都没有——
+    /// 这笔查找在方法调用的「写自身字段」路径上每次都要付。指纹取 MRO 上
+    /// 各类型版本号的折叠，任一基类被改动都会让指纹变化，缓存自然失效。
+    pub 写策略: RefCell<Option<(u64, Option<值>, Option<Rc<Vec<String>>>, bool)>>,
 }
 
 impl 类型对象 {
@@ -106,6 +125,8 @@ impl 类型对象 {
     /// 设类型自己的成员（同名覆盖）。
     pub fn 设成员(&self, 名称: &str, 值: 值) {
         self.成员表.borrow_mut().insert(名称.to_string(), 值);
+        self.版本.set(self.版本.get() + 1);
+        类型变更计数.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     }
 
     /// 只在名字不存在时写入（对应 `entry().or_insert()`）。
@@ -117,7 +138,12 @@ impl 类型对象 {
 
     /// 删类型自己的成员。
     pub fn 删成员(&self, 名称: &str) -> bool {
-        self.成员表.borrow_mut().remove(名称).is_some()
+        let 删了 = self.成员表.borrow_mut().remove(名称).is_some();
+        if 删了 {
+            self.版本.set(self.版本.get() + 1);
+            类型变更计数.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        }
+        删了
     }
 
     /// 类型命名空间的合并快照，按名字排序。
@@ -240,6 +266,8 @@ pub fn 新建类型(
         元类: RefCell::new(None),
         是用户定义: 用户定义,
         是异常: 种类 == 类型种类::异常,
+        版本: std::cell::Cell::new(0),
+        写策略: RefCell::new(None),
     });
 
     // MRO = [自身] + C3(bases 的 MRO 序列)

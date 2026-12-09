@@ -97,6 +97,7 @@ impl 编译器对象 {
             可变参数名: u.可变参数名,
             可变关键字参数名: u.可变关键字参数名,
             标志: if u.有让出 { u.标志 | crate::字节码::flags::生成器标志 } else { u.标志 },
+            参数槽缓存: std::cell::RefCell::new(None),
         });
         Ok(代码值)
     }

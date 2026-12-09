@@ -396,13 +396,40 @@ impl 虚拟机 {
             && 代码值.可变关键字参数名.is_none()
             && 实参.len() == 无位置
         {
-            let mut 成功 = true;
-            for i in 0..实参.len() {
-                match 槽位(代码值, &代码值.参数名表[i]) {
-                    Some(槽::局部(idx)) => 帧.局部[idx] = 实参[i].clone(),
-                    _ => {
+            let 已缓存 = 代码值.参数槽缓存.borrow().clone();
+            let 槽表 = match 已缓存 {
+                Some(表) => 表,
+                None => {
+                    let mut 表: Vec<(bool, u32)> = Vec::with_capacity(代码值.参数名表.len());
+                    for 名 in 代码值.参数名表.iter() {
+                        let 项 = if let Some(i) = 代码值.变量名表.iter().position(|n| n == 名) {
+                            (false, i as u32)
+                        } else if let Some(i) = 代码值.单元变量表.iter().position(|n| n == 名) {
+                            (true, i as u32)
+                        } else {
+                            (false, u32::MAX)
+                        };
+                        表.push(项);
+                    }
+                    let 表 = std::rc::Rc::new(表);
+                    *代码值.参数槽缓存.borrow_mut() = Some(表.clone());
+                    表
+                }
+            };
+            let mut 成功 = 槽表.len() >= 实参.len();
+            if 成功 {
+                for i in 0..实参.len() {
+                    let (是单元, 下标) = 槽表[i];
+                    if 下标 == u32::MAX {
                         成功 = false;
                         break;
+                    }
+                    if 是单元 {
+                        // 帧单元数组布局是 `[自由变量..., 闭包单元...]`。
+                        *帧.单元[代码值.自由变量表.len() + 下标 as usize].borrow_mut() =
+                            实参[i].clone();
+                    } else {
+                        帧.局部[下标 as usize] = 实参[i].clone();
                     }
                 }
             }
