@@ -1506,6 +1506,30 @@ for 参数, 消息 in (
         print(消息)
 """
 
+CASES['244_链式映射'] = """from collections import ChainMap
+
+基础 = {"甲": 1, "乙": 2}
+覆盖 = {"甲": 10}
+链 = ChainMap(覆盖, 基础)
+print(链["甲"])
+print(链["乙"])
+print(len(链))
+print("甲" in 链)
+print("丙" in 链)
+print(链.get("丙", 0))
+print(list(链.keys()))
+print(list(链.items()))
+子 = 链.new_child({"丙": 3})
+子["丁"] = 4
+print(子["丙"])
+print("丙" in 链)
+print(子.maps)
+try:
+    print(链["丙"])
+except KeyError:
+    print("缺键报错=真")
+"""
+
 CASES['243_退出栈'] = """import contextlib, os
 
 记录 = []
