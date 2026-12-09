@@ -4249,6 +4249,16 @@ except NameError:
 print("结束")
 """
 
+CASES["236_导入查找链"] = r"""import sys
+
+try:
+    import 绝对不存在的模块xyz
+except ModuleNotFoundError:
+    print("模块未找到")
+
+print(int(len(sys.meta_path) >= 1))
+"""
+
 for name, code in CASES.items():
     src = os.path.join(tmp, name + '.py')
     io.open(src, 'w', encoding='utf-8', newline='').write(code)

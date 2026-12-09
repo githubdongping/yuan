@@ -28,8 +28,23 @@ impl 虚拟机 {
             }
         }
 
-        let (path, is_package) = match self.查找模块文件(&名称) {
-            Some(p) => p,
+        // 查找器链（对应 CPython 的 `sys.meta_path`）：按顺序问「从哪儿来」。
+        // 链在 `self` 里，先整体取出来，才能边问边拿 `&mut self`。
+        let 来源 = {
+            let mut 链 = std::mem::take(&mut self.解释器.查找器链);
+            let mut 命中 = None;
+            for 找 in 链.iter_mut() {
+                if let Some(来源) = 找.查找(self, &名称) {
+                    命中 = Some(来源);
+                    break;
+                }
+            }
+            self.解释器.查找器链 = 链;
+            命中
+        };
+
+        let 来源 = match 来源 {
+            Some(来源) => 来源,
             None => {
                 return Err(self.构造运行时错误(
                     "ModuleNotFoundError",
@@ -48,6 +63,29 @@ impl 虚拟机 {
                     ),
                 ))
             }
+        };
+
+        // 现成模块（插件/内建/自定义查找器提供）：登记进模块表、挂到父包上，直接返回。
+        if let 导入器::导入来源::就绪(现成值) = 来源 {
+            self.解释器
+                .模块表
+                .borrow_mut()
+                .insert(名称.clone(), 现成值.clone());
+            self.解释器.是包.insert(名称.clone(), false);
+            if let Some((包值, 子项)) = &父 {
+                if let Some(值::模块(p)) = self.解释器.模块表.borrow().get(包值).cloned() {
+                    p.borrow()
+                        .字典字段
+                        .borrow_mut()
+                        .insert(子项.clone(), 现成值.clone());
+                }
+            }
+            return Ok(现成值);
+        }
+
+        let (path, is_package) = match 来源 {
+            导入器::导入来源::文件(路径, 是包) => (路径, 是包),
+            导入器::导入来源::就绪(_) => unreachable!("上面已经处理过现成模块"),
         };
         let 来源值 = std::fs::read_to_string(&path).map_err(|e| {
             self.构造运行时错误(

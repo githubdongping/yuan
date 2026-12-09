@@ -20,6 +20,25 @@ pub(crate) fn 系统_环境变量(_虚拟机: &mut 虚拟机, 实参: Vec<值>) 
     }
 }
 
+/// 当前导入查找器链（对应 CPython 的 `sys.meta_path`），返回查找器名字列表。
+///
+/// 顺序就是询问顺序：排在前面先被问到「这个模块从哪儿来」。
+pub(crate) fn 系统_导入查找器(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    if !实参.is_empty() {
+        return Err(运行时错误::新建(
+            "TypeError",
+            format!("导入查找器() 不接受参数（给了 {} 个）", 实参.len()),
+        ));
+    }
+    let 名字集: Vec<值> = 虚拟机
+        .解释器
+        .查找器链
+        .iter()
+        .map(|找| 文本值(找.名字().to_string()))
+        .collect();
+    Ok(值::列表(std::rc::Rc::new(std::cell::RefCell::new(名字集))))
+}
+
 pub(crate) fn 系统_路径列表(_虚拟机: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行时错误> {
     let path = std::env::var("PATH").unwrap_or_default();
     let 分隔符 = if cfg!(windows) { ';' } else { ':' };
@@ -138,6 +157,7 @@ pub(crate) fn 建系统() -> 值 {
             文本值(if cfg!(windows) { "nt" } else { "posix" }),
         )
         .函数("路径列表", "path", 系统_路径列表)
-        .函数("列表目录", "listdir", 系统_列目录);
+        .函数("列表目录", "listdir", 系统_列目录)
+        .函数("导入查找器", "meta_path", 系统_导入查找器);
     b.完成("系统")
 }
