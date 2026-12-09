@@ -1477,7 +1477,7 @@ bisect.insort_right(有序, 4)
 print(有序)
 print(bisect.bisect_left(有序, 3, 2))"""
 
-CASES['89_命令行解析'] = """import argparse
+CASES['242_命令行解析'] = """import argparse
 
 p = argparse.ArgumentParser(prog="示例", add_help=False)
 p.add_argument("文件")
