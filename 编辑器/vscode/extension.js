@@ -13,27 +13,36 @@ const 等待中 = new Map();
 const 诊断集合 = vscode.languages.createDiagnosticCollection('源语言');
 let 就绪 = null;
 
+function 可执行名() {
+  return process.platform === 'win32' ? '源语言.exe' : '源语言';
+}
+
 function 找解释器() {
   const 配置 = vscode.workspace.getConfiguration('源语言');
   const 显式 = 配置.get('可执行文件', '');
   if (显式 && fs.existsSync(显式)) return 显式;
+  const 环境 = process.env.源语言可执行;
+  if (环境 && fs.existsSync(环境)) return 环境;
   const 候选 = [];
   for (const 目录 of vscode.workspace.workspaceFolders || []) {
-    候选.push(path.join(目录.uri.fsPath, 'target', 'debug', '源语言.exe'));
-    候选.push(path.join(目录.uri.fsPath, 'target', 'release', '源语言.exe'));
+    候选.push(path.join(目录.uri.fsPath, 'target', 'debug', 可执行名()));
+    候选.push(path.join(目录.uri.fsPath, 'target', 'release', 可执行名()));
   }
   for (const 文件 of 候选) if (fs.existsSync(文件)) return 文件;
-  return '源语言';
+  return 可执行名();
 }
 
 function 启动() {
   if (子进程) return 就绪;
   就绪 = new Promise((完成, 失败) => {
     const 解释器 = 找解释器();
-    子进程 = cp.spawn(解释器, ['--lsp'], { stdio: ['pipe', 'pipe', 'pipe'] });
+    const 额外 = vscode.workspace.getConfiguration('源语言').get('语言服务参数', []);
+    const 参数 = ['--lsp'].concat(Array.isArray(额外) ? 额外.map(String) : []);
+    子进程 = cp.spawn(解释器, 参数, { stdio: ['pipe', 'pipe', 'pipe'] });
     子进程.on('error', (e) => 失败(new Error('无法启动语言服务：' + e.message)));
     子进程.on('exit', () => {
       子进程 = null;
+      就绪 = null;   // 下次请求重新拉起服务。
       for (const [, 挂起] of 等待中) 挂起.失败(new Error('语言服务已退出'));
       等待中.clear();
     });
@@ -127,6 +136,12 @@ function 把地址转成URI(地址) {
   }
 }
 
+function 转范围(范围) {
+  const 起 = 范围.start;
+  const 止 = 范围.end;
+  return new vscode.Range(起.line, 起.character, 止.line, 止.character);
+}
+
 function 转诊断(诊断) {
   const 起 = 诊断.range.start;
   const 止 = 诊断.range.end;
@@ -208,12 +223,111 @@ function 激活(上下文) {
           符.name,
           符.kind === 5 ? vscode.SymbolKind.Class : vscode.SymbolKind.Function,
           '',
-          new vscode.Location(文档.uri, new vscode.Range(
-            符.range.start.line, 符.range.start.character, 符.range.end.line, 符.range.end.character)),
+          new vscode.Location(文档.uri, 转范围(符.range)),
         );
         return 名;
       }));
     },
+  }));
+
+  // 跳转定义。
+  上下文.subscriptions.push(vscode.languages.registerDefinitionProvider(选择器, {
+    provideDefinition(文档, 位置) {
+      return 启动().then(() => 请求('textDocument/definition', {
+        textDocument: { uri: 文档.uri.toString() },
+        position: { line: 位置.line, character: 位置.character },
+      })).then((结果) => {
+        if (!结果 || !结果.uri || !结果.range) return null;
+        return new vscode.Location(vscode.Uri.parse(结果.uri), 转范围(结果.range));
+      });
+    },
+  }));
+
+  // 重命名（整词替换）。
+  上下文.subscriptions.push(vscode.languages.registerRenameProvider(选择器, {
+    provideRenameEdits(文档, 位置, 新名) {
+      return 启动().then(() => 请求('textDocument/rename', {
+        textDocument: { uri: 文档.uri.toString() },
+        position: { line: 位置.line, character: 位置.character },
+        newName: 新名,
+      })).then((工作区编辑) => {
+        const 编辑 = new vscode.WorkspaceEdit();
+        let 有改动 = false;
+        for (const [地址, 改集] of Object.entries((工作区编辑 && 工作区编辑.changes) || {})) {
+          const 目标 = vscode.Uri.parse(地址);
+          for (const 改 of 改集 || []) {
+            编辑.replace(目标, 转范围(改.range), 改.newText || '');
+            有改动 = true;
+          }
+        }
+        return 有改动 ? 编辑 : null;
+      });
+    },
+  }));
+
+  // 格式化（空白整理，不改语义）。
+  上下文.subscriptions.push(vscode.languages.registerDocumentFormattingEditProvider(选择器, {
+    provideDocumentFormattingEdits(文档) {
+      return 启动().then(() => 请求('textDocument/formatting', {
+        textDocument: { uri: 文档.uri.toString() },
+      })).then((改集) => (改集 || []).map(
+        (改) => vscode.TextEdit.replace(转范围(改.range), 改.newText || '')));
+    },
+  }));
+
+  // 快速修复（把「未定义名」变成「补充 `让 名字 = 0`」）。
+  上下文.subscriptions.push(vscode.languages.registerCodeActionsProvider(选择器, {
+    provideCodeActions(文档, 范围, 上下文参数) {
+      const 诊断集 = (上下文参数 && 上下文参数.diagnostics) || [];
+      if (!诊断集.length) return [];
+      return 启动().then(() => 请求('textDocument/codeAction', {
+        textDocument: { uri: 文档.uri.toString() },
+        range: {
+          start: { line: 范围.start.line, character: 范围.start.character },
+          end: { line: 范围.end.line, character: 范围.end.character },
+        },
+        context: { diagnostics: 诊断集 },
+      })).then((动作集) => (动作集 || []).map((动作) => {
+        const 动作项 = new vscode.CodeAction(动作.title, vscode.CodeActionKind.QuickFix);
+        const 编辑 = new vscode.WorkspaceEdit();
+        for (const [地址, 改集] of Object.entries((动作.edit && 动作.edit.changes) || {})) {
+          const 目标 = vscode.Uri.parse(地址);
+          for (const 改 of 改集 || []) {
+            编辑.replace(目标, 转范围(改.range), 改.newText || '');
+          }
+        }
+        动作项.edit = 编辑;
+        动作项.diagnostics = 诊断集;
+        return 动作项;
+      }));
+    },
+  }));
+
+  // 文档高亮（标出光标处单词的全部出现）。
+  上下文.subscriptions.push(vscode.languages.registerDocumentHighlightProvider(选择器, {
+    provideDocumentHighlights(文档, 位置) {
+      return 启动().then(() => 请求('textDocument/documentHighlight', {
+        textDocument: { uri: 文档.uri.toString() },
+        position: { line: 位置.line, character: 位置.character },
+      })).then((项集) => (项集 || []).map(
+        (项) => new vscode.DocumentHighlight(
+          转范围(项.range), 项.kind === 1 ? vscode.DocumentHighlightKind.Read : vscode.DocumentHighlightKind.Write)));
+    },
+  }));
+
+  // 命令：重启语言服务（服务崩了或换了可执行文件时用）。
+  上下文.subscriptions.push(vscode.commands.registerCommand('源语言.重启语言服务', async () => {
+    if (子进程) {
+      try { 子进程.kill(); } catch (e) { /* 忽略 */ }
+      子进程 = null;
+      就绪 = null;
+    }
+    try {
+      await 启动();
+      vscode.window.showInformationMessage('源语言语言服务已重启');
+    } catch (e) {
+      vscode.window.showErrorMessage('源语言语言服务启动失败：' + e.message);
+    }
   }));
 }
 
@@ -237,6 +351,7 @@ function 停用() {
     }
     子进程.kill();
     子进程 = null;
+    就绪 = null;
   }
   诊断集合.dispose();
 }

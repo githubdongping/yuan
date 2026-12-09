@@ -132,6 +132,18 @@ pub fn 取中文别名(英文值: &str) -> Option<String> {
     m.lock().ok()?.get(英文值).cloned()
 }
 
+/// 全部「英文名 → 中文名」对照（语言服务要拿英文内建名当「已定义」用）。
+pub fn 全部中文别名() -> Vec<(String, String)> {
+    let mut 结果 = Vec::new();
+    if let Some(m) = 中文别名.get() {
+        if let Ok(g) = m.lock() {
+            结果 = g.iter().map(|(k, v)| (k.clone(), v.clone())).collect();
+        }
+    }
+    结果.sort();
+    结果
+}
+
 /// 错误信息后缀：`（中文名是 “大写”）`；没有对应中文名时为空串。
 pub fn 提示后缀(名称: &str) -> String {
     match 取中文别名(名称) {

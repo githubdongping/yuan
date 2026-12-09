@@ -98,5 +98,7 @@ pub mod 扩展加载;
 pub mod 插件加载;
 #[path = "应用/语言服务.rs"]
 pub mod 语言服务;
+#[path = "应用/语言服务_名字.rs"]
+pub mod 语言服务_名字;
 #[path = "应用/界面.rs"]
 pub mod 界面;

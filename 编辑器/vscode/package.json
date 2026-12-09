@@ -1,14 +1,23 @@
 {
   "name": "yuanyu-vscode",
   "displayName": "源语言",
-  "description": "源语言（.y）的语法高亮与语言服务（LSP）",
-  "version": "0.1.0",
+  "description": "源语言（.y）的语法高亮与语言服务（LSP）：补全、悬停、跳转定义、重命名、格式化、快速修复、文档大纲",
+  "version": "0.9.0",
   "publisher": "yuanyu",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/githubdongping/yuan.git"
+  },
+  "homepage": "https://github.com/githubdongping/yuan",
+  "bugs": {
+    "url": "https://github.com/githubdongping/yuan/issues"
+  },
   "engines": {
     "vscode": "^1.60.0"
   },
-  "categories": ["Programming Languages"],
+  "categories": ["Programming Languages", "Formatters"],
+  "keywords": ["源语言", "yuanyu", "中文编程"],
   "activationEvents": ["onLanguage:源语言"],
   "main": "./extension.js",
   "contributes": {
@@ -27,6 +36,21 @@
         "path": "./syntaxes/源语言.tmLanguage.json"
       }
     ],
+    "commands": [
+      {
+        "command": "源语言.重启语言服务",
+        "title": "源语言：重启语言服务",
+        "category": "源语言"
+      }
+    ],
+    "menus": {
+      "commandPalette": [
+        {
+          "command": "源语言.重启语言服务",
+          "when": "editorLangId == 源语言"
+        }
+      ]
+    },
     "configuration": {
       "type": "object",
       "title": "源语言",
@@ -35,6 +59,14 @@
           "type": "string",
           "default": "",
           "description": "源语言.exe 的路径；留空则依次尝试工作区 target/debug、target/release 与 PATH"
+        },
+        "源语言.语言服务参数": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "description": "启动语言服务时附加的命令行参数（默认不需要）"
         }
       }
     }

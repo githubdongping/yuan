@@ -5,12 +5,13 @@
 //!
 //! 当前支持：
 //! - `initialize` / `initialized` / `shutdown` / `exit`
-//! - `textDocument/didOpen` / `didChange`（全量同步）→ 诊断（解析错误 + 类型检查）
+//! - `textDocument/didOpen` / `didChange`（全量同步）→ 诊断（解析错误 + 类型检查 + 未定义名）
 //! - `textDocument/completion`（关键字、内建名、文档内标识符）
 //! - `textDocument/hover`（关键字 / 内建 / 名字）
 //! - `textDocument/documentSymbol`（顶层函数与类）
+//! - `textDocument/definition` / `rename` / `documentHighlight` / `formatting` / `codeAction`
 //!
-//! 未支持（后续可加）：跳转定义、重命名、格式化、语义高亮、增量同步。
+//! 未支持（后续可加）：语义高亮、增量同步、跨文件跳转。
 //!
 //! JSON 是手写的：本项目零第三方依赖，只实现 LSP 用得到的那部分。
 
@@ -404,13 +405,20 @@ impl 服务 {
         }
     }
 
-    /// 起一个虚拟机、装好内建函数，然后把全局名当补全候选。
+    /// 起一个虚拟机、装好内建函数，然后把内建名当补全候选。
+    ///
+    /// 内建函数、类型、异常类型都住在 `解释器.内建表`（不是全局变量表），
+    /// 所以这里读的是内建表；英文别名（`print` / `len` / `ValueError` …）也一并收进来，
+    /// 免得把合法的英文写法报成「名字没有定义」。
     fn 收集内建名() -> Vec<String> {
         let mut 名字集 = Vec::new();
         if let Ok(mut 虚机) = crate::虚拟机::虚拟机::新建() {
             if crate::内建函数::安装(&mut 虚机).is_ok() {
-                for 键 in 虚机.解释器.全局变量表.borrow().keys() {
+                for 键 in 虚机.解释器.内建表.borrow().keys() {
                     名字集.push(键.clone());
+                }
+                for (英文名, _) in crate::语法规范::全部中文别名() {
+                    名字集.push(英文名);
                 }
             }
         }
@@ -943,6 +951,17 @@ impl 服务 {
                     let 行 = 诊断.位置.行.saturating_sub(1);
                     let 列 = 诊断.位置.列.saturating_sub(1);
                     项.push(Self::诊断项("错误", 诊断.消息, 行, 列));
+                }
+                // 未定义名字：运行期才会炸，这里提前报，好让编辑器给快速修复。
+                for 未定义 in crate::语言服务_名字::检查(&模块, &self.文档, &self.内建名) {
+                    let 行 = 未定义.行.saturating_sub(1);
+                    let 列 = 未定义.列.saturating_sub(1);
+                    项.push(Self::诊断项(
+                        "错误",
+                        format!("名字 “{}” 没有定义", 未定义.名字),
+                        行,
+                        列,
+                    ));
                 }
             }
             Err(e) => {
