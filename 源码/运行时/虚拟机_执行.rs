@@ -484,6 +484,8 @@ impl 虚拟机 {
                 let 项目 = 弹出多个!(n);
                 let mut 集合值: Vec<值> = Vec::new();
                 for 迭代项 in 项目 {
+                    // 集合字面量的成员必须可哈希（CPython 语义）。
+                    self.检查可哈希(&迭代项)?;
                     if !self.集合包含项(&集合值, &迭代项)? {
                         集合值.push(迭代项);
                     }
@@ -495,6 +497,8 @@ impl 虚拟机 {
                 let mut d = 字典::新建();
                 let mut i = 0;
                 while i + 1 < 项目.len() {
+                    // 字典字面量的键必须可哈希（CPython 语义）。
+                    self.检查可哈希(&项目[i])?;
                     d.插入(项目[i].clone(), 项目[i + 1].clone());
                     i += 2;
                 }
@@ -1438,6 +1442,8 @@ impl 虚拟机 {
             操作::字典设项(槽位值) => {
                 let 值 = 弹出!();
                 let 键值 = 弹出!();
+                // 字典字面量的键必须可哈希（CPython 语义）。
+                self.检查可哈希(&键值)?;
                 let f = 帧!();
                 if let Some(值::字典(d)) = f.局部.get(槽位值) {
                     d.borrow_mut().插入(键值, 值);
@@ -1461,6 +1467,10 @@ impl 虚拟机 {
                             .collect()
                     }
                 };
+                // 解包进来的键同样必须可哈希（CPython 语义）。
+                for (k, _) in &对组 {
+                    self.检查可哈希(k)?;
+                }
                 let f = 帧!();
                 if let Some(值::字典(d)) = f.局部.get(槽位值) {
                     for (k, 值项) in 对组 {

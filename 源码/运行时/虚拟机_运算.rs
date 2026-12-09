@@ -1276,6 +1276,21 @@ impl 虚拟机 {
         ))
     }
 
+    /// 检查一个值能不能当字典键 / 集合成员（CPython 语义，甲③）。
+    ///
+    /// CPython 在这种地方抛 `TypeError: unhashable type: 'list'`，
+    /// 这里给中文报错「不可哈希的类型：列表」。
+    pub(crate) fn 检查可哈希(&self, 被检查: &值) -> Result<(), 运行时错误> {
+        if 被检查.是否可哈希() {
+            Ok(())
+        } else {
+            Err(self.构造运行时错误(
+                "TypeError",
+                format!("不可哈希的类型：{}", 被检查.类型名()),
+            ))
+        }
+    }
+
     /// `b` 是否包含 `a`。
     pub(super) fn 包含(&mut self, container: &值, item: &值) -> Result<bool, 运行时错误> {
         match container {
@@ -1295,13 +1310,22 @@ impl 虚拟机 {
             }
             值::列表(l) => Ok(l.borrow().contains(item)),
             值::元组(t) => Ok(t.contains(item)),
-            值::集合(s) => Ok(s.borrow().包含(item)),
-            值::冻结集合(s) => Ok(s.contains(item)),
+            值::集合(s) => {
+                self.检查可哈希(item)?;
+                Ok(s.borrow().包含(item))
+            }
+            值::冻结集合(s) => {
+                self.检查可哈希(item)?;
+                Ok(s.contains(item))
+            }
             值::文本(s) => match item {
                 值::文本(sub) => Ok(s.contains(sub.as_ref())),
                 _ => Ok(false),
             },
-            值::字典(d) => Ok(d.borrow().有键(item)),
+            值::字典(d) => {
+                self.检查可哈希(item)?;
+                Ok(d.borrow().有键(item))
+            }
             值::字典视图(d, kind) => {
                 let 项目 = crate::值模块::字典视图项目(d, *kind);
                 Ok(项目.iter().any(|x| x == item))

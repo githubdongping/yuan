@@ -4266,6 +4266,51 @@ print(int(len(sys.meta_path) >= 2))
 print(math.sqrt(9))
 """
 
+CASES["238_不可哈希类型"] = r"""try:
+    d = {}
+    d[[1]] = 2
+except TypeError:
+    print("字典键不可哈希")
+
+try:
+    s = {1}
+    s.add([2])
+except TypeError:
+    print("集合成员不可哈希")
+
+try:
+    print({[1]: 2})
+except TypeError:
+    print("字典字面量键不可哈希")
+
+try:
+    print([1] in {1})
+except TypeError:
+    print("成员判断不可哈希")
+
+try:
+    print(set([[1]]))
+except TypeError:
+    print("集合构造不可哈希")
+
+try:
+    d = {"key": 1}
+    print(d.get([1]))
+except TypeError:
+    print("字典获取不可哈希")
+
+try:
+    s = {1}
+    s.remove([2])
+except TypeError:
+    print("集合移除不可哈希")
+
+d = {1: "a"}
+print(int(1 in d), int("key" in d))
+s = {1, 2}
+print(int(1 in s), int(3 in s))
+"""
+
 for name, code in CASES.items():
     src = os.path.join(tmp, name + '.py')
     io.open(src, 'w', encoding='utf-8', newline='').write(code)

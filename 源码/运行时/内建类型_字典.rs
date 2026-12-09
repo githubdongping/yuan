@@ -1,8 +1,9 @@
 use super::*;
 
-pub(crate) fn 字典_获取(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 字典_获取(虚机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let d = 取字典(&实参, 0, "get")?;
     let k = 取实参(&实参, 1, "get")?;
+    虚机.检查可哈希(&k)?;
     let 已找到 = d.borrow().取(k).cloned();
     Ok(已找到.unwrap_or_else(|| 实参.get(2).cloned().unwrap_or(值::空)))
 }
@@ -30,6 +31,7 @@ pub(crate) fn 字典_更新(虚机: &mut crate::虚拟机::虚拟机, 实参: Ve
                 if 对.len() != 2 {
                     return Err(运行时错误::新建("ValueError", "更新：元素不是键值对"));
                 }
+                虚机.检查可哈希(&对[0])?;
                 d.borrow_mut().插入(对[0].clone(), 对[1].clone());
             }
         }
@@ -46,9 +48,10 @@ pub(crate) fn 字典_更新(虚机: &mut crate::虚拟机::虚拟机, 实参: Ve
     Ok(值::空)
 }
 
-pub(crate) fn 字典_弹出(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 字典_弹出(虚机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let d = 取字典(&实参, 0, "pop")?;
     let k = 取实参(&实参, 1, "pop")?;
+    虚机.检查可哈希(&k)?;
     let r = d.borrow_mut().移除(k);
     match r {
         Some(v) => Ok(v),
@@ -77,9 +80,10 @@ pub(crate) fn 字典_清空(_虚拟机: &mut crate::虚拟机::虚拟机, 实参
     Ok(值::空)
 }
 
-pub(crate) fn 字典_设置默认(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 字典_设置默认(虚机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let d = 取字典(&实参, 0, "setdefault")?;
     let k = 取实参(&实参, 1, "setdefault")?.clone();
+    虚机.检查可哈希(&k)?;
     if let Some(v) = d.borrow().取(&k).cloned() {
         return Ok(v);
     }
@@ -125,6 +129,7 @@ pub(crate) fn 字典_从键(虚机: &mut crate::虚拟机::虚拟机, 实参: Ve
     let 默认值 = 实参.get(起点 + 1).cloned().unwrap_or(值::空);
     let mut 输出 = 字典::新建();
     for k in keys {
+        虚机.检查可哈希(&k)?;
         输出.插入(k, 默认值.clone());
     }
     Ok(值::字典(Rc::new(std::cell::RefCell::new(输出))))

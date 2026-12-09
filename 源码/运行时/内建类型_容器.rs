@@ -4,16 +4,18 @@ pub(crate) fn 集合_包含(列表项: &[值], v: &值) -> bool {
     列表项.iter().any(|x| x == v)
 }
 
-pub(crate) fn 集合_添加(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 集合_添加(虚机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let s = 取集合(&实参, 0, "add")?;
     let v = 取实参(&实参, 1, "add")?.clone();
+    虚机.检查可哈希(&v)?;
     s.borrow_mut().插入(v);
     Ok(值::空)
 }
 
-pub(crate) fn 集合_移除(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 集合_移除(虚机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let s = 取集合(&实参, 0, "remove")?;
     let v = 取实参(&实参, 1, "remove")?;
+    虚机.检查可哈希(v)?;
     let r = s.borrow_mut().移除(v);
     match r {
         Some(_) => Ok(值::空),
@@ -21,9 +23,10 @@ pub(crate) fn 集合_移除(_虚拟机: &mut crate::虚拟机::虚拟机, 实参
     }
 }
 
-pub(crate) fn 集合_丢弃(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 集合_丢弃(虚机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let s = 取集合(&实参, 0, "discard")?;
     let v = 取实参(&实参, 1, "discard")?;
+    虚机.检查可哈希(v)?;
     s.borrow_mut().丢弃(v);
     Ok(值::空)
 }
@@ -51,6 +54,7 @@ pub(crate) fn 集合_更新(虚机: &mut crate::虚拟机::虚拟机, 实参: Ve
     let 项目 = 虚机.迭代为列表(取实参(&实参, 1, "update")?)?;
     let mut b = s.borrow_mut();
     for v in 项目 {
+        虚机.检查可哈希(&v)?;
         b.插入(v);
     }
     Ok(值::空)
@@ -76,6 +80,10 @@ pub(crate) fn 集合_对称差集更新(
 ) -> Result<值, 运行时错误> {
     let s = 取集合(&实参, 0, "symmetric_difference_update")?;
     let 其他 = 虚机.迭代为列表(取实参(&实参, 1, "symmetric_difference_update")?)?;
+    for v in &其他 {
+        // 要进集合的元素必须可哈希（CPython 语义）。
+        虚机.检查可哈希(v)?;
+    }
     let 输出 = 对称差集(&s.borrow().转向量(), &其他);
     s.borrow_mut().替换(输出);
     Ok(值::空)
@@ -122,6 +130,8 @@ pub(crate) fn 集合_并集(虚机: &mut crate::虚拟机::虚拟机, 实参: Ve
     let 其他 = 虚机.迭代为列表(取实参(&实参, 1, "union")?)?;
     let mut 输出 = s.borrow().转向量();
     for v in 其他 {
+        // 并集的元素要进新集合，必须可哈希（CPython 语义）。
+        虚机.检查可哈希(&v)?;
         if !集合_包含(&输出, &v) {
             输出.push(v);
         }
@@ -148,6 +158,10 @@ pub(crate) fn 集合_差集(虚机: &mut crate::虚拟机::虚拟机, 实参: Ve
 pub(crate) fn 集合_对称差集(虚机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let s = 取集合(&实参, 0, "symmetric_difference")?;
     let 其他 = 虚机.迭代为列表(取实参(&实参, 1, "symmetric_difference")?)?;
+    for v in &其他 {
+        // 要进新集合的元素必须可哈希（CPython 语义）。
+        虚机.检查可哈希(v)?;
+    }
     let 输出 = 对称差集(&s.borrow().转向量(), &其他);
     Ok(值::新建集合(输出))
 }

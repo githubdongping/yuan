@@ -1,4 +1,4 @@
-﻿use super::*;
+use super::*;
 
 impl 虚拟机 {
     // —— 调用 ——
@@ -747,6 +747,8 @@ impl 虚拟机 {
                 let mut 集合值: Vec<值> = Vec::new();
                 if let Some(v) = 实参.first() {
                     for 迭代项 in self.迭代为列表(v)? {
+                        // 集合成员必须可哈希（CPython 语义）。
+                        self.检查可哈希(&迭代项)?;
                         if !self.集合包含项(&集合值, &迭代项)? {
                             集合值.push(迭代项);
                         }
@@ -758,6 +760,8 @@ impl 虚拟机 {
                 let mut 集合值: Vec<值> = Vec::new();
                 if let Some(v) = 实参.first() {
                     for 迭代项 in self.迭代为列表(v)? {
+                        // 冻结集合成员必须可哈希（CPython 语义）。
+                        self.检查可哈希(&迭代项)?;
                         if !self.集合包含项(&集合值, &迭代项)? {
                             集合值.push(迭代项);
                         }

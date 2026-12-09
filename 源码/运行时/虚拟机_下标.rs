@@ -255,6 +255,7 @@ impl 虚拟机 {
                 }
             }
             值::字典(d) => {
+                self.检查可哈希(下标)?;
                 if let Some(v) = d.borrow().取(下标) {
                     return Ok(v.clone());
                 }
@@ -471,6 +472,7 @@ impl 虚拟机 {
                 }
             }
             值::字典(d) => {
+                self.检查可哈希(下标)?;
                 d.borrow_mut().插入(下标.clone(), 值);
                 Ok(())
             }
@@ -541,6 +543,7 @@ impl 虚拟机 {
                 }
             }
             值::字典(d) => {
+                self.检查可哈希(下标)?;
                 if d.borrow_mut().移除(下标).is_none() {
                     let 已显示 = self.表示(下标)?;
                     return Err(self.构造运行时错误("KeyError", format!("字典里没有键 {}", 已显示)));
