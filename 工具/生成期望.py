@@ -1455,6 +1455,28 @@ conn.execute("UPDATE 人 SET 姓名 = '丙' WHERE 编号 = 1")
 print([list(r) for r in conn.execute("SELECT 姓名 FROM 人 WHERE 编号 = 1")])
 print([t[0] for t in conn.execute("select name from sqlite_master where type='table'")])"""
 
+CASES['84_堆与二分'] = """import heapq, bisect
+
+h = [5, 1, 3, 2, 4]
+heapq.heapify(h)
+print(h)
+print(heapq.heappop(h))
+heapq.heappush(h, 0)
+print(heapq.heappop(h))
+print(heapq.heappop(h))
+print(heapq.heapreplace(h, 9))
+print(heapq.heappushpop(h, 100))
+print(heapq.nsmallest(3, [9, 1, 5, 3, 7]))
+print(heapq.nlargest(2, ["甲", "丙", "乙"]))
+
+有序 = [1, 3, 3, 5]
+print(bisect.bisect_left(有序, 3))
+print(bisect.bisect_right(有序, 3))
+bisect.insort_left(有序, 3)
+bisect.insort_right(有序, 4)
+print(有序)
+print(bisect.bisect_left(有序, 3, 2))"""
+
 CASES['76_线程与网络与子进程'] = """import socket, subprocess, threading
 
 def 加一(值):
