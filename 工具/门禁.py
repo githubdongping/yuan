@@ -16,7 +16,10 @@ import subprocess
 import sys
 
 根 = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-exe = os.path.join(根, "target", "release", "源语言.exe")
+sys.path.insert(0, os.path.join(根, "工具"))
+from 平台 import 可执行, 工具目录  # noqa: E402  平台差异只有这一处
+
+exe = 可执行(根)
 结果文件 = os.path.join(根, "工具", "基准结果.txt")
 基线文件 = os.path.join(根, "工具", "基准基线.json")
 
@@ -40,8 +43,10 @@ def 跑嵌入式():
     """嵌入式主线：导出器 + C 运行时对拍（M0 反汇编 115 + M1 程序输出）。"""
     print("[嵌入式] 编译导出器并对拍 …")
     env = dict(os.environ)
-    env.setdefault("CARGO_HOME", r"D:\rust\cargo")
-    env.setdefault("RUSTUP_HOME", r"D:\rust\rustup")
+    工具 = 工具目录()
+    if 工具:  # 只有本地开发机把 rust 装在 D 盘时才兜底；CI 由 runner 自己给
+        env.setdefault("CARGO_HOME", os.path.join(工具, "cargo"))
+        env.setdefault("RUSTUP_HOME", os.path.join(工具, "rustup"))
     构建 = subprocess.run(
         ["cargo", "build", "--manifest-path", os.path.join(根, "嵌入式", "导出器", "Cargo.toml")],
         cwd=根,

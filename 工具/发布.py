@@ -30,17 +30,20 @@ for 行 in io.open("Cargo.toml", encoding="utf-8"):
         版本 = 行.split("=")[1].strip().strip('"')
         break
 
-可执行 = os.path.join("target", "release", "源语言.exe")
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__))))
+from 平台 import 后缀 as 平台后缀  # noqa: E402
+
+可执行 = os.path.join("target", "release", "源语言" + 平台后缀)
 if "--构建" in sys.argv or not os.path.exists(可执行):
     结果 = subprocess.run(["cargo", "build", "--release"])
     if 结果.returncode != 0:
         sys.exit("cargo build --release 失败")
 
 if not os.path.exists(可执行):
-    sys.exit("缺少 target/release/源语言.exe，请先 cargo build --release")
+    sys.exit("缺少 target/release/源语言%s，请先 cargo build --release" % 平台后缀)
 
 携带 = [
-    (可执行, "源语言.exe"),
+    (可执行, "源语言" + 平台后缀),
     ("README.md", "README.md"),
     ("文档/用户手册.md", "文档/用户手册.md"),
     ("文档/库参考.md", "文档/库参考.md"),
@@ -81,7 +84,7 @@ shutil.rmtree(临时, ignore_errors=True)
 os.makedirs(临时, exist_ok=True)
 with zipfile.ZipFile(zip名) as 包:
     包.extractall(临时)
-exe = os.path.join(临时, "源语言.exe")
+exe = os.path.join(临时, "源语言" + 平台后缀)
 结果 = subprocess.run([exe, os.path.join(临时, "示例", "中文示例.y")], capture_output=True)
 输出 = 结果.stdout.decode("utf-8", "replace").strip()
 if 结果.returncode != 0:

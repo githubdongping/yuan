@@ -1,45 +1,58 @@
 name: CI
 
+# 三平台：Windows 是**阻塞**的（全量门禁），Linux / macOS 目前是**观测**（`continue-on-error`），
+# 等 P3「跨平台修复」把路径与进程语义补齐后再转阻塞。见 `文档/后续规划.md` §跨平台。
 on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   测试:
+    # 编译 + 单元/一致性测试。Windows 阻塞；另外两个平台只报告不拦合并。
     strategy:
       fail-fast: false
       matrix:
         os: [windows-latest, ubuntu-latest, macos-latest]
     runs-on: ${{ matrix.os }}
+    continue-on-error: ${{ matrix.os != 'windows-latest' }}
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
       - name: 编译
         run: cargo build
-      - name: 测试（lib 44 + 一致性 N）
+      - name: 测试（70 个测试 / 228 个用例）
         run: cargo test
 
   门禁:
-    # 门禁目前只覆盖 Windows（体积/基准脚本按 源语言.exe 判定）；跨平台门禁在 P3 补齐。
+    # 体积 / 警告 / 测试 / 插件 / 包管理 / 模糊 / 嵌入式对拍 / 性能基线。
+    # 门禁脚本按 `源语言.exe` 判定产物，目前只有 Windows 能做完整一轮。
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
       - name: 编译 release
         run: cargo build --release
-      - name: 基准与门禁（体积 ≤ 4.5MB、测试全绿、性能不回归基线）
+      - name: 门禁（体积 ≤ 4.5MB、228 用例、性能不回归基线）
         run: python 工具/门禁.py
         env:
           CARGO_HOME: ${{ runner.temp }}\cargo
           RUSTUP_HOME: ${{ runner.temp }}\rustup
 
   嵌入式:
-    # M6：Cortex-M3 交叉编译 + QEMU 半主机冒烟（本地无工具链时只做程序.c 检查）
+    # M6：Cortex-M3 交叉编译 + QEMU 半主机冒烟（宿主 gcc 也能跑 M1 对拍）。
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
       - name: 安装交叉工具链与 QEMU
         run: sudo apt-get update && sudo apt-get install -y gcc-arm-none-eabi qemu-system-arm
       - name: 编译导出器

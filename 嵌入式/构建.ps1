@@ -21,7 +21,8 @@ $ErrorActionPreference = "Stop"
 $根 = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
 Set-Location $根
 
-$导出器 = "嵌入式/导出器/target/debug/导出器.exe"
+$后缀 = if ($IsWindows) { ".exe" } else { "" }
+$导出器 = "嵌入式/导出器/target/debug/导出器$后缀"
 if (-not (Test-Path $导出器)) {
     cargo build --manifest-path 嵌入式/导出器/Cargo.toml
     if ($LASTEXITCODE -ne 0) { throw "导出器编译失败" }
@@ -40,7 +41,7 @@ $运行时 = "嵌入式/运行时"
 if ($目标 -eq "主机") {
     $gcc = (Get-Command gcc -ErrorAction SilentlyContinue).Source
     if (-not $gcc) { throw "找不到 gcc（宿主目标）" }
-    $exe = Join-Path $输出目录 "程序.exe"
+    $exe = Join-Path $输出目录 "程序$后缀"
     & $gcc -std=c99 -O1 -Wall -Wextra -I $运行时 $C文件 "$运行时/sy_vm.c" "$运行时/sy_主.c" "$运行时/sy_平台_主机.c" -o $exe
     if ($LASTEXITCODE -ne 0) { throw "gcc 编译失败" }
     if ($运行) { & $exe; Write-Host "退出码：$LASTEXITCODE" }

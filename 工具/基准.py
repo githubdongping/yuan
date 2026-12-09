@@ -13,7 +13,10 @@ import sys
 import time
 
 根 = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-exe = os.path.join(根, "target", "release", "源语言.exe")
+sys.path.insert(0, os.path.join(根, "工具"))
+from 平台 import 可执行  # noqa: E402
+
+exe = 可执行(根)
 结果文件 = os.path.join(根, "工具", "基准结果.txt")
 
 用例 = {}

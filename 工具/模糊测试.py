@@ -5,9 +5,12 @@
 import random, subprocess, io, os, sys, shutil
 
 根 = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-EXE = os.path.join(根, "target", "release", "源语言.exe")
+sys.path.insert(0, os.path.join(根, "工具"))
+from 平台 import 可执行  # noqa: E402
+
+EXE = 可执行(根)
 if not os.path.exists(EXE):
-    print("缺少 target/release/源语言.exe，请先 cargo build --release")
+    print("缺少 target/release/源语言%s，请先 cargo build --release" % __import__("平台").后缀)
     sys.exit(2)
 
 用例数 = int(sys.argv[1]) if len(sys.argv) > 1 else 300

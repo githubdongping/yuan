@@ -15,7 +15,10 @@ os.chdir(根)
 gcc = os.path.join(r"D:\msys64\ucrt64\bin", "gcc.exe")
 if not os.path.exists(gcc):
     gcc = "gcc"
-导出器 = os.path.join("嵌入式", "导出器", "target", "debug", "导出器.exe")
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__))))
+from 平台 import 后缀 as 平台后缀  # noqa: E402
+
+导出器 = os.path.join("嵌入式", "导出器", "target", "debug", "导出器" + 平台后缀)
 运行时 = os.path.join("嵌入式", "运行时")
 os.makedirs("构建", exist_ok=True)
 
@@ -30,7 +33,7 @@ for 文件 in sorted(os.listdir(os.path.join("测试", "嵌入式"))):
     if 结果.returncode != 0:
         行集.append((文件, "导出失败", "", ""))
         continue
-    exe = os.path.join("构建", "内存_程序.exe")
+    exe = os.path.join("构建", "内存_程序" + 平台后缀)
     编译 = subprocess.run(
         [
             gcc, "-std=c99", "-O1", "-w", "-DSY_统计内存=1", "-I", 运行时, c,
