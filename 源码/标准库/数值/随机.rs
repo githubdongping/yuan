@@ -385,6 +385,91 @@ pub(crate) fn 随机_对数正态(_虚拟机: &mut 虚拟机, 实参: Vec<值>) 
     Ok(浮点值((均值 + 标准差 * 半径 * 角度.cos()).exp()))
 }
 
+/// gammavariate(alpha, beta)：伽马分布（Marsaglia & Tsang 方法）。
+fn 伽马样本(形状: f64) -> f64 {
+    // 要求 形状 >= 1；形状 < 1 时用「提升到 形状+1 再开方」回到原分布。
+    if 形状 < 1.0 {
+        let u = 随机单位开区间();
+        return 伽马样本(形状 + 1.0) * u.powf(1.0 / 形状);
+    }
+    let d = 形状 - 1.0 / 3.0;
+    let c = 1.0 / (9.0 * d).sqrt();
+    loop {
+        let x = 标准正态();
+        let v = 1.0 + c * x;
+        if v <= 0.0 {
+            continue;
+        }
+        let v = v * v * v;
+        let u = 随机单位开区间();
+        if u < 1.0 - 0.0331 * x * x * x * x {
+            return d * v;
+        }
+        if u.ln() < 0.5 * x * x + d * (1.0 - v + v.ln()) {
+            return d * v;
+        }
+    }
+}
+
+fn 标准正态() -> f64 {
+    let 半径 = (-2.0 * 随机单位开区间().ln()).sqrt();
+    let 角度 = 2.0 * std::f64::consts::PI * 随机单位开区间();
+    半径 * 角度.cos()
+}
+
+/// gammavariate(alpha, beta)
+pub(crate) fn 随机_伽马(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let 形状 = 数值实参(&实参, 0)?;
+    let 尺度 = 数值实参(&实参, 1)?;
+    if 形状 <= 0.0 || 尺度 <= 0.0 {
+        return Err(运行时错误::新建(
+            "ValueError",
+            "伽马分布：形状和尺度都必须大于 0",
+        ));
+    }
+    Ok(浮点值(伽马样本(形状) * 尺度))
+}
+
+/// betavariate(alpha, beta)
+pub(crate) fn 随机_贝塔(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let 甲 = 数值实参(&实参, 0)?;
+    let 乙 = 数值实参(&实参, 1)?;
+    if 甲 <= 0.0 || 乙 <= 0.0 {
+        return Err(运行时错误::新建(
+            "ValueError",
+            "贝塔分布：两个参数都必须大于 0",
+        ));
+    }
+    let 甲样本 = 伽马样本(甲);
+    let 乙样本 = 伽马样本(乙);
+    Ok(浮点值(甲样本 / (甲样本 + 乙样本)))
+}
+
+/// paretovariate(alpha)
+pub(crate) fn 随机_帕累托(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let 甲 = 数值实参(&实参, 0)?;
+    if 甲 <= 0.0 {
+        return Err(运行时错误::新建(
+            "ValueError",
+            "帕累托分布：参数必须大于 0",
+        ));
+    }
+    Ok(浮点值(1.0 / 随机单位开区间().powf(1.0 / 甲)))
+}
+
+/// weibullvariate(alpha, beta)
+pub(crate) fn 随机_威布尔(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let 甲 = 数值实参(&实参, 0)?;
+    let 乙 = 数值实参(&实参, 1)?;
+    if 甲 <= 0.0 || 乙 <= 0.0 {
+        return Err(运行时错误::新建(
+            "ValueError",
+            "威布尔分布：两个参数都必须大于 0",
+        ));
+    }
+    Ok(浮点值(甲 * (-随机单位开区间().ln()).powf(1.0 / 乙)))
+}
+
 pub(crate) fn 建随机() -> 值 {
     let mut b = 模块构建器::新建();
     b.函数("随机浮点", "random", 随机_随机浮点)
@@ -403,7 +488,11 @@ pub(crate) fn 建随机() -> 值 {
     .函数("随机位", "getrandbits", 随机_随机位)
     .函数("指数分布", "expovariate", 随机_指数分布)
     .函数("三角分布", "triangular", 随机_三角分布)
-    .函数("对数正态", "lognormvariate", 随机_对数正态);
+    .函数("对数正态", "lognormvariate", 随机_对数正态)
+    .函数("伽马分布", "gammavariate", 随机_伽马)
+    .函数("贝塔分布", "betavariate", 随机_贝塔)
+    .函数("帕累托分布", "paretovariate", 随机_帕累托)
+    .函数("威布尔分布", "weibullvariate", 随机_威布尔);
     b.完成("随机")
 }
 
