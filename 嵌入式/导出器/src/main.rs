@@ -4,6 +4,9 @@
 //!   导出器 <文件.y>                  # 打印代码对象摘要
 //!   导出器 <文件.y> --反汇编          # 打印与 `源语言.exe --反汇编` 逐字节一致的文本
 //!   导出器 <文件.y> --输出 <输出.c>   # 生成 `sy_program.h` 约定的 C 数据（M1）
+//!   导出器 <文件.y> --输出容器 <输出.sy> # 生成板载程序容器 SYPK1（板上装载用）
+
+#![allow(dead_code, non_snake_case)]
 
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
@@ -12,6 +15,10 @@ use std::process::ExitCode;
 use yuanyu::字节码::{处理器种类, 操作, 代码对象};
 use yuanyu::语法树::{一元运算, 二元运算, 比较运算};
 use yuanyu::值;
+
+#[path = "容器.rs"]
+mod 容器;
+use 容器::{写容器, 汇编, 函数项};
 
 /// 递归统计：代码对象个数、指令总数、各操作码出现次数。
 fn 汇总(
@@ -38,9 +45,10 @@ fn 操作名(操作: &操作) -> String {
 }
 
 fn 用法() {
-    eprintln!("用法：导出器 <文件.y> [--反汇编 | --输出 <输出.c> | --内存报告]");
+    eprintln!("用法：导出器 <文件.y> [--反汇编 | --输出 <输出.c> | --输出容器 <输出.sy> | --内存报告]");
     eprintln!("  --反汇编       打印与桌面 `源语言.exe --反汇编` 完全一致的反汇编文本");
     eprintln!("  --输出 <路径>  生成嵌入式运行时约定格式的 C 源码（M1 子集）");
+    eprintln!("  --输出容器 <路径>  生成板载程序容器 SYPK1（板上装载用）");
     eprintln!("  --内存报告     估算生成的静态数据与运行时堆占用");
 }
 
@@ -331,7 +339,8 @@ fn 加载模块(文件: &std::path::Path) -> Result<std::rc::Rc<代码对象>, S
         .map_err(|e| e.to_string())
 }
 
-fn 生成C(路径: &str, 根: &代码对象) -> Result<String, String> {
+/// 把程序编译成各种表：导入模块内联、名字与常量合并、指令映射。
+fn 汇编程序(路径: &str, 根: &代码对象) -> Result<汇编, String> {
     use std::collections::{BTreeMap, HashMap};
 
     let mut 全部: Vec<&代码对象> = Vec::new();
@@ -390,7 +399,6 @@ fn 生成C(路径: &str, 根: &代码对象) -> Result<String, String> {
             常量总.push(k.clone());
         }
     }
-    let (常量项, 常量附加) = 常量定义(&常量总)?;
 
     let mut 异常表: Vec<i32> = Vec::new();
     let mut 星号表: Vec<i32> = Vec::new();
@@ -438,64 +446,110 @@ fn 生成C(路径: &str, 根: &代码对象) -> Result<String, String> {
         }
     }
 
-    let mut 捕获声明: Vec<String> = Vec::new();
-    let mut 函数项: Vec<String> = Vec::new();
+    let mut 函数: Vec<函数项> = Vec::new();
     for (i, c) in 全部.iter().enumerate().skip(1) {
         let 表 = 捕获.get(&i);
-        let 表名 = match 表 {
-            Some(_) => format!("捕获表_{}", i),
-            None => "NULL".to_string(),
-        };
-        let mut 参元: Vec<usize> = Vec::new();
+        let mut 参元: Vec<u16> = Vec::new();
         for n in &c.参数名表 {
             参元.push(match c.单元变量表.iter().position(|x| x == n) {
-                Some(j) => j + 1,
+                Some(j) => (j + 1) as u16,
                 None => 0,
             });
         }
-        let 有参元 = 参元.iter().any(|x| *x != 0);
         // 参数槽：参数名表顺序 → 变量名表槽位；被内层捕获的形参不在局部表里，记 0xFFFF。
         let 参槽: Vec<u16> = c
             .参数名表
             .iter()
             .map(|n| c.变量名表.iter().position(|x| x == n).map(|j| j as u16).unwrap_or(0xFFFFu16))
             .collect();
-        let 有参槽 = !参槽.is_empty();
+        函数.push(函数项 {
+            名称: c.名称.clone(),
+            入口: 入口[i],
+            参数数: c.参数个数,
+            局部数: c.变量名表.len(),
+            自由数: c.自由变量表.len(),
+            单元数: c.单元变量表.len(),
+            捕获表: 表.map(|v| v.iter().map(|x| *x as u16).collect()),
+            参数单元: 参元,
+            参数槽: 参槽,
+        });
+    }
+
+    let mut 模块: Vec<(String, Vec<(String, usize)>)> = Vec::new();
+    for (名, 码) in 导入模块.iter() {
+        let mut 元素: Vec<(String, usize)> = Vec::new();
+        for 子 in &码.代码表 {
+            let 指针 = &**子 as *const 代码对象 as usize;
+            if let Some(id) = id映射.get(&指针) {
+                元素.push((子.名称.clone(), id - 1));
+            }
+        }
+        模块.push((名.clone(), 元素));
+    }
+
+    Ok(汇编 {
+        名表,
+        常量: 常量总,
+        操作码,
+        操作数,
+        行号,
+        函数,
+        函数数,
+        模块,
+        异常表,
+        星号表,
+    })
+}
+
+/// 生成 C 源码（M1 子集）：把各种表写成 `sy_program.h` 约定的静态数据。
+fn 生成C(路径: &str, a: &汇编) -> Result<String, String> {
+    let (常量项, 常量附加) = 常量定义(&a.常量)?;
+
+    let mut 捕获声明: Vec<String> = Vec::new();
+    let mut 函数项: Vec<String> = Vec::new();
+    for (i, f) in a.函数.iter().enumerate() {
+        let 全局 = i + 1; /* 函数表下标 = 全局 id - 1（0 是模块体） */
+        let 有参元 = f.参数单元.iter().any(|x| *x != 0);
+        let 有参槽 = !f.参数槽.is_empty();
         if 有参元 {
             捕获声明.push(format!(
                 "static const unsigned short 参数单元_{}[] = {{ {} }};",
-                i,
-                参元.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(", ")
+                全局,
+                f.参数单元.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(", ")
             ));
         }
         if 有参槽 {
             捕获声明.push(format!(
                 "static const unsigned short 参数槽_{}[] = {{ {} }};",
-                i,
-                参槽.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(", ")
+                全局,
+                f.参数槽.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(", ")
             ));
         }
-        if let Some(项) = 表 {
+        if let Some(表) = &f.捕获表 {
             捕获声明.push(format!(
                 "static const unsigned short 捕获表_{}[] = {{ {} }};",
-                i,
-                if 项.is_empty() { "0".to_string() } else { 项.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(", ") }
+                全局,
+                if 表.is_empty() {
+                    "0".to_string()
+                } else {
+                    表.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(", ")
+                }
             ));
         }
         函数项.push(format!(
             "{{ .入口 = {}, .参数数 = {}, .局部数 = {}, .自由数 = {}, .单元数 = {}, .捕获数 = {}, .捕获表 = {}, .参数单元 = {}, .参数单元数 = {}, .参数槽 = {}, .参数槽数 = {}, .名称 = {} }}",
-            入口[i],
-            c.参数个数,
-            c.变量名表.len(),
-            c.自由变量表.len(),
-            c.单元变量表.len(),
-            表.map(|v| v.len()).unwrap_or(0),
-            表名,
-            if 有参元 { format!("参数单元_{}", i) } else { "NULL".to_string() },
-            if 有参元 { 参元.len() } else { 0 },
-            if 有参槽 { format!("参数槽_{}", i) } else { "NULL".to_string() },
-            参槽.len(),
-            c文本(&c.名称)
+            f.入口,
+            f.参数数,
+            f.局部数,
+            f.自由数,
+            f.单元数,
+            f.捕获表.as_ref().map(|v| v.len()).unwrap_or(0),
+            if f.捕获表.is_some() { format!("捕获表_{}", 全局) } else { "NULL".to_string() },
+            if 有参元 { format!("参数单元_{}", 全局) } else { "NULL".to_string() },
+            if 有参元 { f.参数单元.len() } else { 0 },
+            if 有参槽 { format!("参数槽_{}", 全局) } else { "NULL".to_string() },
+            f.参数槽.len(),
+            c文本(&f.名称)
         ));
     }
     if 函数项.is_empty() {
@@ -507,13 +561,10 @@ fn 生成C(路径: &str, 根: &代码对象) -> Result<String, String> {
 
     let mut 模块项声明: Vec<String> = Vec::new();
     let mut 模块表项: Vec<String> = Vec::new();
-    for (i, (名, 码)) in 导入模块.iter().enumerate() {
+    for (i, (名, 元素表)) in a.模块.iter().enumerate() {
         let mut 元素: Vec<String> = Vec::new();
-        for 子 in &码.代码表 {
-            let 指针 = &**子 as *const 代码对象 as usize;
-            if let Some(id) = id映射.get(&指针) {
-                元素.push(format!("{{ {}, {} }}", c文本(&子.名称), id - 1));
-            }
+        for (子名, 序号) in 元素表 {
+            元素.push(format!("{{ {}, {} }}", c文本(子名), 序号));
         }
         模块项声明.push(format!(
             "static const sy_模块项 模块项_{}[] = {{ {} }};",
@@ -524,7 +575,7 @@ fn 生成C(路径: &str, 根: &代码对象) -> Result<String, String> {
                 元素.join(", ")
             }
         ));
-        模块表项.push(format!("{{ {}, {}, 模块项_{} }}", c文本(名), 元素.len(), i));
+        模块表项.push(format!("{{ {}, {}, 模块项_{} }}", c文本(名), 元素表.len(), i));
     }
 
     let mut 出 = String::new();
@@ -535,27 +586,27 @@ fn 生成C(路径: &str, 根: &代码对象) -> Result<String, String> {
     let _ = writeln!(
         出,
         "static const char* const 名表[] = {{ {} }};",
-        if 名表.is_empty() {
+        if a.名表.is_empty() {
             "空指针".to_string()
         } else {
-            名表.iter().map(|n| c文本(n)).collect::<Vec<_>>().join(", ")
+            a.名表.iter().map(|n| c文本(n)).collect::<Vec<_>>().join(", ")
         }
     );
     let _ = writeln!(出, "static const sy_值 常量表[] = {{ {} }};", 常量项.join(", "));
     let _ = writeln!(
         出,
         "static const unsigned char 操作码表[] = {{ {} }};",
-        操作码.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(", ")
+        a.操作码.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(", ")
     );
     let _ = writeln!(
         出,
         "static const int 操作数表[] = {{ {} }};",
-        操作数.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(", ")
+        a.操作数.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(", ")
     );
     let _ = writeln!(
         出,
         "static const int 行表[] = {{ {} }};",
-        行号.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(", ")
+        a.行号.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(", ")
     );
     for 行 in &捕获声明 {
         let _ = writeln!(出, "{}", 行);
@@ -568,43 +619,43 @@ fn 生成C(路径: &str, 根: &代码对象) -> Result<String, String> {
     } else {
         let _ = writeln!(出, "static const sy_模块 模块表[] = {{ {} }};", 模块表项.join(", "));
     }
-    if 异常表.is_empty() {
+    if a.异常表.is_empty() {
         let _ = writeln!(出, "static const int 异常表[] = {{ 0 }};");
     } else {
         let _ = writeln!(
             出,
             "static const int 异常表[] = {{ {} }};",
-            异常表.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(", ")
+            a.异常表.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(", ")
         );
     }
-    if 星号表.is_empty() {
+    if a.星号表.is_empty() {
         let _ = writeln!(出, "static const int 星号表[] = {{ 0 }};");
     } else {
         let _ = writeln!(
             出,
             "static const int 星号表[] = {{ {} }};",
-            星号表.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(", ")
+            a.星号表.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(", ")
         );
     }
     let _ = writeln!(出, "static const sy_函数 函数表[] = {{ {} }};", 函数项.join(", "));
     let _ = writeln!(出);
     let _ = writeln!(出, "const sy_程序 SY_主程序 = {{");
     let _ = writeln!(出, "    .名表 = 名表,");
-    let _ = writeln!(出, "    .名字数 = {},", 名表.len());
+    let _ = writeln!(出, "    .名字数 = {},", a.名表.len());
     let _ = writeln!(出, "    .常量表 = 常量表,");
-    let _ = writeln!(出, "    .常量数 = {},", 常量总.len());
+    let _ = writeln!(出, "    .常量数 = {},", a.常量.len());
     let _ = writeln!(出, "    .操作码 = 操作码表,");
     let _ = writeln!(出, "    .操作数 = 操作数表,");
     let _ = writeln!(出, "    .行号 = 行表,");
-    let _ = writeln!(出, "    .指令数 = {},", 操作码.len());
+    let _ = writeln!(出, "    .指令数 = {},", a.操作码.len());
     let _ = writeln!(出, "    .函数表 = 函数表,");
-    let _ = writeln!(出, "    .函数数 = {},", 函数数);
+    let _ = writeln!(出, "    .函数数 = {},", a.函数数);
     let _ = writeln!(出, "    .模块表 = 模块表,");
-    let _ = writeln!(出, "    .模块数 = {},", 导入模块.len());
+    let _ = writeln!(出, "    .模块数 = {},", a.模块.len());
     let _ = writeln!(出, "    .异常表 = 异常表,");
-    let _ = writeln!(出, "    .异常项数 = {},", 异常表.len() / 4);
+    let _ = writeln!(出, "    .异常项数 = {},", a.异常表.len() / 4);
     let _ = writeln!(出, "    .星号表 = 星号表,");
-    let _ = writeln!(出, "    .星号项数 = {},", 星号表.len() / 4);
+    let _ = writeln!(出, "    .星号项数 = {},", a.星号表.len() / 4);
     let _ = writeln!(出, "}};");
     Ok(出)
 }
@@ -706,16 +757,24 @@ fn main() -> ExitCode {
     let mut 要内存报告 = false;
     let mut 输出路径: Option<String> = None;
     let mut 等输出 = false;
+    let mut 容器路径: Option<String> = None;
+    let mut 等容器 = false;
     for a in &实参 {
         if 等输出 {
             输出路径 = Some(a.clone());
             等输出 = false;
             continue;
         }
+        if 等容器 {
+            容器路径 = Some(a.clone());
+            等容器 = false;
+            continue;
+        }
         match a.as_str() {
             "--反汇编" | "--dis" => 要反汇编 = true,
             "--内存报告" | "--mem" => 要内存报告 = true,
             "--输出" | "-o" => 等输出 = true,
+            "--输出容器" | "--容器" | "--sy" => 等容器 = true,
             "-h" | "--帮助" | "--help" => {
                 用法();
                 return ExitCode::SUCCESS;
@@ -730,6 +789,10 @@ fn main() -> ExitCode {
     }
     if 等输出 {
         eprintln!("错误：--输出 需要一个路径");
+        return ExitCode::FAILURE;
+    }
+    if 等容器 {
+        eprintln!("错误：--输出容器 需要一个路径");
         return ExitCode::FAILURE;
     }
 
@@ -762,8 +825,32 @@ fn main() -> ExitCode {
         }
     };
 
+    if let Some(输出) = 容器路径 {
+        let 表 = match 汇编程序(&路径, &代码值) {
+            Ok(a) => a,
+            Err(e) => {
+                eprintln!("导出失败：{}", e);
+                return ExitCode::FAILURE;
+            }
+        };
+        match 写容器(&表) {
+            Ok(字节) => {
+                if let Err(e) = std::fs::write(&输出, 字节) {
+                    eprintln!("错误：写不了 {}：{}", 输出, e);
+                    return ExitCode::FAILURE;
+                }
+                println!("已生成：{}", 输出);
+                return ExitCode::SUCCESS;
+            }
+            Err(e) => {
+                eprintln!("导出失败：{}", e);
+                return ExitCode::FAILURE;
+            }
+        }
+    }
+
     if let Some(输出) = 输出路径 {
-        match 生成C(&路径, &代码值) {
+        match 汇编程序(&路径, &代码值).and_then(|a| 生成C(&路径, &a)) {
             Ok(文本) => {
                 if let Err(e) = std::fs::write(&输出, 文本) {
                     eprintln!("错误：写不了 {}：{}", 输出, e);
