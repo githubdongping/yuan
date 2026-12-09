@@ -36,17 +36,20 @@ from 平台 import 后缀 as 平台后缀  # noqa: E402
 
 可执行 = os.path.join("target", "release", "源语言" + 平台后缀)
 源包可执行 = os.path.join("target", "release", "源包" + 平台后缀)
+源包库可执行 = os.path.join("target", "release", "源包库" + 平台后缀)
 if "--构建" in sys.argv or not os.path.exists(可执行):
     结果 = subprocess.run(["cargo", "build", "--release"])
     if 结果.returncode != 0:
         sys.exit("cargo build --release 失败")
 
 if not os.path.exists(可执行):
-    sys.exit("缺少 target/release/源语言%s 或 源包%s，请先 cargo build --release" % (平台后缀, 平台后缀))
+    sys.exit("缺少 target/release/源语言%s、源包%s 或 源包库%s，请先 cargo build --release"
+         % (平台后缀, 平台后缀, 平台后缀))
 
 携带 = [
     (可执行, "源语言" + 平台后缀),
     (源包可执行, "源包" + 平台后缀),
+    (源包库可执行, "源包库" + 平台后缀),
     ("README.md", "README.md"),
     ("文档/用户手册.md", "文档/用户手册.md"),
     ("文档/库参考.md", "文档/库参考.md"),
@@ -80,7 +83,7 @@ if 结果.returncode != 0:
 携带.append((os.path.join(示例输出目录, 示例包名), "源包/" + 示例包名))
 
 # ---- 给发布目录里的 .yb 建仓库索引（用户拿到包就能 源包 搜索/安装）----
-结果 = subprocess.run([源包可执行, "索引", 示例输出目录], capture_output=True)
+结果 = subprocess.run([源包库可执行, "索引", 示例输出目录], capture_output=True)
 if 结果.returncode != 0:
     sys.exit("示例源包建索引失败：" + 结果.stderr.decode("utf-8", "replace"))
 携带.append((os.path.join(示例输出目录, "索引.json"), "源包/索引.json"))

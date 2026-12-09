@@ -149,14 +149,55 @@ pub fn 缓存目录() -> PathBuf {
     配置目录().join("缓存")
 }
 
-/// 默认索引地址：环境变量 `源包索引` → 配置 `索引地址`。
-pub fn 索引地址() -> Option<String> {
-    if let Ok(值) = std::env::var("源包索引") {
-        if !值.trim().is_empty() {
-            return Some(值.trim().to_string());
+/// 「准备一个真的能用的缓存目录」。
+///
+/// 缓存只是省一次下载，**不该让安装失败**：用户目录不可写（沙盒、只读盘、权限很严的机器）
+/// 时依次退到 `<安装根>\.源包缓存`、系统临时目录、当前目录，并打一行提示说明换到哪了。
+pub fn 准备缓存() -> PathBuf {
+    let 首选 = 缓存目录();
+    if std::fs::create_dir_all(&首选).is_ok() {
+        return 首选;
+    }
+    let mut 候选: Vec<PathBuf> = vec![
+        crate::包管理::包根().join(".源包缓存"),
+        std::env::temp_dir().join("源包缓存"),
+    ];
+    候选.dedup();
+    for 目录 in 候选 {
+        if std::fs::create_dir_all(&目录).is_ok() {
+            eprintln!(
+                "提示：缓存目录 {} 建不了，改用 {}（不影响安装，只是换个地方放下载的包）",
+                首选.display(),
+                目录.display()
+            );
+            return 目录;
         }
     }
-    取配置项("索引地址")
+    eprintln!("提示：找不到可写的缓存目录，下载的包就放在当前目录");
+    PathBuf::from(".")
+}
+
+/// `源包库 服务` 的默认端口：客户端默认索引地址就指向它，两边对得上才开箱能装。
+pub const 默认端口: u16 = 23543;
+
+/// 编译期可覆盖的默认索引地址（环境变量 `源包默认索引` 优先，方便内网/自建仓库）。
+pub fn 默认索引地址() -> String {
+    if let Ok(值) = std::env::var("源包默认索引") {
+        if !值.trim().is_empty() {
+            return 值.trim().to_string();
+        }
+    }
+    format!("http://127.0.0.1:{}/simple", 默认端口)
+}
+
+/// 索引地址：环境变量 `源包索引` → 配置 `索引地址` → 默认地址（本机 源包库）。
+pub fn 索引地址() -> String {
+    if let Ok(值) = std::env::var("源包索引") {
+        if !值.trim().is_empty() {
+            return 值.trim().to_string();
+        }
+    }
+    取配置项("索引地址").unwrap_or_else(默认索引地址)
 }
 
 /// 信任的主机（明文 http 需要）：环境变量 `源包信任主机` → 配置 `信任主机`。

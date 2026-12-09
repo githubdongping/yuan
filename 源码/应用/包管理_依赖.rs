@@ -668,24 +668,76 @@ pub fn 安装带依赖(
     }
 }
 
-/// 依赖的查找来源：远程仓库（线上的索引）与/或本地仓库目录。
+/// 依赖的查找来源：线上索引（懒连接）与/或本地仓库目录。
 ///
-/// 远程优先、本地兜底：`-i http://…` 指定了线上索引时，包从线上取；
-/// 线上没有的（比如只在本机的实验包），还能从本地仓库目录里找到。
+/// **懒连接**是关键：默认索引地址永远有值，但本机 `源包库` 可能根本没起，
+/// 这时装本地目录、本地仓库里的包不应该因为「连不上 127.0.0.1:23543」而失败。
+/// 只有真的要从线上取包时，才去拉索引。
 #[derive(Default)]
 pub struct 仓库源 {
-    /// 远程仓库（优先）。
-    pub 远程: Option<远程仓库>,
-    /// 本地仓库目录（远程找不到时的兜底）。
+    /// 已打开的线上索引（第一次真的要用时才连）。
+    远程: std::sync::Mutex<Option<远程仓库>>,
+    /// 线上索引地址（没给就是纯本地）。
+    基址: Option<String>,
+    /// 下载缓存目录。
+    缓存: PathBuf,
+    /// 本地仓库目录（线上找不到时的兜底，也是纯本地时的唯一来源）。
     pub 本地: Option<PathBuf>,
 }
 
 impl 仓库源 {
+    /// 纯本地仓库。
+    pub fn 本地(目录: PathBuf) -> Self {
+        Self {
+            本地: Some(目录),
+            ..Self::default()
+        }
+    }
+
+    /// 本地仓库 + 线上索引（线上索引第一次用到时才连）。
+    pub fn 在线(基址: &str, 缓存: PathBuf, 本地: Option<PathBuf>) -> Self {
+        Self {
+            远程: std::sync::Mutex::new(None),
+            基址: Some(基址.trim_end_matches('/').to_string()),
+            缓存,
+            本地,
+        }
+    }
+
+    /// 已经打开的线上索引（比如升级时顺手开过了）。
+    pub fn 已开(远程: 远程仓库, 本地: Option<PathBuf>) -> Self {
+        Self {
+            基址: Some(远程.基址.clone()),
+            缓存: 远程.缓存.clone(),
+            远程: std::sync::Mutex::new(Some(远程)),
+            本地,
+        }
+    }
+
+    /// 取线上索引（惰性打开并记住结果）。
+    fn 取远程(&self) -> Option<Result<远程仓库, String>> {
+        let 基址 = self.基址.as_ref()?;
+        let mut 门 = match self.远程.lock() {
+            Ok(门) => 门,
+            Err(毒) => 毒.into_inner(),
+        };
+        if let Some(远) = 门.as_ref() {
+            return Some(Ok(远.clone()));
+        }
+        match 远程仓库::打开(基址, self.缓存.clone()) {
+            Ok(远) => {
+                *门 = Some(远.clone());
+                Some(Ok(远))
+            }
+            Err(错) => Some(Err(错)),
+        }
+    }
+
     /// 找一个满足约束的包：返回 `(本地路径, 版本)`。
     pub fn 找(&self, 名称: &str, 约束: &str) -> Result<(PathBuf, String), String> {
         let mut 错 = Vec::new();
-        if let Some(远) = &self.远程 {
-            match 远.下载(名称, 约束) {
+        if let Some(结果) = self.取远程() {
+            match 结果.and_then(|远| 远.下载(名称, 约束)) {
                 Ok(好) => return Ok(好),
                 Err(e) => 错.push(e),
             }
@@ -706,8 +758,8 @@ impl 仓库源 {
     /// 出错时怎么描述这个来源。
     pub fn 说明(&self) -> String {
         let mut 段 = Vec::new();
-        if let Some(远) = &self.远程 {
-            段.push(format!("索引 {}", 远.基址));
+        if let Some(基址) = &self.基址 {
+            段.push(format!("索引 {}", 基址));
         }
         if let Some(目录) = &self.本地 {
             段.push(format!("仓库 {}", 目录.display()));
@@ -754,6 +806,7 @@ fn 读包版本(来源: &Path) -> String {
 }
 
 /// 远程仓库：一份 JSON 索引 + 一堆 `.yb` 下载链接（借鉴 pip 的 simple index）。
+#[derive(Clone)]
 pub struct 远程仓库 {
     /// 基址（如 `http://192.168.1.5:8080/simple`）。
     pub 基址: String,
@@ -1024,7 +1077,7 @@ mod 测试 {
         let 消息 = 安装带依赖(
             &安装根,
             &算数包,
-            &仓库源 { 远程: None, 本地: Some(仓库.clone()) },
+            &仓库源::本地(仓库.clone()),
             &mut Vec::new(),
         )
         .unwrap();
@@ -1052,7 +1105,7 @@ mod 测试 {
         let 包 = 仓库.join("缺件-0.1.0.yb");
         super::super::打包(&来源, &包).unwrap();
         建索引(&仓库).unwrap();
-        let 错 = 安装带依赖(&根.join("包根"), &包, &仓库源 { 远程: None, 本地: Some(仓库.clone()) }, &mut Vec::new()).unwrap_err();
+        let 错 = 安装带依赖(&根.join("包根"), &包, &仓库源::本地(仓库.clone()), &mut Vec::new()).unwrap_err();
         assert!(错.contains("缺少依赖"), "{}", 错);
         let _ = std::fs::remove_dir_all(&根);
     }
@@ -1071,7 +1124,7 @@ mod 测试 {
         super::super::打包(&甲, &甲包).unwrap();
         super::super::打包(&乙, &乙包).unwrap();
         建索引(&仓库).unwrap();
-        let 错 = 安装带依赖(&根.join("包根"), &甲包, &仓库源 { 远程: None, 本地: Some(仓库.clone()) }, &mut Vec::new()).unwrap_err();
+        let 错 = 安装带依赖(&根.join("包根"), &甲包, &仓库源::本地(仓库.clone()), &mut Vec::new()).unwrap_err();
         assert!(错.contains("依赖成环"), "{}", 错);
         let _ = std::fs::remove_dir_all(&根);
     }
