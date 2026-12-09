@@ -1095,7 +1095,7 @@ fn 扩展路径表() -> &'static std::sync::Mutex<Vec<String>> {
 }
 
 fn 装载扩展(虚机: &mut yuanyu::虚拟机::虚拟机) {
-    let mut 模块集 = Vec::new();
+    let mut 模块集: Vec<(String, yuanyu::值)> = Vec::new();
     if let Ok(自身路径) = std::env::current_exe() {
         if let Some(目录) = 自身路径.parent() {
             模块集.extend(yuanyu::扩展加载::加载目录(&目录.join("扩展")));
@@ -1114,15 +1114,18 @@ fn 装载扩展(虚机: &mut yuanyu::虚拟机::虚拟机) {
             Err(e) => eprintln!("[扩展] {}", e),
         }
     }
-    for (名称, 模块值) in 模块集 {
-        虚机.解释器.模块表.borrow_mut().insert(名称, 模块值);
-    }
     // 插件（第一方模块外置）：<exe目录>\插件、当前目录\插件、源语言插件路径。
+    // 插件排在扩展后面：同名时插件覆盖扩展（更贴近用户手边的改动）。
     let 程序目录 = std::env::current_exe()
         .ok()
         .and_then(|p| p.parent().map(|x| x.to_path_buf()));
-    for (名称, 模块值) in yuanyu::插件加载::加载全部(程序目录.as_deref()) {
-        虚机.解释器.模块表.borrow_mut().insert(名称, 模块值);
+    模块集.extend(yuanyu::插件加载::加载全部(程序目录.as_deref()));
+    // 这些模块已经构建好，做成一个前置查找器交给虚拟机的查找器链：
+    // 先于内建模块与磁盘文件被询问，所以插件能覆盖同名标准库模块。
+    if !模块集.is_empty() {
+        虚机.加前置查找器(Box::new(
+            yuanyu::虚拟机::导入器::预置模块查找器::新建(模块集),
+        ));
     }
 }
 

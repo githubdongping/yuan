@@ -4259,6 +4259,13 @@ except ModuleNotFoundError:
 print(int(len(sys.meta_path) >= 1))
 """
 
+CASES["237_查找器链来源"] = r"""import sys
+import math
+
+print(int(len(sys.meta_path) >= 2))
+print(math.sqrt(9))
+"""
+
 for name, code in CASES.items():
     src = os.path.join(tmp, name + '.py')
     io.open(src, 'w', encoding='utf-8', newline='').write(code)
