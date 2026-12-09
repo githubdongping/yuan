@@ -23,18 +23,32 @@ import sys
 根 = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 工作流 = os.path.join(根, ".github", "workflows", "ci.yml")
 
+
+def 找嵌入式():
+    """嵌入式已拆成独立项目：环境变量 → 本仓库 嵌入式/ → 兄弟目录 ../源语言嵌入式。"""
+    候选 = []
+    if os.environ.get("源语言嵌入式"):
+        候选.append(os.environ["源语言嵌入式"])
+    候选.append(os.path.join(根, "嵌入式"))
+    候选.append(os.path.join(os.path.dirname(根), "源语言嵌入式"))
+    return next((p for p in 候选 if os.path.isdir(os.path.join(p, "导出器"))), None)
+
 # 工作流里需要真实存在的仓库内路径（新增步骤时顺手加进来）
 必须存在 = [
     "测试/嵌入式/050_串口打印.y",
-    "嵌入式/板级/qemu/链接.ld",
-    "嵌入式/板级/qemu/平台.c",
-    "嵌入式/板级/qemu/启动.c",
-    "嵌入式/运行时/sy_vm.c",
-    "嵌入式/运行时/sy_主.c",
-    "嵌入式/运行时/sy_program.h",
-    "嵌入式/运行时/sy_config.h",
-    "嵌入式/导出器/Cargo.toml",
     "工具/门禁.py",
+]
+
+# 嵌入式独立项目里必须有的文件（有那个目录才检查）
+嵌入式必须存在 = [
+    "板级/qemu/链接.ld",
+    "板级/qemu/平台.c",
+    "板级/qemu/启动.c",
+    "运行时/sy_vm.c",
+    "运行时/sy_主.c",
+    "运行时/sy_program.h",
+    "运行时/sy_config.h",
+    "导出器/Cargo.toml",
 ]
 
 # 本机能演的步骤：与 ci.yml 里的命令保持一致（改工作流时同步改这里）
@@ -62,12 +76,19 @@ def 读工作流():
 
 def 检查路径():
     缺 = [相对 for 相对 in 必须存在 if not os.path.exists(os.path.join(根, 相对))]
+    嵌入式 = 找嵌入式()
+    if 嵌入式:
+        缺 += [
+            os.path.join(嵌入式, 相对)
+            for 相对 in 嵌入式必须存在
+            if not os.path.exists(os.path.join(嵌入式, 相对))
+        ]
     if 缺:
         print("[2/4] 路径检查 … 失败")
         for 相对 in 缺:
             print("      缺：%s" % 相对)
         return False
-    print("[2/4] 路径检查 … 通过（%d 个路径）" % len(必须存在))
+    print("[2/4] 路径检查 … 通过（%d 个路径）" % (len(必须存在) + (len(嵌入式必须存在) if 嵌入式 else 0)))
     return True
 
 
@@ -92,10 +113,14 @@ def 跑本地步骤():
 
 
 def 嵌入式步骤():
+    嵌入式 = 找嵌入式()
+    if 嵌入式 is None:
+        print("[4/4] 嵌入式作业 … 跳过（已拆为独立项目，本机没有源码）")
+        return True
     if not (shutil.which("arm-none-eabi-gcc") and shutil.which("qemu-system-arm")):
         print("[4/4] 嵌入式作业 … 跳过（本机没有 arm-none-eabi-gcc / qemu-system-arm，交给 CI 的 ubuntu 作业）")
         return True
-    导出器 = os.path.join(根, "嵌入式", "导出器", "target", "debug", "导出器")
+    导出器 = os.path.join(嵌入式, "target", "debug", "导出器")
     构建 = os.path.join(根, "构建", "嵌入式")
     os.makedirs(构建, exist_ok=True)
     程序c = os.path.join(构建, "程序.c")
@@ -105,13 +130,13 @@ def 嵌入式步骤():
         ("交叉编译", [
             "arm-none-eabi-gcc", "-std=c99", "-O2", "-mcpu=cortex-m3", "-mthumb",
             "-ffreestanding", "-nostartfiles",
-            "-I", os.path.join("嵌入式", "运行时"),
-            "-T", os.path.join("嵌入式", "板级", "qemu", "链接.ld"),
+            "-I", os.path.join(嵌入式, "运行时"),
+            "-T", os.path.join(嵌入式, "板级", "qemu", "链接.ld"),
             程序c,
-            os.path.join("嵌入式", "运行时", "sy_vm.c"),
-            os.path.join("嵌入式", "运行时", "sy_主.c"),
-            os.path.join("嵌入式", "板级", "qemu", "平台.c"),
-            os.path.join("嵌入式", "板级", "qemu", "启动.c"),
+            os.path.join(嵌入式, "运行时", "sy_vm.c"),
+            os.path.join(嵌入式, "运行时", "sy_主.c"),
+            os.path.join(嵌入式, "板级", "qemu", "平台.c"),
+            os.path.join(嵌入式, "板级", "qemu", "启动.c"),
             "--specs=nano.specs", "-Wl,--gc-sections", "-o", 程序elf,
         ]),
     ]
