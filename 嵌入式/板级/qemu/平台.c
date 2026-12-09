@@ -11,8 +11,14 @@
 
 #include "sy_平台.h"
 
+/* mps2-an385 上两个 PL011：UART0 在 0x40004000、UART1 在 0x40005000。
+ * `-nographic` 会把「串口 0」接到 stdio，但不同 QEMU 版本/dtb 里 serial0 到底是
+ * UART0 还是 UART1 并不统一，所以**两个都写**：写错的那个外设存在但没人读，无副作用。
+ */
 #define UART0_DR (*(volatile unsigned int *)0x40004000u)
 #define UART0_FR (*(volatile unsigned int *)0x40004018u)
+#define UART1_DR (*(volatile unsigned int *)0x40005000u)
+#define UART1_FR (*(volatile unsigned int *)0x40005018u)
 #define FR_TXFF (1u << 5)
 
 void 板级_初始化(void) {}
@@ -26,6 +32,7 @@ void 板级_写(const char *文本, unsigned 长度) {
             if (++等待 > 1000000u) break;
         }
         UART0_DR = (unsigned char)文本[i];
+        UART1_DR = (unsigned char)文本[i];
     }
 }
 

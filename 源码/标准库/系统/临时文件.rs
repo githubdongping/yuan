@@ -1,4 +1,8 @@
 // -- 临时文件（tempfile 轻量） --------------------------------------------
+//
+// 基准目录走 `crate::临时区::根()` 而不是 `std::env::temp_dir()`：系统 Temp
+// 在某些环境（受限终端、CI 沙箱）里能建目录却不能写文件，直接用它会让
+// 「建临时目录」这种与权限无关的事失败。临时区会先探测可写性再给出路径。
 
 use super::*;
 thread_local! {
@@ -8,7 +12,7 @@ thread_local! {
 
 /// 建一个临时目录，返回它的路径。
 pub(crate) fn 临时文件_建临时目录(_虚拟机: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行时错误> {
-    let 基准 = std::env::temp_dir();
+    let 基准 = crate::临时区::根();
     let 时间戳 = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_nanos())
@@ -25,7 +29,7 @@ pub(crate) fn 临时文件_建临时目录(_虚拟机: &mut 虚拟机, _args: Ve
 
 /// 建一个临时文件，返回它的路径（内容为空）。
 pub(crate) fn 临时文件_命名临时文件(_虚拟机: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行时错误> {
-    let 基准 = std::env::temp_dir();
+    let 基准 = crate::临时区::根();
     let 时间戳 = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_nanos())
@@ -41,7 +45,7 @@ pub(crate) fn 临时文件_命名临时文件(_虚拟机: &mut 虚拟机, _args:
 /// 临时目录的名字（不真的建目录）。
 pub(crate) fn 临时文件_临时目录(_虚拟机: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行时错误> {
     Ok(文本值(
-        std::env::temp_dir().to_string_lossy().into_owned(),
+        crate::临时区::根().to_string_lossy().into_owned(),
     ))
 }
 

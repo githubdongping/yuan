@@ -87,8 +87,16 @@ void *_sbrk(int 增量) {
 
 void sy_reset(void) {
     unsigned long *p;
+#ifdef SY_调试启动
+    /* 只有显式定义了 SY_调试启动 才输出（CI 的 QEMU 冒烟用）：
+     * 用来区分「根本没跑到复位处理」和「跑到了但后面出错」。 */
+    板级_写("BOOT\n", 5);
+#endif
     for (p = &__data_start; p < &__data_end; p++) *p = *(&__data_load + (p - &__data_start));
     for (p = &__bss_start; p < &__bss_end; p++) *p = 0;
+#ifdef SY_调试启动
+    板级_写("INIT\n", 5);
+#endif
     sy_入口();
     _exit(0);
 }

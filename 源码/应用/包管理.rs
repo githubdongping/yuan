@@ -544,7 +544,7 @@ pub fn 满足约束(版本: &str, 约束: &str) -> bool {
 pub fn 安装压缩包(根: &Path, 包文件: &Path) -> Result<String, String> {
     let 数据 = std::fs::read(包文件).map_err(|e| format!("读压缩包失败：{}", e))?;
     let 文件 = 解开压缩包(&数据)?;
-    let 临时 = std::env::temp_dir().join(format!(
+    let 临时 = crate::临时区::根().join(format!(
         "源语言_解开_{}_{}",
         std::process::id(),
         std::time::SystemTime::now()
@@ -670,7 +670,7 @@ mod 测试 {
     use super::*;
 
     fn 临时根(标记: &str) -> PathBuf {
-        let 目录 = std::env::temp_dir().join(format!(
+        let 目录 = crate::临时区::根().join(format!(
             "源语言_包测试_{}_{}",
             std::process::id(),
             标记

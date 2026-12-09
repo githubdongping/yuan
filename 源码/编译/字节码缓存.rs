@@ -468,7 +468,7 @@ mod 版本测试 {
     /// 「当前 + 1」，读缓存应当直接返回 `None`，而不是继续解析负载。
     #[test]
     fn 编译器版本不符即作废() {
-        let 目录 = std::env::temp_dir().join("源语言_缓存版本测试");
+        let 目录 = crate::临时区::根().join("源语言_缓存版本测试");
         std::fs::create_dir_all(&目录).unwrap();
         let 路径 = 目录.join("版本.yc");
         let 源码 = "打印(1)\n".as_bytes();

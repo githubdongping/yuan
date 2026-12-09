@@ -151,7 +151,7 @@ jobs:
             -I 嵌入式/运行时 -T 嵌入式/板级/qemu/链接.ld \
             构建/嵌入式/程序.c 嵌入式/运行时/sy_vm.c 嵌入式/运行时/sy_主.c \
             嵌入式/板级/qemu/平台.c 嵌入式/板级/qemu/启动.c \
-            --specs=nano.specs -lm -Wl,--gc-sections -o 构建/嵌入式/程序.elf 2>&1 | tee 交叉编译.log || {
+            --specs=nano.specs -lm -DSY_调试启动 -Wl,--gc-sections -o 构建/嵌入式/程序.elf 2>&1 | tee 交叉编译.log || {
             echo "::error::交叉编译失败，错误行如下："
             grep -n -i -E "error:|错误|undefined reference|cannot find" 交叉编译.log | head -30 | tr -d '\r' | while IFS= read -r l; do echo "::error::$l"; done
             echo "::error::—— 末尾 10 行 ——"
@@ -163,9 +163,11 @@ jobs:
         shell: bash
         run: |
           timeout 30 qemu-system-arm -machine mps2-an385 -cpu cortex-m3 \
+            -d guest_errors,int,unimp -D 构建/嵌入式/qemu.log \
             -kernel 构建/嵌入式/程序.elf -nographic -monitor none \
             > 构建/嵌入式/输出.txt || true
           cat 构建/嵌入式/输出.txt
+          echo "输出字节=$(wc -c < 构建/嵌入式/输出.txt)"
           if ! grep -q "1..10 = 55" 构建/嵌入式/输出.txt; then
             { arm-none-eabi-readelf -hls 构建/嵌入式/程序.elf
               echo "--- 向量表 ---"
@@ -174,7 +176,8 @@ jobs:
               arm-none-eabi-nm 构建/嵌入式/程序.elf | grep -E "sy_reset|sy_主|__stack_top|__data_start|__bss_start|__data_load"
             } > 构建/嵌入式/elf.log 2>&1 || true
             python 工具/CI注记.py 构建/嵌入式/elf.log "ELF 概览" 1500 || true
-            python 工具/CI注记.py 构建/嵌入式/输出.txt "半主机输出" 500 || true
+            python 工具/CI注记.py 构建/嵌入式/输出.txt "串口输出" 500 || true
+            python 工具/CI注记.py 构建/嵌入式/qemu.log "QEMU 事件日志" 1500 || true
             echo "::error::输出里没有 1..10 = 55；输出字节=$(wc -c < 构建/嵌入式/输出.txt)"
             exit 1
           fi
