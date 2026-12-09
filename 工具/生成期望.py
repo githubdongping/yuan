@@ -1548,6 +1548,30 @@ print(分派(甲()))
 print(分派(乙()))
 """
 
+CASES['248_大小比较'] = """import functools
+
+
+@functools.total_ordering
+class 学生:
+    def __init__(self, 分):
+        self.分 = 分
+
+    def __lt__(self, other):
+        return self.分 < other.分
+
+
+甲, 乙, 丙 = 学生(90), 学生(80), 学生(70)
+print(甲 > 乙)
+print(甲 >= 乙)
+print(乙 <= 甲)
+print(乙 <= 丙)
+print(甲 == 甲)
+print(甲 == 学生(90))
+print([项.分 for 项 in sorted([甲, 丙, 乙])])
+print(max([甲, 乙, 丙]).分)
+print(min([甲, 乙, 丙]).分)
+"""
+
 CASES['246_包裹与缓存属性'] = """import functools
 
 
