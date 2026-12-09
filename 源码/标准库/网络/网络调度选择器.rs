@@ -113,6 +113,68 @@ fn 拆响应(文本: &str) -> 值 {
     ])
 }
 
+/// 按字节拆 HTTP 响应：先解分块，再按 `Content-Encoding` 解 gzip。
+fn 拆响应字节(缓冲: &[u8]) -> 值 {
+    let 切点 = 缓冲.windows(4).position(|窗| 窗 == b"\r\n\r\n");
+    let (头字节, 体字节) = match 切点 {
+        Some(i) => (&缓冲[..i], &缓冲[i + 4..]),
+        None => (缓冲, &[][..]),
+    };
+    let 头 = String::from_utf8_lossy(头字节).to_string();
+    let mut 体 = 体字节.to_vec();
+    if 头.to_ascii_lowercase().contains("transfer-encoding: chunked") {
+        体 = 解分块字节(&体);
+    }
+    if let Some(编码) = 头里取(&头, "content-encoding") {
+        if 编码.to_ascii_lowercase().contains("gzip") {
+            if let Ok(解) = crate::压缩编解码::gzip解压(&体) {
+                体 = 解;
+            }
+        }
+    }
+    let 状态值: i64 = 头
+        .lines()
+        .next()
+        .and_then(|行| 行.split_whitespace().nth(1))
+        .and_then(|段| 段.parse().ok())
+        .unwrap_or(0);
+    let 正文 = String::from_utf8_lossy(&体).to_string();
+    网络字典(vec![
+        ("状态", 值::整数(状态值)),
+        ("头", 值::文本(Rc::from(头.as_str()))),
+        ("正文", 值::文本(Rc::from(正文.as_str()))),
+    ])
+}
+
+/// 在字节上解 `Transfer-Encoding: chunked`（允许 `;扩展参数`，数据不全时尽力而为）。
+fn 解分块字节(体: &[u8]) -> Vec<u8> {
+    let mut 结果: Vec<u8> = Vec::new();
+    let mut 位 = 0usize;
+    while 位 < 体.len() {
+        let 行尾 = match 体[位..].windows(2).position(|窗| 窗 == b"\r\n") {
+            Some(i) => 位 + i,
+            None => break,
+        };
+        let 行 = String::from_utf8_lossy(&体[位..行尾]).to_string();
+        let 长度文本 = 行.split(";").next().unwrap_or("").trim().to_string();
+        let 长 = match usize::from_str_radix(&长度文本, 16) {
+            Ok(值) => 值,
+            Err(_) => break,
+        };
+        let 起点 = 行尾 + 2;
+        if 长 == 0 || 起点 >= 体.len() {
+            break;
+        }
+        let 终点 = (起点 + 长).min(体.len());
+        结果.extend_from_slice(&体[起点..终点]);
+        if 终点 + 2 > 体.len() {
+            break;
+        }
+        位 = 终点 + 2;
+    }
+    结果
+}
+
 /// 走 TLS 扩展（`扩展\源语言_tls.dll`，等价于 CPython 的 `_ssl.pyd`）。
 fn tls往返(
     虚机: &mut 虚拟机,
@@ -399,7 +461,7 @@ fn 单次请求(
         流值
             .read_to_end(&mut 缓冲)
             .map_err(|e| 运行时错误::新建("OSError", format!("读取响应失败：{}", e)))?;
-        String::from_utf8_lossy(&缓冲).to_string()
+        return Ok(拆响应字节(&缓冲));
     };
     Ok(拆响应(&响应文本))
 }
@@ -654,6 +716,36 @@ pub(crate) fn 建选择器() -> 值 {
 #[cfg(test)]
 mod 测试 {
     use super::*;
+
+    #[test]
+    fn 响应体是gzip时自动解开() {
+        let 原文 = "你好".repeat(10);
+        let mut 缓冲 = b"HTTP/1.1 200 OK\r\nContent-Encoding: gzip\r\n\r\n".to_vec();
+        缓冲.extend_from_slice(&crate::压缩编解码::gzip压缩(原文.as_bytes()));
+        let 值::字典(d) = 拆响应字节(&缓冲) else {
+            panic!("应返回字典")
+        };
+        let 借 = d.borrow();
+        assert_eq!(借.取(&文本值("状态")), Some(&值::整数(200)));
+        assert_eq!(借.取(&文本值("正文")), Some(&文本值(&原文)));
+    }
+
+    #[test]
+    fn 分块字节能拼回原文() {
+        let 原文 = b"abcdef";
+        let 体 = b"3\r\nabc\r\n3\r\ndef\r\n0\r\n\r\n";
+        assert_eq!(解分块字节(体), 原文.to_vec());
+        // 分块 + gzip 两层
+        let 压 = crate::压缩编解码::gzip压缩(&原文[..]);
+        let mut 缓冲 = b"HTTP/1.1 200 OK\r\nContent-Encoding: gzip\r\nTransfer-Encoding: chunked\r\n\r\n".to_vec();
+        缓冲.extend_from_slice(format!("{:x}\r\n", 压.len()).as_bytes());
+        缓冲.extend_from_slice(&压);
+        缓冲.extend_from_slice(b"\r\n0\r\n\r\n");
+        let 值::字典(d) = 拆响应字节(&缓冲) else {
+            panic!("应返回字典")
+        };
+        assert_eq!(d.borrow().取(&文本值("正文")), Some(&文本值("abcdef")));
+    }
 
     #[test]
     fn 跳转地址按当前网址拼() {
