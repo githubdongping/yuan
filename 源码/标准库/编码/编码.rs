@@ -113,11 +113,29 @@ pub(crate) fn 编码_Base64解码(_虚拟机: &mut 虚拟机, 实参: Vec<值>) 
     Ok(值::字节串(std::rc::Rc::new(编码_Base64解码字节(&文本错误)?)))
 }
 
+// Base32 / Base85 / URL 安全 Base64 / ROT13 / CRC32 放在旁边一个文件里，
+// 免得这个文件越长越大。
+#[path = "编码_扩展.rs"]
+mod 编码_扩展;
+
+pub(crate) use 编码_扩展::{
+    编码_Base32编码, 编码_Base32解码, 编码_Base85编码, 编码_Base85解码, 编码_ROT13,
+    编码_URL安全Base64编码, 编码_URL安全Base64解码, 编码_校验和,
+};
+
 pub(crate) fn 建编码() -> 值 {
     let mut b = 模块构建器::新建();
     b.函数("十六进制化", "hexlify", 编码_十六进制化);
     b.函数("从十六进制", "unhexlify", 编码_从十六进制);
     b.函数("Base64编码", "b64encode", 编码_Base64编码);
     b.函数("Base64解码", "b64decode", 编码_Base64解码);
+    b.函数("Base32编码", "b32encode", 编码_Base32编码);
+    b.函数("Base32解码", "b32decode", 编码_Base32解码);
+    b.函数("Base85编码", "b85encode", 编码_Base85编码);
+    b.函数("Base85解码", "b85decode", 编码_Base85解码);
+    b.函数("URL安全Base64编码", "urlsafe_b64encode", 编码_URL安全Base64编码);
+    b.函数("URL安全Base64解码", "urlsafe_b64decode", 编码_URL安全Base64解码);
+    b.函数("ROT13", "rot13", 编码_ROT13);
+    b.函数("校验和", "crc32", 编码_校验和);
     b.完成("编码")
 }

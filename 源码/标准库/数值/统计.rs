@@ -108,6 +108,135 @@ pub(crate) fn 统计_众数(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Resu
     Ok(最优值.map(|(v, _)| v).unwrap_or(值::空))
 }
 
+/// 分位数 quantile(序列, q)：q 取 0 到 1 之间，按线性插值求分位点。
+///
+/// 例：quantile([1, 2, 3, 4], 0.5) = 2.5。
+pub(crate) fn 统计_分位数(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let mut 值集 = 统计值(虚拟机, &取实参(&实参, 0)?)?;
+    let q = 数值实参(&实参, 1)?;
+    if 值集.is_empty() {
+        return Err(运行时错误::新建("StatisticsError", "空序列没有分位数"));
+    }
+    if !(0.0..=1.0).contains(&q) {
+        return Err(运行时错误::新建("ValueError", "分位数：q 必须在 0 到 1 之间"));
+    }
+    值集.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+    let n = 值集.len();
+    if n == 1 {
+        return Ok(统计数值(值集[0]));
+    }
+    let 位置 = q * (n - 1) as f64;
+    let 下标 = 位置.floor() as usize;
+    let 比例 = 位置 - 下标 as f64;
+    let 结果 = if 下标 + 1 >= n {
+        值集[n - 1]
+    } else {
+        值集[下标] + 比例 * (值集[下标 + 1] - 值集[下标])
+    };
+    Ok(统计数值(结果))
+}
+
+/// 几何平均 geometric_mean(序列) = (所有数之积) 的 1/n 次方。
+///
+/// 数值上等价于 exp(Σln(x)/n)，这样既不会连乘溢出，序列里有 0 时也自然得到 0。
+/// 与 CPython 的 statistics.geometric_mean 一致：负数报错，0 允许。
+pub(crate) fn 统计_几何平均(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let 值集 = 统计值(虚拟机, &取实参(&实参, 0)?)?;
+    if 值集.is_empty() {
+        return Err(运行时错误::新建(
+            "StatisticsError",
+            "几何平均至少需要一个数据",
+        ));
+    }
+    for x in 值集.iter() {
+        if *x < 0.0 {
+            return Err(运行时错误::新建(
+                "StatisticsError",
+                "几何平均不接受负数",
+            ));
+        }
+    }
+    let mut 对数和 = 0.0f64;
+    for x in 值集.iter() {
+        if *x == 0.0 {
+            // 有一个 0，积就是 0。
+            return Ok(统计数值(0.0));
+        }
+        对数和 += x.ln();
+    }
+    Ok(统计数值((对数和 / 值集.len() as f64).exp()))
+}
+
+/// 调和平均 harmonic_mean(序列) = n / (1/x₁ + 1/x₂ + …)。
+///
+/// 与 CPython 的 statistics.harmonic_mean 一致：负数报错。
+/// 已知差异：序列里有 0 时 CPython 会抛 ZeroDivisionError，这里按 0 处理返回 0。
+pub(crate) fn 统计_调和平均(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let 值集 = 统计值(虚拟机, &取实参(&实参, 0)?)?;
+    if 值集.is_empty() {
+        return Err(运行时错误::新建(
+            "StatisticsError",
+            "调和平均至少需要一个数据",
+        ));
+    }
+    for x in 值集.iter() {
+        if *x < 0.0 {
+            return Err(运行时错误::新建(
+                "StatisticsError",
+                "调和平均不接受负数",
+            ));
+        }
+    }
+    let 倒数和 = 值集.iter().map(|x| 1.0 / x).sum::<f64>();
+    if 倒数和.is_infinite() {
+        // 序列里有 0，倒数求和成了无穷，这里按 0 处理（与 CPython 的 ZeroDivisionError 有差异）。
+        return Ok(统计数值(0.0));
+    }
+    Ok(统计数值(值集.len() as f64 / 倒数和))
+}
+
+/// 线性回归 linear_regression(x列, y列) = (斜率, 截距)。
+///
+/// 至少要两个点，且 x 不能全都相同。
+pub(crate) fn 统计_线性回归(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let x值集 = 统计值(虚拟机, &取实参(&实参, 0)?)?;
+    let y值集 = 统计值(虚拟机, &取实参(&实参, 1)?)?;
+    if x值集.len() != y值集.len() {
+        return Err(运行时错误::新建(
+            "ValueError",
+            "线性回归：x 与 y 的点数必须相同",
+        ));
+    }
+    if x值集.len() < 2 {
+        return Err(运行时错误::新建(
+            "StatisticsError",
+            "线性回归至少需要两个数据点",
+        ));
+    }
+    let n = x值集.len() as f64;
+    let x均值 = x值集.iter().sum::<f64>() / n;
+    let y均值 = y值集.iter().sum::<f64>() / n;
+    let mut 分子 = 0.0f64;
+    let mut 分母 = 0.0f64;
+    for i in 0..x值集.len() {
+        let 偏差x = x值集[i] - x均值;
+        分子 += 偏差x * (y值集[i] - y均值);
+        分母 += 偏差x * 偏差x;
+    }
+    if 分母 == 0.0 {
+        return Err(运行时错误::新建(
+            "StatisticsError",
+            "线性回归：x 的取值不能全都相同",
+        ));
+    }
+    let 斜率 = 分子 / 分母;
+    let 截距 = y均值 - 斜率 * x均值;
+    Ok(值::元组(std::rc::Rc::new(vec![
+        浮点值(斜率),
+        浮点值(截距),
+    ])))
+}
+
 pub(crate) fn 建统计() -> 值 {
     let mut b = 模块构建器::新建();
     b.函数("平均值", "mean", 统计_平均值);
@@ -117,5 +246,86 @@ pub(crate) fn 建统计() -> 值 {
     b.函数("总体方差", "pvariance", 统计_总体方差);
     b.函数("标准差", "stdev", 统计_标准差);
     b.函数("总体标准差", "pstdev", 统计_总体标准差);
+    b.函数("分位数", "quantile", 统计_分位数);
+    b.函数("几何平均", "geometric_mean", 统计_几何平均);
+    b.函数("调和平均", "harmonic_mean", 统计_调和平均);
+    b.函数("线性回归", "linear_regression", 统计_线性回归);
     b.完成("统计")
 }
+
+#[cfg(test)]
+mod 测试 {
+    use super::*;
+
+    fn 列表(项目: &[f64]) -> 值 {
+        列表值(项目.iter().map(|x| 浮点值(*x)).collect())
+    }
+
+    fn 接近(实际: f64, 期望: f64, 容差: f64) -> bool {
+        (实际 - 期望).abs() <= 容差
+    }
+
+    #[test]
+    fn 分位数线性插值正确() {
+        let mut 虚拟机 = 虚拟机::新建().unwrap();
+        let 序列 = 列表(&[1.0, 2.0, 3.0, 4.0]);
+        let 结果 = 统计_分位数(&mut 虚拟机, vec![序列.clone(), 浮点值(0.5)]).unwrap();
+        assert!(接近(结果.取数值().unwrap().取浮点(), 2.5, 1e-12));
+        let 结果 = 统计_分位数(&mut 虚拟机, vec![序列.clone(), 浮点值(0.0)]).unwrap();
+        assert!(接近(结果.取数值().unwrap().取浮点(), 1.0, 1e-12));
+        let 结果 = 统计_分位数(&mut 虚拟机, vec![序列, 浮点值(1.0)]).unwrap();
+        assert!(接近(结果.取数值().unwrap().取浮点(), 4.0, 1e-12));
+        // q 越界要报错
+        assert!(统计_分位数(&mut 虚拟机, vec![列表(&[1.0]), 浮点值(1.5)]).is_err());
+    }
+
+    #[test]
+    fn 几何平均正确() {
+        let mut 虚拟机 = 虚拟机::新建().unwrap();
+        let 结果 = 统计_几何平均(&mut 虚拟机, vec![列表(&[1.0, 2.0, 4.0])]).unwrap();
+        assert!(接近(结果.取数值().unwrap().取浮点(), 2.0, 1e-12));
+        let 结果 = 统计_几何平均(&mut 虚拟机, vec![列表(&[2.0, 8.0])]).unwrap();
+        assert!(接近(结果.取数值().unwrap().取浮点(), 4.0, 1e-12));
+        // 空序列与负数都要报错
+        assert!(统计_几何平均(&mut 虚拟机, vec![列表(&[])]).is_err());
+        assert!(统计_几何平均(&mut 虚拟机, vec![列表(&[-1.0, 2.0])]).is_err());
+    }
+
+    #[test]
+    fn 调和平均正确() {
+        let mut 虚拟机 = 虚拟机::新建().unwrap();
+        let 结果 = 统计_调和平均(&mut 虚拟机, vec![列表(&[1.0, 2.0, 4.0])]).unwrap();
+        assert!(接近(结果.取数值().unwrap().取浮点(), 1.714_285_714_285_714_2, 1e-12));
+        let 结果 = 统计_调和平均(&mut 虚拟机, vec![列表(&[2.0, 2.0])]).unwrap();
+        assert!(接近(结果.取数值().unwrap().取浮点(), 2.0, 1e-12));
+        assert!(统计_调和平均(&mut 虚拟机, vec![列表(&[])]).is_err());
+        assert!(统计_调和平均(&mut 虚拟机, vec![列表(&[-1.0, 2.0])]).is_err());
+    }
+
+    #[test]
+    fn 线性回归正确() {
+        let mut 虚拟机 = 虚拟机::新建().unwrap();
+        let 结果 = 统计_线性回归(
+            &mut 虚拟机,
+            vec![列表(&[1.0, 2.0, 3.0]), 列表(&[2.0, 4.0, 6.0])],
+        )
+        .unwrap();
+        match 结果 {
+            值::元组(对) => {
+                let 对项 = 对.as_ref().clone();
+                assert!(接近(对项[0].取数值().unwrap().取浮点(), 2.0, 1e-12));
+                assert!(接近(对项[1].取数值().unwrap().取浮点(), 0.0, 1e-12));
+            }
+            其他 => panic!("线性回归应当返回二元组，却得到 {}", 其他.类型名()),
+        }
+        // 点数不足要报错
+        assert!(统计_线性回归(&mut 虚拟机, vec![列表(&[1.0]), 列表(&[2.0])]).is_err());
+        // x 全同要报错
+        assert!(统计_线性回归(
+            &mut 虚拟机,
+            vec![列表(&[1.0, 1.0]), 列表(&[2.0, 3.0])]
+        )
+        .is_err());
+    }
+}
+

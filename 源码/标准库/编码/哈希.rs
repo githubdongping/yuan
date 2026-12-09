@@ -94,6 +94,9 @@ pub(crate) fn 哈希_输入字节(实参: &[值]) -> Result<Vec<u8>, 运行时�
     }
 }
 
+#[path = "哈希_扩展.rs"]
+pub(crate) mod 哈希_扩展;
+
 pub(crate) fn 建哈希() -> 值 {
     let mut b = 模块构建器::新建();
     b.函数("摘要", "sha256", 哈希_摘要);
@@ -237,6 +240,10 @@ pub(crate) fn 哈希_摘要(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Res
         "sha256" => 哈希摘要(&数据).iter().map(|b| format!("{:02x}", b)).collect(),
         "sha1" => 哈希摘要_sha1(&数据).iter().map(|b| format!("{:02x}", b)).collect(),
         "md5" => 哈希摘要_md5(&数据).iter().map(|b| format!("{:02x}", b)).collect(),
+        "sha512" => 哈希_扩展::哈希摘要_sha512(&数据)
+            .iter()
+            .map(|b| format!("{:02x}", b))
+            .collect(),
         _ => {
             return Err(运行时错误::新建(
                 "ValueError",
@@ -254,6 +261,9 @@ pub(crate) fn 哈希_摘要字节(_虚拟机: &mut 虚拟机, 实参: Vec<值>) 
         "sha256" => Ok(值::字节串(std::rc::Rc::new(哈希摘要(&数据).to_vec()))),
         "sha1" => Ok(值::字节串(std::rc::Rc::new(哈希摘要_sha1(&数据).to_vec()))),
         "md5" => Ok(值::字节串(std::rc::Rc::new(哈希摘要_md5(&数据).to_vec()))),
+        "sha512" => Ok(值::字节串(std::rc::Rc::new(
+            哈希_扩展::哈希摘要_sha512(&数据).to_vec(),
+        ))),
         _ => Err(运行时错误::新建(
             "ValueError",
             format!("不支持的哈希算法：{}", 算法),

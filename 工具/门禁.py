@@ -193,6 +193,44 @@ def 跑插件接线():
     return 通过("插件接线", "%s/%s 一致" % (m.group(1), m.group(2)))
 
 
+def 跑说明书():
+    """基础包说明书：每个包一份独立说明书，且导出项全覆盖、示例真能跑。"""
+    结果 = subprocess.run(
+        [sys.executable, os.path.join(根, "工具", "检查库说明书.py")],
+        cwd=根,
+        capture_output=True,
+        text=True,
+    )
+    输出 = (结果.stdout or "") + (结果.stderr or "")
+    尾 = (输出.strip().splitlines() or ["无输出"])[-1]
+    if 结果.returncode != 0:
+        return 失败("说明书", 尾)
+    m = re.search(r"合格说明书 (\d+) 份，覆盖导出项 (\d+)/(\d+)", 输出)
+    if not m:
+        return 失败("说明书", "输出无法解析")
+    return 通过("说明书", "%s 份，覆盖 %s/%s" % (m.group(1), m.group(2), m.group(3)))
+
+
+def 跑说明书示例():
+    """说明书示例：每份说明书「怎么用」里的代码块必须真跑通。"""
+    结果 = subprocess.run(
+        [sys.executable, os.path.join(根, "工具", "跑说明书示例.py")],
+        cwd=根,
+        capture_output=True,
+        text=True,
+    )
+    输出 = (结果.stdout or "") + (结果.stderr or "")
+    尾 = (输出.strip().splitlines() or ["无输出"])[-1]
+    if 结果.returncode == 2:
+        return 通过("说明书示例", "跳过（没有 release 可执行文件）")
+    if 结果.returncode != 0:
+        return 失败("说明书示例", 尾)
+    m = re.search(r"说明书示例：(\d+) / (\d+) 通过", 输出)
+    if not m:
+        return 失败("说明书示例", "输出无法解析")
+    return 通过("说明书示例", "%s/%s 跑通" % (m.group(1), m.group(2)))
+
+
 def 跑模糊测试():
     """鲁棒性：随机小程序只允许正常退出或中文错误，不允许 panic/崩溃/卡死。"""
     结果 = subprocess.run(
@@ -332,6 +370,8 @@ def 主():
         ok = 跑包管理() and ok
         ok = 跑编辑器() and ok
         ok = 跑插件接线() and ok
+        ok = 跑说明书() and ok
+        ok = 跑说明书示例() and ok
         ok = 跑模糊测试() and ok
         ok = 跑嵌入式() and ok
         r = subprocess.run(
