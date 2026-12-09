@@ -69,12 +69,16 @@ def 对拍M1() -> tuple[int, list]:
         用例 = [p for p in 用例 if sys.argv[1] in p.name]
     通过 = 0
     失败 = []
-    临时 = 根 / "嵌入式" / "对拍临时"
+    临时 = 根 / "嵌入式" / "duipai"
     shutil.rmtree(临时, ignore_errors=True)
     临时.mkdir(parents=True, exist_ok=True)
-    for y in 用例:
-        program_c = 临时 / f"{y.stem}.c"
-        exe = 临时 / f"{y.stem}.exe"
+    # 产物名必须**纯 ASCII**：Windows 上 mingw 的 ld 在非 ASCII 路径/文件名上会报
+    # `cannot open output file …: Invalid argument`（CI 的 runner 就是这种情况），
+    # 而用例名是中文的，所以这里按序号生成 caseNNN。
+    for 序号, y in enumerate(用例):
+        文件基 = f"case{序号:03d}"
+        program_c = 临时 / f"{文件基}.c"
+        exe = 临时 / f"{文件基}.exe"
         r, _, e = 跑([str(导出器), str(y), "--输出", str(program_c)])
         if r != 0:
             失败.append((y.name, f"导出失败：{e.strip()[:120]}", None, None))

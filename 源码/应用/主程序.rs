@@ -85,14 +85,17 @@ pub extern "C" fn yuanyu_exit(代码值: i32) -> ! {
 /// （堆、TLS、C 初始化函数、安全 cookie），那之后 `std` 才可用。
 /// 直接抢入口 = 在 CRT 没初始化时去调 Rust 函数，必然崩。
 /// 让 `main` 开头转过去，CRT 与 `std` 都已经就绪。
+// 这两个节只对 PE 有意义（`--原生exe` 在宿主 exe 的末尾追加节区、回填跳板）。
+// 其它平台没有这个机制，也不能用 `.yyslot` 这种节名：Mach-O 要求「段,节」两段式
+// （`__TEXT,__cstring`），ELF 也不认这种名字，所以属性按平台门控。
 #[used]
 #[no_mangle]
-#[link_section = ".yyslot"]
+#[cfg_attr(windows, link_section = ".yyslot")]
 pub static yuanyu_native_entry: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
 #[used]
 #[no_mangle]
-#[link_section = ".yysym"]
+#[cfg_attr(windows, link_section = ".yysym")]
 pub static yuanyu_symbols: [符号项; 2] = [
     符号项 { 名称: 符号名("源语言_打印整数"), 地址: yuanyu_print_i64 as *const () },
     符号项 { 名称: 符号名("源语言_退出"), 地址: yuanyu_exit as *const () },

@@ -1667,3 +1667,29 @@ M1 16/16、启动 27.1 ms 0.83×、循环 0.239 s 2.32×、方法调用 0.762 s 
 
 **兼容性**：老源包（`包清单.json` + `.ypk`）**不改也能装**，只有新打的包才用新名；
 `源语言 包 …` 旧入口永久保留（脚本与 CI 用得上）。
+
+## 第 387 轮：CI 三处跨平台修复（ASCII 产物名 / Mach-O 节名 / UART 输出）
+
+**依据**：第 386 轮推送后 CI 注解给出了三个作业的根因，全是**平台假设**，不是逻辑错误。
+
+1. **门禁的嵌入式 M1 对拍在 Windows runner 上 0/16**：
+   `ld.exe: cannot open output file D:\a\yuan\yuan\???\????\001_????.exe: Invalid argument`
+   —— `嵌入式/对拍.py` 用**用例名**当产物名（`001_整数算术.exe`），mingw 的 ld 在非 ASCII
+   文件名上直接报「无效参数」，而开发机是 `D:\8\源语言`（同样中文）却从没出过问题（本机
+   是 GNU 工具链的另一套路径处理）。改法：临时目录 `对拍临时` → **`duipai`**（纯 ASCII），
+   产物名按序号 `caseNNN.c` / `caseNNN.exe`，中文只留在**参数**里。
+2. **macOS 编译直接失败**：`invalid Mach-O section specifier … not a valid Mach-O section
+   specifier`（`源码/应用/主程序.rs:90` 的 `#[link_section = ".yyslot"]`、`:95` 的
+   `.yysym`）。Mach-O 要求「段,节」两段式，ELF 也不认单段名。改法：两个静态体改成
+   `#[cfg_attr(windows, link_section = ".yyslot")]` / `#[cfg_attr(windows, link_section = ".yysym")]`
+   —— 这两个节本来就是 PE 专用（`--原生exe` 往宿主 exe 末尾追加节区再回填），其它平台
+   只需要静态变量本身存在即可。
+3. **嵌入式 QEMU 冒烟零字节输出**：程序能链成 ELF（`readelf -h` 正常：ELF32/ARM/Entry
+   0x5235/`LOAD 0x0 RWE`），但一个字节都没出来。原实现走 ARM 半主机
+   （`bkpt 0xAB` + `-semihosting`），这条路径在 CI 里任何一环不对就静默归零、极难查。
+   改法：**直接写板载 PL011 UART0**（mps2-an385 上 UART0 基址 `0x40004000`，`DR=0x00`、
+   `FR=0x18`、`TXFF=bit5`），`-nographic` 时串口 0 直连 stdio。代码见
+   `嵌入式/板级/qemu/平台.c`，并去掉 `ci.yml` 里的 `-semihosting`（不再依赖它）。
+
+**验收**：本地 `cargo build --release` 30.6 s、0 警告；`python 嵌入式/对拍.py` 仍
+**M0 228/228、M1 16/16**；推送后由 CI 复验 Windows/Linux/macOS 与 QEMU。
