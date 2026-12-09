@@ -435,21 +435,39 @@ pub fn 找依赖来源(仓库: &Path, 名称: &str) -> Option<PathBuf> {
 }
 
 /// 索引里的一条记录。
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct 索引项 {
     pub 名称: String,
     pub 版本: String,
+    /// 文件名（如 `汉字数字-1.0.0.yb`）。
     pub 文件: String,
+    /// 下载相对路径（如 `包/汉字数字-1.0.0.yb`）。
+    pub 路径: String,
+    /// 字节数。
+    pub 字节: usize,
+    /// sha256 十六进制摘要（下载后校验用）。
+    pub 摘要: String,
     pub 依赖: Vec<(String, String)>,
 }
 
-/// 读索引文件（没有就当空索引）。
-pub fn 读索引(路径: &Path) -> Vec<索引项> {
+/// 从一段 JSON 文本里取数字字段。
+fn 取数字字段(文本: &str, 键: &str) -> Option<usize> {
+    let 位置值 = 文本.find(&format!("\"{}\"", 键))?;
+    let 余下 = &文本[位置值 + 键.len() + 2..];
+    let 冒号 = 余下.find(':')?;
+    let 余下 = 余下[冒号 + 1..].trim_start();
+    let 尾: String = 余下.chars().take_while(|c| c.is_ascii_digit()).collect();
+    if 尾.is_empty() {
+        None
+    } else {
+        尾.parse().ok()
+    }
+}
+
+/// 从索引文本里读出包列表。
+pub fn 读索引文本(文本: &str) -> Vec<索引项> {
     let mut 结果 = Vec::new();
-    let Ok(原文) = std::fs::read_to_string(路径) else {
-        return 结果;
-    };
-    for 元素 in 取数组元素(&原文, "包") {
+    for 元素 in 取数组元素(文本, "包") {
         let 数组元素::对象(物) = 元素 else {
             continue;
         };
@@ -457,18 +475,40 @@ pub fn 读索引(路径: &Path) -> Vec<索引项> {
         if 名称.is_empty() {
             continue;
         }
+        let 文件 = 清单字段(&物, "文件").unwrap_or_default();
+        let 路径 = 清单字段(&物, "路径")
+            .filter(|p| !p.is_empty())
+            .unwrap_or_else(|| format!("包/{}", 文件));
         结果.push(索引项 {
             名称,
             版本: 清单字段(&物, "版本").unwrap_or_default(),
-            文件: 清单字段(&物, "文件").unwrap_or_default(),
+            文件,
+            路径,
+            字节: 取数字字段(&物, "字节").unwrap_or(0),
+            摘要: 清单字段(&物, "sha256").unwrap_or_default(),
             依赖: 清单依赖(&物),
         });
     }
     结果
 }
 
-/// 扫描仓库目录里的 `.yb`，写 `索引.json`。
-pub fn 建索引(仓库: &Path) -> Result<String, String> {
+/// 读索引文件（没有就当空索引）。
+pub fn 读索引(路径: &Path) -> Vec<索引项> {
+    let Ok(原文) = std::fs::read_to_string(路径) else {
+        return Vec::new();
+    };
+    读索引文本(&原文)
+}
+
+/// 扫描仓库目录里的 `.yb`，生成索引文本。
+///
+/// 索引格式（借鉴 pip 的 simple index，只是我们用 JSON 而不是 HTML）：
+/// ```json
+/// { "索引版本": 1, "包": [ { "名称": "…", "版本": "…", "文件": "….yb",
+///                          "路径": "包/….yb", "字节": 1234, "sha256": "…",
+///                          "依赖": [ { "名称": "…", "版本": "^1.0" } ] } ] }
+/// ```
+pub fn 生成索引文本(仓库: &Path) -> Result<String, String> {
     let 读 = std::fs::read_dir(仓库)
         .map_err(|e| format!("读仓库失败 {}：{}", 仓库.display(), e))?;
     let mut 条目: Vec<(String, String, String, usize, String, Vec<(String, String)>)> = Vec::new();
@@ -535,22 +575,32 @@ pub fn 建索引(仓库: &Path) -> Result<String, String> {
             })
             .collect();
         文本.push(format!(
-            "{{ \"名称\": \"{}\", \"版本\": \"{}\", \"文件\": \"{}\", \"字节\": {}, \"sha256\": \"{}\", \"依赖\": [{}] }}",
+            "{{ \"名称\": \"{}\", \"版本\": \"{}\", \"文件\": \"{}\", \"路径\": \"包/{}\", \"字节\": {}, \"sha256\": \"{}\", \"依赖\": [{}] }}",
             名称,
             版本,
+            文件名,
             文件名,
             字节,
             摘要,
             依赖文本.join(", ")
         ));
     }
-    let 全文 = format!("{{ \"索引版本\": 1, \"包\": [{}] }}\n", 文本.join(", "));
+    Ok(format!(
+        "{{ \"索引版本\": 1, \"包\": [{}] }}\n",
+        文本.join(", ")
+    ))
+}
+
+/// 扫描仓库目录里的 `.yb`，写 `索引.json`。
+pub fn 建索引(仓库: &Path) -> Result<String, String> {
+    let 文本 = 生成索引文本(仓库)?;
     let 索引路径 = 仓库.join(索引文件名);
-    std::fs::write(&索引路径, &全文).map_err(|e| format!("写索引失败：{}", e))?;
+    std::fs::write(&索引路径, &文本).map_err(|e| format!("写索引失败：{}", e))?;
+    let 个数 = 读索引文本(&文本).len();
     Ok(format!(
         "已建索引：{}（{} 个包）",
         索引路径.display(),
-        条目.len()
+        个数
     ))
 }
 
@@ -560,7 +610,7 @@ pub fn 建索引(仓库: &Path) -> Result<String, String> {
 pub fn 安装带依赖(
     根: &Path,
     来源: &Path,
-    仓库: &Path,
+    仓库: &仓库源,
     来路: &mut Vec<String>,
 ) -> Result<String, String> {
     let 原文 = 读来源清单(来源)?;
@@ -577,24 +627,27 @@ pub fn 安装带依赖(
             if 已装满足(根, 依赖名, 约束) {
                 continue;
             }
-            let 依赖来源 = 找依赖来源(仓库, 依赖名).ok_or_else(|| {
-                match super::读清单(&根.join(依赖名)) {
-                    Ok(x) => format!(
-                        "依赖版本不符：{} 已装 {}，需要 {}",
-                        依赖名, x.1, 约束
-                    ),
-                    Err(_) => format!(
-                        "缺少依赖：{}（需要 {}）；在 {} 与索引里都没找到",
-                        依赖名,
-                        if 约束.trim().is_empty() {
-                            "任意版本"
-                        } else {
-                            约束
-                        },
-                        仓库.display()
-                    ),
+            let 依赖来源 = match 仓库.找(依赖名, 约束) {
+                Ok((路径, _)) => 路径,
+                Err(_) => {
+                    return Err(match super::读清单(&根.join(依赖名)) {
+                        Ok(x) => format!(
+                            "依赖版本不符：{} 已装 {}，需要 {}",
+                            依赖名, x.1, 约束
+                        ),
+                        Err(_) => format!(
+                            "缺少依赖：{}（需要 {}）；在 {} 里都没找到",
+                            依赖名,
+                            if 约束.trim().is_empty() {
+                                "任意版本"
+                            } else {
+                                约束
+                            },
+                            仓库.说明()
+                        ),
+                    })
                 }
-            })?;
+            };
             安装带依赖(根, &依赖来源, 仓库, 来路)?;
             if !已装满足(根, 依赖名, 约束) {
                 let 实际 = super::读清单(&根.join(依赖名))
@@ -612,6 +665,242 @@ pub fn 安装带依赖(
         安装压缩包(根, 来源)
     } else {
         安装到(根, 来源)
+    }
+}
+
+/// 依赖的查找来源：远程仓库（线上的索引）与/或本地仓库目录。
+///
+/// 远程优先、本地兜底：`-i http://…` 指定了线上索引时，包从线上取；
+/// 线上没有的（比如只在本机的实验包），还能从本地仓库目录里找到。
+#[derive(Default)]
+pub struct 仓库源 {
+    /// 远程仓库（优先）。
+    pub 远程: Option<远程仓库>,
+    /// 本地仓库目录（远程找不到时的兜底）。
+    pub 本地: Option<PathBuf>,
+}
+
+impl 仓库源 {
+    /// 找一个满足约束的包：返回 `(本地路径, 版本)`。
+    pub fn 找(&self, 名称: &str, 约束: &str) -> Result<(PathBuf, String), String> {
+        let mut 错 = Vec::new();
+        if let Some(远) = &self.远程 {
+            match 远.下载(名称, 约束) {
+                Ok(好) => return Ok(好),
+                Err(e) => 错.push(e),
+            }
+        }
+        if let Some(目录) = &self.本地 {
+            match 本地找(目录, 名称, 约束) {
+                Ok(好) => return Ok(好),
+                Err(e) => 错.push(e),
+            }
+        }
+        Err(if 错.is_empty() {
+            "没有可用的源包来源（既没有索引地址，也没有本地仓库）".to_string()
+        } else {
+            错.join("；")
+        })
+    }
+
+    /// 出错时怎么描述这个来源。
+    pub fn 说明(&self) -> String {
+        let mut 段 = Vec::new();
+        if let Some(远) = &self.远程 {
+            段.push(format!("索引 {}", 远.基址));
+        }
+        if let Some(目录) = &self.本地 {
+            段.push(format!("仓库 {}", 目录.display()));
+        }
+        if 段.is_empty() {
+            "（没有来源）".to_string()
+        } else {
+            段.join("、")
+        }
+    }
+}
+
+/// 在本地仓库目录里找一个满足约束的包。
+fn 本地找(目录: &Path, 名称: &str, 约束: &str) -> Result<(PathBuf, String), String> {
+    let 路径 = 找依赖来源(目录, 名称)
+        .ok_or_else(|| format!("仓库 {} 里没有「{}」", 目录.display(), 名称))?;
+    let 版本 = 读包版本(&路径);
+    if !约束.trim().is_empty() && !super::满足约束(&版本, 约束) {
+        return Err(format!(
+            "仓库里「{}」的版本 {} 不满足 {}",
+            名称, 版本, 约束
+        ));
+    }
+    Ok((路径, 版本))
+}
+
+/// 读一个来源（目录或 `.yb`）的清单版本。
+fn 读包版本(来源: &Path) -> String {
+    if 来源.is_dir() {
+        return super::读清单完整(来源).map(|x| x.1).unwrap_or_default();
+    }
+    if let Ok(数据) = std::fs::read(来源) {
+        if let Ok(文件) = 解开压缩包(&数据) {
+            if let Some((_, 内容)) = 文件.iter().find(|(名, _)| {
+                let 尾 = 名.rsplit('/').next().unwrap_or(名.as_str());
+                尾 == 清单文件名 || 尾 == 旧清单文件名
+            }) {
+                let 原文 = String::from_utf8_lossy(内容).to_string();
+                return 清单字段(&原文, "版本").unwrap_or_default();
+            }
+        }
+    }
+    String::new()
+}
+
+/// 远程仓库：一份 JSON 索引 + 一堆 `.yb` 下载链接（借鉴 pip 的 simple index）。
+pub struct 远程仓库 {
+    /// 基址（如 `http://192.168.1.5:8080/simple`）。
+    pub 基址: String,
+    /// 索引内容。
+    pub 索引: Vec<索引项>,
+    /// 下载缓存目录。
+    pub 缓存: PathBuf,
+}
+
+impl 远程仓库 {
+    /// 打开远程仓库：拉一次索引。
+    pub fn 打开(基址: &str, 缓存: PathBuf) -> Result<Self, String> {
+        let 地址 = super::网络::解析地址(基址)?;
+        let (状态, 体) = super::网络::取内容(&super::网络::地址 {
+            主机: 地址.主机.clone(),
+            端口: 地址.端口,
+            路径: 索引地址路径(&地址.路径),
+        })?;
+        if 状态 != 200 {
+            return Err(format!("取索引失败（HTTP {}）：{}", 状态, 基址));
+        }
+        let 文本 = String::from_utf8_lossy(&体).to_string();
+        let 索引 = 读索引文本(&文本);
+        if 索引.is_empty() {
+            return Err(format!("索引是空的：{}", 基址));
+        }
+        Ok(Self {
+            基址: 基址.trim_end_matches('/').to_string(),
+            索引,
+            缓存,
+        })
+    }
+
+    /// 索引里某个包的版本列表（升序）。
+    pub fn 版本列表(&self, 名称: &str) -> Vec<String> {
+        let mut 版本: Vec<String> = self
+            .索引
+            .iter()
+            .filter(|项| 项.名称 == 名称)
+            .map(|项| 项.版本.clone())
+            .collect();
+        版本.sort_by(|甲, 乙| 比较版本(甲, 乙));
+        版本.dedup();
+        版本
+    }
+
+    /// 索引里所有包名（去重、排序）。
+    pub fn 包名列表(&self) -> Vec<String> {
+        let mut 名单: Vec<String> = Vec::new();
+        for 项 in &self.索引 {
+            if !名单.contains(&项.名称) {
+                名单.push(项.名称.clone());
+            }
+        }
+        名单.sort();
+        名单
+    }
+
+    /// 找满足约束的最高版本，下载到缓存，返回 `(本地路径, 版本)`。
+    pub fn 下载(&self, 名称: &str, 约束: &str) -> Result<(PathBuf, String), String> {
+        let 候选: Vec<&索引项> = self.索引.iter().filter(|项| 项.名称 == 名称).collect();
+        if 候选.is_empty() {
+            return Err(format!("索引 {} 里没有「{}」", self.基址, 名称));
+        }
+        let 选中 = 候选
+            .iter()
+            .filter(|项| super::满足约束(&项.版本, 约束))
+            .max_by(|甲, 乙| 比较版本(&甲.版本, &乙.版本));
+        let Some(项) = 选中 else {
+            let 现有: Vec<&str> = 候选.iter().map(|x| x.版本.as_str()).collect();
+            return Err(format!(
+                "索引里的「{}」没有满足 {} 的版本（有：{}）",
+                名称,
+                if 约束.trim().is_empty() {
+                    "任意版本"
+                } else {
+                    约束
+                },
+                现有.join("、")
+            ));
+        };
+        let 路径 = self.取文件(项)?;
+        Ok((路径, 项.版本.clone()))
+    }
+
+    /// 下载一个索引项到缓存（命中缓存直接用；下完校验 sha256）。
+    pub fn 取文件(&self, 项: &索引项) -> Result<PathBuf, String> {
+        let 缓存 = self.缓存.clone();
+        std::fs::create_dir_all(&缓存)
+            .map_err(|e| format!("建缓存目录失败 {}：{}", 缓存.display(), e))?;
+        let 本地 = 缓存.join(&项.文件);
+        if 本地.is_file() {
+            if let Ok(数据) = std::fs::read(&本地) {
+                if 项.字节 == 0 || 数据.len() == 项.字节 {
+                    return Ok(本地);
+                }
+            }
+        }
+        let 服务器根 = super::网络::解析地址(&self.基址)
+            .map(|a| a.服务器根())
+            .unwrap_or_else(|_| self.基址.clone());
+        let 下载地址 = format!(
+            "{}/{}",
+            服务器根.trim_end_matches('/'),
+            super::网络::编码路径(&项.路径)
+        );
+        let (状态, 体) = super::网络::取内容(&super::网络::解析地址(&下载地址)?)?;
+        if 状态 != 200 {
+            return Err(format!("下载失败（HTTP {}）：{}", 状态, 下载地址));
+        }
+        if !项.摘要.is_empty() {
+            let 摘要 = crate::标准库::哈希::哈希摘要(&体);
+            let 十六进制: String = 摘要.iter().map(|b| format!("{:02x}", b)).collect();
+            if 十六进制 != 项.摘要 {
+                return Err(format!(
+                    "校验失败：{} 的 sha256 与索引不符（可能下载到一半或被改过）",
+                    项.文件
+                ));
+            }
+        }
+        std::fs::write(&本地, &体).map_err(|e| format!("写缓存失败 {}：{}", 本地.display(), e))?;
+        Ok(本地)
+    }
+}
+
+/// 把基址路径变成索引地址的路径（`/simple` → `/simple/索引.json`）。
+fn 索引地址路径(基址路径: &str) -> String {
+    let 路径 = if 基址路径.is_empty() { "/" } else { 基址路径 };
+    if 路径.ends_with(".json") {
+        return 路径.to_string();
+    }
+    format!("{}/索引.json", 路径.trim_end_matches('/'))
+}
+
+/// 比较两个版本（主.次.补丁；解析不了就按字符串比）。
+fn 比较版本(甲: &str, 乙: &str) -> std::cmp::Ordering {
+    use std::cmp::Ordering;
+    let a = super::解析版本带位(甲);
+    let b = super::解析版本带位(乙);
+    match (a, b) {
+        (Some((_, x)), Some((_, y))) => x[0]
+            .cmp(&y[0])
+            .then(x[1].cmp(&y[1]))
+            .then(x[2].cmp(&y[2])),
+        (Some(_), None) => Ordering::Greater,
+        (None, Some(_)) => Ordering::Less,
+        (None, None) => 甲.cmp(乙),
     }
 }
 
@@ -735,7 +1024,7 @@ mod 测试 {
         let 消息 = 安装带依赖(
             &安装根,
             &算数包,
-            &仓库,
+            &仓库源 { 远程: None, 本地: Some(仓库.clone()) },
             &mut Vec::new(),
         )
         .unwrap();
@@ -763,7 +1052,7 @@ mod 测试 {
         let 包 = 仓库.join("缺件-0.1.0.yb");
         super::super::打包(&来源, &包).unwrap();
         建索引(&仓库).unwrap();
-        let 错 = 安装带依赖(&根.join("包根"), &包, &仓库, &mut Vec::new()).unwrap_err();
+        let 错 = 安装带依赖(&根.join("包根"), &包, &仓库源 { 远程: None, 本地: Some(仓库.clone()) }, &mut Vec::new()).unwrap_err();
         assert!(错.contains("缺少依赖"), "{}", 错);
         let _ = std::fs::remove_dir_all(&根);
     }
@@ -782,7 +1071,7 @@ mod 测试 {
         super::super::打包(&甲, &甲包).unwrap();
         super::super::打包(&乙, &乙包).unwrap();
         建索引(&仓库).unwrap();
-        let 错 = 安装带依赖(&根.join("包根"), &甲包, &仓库, &mut Vec::new()).unwrap_err();
+        let 错 = 安装带依赖(&根.join("包根"), &甲包, &仓库源 { 远程: None, 本地: Some(仓库.clone()) }, &mut Vec::new()).unwrap_err();
         assert!(错.contains("依赖成环"), "{}", 错);
         let _ = std::fs::remove_dir_all(&根);
     }

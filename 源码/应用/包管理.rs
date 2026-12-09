@@ -10,6 +10,15 @@ use std::path::{Path, PathBuf};
 #[path = "包管理_依赖.rs"]
 mod 依赖;
 
+#[path = "包管理_网络.rs"]
+mod 网络;
+
+#[path = "包管理_配置.rs"]
+mod 配置;
+
+#[path = "包管理_命令.rs"]
+mod 子命令;
+
 /// 安装根：环境变量 `源包根`（旧名 `源语言包根`）优先，否则 `<exe 目录>\源包`。
 pub fn 包根() -> PathBuf {
     for 变量 in ["源包根", "源语言包根"] {
@@ -659,27 +668,89 @@ pub fn 命令(参数: &[String]) -> Result<(), String> {
             Ok(())
         }
         "安装" | "install" => {
-            let 来源 = 参数
-                .get(1)
-                .ok_or("用法：源包 安装 <目录|.yb|包名> [版本约束，如 ^1.2]")?;
+            let 选项 = 子命令::解析选项(&参数[1..])?;
+            // -U/--升级：等价 pip install -U，直接走升级流程（要有索引地址）
+            if 选项.升级 && 子命令::取索引地址(&选项).is_some() {
+                return 子命令::升级(&参数[1..]);
+            }
+            let 名称 = 选项
+                .位置
+                .first()
+                .ok_or("用法：源包 安装 <目录|.yb|包名|地址> [版本约束] [-i 索引地址]")?;
+            let 约束 = 子命令::取约束(&选项);
             let 仓库 = 依赖::仓库根();
-            let 实际 = 解析来源(来源, &仓库)?;
-            // 依赖会先装好（递归），再装本体。
-            let 消息 = 依赖::安装带依赖(&根, &实际, &仓库, &mut Vec::new())?;
-            if let Some(约束) = 参数.get(2) {
+            // 线上索引（-i 给的优先，其次配置里的）
+            let 基址 = 子命令::取索引地址(&选项);
+            let 远 = match &基址 {
+                Some(地址) => {
+                    子命令::检查信任(地址, &选项)?;
+                    Some(依赖::远程仓库::打开(地址, 配置::缓存目录())?)
+                }
+                None => None,
+            };
+            // 来源：地址 → 目录/文件 → 包名（本地仓库 → 线上索引）
+            let 实际 = if 名称.starts_with("http://") || 名称.starts_with("https://") {
+                子命令::检查信任(名称, &选项)?;
+                子命令::下载直链(名称)?
+            } else {
+                let 路径 = PathBuf::from(名称);
+                if 路径.exists() {
+                    路径
+                } else if let Some(找到) = 依赖::找依赖来源(&仓库, 名称) {
+                    找到
+                } else if let Some(远) = &远 {
+                    远.下载(名称, &约束)?.0
+                } else {
+                    return Err(format!(
+                        "找不到来源：{}（既不是路径，也不在仓库 {} 里；\
+                         也没配索引地址：用 -i http://<主机>:<端口>/simple）",
+                        名称,
+                        仓库.display()
+                    ));
+                }
+            };
+            let 来源 = 依赖::仓库源 {
+                远程: 远,
+                本地: Some(仓库.clone()),
+            };
+            // 依赖会自动一起装上（除非 --不装依赖）
+            let 消息 = if 选项.不装依赖 {
+                if 实际
+                    .extension()
+                    .map(|e| e == "yb" || e == "ypk")
+                    .unwrap_or(false)
+                {
+                    安装压缩包(&根, &实际)?
+                } else {
+                    安装到(&根, &实际)?
+                }
+            } else {
+                依赖::安装带依赖(&根, &实际, &来源, &mut Vec::new())?
+            };
+            if !约束.trim().is_empty() {
                 // 消息形如「已安装 问候 2.0.0」；不满足约束就回滚。
                 let 段: Vec<&str> = 消息.split_whitespace().collect();
-                let 名称 = 段.get(1).copied().unwrap_or("");
-                let 版本 = 段.get(2).copied().unwrap_or("");
-                if !名称.is_empty() && !满足约束(版本, 约束) {
-                    let _ = 卸载从(&根, 名称);
-                    return Err(format!("版本不满足约束：{} {} 不满足 {}", 名称, 版本, 约束));
+                let 装上名 = 段.get(1).copied().unwrap_or("");
+                let 装上版本 = 段.get(2).copied().unwrap_or("");
+                if !装上名.is_empty() && !满足约束(装上版本, &约束) {
+                    let _ = 卸载从(&根, 装上名);
+                    return Err(format!(
+                        "版本不满足约束：{} {} 不满足 {}",
+                        装上名, 装上版本, 约束
+                    ));
                 }
             }
             println!("{}", 消息);
             println!("安装根：{}", 根.display());
             Ok(())
         }
+        "升级" | "upgrade" => 子命令::升级(&参数[1..]),
+        "下载" | "download" => 子命令::下载(&参数[1..]),
+        "版本" | "versions" => 子命令::版本(&参数[1..]),
+        "详情" | "show" => 子命令::详情(&参数[1..]),
+        "缓存" | "cache" => 子命令::缓存(&参数[1..]),
+        "配置" | "config" => 子命令::配置(&参数[1..]),
+        "服务" | "serve" => 子命令::服务(&参数[1..]),
         "索引" | "index" => {
             let 目录 = 参数
                 .get(1)
@@ -689,25 +760,43 @@ pub fn 命令(参数: &[String]) -> Result<(), String> {
             Ok(())
         }
         "搜索" | "search" => {
-            let 关键词 = 参数.get(1).ok_or("用法：源包 搜索 <关键词> [仓库目录]")?;
-            let 仓库 = 参数
-                .get(2)
+            let 选项 = 子命令::解析选项(&参数[1..])?;
+            let 关键词 = 选项
+                .位置
+                .first()
+                .ok_or("用法：源包 搜索 <关键词> [仓库目录]")?;
+            let 仓库 = 选项
+                .位置
+                .get(1)
                 .map(PathBuf::from)
                 .unwrap_or_else(依赖::仓库根);
-            let 索引 = 依赖::读索引(&仓库.join(依赖::索引文件名));
-            if 索引.is_empty() {
-                println!("（{} 里没有索引；先跑「源包 索引 {}」）", 仓库.display(), 仓库.display());
-                return Ok(());
+            let mut 命中: Vec<(String, String, String)> = Vec::new();
+            // 本地仓库的索引
+            for 项 in 依赖::读索引(&仓库.join(依赖::索引文件名)) {
+                if 项.名称.contains(关键词) || 项.版本.contains(关键词) {
+                    命中.push((项.名称.clone(), 项.版本.clone(), 项.文件.clone()));
+                }
             }
-            let 命中: Vec<&依赖::索引项> = 索引
-                .iter()
-                .filter(|项| 项.名称.contains(关键词) || 项.版本.contains(关键词))
-                .collect();
+            // 线上索引（配了就一起搜）
+            if let Some(基址) = 子命令::取索引地址(&选项) {
+                if 子命令::检查信任(&基址, &选项).is_ok() {
+                    if let Ok(远) = 依赖::远程仓库::打开(&基址, 配置::缓存目录()) {
+                        for 项 in &远.索引 {
+                            if 项.名称.contains(关键词) || 项.版本.contains(关键词) {
+                                let 条 = (项.名称.clone(), 项.版本.clone(), 项.文件.clone());
+                                if !命中.contains(&条) {
+                                    命中.push(条);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
             if 命中.is_empty() {
                 println!("没找到含「{}」的源包", 关键词);
             }
-            for 项 in 命中 {
-                println!("{} {}（{}）", 项.名称, 项.版本, 项.文件);
+            for (名称, 版本, 文件) in 命中 {
+                println!("{} {}（{}）", 名称, 版本, 文件);
             }
             Ok(())
         }
@@ -795,7 +884,8 @@ pub fn 命令(参数: &[String]) -> Result<(), String> {
             println!("锁定：项目锁.json 与已安装版本一致");
             Ok(())
         }
-        _ => Err("用法：源包 打包|发布|安装|列表|卸载|冻结|锁定|索引|搜索|依赖 …".to_string()),
+        _ => Err("用法：源包 安装|升级|下载|卸载|列表|详情|版本|搜索|冻结|锁定|\
+                  索引|依赖|缓存|配置|服务|打包|发布 …".to_string()),
     }
 }
 
