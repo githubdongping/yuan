@@ -366,39 +366,16 @@ pub(crate) fn 变量(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, �
     }
 }
 
-/// 对象的标识：能拿到 `Rc` 指针的就用指针地址，其余用内容哈希。
+/// 对象的标识：能拿到 `Rc` 指针的就用指针地址，其余用内容哈希（甲④：走 `值::标识指针`）。
 pub(crate) fn 标识值(v: &值) -> i64 {
     use std::collections::hash_map::DefaultHasher;
     use std::hash::{Hash, Hasher};
-    let 细值 = |p: *const u8| p as usize as i64;
-    match v {
-        值::大整数(r) => 细值(Rc::as_ptr(r) as *const u8),
-        值::内存视图(r) => 细值(Rc::as_ptr(r) as *const u8),
-        值::部分(r) => 细值(Rc::as_ptr(r) as *const u8),
-        值::文本(r) => 细值(r.as_ptr()),
-        值::字节串(r) => 细值(Rc::as_ptr(r) as *const u8),
-        值::字节数组(r) => 细值(Rc::as_ptr(r) as *const u8),
-        值::列表(r) => 细值(Rc::as_ptr(r) as *const u8),
-        值::元组(r) => 细值(Rc::as_ptr(r) as *const u8),
-        值::字典(r) => 细值(Rc::as_ptr(r) as *const u8),
-        值::字典视图(r, _) => 细值(Rc::as_ptr(r) as *const u8),
-        值::集合(r) => 细值(Rc::as_ptr(r) as *const u8),
-        值::冻结集合(r) => 细值(Rc::as_ptr(r) as *const u8),
-        值::实例(r) => 细值(Rc::as_ptr(r) as *const u8),
-        值::类型(r) => 细值(Rc::as_ptr(r) as *const u8),
-        值::函数(r) => 细值(Rc::as_ptr(r) as *const u8),
-        值::内建(r) => 细值(Rc::as_ptr(r) as *const u8),
-        值::绑定方法(r) => 细值(Rc::as_ptr(r) as *const u8),
-        值::模块(r) => 细值(Rc::as_ptr(r) as *const u8),
-        值::迭代器(r) => 细值(Rc::as_ptr(r) as *const u8),
-        值::生成器(r) => 细值(Rc::as_ptr(r) as *const u8),
-        值::未来(r) => 细值(Rc::as_ptr(r) as *const u8),
-        _ => {
-            let mut h = DefaultHasher::new();
-            v.hash(&mut h);
-            h.finish() as i64
-        }
+    if let Some(地址) = v.标识指针() {
+        return 地址 as i64;
     }
+    let mut h = DefaultHasher::new();
+    v.hash(&mut h);
+    h.finish() as i64
 }
 
 pub(crate) fn 标识(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {

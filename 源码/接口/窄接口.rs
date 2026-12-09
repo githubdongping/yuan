@@ -12,6 +12,7 @@ use std::ffi::{CStr, CString};
 use std::os::raw::{c_char, c_void};
 
 use crate::值模块::值;
+use crate::值模块::窄类别;
 
 /// C 侧函数指针（`源语言_函数.调用`）。
 pub type 扩展调用指针 = extern "C" fn(
@@ -160,37 +161,36 @@ pub extern "C" fn 分配字节(指针: *const c_void, 长度: usize) -> *mut c_v
 }
 
 pub extern "C" fn 是整数(指针: *mut c_void) -> i32 {
-    matches!(unsafe { 从句柄(指针) }, Some(值::整数(_))) as i32
+    let 值 = unsafe { 从句柄(指针) };
+    matches!(值.as_ref().map(|v| v.窄类别()), Some(窄类别::整数)) as i32
 }
 
 pub extern "C" fn 取整数(指针: *mut c_void) -> i64 {
-    match unsafe { 从句柄(指针) } {
-        Some(值::整数(n)) => n,
-        Some(值::布尔(b)) => b as i64,
-        _ => 0,
-    }
+    let 值 = unsafe { 从句柄(指针) };
+    值.as_ref().map(|v| v.窄取整数()).unwrap_or(0)
 }
 
 pub extern "C" fn 是浮点(指针: *mut c_void) -> i32 {
-    matches!(unsafe { 从句柄(指针) }, Some(值::浮点(_))) as i32
+    let 值 = unsafe { 从句柄(指针) };
+    matches!(值.as_ref().map(|v| v.窄类别()), Some(窄类别::浮点)) as i32
 }
 
 pub extern "C" fn 取浮点(指针: *mut c_void) -> f64 {
-    match unsafe { 从句柄(指针) } {
-        Some(值::浮点(x)) => x,
-        Some(值::整数(n)) => n as f64,
-        _ => 0.0,
-    }
+    let 值 = unsafe { 从句柄(指针) };
+    值.as_ref().map(|v| v.窄取浮点()).unwrap_or(0.0)
 }
 
 pub extern "C" fn 是文本(指针: *mut c_void) -> i32 {
-    matches!(unsafe { 从句柄(指针) }, Some(值::文本(_))) as i32
+    let 值 = unsafe { 从句柄(指针) };
+    matches!(值.as_ref().map(|v| v.窄类别()), Some(窄类别::文本)) as i32
 }
 
 pub extern "C" fn 取文本(指针: *mut c_void) -> *const c_char {
     let 文本 = match unsafe { 从句柄(指针) } {
-        Some(值::文本(s)) => s.to_string(),
-        Some(其他) => format!("{:?}", 其他),
+        Some(v) => match v.窄类别() {
+            窄类别::文本 => v.as_str().unwrap_or_default().to_string(),
+            _ => format!("{:?}", v),
+        },
         None => String::new(),
     };
     let c = 转字符串(&文本);
