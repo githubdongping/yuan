@@ -432,6 +432,17 @@ fn 单次请求(
             头文本.push_str("Content-Type: application/x-www-form-urlencoded\r\n");
         }
     }
+    let 头有cookie = 额外头.iter().any(|(k, _)| k.eq_ignore_ascii_case("cookie"));
+    if !头有cookie {
+        let 罐cookie = 罐里取(host, path);
+        if !罐cookie.is_empty() {
+            let 串: Vec<String> = 罐cookie
+                .iter()
+                .map(|(名, 值文本)| format!("{}={}", 名, 值文本))
+                .collect();
+            头文本.push_str(&format!("Cookie: {}\r\n", 串.join("; ")));
+        }
+    }
     for (名, 值文本) in 额外头 {
         头文本.push_str(&format!("{}: {}\r\n", 名, 值文本));
     }
@@ -481,6 +492,7 @@ pub(crate) fn 网络打开(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<�
             &额外头,
             当前体.clone(),
         )?;
+        记cookie(&当前网址, &响应);
         let 状态 = match 取响应字段(&响应, "状态") {
             Some(值::整数(n)) => n,
             _ => 0,
@@ -521,11 +533,122 @@ pub(crate) fn 网络获取(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<�
     Ok(值::空)
 }
 
+
+// —— Cookie（内存罐：同进程内自动收发）——
+
+thread_local! {
+    static COOKIE罐: std::cell::RefCell<Vec<(String, String, String, String)>> =
+        std::cell::RefCell::new(Vec::new());
+}
+
+/// 把网址拆成 (主机, 路径)。
+fn 拆网址(网址: &str) -> (String, String) {
+    let 其余 = 网址.splitn(2, "://").nth(1).unwrap_or("");
+    let (authority, path) = match 其余.find('/') {
+        Some(i) => (&其余[..i], &其余[i..]),
+        None => (其余, "/"),
+    };
+    let host = match authority.rfind(':') {
+        Some(i) => &authority[..i],
+        None => authority,
+    };
+    (host.to_lowercase(), path.to_string())
+}
+
+fn 域名匹配(罐域名: &str, 主机: &str) -> bool {
+    if 罐域名.is_empty() {
+        return true;
+    }
+    主机 == 罐域名 || 主机.ends_with(&format!(".{}", 罐域名))
+}
+
+fn 罐里取(主机: &str, 路径: &str) -> Vec<(String, String)> {
+    COOKIE罐.with(|罐| {
+        罐.borrow()
+            .iter()
+            .filter(|(域名, 路径2, _, _)| 域名匹配(域名, 主机) && 路径.starts_with(路径2.as_str()))
+            .map(|(_, _, 名, 值文本)| (名.clone(), 值文本.clone()))
+            .collect()
+    })
+}
+
+fn 记cookie(网址: &str, 响应: &值) {
+    let (主机, 默认路径) = 拆网址(网址);
+    let 值::字典(d) = 响应 else { return };
+    let 头 = {
+        let 借 = d.borrow();
+        let Some(值::文本(头文本)) = 借.取(&值::文本(Rc::from("头"))) else {
+            return;
+        };
+        头文本.to_string()
+    };
+    let 目录 = match 默认路径.rfind('/') {
+        Some(i) => 默认路径[..=i].to_string(),
+        None => "/".to_string(),
+    };
+    let mut 新项: Vec<(String, String, String, String)> = Vec::new();
+    for 行 in 头.lines() {
+        let Some((键, 值文本)) = 行.split_once(':') else { continue };
+        if !键.trim().eq_ignore_ascii_case("set-cookie") {
+            continue;
+        }
+        let mut 段 = 值文本.split(';').map(|s| s.trim().to_string());
+        let Some(第一段) = 段.next() else { continue };
+        let Some((名, 值内容)) = 第一段.split_once('=') else { continue };
+        let 名 = 名.trim().to_string();
+        if 名.is_empty() {
+            continue;
+        }
+        let mut 域名 = 主机.clone();
+        let mut 路径 = 目录.clone();
+        for 属性 in 段 {
+            if let Some((k, v)) = 属性.split_once('=') {
+                if k.trim().eq_ignore_ascii_case("domain") {
+                    域名 = v.trim().trim_start_matches('.').to_lowercase();
+                } else if k.trim().eq_ignore_ascii_case("path") {
+                    路径 = v.trim().to_string();
+                }
+            }
+        }
+        新项.push((域名, 路径, 名, 值内容.trim().to_string()));
+    }
+    if 新项.is_empty() {
+        return;
+    }
+    COOKIE罐.with(|罐| {
+        let mut 借 = 罐.borrow_mut();
+        for (域名, 路径, 名, 值内容) in 新项 {
+            借.retain(|(d2, p2, n2, _)| !(*d2 == 域名 && *p2 == 路径 && *n2 == 名));
+            if 值内容.is_empty() {
+                continue; // 值为空 = 删除这个 cookie
+            }
+            借.push((域名, 路径, 名, 值内容));
+        }
+    });
+}
+
+pub(crate) fn 网络_清空cookie(_虚机: &mut 虚拟机, _实参: Vec<值>) -> Result<值, 运行时错误> {
+    COOKIE罐.with(|罐| 罐.borrow_mut().clear());
+    Ok(值::空)
+}
+
+/// 取cookie()：返回 {名: 值}（不带主机过滤，便于调试）。
+pub(crate) fn 网络_取cookie(_虚机: &mut 虚拟机, _实参: Vec<值>) -> Result<值, 运行时错误> {
+    let 项 = COOKIE罐.with(|罐| 罐.borrow().clone());
+    let mut d = crate::值模块::字典::新建();
+    for (_, _, 名, 值文本) in 项 {
+        d.插入(值::文本(Rc::from(名.as_str())), 值::文本(Rc::from(值文本.as_str())));
+    }
+    Ok(值::新建字典(d))
+}
+
 pub(crate) fn 建网络请求() -> 值 {
     let mut b = 模块构建器::新建();
     b.函数("解析网址", "urlparse", 网络解析网址)
         .函数("打开", "urlopen", 网络打开)
-        .函数("获取", "get", 网络获取);
+        .函数("获取", "get", 网络获取)
+        .函数("清空Cookie", "clear_cookies", 网络_清空cookie)
+        .函数("取Cookie", "get_cookies", 网络_取cookie);
     b.完成("网络请求")
 }
 
@@ -815,5 +938,45 @@ mod 测试 {
     fn 分块数据不全会尽力而为() {
         let 正文 = "10\r\nabc";
         assert_eq!(解分块块(正文), "abc");
+    }
+
+    fn 造响应头(头: &str) -> 值 {
+        let mut d = crate::值模块::字典::新建();
+        d.插入(值::文本(Rc::from("状态")), 值::整数(200));
+        d.插入(值::文本(Rc::from("头")), 值::文本(Rc::from(头)));
+        d.插入(值::文本(Rc::from("正文")), 值::文本(Rc::from("")));
+        值::新建字典(d)
+    }
+
+    #[test]
+    fn cookie按主机与目录记住并按主机回放() {
+        COOKIE罐.with(|罐| 罐.borrow_mut().clear());
+        let 响应 = 造响应头("HTTP/1.1 200 OK\r\nSet-Cookie: sid=abc123; Path=/\r\n\r\n");
+        记cookie("http://example.com/甲/乙", &响应);
+        assert_eq!(
+            罐里取("example.com", "/任意"),
+            vec![("sid".to_string(), "abc123".to_string())]
+        );
+        // 子域名也算同一站点
+        assert_eq!(罐里取("sub.example.com", "/"), vec![("sid".to_string(), "abc123".to_string())]);
+        // 别的站点不沾
+        assert!(罐里取("other.com", "/").is_empty());
+        COOKIE罐.with(|罐| 罐.borrow_mut().clear());
+    }
+
+    #[test]
+    fn cookie的空值表示删除() {
+        COOKIE罐.with(|罐| 罐.borrow_mut().clear());
+        记cookie(
+            "http://example.com/",
+            &造响应头("HTTP/1.1 200 OK\r\nSet-Cookie: k=1; Path=/\r\n\r\n"),
+        );
+        assert_eq!(罐里取("example.com", "/").len(), 1);
+        记cookie(
+            "http://example.com/",
+            &造响应头("HTTP/1.1 200 OK\r\nSet-Cookie: k=; Path=/\r\n\r\n"),
+        );
+        assert!(罐里取("example.com", "/").is_empty());
+        COOKIE罐.with(|罐| 罐.borrow_mut().clear());
     }
 }
