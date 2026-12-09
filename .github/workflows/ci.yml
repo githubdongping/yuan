@@ -13,7 +13,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  测试:
+  test:
+    name: 测试
     # 编译 + 单元/一致性测试。Windows 阻塞；另外两个平台只报告不拦合并。
     strategy:
       fail-fast: false
@@ -30,7 +31,8 @@ jobs:
       - name: 测试（单元测试 + 一致性用例）
         run: cargo test
 
-  门禁:
+  gate:
+    name: 门禁
     # 体积 / 警告 / 测试 / 插件 / 包管理 / 模糊 / 嵌入式对拍 / 性能基线。
     # 门禁脚本按 `源语言.exe` 判定产物，目前只有 Windows 能做完整一轮。
     runs-on: windows-latest
@@ -46,7 +48,8 @@ jobs:
         # 存在的开发机上做兜底，CI 里不需要干预）。
         run: python 工具/门禁.py
 
-  嵌入式:
+  embedded:
+    name: 嵌入式
     # M6：Cortex-M3 交叉编译 + QEMU 半主机冒烟（宿主 gcc 也能跑 M1 对拍）。
     runs-on: ubuntu-latest
     steps:
