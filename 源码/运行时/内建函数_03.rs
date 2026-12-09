@@ -1,21 +1,30 @@
 use super::*;
 
+/// `打开(路径, 模式, 编码)` —— 和 CPython 一样返回**文件对象**（可配合 `使用` 语句）。
+/// 真正的实现在 `标准库/系统/文件句柄.rs`，这里只做转交，保证内建 `打开` 与 `文件.打开` 是同一个东西。
 pub(crate) fn 打开(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let _ = 虚机;
-    let path = match 取实参(&实参, 0, "open")? {
-        值::文本(s) => s.to_string(),
-        其他 => return Err(类型错误(format!("打开()：路径应当是文本，而得到「{}」", 其他.类型名()))),
+    crate::标准库::文件句柄::文件_打开(虚机, 实参)
+}
+
+/// `ASCII表示(x)`（`ascii`）：与 `表示(x)` 相同，但把非 ASCII 字符写成 `\uXXXX`。
+pub(crate) fn ASCII表示(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let v = 取实参(&实参, 0, "ascii")?.clone();
+    let 文本 = match 表示(虚机, vec![v])? {
+        值::文本(t) => t.to_string(),
+        其他 => return Ok(其他),
     };
-    let 内容 = match std::fs::read_to_string(&path) {
-        Ok(c) => c,
-        Err(e) => {
-            return Err(运行时错误::新建(
-                "FileNotFoundError",
-                format!("打开()：无法读取「{}」：{}", path, e),
-            ))
+    let mut 输出 = String::with_capacity(文本.len());
+    for c in 文本.chars() {
+        if c.is_ascii() {
+            输出.push(c);
+        } else {
+            let mut 缓冲 = [0u16; 2];
+            for 单元 in c.encode_utf16(&mut 缓冲) {
+                输出.push_str(&format!("\\u{:04x}", 单元));
+            }
         }
-    };
-    Ok(文本值(内容))
+    }
+    Ok(文本值(输出))
 }
 
 pub(crate) fn 退出(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {

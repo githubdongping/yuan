@@ -64,7 +64,8 @@ pub fn 安装(虚机: &mut 虚拟机) -> Result<(), 运行时错误> {
     注册函数(&mut b, "过滤", "filter", 过滤);
     注册函数(&mut b, "反转", "reversed", 反转);
     注册函数(&mut b, "全局变量", "globals", 全局变量);
-    注册函数(&mut b, "局部变量", "局部", 局部变量);
+    注册函数(&mut b, "局部", "局部", 局部变量);
+    注册函数(&mut b, "局部变量", "locals", 局部变量);
     注册函数(&mut b, "目录", "dir", 目录);
     注册函数(&mut b, "属性列表", "dir", 属性列表);
     注册函数(&mut b, "注解", "__annotations__", 注解);
@@ -88,7 +89,8 @@ pub fn 安装(虚机: &mut 虚拟机) -> Result<(), 运行时错误> {
     注册函数(&mut b, "字符", "chr", 码点转字符);
     注册函数(&mut b, "舍入", "round", 舍入);
     注册函数(&mut b, "哈希", "hash", 哈希值);
-    注册函数(&mut b, "调用", "callable", 是否可调用);
+    注册函数(&mut b, "调用", "is_callable", 是否可调用);
+    注册函数(&mut b, "ASCII表示", "ascii", ASCII表示);
     注册函数(&mut b, "获取属性", "getattr", 取属性);
     注册函数(&mut b, "设置属性", "setattr", 设属性);
     注册函数(&mut b, "有属性", "hasattr", 有属性);
