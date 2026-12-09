@@ -1506,6 +1506,33 @@ for 参数, 消息 in (
         print(消息)
 """
 
+CASES['243_退出栈'] = """import contextlib, os
+
+记录 = []
+def 记(项, 类型=None, 值参=None, 回溯=None):
+    记录.append(项)
+
+with contextlib.ExitStack() as 栈:
+    栈.callback(记, "甲")
+    栈.callback(记, "乙")
+print(记录)
+
+外层 = contextlib.ExitStack()
+with 外层:
+    外层.callback(记, "外")
+    with 外层.pop_all() as 搬家:
+        搬家.callback(记, "一")
+        搬家.callback(记, "二")
+print(记录)
+
+路径 = "临时_退出栈.txt"
+open(路径, "w", encoding="utf-8").write("行一\n行二\n")
+with contextlib.ExitStack() as 栈2:
+    流 = 栈2.enter_context(contextlib.closing(open(路径, "r", encoding="utf-8")))
+    print(流.readline())
+os.remove(路径)
+"""
+
 CASES['87_数组'] = """import array
 
 a = array.array("b", [1, 2, 3])

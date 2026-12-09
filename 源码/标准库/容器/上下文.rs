@@ -14,6 +14,7 @@ use super::*;
 use crate::类型对象::{新建类型, 类型对象, 类型种类};
 
 thread_local! {
+    static 退出栈型缓存: RefCell<Option<Rc<类型对象>>> = const { RefCell::new(None) };
     static 抑制型缓存: RefCell<Option<Rc<类型对象>>> = const { RefCell::new(None) };
     static 关闭型缓存: RefCell<Option<Rc<类型对象>>> = const { RefCell::new(None) };
     static 空型缓存: RefCell<Option<Rc<类型对象>>> = const { RefCell::new(None) };
@@ -240,11 +241,182 @@ fn 空_退出(_虚机: &mut 虚拟机, _实参: Vec<值>) -> Result<值, 运行�
     Ok(值::布尔(false))
 }
 
+// -- 退出栈（ExitStack）--------------------------------------------------
+
+fn 退出栈类型(虚机: &mut 虚拟机) -> Result<Rc<类型对象>, 运行时错误> {
+    造类型(
+        虚机,
+        &退出栈型缓存,
+        "退出栈",
+        vec![
+            ("__进入__", "__enter__", 退出栈_进入, "进入：返回自身"),
+            ("__退出__", "__exit__", 退出栈_退出, "退出：倒序调用压入的清理函数"),
+            ("压入上下文", "enter_context", 退出栈_压入上下文, "进入一个上下文管理器并登记它的退出"),
+            ("压入回调", "callback", 退出栈_压入回调, "登记一个清理回调"),
+            ("弹出全部", "pop_all", 退出栈_弹出全部, "把栈里的清理项整体搬到新栈"),
+        ],
+    )
+}
+
+pub(crate) fn 上下文_退出栈(虚机: &mut 虚拟机, _实参: Vec<值>) -> Result<值, 运行时错误> {
+    let 类型 = 退出栈类型(虚机)?;
+    Ok(值::新建实例带字典(
+        &类型,
+        [("栈".to_string(), 值::新建列表(vec![]))],
+    ))
+}
+
+/// 取出实例的「栈」列表（不存在就当空）。
+fn 取栈(自身: &值) -> Result<Rc<RefCell<Vec<值>>>, 运行时错误> {
+    match 取字段(自身, "栈")? {
+        值::列表(l) => Ok(l),
+        其他 => Err(运行时错误::新建(
+            "TypeError",
+            format!("退出栈的「栈」字段不是列表，而是 {}", 其他.类型名()),
+        )),
+    }
+}
+
+/// 往栈顶压一条。
+fn 压一条(自身: &值, 条: 值) -> Result<(), 运行时错误> {
+    取栈(自身)?.borrow_mut().push(条);
+    Ok(())
+}
+
+fn 退出栈_进入(_虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    取实参(&实参, 0)
+}
+
+fn 退出栈_压入上下文(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let 自身 = 取实参(&实参, 0)?;
+    let 管理器 = 取实参(&实参, 1)?;
+    let 进入方法 = 虚机.取属性(&管理器, "__进入__")?;
+    if matches!(进入方法, 值::空) {
+        return Err(运行时错误::新建(
+            "TypeError",
+            format!("{} 不是上下文管理器（没有 __进入__）", 管理器.类型名()),
+        ));
+    }
+    let 进入结果 = 虚机.调用值(&进入方法, vec![], vec![])?;
+    let 退出方法 = 虚机.取属性(&管理器, "__退出__")?;
+    压一条(
+        &自身,
+        值::新建列表(vec![文本值("上下文"), 退出方法]),
+    )?;
+    Ok(进入结果)
+}
+
+fn 退出栈_压入回调(_虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let 自身 = 取实参(&实参, 0)?;
+    let 函数 = 取实参(&实参, 1)?;
+    let 参数 = 实参.get(2).cloned().unwrap_or_else(|| 值::新建列表(vec![]));
+    let 参数 = match 参数 {
+        值::列表(l) => 值::列表(l),
+        值::元组(t) => 值::新建列表(t.as_ref().clone()),
+        值::空 => 值::新建列表(vec![]),
+        其他 => {
+            return Err(运行时错误::新建(
+                "TypeError",
+                format!("压入回调 的第三个参数得是列表或元组，却得到 {}", 其他.类型名()),
+            ))
+        }
+    };
+    压一条(
+        &自身,
+        值::新建列表(vec![文本值("回调"), 函数.clone(), 参数]),
+    )?;
+    Ok(函数)
+}
+
+fn 退出栈_弹出全部(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let 自身 = 取实参(&实参, 0)?;
+    let 旧栈 = 取栈(&自身)?;
+    let 搬走 = 值::新建列表(旧栈.borrow().clone());
+    旧栈.borrow_mut().clear();
+    let 类型 = 退出栈类型(虚机)?;
+    Ok(值::新建实例带字典(
+        &类型,
+        [("栈".to_string(), 搬走)],
+    ))
+}
+
+fn 退出栈_退出(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    // 绑定后是 [自身, 类型, 值, 回溯]；未绑定时退化成 [类型, 值, 回溯]。
+    let (自身, 类型参, 值参, 回溯) = if 实参.len() >= 4 {
+        (
+            取实参(&实参, 0)?,
+            取实参(&实参, 1)?,
+            取实参(&实参, 2)?,
+            实参.get(3).cloned().unwrap_or(值::空),
+        )
+    } else if 实参.len() >= 3 {
+        (
+            值::空,
+            取实参(&实参, 0)?,
+            取实参(&实参, 1)?,
+            实参.get(2).cloned().unwrap_or(值::空),
+        )
+    } else {
+        (值::空, 值::空, 值::空, 值::空)
+    };
+    if matches!(自身, 值::空) {
+        return Ok(值::布尔(false));
+    }
+    let 栈 = 取栈(&自身)?;
+    let 条目: Vec<值> = 栈.borrow().clone();
+    栈.borrow_mut().clear();
+    let mut 出错: Option<运行时错误> = None;
+    for 条 in 条目.into_iter().rev() {
+        if 出错.is_some() {
+            // 已经有一个清理函数抛了：CPython 会把后续异常串成链，这里保守地不再调。
+            break;
+        }
+        let 项 = match &条 {
+            值::列表(l) => l.borrow().clone(),
+            值::元组(t) => t.as_ref().clone(),
+            _ => continue,
+        };
+        let 种类 = 项.first().and_then(|v| v.as_str()).unwrap_or("");
+        match 种类 {
+            "上下文" => {
+                if let Some(退出函数) = 项.get(1) {
+                    出错 = 虚机
+                        .调用值(
+                            退出函数,
+                            vec![类型参.clone(), 值参.clone(), 回溯.clone()],
+                            vec![],
+                        )
+                        .err();
+                }
+            }
+            "回调" => {
+                if let Some(函数) = 项.get(1) {
+                    let mut 参数 = match 项.get(2) {
+                        Some(值::列表(l)) => l.borrow().clone(),
+                        Some(值::元组(t)) => t.as_ref().clone(),
+                        _ => Vec::new(),
+                    };
+                    参数.push(类型参.clone());
+                    参数.push(值参.clone());
+                    参数.push(回溯.clone());
+                    出错 = 虚机.调用值(函数, 参数, vec![]).err();
+                }
+            }
+            _ => {}
+        }
+    }
+    match 出错 {
+        Some(e) => Err(e),
+        None => Ok(值::布尔(false)),
+    }
+}
+
 /// 建 `上下文` 模块。
 pub(crate) fn 建上下文() -> 值 {
     let mut b = 模块构建器::新建();
     b.函数("抑制", "suppress", 上下文_抑制);
     b.函数("关闭", "closing", 上下文_关闭);
     b.函数("空上下文", "nullcontext", 上下文_空);
+    b.函数("退出栈", "ExitStack", 上下文_退出栈);
     b.完成("上下文")
 }
