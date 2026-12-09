@@ -497,7 +497,10 @@ pub fn 尾声(a: &mut 汇编) {
     a.返回();
 }
 
-#[cfg(test)]
+// 这些测试要真的执行机器码（Win64 调用约定 + VirtualAlloc），只有 Windows 上能跑；
+// Linux / macOS 上 `可执行缓冲::新建` 会直接返回「当前平台不支持可执行内存」，
+// 所以整个测试模块按平台裁剪，而不是让 CI 在非 Windows 上红。
+#[cfg(all(test, windows))]
 mod tests {
     use super::*;
     use crate::后端::即时编译::可执行缓冲;

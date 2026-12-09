@@ -9,6 +9,7 @@
 
 #![allow(non_snake_case)]
 
+#[cfg(windows)]
 use std::ffi::c_void;
 
 #[cfg(windows)]

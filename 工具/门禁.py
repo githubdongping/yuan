@@ -15,6 +15,14 @@ import re
 import subprocess
 import sys
 
+# Windows 的 CI runner 控制台默认是 cp1252/437，直接 print 中文会 UnicodeEncodeError；
+# 这里把标准输出固定成 UTF-8（本地 cp936 也不受影响）。
+for _流 in (sys.stdout, sys.stderr):
+    try:
+        _流.reconfigure(encoding="utf-8", errors="replace")
+    except Exception:
+        pass
+
 根 = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(根, "工具"))
 from 平台 import 可执行, 工具目录  # noqa: E402  平台差异只有这一处
