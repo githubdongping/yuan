@@ -39,9 +39,9 @@ jobs:
             echo "::error::cargo=$(command -v cargo || echo 找不到) 日志字节=$(wc -c < 编译.log 2>/dev/null || echo 0)"
             grep -n -i -E "error(\[E[0-9]+\])?:|错误|cannot|failed to|panicked|ld:|linker" 编译.log | head -30 | tr -d '\r' | while IFS= read -r l; do echo "::error::$l"; done
             echo "::error::—— 日志开头 1500 字节 ——"
-            head -c 1500 编译.log | tr -d '\r' | while IFS= read -r l; do echo "::error::$l"; done
+            head -c 1500 编译.log | tr -d '\r' | fold -w 180 | head -20 | while IFS= read -r l; do echo "::error::$l"; done
             echo "::error::—— 末尾 40 行 ——"
-            tail -n 40 编译.log | tr -d '\r' | while IFS= read -r l; do echo "::error::$l"; done
+            tail -c 1500 编译.log | tr -d '\r' | fold -w 180 | tail -20 | while IFS= read -r l; do echo "::error::$l"; done
             exit 1
           }
       - name: 测试（单元测试 + 一致性用例）
@@ -178,6 +178,9 @@ jobs:
             > 构建/嵌入式/输出.txt || true
           cat 构建/嵌入式/输出.txt
           if ! grep -q "1..10 = 55" 构建/嵌入式/输出.txt; then
+            arm-none-eabi-readelf -h 构建/嵌入式/程序.elf | head -14 | tr -d '\r' | while IFS= read -r l; do echo "::error::ELF $l"; done
+            arm-none-eabi-objdump -s -j .isr_vector 构建/嵌入式/程序.elf | head -6 | tr -d '\r' | while IFS= read -r l; do echo "::error::VEC $l"; done
+            arm-none-eabi-nm 构建/嵌入式/程序.elf | grep -E "sy_reset|__stack_top|__data_start|__bss_start" | tr -d '\r' | while IFS= read -r l; do echo "::error::SYM $l"; done
             echo "::error::输出里没有 1..10 = 55；输出字节=$(wc -c < 构建/嵌入式/输出.txt)"
             head -c 800 构建/嵌入式/输出.txt | tr -d '\r' | while IFS= read -r l; do echo "::error::OUT $l"; done
             exit 1
