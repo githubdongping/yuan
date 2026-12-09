@@ -311,6 +311,80 @@ pub(crate) fn 随机_随机字节(_虚拟机: &mut 虚拟机, 实参: Vec<值>) 
     Ok(值::字节串(std::rc::Rc::new(字节)))
 }
 
+
+/// getrandbits(k)：返回 k 位随机整数。
+pub(crate) fn 随机_随机位(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let k = 整数实参(&实参, 0)?;
+    if k < 0 {
+        return Err(运行时错误::新建(
+            "ValueError",
+            "随机位：位数不能是负数",
+        ));
+    }
+    if k > 63 {
+        return Err(运行时错误::新建(
+            "ValueError",
+            "随机位：本实现最多 63 位（整数是 64 位有符号）",
+        ));
+    }
+    if k == 0 {
+        return Ok(值::整数(0));
+    }
+    let 掩码 = (1u64 << k) - 1;
+    Ok(值::整数((下一个随机数() & 掩码) as i64))
+}
+
+/// expovariate(lambd)：指数分布，lambd 是单位时间的发生次数。
+pub(crate) fn 随机_指数分布(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let 强度 = 数值实参(&实参, 0)?;
+    if 强度 <= 0.0 {
+        return Err(运行时错误::新建(
+            "ValueError",
+            "指数分布：强度必须大于 0",
+        ));
+    }
+    Ok(浮点值(-随机单位开区间().ln() / 强度))
+}
+
+/// triangular(low, high, mode)：三角分布，mode 缺省等于 low。
+pub(crate) fn 随机_三角分布(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let 下界 = if 实参.is_empty() { 0.0 } else { 数值实参(&实参, 0)? };
+    let 上界 = if 实参.len() < 2 { 1.0 } else { 数值实参(&实参, 1)? };
+    let 众数 = if 实参.len() < 3 { 下界 } else { 数值实参(&实参, 2)? };
+    if 上界 < 下界 {
+        return Err(运行时错误::新建(
+            "ValueError",
+            "三角分布：上界小于下界",
+        ));
+    }
+    if !(下界 <= 众数 && 众数 <= 上界) {
+        return Err(运行时错误::新建(
+            "ValueError",
+            "三角分布：众数不在 [下界, 上界] 里",
+        ));
+    }
+    let u = 随机单位开区间();
+    if 上界 == 下界 {
+        return Ok(浮点值(下界));
+    }
+    let 分界 = (众数 - 下界) / (上界 - 下界);
+    let 结果 = if u <= 分界 {
+        下界 + (u * (上界 - 下界) * (众数 - 下界)).sqrt()
+    } else {
+        上界 - ((1.0 - u) * (上界 - 下界) * (上界 - 众数)).sqrt()
+    };
+    Ok(浮点值(结果))
+}
+
+/// lognormvariate(mu, sigma)：对数正态分布（e 的正态幂）。
+pub(crate) fn 随机_对数正态(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let 均值 = 数值实参(&实参, 0)?;
+    let 标准差 = 数值实参(&实参, 1)?;
+    let 半径 = (-2.0 * 随机单位开区间().ln()).sqrt();
+    let 角度 = 2.0 * std::f64::consts::PI * 随机单位开区间();
+    Ok(浮点值((均值 + 标准差 * 半径 * 角度.cos()).exp()))
+}
+
 pub(crate) fn 建随机() -> 值 {
     let mut b = 模块构建器::新建();
     b.函数("随机浮点", "random", 随机_随机浮点)
@@ -325,7 +399,11 @@ pub(crate) fn 建随机() -> 值 {
         .函数("高斯", "gauss", 随机_高斯)
         .函数("加权选择", "choices", 随机_加权选择)
         .函数("全排列", "permutation", 随机_全排列)
-        .函数("随机字节", "randbytes", 随机_随机字节);
+        .函数("随机字节", "randbytes", 随机_随机字节)
+    .函数("随机位", "getrandbits", 随机_随机位)
+    .函数("指数分布", "expovariate", 随机_指数分布)
+    .函数("三角分布", "triangular", 随机_三角分布)
+    .函数("对数正态", "lognormvariate", 随机_对数正态);
     b.完成("随机")
 }
 
