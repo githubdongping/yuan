@@ -1548,6 +1548,18 @@ print(分派(甲()))
 print(分派(乙()))
 """
 
+CASES['249_结构化'] = """import struct
+print(struct.calcsize("<IHH"), struct.calcsize("@IHH"), struct.calcsize(">dq"))
+b = struct.pack("<IHH", 1, 2, 3)
+print(struct.unpack("<IHH", b))
+print(struct.unpack(">i", struct.pack(">i", -1)))
+print(len(struct.unpack("4s", struct.pack("4s", b"ab"))[0]))
+print(struct.unpack("@bi", struct.pack("@bi", 1, 2)))
+print(struct.calcsize("@bi"), struct.calcsize("<bi"))
+print(struct.unpack("d", struct.pack("d", 1.5)))
+print(struct.unpack("<2h?", struct.pack("<2h?", -3, 300, True)))
+"""
+
 CASES['248_大小比较'] = """import functools
 
 
