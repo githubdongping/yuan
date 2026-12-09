@@ -2863,3 +2863,9 @@ CPython 的 `urllib.request` 默认不带 Cookie（要自己装 `HTTPCookieProce
 再列出 18 类还没做的模块并写清楚是「做不了」（`asyncio` 要事件循环、`multiprocessing` 要跨进程对象）
 还是「还没做」（`difflib`、`tarfile`）。迁移代码前先查这张表，能省一轮试错。
 
+## 第 436 轮：`差异比较`（difflib 子集）
+
+迁移代码时常有「模糊匹配 / 拼写纠错 / 近似去重」，这些在 CPython 里靠 `difflib`。这一轮补了最小可用集合：
+`相似度`（最长公共子序列的 `2*M/(len1+len2)`）、`是否接近`、`最佳匹配`（对应 `get_close_matches`）。
+`unified_diff` 这种生成差异文本的还没做——覆盖情况表里如实标了「部分」。
+
