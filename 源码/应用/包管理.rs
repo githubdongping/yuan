@@ -7,6 +7,9 @@
 
 use std::path::{Path, PathBuf};
 
+#[path = "包管理_依赖.rs"]
+mod 依赖;
+
 /// 安装根：环境变量 `源包根`（旧名 `源语言包根`）优先，否则 `<exe 目录>\源包`。
 pub fn 包根() -> PathBuf {
     for 变量 in ["源包根", "源语言包根"] {
@@ -167,6 +170,14 @@ pub fn 读清单(源包目录: &Path) -> Result<(String, String, String), String
     let 版本 = 清单字段(&原文, "版本").unwrap_or_else(|| "0.0.0".to_string());
     let 入口 = 清单字段(&原文, "入口").unwrap_or_else(|| "__init__.y".to_string());
     Ok((名称, 版本, 入口))
+}
+
+/// 读一个源包目录声明的依赖：`(名称, 版本约束)` 列表（约束为空表示不限版本）。
+pub fn 读依赖(源包目录: &Path) -> Vec<(String, String)> {
+    match 清单路径(源包目录).and_then(|p| std::fs::read_to_string(p).ok()) {
+        Some(原文) => 依赖::清单依赖(&原文),
+        None => Vec::new(),
+    }
 }
 
 /// 递归复制目录（不跟随符号链接；目标不存在时创建）。
@@ -497,9 +508,10 @@ fn 解开压缩包(数据: &[u8]) -> Result<Vec<(String, Vec<u8>)>, String> {
 }
 
 /// 安装 `.yb`（或旧的 `.ypk`）：先解到临时目录，再走目录安装（复用覆盖/清单校验逻辑）。
-/// 解析 `1.2` / `1.2.3` 为三元组（缺位按 0）。
+/// 解析 `1.2` / `1.2.3` 为三元组（缺位按 0）；带 `-预发布` 后缀也能解析。
 fn 解析版本(文本: &str) -> Option<(u64, u64, u64)> {
-    let 段: Vec<&str> = 文本.trim().split('.').collect();
+    let 主体 = 文本.trim().split('-').next().unwrap_or("").trim();
+    let 段: Vec<&str> = 主体.split('.').collect();
     if 段.is_empty() || 段.len() > 3 {
         return None;
     }
@@ -510,12 +522,54 @@ fn 解析版本(文本: &str) -> Option<(u64, u64, u64)> {
     Some((位[0], 位[1], 位[2]))
 }
 
-/// 版本是否满足约束。支持：`^1.2`、`~1.2`、`>=1.2`、`<=1.2`、`=1.2.3`、`1.2`（同主次版本）。
+/// 同上，但额外给出「写了几位」——`1.2` 是 2 位、`1.2.3` 是 3 位。
+/// 比较时只比写出来的那几位（`<=1.2` 应当接受 `1.2.9`）。
+fn 解析版本带位(文本: &str) -> Option<(usize, [u64; 3])> {
+    let 主体 = 文本.trim().split('-').next().unwrap_or("").trim();
+    let 段: Vec<&str> = 主体.split('.').collect();
+    if 段.is_empty() || 段.len() > 3 {
+        return None;
+    }
+    let mut 位 = [0u64; 3];
+    for (i, s) in 段.iter().enumerate() {
+        位[i] = s.parse::<u64>().ok()?;
+    }
+    Some((段.len(), 位))
+}
+
+/// 带通配的版本（`1.x` / `1.2.x`）：返回「已给定的位数」与各位。
+fn 解析通配(文本: &str) -> Option<(usize, [u64; 3])> {
+    let 主体 = 文本.trim().split('-').next().unwrap_or("").trim();
+    let 段: Vec<&str> = 主体.split('.').collect();
+    if 段.is_empty() || 段.len() > 3 {
+        return None;
+    }
+    let mut 位 = [0u64; 3];
+    let mut 给定 = 0usize;
+    for (i, s) in 段.iter().enumerate() {
+        let t = s.trim();
+        if t == "*" || t.eq_ignore_ascii_case("x") {
+            break;
+        }
+        位[i] = t.parse::<u64>().ok()?;
+        给定 = i + 1;
+    }
+    Some((给定, 位))
+}
+
+/// 版本是否满足约束。支持：`^1.2`、`~1.2`、`>=1.2`、`<=1.2`、`=1.2.3`、`1.2`（同主次版本）、
+/// `1.x` / `1.2.x`（通配）、`*`（任意版本）。
+///
+/// 比较只看约束里写出来的位数：`1.2` 指 `1.2.x`，`<=1.2` 接受 `1.2.9`。
 pub fn 满足约束(版本: &str, 约束: &str) -> bool {
+    let 约束 = 约束.trim();
+    if 约束.is_empty() || 约束 == "*" {
+        return true;
+    }
     let Some(当前) = 解析版本(版本) else {
         return false;
     };
-    let 约束 = 约束.trim();
+    let 当前位 = [当前.0, 当前.1, 当前.2];
     let (运算符, 主体) = if let Some(rest) = 约束.strip_prefix(">=") {
         (">=", rest)
     } else if let Some(rest) = 约束.strip_prefix("<=") {
@@ -529,15 +583,38 @@ pub fn 满足约束(版本: &str, 约束: &str) -> bool {
     } else {
         ("=", 约束)
     };
-    let Some(目标) = 解析版本(主体) else {
+    // 通配写法（`1.x`）：按已给定的位数逐位比较。
+    let 有通配 = 主体
+        .split('.')
+        .any(|s| s.trim() == "*" || s.trim().eq_ignore_ascii_case("x"));
+    if 有通配 {
+        let Some((给定, 位)) = 解析通配(主体) else {
+            return false;
+        };
+        if 给定 == 0 {
+            return true;
+        }
+        if 运算符 != "=" {
+            // 通配与范围运算符（>=、<=、^、~）不混用。
+            return false;
+        }
+        return (0..给定).all(|i| 当前位[i] == 位[i]);
+    }
+    let Some((给定, 目标位)) = 解析版本带位(主体) else {
         return false;
     };
     match 运算符 {
-        ">=" => 当前 >= 目标,
-        "<=" => 当前 <= 目标,
-        "^" => 当前 >= 目标 && 当前.0 == 目标.0,
-        "~" => 当前 >= 目标 && 当前.0 == 目标.0 && 当前.1 == 目标.1,
-        _ => 当前 == 目标 || (当前.0, 当前.1) == (目标.0, 目标.1),
+        ">=" => (0..给定).all(|i| 当前位[i] >= 目标位[i]),
+        "<=" => (0..给定).all(|i| 当前位[i] <= 目标位[i]),
+        "^" => {
+            当前位[0] == 目标位[0] && (0..给定).all(|i| 当前位[i] >= 目标位[i])
+        }
+        "~" => {
+            当前位[0] == 目标位[0]
+                && (给定 < 2 || 当前位[1] == 目标位[1])
+                && (0..给定).all(|i| 当前位[i] >= 目标位[i])
+        }
+        _ => (0..给定).all(|i| 当前位[i] == 目标位[i]),
     }
 }
 
@@ -566,7 +643,7 @@ pub fn 安装压缩包(根: &Path, 包文件: &Path) -> Result<String, String> {
     结果
 }
 
-/// 命令行入口：`源包 打包|发布|安装|列表|卸载|冻结|锁定 …`（`源语言 包 …` 也走这里）。
+/// 命令行入口：`源包 打包|发布|安装|列表|卸载|冻结|锁定|索引|搜索|依赖 …`（`源语言 包 …` 也走这里）。
 pub fn 命令(参数: &[String]) -> Result<(), String> {
     let 根 = 包根();
     let 子命令 = 参数.first().map(|s| s.as_str()).unwrap_or("");
@@ -584,13 +661,11 @@ pub fn 命令(参数: &[String]) -> Result<(), String> {
         "安装" | "install" => {
             let 来源 = 参数
                 .get(1)
-                .ok_or("用法：源包 安装 <目录|.yb> [版本约束，如 ^1.2]")?;
-            let 小写 = 来源.to_ascii_lowercase();
-            let 消息 = if 小写.ends_with(".yb") || 小写.ends_with(".ypk") {
-                安装压缩包(&根, Path::new(来源))?
-            } else {
-                安装到(&根, Path::new(来源))?
-            };
+                .ok_or("用法：源包 安装 <目录|.yb|包名> [版本约束，如 ^1.2]")?;
+            let 仓库 = 依赖::仓库根();
+            let 实际 = 解析来源(来源, &仓库)?;
+            // 依赖会先装好（递归），再装本体。
+            let 消息 = 依赖::安装带依赖(&根, &实际, &仓库, &mut Vec::new())?;
             if let Some(约束) = 参数.get(2) {
                 // 消息形如「已安装 问候 2.0.0」；不满足约束就回滚。
                 let 段: Vec<&str> = 消息.split_whitespace().collect();
@@ -603,6 +678,47 @@ pub fn 命令(参数: &[String]) -> Result<(), String> {
             }
             println!("{}", 消息);
             println!("安装根：{}", 根.display());
+            Ok(())
+        }
+        "索引" | "index" => {
+            let 目录 = 参数
+                .get(1)
+                .map(PathBuf::from)
+                .unwrap_or_else(依赖::仓库根);
+            println!("{}", 依赖::建索引(&目录)?);
+            Ok(())
+        }
+        "搜索" | "search" => {
+            let 关键词 = 参数.get(1).ok_or("用法：源包 搜索 <关键词> [仓库目录]")?;
+            let 仓库 = 参数
+                .get(2)
+                .map(PathBuf::from)
+                .unwrap_or_else(依赖::仓库根);
+            let 索引 = 依赖::读索引(&仓库.join(依赖::索引文件名));
+            if 索引.is_empty() {
+                println!("（{} 里没有索引；先跑「源包 索引 {}」）", 仓库.display(), 仓库.display());
+                return Ok(());
+            }
+            let 命中: Vec<&依赖::索引项> = 索引
+                .iter()
+                .filter(|项| 项.名称.contains(关键词) || 项.版本.contains(关键词))
+                .collect();
+            if 命中.is_empty() {
+                println!("没找到含「{}」的源包", 关键词);
+            }
+            for 项 in 命中 {
+                println!("{} {}（{}）", 项.名称, 项.版本, 项.文件);
+            }
+            Ok(())
+        }
+        "依赖" | "deps" => {
+            let 行 = 依赖::体检(&根);
+            if 行.is_empty() {
+                println!("（还没有安装任何源包）");
+            }
+            for 一行 in 行 {
+                println!("{}", 一行);
+            }
             Ok(())
         }
         "发布" | "publish" => {
@@ -639,10 +755,28 @@ pub fn 命令(参数: &[String]) -> Result<(), String> {
             for (名称, 版本) in 包集 {
                 let 目录 = 根.join(&名称);
                 let 权限 = 读清单完整(&目录).map(|x| x.3).unwrap_or_default();
-                if 权限.is_empty() {
+                let 依赖列表 = 读依赖(&目录);
+                let mut 标签: Vec<String> = Vec::new();
+                if !权限.is_empty() {
+                    标签.push(format!("权限: {}", 权限.join(",")));
+                }
+                if !依赖列表.is_empty() {
+                    let 依赖文本: Vec<String> = 依赖列表
+                        .iter()
+                        .map(|(名, 约束)| {
+                            if 约束.trim().is_empty() {
+                                名.clone()
+                            } else {
+                                format!("{} {}", 名, 约束)
+                            }
+                        })
+                        .collect();
+                    标签.push(format!("依赖: {}", 依赖文本.join(",")));
+                }
+                if 标签.is_empty() {
                     println!("{} {}", 名称, 版本);
                 } else {
-                    println!("{} {} [权限: {}]", 名称, 版本, 权限.join(","));
+                    println!("{} {} [{}]", 名称, 版本, 标签.join("；"));
                 }
             }
             Ok(())
@@ -661,8 +795,24 @@ pub fn 命令(参数: &[String]) -> Result<(), String> {
             println!("锁定：项目锁.json 与已安装版本一致");
             Ok(())
         }
-        _ => Err("用法：源包 打包|发布|安装|列表|卸载|冻结|锁定 …".to_string()),
+        _ => Err("用法：源包 打包|发布|安装|列表|卸载|冻结|锁定|索引|搜索|依赖 …".to_string()),
     }
+}
+
+/// 把命令行给的来源解析成实际路径：目录/文件直接用；否则去仓库（索引或同名文件）里找。
+fn 解析来源(来源: &str, 仓库: &Path) -> Result<PathBuf, String> {
+    let 路径 = PathBuf::from(来源);
+    if 路径.exists() {
+        return Ok(路径);
+    }
+    if let Some(找到) = 依赖::找依赖来源(仓库, 来源) {
+        return Ok(找到);
+    }
+    Err(format!(
+        "找不到来源：{}（既不是路径，也不在仓库 {} 的索引里）",
+        来源,
+        仓库.display()
+    ))
 }
 
 #[cfg(test)]
@@ -745,5 +895,31 @@ mod 测试 {
         std::fs::write(来源.join(清单文件名), "{ \"版本\": \"1.0.0\" }\n").unwrap();
         assert!(安装到(&根, &来源).is_err());
         let _ = std::fs::remove_dir_all(&根);
+    }
+
+    #[test]
+    fn 版本约束各种写法() {
+        // 精确与同主次
+        assert!(满足约束("1.2.3", "1.2.3"));
+        assert!(满足约束("1.2.5", "1.2"));
+        assert!(!满足约束("1.3.0", "1.2"));
+        // 范围
+        assert!(满足约束("1.3.0", ">=1.2"));
+        assert!(满足约束("1.2.9", "<=1.2"));
+        assert!(!满足约束("1.1.0", ">=1.2"));
+        // 插入符与波浪
+        assert!(满足约束("1.9.0", "^1.2"));
+        assert!(!满足约束("2.0.0", "^1.2"));
+        assert!(满足约束("1.2.9", "~1.2"));
+        assert!(!满足约束("1.3.0", "~1.2"));
+        // 通配与任意
+        assert!(满足约束("1.9.9", "1.x"));
+        assert!(!满足约束("2.0.0", "1.x"));
+        assert!(满足约束("1.2.9", "1.2.x"));
+        assert!(满足约束("9.9.9", "*"));
+        assert!(满足约束("9.9.9", ""));
+        // 预发布版本也能解析
+        assert!(满足约束("1.2.0-预发布", "^1.0"));
+        assert!(!满足约束("1.2.0-预发布", ">=2.0"));
     }
 }

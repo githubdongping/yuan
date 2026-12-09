@@ -79,6 +79,12 @@ if 结果.returncode != 0:
     sys.exit("示例源包打包失败：" + 结果.stderr.decode("utf-8", "replace"))
 携带.append((os.path.join(示例输出目录, 示例包名), "源包/" + 示例包名))
 
+# ---- 给发布目录里的 .yb 建仓库索引（用户拿到包就能 源包 搜索/安装）----
+结果 = subprocess.run([源包可执行, "索引", 示例输出目录], capture_output=True)
+if 结果.returncode != 0:
+    sys.exit("示例源包建索引失败：" + 结果.stderr.decode("utf-8", "replace"))
+携带.append((os.path.join(示例输出目录, "索引.json"), "源包/索引.json"))
+
 zip名 = f"发布/源语言-{版本}-windows-x86_64.zip"
 
 
@@ -173,6 +179,21 @@ if 结果.returncode != 0 or "自测通过" not in 输出:
     sys.exit("发布包自检失败（示例源包自测）："
              + 输出 + " " + 结果.stderr.decode("utf-8", "replace"))
 print("发布包自检：装上 " + 示例包名 + " 后自测 →", 输出.replace("\n", " | "))
+
+# 自检 3：发布目录里的仓库索引能用（用户拿包就能 源包 搜索 / 源包 安装 汉字数字）
+结果 = subprocess.run([源包exe, "搜索", "汉字"], capture_output=True, env=环境, cwd=临时)
+输出 = 结果.stdout.decode("utf-8", "replace").strip()
+if 结果.returncode != 0 or "汉字数字" not in 输出:
+    sys.exit("发布包自检失败（仓库索引搜索）："
+             + 输出 + " " + 结果.stderr.decode("utf-8", "replace"))
+print("发布包自检：源包 搜索 汉字 →", 输出.replace("\n", " | "))
+
+结果 = subprocess.run([源包exe, "安装", "汉字数字"], capture_output=True, env=环境, cwd=临时)
+输出 = (结果.stdout.decode("utf-8", "replace") + 结果.stderr.decode("utf-8", "replace")).strip()
+if 结果.returncode != 0 or "已安装 汉字数字" not in 输出:
+    sys.exit("发布包自检失败（按名字从仓库安装）："
+             + 输出)
+print("发布包自检：源包 安装 汉字数字（按名字）→", 输出.replace("\n", " | "))
 shutil.rmtree(临时, ignore_errors=True)
 
 for 文件 in (zip名, tar名):
