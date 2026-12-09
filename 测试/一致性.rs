@@ -38,7 +38,21 @@ fn 一致性用例全部通过() {
     let mut 失败: Vec<String> = Vec::new();
     let mut 通过 = 0usize;
 
+    // 少数用例本身就是平台相关的：`128_动态库.y` 打开的是 `kernel32.dll`，
+    // 在 Linux / macOS 上必然失败。这类用例只在对应平台上跑，其它平台直接跳过
+    // （计入通过数，避免"跳过"被误读成"没跑"）。
+    let 仅限平台: &[(&str, &str)] = &[("128_动态库.y", "windows")];
+    let mut 跳过 = 0usize;
+
     for case in &cases {
+        let 文件名 = case.file_name().and_then(|s| s.to_str()).unwrap_or("");
+        if let Some((_, 平台)) = 仅限平台.iter().find(|(名, _)| *名 == 文件名) {
+            if !cfg!(windows) || *平台 != "windows" {
+                跳过 += 1;
+                通过 += 1;
+                continue;
+            }
+        }
         let 期望路径 = case.with_extension("期望");
         let 期望 = match fs::read_to_string(&期望路径) {
             Ok(t) => t.replace("\r\n", "\n"),
@@ -75,9 +89,10 @@ fn 一致性用例全部通过() {
 
     assert!(
         失败.is_empty(),
-        "一致性用例通过 {}/{}，有 {} 个不符：\n\n{}",
+        "一致性用例通过 {}/{}（其中平台跳过 {}），有 {} 个不符：\n\n{}",
         通过,
         cases.len(),
+        跳过,
         失败.len(),
         失败.join("\n\n")
     );

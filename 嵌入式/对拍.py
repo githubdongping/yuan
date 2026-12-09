@@ -95,7 +95,7 @@ def 对拍M1() -> tuple[int, list]:
             ]
         )
         if r != 0:
-            失败.append((y.name, f"编译失败：{e.strip()[-500:]}", None, None))
+            失败.append((y.name, f"编译失败：{e.strip()[:1200]}", None, None))
             continue
         甲 = 跑([str(语言), str(y)])
         乙 = 跑([str(exe)])

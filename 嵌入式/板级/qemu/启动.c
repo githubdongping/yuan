@@ -46,6 +46,15 @@ int _fstat(int 文件, void *状) {
     return -1;
 }
 
+/* newlib 的 signal 支持会引用 _kill / _getpid；板上没有进程与信号，给空桩。 */
+int _kill(int 进程, int 信号) {
+    (void)进程;
+    (void)信号;
+    return -1;
+}
+
+int _getpid(void) { return 1; }
+
 int _isatty(int 文件) {
     (void)文件;
     return 文件 == 1;

@@ -38,6 +38,8 @@ jobs:
             echo "::error::cargo build 失败，错误行如下："
             echo "::error::cargo=$(command -v cargo || echo 找不到) 日志字节=$(wc -c < 编译.log 2>/dev/null || echo 0)"
             grep -n -i -E "error(\[E[0-9]+\])?:|错误|cannot|failed to|panicked|ld:|linker" 编译.log | head -30 | tr -d '\r' | while IFS= read -r l; do echo "::error::$l"; done
+            echo "::error::—— 开头 20 行 ——"
+            head -n 20 编译.log | tr -d '\r' | while IFS= read -r l; do echo "::error::$l"; done
             echo "::error::—— 末尾 40 行 ——"
             tail -n 40 编译.log | tr -d '\r' | while IFS= read -r l; do echo "::error::$l"; done
             exit 1
