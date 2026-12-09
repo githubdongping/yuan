@@ -601,9 +601,50 @@ pub(crate) fn 文本_移除后缀(_虚拟机: &mut crate::虚拟机::虚拟机, 
     Ok(文本值(s.strip_suffix(p.as_str()).unwrap_or(&s).to_string()))
 }
 
+/// 十进制数字（Unicode Nd 类别）：ASCII、全角、阿拉伯-印度、梵文、泰文。
+fn 是十进制数字(c: char) -> bool {
+    c.is_ascii_digit()
+        || matches!(c,
+            '\u{FF10}'..='\u{FF19}'
+            | '\u{0660}'..='\u{0669}'
+            | '\u{06F0}'..='\u{06F9}'
+            | '\u{0966}'..='\u{096F}'
+            | '\u{0E50}'..='\u{0E59}')
+}
+
+/// 「数字」字符（Unicode 带 digit 属性的）：十进制 + 上标下标 + 带圈数字。
+fn 是数字字符(c: char) -> bool {
+    是十进制数字(c)
+        || matches!(c,
+            '\u{00B2}' | '\u{00B3}' | '\u{00B9}'
+            | '\u{2070}' | '\u{2074}'..='\u{2079}'
+            | '\u{2080}'..='\u{2089}'
+            | '\u{2460}'..='\u{249B}'
+            | '\u{24EA}'
+            | '\u{2776}'..='\u{2793}')
+}
+
+/// 汉字数字（Unicode 只给「数值」不给「数字」）。
+fn 是汉字数字(c: char) -> bool {
+    matches!(c, '〇' | '零' | '一' | '二' | '两' | '三' | '四' | '五' | '六' | '七' | '八' | '九'
+        | '十' | '百' | '千' | '万' | '亿' | '廿' | '卅')
+}
+
 pub(crate) fn 文本_只含数字(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let s = 取文本(&实参, 0, "isdigit")?;
-    Ok(值::布尔(!s.is_empty() && s.chars().all(|c| c.is_numeric())))
+    Ok(值::布尔(!s.is_empty() && s.chars().all(是数字字符)))
+}
+
+pub(crate) fn 文本_只含十进制(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let s = 取文本(&实参, 0, "isdecimal")?;
+    Ok(值::布尔(!s.is_empty() && s.chars().all(是十进制数字)))
+}
+
+pub(crate) fn 文本_只含数值(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let s = 取文本(&实参, 0, "isnumeric")?;
+    Ok(值::布尔(
+        !s.is_empty() && s.chars().all(|c| 是数字字符(c) || 是汉字数字(c) || c.is_numeric()),
+    ))
 }
 
 pub(crate) fn 文本_只含字母(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {

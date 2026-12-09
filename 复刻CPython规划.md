@@ -2849,3 +2849,10 @@ CPython 的 `urllib.request` 默认不带 Cookie（要自己装 `HTTPCookieProce
 
 踩到两个坑：一是 `RefCell` 借用不能跨语句（先取文本再放锁）、二是 python 测试服务器 `send_header`
 只收 latin-1（`Set-Cookie` 值不能含中文）。验收：两个单测 + 本地服务器往返一次，门禁全绿。
+
+## 第 434 轮：文本的三种「数字」判定分开
+
+以前 `isdecimal`/`isdigit`/`isnumeric` 三个方法都走同一个 `is_numeric()`，`"²".isdecimal()` 就误报真。
+现在按 CPython 的 Unicode 语义拆开：十进制只认 Nd（ASCII/全角/阿拉伯-印度/梵文/泰文），数字再认上标下标与带圈数字，
+数值再认 ¼ ⅓ 与汉字数字（〇一二三十百千万亿）。用例 `260_数字判定` 六组字符全部与 CPython 逐字一致。
+
