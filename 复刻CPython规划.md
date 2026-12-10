@@ -3026,3 +3026,8 @@ CPython 的 `re.search`/`re.match` 返回 Match 或 None，判断真假时多数
 `标识.版本五("dns", "python.org")` 得到 `886313e1-3b8a-5372-9b90-0c9aee199e5d`，与 CPython 逐字一致。
 `uuid1`/`uuid3`/`UUID` 类没做（要时钟序列、MD5 与对象模型）。
 
+## 第 466 轮：标识补 uuid3
+
+`版本三`/`uuid3`：命名空间 + 名字做 MD5，取前 16 字节，置版本位 3 与变体位 0x80。
+`标识.版本三("dns", "python.org")` = `6fa459ea-ee8a-3ca4-894e-db77e160355e`，与 CPython 一致。
+

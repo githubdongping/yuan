@@ -122,9 +122,24 @@ pub(crate) fn 标识_版本五(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> 
     Ok(文本值(格式化(&字节)))
 }
 
+pub(crate) fn 标识_版本三(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let 空间 = 命名空间字节(&取实参(&实参, 0)?)?;
+    let 名 = 字符串(&实参, 1)?;
+    let mut 输入: Vec<u8> = Vec::with_capacity(16 + 名.len());
+    输入.extend_from_slice(&空间);
+    输入.extend_from_slice(名.as_bytes());
+    let 摘要 = crate::标准库::哈希::哈希摘要_md5(&输入);
+    let mut 字节 = [0u8; 16];
+    字节.copy_from_slice(&摘要[..16]);
+    字节[6] = (字节[6] & 0x0f) | 0x30;
+    字节[8] = (字节[8] & 0x3f) | 0x80;
+    Ok(文本值(格式化(&字节)))
+}
+
 pub(crate) fn 建标识() -> 值 {
     let mut b = 模块构建器::新建();
     b.函数("版本四", "uuid4", 标识_版本四);
+    b.函数("版本三", "uuid3", 标识_版本三);
     b.函数("版本五", "uuid5", 标识_版本五);
     b.完成("标识")
 }
