@@ -2981,3 +2981,8 @@ HMAC 就是两次哈希：`inner = H((K^ipad) ‖ 数据)`、`outer = H((K^opad)
 其余按字节写 `%XX`（空格写 `%20`）；`编码表单` 走「空格写 `+`」的表单编码，支持字典与 (名, 值) 列表。
 用例 `279_网址编解码` 的四处输出与 CPython 逐字一致。
 
+## 第 457 轮：文件工具补 which / samefile
+
+`哪个`（`shutil.which`）在 PATH 里按「原名 → 名.exe → 名.bat → 名.cmd」（仅 Windows）找文件，写成绝对/带分隔符的路径时只看存在性；
+`同一文件`（`os.path.samefile`）用 `canonicalize` 比较，路径不存在直接给假。
+

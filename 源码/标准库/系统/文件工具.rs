@@ -207,6 +207,54 @@ pub(crate) fn 文件工具_是文件(_虚拟机: &mut 虚拟机, 实参: Vec<值
     Ok(值::布尔(std::path::Path::new(&p).is_file()))
 }
 
+/// shutil.which：在 PATH 里找可执行文件；找不到返回空值。
+pub(crate) fn 文件工具_哪个(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let 名 = 字符串(&实参, 0)?;
+    let 直接 = std::path::Path::new(&名);
+    if 名.contains('/') || 名.contains('\\') {
+        return Ok(if 直接.is_file() {
+            文本值(名)
+        } else {
+            值::空
+        });
+    }
+    let 候选: Vec<String> = if cfg!(windows) && 直接.extension().is_none() {
+        vec![
+            名.clone(),
+            format!("{}.exe", 名),
+            format!("{}.bat", 名),
+            format!("{}.cmd", 名),
+        ]
+    } else {
+        vec![名.clone()]
+    };
+    if let Some(路径串) = std::env::var_os("PATH") {
+        for 目录 in std::env::split_paths(&路径串) {
+            for 项 in &候选 {
+                let p = 目录.join(项);
+                if p.is_file() {
+                    return Ok(文本值(p.display().to_string()));
+                }
+            }
+        }
+    }
+    Ok(值::空)
+}
+
+/// os.path.samefile：两个路径是不是同一个文件（不存在时返回假）。
+pub(crate) fn 文件工具_同一文件(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let 甲 = 字符串(&实参, 0)?;
+    let 乙 = 字符串(&实参, 1)?;
+    let (甲, 乙) = (std::path::Path::new(&甲), std::path::Path::new(&乙));
+    if !甲.exists() || !乙.exists() {
+        return Ok(值::布尔(false));
+    }
+    match (甲.canonicalize(), 乙.canonicalize()) {
+        (Ok(a), Ok(b)) => Ok(值::布尔(a == b)),
+        _ => Ok(值::布尔(false)),
+    }
+}
+
 pub(crate) fn 建文件工具() -> 值 {
     let mut b = 模块构建器::新建();
     b.函数("复制", "copy", 文件工具_复制)
@@ -217,6 +265,8 @@ pub(crate) fn 建文件工具() -> 值 {
         .函数("磁盘占用", "disk_usage", 文件工具_磁盘用量)
         .函数("存在", "exists", 文件工具_存在)
         .函数("是目录", "isdir", 文件工具_是目录)
-        .函数("是文件", "isfile", 文件工具_是文件);
+        .函数("是文件", "isfile", 文件工具_是文件)
+        .函数("哪个", "which", 文件工具_哪个)
+        .函数("同一文件", "samefile", 文件工具_同一文件);
     b.完成("文件工具")
 }
