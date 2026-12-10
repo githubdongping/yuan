@@ -12,11 +12,22 @@ pub(crate) const 哈希常量表: [u32; 64] = [
     0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,
 ];
 
-pub(crate) fn 哈希摘要(数据: &[u8]) -> [u8; 32] {
-    let mut h: [u32; 8] = [
+pub(crate) const SHA256初值: [u32; 8] = [
         0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab,
         0x5be0cd19,
     ];
+
+/// SHA-224 的初值。
+pub(crate) const SHA224初值: [u32; 8] = [
+    0xc1059ed8, 0x367cd507, 0x3070dd17, 0xf70e5939, 0xffc00b31, 0x68581511, 0x64f98fa7, 0xbefa4fa4,
+];
+
+pub(crate) fn 哈希摘要(数据: &[u8]) -> [u8; 32] {
+    哈希摘要_带初值(数据, SHA256初值)
+}
+
+pub(crate) fn 哈希摘要_带初值(数据: &[u8], 初值: [u32; 8]) -> [u8; 32] {
+    let mut h: [u32; 8] = 初值;
     let mut 消息 = 数据.to_vec();
     let 位值长度 = (数据.len() as u64).wrapping_mul(8);
     消息.push(0x80);
@@ -111,6 +122,7 @@ pub(crate) fn 哈希_文件摘要(_虚拟机: &mut 虚拟机, 实参: Vec<值>) 
     let 算法 = 选算法(&实参)?;
     let 十六进制值: String = match 算法.as_str() {
         "sha256" => 哈希摘要(&数据).iter().map(|b| format!("{:02x}", b)).collect(),
+        "sha224" => 哈希摘要_带初值(&数据, SHA224初值)[..28].iter().map(|b| format!("{:02x}", b)).collect(),
         "sha1" => 哈希摘要_sha1(&数据).iter().map(|b| format!("{:02x}", b)).collect(),
         "md5" => 哈希摘要_md5(&数据).iter().map(|b| format!("{:02x}", b)).collect(),
         "sha512" => 哈希_扩展::哈希摘要_sha512(&数据)
@@ -156,7 +168,7 @@ pub(crate) fn 哈希_比较摘要(_虚拟机: &mut 虚拟机, 实参: Vec<值>) 
 
 /// 支持的算法名（与 `哈希.摘要` 接受的字符串一致）。
 pub(crate) fn 哈希_可用算法(_虚拟机: &mut 虚拟机, _实参: Vec<值>) -> Result<值, 运行时错误> {
-    let 名 = ["md5", "sha1", "sha256", "sha512"];
+    let 名 = ["md5", "sha1", "sha224", "sha256", "sha512"];
     Ok(值::列表(std::rc::Rc::new(
         std::cell::RefCell::new(名.iter().map(|n| 文本值((*n).to_string())).collect()),
     )))
@@ -306,6 +318,7 @@ pub(crate) fn 哈希_摘要(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Res
     let 算法 = 选算法(&实参)?;
     let 十六进制值: String = match 算法.as_str() {
         "sha256" => 哈希摘要(&数据).iter().map(|b| format!("{:02x}", b)).collect(),
+        "sha224" => 哈希摘要_带初值(&数据, SHA224初值)[..28].iter().map(|b| format!("{:02x}", b)).collect(),
         "sha1" => 哈希摘要_sha1(&数据).iter().map(|b| format!("{:02x}", b)).collect(),
         "md5" => 哈希摘要_md5(&数据).iter().map(|b| format!("{:02x}", b)).collect(),
         "sha512" => 哈希_扩展::哈希摘要_sha512(&数据)
@@ -327,6 +340,7 @@ pub(crate) fn 哈希_摘要字节(_虚拟机: &mut 虚拟机, 实参: Vec<值>) 
     let 算法 = 选算法(&实参)?;
     match 算法.as_str() {
         "sha256" => Ok(值::字节串(std::rc::Rc::new(哈希摘要(&数据).to_vec()))),
+        "sha224" => Ok(值::字节串(std::rc::Rc::new(哈希摘要_带初值(&数据, SHA224初值)[..28].to_vec()))),
         "sha1" => Ok(值::字节串(std::rc::Rc::new(哈希摘要_sha1(&数据).to_vec()))),
         "md5" => Ok(值::字节串(std::rc::Rc::new(哈希摘要_md5(&数据).to_vec()))),
         "sha512" => Ok(值::字节串(std::rc::Rc::new(
