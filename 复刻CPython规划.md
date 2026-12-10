@@ -2991,3 +2991,8 @@ HMAC 就是两次哈希：`inner = H((K^ipad) ‖ 数据)`、`outer = H((K^opad)
 `转文本(数据, 排序键=真, 缩进=2)` 与 CPython `json.dumps(..., sort_keys=True, indent=2)` **逐字节一致**（含 `\uXXXX` 转义与 `, `/`: ` 分隔符）。
 实现：编码器加 thread_local 开关，字典分支取出项后按键文本排序；`转文本` 读完选项写入开关、结束复位，避免影响后续调用。
 
+## 第 459 轮：正则补 search / match
+
+CPython 的 `re.search`/`re.match` 返回 Match 或 None，判断真假时多数场景只关心「有没有」。本轮补布尔版：
+`搜索(模式, 文本[, 标志])` / `匹配(模式, 文本[, 标志])`，与既有 `是否匹配`（ismatch）同族，模式支持 `(?i)` 前缀。
+
