@@ -2881,3 +2881,9 @@ CPython 的 `urllib.request` 默认不带 Cookie（要自己装 `HTTPCookieProce
 五个判定（`isascii/islower/isupper/isalnum/istitle`）、三个变换（`capitalize/swapcase/title`）、两个索引（`index/rindex`）。
 剩下 `maketrans`/`translate`/`fromhex` 没做——`fromhex` 需要类型上的类方法入口，等以后统一处理。
 
+## 第 439 轮：数组补字节交换与从列表
+
+`array.array` 的 `byteswap()`/`fromlist()` 以前直接报「没有这个方法」。这一轮补上：
+`字节交换` 先打包成小端字节、按元素翻转再解回来（宽度 1 时是空操作）；`从列表` 复用 `添加` 的范围检查。
+顺带把 `从字节` 里的解码逻辑抽成 `解一块`，两处共用。
+

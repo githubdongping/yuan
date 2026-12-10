@@ -43,7 +43,7 @@ fn 数组类型(虚机: &mut 虚拟机) -> Result<Rc<类型对象>, 运行时错
         return Ok(t);
     }
     let mut 表: HashMap<String, 值> = HashMap::new();
-    let 方法们: [(&str, &str, crate::值模块::原生函数, &str); 13] = [
+    let 方法们: [(&str, &str, crate::值模块::原生函数, &str); 15] = [
         ("添加", "append", 数组_添加, "在末尾加一项"),
         ("扩展", "extend", 数组_扩展, "把另一个序列接上来"),
         ("插入", "insert", 数组_插入, "在指定位置插入"),
@@ -55,6 +55,8 @@ fn 数组类型(虚机: &mut 虚拟机) -> Result<Rc<类型对象>, 运行时错
         ("转列表", "tolist", 数组_转列表, "变成普通列表"),
         ("转字节", "tobytes", 数组_转字节, "按小端打包成字节串"),
         ("从字节", "frombytes", 数组_从字节, "从字节串追加解出来的项"),
+        ("字节交换", "byteswap", 数组_字节交换, "按元素的字节序翻转"),
+        ("从列表", "fromlist", 数组_从列表, "从列表追加"),
         ("__长度__", "__len__", 数组_长度, "元素个数"),
         ("__获取项__", "__getitem__", 数组_取项, "按下标取一项"),
     ];
@@ -361,22 +363,65 @@ fn 数组_从字节(_虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, �
     }
     let 数据 = 数据(&自身)?;
     for 块 in 字节.chunks(位宽) {
-        let 项 = if 浮点 {
-            if 位宽 == 4 {
-                值::浮点(f32::from_le_bytes([块[0], 块[1], 块[2], 块[3]]) as f64)
-            } else {
-                let mut 八 = [0u8; 8];
-                八.copy_from_slice(块);
-                值::浮点(f64::from_le_bytes(八))
-            }
+        数据.borrow_mut().push(解一块(块, 位宽, 有符号, 浮点));
+    }
+    Ok(值::空)
+}
+
+fn 解一块(块: &[u8], 位宽: usize, 有符号: bool, 浮点: bool) -> 值 {
+    if 浮点 {
+        if 位宽 == 4 {
+            值::浮点(f32::from_le_bytes([块[0], 块[1], 块[2], 块[3]]) as f64)
         } else {
             let mut 八 = [0u8; 8];
-            let 补 = if 有符号 && (块[位宽 - 1] & 0x80) != 0 { 0xFF } else { 0 };
-            八[..位宽].copy_from_slice(块);
-            八[位宽..].iter_mut().for_each(|x| *x = 补);
-            值::整数(i64::from_le_bytes(八))
-        };
-        数据.borrow_mut().push(项);
+            八.copy_from_slice(块);
+            值::浮点(f64::from_le_bytes(八))
+        }
+    } else {
+        let mut 八 = [0u8; 8];
+        let 补 = if 有符号 && (块[位宽 - 1] & 0x80) != 0 { 0xFF } else { 0 };
+        八[..位宽].copy_from_slice(块);
+        八[位宽..].iter_mut().for_each(|x| *x = 补);
+        值::整数(i64::from_le_bytes(八))
+    }
+}
+
+/// 按字节交换每个元素（等同于对每个元素做 byteswap）。
+fn 数组_字节交换(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let 自身 = 取实参(&实参, 0)?;
+    let (位宽, 有符号, 浮点) = 宽度(&自身)?;
+    if 位宽 == 1 {
+        return Ok(值::空);
+    }
+    let 原 = 数组_转字节(虚机, vec![自身.clone()])?;
+    let 字节 = match 原 {
+        值::字节串(b) => b.as_ref().clone(),
+        _ => return Ok(值::空),
+    };
+    let 数据 = 数据(&自身)?;
+    数据.borrow_mut().clear();
+    for 块 in 字节.chunks(位宽) {
+        let mut 反: Vec<u8> = 块.to_vec();
+        反.reverse();
+        数据.borrow_mut().push(解一块(&反, 位宽, 有符号, 浮点));
+    }
+    Ok(值::空)
+}
+
+/// 从普通列表（或任何可迭代对象）追加。
+fn 数组_从列表(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let 自身 = 取实参(&实参, 0)?;
+    let 源 = 取实参(&实参, 1)?;
+    let (位宽, 有符号, 浮点) = 宽度(&自身)?;
+    let 数据 = 数据(&自身)?;
+    let 项们 = match &源 {
+        值::列表(l) => l.borrow().clone(),
+        值::元组(t) => t.as_ref().clone(),
+        _ => 虚机.迭代为列表(&源)?,
+    };
+    for 项 in 项们 {
+        let 转 = 转项(&项, 有符号, 浮点, 位宽)?;
+        数据.borrow_mut().push(转);
     }
     Ok(值::空)
 }
