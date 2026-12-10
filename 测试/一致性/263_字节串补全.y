@@ -1,0 +1,7 @@
+甲 = "Hello World".编码("ascii")
+打印(甲.是否为ASCII(), 甲.是否为大写(), 甲.是否为小写(), 甲.是否为标题格式())
+打印("hello".编码("ascii").是否为小写(), "HELLO".编码("ascii").是否为大写())
+打印("hello world".编码("ascii").每个词首字母大写())
+打印("hello".编码("ascii").首字母大写(), "AbC".编码("ascii").大小写互换())
+打印("abcabc".编码("ascii").索引("bc".编码("ascii")), "abcabc".编码("ascii").右索引("bc".编码("ascii")))
+打印("abc123".编码("ascii").是否为字母数字(), "abc!".编码("ascii").是否为字母数字())

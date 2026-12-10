@@ -898,3 +898,147 @@ pub(crate) fn 内存视图_十六进制(_虚拟机: &mut crate::虚拟机::虚�
     }
     Ok(值::文本(Rc::from(输出.as_str())))
 }
+
+
+/// 只含 ASCII 可见/控制字符（0..=127）。
+pub(crate) fn 字节串_是否ASCII(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let b = 取字节串(&实参, 0, "isascii")?;
+    Ok(值::布尔(b.iter().all(|x| *x < 0x80)))
+}
+
+pub(crate) fn 字节串_小写(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let b = 取字节串(&实参, 0, "islower")?;
+    let 有小写 = b.iter().any(|x| x.is_ascii_lowercase());
+    let 无大写 = b.iter().all(|x| !x.is_ascii_uppercase());
+    Ok(值::布尔(有小写 && 无大写))
+}
+
+pub(crate) fn 字节串_大写(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let b = 取字节串(&实参, 0, "isupper")?;
+    let 有大写 = b.iter().any(|x| x.is_ascii_uppercase());
+    let 无小写 = b.iter().all(|x| !x.is_ascii_lowercase());
+    Ok(值::布尔(有大写 && 无小写))
+}
+
+pub(crate) fn 字节串_只含字母数字(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let b = 取字节串(&实参, 0, "isalnum")?;
+    Ok(值::布尔(!b.is_empty() && b.iter().all(|x| x.is_ascii_alphanumeric())))
+}
+
+pub(crate) fn 字节串_词首大写(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let b = 取字节串(&实参, 0, "istitle")?;
+    let mut 上一个是字母 = false;
+    let mut 有小写 = false;
+    let mut 有大写 = false;
+    for x in b.iter() {
+        if x.is_ascii_alphabetic() {
+            if 上一个是字母 {
+                if x.is_ascii_uppercase() {
+                    return Ok(值::布尔(false));
+                }
+                有小写 = true;
+            } else {
+                if x.is_ascii_lowercase() {
+                    return Ok(值::布尔(false));
+                }
+                有大写 = true;
+            }
+            上一个是字母 = true;
+        } else {
+            上一个是字母 = false;
+        }
+    }
+    Ok(值::布尔(有大写 && 有小写))
+}
+
+pub(crate) fn 字节串_首字母大写(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let b = 取字节串(&实参, 0, "capitalize")?;
+    let mut 结果 = b.as_ref().clone();
+    for (i, x) in 结果.iter_mut().enumerate() {
+        *x = if i == 0 { x.to_ascii_uppercase() } else { x.to_ascii_lowercase() };
+    }
+    Ok(值::字节串(std::rc::Rc::new(结果)))
+}
+
+pub(crate) fn 字节串_大小写互换(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let b = 取字节串(&实参, 0, "swapcase")?;
+    let 结果: Vec<u8> = b
+        .iter()
+        .map(|x| {
+            if x.is_ascii_lowercase() {
+                x.to_ascii_uppercase()
+            } else if x.is_ascii_uppercase() {
+                x.to_ascii_lowercase()
+            } else {
+                *x
+            }
+        })
+        .collect();
+    Ok(值::字节串(std::rc::Rc::new(结果)))
+}
+
+pub(crate) fn 字节串_每词首字母大写(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let b = 取字节串(&实参, 0, "title")?;
+    let mut 结果 = b.as_ref().clone();
+    let mut 上一个是字母 = false;
+    for x in 结果.iter_mut() {
+        if x.is_ascii_alphabetic() {
+            *x = if 上一个是字母 {
+                x.to_ascii_lowercase()
+            } else {
+                x.to_ascii_uppercase()
+            };
+            上一个是字母 = true;
+        } else {
+            上一个是字母 = false;
+        }
+    }
+    Ok(值::字节串(std::rc::Rc::new(结果)))
+}
+
+pub(crate) fn 字节串_索引(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let b = 取字节串(&实参, 0, "index")?;
+    let 子 = 取字节串(&实参, 1, "index")?;
+    if 子.is_empty() {
+        return Ok(值::整数(0));
+    }
+    match b.windows(子.len()).position(|w| w == 子.as_slice()) {
+        Some(p) => Ok(值::整数(p as i64)),
+        None => Err(运行时错误::新建("ValueError", "子串不存在")),
+    }
+}
+
+pub(crate) fn 字节串_右索引(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let b = 取字节串(&实参, 0, "rindex")?;
+    let 子 = 取字节串(&实参, 1, "rindex")?;
+    if 子.is_empty() {
+        return Ok(值::整数(b.len() as i64));
+    }
+    match b.windows(子.len()).rposition(|w| w == 子.as_slice()) {
+        Some(p) => Ok(值::整数(p as i64)),
+        None => Err(运行时错误::新建("ValueError", "子串不存在")),
+    }
+}
+
+pub(crate) fn 字节串_从十六进制(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let 文本 = crate::标准库::字符串(&实参, 0)?;
+    let 清理: String = 文本.chars().filter(|c| !c.is_whitespace()).collect();
+    if 清理.len() % 2 != 0 {
+        return Err(运行时错误::新建("ValueError", "从十六进制：十六进制字符串长度必须是偶数"));
+    }
+    let mut 输出 = Vec::with_capacity(清理.len() / 2);
+    let 字节 = 清理.as_bytes();
+    for i in (0..字节.len()).step_by(2) {
+        let 片段 = std::str::from_utf8(&字节[i..i + 2]).unwrap_or("");
+        match u8::from_str_radix(片段, 16) {
+            Ok(v) => 输出.push(v),
+            Err(_) => {
+                return Err(运行时错误::新建(
+                    "ValueError",
+                    "从十六进制：含非十六进制字符",
+                ))
+            }
+        }
+    }
+    Ok(值::字节串(std::rc::Rc::new(输出)))
+}

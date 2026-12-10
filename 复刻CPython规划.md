@@ -2875,3 +2875,9 @@ CPython 的 `urllib.request` 默认不带 Cookie（要自己装 `HTTPCookieProce
 `multimode` 返回所有并列众数（按首次出现顺序），`covariance`/`correlation` 是两个序列之间的关系（分母 n−1）。
 实现顺带修了一处输出差异：这两个函数必须恒返回浮点，否则 `1.0` 会被压成整数 `1`，与 CPython 打印不一致。
 
+## 第 438 轮：字节串大小写与索引方法
+
+对照 `dir(bytes)` 发现字节串缺 13 个方法（都是「有文本版、没字节版」）。这一轮补了 11 个：
+五个判定（`isascii/islower/isupper/isalnum/istitle`）、三个变换（`capitalize/swapcase/title`）、两个索引（`index/rindex`）。
+剩下 `maketrans`/`translate`/`fromhex` 没做——`fromhex` 需要类型上的类方法入口，等以后统一处理。
+
