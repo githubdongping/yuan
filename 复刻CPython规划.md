@@ -3013,3 +3013,9 @@ CPython 的 `re.search`/`re.match` 返回 Match 或 None，判断真假时多数
 它是给 `通配符.rs` 用的旧正则引擎，却也写了 `.完成("正则")`。本轮让扫描按模块名去重（同名的留导出更多的那份），
 计数恢复一致，也避免将来误把内部引擎当成对外包要求写说明书。
 
+## 第 463 轮：统计补 median_grouped
+
+分组数据的中位数：每组数据代表一个宽度 `间隔` 的区间的中点，公式沿用 CPython（`L + 间隔*(n/2 - cf)/f`，
+`i = bisect_left(data, x)`、`j = bisect_right(data, x)`），4 组样本与 `statistics.median_grouped` 逐字一致。
+返回浮点（CPython 同样返回 float，`2.0` 不压成整数）。
+

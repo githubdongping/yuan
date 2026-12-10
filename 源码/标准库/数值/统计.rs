@@ -111,6 +111,33 @@ pub(crate) fn 统计_众数(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Resu
 /// 分位数 quantile(序列, q)：q 取 0 到 1 之间，按线性插值求分位点。
 ///
 /// 例：quantile([1, 2, 3, 4], 0.5) = 2.5。
+pub(crate) fn 统计_中位数分组(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let mut 值集 = 统计值(虚拟机, &取实参(&实参, 0)?)?;
+    if 值集.is_empty() {
+        return Err(运行时错误::新建("StatisticsError", "空序列没有中位数"));
+    }
+    let 间隔 = match 实参.get(1) {
+        None | Some(值::空) => 1.0,
+        Some(_) => 数值实参(&实参, 1)?,
+    };
+    if !(间隔 > 0.0) {
+        return Err(运行时错误::新建("ValueError", "中位数分组：间隔必须大于 0"));
+    }
+    值集.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+    let n = 值集.len() as f64;
+    let 中位 = 值集[值集.len() / 2];
+    let 下界 = 中位 - 间隔 / 2.0;
+    let 在中位之前 = 值集.iter().filter(|v| **v < 中位).count();
+    let 不超过中位 = 值集.iter().filter(|v| **v <= 中位).count();
+    let 频数 = (不超过中位 - 在中位之前) as f64;
+    if 频数 == 0.0 {
+        return Ok(值::浮点(下界));
+    }
+    Ok(值::浮点(
+        下界 + 间隔 * (n / 2.0 - 在中位之前 as f64) / 频数,
+    ))
+}
+
 pub(crate) fn 统计_分位数(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let mut 值集 = 统计值(虚拟机, &取实参(&实参, 0)?)?;
     let q = 数值实参(&实参, 1)?;
@@ -356,6 +383,7 @@ pub(crate) fn 建统计() -> 值 {
     b.函数("协方差", "covariance", 统计_协方差);
     b.函数("相关系数", "correlation", 统计_相关系数);
     b.函数("分位数", "quantile", 统计_分位数);
+    b.函数("中位数分组", "median_grouped", 统计_中位数分组);
     b.函数("几何平均", "geometric_mean", 统计_几何平均);
     b.函数("调和平均", "harmonic_mean", 统计_调和平均);
     b.函数("线性回归", "linear_regression", 统计_线性回归);
