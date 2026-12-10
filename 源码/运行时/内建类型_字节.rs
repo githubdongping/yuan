@@ -1042,3 +1042,32 @@ pub(crate) fn 字节串_从十六进制(_虚拟机: &mut crate::虚拟机::虚�
     }
     Ok(值::字节串(std::rc::Rc::new(输出)))
 }
+
+pub(crate) fn 字节串_转换表(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let 源 = 取字节串(&实参, 1, "maketrans")?;
+    let 目标 = 取字节串(&实参, 2, "maketrans")?;
+    if 源.len() != 目标.len() {
+        return Err(运行时错误::新建(
+            "ValueError",
+            "maketrans：两个参数的长度必须一样",
+        ));
+    }
+    let mut 表: Vec<u8> = (0..=255u8).collect();
+    for (i, 原) in 源.iter().enumerate() {
+        表[*原 as usize] = 目标[i];
+    }
+    Ok(值::字节串(std::rc::Rc::new(表)))
+}
+
+pub(crate) fn 字节串_翻译(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let 数据 = 取字节串(&实参, 0, "translate")?;
+    let 表 = 取字节串(&实参, 1, "translate")?;
+    if 表.len() != 256 {
+        return Err(运行时错误::新建(
+            "ValueError",
+            "translate：转换表必须是 256 字节",
+        ));
+    }
+    let 结果: Vec<u8> = 数据.iter().map(|b| 表[*b as usize]).collect();
+    Ok(值::字节串(std::rc::Rc::new(结果)))
+}
