@@ -2952,3 +2952,8 @@ HMAC 就是两次哈希：`inner = H((K^ipad) ‖ 数据)`、`outer = H((K^opad)
 `fma(0.1, 10.0, -1.0)` 这种场合能看出差别（正确值 5.55e-17）。
 差别：溢出时本实现返回 `inf`，CPython 抛 `OverflowError`。
 
+## 第 452 轮：数组补 tofile / fromfile
+
+`tofile` 直接复用 `转字节` 的结果写盘（小端），`fromfile` 读整段再按宽度切块，
+个数缺省读完；文件长度不是元素宽度整数倍时报 `ValueError`（CPython 报 `EOFError`/`ValueError`，这里统一成后者）。
+
