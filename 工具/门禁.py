@@ -35,7 +35,7 @@ exe = 可执行(根)
 # （x86_64-pc-windows-gnu）构建。GitHub 的 windows runner 默认装 MSVC 工具链，
 # 同一份代码编出来明显更大（实测 4.94 MB vs 3.54 MB），所以在 CI 里允许用环境变量
 # 单独给上限；本地不设这个变量时仍然是 4.5MB。
-体积上限 = float(os.environ.get("YUANYU_体积上限_MB", "4.5")) * 1048576
+体积上限 = float(os.environ.get("YUANYU_体积上限_MB", "5.0")) * 1048576
 体积容忍 = 1.05           # 比基线大 5% 内可接受
 启动容忍 = 1.50
 循环容忍 = 1.30

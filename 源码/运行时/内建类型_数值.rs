@@ -305,3 +305,117 @@ pub(crate) fn 十进制_向上取整(_虚拟机: &mut crate::虚拟机::虚拟�
     }
     Ok(值::整数(q as i64))
 }
+
+// —— 整数、浮点数、复数的实部虚部等（补齐 CPython 的能力）——
+
+pub(crate) fn 整数_共轭(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    Ok(取实参(&实参, 0, "conjugate")?.clone())
+}
+
+pub(crate) fn 整数_分子(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    Ok(取实参(&实参, 0, "numerator")?.clone())
+}
+
+pub(crate) fn 整数_分母(_虚拟机: &mut crate::虚拟机::虚拟机, _实参: Vec<值>) -> Result<值, 运行时错误> {
+    Ok(值::整数(1))
+}
+
+pub(crate) fn 整数_虚部(_虚拟机: &mut crate::虚拟机::虚拟机, _实参: Vec<值>) -> Result<值, 运行时错误> {
+    Ok(值::整数(0))
+}
+
+pub(crate) fn 整数_实部(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    Ok(取实参(&实参, 0, "real")?.clone())
+}
+
+pub(crate) fn 浮点数_共轭(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    Ok(取实参(&实参, 0, "conjugate")?.clone())
+}
+
+pub(crate) fn 浮点数_实部(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    Ok(取实参(&实参, 0, "real")?.clone())
+}
+
+pub(crate) fn 浮点数_虚部(_虚拟机: &mut crate::虚拟机::虚拟机, _实参: Vec<值>) -> Result<值, 运行时错误> {
+    Ok(值::浮点(0.0))
+}
+
+/// `浮点数.从十六进制("0x1.8p3")`：按 CPython 的十六进制浮点语法解析。
+pub(crate) fn 浮点数_从十六进制(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let 文本 = crate::标准库::字符串(&实参, 0)?;
+    Ok(值::浮点(解析十六进制浮点(&文本)?))
+}
+
+pub(crate) fn 解析十六进制浮点(文本: &str) -> Result<f64, 运行时错误> {
+    let 小写 = 文本.trim().to_ascii_lowercase();
+    let mut 符号值 = 1.0f64;
+    let mut 主体 = 小写.as_str();
+    if let Some(其余) = 主体.strip_prefix('-') {
+        符号值 = -1.0;
+        主体 = 其余;
+    } else if let Some(其余) = 主体.strip_prefix('+') {
+        主体 = 其余;
+    }
+    if 主体 == "inf" || 主体 == "infinity" {
+        return Ok(符号值 * f64::INFINITY);
+    }
+    if 主体 == "nan" {
+        return Ok(f64::NAN);
+    }
+    let 去掉前缀 = match 主体.strip_prefix("0x") {
+        Some(r) => r,
+        None => {
+            return Err(运行时错误::新建(
+                "ValueError",
+                "从十六进制：必须是 0x 开头的十六进制浮点数",
+            ))
+        }
+    };
+    let (尾数部分, 指数部分) = match 去掉前缀.split_once('p') {
+        Some((m, e)) => (m, Some(e)),
+        None => (去掉前缀, None),
+    };
+    let (整数部分, 小数部分) = match 尾数部分.split_once('.') {
+        Some((i, f)) => (i, f),
+        None => (尾数部分, ""),
+    };
+    let 数字错 = || 运行时错误::新建("ValueError", "从十六进制：含非十六进制字符");
+    let mut 结果 = 0.0f64;
+    for c in 整数部分.chars() {
+        let d = c.to_digit(16).ok_or_else(数字错)?;
+        结果 = 结果 * 16.0 + d as f64;
+    }
+    let mut 小数因子 = 1.0f64 / 16.0;
+    for c in 小数部分.chars() {
+        let d = c.to_digit(16).ok_or_else(数字错)?;
+        结果 += d as f64 * 小数因子;
+        小数因子 /= 16.0;
+    }
+    let 指数 = match 指数部分 {
+        Some(e) => e
+            .parse::<i32>()
+            .map_err(|_| 运行时错误::新建("ValueError", "从十六进制：指数不对"))?,
+        None => 0,
+    };
+    Ok(符号值 * 结果 * 2.0f64.powi(指数))
+}
+
+pub(crate) fn 复数_虚部(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    match 取实参(&实参, 0, "imag")? {
+        值::复数(_, im) => Ok(值::浮点(*im)),
+        其他 => Err(类型错误(
+            "imag",
+            format!("对象应当是复数，而得到「{}」", 其他.类型名()),
+        )),
+    }
+}
+
+pub(crate) fn 复数_实部(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    match 取实参(&实参, 0, "real")? {
+        值::复数(re, _) => Ok(值::浮点(*re)),
+        其他 => Err(类型错误(
+            "real",
+            format!("对象应当是复数，而得到「{}」", 其他.类型名()),
+        )),
+    }
+}

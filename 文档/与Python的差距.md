@@ -12,16 +12,16 @@
 | 内建函数 | 68 | 80 | 85.0% |
 | 异常类 | 69 | 71 | 91.5% |
 | 方法·文本 | 49 | 47 | 100.0% |
-| 方法·字节串 | 41 | 42 | 97.6% |
-| 方法·字节数组 | 25 | 50 | 48.0% |
+| 方法·字节串 | 42 | 42 | 100.0% |
+| 方法·字节数组 | 51 | 50 | 100.0% |
 | 方法·列表 | 11 | 11 | 100.0% |
 | 方法·字典 | 11 | 11 | 100.0% |
 | 方法·集合 | 17 | 17 | 100.0% |
 | 方法·冻结集合 | 8 | 8 | 100.0% |
 | 方法·元组 | 2 | 2 | 100.0% |
-| 方法·整数 | 10 | 11 | 54.5% |
-| 方法·浮点数 | 6 | 7 | 42.9% |
-| 方法·复数 | 1 | 3 | 33.3% |
+| 方法·整数 | 15 | 11 | 100.0% |
+| 方法·浮点数 | 10 | 7 | 100.0% |
+| 方法·复数 | 3 | 3 | 100.0% |
 | 方法·内存视图 | 8 | 18 | 44.4% |
 
 ## 内建函数缺口
@@ -78,11 +78,11 @@
 
 ### 字节串（`bytes`）
 
-`fromhex`
+（无）
 
 ### 字节数组（`bytearray`）
 
-`capitalize`、`center`、`expandtabs`、`fromhex`、`isalnum`、`isalpha`、`isascii`、`isdigit`、`islower`、`isspace`、`istitle`、`isupper`、`ljust`、`lower`、`lstrip`、`maketrans`、`removeprefix`、`removesuffix`、`rindex`、`rjust`、`rstrip`、`swapcase`、`title`、`translate`、`upper`、`zfill`
+（无）
 
 ### 列表（`list`）
 
@@ -106,15 +106,15 @@
 
 ### 整数（`int`）
 
-`conjugate`、`denominator`、`imag`、`numerator`、`real`
+（无）
 
 ### 浮点数（`float`）
 
-`conjugate`、`fromhex`、`imag`、`real`
+（无）
 
 ### 复数（`complex`）
 
-`imag`、`real`
+（无）
 
 ### 内存视图（`memoryview`）
 

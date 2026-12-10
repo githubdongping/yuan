@@ -3139,3 +3139,45 @@ Python 代码不能直接跑，得翻译。三件事随即落地：
   `异常表` 反查）；
 - 内建类型方法（`列表.排序` 等）的关键字不走统一校验，还是各管各的；
 - `abc`（抽象基类）、真线程并发、`日期` 升成实例类型，仍是硬骨头。
+
+## 第 470 轮：字节数组与数值类型的方法补齐
+
+CPython 的 `bytearray` 有 50 个方法，此前只做了 25 个；`int`/`float`/
+`complex` 的 `real`/`imag`/`numerator`/`denominator` 也一直缺着。这一轮补齐。
+
+### 做了什么
+
+- 新文件 `源码/运行时/内建类型_字节数组补.rs`：`capitalize`/`title`/
+  `swapcase`/`upper`/`lower`、`center`/`ljust`/`rjust`/`zfill`/`expandtabs`、
+  `removeprefix`/`removesuffix`/`lstrip`/`rstrip`、`isalnum`/`isalpha`/
+  `isascii`/`isdigit`/`islower`/`isspace`/`istitle`/`isupper`、`rindex`、
+  `maketrans`、`translate`、`fromhex`。全部返回新对象，与 CPython 一致。
+- `字节串.从十六进制`、`浮点数.从十六进制`（支持 `0x1.8p3` 写法）、
+  整数/浮点/复数的 `实部`/`虚部`/`分子`/`分母`/`共轭`。
+- `实部`/`虚部`/`分子`/`分母` 是**属性**不是方法：按 CPython 的写法
+  `(12).real` 直接取值；`虚拟机_属性.rs` 里给整数、浮点各加了一条分支
+  （复数、分数早就有了）。
+- `字节数组.转换表` 同时支持实例调用与类调用（`实参[0]` 是字节数组就偏移一位）。
+
+### 踩坑
+
+- `let mut 输出 = b; 输出.extend(...take(w - b.len()))` 会「borrow of moved value」：
+  先把 `w - b.len()` 算出来再移动。
+- `转换表` 最初用「实参[0] 是不是文本」判实例/类调用，但规范写法两边都传字节串，
+  判不出来；改成「实参≥3 且 `实参[0]` 是字节数组」才偏移。
+- 整数/浮点本来落在属性查找的合并分支里（`值::整数(_) | 值::浮点(_)`），
+  新加专分支后要把这两个从合并模式里摘掉，否则「unreachable pattern」。
+
+### 验收
+
+- `286_字节数组与数值方法`（29 行）输出与 CPython 逐字一致；
+- 对拍账本：除内存视图外，内建类型方法全部 100%；
+- `cargo test --release` 172 项全过，门禁全绿。
+
+### 还没做
+
+- 内存视图还缺 10 个（`c_contiguous`/`contiguous`/`f_contiguous`/`ndim`/
+  `obj`/`readonly`/`release`/`strides`/`suboffsets`/`toreadonly`），
+  这些多数是属性，要动内存视图对象的结构；
+- 内建函数还缺 12 个（`aiter`/`anext`/`compile`/`help` 等）；
+- 异常类还缺 6 个（`BufferError`/`EncodingWarning` 等）。

@@ -1,0 +1,30 @@
+11
+bytearray(b"HELLO WORLD")
+bytearray(b"hello world")
+bytearray(b"Hello world")
+bytearray(b"Hello World")
+bytearray(b"hELLO wORLD")
+bytearray(b"  Hello World  ")
+bytearray(b"Hello WorldBB")
+bytearray(b"  Hello World")
+bytearray(b"00042")
+bytearray(b"a   b")
+bytearray(b"bXc")
+bytearray(b"aXb")
+bytearray(b"x  ")
+bytearray(b"  x")
+(真, 假)
+(真, 假)
+(真, 假)
+(真, 假)
+(真, 假)
+(真, 真, 真)
+7
+bytearray(b"xycxyc")
+bytearray(b"Hello")
+b"Hello"
+(12, 1, 12, 0, 12)
+(3.5, 0.0, 3.5)
+2.0 3.0
+12.0
+-0.25
