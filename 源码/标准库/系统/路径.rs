@@ -21,19 +21,6 @@ pub(crate) fn 文件_写入字节(_虚拟机: &mut 虚拟机, 实参: Vec<值>) 
     Ok(值::空)
 }
 
-pub(crate) fn 路径_绝对路径(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let p = 字符串(&实参, 0)?;
-    let abs = std::path::Path::new(&p);
-    let 输出 = if abs.is_absolute() {
-        abs.to_path_buf()
-    } else {
-        std::env::current_dir()
-            .map(|d| d.join(abs))
-            .unwrap_or_else(|_| abs.to_path_buf())
-    };
-    Ok(文本值(输出.to_string_lossy().into_owned()))
-}
-
 // -- 路径 ---------------------------------------------------------------
 
 pub(crate) fn 路径_拼接(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
@@ -148,7 +135,6 @@ pub(crate) fn 建路径() -> 值 {
         .函数("扩展名", "suffix", 路径_后缀)
         .函数("绝对路径", "abspath", 路径_规范绝对路径)
         .函数("是绝对", "isabs", 路径_是否绝对)
-        .函数("绝对路径", "abspath", 路径_绝对路径)
-        .函数("规范化", "normpath", 路径_规范化);
+            .函数("规范化", "normpath", 路径_规范化);
     b.完成("路径")
 }

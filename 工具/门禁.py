@@ -242,6 +242,23 @@ def 跑插件接线():
     return 通过("插件接线", "%s/%s 一致" % (m.group(1), m.group(2)))
 
 
+def 跑导出重名():
+    """同一模块里不能有两条同名注册（后一条会静默覆盖前一条）。"""
+    结果 = subprocess.run(
+        [sys.executable, os.path.join(根, "工具", "检查导出重名.py")],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        timeout=600,
+    )
+    输出 = (结果.stdout or "") + (结果.stderr or "")
+    if 结果.returncode != 0:
+        return 失败("导出重名", 输出.strip()[-500:])
+    行 = 输出.strip().splitlines()
+    return 通过("导出重名", 行[-1] if 行 else "通过")
+
+
 def 跑说明书():
     """基础包说明书：每个包一份独立说明书，且导出项全覆盖、示例真能跑。"""
     结果 = subprocess.run(
@@ -439,6 +456,7 @@ def 主():
     ok = 检查源码结构() and ok
     ok = 跑字节码格式() and ok
     ok = 跑扩展() and ok
+    ok = 跑导出重名() and ok
     if not 快速:
         ok = 跑测试() and ok
         if CI模式:

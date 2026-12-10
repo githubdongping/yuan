@@ -134,7 +134,7 @@ pub(crate) fn 建集合工具() -> 值 {
     b.函数("默认字典类型", "defaultdict_type", 默认字典类型值);
     b.函数("有序字典", "ordereddict", 建有序字典);
     b.函数("命名元组", "namedtuple", 建命名元组);
-    b.函数("队列", "deque", 建双端队列);
+    b.函数("队列", "deque_from", 建双端队列);
     b.函数("队列追加", "deque_append", 双端队列右添加);
     b.函数("队列左追加", "deque_appendleft", 双端队列左添加);
     b.函数("队列弹出", "deque_pop", 双端队列右弹出);

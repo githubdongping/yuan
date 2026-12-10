@@ -594,7 +594,7 @@ pub(crate) fn 建随机() -> 值 {
         .函数("种子", "seed", 随机_种子)
         .函数("正态", "normalvariate", 随机_正态)
         .函数("高斯", "gauss", 随机_高斯)
-        .函数("加权选择", "choices", 随机_加权选择)
+        .函数("加权选择", "weighted_choices", 随机_加权选择)
         .函数("全排列", "permutation", 随机_全排列)
         .函数("随机字节", "randbytes", 随机_随机字节)
     .函数("随机位", "getrandbits", 随机_随机位)
