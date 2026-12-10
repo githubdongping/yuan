@@ -3019,3 +3019,10 @@ CPython 的 `re.search`/`re.match` 返回 Match 或 None，判断真假时多数
 `i = bisect_left(data, x)`、`j = bisect_right(data, x)`），4 组样本与 `statistics.median_grouped` 逐字一致。
 返回浮点（CPython 同样返回 float，`2.0` 不压成整数）。
 
+## 第 464 轮：新增 `标识`（uuid）
+
+`版本四`/`uuid4`：16 字节进程内 xorshift 随机，置版本位 4 与变体位 0x80。
+`版本五`/`uuid5`：命名空间（`dns`/`url`/`oid`/`x500` 或 UUID 文本）加名字做 SHA-1，取前 16 字节置版本位 5。
+`标识.版本五("dns", "python.org")` 得到 `886313e1-3b8a-5372-9b90-0c9aee199e5d`，与 CPython 逐字一致。
+`uuid1`/`uuid3`/`UUID` 类没做（要时钟序列、MD5 与对象模型）。
+
