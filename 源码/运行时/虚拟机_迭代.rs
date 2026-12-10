@@ -104,7 +104,7 @@ impl 虚拟机 {
                 // 优先用 `__迭代器__`。
                 if let Some(f) = t.查特殊方法("__迭代器__", "__iter__") {
                     let r = self.调用值(&f, vec![v.clone()], vec![])?;
-                    return Ok(r);
+                    return Ok(包成迭代器(r));
                 }
                 // 其次用 `__下一个__`。
                 if t.查特殊方法("__下一个__", "__next__").is_some() {
@@ -256,7 +256,14 @@ impl 虚拟机 {
                 if let Some(f) = t.查特殊方法("__下一个__", "__next__") {
                     match self.调用值(&f, vec![对象], vec![]) {
                         Ok(v) => Ok(Some(v)),
-                        Err(e) if e.异常类型.as_ref() == "StopIteration" => Ok(None),
+                        Err(e)
+                            if matches!(
+                                e.异常类型.as_ref(),
+                                "StopIteration" | "停止迭代" | "结束迭代"
+                            ) =>
+                        {
+                            Ok(None)
+                        }
                         Err(e) => Err(e),
                     }
                 } else {
@@ -586,4 +593,21 @@ impl 虚拟机 {
         }
     }
 
+}
+
+/// 把 `__迭代器__` 的返回值规整成真正的迭代器。
+///
+/// 常见写法是 `定义 __迭代器__(自己): 返回 自己`——这时拿到的是实例本身，
+/// 而 `迭代下一项` 只认 `值::迭代器`，直接返回实例会让 `循环` 一次都不执行。
+/// 所以这里对「带 `__下一个__` 的实例」再包一层自定义迭代器。
+fn 包成迭代器(r: 值) -> 值 {
+    if let 值::实例(实例) = &r {
+        let t = 实例.borrow().所属类.clone();
+        if t.查特殊方法("__下一个__", "__next__").is_some() {
+            return 值::迭代器(Rc::new(RefCell::new(迭代器对象 {
+                来源: 迭代来源::自定义 { 对象: r.clone() },
+            })));
+        }
+    }
+    r
 }

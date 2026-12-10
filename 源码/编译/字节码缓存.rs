@@ -432,22 +432,39 @@ pub fn 读缓存(path: &Path, src: &[u8]) -> Option<Rc<代码对象>> {
     {
         return None;
     }
+    // 头里还有 u64 负载长度；读器要从它后面开始解析，且长度必须正好对上。
+    let 负载长 = u64::from_le_bytes(take(8)?.try_into().ok()?);
+    if 负载长 as usize != 缓冲区.len().checked_sub(p)? {
+        return None;
+    }
     let mut r = 读器::新建(&缓冲区[p..]);
     读代码对象(&mut r).ok()
 }
 
 /// 写缓存；失败静默忽略（缓存只是加速，不影响正确性）。
 pub fn 写缓存(path: &Path, src: &[u8], code: &代码对象) {
+    let _ = 写字节码(path, src, code);
+}
+
+/// 把代码对象写成独立的 `.yc` 字节码文件（`--输出字节码` 用）。
+///
+/// 与缓存同格式，区别只在语义：缓存是「编译加速、坏了就丢」；
+/// 字节码文件是「发行产物、写失败必须报错」。
+pub fn 写字节码(path: &Path, src: &[u8], code: &代码对象) -> Result<(), String> {
     if let Some(dir) = path.parent() {
-        let _ = std::fs::create_dir_all(dir);
+        if !dir.as_os_str().is_empty() {
+            std::fs::create_dir_all(dir).map_err(|e| format!("建目录失败：{}", e))?;
+        }
     }
     let mut 主体 = 写器::新建();
-    if 写代码对象(&mut 主体, code).is_err() {
-        return;
-    }
+    写代码对象(&mut 主体, code)?;
     let 负载 = 主体.完成();
     let mut 输出 = 写器::新建();
-    输出.写字节(魔数);
+    // 魔数按裸字节写，不走 `写字节`（后者会加 LEB128 长度前缀，
+    // 和文档/读器约定的「文件开头就是 YYCACHE1」不一致）。
+    for b in 魔数.iter() {
+        输出.写u8(*b);
+    }
     输出.写u64(src.len() as u64);
     输出.写u64(源哈希(src));
     输出.写u32(格式版本);
@@ -455,7 +472,7 @@ pub fn 写缓存(path: &Path, src: &[u8], code: &代码对象) {
     输出.写u64(负载.len() as u64);
     let mut 全部 = 输出.完成();
     全部.extend_from_slice(&负载);
-    let _ = std::fs::write(path, 全部);
+    std::fs::write(path, 全部).map_err(|e| format!("写字节码失败：{}", e))
 }
 
 #[cfg(test)]

@@ -840,6 +840,16 @@ fn 运行() -> ExitCode {
                 导出值 = true;
                 下标 += 1;
             }
+            "--输出字节码" | "--emit-bytecode" => {
+                // 两仓解耦的发行口：源码 → .yc，供嵌入式导出器读取。
+                // 只写文件、不运行程序；`.yc` 线格式与内部缓存相同。
+                // 取值在参数循环之后统一扫描（允许文件写在参数前面）。
+                if 下标 + 1 >= 实参.len() {
+                    eprintln!("错误：--输出字节码 后面要跟输出路径（如 app.yc）");
+                    return ExitCode::FAILURE;
+                }
+                下标 += 2;
+            }
             "--原生" | "--native" => {
                 设置原生模式(true);
                 下标 += 1;
@@ -941,6 +951,20 @@ fn 运行() -> ExitCode {
     }
     let 其余 = &实参[下标..];
 
+    // 参数循环遇到文件名就停，所以 `源语言 a.y --输出字节码 a.yc` 这种
+    // 文件在前的写法也要认：从头扫一遍取输出路径。
+    let 字节码输出 = 实参
+        .iter()
+        .position(|a| a == "--输出字节码" || a == "--emit-bytecode")
+        .and_then(|i| 实参.get(i + 1))
+        .cloned();
+    if let Some(输出) = &字节码输出 {
+        if 输出.starts_with('-') {
+            eprintln!("错误：--输出字节码 后面要跟输出路径（如 app.yc）");
+            return ExitCode::FAILURE;
+        }
+    }
+
     if 其余.is_empty() {
         // 交互式解释器。
         return 交互解释器();
@@ -960,6 +984,10 @@ fn 运行() -> ExitCode {
     // `-m 模块名`：按 CPython 的习惯在当前目录（以及 `源语言路径`）里
     // 找 `模块名.y`、`模块名\__main__.y`、`模块名\__init__.y` 执行。
     if 其余[0] == "-m" {
+        if 字节码输出.is_some() {
+            eprintln!("错误：-m 暂不支持与 --输出字节码 连用，请直接给源文件路径");
+            return ExitCode::FAILURE;
+        }
         if 其余.len() < 2 {
             eprintln!("错误：-m 后面缺少模块名");
             return ExitCode::FAILURE;
@@ -998,10 +1026,44 @@ fn 运行() -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
+    if let Some(输出) = &字节码输出 {
+        if 输出 == path {
+            eprintln!("错误：--输出字节码 的输出路径不能和源文件相同");
+            return ExitCode::FAILURE;
+        }
+        return match 导出字节码(&来源, path, 输出) {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(()) => ExitCode::FAILURE,
+        };
+    }
     match 运行源码参数(&来源, path, 导出值, &其余[1..]) {
         Ok(()) => ExitCode::SUCCESS,
         Err(_) => ExitCode::FAILURE,
     }
+}
+
+/// `--输出字节码 <路径>`：把源码编译成独立的 `.yc` 字节码文件，不运行程序。
+/// 这是两仓解耦后的发行接口（嵌入式导出器只认字节码，不再依赖本仓的 Rust 类型）。
+fn 导出字节码(来源: &str, 文件名值: &str, 输出: &str) -> Result<(), ()> {
+    let 代码值 = match 编译源码(来源, 文件名值) {
+        Ok(c) => c,
+        Err(e) => {
+            eprintln!("{}", e);
+            return Err(());
+        }
+    };
+    let 路径 = std::path::Path::new(输出);
+    if let Err(e) = yuanyu::字节码缓存::写字节码(路径, 来源.as_bytes(), &代码值) {
+        eprintln!("错误：{}", e);
+        return Err(());
+    }
+    println!(
+        "字节码已写出：{}（格式 v{}，指令 {} 条）",
+        输出,
+        yuanyu::字节码格式::版本,
+        代码值.指令表.len()
+    );
+    Ok(())
 }
 
 /// `-m 模块名` 的模块定位：当前目录优先，其次 `源语言路径` 里的目录。
@@ -1142,6 +1204,7 @@ fn 打印用法() {
     println!("  源语言 -c <代码>         执行一段代码");
     println!("  源语言                   进入交互式解释器");
     println!("  源语言 --反汇编 <文件>    打印字节码");
+    println!("  源语言 --输出字节码 <文件> <输出.yc>  只编译、写成 .yc（两仓发行接口）");
     println!("  源语言 --调试 <文件>      打开调试器（断点/单步/步出/查看栈）");
     println!("  源语言 --断点 12 <文件>   行断点；--断点 函数名 进入函数时停下");
     println!("  源语言 --原生 <文件>      把整数函数编译成机器码并与解释器对拍");
