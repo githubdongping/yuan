@@ -543,6 +543,44 @@ pub(crate) fn 随机_威布尔(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> 
     Ok(浮点值(甲 * (-随机单位开区间().ln()).powf(1.0 / 乙)))
 }
 
+/// vonmisesvariate(mu, kappa)：冯·米塞斯分布（Best & Fisher 1979）。
+pub(crate) fn 随机_冯米塞斯(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let 甲 = 数值实参(&实参, 0)?;
+    let 乙 = 数值实参(&实参, 1)?;
+    if 乙 < 0.0 {
+        return Err(运行时错误::新建(
+            "ValueError",
+            "冯米塞斯分布：集中度不能是负数",
+        ));
+    }
+    let 两派 = std::f64::consts::TAU;
+    if 乙 <= 1e-6 {
+        return Ok(浮点值(两派 * 随机单位开区间()));
+    }
+    let 甲 = 甲 % 两派;
+    let a = 1.0 + (1.0 + 4.0 * 乙 * 乙).sqrt();
+    let b = (a - (2.0 * a).sqrt()) / (2.0 * 乙);
+    let r = (1.0 + b * b) / (2.0 * b);
+    let mut f = 0.0;
+    for _ in 0..1000 {
+        let u1 = 随机单位开区间();
+        let z = (std::f64::consts::PI * u1).cos();
+        f = (1.0 + r * z) / (r + z);
+        let c = 乙 * (r - f);
+        let u2 = 随机单位开区间();
+        if !(u2 >= c * (2.0 - c) && u2 > c * (1.0 - c).exp()) {
+            break;
+        }
+    }
+    let 夹角 = f.clamp(-1.0, 1.0).acos();
+    let 结果 = if 随机单位开区间() > 0.5 {
+        甲 + 夹角
+    } else {
+        甲 - 夹角
+    };
+    Ok(浮点值(结果.rem_euclid(两派)))
+}
+
 pub(crate) fn 建随机() -> 值 {
     let mut b = 模块构建器::新建();
     b.函数("随机浮点", "random", 随机_随机浮点)
@@ -567,6 +605,7 @@ pub(crate) fn 建随机() -> 值 {
     .函数("贝塔分布", "betavariate", 随机_贝塔)
     .函数("帕累托分布", "paretovariate", 随机_帕累托)
     .函数("威布尔分布", "weibullvariate", 随机_威布尔);
+    b.函数("冯米塞斯", "vonmisesvariate", 随机_冯米塞斯);
     b.完成("随机")
 }
 

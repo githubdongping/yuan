@@ -2963,3 +2963,9 @@ HMAC 就是两次哈希：`inner = H((K^ipad) ‖ 数据)`、`outer = H((K^opad)
 内部就是 `序列化文本` + `std::fs::write`、`read_to_string` + `字面量解析器`。
 注意本实现的文本格式是「Python 字面量风格」（`真`/`假`/`空` 用中文），不是严格 JSON。
 
+## 第 454 轮：随机补冯米塞斯分布
+
+`vonmisesvariate(mu, kappa)` 用 Best & Fisher 1979 的拒绝采样：`kappa<=1e-6` 退化成均匀角，
+否则按 `a=1+sqrt(1+4κ²)`、`b=(a-sqrt(2a))/(2κ)`、`r=(1+b²)/(2b)` 构造接受-拒绝区，
+接受后取 `mu ± acos(f)` 再对 2π 取模。随机序列本身与 CPython 不同，用例只断言范围与均值。
+
