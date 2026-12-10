@@ -2912,3 +2912,10 @@ CPython 的输出我们也能解（含动态 Huffman 块）。
 这一轮补上：`选择多个`，权重按累计和抽取，错误类型跟 CPython 对齐（空序列 `IndexError`、
 权重个数不一致/负数/总和为 0 都是 `ValueError`）。顺带说明 `随机.选择` 仍然是 `random.choice` 语义（只抽一个）。
 
+## 第 445 轮：编码包补 ASCII85
+
+`base64.a85encode`/`a85decode` 以前没有，PostScript/PDF 里常见。实现放在新文件
+`源码/标准库/编码/编码_ascii85.rs`：四字节一组编成五字符（全零组缩写成 `z`），
+尾组不足四字节时补零编码后截断；解码反过来，`z` 只能出现在组边界，尾组补 `u` 后丢弃多余字节。
+与 CPython 逐字节一致：`a85encode(b"")` 空、`b"a"` → `@/`、`b"hello world"` → `BOu!rD]j7BEbo7`。
+

@@ -133,6 +133,8 @@ pub(crate) fn 建编码() -> 值 {
     b.函数("Base32解码", "b32decode", 编码_Base32解码);
     b.函数("Base85编码", "b85encode", 编码_Base85编码);
     b.函数("Base85解码", "b85decode", 编码_Base85解码);
+    b.函数("ASCII85编码", "a85encode", crate::标准库::编码_ascii85::编码_ASCII85编码);
+    b.函数("ASCII85解码", "a85decode", crate::标准库::编码_ascii85::编码_ASCII85解码);
     b.函数("URL安全Base64编码", "urlsafe_b64encode", 编码_URL安全Base64编码);
     b.函数("URL安全Base64解码", "urlsafe_b64decode", 编码_URL安全Base64解码);
     b.函数("ROT13", "rot13", 编码_ROT13);

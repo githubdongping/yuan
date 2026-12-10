@@ -180,6 +180,8 @@ use 系统::*;
 #[path = "编码/哈希.rs"]
 pub(crate) mod 哈希;
 use 哈希::*;
+#[path = "编码/编码_ascii85.rs"]
+pub(crate) mod 编码_ascii85;
 #[path = "编码/编码.rs"]
 mod 编码;
 use 编码::*;
