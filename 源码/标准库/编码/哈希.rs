@@ -97,10 +97,78 @@ pub(crate) fn 哈希_输入字节(实参: &[值]) -> Result<Vec<u8>, 运行时�
 #[path = "哈希_扩展.rs"]
 pub(crate) mod 哈希_扩展;
 
+pub(crate) fn 哈希_文件摘要(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let 路径 = 字符串(&实参, 0)?;
+    let 数据 = match std::fs::read(&路径) {
+        Ok(d) => d,
+        Err(e) => {
+            return Err(运行时错误::新建(
+                "OSError",
+                format!("文件摘要：读不了 {}：{}", 路径, e),
+            ))
+        }
+    };
+    let 算法 = 选算法(&实参)?;
+    let 十六进制值: String = match 算法.as_str() {
+        "sha256" => 哈希摘要(&数据).iter().map(|b| format!("{:02x}", b)).collect(),
+        "sha1" => 哈希摘要_sha1(&数据).iter().map(|b| format!("{:02x}", b)).collect(),
+        "md5" => 哈希摘要_md5(&数据).iter().map(|b| format!("{:02x}", b)).collect(),
+        "sha512" => 哈希_扩展::哈希摘要_sha512(&数据)
+            .iter()
+            .map(|b| format!("{:02x}", b))
+            .collect(),
+        _ => {
+            return Err(运行时错误::新建(
+                "ValueError",
+                format!("不支持的哈希算法：{}", 算法),
+            ))
+        }
+    };
+    Ok(文本值(十六进制值))
+}
+
+/// 常数时间比较两个摘要（文本或字节串）。
+pub(crate) fn 哈希_比较摘要(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let 甲 = 取实参(&实参, 0)?;
+    let 乙 = 取实参(&实参, 1)?;
+    let 取 = |v: &值| -> Result<Vec<u8>, 运行时错误> {
+        match v {
+            值::文本(t) => Ok(t.as_bytes().to_vec()),
+            值::字节串(b) => Ok(b.as_ref().clone()),
+            值::字节数组(b) => Ok(b.borrow().clone()),
+            其他 => Err(运行时错误::新建(
+                "TypeError",
+                format!("比较摘要：参数得是文本或字节串，却得到 {}", 其他.类型名()),
+            )),
+        }
+    };
+    let 甲字节 = 取(&甲)?;
+    let 乙字节 = 取(&乙)?;
+    if 甲字节.len() != 乙字节.len() {
+        return Ok(值::布尔(false));
+    }
+    let mut 差 = 0u8;
+    for i in 0..甲字节.len() {
+        差 |= 甲字节[i] ^ 乙字节[i];
+    }
+    Ok(值::布尔(差 == 0))
+}
+
+/// 支持的算法名（与 `哈希.摘要` 接受的字符串一致）。
+pub(crate) fn 哈希_可用算法(_虚拟机: &mut 虚拟机, _实参: Vec<值>) -> Result<值, 运行时错误> {
+    let 名 = ["md5", "sha1", "sha256", "sha512"];
+    Ok(值::列表(std::rc::Rc::new(
+        std::cell::RefCell::new(名.iter().map(|n| 文本值((*n).to_string())).collect()),
+    )))
+}
+
 pub(crate) fn 建哈希() -> 值 {
     let mut b = 模块构建器::新建();
     b.函数("摘要", "sha256", 哈希_摘要);
     b.函数("摘要字节", "digest", 哈希_摘要字节);
+    b.函数("文件摘要", "file_digest", 哈希_文件摘要);
+    b.函数("比较摘要", "compare_digest", 哈希_比较摘要);
+    b.函数("可用算法", "algorithms_available", 哈希_可用算法);
     b.完成("哈希")
 }
 

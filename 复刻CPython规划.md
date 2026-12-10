@@ -2892,3 +2892,10 @@ CPython 的 `urllib.request` 默认不带 Cookie（要自己装 `HTTPCookieProce
 `queue` 少了 `SimpleQueue` 和 `put_nowait`/`get_nowait`。这两个不等待接口在单线程语义下就是
 `put`/`get` 本身，所以直接做别名；`简单队列` 与 `队列` 同一个构造（都是无容量上限的先进先出）。
 
+## 第 441 轮：哈希补文件摘要与常数时间比较
+
+`hashlib.file_digest`（3.11 引入）和 `compare_digest` 以前都没有。这一轮补上：
+`文件摘要` 读整个文件再算；`比较摘要` 用逐字节异或累加做常数时间比较（长度不同直接假）；
+`可用算法` 列出 md5/sha1/sha256/sha512。注意 `compare_digest` 在 CPython 里是 `hmac` 的函数，
+放到 `哈希` 包里是为了少一个包，规划里记了这处差异。
+
