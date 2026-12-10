@@ -2899,3 +2899,10 @@ CPython 的 `urllib.request` 默认不带 Cookie（要自己装 `HTTPCookieProce
 `可用算法` 列出 md5/sha1/sha256/sha512。注意 `compare_digest` 在 CPython 里是 `hmac` 的函数，
 放到 `哈希` 包里是为了少一个包，规划里记了这处差异。
 
+## 第 442 轮：压缩包补 zlib
+
+以前只有 gzip（RFC 1952）。这一轮把 `压缩编解码` 里的「纯 deflate」抽成 `压体`/`解体`，
+在它们之上加 `zlib压缩`/`zlib解压`（RFC 1950：两字节头 `0x78 0x9c` + deflate + Adler-32 校验），
+`压缩` 包导出 `压缩zlib`/`解压zlib`。实测双向兼容：我们的输出 CPython `zlib.decompress` 能解，
+CPython 的输出我们也能解（含动态 Huffman 块）。
+

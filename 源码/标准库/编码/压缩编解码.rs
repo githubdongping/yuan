@@ -246,6 +246,11 @@ pub fn gzip解压(数据: &[u8]) -> Result<Vec<u8>, String> {
     if 位置 >= 数据.len() {
         return Err("gzip 数据被截断".to_string());
     }
+    解体(数据, 位置)
+}
+
+/// 解一段纯 deflate 数据（从 起点 开始）。
+pub fn 解体(数据: &[u8], 位置: usize) -> Result<Vec<u8>, String> {
     let mut r = 位读::新建(数据, 位置);
     let mut 输出: Vec<u8> = Vec::new();
     loop {
@@ -378,7 +383,8 @@ fn 距离编码(距: usize) -> (u32, u32, u32) {
 }
 
 /// gzip 压缩：固定 Huffman + 贪心 LZ77（窗口 32KB，最小匹配 3，最大 258）。
-pub fn gzip压缩(数据: &[u8]) -> Vec<u8> {
+/// 把数据压成一段纯 deflate（固定 Huffman + 简单 LZ77）。
+fn 压体(数据: &[u8]) -> Vec<u8> {
     let mut 写 = 位写::新建();
     写.写位(1, 1); // BFINAL
     写.写位(1, 2); // BTYPE = 01（固定 Huffman）
@@ -443,7 +449,11 @@ pub fn gzip压缩(数据: &[u8]) -> Vec<u8> {
     }
     let (码, 位) = 固定字面码(256);
     写.写码(码, 位);
-    let 体 = 写.收尾();
+    写.收尾()
+}
+
+pub fn gzip压缩(数据: &[u8]) -> Vec<u8> {
+    let 体 = 压体(数据);
 
     let mut 输出 = vec![0x1f, 0x8b, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x03];
     输出.extend_from_slice(&体);
@@ -512,4 +522,38 @@ mod 测试 {
         let 期望: String = "源语言 gzip 压缩解压往返测试。".repeat(40);
         assert_eq!(gzip解压(&动态).unwrap(), 期望.as_bytes());
     }
+}
+
+/// RFC 1950 zlib 头 + deflate + Adler-32。
+pub fn zlib压缩(数据: &[u8]) -> Vec<u8> {
+    let mut 输出 = vec![0x78u8, 0x9c];
+    输出.extend_from_slice(&压体(数据));
+    输出.extend_from_slice(&adler32(数据).to_be_bytes());
+    输出
+}
+
+pub fn zlib解压(数据: &[u8]) -> Result<Vec<u8>, String> {
+    if 数据.len() < 6 {
+        return Err("不是有效的 zlib 数据".to_string());
+    }
+    let 头一 = 数据[0] as u16;
+    let 头二 = 数据[1] as u16;
+    if 头一 & 0x0f != 8 || (头一 * 256 + 头二) % 31 != 0 {
+        return Err("zlib 头部校验失败（不是 zlib 数据）".to_string());
+    }
+    if 数据[1] & 0x20 != 0 {
+        return Err("带字典的 zlib 数据不支持".to_string());
+    }
+    解体(数据, 2)
+}
+
+/// Adler-32 校验和。
+pub fn adler32(数据: &[u8]) -> u32 {
+    let mut 甲 = 1u32;
+    let mut 乙 = 0u32;
+    for &b in 数据 {
+        甲 = (甲 + b as u32) % 65521;
+        乙 = (乙 + 甲) % 65521;
+    }
+    (乙 << 16) | 甲
 }
