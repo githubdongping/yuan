@@ -2969,3 +2969,9 @@ HMAC 就是两次哈希：`inner = H((K^ipad) ‖ 数据)`、`outer = H((K^opad)
 否则按 `a=1+sqrt(1+4κ²)`、`b=(a-sqrt(2a))/(2κ)`、`r=(1+b²)/(2b)` 构造接受-拒绝区，
 接受后取 `mu ± acos(f)` 再对 2π 取模。随机序列本身与 CPython 不同，用例只断言范围与均值。
 
+## 第 455 轮：差异比较补 unified_diff
+
+`差异行(甲, 乙[, 上下文[, 名甲[, 名乙]]])` 先按行做 LCS 动态规划（记匹配点），把匹配点之间的空档
+展开成「删块 + 增块」，再把整段操作按上下文窗口切成 `@@` 块输出。输出不带行尾换行，等价于 CPython
+`unified_diff(..., lineterm="")`；`difflib` 的自动垃圾行（autojunk）与 `ndiff`/`context_diff` 没做。
+

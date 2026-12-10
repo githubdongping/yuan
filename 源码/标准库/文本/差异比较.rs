@@ -143,11 +143,203 @@ pub(crate) fn 差异_最佳匹配(_虚拟机: &mut 虚拟机, 实参: Vec<值>) 
     ))))
 }
 
+/// 一行的差异操作：0 相同、1 删、2 增。
+#[derive(Clone, Copy)]
+enum 操作 {
+    相同,
+    删除,
+    增加,
+}
+
+fn 拆行(文本: &str) -> Vec<String> {
+    if 文本.is_empty() {
+        return Vec::new();
+    }
+    文本.split('\n').map(|行| 行.to_string()).collect()
+}
+
+/// 逐行比较，返回操作序列（与 `difflib.SequenceMatcher.get_opcodes` 同构）。
+fn 逐行操作(甲: &[String], 乙: &[String]) -> Vec<(操作, usize, usize, usize, usize)> {
+    let n = 甲.len();
+    let m = 乙.len();
+    let mut 表 = vec![vec![0u32; m + 1]; n + 1];
+    for i in (0..n).rev() {
+        for j in (0..m).rev() {
+            表[i][j] = if 甲[i] == 乙[j] {
+                表[i + 1][j + 1] + 1
+            } else {
+                表[i + 1][j].max(表[i][j + 1])
+            };
+        }
+    }
+    let mut 输出 = Vec::new();
+    let (mut i, mut j) = (0usize, 0usize);
+    // 先记录最长公共子序列的匹配点，再在匹配点之间补增/删块。
+    let (mut 起甲, mut 起乙) = (0usize, 0usize);
+    while i < n && j < m {
+        if 甲[i] == 乙[j] {
+            if 起甲 < i || 起乙 < j {
+                if 起甲 < i && 起乙 < j {
+                    // 两边都有多余行：按先删后增（CPython 也是 delete 在前）
+                }
+                输出.push((操作::删除, 起甲, i, 起乙, 起乙));
+                输出.push((操作::增加, i, i, 起乙, j));
+            }
+            输出.push((操作::相同, i, i + 1, j, j + 1));
+            i += 1;
+            j += 1;
+            起甲 = i;
+            起乙 = j;
+        } else if 表[i + 1][j] >= 表[i][j + 1] {
+            i += 1;
+        } else {
+            j += 1;
+        }
+    }
+    if 起甲 < n || 起乙 < m {
+        输出.push((操作::删除, 起甲, n, 起乙, 起乙));
+        输出.push((操作::增加, n, n, 起乙, m));
+    }
+    输出
+}
+
+/// `difflib.unified_diff(甲, 乙, 上下文)`：返回不带行尾换行的差异行列表。
+pub(crate) fn 差异_差异行(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let 甲文本 = 字符串(&实参, 0)?;
+    let 乙文本 = 字符串(&实参, 1)?;
+    let 上下文 = match 实参.get(2) {
+        Some(值::整数(n)) => (*n).max(0) as usize,
+        Some(值::空) | None => 3,
+        Some(_) => 3,
+    };
+    let 名甲 = match 实参.get(3) {
+        Some(值::文本(t)) => t.to_string(),
+        _ => String::new(),
+    };
+    let 名乙 = match 实参.get(4) {
+        Some(值::文本(t)) => t.to_string(),
+        _ => String::new(),
+    };
+    let 甲行 = 拆行(&甲文本);
+    let 乙行 = 拆行(&乙文本);
+    let 操作 = 逐行操作(&甲行, &乙行);
+    let mut 输出: Vec<String> = Vec::new();
+    let 有变化 = 操作
+        .iter()
+        .any(|(种, _, _, _, _)| !matches!(种, 操作::相同));
+    if !有变化 {
+        return Ok(值::新建列表(输出.into_iter().map(文本值).collect::<Vec<_>>()));
+    }
+    输出.push(format!("--- {}", 名甲));
+    输出.push(format!("+++ {}", 名乙));
+    // 把操作展开成「行 + 前缀」，再按上下文窗口切块。
+    struct 行项 {
+        前缀: char,
+        文本: String,
+        甲行号: usize,
+        乙行号: usize,
+    }
+    let mut 项表: Vec<行项> = Vec::new();
+    for (种, 甲起, 甲止, 乙起, 乙止) in 操作.iter().copied() {
+        match 种 {
+            操作::相同 => {
+                for k in 0..(甲止 - 甲起) {
+                    项表.push(行项 {
+                        前缀: ' ',
+                        文本: 甲行[甲起 + k].clone(),
+                        甲行号: 甲起 + k,
+                        乙行号: 乙起 + k,
+                    });
+                }
+            }
+            操作::删除 => {
+                for k in 甲起..甲止 {
+                    项表.push(行项 {
+                        前缀: '-',
+                        文本: 甲行[k].clone(),
+                        甲行号: k,
+                        乙行号: 乙起,
+                    });
+                }
+            }
+            操作::增加 => {
+                for k in 乙起..乙止 {
+                    项表.push(行项 {
+                        前缀: '+',
+                        文本: 乙行[k].clone(),
+                        甲行号: 甲起,
+                        乙行号: k,
+                    });
+                }
+            }
+        }
+    }
+    // 需要输出的位置：所有变化行，及其前后 `上下文` 行。
+    let 长度 = 项表.len();
+    let mut 要输出 = vec![false; 长度];
+    for (i, 项) in 项表.iter().enumerate() {
+        if 项.前缀 != ' ' {
+            let 起 = i.saturating_sub(上下文);
+            let 止 = (i + 上下文 + 1).min(长度);
+            for k in 起..止 {
+                要输出[k] = true;
+            }
+        }
+    }
+    let mut i = 0usize;
+    while i < 长度 {
+        if !要输出[i] {
+            i += 1;
+            continue;
+        }
+        let 块起 = i;
+        let mut 块止 = i;
+        while 块止 < 长度 && 要输出[块止] {
+            块止 += 1;
+        }
+        // 块头：甲起行/行数 与 乙起行/行数
+        let mut 甲起 = 0usize;
+        let mut 乙起 = 0usize;
+        let mut 甲数 = 0usize;
+        let mut 乙数 = 0usize;
+        let mut 首 = true;
+        for k in 块起..块止 {
+            项表[k].前缀;
+            if 项表[k].前缀 != '+' {
+                if 首 {
+                    甲起 = 项表[k].甲行号;
+                }
+                甲数 += 1;
+            }
+            if 项表[k].前缀 != '-' {
+                if 首 {
+                    乙起 = 项表[k].乙行号;
+                }
+                乙数 += 1;
+            }
+            首 = false;
+        }
+        输出.push(format!(
+            "@@ -{},{} +{},{} @@",
+            甲起 + 1,
+            甲数,
+            乙起 + 1,
+            乙数
+        ));
+        for k in 块起..块止 {
+            输出.push(format!("{}{}", 项表[k].前缀, 项表[k].文本));
+        }
+        i = 块止;
+    }
+    Ok(值::新建列表(输出.into_iter().map(文本值).collect::<Vec<_>>()))
+}
+
 pub(crate) fn 建差异比较() -> 值 {
     let mut b = super::模块构建器::新建();
     b.函数("相似度", "ratio", 差异_相似度);
     b.函数("是否接近", "close_match", 差异_是否接近);
     b.函数("最佳匹配", "get_close_matches", 差异_最佳匹配);
+    b.函数("差异行", "unified_diff", 差异_差异行);
     b.完成("差异比较")
 }
 
