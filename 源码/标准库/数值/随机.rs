@@ -155,6 +155,79 @@ pub(crate) fn 随机_抽样(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Res
     Ok(列表值(输出))
 }
 
+/// 有放回地抽 k 个（等价 `random.choices(population, weights=None, k=1)`）。
+pub(crate) fn 随机_选择多个(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let 池 = 取实参(&实参, 0)?;
+    let 项们: Vec<值> = match &池 {
+        值::列表(l) => l.borrow().clone(),
+        值::元组(t) => t.as_ref().clone(),
+        值::文本(s) => s.chars().map(|c| 文本值(c.to_string())).collect(),
+        其他 => {
+            return Err(文本错误(format!(
+                "选择多个：需要序列，却得到 {}",
+                其他.类型名()
+            )))
+        }
+    };
+    if 项们.is_empty() {
+        return Err(运行时错误::新建("IndexError", "选择多个：序列是空的"));
+    }
+    let 权重: Option<Vec<f64>> = match 实参.get(1) {
+        None | Some(值::空) => None,
+        Some(v) => {
+            let 列表: Vec<值> = match v {
+                值::列表(l) => l.borrow().clone(),
+                值::元组(t) => t.as_ref().clone(),
+                _ => return Err(运行时错误::新建("TypeError", "选择多个：权重得是列表或元组")),
+            };
+            if 列表.len() != 项们.len() {
+                return Err(运行时错误::新建("ValueError", "选择多个：权重个数与序列长度不一致"));
+            }
+            let mut 出 = Vec::with_capacity(列表.len());
+            for 项 in &列表 {
+                出.push(数值实参(&[项.clone()], 0)?);
+            }
+            Some(出)
+        }
+    };
+    let k = match 实参.get(2) {
+        None | Some(值::空) => 1,
+        Some(_) => 整数实参(&实参, 2)?,
+    };
+    if k < 0 {
+        return Err(运行时错误::新建("ValueError", "选择多个：个数不能是负数"));
+    }
+    let 总分: f64 = 权重.as_ref().map(|w| w.iter().sum()).unwrap_or(0.0);
+    if let Some(w) = &权重 {
+        if w.iter().any(|x| *x < 0.0) {
+            return Err(运行时错误::新建("ValueError", "选择多个：权重不能是负数"));
+        }
+        if 总分 <= 0.0 {
+            return Err(运行时错误::新建("ValueError", "选择多个：权重之和必须大于 0"));
+        }
+    }
+    let mut 结果 = Vec::with_capacity(k as usize);
+    for _ in 0..k {
+        let 下标 = match &权重 {
+            None => (下一个随机数() % 项们.len() as u64) as usize,
+            Some(w) => {
+                let mut 点 = 随机单位开区间() * 总分;
+                let mut 选 = w.len() - 1;
+                for (i, 权) in w.iter().enumerate() {
+                    点 -= *权;
+                    if 点 <= 0.0 {
+                        选 = i;
+                        break;
+                    }
+                }
+                选
+            }
+        };
+        结果.push(项们[下标].clone());
+    }
+    Ok(列表值(结果))
+}
+
 pub(crate) fn 随机_种子(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let s = 整数实参(&实参, 0)? as u64;
     随机状态.with(|c| c.set(s | 1));
@@ -473,6 +546,7 @@ pub(crate) fn 随机_威布尔(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> 
 pub(crate) fn 建随机() -> 值 {
     let mut b = 模块构建器::新建();
     b.函数("随机浮点", "random", 随机_随机浮点)
+        .函数("选择多个", "choices", 随机_选择多个)
         .函数("随机整数", "randint", 随机_随机整数)
         .函数("随机范围", "randrange", 随机_随机整数范围)
         .函数("均匀", "uniform", 随机_均匀)

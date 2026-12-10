@@ -2906,3 +2906,9 @@ CPython 的 `urllib.request` 默认不带 Cookie（要自己装 `HTTPCookieProce
 `压缩` 包导出 `压缩zlib`/`解压zlib`。实测双向兼容：我们的输出 CPython `zlib.decompress` 能解，
 CPython 的输出我们也能解（含动态 Huffman 块）。
 
+## 第 444 轮：随机补 choices
+
+`random.choices(population, weights=None, k=1)`（有放回、可带权重）以前没有——传第三个参数会被静默忽略。
+这一轮补上：`选择多个`，权重按累计和抽取，错误类型跟 CPython 对齐（空序列 `IndexError`、
+权重个数不一致/负数/总和为 0 都是 `ValueError`）。顺带说明 `随机.选择` 仍然是 `random.choice` 语义（只抽一个）。
+
