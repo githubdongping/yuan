@@ -62,6 +62,15 @@ pub(crate) fn 数据交换_美化(_虚拟机: &mut 虚拟机, 实参: Vec<值>) 
 pub(crate) fn 数据交换_从文本(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 来源值 = match 实参.first() {
         Some(值::文本(s)) => s.to_string(),
+        Some(值::字节串(b)) => match String::from_utf8(b.as_ref().clone()) {
+            Ok(s) => s,
+            Err(_) => {
+                return Err(运行时错误::新建(
+                    "ValueError",
+                    "JSON.解析：字节串不是合法的 UTF-8",
+                ))
+            }
+        },
         _ => return Err(运行时错误::新建("TypeError", "JSON.解析 需要一个文本参数")),
     };
     let mut p = 数据交换解析器 {
