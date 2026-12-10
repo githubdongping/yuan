@@ -2957,3 +2957,9 @@ HMAC 就是两次哈希：`inner = H((K^ipad) ‖ 数据)`、`outer = H((K^opad)
 `tofile` 直接复用 `转字节` 的结果写盘（小端），`fromfile` 读整段再按宽度切块，
 个数缺省读完；文件长度不是元素宽度整数倍时报 `ValueError`（CPython 报 `EOFError`/`ValueError`，这里统一成后者）。
 
+## 第 453 轮：序列化补 dump / load
+
+以前只能 `转文本`/`从文本` 在内存里来回倒，写盘还得自己 `文件.写文件`。这轮补上 `写文件`/`读文件`，
+内部就是 `序列化文本` + `std::fs::write`、`read_to_string` + `字面量解析器`。
+注意本实现的文本格式是「Python 字面量风格」（`真`/`假`/`空` 用中文），不是严格 JSON。
+

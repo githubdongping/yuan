@@ -225,9 +225,38 @@ pub(crate) fn 序列化从文本(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -
     p.解析为()
 }
 
+pub(crate) fn 序列化写文件(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let v = 取实参(&实参, 0)?;
+    let 路径 = 字符串(&实参, 1)?;
+    match std::fs::write(&路径, 序列化文本(&v)) {
+        Ok(()) => Ok(值::空),
+        Err(e) => Err(运行时错误::新建(
+            "OSError",
+            format!("写文件失败 {}：{}", 路径, e),
+        )),
+    }
+}
+
+pub(crate) fn 序列化读文件(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let 路径 = 字符串(&实参, 0)?;
+    let 文本 = match std::fs::read_to_string(&路径) {
+        Ok(t) => t,
+        Err(e) => {
+            return Err(运行时错误::新建(
+                "OSError",
+                format!("读文件失败 {}：{}", 路径, e),
+            ))
+        }
+    };
+    let mut p = 字面量解析器 { chars: 文本.chars().collect(), 位置: 0 };
+    p.解析为()
+}
+
 pub(crate) fn 建序列化() -> 值 {
     let mut b = 模块构建器::新建();
     b.函数("转文本", "dumps", 序列化转文本);
     b.函数("从文本", "loads", 序列化从文本);
+    b.函数("写文件", "dump", 序列化写文件);
+    b.函数("读文件", "load", 序列化读文件);
     b.完成("序列化")
 }
