@@ -2975,3 +2975,9 @@ HMAC 就是两次哈希：`inner = H((K^ipad) ‖ 数据)`、`outer = H((K^opad)
 展开成「删块 + 增块」，再把整段操作按上下文窗口切成 `@@` 块输出。输出不带行尾换行，等价于 CPython
 `unified_diff(..., lineterm="")`；`difflib` 的自动垃圾行（autojunk）与 `ndiff`/`context_diff` 没做。
 
+## 第 456 轮：网络请求补网址编解码
+
+`urllib.parse` 的 `quote`/`unquote`/`urlencode` 补进 `网络请求`：`编码网址` 保留 `字母数字 - _ . ~ /`、
+其余按字节写 `%XX`（空格写 `%20`）；`编码表单` 走「空格写 `+`」的表单编码，支持字典与 (名, 值) 列表。
+用例 `279_网址编解码` 的四处输出与 CPython 逐字一致。
+

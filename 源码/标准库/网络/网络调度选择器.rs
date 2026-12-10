@@ -642,13 +642,133 @@ pub(crate) fn 网络_取cookie(_虚机: &mut 虚拟机, _实参: Vec<值>) -> Re
     Ok(值::新建字典(d))
 }
 
+/// urllib.parse.quote 的等价实现（safe 固定为 `/`，空格编码成 `%20`）。
+pub(crate) fn 编码片段(文本: &str, 空格给加号: bool) -> String {
+    let mut 输出 = String::new();
+    for 节 in 文本.as_bytes() {
+        let b = *节;
+        let 保留 = b.is_ascii_alphanumeric()
+            || matches!(b, b'-' | b'_' | b'.' | b'~' | b'/');
+        if 保留 {
+            输出.push(b as char);
+        } else if b == b' ' && 空格给加号 {
+            输出.push('+');
+        } else {
+            输出.push('%');
+            输出.push_str(&format!("{:02X}", b));
+        }
+    }
+    输出
+}
+
+/// urllib.parse.unquote：把 `%XX` 还原成字节再按 UTF-8 解码（坏字节用替换符）。
+pub(crate) fn 解码片段(文本: &str) -> String {
+    let 源 = 文本.as_bytes();
+    let mut 字节 = Vec::new();
+    let mut i = 0usize;
+    while i < 源.len() {
+        if 源[i] == b'%' && i + 2 < 源.len() + 1 && i + 2 <= 源.len() - 1 {
+            let 十六 = std::str::from_utf8(&源[i + 1..i + 3]).ok();
+            match 十六.and_then(|x| u8::from_str_radix(x, 16).ok()) {
+                Some(v) => {
+                    字节.push(v);
+                    i += 3;
+                    continue;
+                }
+                None => {}
+            }
+        }
+        if 源[i] == b'+' {
+            字节.push(b' ');
+            i += 1;
+            continue;
+        }
+        字节.push(源[i]);
+        i += 1;
+    }
+    String::from_utf8_lossy(&字节).to_string()
+}
+
+pub(crate) fn 网络_编码网址(_虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let 文本 = 字符串(&实参, 0)?;
+    Ok(文本值(编码片段(&文本, false)))
+}
+
+pub(crate) fn 网络_解码网址(_虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let 文本 = 字符串(&实参, 0)?;
+    Ok(文本值(解码片段(&文本)))
+}
+
+fn 编码表单文本(v: &值) -> Result<String, 运行时错误> {
+    match v {
+        值::文本(t) => Ok(t.to_string()),
+        值::整数(n) => Ok(n.to_string()),
+        值::浮点(f) => Ok(f.to_string()),
+        值::布尔(b) => Ok(if *b { "True".to_string() } else { "False".to_string() }),
+        _ => Err(运行时错误::新建(
+            "TypeError",
+            "编码表单 的值只能是文本、整数、浮点或布尔",
+        )),
+    }
+}
+
+pub(crate) fn 网络_编码表单(_虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let 表 = 取实参(&实参, 0)?;
+    let mut 对: Vec<(String, String)> = Vec::new();
+    match &表 {
+        值::字典(d) => {
+            for (k, v) in d.borrow().项() {
+                let 名 = 编码表单文本(&k)?;
+                let 值文本 = 编码表单文本(&v)?;
+                对.push((名, 值文本));
+            }
+        }
+        值::列表(l) => {
+            for 项 in l.borrow().iter() {
+                match 项 {
+                    值::元组(t) => {
+                        if t.len() != 2 {
+                            return Err(运行时错误::新建(
+                                "ValueError",
+                                "编码表单：每个元素得是 (名, 值) 两元组",
+                            ));
+                        }
+                        let 名 = 编码表单文本(&t[0])?;
+                        let 值文本 = 编码表单文本(&t[1])?;
+                        对.push((名, 值文本));
+                    }
+                    _ => {
+                        return Err(运行时错误::新建(
+                            "TypeError",
+                            "编码表单：列表里每项得是 (名, 值) 元组",
+                        ))
+                    }
+                }
+            }
+            }
+        _ => {
+            return Err(运行时错误::新建(
+                "TypeError",
+                "编码表单 需要字典或 (名, 值) 列表",
+            ))
+        }
+    }
+    let 串: Vec<String> = 对
+        .iter()
+        .map(|(k, v)| format!("{}={}", 编码片段(k, true), 编码片段(v, true)))
+        .collect();
+    Ok(文本值(串.join("&")))
+}
+
 pub(crate) fn 建网络请求() -> 值 {
     let mut b = 模块构建器::新建();
     b.函数("解析网址", "urlparse", 网络解析网址)
         .函数("打开", "urlopen", 网络打开)
         .函数("获取", "get", 网络获取)
         .函数("清空Cookie", "clear_cookies", 网络_清空cookie)
-        .函数("取Cookie", "get_cookies", 网络_取cookie);
+        .函数("取Cookie", "get_cookies", 网络_取cookie);    b.函数("编码网址", "quote", 网络_编码网址);
+    b.函数("解码网址", "unquote", 网络_解码网址);
+    b.函数("编码表单", "urlencode", 网络_编码表单);
     b.完成("网络请求")
 }
 
