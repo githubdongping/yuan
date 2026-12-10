@@ -21,14 +21,32 @@ pub(crate) fn 数据交换_缩进宽度(虚拟机: &mut 虚拟机) -> Option<usi
     }
 }
 
+fn 数据交换_键串(k: &值) -> String {
+    match k {
+        值::文本(s) => s.to_string(),
+        其他 => format!("{:?}", 其他),
+    }
+}
+
+pub(crate) fn 数据交换_要排序键(虚拟机: &mut 虚拟机) -> bool {
+    match 数据交换_可选关键字(虚拟机, "排序键", "sort_keys") {
+        Some(值::布尔(b)) => b,
+        Some(值::整数(n)) => n != 0,
+        _ => false,
+    }
+}
+
 pub(crate) fn 数据交换_转文本(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let v = 实参.first().cloned().unwrap_or(值::空);
     let ASCII值 = 数据交换_仅ASCII(虚拟机);
     let 缩进 = 数据交换_缩进宽度(虚拟机).unwrap_or(0);
+    let 排序 = 数据交换_要排序键(虚拟机);
     数据交换ASCII.with(|c| c.set(ASCII值));
     数据交换缩进宽.with(|c| c.set(缩进));
+    数据交换排序键.with(|c| c.set(排序));
     let r = 数据交换_编码(&v, 0, 缩进 > 0);
     数据交换缩进宽.with(|c| c.set(0));
+    数据交换排序键.with(|c| c.set(false));
     Ok(文本值(r?))
 }
 
@@ -65,6 +83,7 @@ pub(crate) fn 数据交换_从文本(_虚拟机: &mut 虚拟机, 实参: Vec<值
 thread_local! {
     static 数据交换缩进宽: std::cell::Cell<usize> = std::cell::Cell::new(0);
     static 数据交换ASCII: std::cell::Cell<bool> = std::cell::Cell::new(true);
+    static 数据交换排序键: std::cell::Cell<bool> = std::cell::Cell::new(false);
 }
 
 pub(crate) fn 数据交换_缩进(深度值: usize) -> String {
@@ -118,7 +137,10 @@ pub(crate) fn 数据交换_编码(v: &值, 深度值: usize, pretty: bool) -> Re
             数据交换_编码(&值::列表(Rc::new(std::cell::RefCell::new(l))), 深度值, pretty)?
         }
         值::字典(d) => {
-            let 项目 = d.borrow().项();
+            let mut 项目 = d.borrow().项();
+            if 数据交换排序键.with(|c| c.get()) {
+                项目.sort_by(|a, b| 数据交换_键串(&a.0).cmp(&数据交换_键串(&b.0)));
+            }
             if 项目.is_empty() {
                 "{}".to_string()
             } else {

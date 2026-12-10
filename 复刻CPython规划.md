@@ -2986,3 +2986,8 @@ HMAC 就是两次哈希：`inner = H((K^ipad) ‖ 数据)`、`outer = H((K^opad)
 `哪个`（`shutil.which`）在 PATH 里按「原名 → 名.exe → 名.bat → 名.cmd」（仅 Windows）找文件，写成绝对/带分隔符的路径时只看存在性；
 `同一文件`（`os.path.samefile`）用 `canonicalize` 比较，路径不存在直接给假。
 
+## 第 458 轮：数据交换补 sort_keys
+
+`转文本(数据, 排序键=真, 缩进=2)` 与 CPython `json.dumps(..., sort_keys=True, indent=2)` **逐字节一致**（含 `\uXXXX` 转义与 `, `/`: ` 分隔符）。
+实现：编码器加 thread_local 开关，字典分支取出项后按键文本排序；`转文本` 读完选项写入开关、结束复位，避免影响后续调用。
+
