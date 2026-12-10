@@ -259,6 +259,25 @@ def 跑导出重名():
     return 通过("导出重名", 行[-1] if 行 else "通过")
 
 
+def 跑对拍账本():
+    """与 Python 的差距账本：覆盖率不许比基线低。"""
+    结果 = subprocess.run(
+        [sys.executable, os.path.join(根, "工具", "对拍账本.py"), "--检查"],
+        cwd=根,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        timeout=300,
+    )
+    输出 = (结果.stdout or "") + (结果.stderr or "")
+    if 结果.returncode != 0:
+        return 失败("对拍账本", 输出.strip()[-500:])
+    行 = [x for x in 输出.strip().splitlines() if x.strip()]
+    摘要 = " ".join(x.strip() for x in 行 if x.startswith(("内建函数", "异常类", "方法·")))
+    return 通过("对拍账本", 摘要 or (行[-1] if 行 else "通过"))
+
+
 def 跑说明书():
     """基础包说明书：每个包一份独立说明书，且导出项全覆盖、示例真能跑。"""
     结果 = subprocess.run(
@@ -457,6 +476,7 @@ def 主():
     ok = 跑字节码格式() and ok
     ok = 跑扩展() and ok
     ok = 跑导出重名() and ok
+    ok = 跑对拍账本() and ok
     if not 快速:
         ok = 跑测试() and ok
         if CI模式:
