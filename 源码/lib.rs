@@ -83,6 +83,10 @@ pub mod 类型槽;
 pub mod 值模块;
 #[path = "运行时/虚拟机.rs"]
 pub mod 虚拟机;
+#[path = "运行时/名称解析.rs"]
+pub mod 名称解析;
+#[path = "运行时/内建形参.rs"]
+pub mod 内建形参;
 #[path = "运行时/回收器.rs"]
 pub mod 回收器;
 

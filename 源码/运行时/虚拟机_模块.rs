@@ -274,16 +274,7 @@ impl 虚拟机 {
             if let Some(v) = 命中 {
                 return Ok(v);
             }
-            // 英文别名：默认关（库里不写英文名）；`--兼容英文` 打开后才生效。
-            if self.解释器.允许英文别名 {
-                let 中文名 = mm.borrow().英文别名.borrow().get(属性).cloned();
-                if let Some(中文名) = 中文名 {
-                    let 命中2 = mm.borrow().字典字段.borrow().get(&中文名).cloned();
-                    if let Some(v) = 命中2 {
-                        return Ok(v);
-                    }
-                }
-            }
+            // 全面汉化：导入只认中文名，英文名不回退。
         }
         // 不是属性，那可能是子模块：`从 包 导入 子`。
         let 完整值 = if 模块.is_empty() {

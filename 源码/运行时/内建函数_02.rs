@@ -1,8 +1,13 @@
 use super::*;
 
 pub(crate) fn 求和(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let 关键字 = crate::内建形参::取走(虚机);
     let 项目 = 逐项(虚机, 取实参(&实参, 0, "sum")?)?;
-    let 起点 = 实参.get(1).cloned().unwrap_or(值::整数(0));
+    let 起点 = 实参
+        .get(1)
+        .cloned()
+        .or_else(|| 关键字.get("起始").cloned())
+        .unwrap_or(值::整数(0));
     // 整数相加保持精确整数（CPython 3.12+ 对整数仍是精确累加）。
     let 全部整数 = matches!(起点, 值::整数(_)) && 项目.iter().all(|v| matches!(v, 值::整数(_)));
     if 全部整数 {
@@ -127,10 +132,12 @@ pub(crate) fn 任一为真(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<�
 }
 
 pub(crate) fn 舍入(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let 关键字 = crate::内建形参::取走(虚机);
     let v = 取实参(&实参, 0, "round")?;
-    let 数值维度 = match 实参.get(1) {
+    let 位数实参 = 实参.get(1).cloned().or_else(|| 关键字.get("位数").cloned());
+    let 数值维度 = match 位数实参 {
         None | Some(值::空) => None,
-        Some(值::整数(n)) => Some(*n),
+        Some(值::整数(n)) => Some(n),
         Some(其他) => {
             return Err(类型错误(format!(
                 "舍入() 的位数必须是整数，收到「{}」",
@@ -202,14 +209,12 @@ pub(crate) fn 哈希值(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值,
 }
 
 pub(crate) fn 枚举(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let 关键字 = crate::内建形参::取走(虚机);
     let 项目 = 逐项(虚机, 取实参(&实参, 0, "enumerate")?)?;
-    let 起点 = if 实参.len() > 1 {
-        match &实参[1] {
-            值::整数(n) => *n,
-            _ => 0,
-        }
-    } else {
-        0
+    let 起点实参 = 实参.get(1).cloned().or_else(|| 关键字.get("起始").cloned());
+    let 起点 = match 起点实参 {
+        Some(值::整数(n)) => n,
+        _ => 0,
     };
     let mut 输出: Vec<值> = Vec::with_capacity(项目.len());
     for (i, 迭代项) in 项目.into_iter().enumerate() {

@@ -133,7 +133,9 @@ static 调试模式开关: AtomicBool = AtomicBool::new(false);
 static 英文别名开关: AtomicBool = AtomicBool::new(false);
 
 fn 英文别名模式() -> bool {
-    英文别名开关.load(Ordering::Relaxed)
+    // 全面汉化：运行时的英文名回退已退休，这个开关永远返回否。
+    let _ = 英文别名开关.load(Ordering::Relaxed);
+    false
 }
 
 fn 设置英文别名模式(v: bool) {
@@ -847,6 +849,9 @@ fn 运行() -> ExitCode {
                 下标 += 1;
             }
             "--兼容英文" | "--english-alias" => {
+                // 全面汉化：运行时的英文名回退已退休。
+                eprintln!("提示：--兼容英文 已退休（全面汉化路线）。");
+                eprintln!("      Python 源码请用 工具\\翻译成源语言.py 翻译成中文源码。");
                 设置英文别名模式(true);
                 下标 += 1;
             }
@@ -1142,7 +1147,7 @@ fn 打印用法() {
     println!("  源语言 --原生 <文件>      把整数函数编译成机器码并与解释器对拍");
     println!("  源语言 --原生exe <源> <输出.exe>  生成独立的原生可执行文件");
     println!("  源语言 --对照表 [筛选]    列出中文名 ↔ 英文名对照表");
-    println!("  源语言 --兼容英文 <文件>   允许按英文名取模块成员（默认纯中文）");
+    println!("  源语言 --兼容英文 <文件>   （已退休：英文名回退取消；Python 源码请用翻译器）");
     println!("  源语言 --符号表           列出宿主 .yysym 里的可调用符号");
     println!("  源语言 --打包 <源> <输出.exe>   把脚本打包成独立可执行文件");
     println!("  源语言 --终端             强制在 Windows Terminal 里重新打开");

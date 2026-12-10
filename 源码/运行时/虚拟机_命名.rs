@@ -65,25 +65,13 @@ impl 虚拟机 {
         if let Some(v) = self.解释器.内建表.borrow().get(名称) {
             return Ok(v.clone());
         }
-        // `--兼容英文` 打开时，英文名按「英文 → 中文」对照表回退一次
-        // （内建函数、类型、异常类型、内建模块都能用英文写法）。
-        if self.解释器.允许英文别名 {
-            if let Some(中文名) = crate::语法规范::取中文别名(名称) {
-                if let Some(v) = 全局表.borrow().get(&中文名) {
-                    return Ok(v.clone());
-                }
-                if let Some(v) = self.解释器.内建表.borrow().get(&中文名) {
-                    return Ok(v.clone());
-                }
-            }
-        }
-        Err(self.构造运行时错误(
-            "NameError",
-            format!(
-                "名字 “{}” 没有定义{}",
-                名称,
-                crate::语法规范::提示后缀(名称)
-            ),
+        // 全面汉化：运行时只认中文名，英文名**不回退**。
+        // 报错里给「（中文名是 “X”）」的引导（见 `名称解析` 层）。
+        Err(crate::名称解析::未定义错误(
+            self,
+            crate::名称解析::名字种类::全局名,
+            名称,
+            "",
         ))
     }
 

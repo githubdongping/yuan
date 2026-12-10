@@ -350,22 +350,50 @@ pub(crate) fn 回收(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, �
     Ok(值::整数(n as i64))
 }
 
+/// `打印(值, …)` —— 关键字：`分隔=`（sep）、`结束=`（end）、`文件=`（file）、`刷新=`（flush）。
+///
+/// 与 CPython 的 `print` 一一对应：`打印(1, 2, 结束="")` 就是 `print(1, 2, end="")`。
 pub(crate) fn 打印(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let 分隔符 = " ".to_string();
-    let 结束 = "\n".to_string();
+    let 关键字 = crate::内建形参::取走(虚机);
+    let 分隔符 = match 关键字.get("分隔") {
+        Some(v) => 虚机.转文本(v)?,
+        None => " ".to_string(),
+    };
+    let 结束 = match 关键字.get("结束") {
+        Some(v) => 虚机.转文本(v)?,
+        None => "\n".to_string(),
+    };
     let mut 片段: Vec<String> = Vec::with_capacity(实参.len());
     for a in &实参 {
         片段.push(虚机.转文本(a)?);
     }
-    print!("{}{}", 片段.join(&分隔符), 结束);
-    use std::io::Write;
-    let _ = std::io::stdout().flush();
+    let 全文 = format!("{}{}", 片段.join(&分隔符), 结束);
+    match 关键字.get("文件").cloned() {
+        None | Some(值::空) => {
+            print!("{}", 全文);
+            use std::io::Write;
+            let _ = std::io::stdout().flush();
+        }
+        Some(文件对象) => {
+            // 写到文件对象：调用它的「写」方法。
+            let 写 = 虚机.取属性(&文件对象, "写")?;
+            虚机.调用值(&写, vec![文本值(全文)], vec![])?;
+            if matches!(关键字.get("刷新"), Some(值::布尔(true))) {
+                if let Ok(刷新) = 虚机.取属性(&文件对象, "刷新") {
+                    let _ = 虚机.调用值(&刷新, vec![], vec![]);
+                }
+            }
+        }
+    }
     Ok(值::空)
 }
 
 pub(crate) fn 输入(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let 关键字 = crate::内建形参::取走(虚机);
     let 提示值 = if let Some(p) = 实参.first() {
         虚机.转文本(p)?
+    } else if let Some(v) = 关键字.get("提示") {
+        虚机.转文本(v)?
     } else {
         String::new()
     };
@@ -436,23 +464,61 @@ pub(crate) fn 范围长度(起点: i64, 停止值: i64, step: i64) -> i64 {
 }
 
 pub(crate) fn 范围(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let _ = 虚机;
+    // 关键字：`起始=`（start）、`停止=`（stop）、`步长=`（step），与 CPython 一致。
+    let 关键字 = crate::内建形参::取走(虚机);
     let n = 实参.len();
-    if n == 0 {
+    if n == 0 && 关键字.is_empty() {
         return Err(类型错误("范围() 至少需要一个参数"));
     }
-    let get = |i: usize| -> i64 {
+    let get = |i: usize| -> Option<i64> {
         match &实参[i] {
-            值::整数(x) => *x,
-            值::布尔(x) => *x as i64,
-            值::浮点(f) => *f as i64,
-            _ => 0,
+            值::整数(x) => Some(*x),
+            值::布尔(x) => Some(*x as i64),
+            值::浮点(f) => Some(*f as i64),
+            _ => None,
+        }
+    };
+    // 位置槽位随实参个数变：一个实参是「停止」，两个是「起始/停止」，三个才是「起始/停止/步长」。
+    // 关键字只在对应槽没有位置值时生效；两边都给就是「给多了值」（跟 CPython 一样报错）。
+    let 关键字取 = |名: &str, 槽: Option<usize>, 缺省: i64| -> Result<i64, 运行时错误> {
+        let 位置值 = match 槽 {
+            Some(i) if i < n => get(i),
+            _ => None,
+        };
+        let 关键字值 = 关键字.get(名).and_then(|v| match v {
+            值::整数(x) => Some(*x),
+            值::布尔(x) => Some(*x as i64),
+            值::浮点(f) => Some(*f as i64),
+            _ => None,
+        });
+        match (位置值, 关键字值) {
+            (Some(_), Some(_)) => Err(类型错误(format!("范围() 参数 “{}” 给多了值", 名))),
+            (Some(v), None) => Ok(v),
+            (None, Some(v)) => Ok(v),
+            (None, None) => Ok(缺省),
         }
     };
     let (起点, 停止值, step) = match n {
-        1 => (0, get(0), 1),
-        2 => (get(0), get(1), 1),
-        _ => (get(0), get(1), get(2)),
+        0 => (
+            关键字取("起始", None, 0)?,
+            关键字取("停止", None, 0)?,
+            关键字取("步长", None, 1)?,
+        ),
+        1 => (
+            关键字取("起始", None, 0)?,
+            关键字取("停止", Some(0), 0)?,
+            关键字取("步长", None, 1)?,
+        ),
+        2 => (
+            关键字取("起始", Some(0), 0)?,
+            关键字取("停止", Some(1), 0)?,
+            关键字取("步长", None, 1)?,
+        ),
+        _ => (
+            关键字取("起始", Some(0), 0)?,
+            关键字取("停止", Some(1), 0)?,
+            关键字取("步长", Some(2), 1)?,
+        ),
     };
     if step == 0 {
         return Err(运行时错误::新建("ValueError", "范围：步长不能为零"));

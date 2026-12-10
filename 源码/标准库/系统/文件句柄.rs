@@ -101,22 +101,38 @@ fn 解析模式(模式: &str) -> Result<(bool, bool, bool, bool), 运行时错�
     Ok((文本, 可读, 可写, 追加))
 }
 
+/// 取一个文本值（关键字实参用）。
+fn 文本转字符串(v: &值, 名: &str) -> Result<String, 运行时错误> {
+    match v {
+        值::文本(s) => Ok(s.to_string()),
+        其他 => Err(运行时错误::新建(
+            "TypeError",
+            format!("{} 必须是文本，却得到 {}", 名, 其他.类型名()),
+        )),
+    }
+}
+
 /// `打开(路径, 模式 = "r", 编码 = "utf-8")` —— 对应 CPython 的 `open`。
-pub(crate) fn 文件_打开(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+pub(crate) fn 文件_打开(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     // 通过「实例方法」调用时会带上自身，这里也接受。
     let 实参: &[值] = if matches!(实参.first(), Some(值::实例(_))) {
         &实参[1..]
     } else {
         &实参[..]
     };
+    let 关键字 = crate::内建形参::取走(虚机);
     let 路径 = 字符串(实参, 0)?;
     let 模式 = if 实参.len() > 1 {
         字符串(实参, 1)?
+    } else if let Some(v) = 关键字.get("模式") {
+        文本转字符串(v, "模式")?
     } else {
         "r".to_string()
     };
     let 编码 = if 实参.len() > 2 {
         字符串(实参, 2)?
+    } else if let Some(v) = 关键字.get("编码") {
+        文本转字符串(v, "编码")?
     } else {
         "utf-8".to_string()
     };
@@ -171,7 +187,7 @@ pub(crate) fn 文件_打开(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Res
         );
     });
 
-    let 类型 = 文件类型(_虚拟机)?;
+    let 类型 = 文件类型(虚机)?;
     Ok(值::新建实例带字典(
         &类型,
         [
