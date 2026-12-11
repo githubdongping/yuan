@@ -3601,6 +3601,26 @@ CPython 的 `bytearray` 有 50 个方法，此前只做了 25 个；`int`/`float
 
 - `.tar.gz`/`.tar.bz2`/`.tar.xz` 透明解压、符号链接/硬链接、权限位与时间戳保留、流式 `TarFile` 对象。
 
+## 第 493 轮：上下文差异 `context_diff`
+
+### 做了什么
+
+1. `差异比较.上下文差异`（`源码/标准库/文本/差异比较.rs`），逐行对齐 `difflib.context_diff`：
+   `_format_range_context` 的范围规则、`!` 修改记号（组内既有删又有增）、组首 range 取 `first[1]..last[2]`、
+   组尾 range 取 `first[3]..last[4]`、甲侧只在组内有删/改时输出、乙侧只在组内有增/改时输出。
+2. 重写分组逻辑，等价于 `SequenceMatcher.get_grouped_opcodes(n)`：先把 LCS 回溯出的逐行操作
+   **合并成段**（不合并就切不出上下文组），再按「首段裁尾 n 行、末段裁头 n 行、中间超 2n 行断开」切组。
+3. 修 `归并替换`：LCS 收尾会补一个空删除，空操作必须丢掉，否则被误判成「替换」而输出 `!`。
+
+### 验收
+
+`测试/一致性/305_上下文差异.y` 五个场景（两组改动 / 替换合并 / 纯删除 / 纯新增 / 无差别）
+与 `difflib.context_diff(..., n=…)` **逐字符一致**。
+
+### 还没做
+
+- `ndiff`、`autojunk` 自动垃圾行处理、`SequenceMatcher.opcodes` 公开接口。
+
 ## 第 492 轮：统一差异对齐 `difflib`
 
 ### 做了什么

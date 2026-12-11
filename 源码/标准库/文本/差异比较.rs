@@ -144,7 +144,7 @@ pub(crate) fn 差异_最佳匹配(_虚拟机: &mut 虚拟机, 实参: Vec<值>) 
 }
 
 /// 一行的差异操作：0 相同、1 删、2 增。
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 enum 操作 {
     相同,
     删除,
@@ -348,12 +348,174 @@ pub(crate) fn 差异_差异行(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> 
     Ok(值::新建列表(输出.into_iter().map(文本值).collect::<Vec<_>>()))
 }
 
+/// 与 `difflib._format_range_context` 一致。
+fn 区间上下文(起: usize, 数: usize) -> String {
+    if 数 == 0 {
+        return format!("{},0", 起);
+    }
+    if 数 == 1 {
+        return format!("{}", 起 + 1);
+    }
+    format!("{},{}", 起 + 1, 数)
+}
+
+/// 四元组形式的行操作：`' '` 相同、`'-'` 删除、`'+'` 增加、`'!'` 替换。
+type 行操作 = (char, usize, usize, usize, usize);
+
+/// 把 LCS 操作里紧挨着的「先删后增」合并成「替换」，与 `difflib` 的操作码对齐。
+fn 归并替换(操作: &[(操作, usize, usize, usize, usize)]) -> Vec<行操作> {
+    let mut 输出: Vec<行操作> = Vec::new();
+    let mut i = 0usize;
+    while i < 操作.len() {
+        let (种, 甲起, 甲止, 乙起, 乙止) = 操作[i];
+        // 空操作没有意义（LCS 收尾时会补一个空删除），直接丢掉。
+        if 甲止 == 甲起 && 乙止 == 乙起 {
+            i += 1;
+            continue;
+        }
+        if 种 == 操作::删除
+            && 甲止 > 甲起
+            && i + 1 < 操作.len()
+            && 操作[i + 1].0 == 操作::增加
+            && 操作[i + 1].1 == 甲止
+            && 操作[i + 1].3 == 乙起
+            && 操作[i + 1].4 > 操作[i + 1].3
+        {
+            let 次 = 操作[i + 1];
+            输出.push(('!', 甲起, 甲止, 乙起, 次.4));
+            i += 2;
+            continue;
+        }
+        let 记号 = match 种 {
+            操作::相同 => ' ',
+            操作::删除 => '-',
+            操作::增加 => '+',
+        };
+        输出.push((记号, 甲起, 甲止, 乙起, 乙止));
+        i += 1;
+    }
+    // 相邻且首尾相接的同种操作合并成一段（LCS 回溯是一行一条，不合并就切不出上下文组）。
+    let mut 合并: Vec<行操作> = Vec::new();
+    for 项 in 输出 {
+        let 可并 = match 合并.last_mut() {
+            Some(前) => 前.0 == 项.0 && 前.2 == 项.1 && 前.4 == 项.3 && 项.0 != '!',
+            None => false,
+        };
+        if 可并 {
+            let 前 = 合并.last_mut().unwrap();
+            前.2 = 项.2;
+            前.4 = 项.4;
+            continue;
+        }
+        合并.push(项);
+    }
+    合并
+}
+
+/// 与 `difflib.SequenceMatcher.get_grouped_opcodes(n)` 同构。
+fn 分组(操作: &[行操作], 上下文: usize) -> Vec<Vec<行操作>> {
+    let mut 码 = 操作.to_vec();
+    if let Some(首) = 码.first_mut() {
+        if 首.0 == ' ' {
+            首.1 = 首.1.max(首.2.saturating_sub(上下文));
+            首.3 = 首.3.max(首.4.saturating_sub(上下文));
+        }
+    }
+    if let Some(尾) = 码.last_mut() {
+        if 尾.0 == ' ' {
+            尾.2 = 尾.2.min(尾.1 + 上下文);
+            尾.4 = 尾.4.min(尾.3 + 上下文);
+        }
+    }
+    let 双倍 = 上下文 + 上下文;
+    let mut 组: Vec<行操作> = Vec::new();
+    let mut 结果: Vec<Vec<行操作>> = Vec::new();
+    for 项 in 码 {
+        let (标签, 起甲, 止甲, 起乙, 止乙) = 项;
+        if 标签 == ' ' && 止甲 - 起甲 > 双倍 {
+            组.push((' ', 起甲, 起甲 + 上下文, 起乙, 起乙 + 上下文));
+            结果.push(std::mem::take(&mut 组));
+            组.push((
+                ' ',
+                起甲.max(止甲.saturating_sub(上下文)),
+                止甲,
+                起乙.max(止乙.saturating_sub(上下文)),
+                止乙,
+            ));
+            continue;
+        }
+        组.push(项);
+    }
+    if !组.is_empty() && !(组.len() == 1 && 组[0].0 == ' ') {
+        结果.push(组);
+    }
+    结果
+}
+
+/// `difflib.context_diff(甲, 乙, 上下文)`：返回不带行尾换行的差异行列表。
+pub(crate) fn 差异_上下文行(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let 甲文本 = 字符串(&实参, 0)?;
+    let 乙文本 = 字符串(&实参, 1)?;
+    let 上下文 = match 实参.get(2) {
+        Some(值::整数(n)) => (*n).max(0) as usize,
+        _ => 3,
+    };
+    let 名甲 = match 实参.get(3) {
+        Some(值::文本(t)) => t.to_string(),
+        _ => String::new(),
+    };
+    let 名乙 = match 实参.get(4) {
+        Some(值::文本(t)) => t.to_string(),
+        _ => String::new(),
+    };
+    let 甲行 = 拆行(&甲文本);
+    let 乙行 = 拆行(&乙文本);
+    let 码 = 归并替换(&逐行操作(&甲行, &乙行));
+    let mut 输出: Vec<String> = Vec::new();
+    if !码.iter().any(|(记号, _, _, _, _)| *记号 != ' ') {
+        return Ok(值::新建列表(输出.into_iter().map(文本值).collect::<Vec<_>>()));
+    }
+    输出.push(format!("*** {}", 名甲));
+    输出.push(format!("--- {}", 名乙));
+    for 组 in 分组(&码, 上下文) {
+        let 首 = *组.first().unwrap();
+        let 尾 = *组.last().unwrap();
+        输出.push("***************".to_string());
+        输出.push(format!("*** {} ****", 区间上下文(首.1, 尾.2)));
+        let 有删改 = 组.iter().any(|(记号, _, _, _, _)| *记号 == '-' || *记号 == '!');
+        if 有删改 {
+            for (记号, 起甲, 止甲, _, _) in 组.iter().copied() {
+                if 记号 == '+' {
+                    continue;
+                }
+                for k in 起甲..止甲 {
+                    输出.push(format!("{} {}", 记号, 甲行[k]));
+                }
+            }
+        }
+        输出.push(format!("--- {} ----", 区间上下文(首.3, 尾.4)));
+        let 有增改 = 组.iter().any(|(记号, _, _, _, _)| *记号 == '+' || *记号 == '!');
+        if 有增改 {
+            for (记号, _, _, 起乙, 止乙) in 组.iter().copied() {
+                if 记号 == '-' {
+                    continue;
+                }
+                for k in 起乙..止乙 {
+                    输出.push(format!("{} {}", 记号, 乙行[k]));
+                }
+            }
+        }
+    }
+    Ok(值::新建列表(输出.into_iter().map(文本值).collect::<Vec<_>>()))
+}
+
 pub(crate) fn 建差异比较() -> 值 {
     let mut b = super::模块构建器::新建();
     b.函数("相似度", "ratio", 差异_相似度);
     b.函数("是否接近", "close_match", 差异_是否接近);
     b.函数("最佳匹配", "get_close_matches", 差异_最佳匹配);
     b.函数("差异行", "unified_diff", 差异_差异行);
+    b.函数("上下文差异", "context_diff", 差异_上下文行);
     b.完成("差异比较")
 }
 
