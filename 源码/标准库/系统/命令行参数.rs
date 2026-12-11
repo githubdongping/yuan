@@ -27,6 +27,14 @@ pub(crate) fn 日志_基础配置(_虚拟机: &mut 虚拟机, 实参: Vec<值>) 
         }
     };
     日志等级.with(|l| *l.borrow_mut() = 级别);
+    if let Some(值::文本(路径)) = 实参.get(1) {
+        let 路径 = 路径.to_string();
+        if 路径.is_empty() {
+            日志文件.with(|f| *f.borrow_mut() = None);
+        } else {
+            日志文件.with(|f| *f.borrow_mut() = Some(路径));
+        }
+    }
     Ok(值::空)
 }
 
@@ -88,21 +96,89 @@ pub(crate) fn 日志_输出(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Resu
     if 本条级别 < 日志_级别() {
         return Ok(值::空);
     }
+    // 消息用「转文本」语义：文本原样，其它走 repr（CPython 的 %s 也是这样）。
     let 消息 = if 实参.len() > 1 {
         let v = 取实参(实参, 1)?;
-        虚拟机.表示(&v)?
+        match &v {
+            值::文本(s) => s.to_string(),
+            _ => 虚拟机.表示(&v)?,
+        }
     } else {
         String::new()
     };
     let 行 = format!("{}:{}", 层级值, 消息);
     日志_追加(文本值(行.clone()));
-    println!("{}", 行);
+    let 目标 = 日志文件.with(|f| f.borrow().clone());
+    match 目标 {
+        Some(路径) => {
+            use std::io::Write as _;
+            let 结果 = std::fs::OpenOptions::new()
+                .create(true)
+                .append(true)
+                .open(&路径);
+            match 结果 {
+                Ok(mut 文件) => {
+                    if 文件.write_all(行.as_bytes()).is_err()
+                        || 文件.write_all(b"\n").is_err()
+                    {
+                        return Err(运行时错误::新建(
+                            "OSError",
+                            format!("写日志失败：{路径}"),
+                        ));
+                    }
+                }
+                Err(e) => {
+                    return Err(运行时错误::新建(
+                        "OSError",
+                        format!("打不开日志文件 {路径}：{e}"),
+                    ));
+                }
+            }
+        }
+        None => println!("{}", 行),
+    }
     Ok(文本值(行))
 }
 
 thread_local! {
     static 日志记录: RefCell<Vec<值>> = RefCell::new(Vec::new());
     static 日志等级: RefCell<i64> = RefCell::new(30);
+    /// 设了就写这个文件（追加），没设就打印到标准输出。
+    static 日志文件: RefCell<Option<String>> = const { RefCell::new(None) };
+}
+
+/// 模块级便捷入口的公共实现：把级别名放到实参最前面再走 `日志_输出`。
+fn 按级别(
+    虚拟机: &mut 虚拟机,
+    级别: &str,
+    实参: Vec<值>,
+) -> Result<值, 运行时错误> {
+    // 通过「记录器.信息(…)」调用时第一个实参是记录器自身，先去掉。
+    let 有效: &[值] = if matches!(实参.first(), Some(值::实例(_))) {
+        &实参[1..]
+    } else {
+        &实参[..]
+    };
+    let mut 全部: Vec<值> = Vec::with_capacity(有效.len() + 1);
+    全部.push(文本值(级别));
+    全部.extend(有效.iter().cloned());
+    日志_输出(虚拟机, 全部)
+}
+
+pub(crate) fn 日志_调试(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    按级别(虚拟机, "调试", 实参)
+}
+pub(crate) fn 日志_信息(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    按级别(虚拟机, "信息", 实参)
+}
+pub(crate) fn 日志_警告(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    按级别(虚拟机, "警告", 实参)
+}
+pub(crate) fn 日志_错误(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    按级别(虚拟机, "错误", 实参)
+}
+pub(crate) fn 日志_严重(虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    按级别(虚拟机, "严重", 实参)
 }
 
 /// 日志记录列表（返回克隆，避免借用跨越作用域）。
