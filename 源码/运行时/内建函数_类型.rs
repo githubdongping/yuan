@@ -89,11 +89,35 @@ pub(crate) fn 是否实例(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<�
                 .borrow()
                 .iter()
                 .any(|x| Rc::ptr_eq(x, t))
+            || 虚拟子类命中(t, &实际值)
         {
             return Ok(值::布尔(true));
         }
     }
     Ok(值::布尔(false))
+}
+
+/// `t` 的 `__虚拟子类表__` 里有没有 `候选`（或其基类）。
+///
+/// `抽象基类.注册(类)` 就是往这张表里加一条，对应 CPython 的
+/// `ABC.register`：被登记的类之后 `是否实例` / `是否子类` 都算命中。
+fn 虚拟子类命中(t: &Rc<crate::类型对象::类型对象>, 候选: &Rc<crate::类型对象::类型对象>) -> bool {
+    let 项目: Vec<值> = match t.取成员("__虚拟子类表__") {
+        Some(值::列表(项)) => 项.borrow().clone(),
+        Some(值::元组(项)) => 项.as_ref().clone(),
+        _ => return false,
+    };
+    项目.iter().any(|v| match v {
+        值::类型(x) => {
+            Rc::ptr_eq(x, 候选)
+                || x
+                    .方法解析顺序
+                    .borrow()
+                    .iter()
+                    .any(|b| Rc::ptr_eq(b, 候选))
+        }
+        _ => false,
+    })
 }
 
 pub(crate) fn 是否子类(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
@@ -126,7 +150,9 @@ pub(crate) fn 是否子类(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<�
         return Ok(值::布尔(true));
     }
     Ok(值::布尔(目标集.iter().any(|tb| {
-        Rc::ptr_eq(&ta, tb) || ta.方法解析顺序.borrow().iter().any(|x| Rc::ptr_eq(x, tb))
+        Rc::ptr_eq(&ta, tb)
+            || ta.方法解析顺序.borrow().iter().any(|x| Rc::ptr_eq(x, tb))
+            || 虚拟子类命中(tb, &ta)
     })))
 }
 
