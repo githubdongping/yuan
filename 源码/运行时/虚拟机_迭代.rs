@@ -128,6 +128,23 @@ impl 虚拟机 {
                     format!("{} 不是可迭代对象", v.类型名()),
                 ));
             }
+            值::类型(_) => {
+                // 类对象要遍历，看元类的 `__迭代__`（CPython 的 `iter(枚举类)`
+                // 就是走 `type(类).__iter__`）。
+                let 元 = self.类型(v);
+                match 元.查特殊方法("__迭代__", "__iter__") {
+                    Some(f) => {
+                        let r = self.调用值(&f, vec![v.clone()], vec![])?;
+                        return self.取迭代器(&r);
+                    }
+                    None => {
+                        return Err(self.构造运行时错误(
+                            "TypeError",
+                            "「类型」不是可迭代对象".to_string(),
+                        ))
+                    }
+                }
+            }
             其他 => {
                 return Err(self.构造运行时错误(
                     "TypeError",

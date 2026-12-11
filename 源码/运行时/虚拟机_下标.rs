@@ -280,6 +280,19 @@ impl 虚拟机 {
                     format!("{} 不支持下标访问", 对象.类型名()),
                 ))
             }
+            值::类型(_) => {
+                // 类对象的下标看元类（`颜色["红"]` 走 `type(颜色).__getitem__`）。
+                let 元 = self.类型(对象);
+                match 元.查特殊方法("__获取项__", "__getitem__") {
+                    Some(f) => {
+                        self.调用值(&f, vec![对象.clone(), 下标.clone()], vec![])
+                    }
+                    None => Err(self.构造运行时错误(
+                        "TypeError",
+                        format!("「类型」不支持下标访问"),
+                    )),
+                }
+            }
             其他 => Err(self.构造运行时错误(
                 "TypeError",
                 format!("{} 不支持下标访问", 其他.类型名()),

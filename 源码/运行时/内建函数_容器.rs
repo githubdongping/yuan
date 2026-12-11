@@ -40,6 +40,21 @@ pub(crate) fn 长度(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, �
                 None => return Err(类型错误("长度：对象不支持长度")),
             }
         }
+        值::类型(_) => {
+            // 类对象的长度看**元类**的 `__长度__`（CPython 的 `len(Color)` 走
+            // `type(Color).__len__`，枚举类就是这么给成员数的）。
+            let 元 = 虚机.类型(v);
+            match 元.查特殊方法("__长度__", "__len__") {
+                Some(f) => {
+                    let r = 虚机.调用值(&f, vec![v.clone()], vec![])?;
+                    match r {
+                        值::整数(n) => n,
+                        _ => return Err(类型错误("长度：__长度__ 应当返回整数")),
+                    }
+                }
+                None => return Err(类型错误("长度：不支持「类型」")),
+            }
+        }
         其他 => return Err(类型错误(format!("长度：不支持「{}」", 其他.类型名()))),
     };
     Ok(值::整数(r))
