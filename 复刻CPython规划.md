@@ -4176,3 +4176,9 @@ CPython 的 `gettext` 依赖 `.mo` 二进制目录和 `Plural-Forms` 头，前�
 ### 还没做
 
 `TextWrapper` 类，以及 `replace_whitespace`/`expand_tabs`/`max_lines`/`drop_whitespace` 这些开关。
+
+## 第 511 轮：回溯的 print_exc / format_exc / limit
+
+- 虚拟机线程状态新增 `当前异常: Option<值>`，`操作::检查异常` 命中分支写入。
+- `回溯` 包新增 `打印异常`(print_exc)、`格式化异常`(format_exc)，并给 `格式化`/`打印` 加 `限制=` 关键字（只显示最近 N 层帧）。
+- 验收：`317_回溯增强` 断言三层调用时全量 4 处「文件」、限制 1 层时 1 处。

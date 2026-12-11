@@ -79,6 +79,7 @@ impl 虚拟机 {
                 let 类型 = 弹出!();
                 let 异常 = 帧!().栈.last().cloned().unwrap_or(值::空);
                 if self.异常匹配(&异常, &类型)? {
+                    self.线程.当前异常 = Some(异常.clone());
                     if let Some(槽位值) = 绑定 {
                         let f = 帧!();
                         if 槽位值 < f.局部.len() {
