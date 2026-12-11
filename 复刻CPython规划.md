@@ -4137,3 +4137,42 @@ CPython 的 `gettext` 依赖 `.mo` 二进制目录和 `Plural-Forms` 头，前�
 ### 还没做
 
 `@` 的本机对齐填充、半精度 `e`、指针宽度 `n/N/P`、`Struct` 对象、`pack_into`/`unpack_from`。
+
+## 第 508 轮：`排版`（textwrap 子集）
+
+### 做了什么
+
+新增 `源码/标准库/文本/排版.rs`（约 460 行，含 5 个单元测试），注册成第 82 个 Rust 模块：
+
+| 导出 | CPython | 说明 |
+| --- | --- | --- |
+| `折行` | `textwrap.wrap` | 折成行列表 |
+| `填充` | `textwrap.fill` | 折行后用 `\n` 连起来 |
+| `缩短` | `textwrap.shorten` | 截到一句 + 占位符（默认 ` [...]`） |
+| `去缩进` | `textwrap.dedent` | 去掉公共前缀空白 |
+| `缩进` | `textwrap.indent` | 每个非空行加前缀 |
+
+### 关键取舍
+
+- **宽度按字符个数算**，不按显示宽度——这样 `textwrap.wrap("一到冬天…", 10)` 与 CPython 切在同一个位置（13 行 vs 2 行的问题就是这里定下来的）。
+- **长词硬拆**：单个词超过一行宽度时按宽度切开，同 CPython 的 `break_long_words=True`。
+- **关键字实参**从 `线程.待定关键字` 取（`crate::内建形参::取走`），所以 `缩进=`/`后续缩进=` 是真关键字，不是字典实参。
+
+### 验证
+
+7 组输入与 CPython 逐字一致：
+
+```text
+折行("一到冬天，谁都愿意在暖和的屋子里待着。", 10) → ["一到冬天，谁都愿意在", "暖和的屋子里待着。"]
+填充("the quick brown fox jumps over the lazy dog", 15) → 三行
+缩短("the quick brown fox jumps over the lazy dog", 20) → "the quick [...]"
+去缩进("    甲\n      乙\n    丙") → 甲 / "  乙" / 丙
+缩进("甲\n乙", ">> ") → ">> 甲" / ">> 乙"
+填充("甲 乙 丙 丁 戊 己 庚", 7, 缩进="* ", 后续缩进="  ") → "* 甲 乙 丙" / "  丁 戊 己" / "  庚"
+```
+
+用例 `测试/一致性/316_排版.y`；`cargo test --release` 242 passed。
+
+### 还没做
+
+`TextWrapper` 类，以及 `replace_whitespace`/`expand_tabs`/`max_lines`/`drop_whitespace` 这些开关。
