@@ -3451,3 +3451,27 @@ CPython 的 `bytearray` 有 50 个方法，此前只做了 25 个；`int`/`float
 ### 还没做
 
 - `warnings` 的 `Warning` 类家族、`filterwarnings`（正则/模块名）、`catch_warnings()` 上下文管理器、`stacklevel` 定位。
+
+## 第 482 轮：`垃圾回收`（gc）
+
+### 做了什么
+
+1. `源码/运行时/回收器.rs` 补两个只读接口：`pub fn 已启用() -> bool`、`pub fn 当前阈值() -> usize`（原来只有 `配置(启用, 阈值)` 写接口）。
+2. 新建 `源码/标准库/系统/垃圾回收.rs`：`收集/collect`（调 `虚机.回收垃圾()` 返回回收数）、`启用/enable`、`禁用/disable`、`是否启用/isenabled`、`阈值/get_threshold`、`设置阈值/set_threshold`、`计数/get_count`（返回 `(已跟踪, 已回收总数, 轮数)`）、`垃圾/garbage`（空列表）、`默认阈值/DEFAULT_THRESHOLD`（50000）。
+3. 注册进 `源码/标准库/标准库.rs`（66 → 67）。
+4. 用例 `测试/一致性/294_垃圾回收.y` + 期望；说明书 `文档/库/垃圾回收.md`（9 项导出 + 3 个可运行块）。
+
+### 踩坑
+
+- `整数实参` 才是取整数参数的助手（写 `整数(&实参, 0)` 报 E0425）。
+- `值::元组` 要包 `Rc::new(vec![...])`，`值::列表` 要 `Rc::new(RefCell::new(vec![]))`。
+- 说明书检查按「英文名」匹配导出项，`默认阈值`/`DEFAULT_THRESHOLD` 这种常量也要在表里列一行，否则报缺项。
+
+### 验收
+
+- 冒烟：`是否启用` 真 → `禁用` 假 → `启用` 真；`阈值` 50000 → 设 1000 → 设回 50000；`收集()` 返回整数；`计数()` 长度 3。
+- `python 工具\检查库说明书.py 垃圾回收` = 9/9；`cargo test --release` 通过；门禁全绿。
+
+### 还没做
+
+- 分代回收（只有一代）、`freeze`/`unfreeze`、`get_objects`/`get_referrers`/`is_tracked`、`callbacks`。
