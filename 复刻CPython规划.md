@@ -3498,3 +3498,27 @@ CPython 的 `bytearray` 有 50 个方法，此前只做了 25 个；`int`/`float
 ### 还没做
 
 - `uname()`、`win32_ver()`、`libc_ver()`、`freedesktop_os_release()`、`python_build()`、`architecture()` 的 linkage 字段。
+
+## 第 484 轮：`退出处理`（atexit）
+
+### 做了什么
+
+1. 新建 `源码/标准库/系统/退出处理.rs`：`thread_local 注册表: RefCell<Vec<值>>`；`注册/register`（只收 `函数`/`内建`/`实例` 三类可调用，其它报 TypeError）、`取消注册/unregister`（按 `Rc::ptr_eq` 比身份）、`数量/count`；`pub fn 运行全部(&mut 虚机)` 后进先出执行，单个失败只 `eprintln!` 不中断。
+2. `源码/标准库/标准库.rs` 里这条用 `pub mod 退出处理;`（其它都是私有 `mod`），因为主程序要调用它。
+3. `源码/应用/主程序.rs` 的运行脚本收尾改成「先拿结果、跑 `运行全部`、再返回结果」，这样正常结束与 `退出()` 都会执行清理，且不改变退出码。
+4. 注册进模块表（68 → 69）；用例 `测试/一致性/296_退出处理.y`；说明书 `文档/库/退出处理.md`。
+
+### 踩坑
+
+- `值` 没有通用的「同一」比较函数，自己写了 `fn 同对象(a,b)`，按 `值::函数/内建/实例` 的 `Rc::ptr_eq` 判断。
+- `标准库` 的子模块默认是私有 `mod`，外部 crate 路径 `yuanyu::标准库::X` 访问不到，必须改成 `pub mod`。
+- 期望文件仍然只能用 python 写（`Out-File` 带 BOM 会让一致性测试全挂）。
+
+### 验收
+
+- 冒烟：注册两个 → 打印「主流程结束」→ 依次「第二」「第一」；抛出异常的清理函数只打印到 stderr；`取消注册` 后 `数量` 从 2 变 1。
+- `python 工具\检查库说明书.py 退出处理` = 3/3；`cargo test --release` 通过；门禁全绿。
+
+### 还没做
+
+- `register(func, *args, **kwargs)` 的带参形式、`_clear()`/`_ncallbacks()` 私有接口、信号终止时的清理。
