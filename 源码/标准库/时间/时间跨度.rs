@@ -1,4 +1,4 @@
-//! `时间跨度` 包：CPython `datetime.timedelta` 的最小实现。
+﻿//! `时间跨度` 包：CPython `datetime.timedelta` 的最小实现。
 //!
 //! 用「天 / 秒 / 微秒」三个整数表示一段时间，构造时按 CPython 的规则归一化
 //! （秒和微秒都落在 `[0, 86400)`、`[0, 1000000)` 里，天可以是负数）。
@@ -58,7 +58,7 @@ fn 跨度类型(虚机: &mut 虚拟机) -> Result<Rc<类型对象>, 运行时错
 }
 
 /// 归一化后造一个实例。
-fn 造跨度(虚机: &mut 虚拟机, 天: i64, 秒: i64, 微秒: i64) -> Result<值, 运行时错误> {
+pub(crate) fn 造跨度(虚机: &mut 虚拟机, 天: i64, 秒: i64, 微秒: i64) -> Result<值, 运行时错误> {
     let 总微秒 = 天
         .saturating_mul(86_400_000_000)
         .saturating_add(秒.saturating_mul(1_000_000))
@@ -83,7 +83,7 @@ fn 造跨度(虚机: &mut 虚拟机, 天: i64, 秒: i64, 微秒: i64) -> Result<
 }
 
 /// 从实参里取出实例，读出三个字段。
-fn 取跨度(v: &值) -> Result<(i64, i64, i64), 运行时错误> {
+pub(crate) fn 取跨度(v: &值) -> Result<(i64, i64, i64), 运行时错误> {
     let 值::实例(实例值) = v else {
         return Err(运行时错误::新建(
             "TypeError",
@@ -330,3 +330,4 @@ mod 测试 {
         assert_eq!(余 / 1_000_000, 86_310);
     }
 }
+

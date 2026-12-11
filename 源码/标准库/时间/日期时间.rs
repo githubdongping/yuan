@@ -8,6 +8,7 @@
 //!   真正的 `timedelta` 互操作留给后续（`时间跨度` 包里已有 `加到日期`/`减去日期`/`日期差`）。
 
 use super::*;
+use super::时间跨度;
 use crate::类型对象::{新建类型, 类型对象, 类型种类};
 
 thread_local! {
@@ -241,6 +242,133 @@ pub(crate) fn 日期时间_构造(虚机: &mut 虚拟机, 实参: Vec<值>) -> R
     造日期(虚机, 时)
 }
 
+
+/// `日期时间.解析模板(文本, 模板)`：`strptime` 的子集（`%Y %y %m %d %H %M %S %f %%`）。
+pub(crate) fn 日期时间_解析模板(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let 文本 = match 实参.get(0) {
+        Some(值::文本(s)) => s.to_string(),
+        _ => return Err(类型错误("解析模板() 需要 (文本, 模板)".into())),
+    };
+    let 模板 = match 实参.get(1) {
+        Some(值::文本(s)) => s.to_string(),
+        _ => return Err(类型错误("解析模板() 需要 (文本, 模板)".into())),
+    };
+    let 时 = 按模板解析(&文本, &模板)?;
+    造日期(虚机, 时)
+}
+
+/// 按模板逐段吃掉输入，缺省与 CPython 一致：1900-01-01 00:00:00。
+fn 按模板解析(文本: &str, 模板: &str) -> Result<时刻, 运行时错误> {
+    let 输入: Vec<char> = 文本.chars().collect();
+    let 式: Vec<char> = 模板.chars().collect();
+    let (mut 年, mut 月, mut 日) = (1900i64, 1i64, 1i64);
+    let (mut 时, mut 分, mut 秒, mut 微) = (0i64, 0i64, 0i64, 0i64);
+    let mut i = 0usize;
+    let mut j = 0usize;
+    let 取数 = |输入: &[char], 从: usize, 位: usize| -> Option<i64> {
+        if 从 + 位 > 输入.len() {
+            return None;
+        }
+        let mut 值 = 0i64;
+        for k in 0..位 {
+            let 位字符 = 输入[从 + k];
+            let 数字 = 位字符.to_digit(10)?;
+            值 = 值 * 10 + 数字 as i64;
+        }
+        Some(值)
+    };
+    while j < 式.len() {
+        let 记号 = 式[j];
+        if 记号 != '%' {
+            if j + 1 < 式.len() && 式[j + 1] == '%' && 记号 == '%' {
+                j += 2;
+                continue;
+            }
+            if i < 输入.len() && 输入[i] == 记号 {
+                i += 1;
+                j += 1;
+                continue;
+            }
+            if 记号.is_whitespace() && i < 输入.len() && 输入[i].is_whitespace() {
+                i += 1;
+                j += 1;
+                continue;
+            }
+            return Err(值错误(format!(
+                "按模板解析失败：第 {} 个字符应当是 “{}”，实际是 “{}”",
+                 j + 1, 记号, 输入.get(i).copied().unwrap_or(' ')
+            )));
+        }
+        let 指令 = *式.get(j + 1).ok_or_else(|| 值错误("模板末尾多了一个 %".into()))?;
+        j += 2;
+        match 指令 {
+            '%' => {
+                if i >= 输入.len() || 输入[i] != '%' {
+                    return Err(值错误("按模板解析失败：期望百分号".into()));
+                }
+                i += 1;
+            }
+            'Y' => {
+                年 = 取数(&输入, i, 4).ok_or_else(|| 值错误("按模板解析失败：年份不够4位".into()))?;
+                i += 4;
+            }
+            'y' => {
+                let 两位 = 取数(&输入, i, 2).ok_or_else(|| 值错误("按模板解析失败：年份不够2位".into()))?;
+                年 = if 两位 >= 69 { 1900 + 两位 } else { 2000 + 两位 };
+                i += 2;
+            }
+            'm' | 'd' | 'H' | 'M' | 'S' | 'j' => {
+                let 数 = 取数(&输入, i, 2).ok_or_else(|| 值错误("按模板解析失败：数字不够2位".into()))?;
+                i += 2;
+                match 指令 {
+                    'm' => 月 = 数,
+                    'd' => 日 = 数,
+                    'H' => 时 = 数,
+                    'M' => 分 = 数,
+                    'S' => 秒 = 数,
+                    _ => {}
+                }
+            }
+            'f' => {
+                let 起点 = i;
+                let mut 累 = 0i64;
+                let mut 位 = 0usize;
+                while i < 输入.len() && 位 < 6 {
+                    match 输入[i].to_digit(10) {
+                        Some(数) => {
+                            累 = 累 * 10 + 数 as i64;
+                            位 += 1;
+                            i += 1;
+                        }
+                        None => break,
+                    }
+                }
+                if i == 起点 {
+                    return Err(值错误("按模板解析失败：微秒字段是空的".into()));
+                }
+                for _ in 位..6 {
+                    累 *= 10;
+                }
+                微 = 累;
+            }
+            其他 => {
+                return Err(值错误(format!("模板里有不支持的指令：%{}", 其他)));
+            }
+        }
+    }
+    let 结果 = 时刻 {
+        年,
+        月: 月 as u32,
+        日: 日 as u32,
+        时: 时 as u32,
+        分: 分 as u32,
+        秒: 秒 as u32,
+        微秒: 微 as u32,
+    };
+    结果.校验()?;
+    Ok(结果)
+}
+
 pub(crate) fn 日期时间_解析(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 文本 = 字符串(&实参, 0)?;
     let 时 = 解析时刻(&文本)?;
@@ -467,6 +595,9 @@ pub(crate) fn 时刻_大于等于(_虚机: &mut 虚拟机, 实参: Vec<值>) -> 
 
 pub(crate) fn 时刻_加(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 时 = 取时刻(&实参)?;
+    if let Some(微秒) = 跨度微秒(实参.get(1)) {
+        return 加微秒(虚机, &时, 微秒);
+    }
     let 偏移 = 数值实参(&实参, 1)?.trunc() as i64;
     造日期(虚机, 时刻::从秒(时.到秒() + 偏移, 时.微秒))
 }
@@ -481,6 +612,10 @@ pub(crate) fn 时刻_反向加(虚机: &mut 虚拟机, 实参: Vec<值>) -> Resu
 pub(crate) fn 时刻_减(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 时 = 取时刻(&实参)?;
     match 实参.get(1) {
+        Some(值::实例(_)) if 跨度微秒(实参.get(1)).is_some() => {
+            let 微秒 = 跨度微秒(实参.get(1)).unwrap_or(0);
+            加微秒(虚机, &时, -微秒)
+        }
         Some(值::实例(_)) => {
             let 另 = 取时刻(&实参[1..])?;
             let 差 = 时.到微秒() - 另.到微秒();
@@ -492,6 +627,43 @@ pub(crate) fn 时刻_减(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值
         }
         _ => Ok(值::未实现),
     }
+}
+
+/// 从 `值` 里认出「时间跨度」实例，算出它一共是多少微秒。
+fn 跨度微秒(v: Option<&值>) -> Option<i64> {
+    let v = v?;
+    let 值::实例(实例值) = v else {
+        return None;
+    };
+    // 用「有没有时间跨度的三个字段」来认，比看类型名稳（`值::实例` 的类型名不一定是类名）。
+    {
+        let 借 = 实例值.borrow();
+        let 字典 = 借.字典字段.borrow();
+        if 字典.get("天数").is_none() || 字典.get("秒数").is_none() || 字典.get("微秒数").is_none() {
+            return None;
+        }
+    }
+    let (天, 秒, 微) = 时间跨度::取跨度(v).ok()?;
+    Some(天 * 86_400_000_000 + 秒 * 1_000_000 + 微)
+}
+
+/// 在原日期上加（或减，传负值）若干微秒。
+fn 加微秒(虚机: &mut 虚拟机, 时: &时刻, 微秒: i64) -> Result<值, 运行时错误> {
+    let 总 = 时.到微秒().saturating_add(微秒 as i128);
+    造日期(
+        虚机,
+        时刻::从秒(总.div_euclid(1_000_000) as i64, 总.rem_euclid(1_000_000) as u32),
+    )
+}
+
+/// `跨度间(甲, 乙)`：两个日期之间差多久，返回 `时间跨度`（对应 `甲 - 乙` 的 timedelta 版本）。
+pub(crate) fn 时刻_跨度间(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let 甲 = 取时刻(&实参)?;
+    let 乙 = 取时刻(&实参[1..])?;
+    let 差 = 甲.到微秒().saturating_sub(乙.到微秒());
+    let 天 = 差.div_euclid(86_400_000_000) as i64;
+    let 余 = 差.rem_euclid(86_400_000_000) as i64;
+    时间跨度::造跨度(虚机, 天, 余 / 1_000_000, 余 % 1_000_000)
 }
 
 // ---------- 格式化 ----------
@@ -566,7 +738,9 @@ pub(crate) fn 建日期时间() -> 值 {
         .函数("今天", "today", 日期时间_今天)
         .函数("构造", "create", 日期时间_构造)
         .函数("从时间戳", "fromtimestamp", 日期时间_从时间戳)
-        .函数("解析", "fromisoformat", 日期时间_解析);
+        .函数("解析", "fromisoformat", 日期时间_解析)
+        .函数("解析模板", "strptime", 日期时间_解析模板)
+        .函数("跨度间", "diff", 时刻_跨度间);
     b.完成("日期时间")
 }
 
