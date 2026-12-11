@@ -4,7 +4,7 @@ impl 虚拟机 {
     // —— 异常辅助 ——
 
     /// 把异常值转成运行时错误。
-    pub(super) fn 异常值转错误(&mut self, v: &值) -> Result<运行时错误, 运行时错误> {
+    pub(crate) fn 异常值转错误(&mut self, v: &值) -> Result<运行时错误, 运行时错误> {
         match v {
             值::实例(实例) => {
                 let t = 实例.borrow().所属类.clone();
