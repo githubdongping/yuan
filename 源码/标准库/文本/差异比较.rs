@@ -155,7 +155,12 @@ fn 拆行(文本: &str) -> Vec<String> {
     if 文本.is_empty() {
         return Vec::new();
     }
-    文本.split('\n').map(|行| 行.to_string()).collect()
+    let mut 行: Vec<String> = 文本.split('\n').map(|段| 段.to_string()).collect();
+    // 末尾换行会多切出一个空串，与 `splitlines()` 对齐要丢掉它。
+    if 文本.ends_with('\n') {
+        行.pop();
+    }
+    行
 }
 
 /// 逐行比较，返回操作序列（与 `difflib.SequenceMatcher.get_opcodes` 同构）。
@@ -201,6 +206,17 @@ fn 逐行操作(甲: &[String], 乙: &[String]) -> Vec<(操作, usize, usize, us
         输出.push((操作::增加, n, n, 起乙, m));
     }
     输出
+}
+
+/// 与 `difflib._format_range_unified` 一致：长度为 1 只写起点，为 0 写 `起点-1,0`。
+fn 区间(起: usize, 数: usize) -> String {
+    if 数 == 1 {
+        return format!("{}", 起 + 1);
+    }
+    if 数 == 0 {
+        return format!("{},0", 起);
+    }
+    format!("{},{}", 起 + 1, 数)
 }
 
 /// `difflib.unified_diff(甲, 乙, 上下文)`：返回不带行尾换行的差异行列表。
@@ -320,11 +336,9 @@ pub(crate) fn 差异_差异行(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> 
             首 = false;
         }
         输出.push(format!(
-            "@@ -{},{} +{},{} @@",
-            甲起 + 1,
-            甲数,
-            乙起 + 1,
-            乙数
+            "@@ -{} +{} @@",
+            区间(甲起, 甲数),
+            区间(乙起, 乙数)
         ));
         for k in 块起..块止 {
             输出.push(format!("{}{}", 项表[k].前缀, 项表[k].文本));
