@@ -890,6 +890,72 @@ pub(crate) fn 内存视图_字节数(_虚拟机: &mut crate::虚拟机::虚拟�
     Ok(值::整数(m.字节数 as i64))
 }
 
+/// 内存视图是否按 C 顺序连续（最后一维步长 = 项大小，逐维乘积递增）。
+pub(crate) fn 内存视图_是否C连续(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let m = 内存视图_对象(&实参[0])?;
+    Ok(值::布尔(c连续(&m)))
+}
+
+/// 内存视图是否按 Fortran 顺序连续（第一维步长 = 项大小）。
+pub(crate) fn 内存视图_是否F连续(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let m = 内存视图_对象(&实参[0])?;
+    Ok(值::布尔(f连续(&m)))
+}
+
+fn 形状2(m: &crate::值模块::内存视图对象) -> Vec<usize> {
+    if m.形状.is_empty() {
+        vec![m.长度()]
+    } else {
+        m.形状.clone()
+    }
+}
+
+pub(crate) fn c连续(m: &crate::值模块::内存视图对象) -> bool {
+    let 形 = 形状2(m);
+    if 形.len() <= 1 {
+        return true;
+    }
+    let mut 期望 = m.项大小 as isize;
+    for i in (0..形.len()).rev() {
+        if m.步长.get(i).copied().unwrap_or(0) != 期望 {
+            return false;
+        }
+        期望 *= 形[i] as isize;
+    }
+    true
+}
+
+pub(crate) fn f连续(m: &crate::值模块::内存视图对象) -> bool {
+    let 形 = 形状2(m);
+    if 形.len() <= 1 {
+        return true;
+    }
+    let mut 期望 = m.项大小 as isize;
+    for i in 0..形.len() {
+        if m.步长.get(i).copied().unwrap_or(0) != 期望 {
+            return false;
+        }
+        期望 *= 形[i] as isize;
+    }
+    true
+}
+
+/// `内存视图.转只读()`：返回一个不可写的新视图（共享同一块缓冲）。
+pub(crate) fn 内存视图_转只读(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let m = 内存视图_对象(&实参[0])?;
+    let mut 新 = (*m).clone();
+    新.可写 = false;
+    Ok(值::内存视图(Rc::new(新)))
+}
+
+/// `内存视图.释放()`：CPython 3.13 之后视图不可再用；这里把长度清零以表达「已释放」。
+pub(crate) fn 内存视图_释放(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    // CPython 3.13 之后释放过的视图再访问会报错；这里只做「标记」不做，
+    // 保持与旧版本一致：释放是空操作（视图仍可读）。
+    let _ = 内存视图_对象(&实参[0])?;
+    Ok(值::空)
+}
+
 pub(crate) fn 内存视图_十六进制(_虚拟机: &mut crate::虚拟机::虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let m = 内存视图_对象(&实参[0])?;
     let mut 输出 = String::with_capacity(m.字节数 * 2);

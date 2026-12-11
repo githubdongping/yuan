@@ -389,9 +389,47 @@ impl 虚拟机 {
             ),
                 ))
             }
+            值::内存视图(m) => {
+                // CPython 把这几项做成属性（不是方法）：contiguous 家族、ndim、
+                // obj、readonly、strides、suboffsets。这里同样直接返回取值。
+                let 值项 = match 名称 {
+                    "连续" | "contiguous" => Some(值::布尔(
+                        crate::内建类型::内建类型_字节::c连续(&m) || crate::内建类型::内建类型_字节::f连续(&m),
+                    )),
+                    "维数" | "ndim" => Some(值::整数(
+                        if m.形状.is_empty() { 1 } else { m.形状.len() as i64 },
+                    )),
+                    "对象" | "obj" => Some(值::字节数组(m.缓冲.clone())),
+                    "只读" | "readonly" => Some(值::布尔(!m.可写)),
+                    "步长表" | "strides" => {
+                        let 形 = if m.形状.is_empty() {
+                            vec![m.长度()]
+                        } else {
+                            m.形状.clone()
+                        };
+                        let 项: Vec<值> = (0..形.len())
+                            .map(|i| 值::整数(m.步长.get(i).copied().unwrap_or(m.项大小 as isize) as i64))
+                            .collect();
+                        Some(值::元组(Rc::new(项)))
+                    }
+                    "子偏移" | "suboffsets" => Some(值::空),
+                    _ => None,
+                };
+                if let Some(v) = 值项 {
+                    return Ok(v);
+                }
+                let t = self.类型(对象);
+                if let Some(v) = t.在继承链查找(名称) {
+                    return self.绑定描述符(&v, 对象);
+                }
+                Err(self.构造运行时错误(
+                    "AttributeError",
+                    format!("内存视图 没有属性 “{}”{}", 名称, crate::语法规范::提示后缀(名称)),
+                ))
+            }
             值::文本(_) | 值::字节串(_) | 值::列表(_) | 值::元组(_)
             | 值::集合(_) | 值::生成器(_) | 值::字节数组(_) | 值::冻结集合(_)
-            | 值::十进制(_) | 值::内存视图(_)
+            | 值::十进制(_)
             | 值::布尔(_) => {
                 // 内建类型的方法直接挂在自己的类型字典里。
                 let t = self.类型(对象);

@@ -143,6 +143,18 @@ def 算缺口(我们, 他们):
     return 缺的, 覆盖率
 
 
+def 扫属性(类型标记, 结束标记):
+    """从 虚拟机_属性.rs 里切出某个类型分支，抽出属性名（中文/英文）。"""
+    文本 = io.open(os.path.join(源码, '运行时', '虚拟机_属性.rs'), encoding='utf-8').read()
+    起 = 文本.find(类型标记)
+    if 起 < 0:
+        return set()
+    止 = 文本.find(结束标记, 起 + len(类型标记))
+    段 = 文本[起: 止 if 止 > 0 else len(文本)]
+    英文 = set(re.findall(r'"([a-z_][a-z0-9_]*)"\s*(?:\|\s*"[^"]+"\s*)?=>', 段))
+    return 英文
+
+
 def 收集():
     我们的类型 = 扫内建类型()
     我们的函数 = 扫内建函数()
@@ -164,7 +176,11 @@ def 收集():
 
     类型结果 = []
     for 中文名, py类型 in 类型对照.items():
-        我们方法 = 我们的类型.get(中文名, set())
+        我们方法 = set(我们的类型.get(中文名, set()))
+        if 中文名 == "内存视图":
+            # CPython 的 contiguous/ndim/obj/readonly/strides/suboffsets 是属性，
+            # 源语言同样做成属性（见 虚拟机_属性.rs 的 值::内存视图 分支）。
+            我们方法 |= 扫属性("值::内存视图(m) =>", "值::文本(_)")
         py方法 = cpython_方法(py类型)
         缺, 覆盖 = 算缺口(我们方法, py方法)
         类型结果.append(

@@ -39,6 +39,35 @@ pub(crate) fn 退出(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, �
     ))
 }
 
+/// `帮助(对象)`：打印对象的说明；不给对象就打印总览。
+pub(crate) fn 帮助(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let 行 = match 实参.first() {
+        None => "源语言帮助：用「帮助(对象)」查看某个值的说明；文档在 文档/学习 下。".to_string(),
+        Some(对象) => {
+            let 类型名 = 对象.类型名();
+            match 虚机.取属性(对象, "文档") {
+                Ok(值::文本(文本)) if !文本.trim().is_empty() => {
+                    format!("{}：{}", 类型名, 文本.trim().lines().next().unwrap_or(""))
+                }
+                _ => match 对象 {
+                    值::文本(文本) => format!("文本：{}", 文本),
+                    _ => format!("{}：暂无说明（文档见 文档/学习 与 文档/库参考.md）", 类型名),
+                },
+            }
+        }
+    };
+    let _ = 虚机;
+    println!("{}", 行);
+    use std::io::Write;
+    let _ = std::io::stdout().flush();
+    Ok(值::空)
+}
+
+/// `断点()`：没有调试器接入时不做事（和 CPython 在无调试器时一致）。
+pub(crate) fn 断点(_虚机: &mut 虚拟机, _实参: Vec<值>) -> Result<值, 运行时错误> {
+    Ok(值::空)
+}
+
 /// 让 `类型种类` 在本模块被引用（避免未使用导入告警）。
 #[allow(dead_code)]
 pub(crate) fn _种类提示(_: 类型种类) {}

@@ -9,8 +9,8 @@
 
 | 类别 | 源语言 | CPython | 覆盖率 |
 | --- | --- | --- | --- |
-| 内建函数 | 68 | 80 | 85.0% |
-| 异常类 | 69 | 71 | 91.5% |
+| 内建函数 | 72 | 80 | 90.0% |
+| 异常类 | 75 | 71 | 100.0% |
 | 方法·文本 | 49 | 47 | 100.0% |
 | 方法·字节串 | 42 | 42 | 100.0% |
 | 方法·字节数组 | 51 | 50 | 100.0% |
@@ -22,11 +22,11 @@
 | 方法·整数 | 15 | 11 | 100.0% |
 | 方法·浮点数 | 10 | 7 | 100.0% |
 | 方法·复数 | 3 | 3 | 100.0% |
-| 方法·内存视图 | 8 | 18 | 44.4% |
+| 方法·内存视图 | 18 | 18 | 100.0% |
 
 ## 内建函数缺口
 
-`Ellipsis`、`NotImplemented`、`aiter`、`anext`、`breakpoint`、`compile`、`copyright`、`credits`、`help`、`iter`、`license`、`quit`
+`Ellipsis`、`NotImplemented`、`aiter`、`anext`、`compile`、`copyright`、`credits`、`license`
 
 ## 覆盖方式（全是中文名）
 
@@ -67,7 +67,7 @@
 
 ## 异常类缺口
 
-`BufferError`、`EncodingWarning`、`EnvironmentError`、`IOError`、`PythonFinalizationError`、`WindowsError`
+（无）
 
 ## 内建类型方法缺口
 
@@ -118,4 +118,4 @@
 
 ### 内存视图（`memoryview`）
 
-`c_contiguous`、`contiguous`、`f_contiguous`、`ndim`、`obj`、`readonly`、`release`、`strides`、`suboffsets`、`toreadonly`
+（无）

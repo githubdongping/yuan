@@ -88,6 +88,8 @@ pub const 异常层级: &[(&str, &str)] = &[
     ("OSError", "Exception"),
     ("ReferenceError", "Exception"),
     ("RuntimeError", "Exception"),
+    // 3.13 新增；CPython 里它继承 RuntimeError。
+    ("PythonFinalizationError", "RuntimeError"),
     ("StopAsyncIteration", "Exception"),
     ("StopIteration", "Exception"),
     ("SyntaxError", "Exception"),
@@ -96,7 +98,9 @@ pub const 异常层级: &[(&str, &str)] = &[
     ("ValueError", "Exception"),
     // 正则表达式错误（对应 CPython 的 `re.错误`，中文名见 tables.rs）。
     ("RegexError", "Exception"),
+    ("BufferError", "Exception"),
     ("Warning", "Exception"),
+    ("EncodingWarning", "Warning"),
     // —— ArithmeticError 的子类 ——
     ("FloatingPointError", "ArithmeticError"),
     ("OverflowError", "ArithmeticError"),
@@ -115,6 +119,11 @@ pub const 异常层级: &[(&str, &str)] = &[
     ("NotADirectoryError", "OSError"),
     ("PermissionError", "OSError"),
     ("ProcessLookupError", "OSError"),
+    // CPython 里这三个是 OSError 的别名（同一个类）；这里挂成子类，
+    // 于是 `捕获 操作系统错误` 也能接住它们，行为差别只在 `是` 比较。
+    ("IOError", "OSError"),
+    ("EnvironmentError", "OSError"),
+    ("WindowsError", "OSError"),
     ("TimeoutError", "OSError"),
     // —— ConnectionError 的子类 ——
     ("BrokenPipeError", "ConnectionError"),
@@ -409,7 +418,7 @@ mod tests {
         let 寄存器 = 异常登记表::新建();
         // 规格表里的异常必须一条不多一条不少地建出来。
         assert_eq!(寄存器.名字表().len(), 语法规范::异常表.len());
-        assert_eq!(寄存器.名字表().len(), 69);
+        assert_eq!(寄存器.名字表().len(), 75);
         for &(英文值, _) in 语法规范::异常表 {
             assert!(寄存器.取(英文值).is_some(), "缺少异常类型 {}", 英文值);
             assert!(寄存器.取中文(语法规范::异常中文名(英文值).unwrap()).is_some());

@@ -29,18 +29,28 @@ def 扫方法():
 
 
 def 扫模块():
+    """递归扫 源码/标准库/**：函数先收集，遇到 .完成("模块名") 时归到该模块；文末再兜底一次。"""
     结果 = {}
-    for 目录 in ('运行时', '标准库'):
-      for 名 in sorted(os.listdir(os.path.join(源码, 目录))):
-        if not 名.startswith('标准库_') or not 名.endswith('.rs'):
-            continue
-        模块 = 名[len('标准库_'):-len('.rs')]
-        文本 = 读(os.path.join(源码, 目录, 名))
-        项 = []
-        for m in re.finditer(r'\.函数\(\s*"([^"]+)"\s*,\s*"([^"]+)"', 文本):
-            项.append((m.group(2), m.group(1)))
-        if 项:
-            结果[模块] = 项
+    根 = os.path.join(源码, '标准库')
+    for 目录, _, 文件们 in os.walk(根):
+        for 名 in sorted(文件们):
+            if not 名.endswith('.rs'):
+                continue
+            文本 = 读(os.path.join(目录, 名))
+            当前 = None
+            项 = []
+            for 行 in 文本.splitlines():
+                m = re.search(r'\.完成\(\s*"([^"]+)"', 行)
+                if m:
+                    if 项:
+                        结果.setdefault(m.group(1), []).extend(项)
+                    项 = []
+                    当前 = m.group(1)
+                    continue
+                for mm in re.finditer(r'\.函数\(\s*"([^"]+)"\s*,\s*"([^"]+)"', 行):
+                    项.append((mm.group(2), mm.group(1)))
+            if 项 and 当前:
+                结果.setdefault(当前, []).extend(项)
     return 结果
 
 
