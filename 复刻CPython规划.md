@@ -3475,3 +3475,26 @@ CPython 的 `bytearray` 有 50 个方法，此前只做了 25 个；`int`/`float
 ### 还没做
 
 - 分代回收（只有一代）、`freeze`/`unfreeze`、`get_objects`/`get_referrers`/`is_tracked`、`callbacks`。
+
+## 第 483 轮：`平台`（platform）
+
+### 做了什么
+
+1. 新建 `源码/标准库/系统/平台.rs`，13 个导出：`系统名/system`、`机器/machine`、`平台/platform`、`节点/node`、`处理器/processor`、`版本/release`、`系统版本/version`、`解释器版本/python_version`、`解释器版本元组/python_version_tuple`、`编译器/python_compiler`、`是否Windows/iswindows`、`位数/bits`、`环境变量/getenv`。
+2. 数据来源只有 `std::env::consts::{OS, ARCH}`、`env!("CARGO_PKG_VERSION")` 与三个环境变量（`COMPUTERNAME`、`PROCESSOR_IDENTIFIER`、`OS`），**零平台 API**，嵌入式与交叉编译都能用。
+3. 注册进 `源码/标准库/标准库.rs`（67 → 68）；用例 `测试/一致性/295_平台.y`；说明书 `文档/库/平台.md`（13 项 + 2 个可运行块）。
+
+### 踩坑
+
+- 期望文件用 `Out-File -Encoding utf8` 生成会带 BOM，一致性测试按字节比对会失败——统一改成 python `io.open(..., encoding="utf-8", newline="\n")` 写（上一轮 `294` 也踩过这个）。
+- 用例里**不能打印** `系统名`/`机器`/`平台` 的字面值，否则换平台就挂；改成打印 `类型(...)`、`长度(...) > 0` 与自洽等式 `平台() == 系统名() + "-" + 机器()`。
+- 表达式里 `文本(错) 开始于 "…"` 不合法（`开始于` 是方法不是运算符，报「期望 ')'」）。
+
+### 验收
+
+- 冒烟：`windows` / `x86_64` / `windows-x86_64` / `0.9.0` / `("0", "9", "0")` / `rustc` / `真` / `64` / `环境变量里没有 “…”`。
+- `python 工具\检查库说明书.py 平台` = 13/13；门禁全绿。
+
+### 还没做
+
+- `uname()`、`win32_ver()`、`libc_ver()`、`freedesktop_os_release()`、`python_build()`、`architecture()` 的 linkage 字段。
