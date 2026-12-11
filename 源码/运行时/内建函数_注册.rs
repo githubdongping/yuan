@@ -71,6 +71,12 @@ pub fn 安装(虚机: &mut 虚拟机) -> Result<(), 运行时错误> {
     注册函数(&mut b, "退出解释器", "quit", 退出);
     注册函数(&mut b, "帮助", "help", 帮助);
     注册函数(&mut b, "断点", "breakpoint", 断点);
+    注册函数(&mut b, "编译", "compile", 编译);
+    注册函数(&mut b, "版权", "copyright", 版权);
+    注册函数(&mut b, "致谢", "credits", 致谢);
+    注册函数(&mut b, "许可", "license", 许可);
+    注册函数(&mut b, "异步迭代", "aiter", 异步迭代);
+    注册函数(&mut b, "异步下一个", "anext", 异步下一个);
     注册函数(&mut b, "垃圾回收", "collect", 回收);
     // —— 事件循环 ——
     注册函数(&mut b, "睡眠", "sleep", 睡眠);
@@ -128,6 +134,14 @@ pub fn 安装(虚机: &mut 虚拟机) -> Result<(), 运行时错误> {
     b.insert("假".to_string(), 值::布尔(false));
     b.insert("空".to_string(), 值::空);
     b.insert("未实现".to_string(), 值::未实现);
+    // 英文别名与 CPython 完全同名，便于对照与翻译。
+    crate::语法规范::登记中文别名("NotImplemented", "未实现");
+    b.insert("NotImplemented".to_string(), 值::未实现);
+    // 省略号（CPython 的 `Ellipsis`）：专用类型的单例实例。
+    crate::语法规范::登记中文别名("Ellipsis", "省略号");
+    let 省略号值 = 值::新建实例带字典(&基础表.省略号类型, std::iter::empty::<(String, 值)>());
+    b.insert("省略号".to_string(), 省略号值.clone());
+    b.insert("Ellipsis".to_string(), 省略号值);
 
     // —— 异常类型（中文名与英文名指向同一类型对象）——
     for 英文值 in 虚机.解释器.异常项.名字表() {

@@ -212,3 +212,18 @@ pub(crate) fn 帮助(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, �
 pub(crate) fn 断点(_虚机: &mut 虚拟机, _实参: Vec<值>) -> Result<值, 运行时错误> {
     Ok(值::空)
 }
+
+/// 与 CPython 的 `copyright` 对齐：返回版权说明。
+pub(crate) fn 版权(_虚机: &mut 虚拟机, _实参: Vec<值>) -> Result<值, 运行时错误> {
+    Ok(文本值("版权所有 (c) 2026 源语言项目"))
+}
+
+/// 与 CPython 的 `credits` 对齐：返回致谢名单。
+pub(crate) fn 致谢(_虚机: &mut 虚拟机, _实参: Vec<值>) -> Result<值, 运行时错误> {
+    Ok(文本值("源语言项目：全体贡献者"))
+}
+
+/// 与 CPython 的 `license` 对齐：返回许可说明。
+pub(crate) fn 许可(_虚机: &mut 虚拟机, _实参: Vec<值>) -> Result<值, 运行时错误> {
+    Ok(文本值("MIT 许可证"))
+}

@@ -88,7 +88,11 @@ def 扫内建函数():
             文本 += 读(os.path.join(目录, 名))
     项 = re.findall(r'注册函数\(&mut\s*b,\s*"([^"]*)",\s*"([^"]*)"', 文本)
     额外 = re.findall(r'\.函数\(\s*"([^"]*)",\s*"([^"]*)"', 文本)
-    return 项 + 额外
+    # 单例值（Ellipsis / NotImplemented 这类）也占内建名，
+    # 它们是 `b.insert("英文名", …)` 登记的，不是函数。
+    单例 = re.findall(r'b\.insert\(\s*"([A-Za-z][A-Za-z0-9_]*)"[^,]*,', 文本)
+    单例项 = [(名, 名) for 名 in 单例]
+    return 项 + 额外 + 单例项
 
 
 def 扫类型构造器():

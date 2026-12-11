@@ -58,4 +58,8 @@ pub(crate) use 内建函数_动态::*;
 
 #[path = "内建函数_文件.rs"]
 mod 内建函数_文件;
+
+#[path = "内建函数_异步.rs"]
+mod 内建函数_异步;
+pub(crate) use 内建函数_异步::*;
 pub(crate) use 内建函数_文件::*;
