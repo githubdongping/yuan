@@ -1,9 +1,92 @@
+//! 内建函数：属性反射与描述符。
+//!
+//! 本文件是「内建函数」按职责拆出的一部分。
+
 use super::*;
 
-/// `打开(路径, 模式, 编码)` —— 和 CPython 一样返回**文件对象**（可配合 `使用` 语句）。
-/// 真正的实现在 `标准库/系统/文件句柄.rs`，这里只做转交，保证内建 `打开` 与 `文件.打开` 是同一个东西。
-pub(crate) fn 打开(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    crate::标准库::文件句柄::文件_打开(虚机, 实参)
+pub(crate) fn 表示(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    Ok(文本值(虚机.表示(取实参(&实参, 0, "repr")?)?))
+}
+
+pub(crate) fn 属性列表(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    if 实参.is_empty() {
+        // CPython 的 `dir()`：不传参数时返回当前作用域里的名字。
+        let mut 名单: Vec<String> = Vec::new();
+        if let Some(帧) = 虚机.线程.帧列表.last() {
+            for 名 in 帧.代码.变量名表.iter() {
+                名单.push(名.clone());
+            }
+            for (名, _) in 帧.全局变量表.borrow().iter() {
+                名单.push(名.clone());
+            }
+        }
+        名单.sort();
+        名单.dedup();
+        let 项目: Vec<值> = 名单
+            .iter()
+            .map(|名| 值::文本(Rc::from(名.as_str())))
+            .collect();
+        return Ok(值::新建列表(项目));
+    }
+    目录(虚机, 实参)
+}
+
+pub(crate) fn 取属性(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let 对象 = 取实参(&实参, 0, "getattr")?;
+    let 名称 = match 取实参(&实参, 1, "getattr")? {
+        值::文本(s) => s.to_string(),
+        其他 => return Err(类型错误(format!("获取属性()：属性名必须是文本，不是「{}」", 其他.类型名()))),
+    };
+    match 虚机.取属性(对象, &名称) {
+        Ok(v) => Ok(v),
+        Err(e) => {
+            if 实参.len() >= 3 {
+                Ok(实参[2].clone())
+            } else {
+                Err(e)
+            }
+        }
+    }
+}
+
+pub(crate) fn 设属性(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let 对象 = 取实参(&实参, 0, "setattr")?;
+    let 名称 = match 取实参(&实参, 1, "setattr")? {
+        值::文本(s) => s.to_string(),
+        其他 => return Err(类型错误(format!("设置属性()：属性名必须是文本，不是「{}」", 其他.类型名()))),
+    };
+    let 值 = 取实参(&实参, 2, "setattr")?.clone();
+    虚机.设属性(对象, &名称, 值)?;
+    Ok(值::空)
+}
+
+pub(crate) fn 有属性(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let 对象 = 取实参(&实参, 0, "hasattr")?;
+    let 名称 = match 取实参(&实参, 1, "hasattr")? {
+        值::文本(s) => s.to_string(),
+        其他 => return Err(类型错误(format!("有属性()：属性名必须是文本，不是「{}」", 其他.类型名()))),
+    };
+    Ok(值::布尔(虚机.取属性(对象, &名称).is_ok()))
+}
+
+pub(crate) fn 删属性(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let 对象 = 取实参(&实参, 0, "delattr")?.clone();
+    let 名称 = match 取实参(&实参, 1, "delattr")? {
+        值::文本(s) => s.to_string(),
+        其他 => return Err(类型错误(format!("删除属性()：属性名必须是文本，不是「{}」", 其他.类型名()))),
+    };
+    虚机.删属性(&对象, &名称)?;
+    Ok(值::空)
+}
+
+pub(crate) fn 可调用(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let 对象 = 取实参(&实参, 0, "callable")?.clone();
+    let 结果 = match &对象 {
+        值::函数(_) | 值::内建(_) | 值::扩展函数(_) | 值::绑定方法(_) | 值::类型(_) => true,
+        值::实例(_) => 虚机.取属性(&对象, "__调用__").is_ok(),
+        _ => false,
+    };
+    Ok(值::布尔(结果))
 }
 
 /// `ASCII表示(x)`（`ascii`）：与 `表示(x)` 相同，但把非 ASCII 字符写成 `\uXXXX`。
@@ -25,47 +108,6 @@ pub(crate) fn ASCII表示(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<�
         }
     }
     Ok(文本值(输出))
-}
-
-pub(crate) fn 退出(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let _ = 虚机;
-    let 代码值 = match 实参.first() {
-        Some(值::整数(n)) => *n,
-        _ => 0,
-    };
-    Err(运行时错误::新建(
-        "SystemExit",
-        format!("程序退出（退出码 {}）", 代码值),
-    ))
-}
-
-/// `帮助(对象)`：打印对象的说明；不给对象就打印总览。
-pub(crate) fn 帮助(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
-    let 行 = match 实参.first() {
-        None => "源语言帮助：用「帮助(对象)」查看某个值的说明；文档在 文档/学习 下。".to_string(),
-        Some(对象) => {
-            let 类型名 = 对象.类型名();
-            match 虚机.取属性(对象, "文档") {
-                Ok(值::文本(文本)) if !文本.trim().is_empty() => {
-                    format!("{}：{}", 类型名, 文本.trim().lines().next().unwrap_or(""))
-                }
-                _ => match 对象 {
-                    值::文本(文本) => format!("文本：{}", 文本),
-                    _ => format!("{}：暂无说明（文档见 文档/学习 与 文档/库参考.md）", 类型名),
-                },
-            }
-        }
-    };
-    let _ = 虚机;
-    println!("{}", 行);
-    use std::io::Write;
-    let _ = std::io::stdout().flush();
-    Ok(值::空)
-}
-
-/// `断点()`：没有调试器接入时不做事（和 CPython 在无调试器时一致）。
-pub(crate) fn 断点(_虚机: &mut 虚拟机, _实参: Vec<值>) -> Result<值, 运行时错误> {
-    Ok(值::空)
 }
 
 /// 让 `类型种类` 在本模块被引用（避免未使用导入告警）。

@@ -1,181 +1,10 @@
+//! 解析器：语句
+//!
+//! 本文件由「解析器」按职责拆出的一部分。
+
 use super::*;
 
 impl 解析器对象 {
-    /// 新建解析器。
-    pub(crate) fn 新建(记号表: Vec<记号>, 文件名值: &str) -> Self {
-        let 文件2: Rc<str> = Rc::from(文件名值);
-        let 结束 = 记号 {
-            种类: 记号种类::结束标记,
-            行: 0,
-            列: 0,
-        };
-        解析器对象 {
-            记号表,
-            位置: 0,
-            文件名: 文件2,
-            结束,
-            深度值: 0,
-        }
-    }
-
-    /// 当前记号。
-    pub(crate) fn 预看(&self) -> &记号 {
-        self.记号表.get(self.位置).unwrap_or(&self.结束)
-    }
-
-    /// 从当前位置往后第 `n` 个记号。
-    pub(crate) fn 在位置预看(&self, n: usize) -> &记号 {
-        self.记号表.get(self.位置 + n).unwrap_or(&self.结束)
-    }
-
-    /// 当前记号的位置（语句的起始位置）。
-    pub(crate) fn 预看位置(&self) -> 语法树::位置 {
-        let t = self.预看();
-        语法树::位置 {
-            行: t.行,
-            列: t.列,
-        }
-    }
-
-    /// 消费当前记号并前进。
-    pub(crate) fn 前进(&mut self) -> 记号 {
-        let 记号值 = self.记号表.get(self.位置).cloned().unwrap_or_else(|| self.结束.clone());
-        if self.位置 < self.记号表.len() {
-            self.位置 += 1;
-        }
-        记号值
-    }
-
-    /// 当前记号是否是指定运算符。
-    pub(crate) fn 在运算符(&self, 操作: &str) -> bool {
-        matches!(&self.预看().种类, 记号种类::操作(o) if o == 操作)
-    }
-
-    /// 当前记号是否是指定关键字。
-    pub(crate) fn 在关键字(&self, kw: 关键字种类) -> bool {
-        matches!(&self.预看().种类, 记号种类::关键字实参(k) if *k == kw)
-    }
-
-    /// 当前记号是否是指定名字（用于 `不是` / `不在` 这类非关键字写法）。
-    pub(crate) fn 在名字(&self, 名称: &str) -> bool {
-        matches!(&self.预看().种类, 记号种类::名字(n) if n == 名称)
-    }
-
-    /// 消费指定运算符，成功返回 `true`。
-    pub(crate) fn 吃运算符(&mut self, 操作: &str) -> bool {
-        if self.在运算符(操作) {
-            self.前进();
-            true
-        } else {
-            false
-        }
-    }
-
-    /// 消费指定关键字，成功返回 `true`。
-    pub(crate) fn 吃关键字(&mut self, kw: 关键字种类) -> bool {
-        if self.在关键字(kw) {
-            self.前进();
-            true
-        } else {
-            false
-        }
-    }
-
-    /// 要求当前记号是指定运算符。
-    pub(crate) fn 期待运算符(&mut self, 操作: &str) -> Result<(), 编译错误> {
-        if self.吃运算符(操作) {
-            Ok(())
-        } else {
-            Err(self.错误(format!("语法错误：期望 '{}'，却遇到 '{}'", 操作, self.描述())))
-        }
-    }
-
-    /// 要求当前记号是指定关键字。
-    pub(crate) fn 期待关键字(&mut self, kw: 关键字种类) -> Result<(), 编译错误> {
-        if self.吃关键字(kw) {
-            Ok(())
-        } else {
-            Err(self.错误(format!(
-                "语法错误：期望 '{}'，却遇到 '{}'",
-                kw.中文名(),
-                self.描述()
-            )))
-        }
-    }
-
-    /// 当前是否已经到文件末尾。
-    pub(crate) fn 在结尾(&self) -> bool {
-        matches!(self.预看().种类, 记号种类::结束标记)
-    }
-
-    /// 当前是否是逻辑行结束。
-    pub(crate) fn 在换行(&self) -> bool {
-        matches!(self.预看().种类, 记号种类::换行)
-    }
-
-    /// 当前是否是缩进。
-    pub(crate) fn 在缩进(&self) -> bool {
-        matches!(self.预看().种类, 记号种类::缩进)
-    }
-
-    /// 当前是否是反缩进。
-    pub(crate) fn 在取消缩进(&self) -> bool {
-        matches!(self.预看().种类, 记号种类::取消缩进)
-    }
-
-    /// 消费一个逻辑行结束。
-    pub(crate) fn 吃换行(&mut self) -> bool {
-        if self.在换行() {
-            self.前进();
-            true
-        } else {
-            false
-        }
-    }
-
-    /// 要求一个逻辑行结束。
-    pub(crate) fn 期待换行(&mut self) -> Result<(), 编译错误> {
-        if self.吃换行() {
-            return Ok(());
-        }
-        if self.在结尾() {
-            return Ok(());
-        }
-        Err(self.错误(format!("语法错误：期望换行，却遇到 '{}'", self.描述())))
-    }
-
-    /// 构造编译期错误。
-    pub(crate) fn 错误(&self, 消息值: impl Into<String>) -> 编译错误 {
-        let t = self.预看();
-        // 兜底记号的行列是 0，报错时统一落到 1 行 1 列。
-        let (行号, 列2) = if t.行 == 0 { (1, 1) } else { (t.行, t.列) };
-        编译错误 {
-            消息: 消息值.into(),
-            文件: self.文件名.clone(),
-            行: 行号,
-            列: 列2,
-        }
-    }
-
-    /// 描述当前记号，用于错误信息。
-    pub(crate) fn 描述(&self) -> String {
-        match &self.预看().种类 {
-            记号种类::名字(n) => n.clone(),
-            记号种类::关键字实参(k) => k.中文名().to_string(),
-            记号种类::操作(o) => o.clone(),
-            记号种类::整数(v) => v.to_string(),
-            记号种类::大整数文本(v) => v.clone(),
-            记号种类::浮点(v) => v.to_string(),
-            记号种类::虚数(v) => format!("{}j", v),
-            记号种类::文本(_) => "字符串".to_string(),
-            记号种类::格式文本(_) => "f-字符串".to_string(),
-            记号种类::换行 => "换行".to_string(),
-            记号种类::缩进 => "缩进".to_string(),
-            记号种类::取消缩进 => "反缩进".to_string(),
-            记号种类::结束标记 => "文件结束".to_string(),
-        }
-    }
-
     /// 读一个标识符。
     pub(crate) fn 解析_标识符(&mut self) -> Result<String, 编译错误> {
         match self.预看().种类.clone() {
@@ -584,118 +413,130 @@ impl 解析器对象 {
         ))
     }
 
-    /// `定义`（def）
-    ///
-    /// `at` 给出整条语句的起始位置（带装饰器时是 `@` 的位置）。
-    pub(crate) fn 解析_函数定义(
-        &mut self,
-        装饰器集: Vec<语法树::表达式>,
-        位置值: Option<语法树::位置>,
-        是异步: bool,
-    ) -> Result<语法树::语句节点, 编译错误> {
-        let 位置 = 位置值.unwrap_or_else(|| self.预看位置());
-        self.前进(); // 定义
-        let 名称 = self.解析_标识符()?;
-        let 实参 = self.解析_形参()?;
-        let 返回表 = if self.吃运算符("->") {
-            Some(self.解析_表达式()?)
-        } else {
-            None
-        };
-        let (主体, doc) = 拆分文档(self.解析_块()?);
-        Ok(语句(
-            语法树::语句::函数定义(语法树::函数定义 {
-                是异步: 是异步,
+    /// `尝试` / `捕获` / `否则` / `最终`
+    pub(crate) fn 解析_尝试语句(&mut self) -> Result<语法树::语句节点, 编译错误> {
+        let 位置 = self.预看位置();
+        self.前进(); // 尝试
+        let 主体 = self.解析_块()?;
+        let mut 处理器 = Vec::new();
+        while self.在关键字(关键字种类::捕获) {
+            self.前进();
+            // `捕获* 类别:` —— `except*`（星号紧跟在关键字之后）。
+            let 是组 = self.吃运算符("*");
+            let 类型 = if self.在运算符(":") {
+                None
+            } else {
+                Some(self.解析_表达式()?)
+            };
+            let 名称 = if self.吃关键字(关键字种类::As) {
+                Some(self.解析_标识符()?)
+            } else {
+                None
+            };
+            let 头体 = self.解析_块()?;
+            处理器.push(语法树::捕获处理器 {
+                类型,
                 名称: 名称,
-                实参: 实参,
-                函数体: 主体,
-                装饰器: 装饰器集,
-                返回表,
-                文档: doc,
-            }),
+                函数体: 头体,
+                是组,
+            });
+        }
+        let 否则分支 = if self.吃关键字(关键字种类::否则) {
+            self.解析_块()?
+        } else {
+            Vec::new()
+        };
+        let 最终主体 = if self.吃关键字(关键字种类::最终) {
+            self.解析_块()?
+        } else {
+            Vec::new()
+        };
+        Ok(语句(
+            语法树::语句::尝试 {
+                主体,
+                处理器,
+                否则分支,
+                最终主体,
+            },
             位置,
         ))
     }
 
-    /// 形参表。
-    pub(crate) fn 解析_形参(&mut self) -> Result<语法树::形参表, 编译错误> {
-        self.期待运算符("(")?;
-        let mut 输出 = 语法树::形参表::default();
-        let mut 仅位置: Vec<String> = Vec::new();
-        let mut 常规值: Vec<String> = Vec::new();
-        let mut 常规值默认值集: Vec<Option<语法树::表达式>> = Vec::new();
-        let mut 关键字限定: Vec<String> = Vec::new();
-        let mut 关键字默认值: Vec<Option<语法树::表达式>> = Vec::new();
-        let mut 已见斜杠值 = false;
-        let mut 已见星号值 = false;
-
+    /// `使用`（with）
+    pub(crate) fn 解析_使用语句(&mut self, 是异步: bool) -> Result<语法树::语句节点, 编译错误> {
+        let 位置 = self.预看位置();
+        self.前进(); // 使用
+        let mut 项目 = Vec::new();
         loop {
-            if self.在运算符(")") {
-                break;
-            }
-            if self.吃运算符("/") {
-                if 已见斜杠值 {
-                    return Err(self.错误("语法错误：位置限定符 '/' 不能重复"));
-                }
-                已见斜杠值 = true;
-                仅位置 = 常规值.clone();
-                常规值.clear();
-                常规值默认值集.clear();
-                // TODO(ast)：位置限定参数的默认值在 `形参表` 里无处存放，此处丢弃。
-            } else if self.在运算符("*") {
-                self.前进();
-                if self.在运算符(",") || self.在运算符(")") {
-                    // 裸 `*`：其后全是仅关键字参数
-                    已见星号值 = true;
-                } else {
-                    if 输出.可变参数.is_some() {
-                        return Err(self.错误("语法错误：重复的 '*' 参数"));
-                    }
-                    输出.可变参数 = Some(self.解析_标识符()?);
-                    已见星号值 = true;
-                }
-            } else if self.吃运算符("**") {
-                if 输出.关键字参数.is_some() {
-                    return Err(self.错误("语法错误：重复的 '**' 参数"));
-                }
-                输出.关键字参数 = Some(self.解析_标识符()?);
+            let 上下文2 = self.解析_表达式()?;
+            let 可选变量 = if self.吃关键字(关键字种类::As) {
+                // 逗号用于分隔多个 with 项，所以目标只取单个（不支持 `作为 (x, y)`）。
+                Some(self.解析_目标项()?)
             } else {
-                let 名称 = self.解析_标识符()?;
-                if self.吃运算符(":") {
-                    let 注解 = self.解析_表达式()?;
-                    输出.注解.push((名称.clone(), 注解));
-                }
-                let default = if self.吃运算符("=") {
-                    Some(self.解析_表达式()?)
-                } else {
-                    None
-                };
-                if 已见星号值 {
-                    关键字限定.push(名称);
-                    关键字默认值.push(default);
-                } else {
-                    常规值.push(名称);
-                    常规值默认值集.push(default);
-                }
-            }
+                None
+            };
+            项目.push(语法树::使用项 {
+                上下文: 上下文2,
+                可选变量,
+            });
             if !self.吃运算符(",") {
                 break;
             }
         }
-        self.期待运算符(")")?;
+        let 主体 = self.解析_块()?;
+        Ok(语句(语法树::语句::使用 { 项目, 主体, 是异步 }, 位置))
+    }
 
-        输出.仅位置 = 仅位置;
-        输出.实参 = 常规值;
-        输出.关键字限定 = 关键字限定;
-        输出.关键字默认值 = 关键字默认值;
-        // `defaults` 只覆盖 `args` 尾部那些带默认值的参数
-        let mut 默认值集: Vec<语法树::表达式> = Vec::new();
-        while let Some(Some(d)) = 常规值默认值集.last() {
-            默认值集.push(d.clone());
-            常规值默认值集.pop();
+    /// `异步`：`异步 定义` / `异步 循环` / `异步 使用`
+    pub(crate) fn 解析_异步语句(&mut self) -> Result<语法树::语句节点, 编译错误> {
+        self.前进(); // 异步
+        if self.在关键字(关键字种类::定义) {
+            return self.解析_函数定义(Vec::new(), None, true);
         }
-        默认值集.reverse();
-        输出.默认值 = 默认值集;
-        Ok(输出)
+        // 本实现里 `等待` 是把子协程一路驱动到结束，没有真正的调度器，
+        // 所以「异步迭代 / 异步上下文」与普通迭代 / 普通上下文行为一致，
+        // 这里直接按普通语句解析，而不是报错。
+        if self.在关键字(关键字种类::循环) {
+            return self.解析_循环语句(true);
+        }
+        if self.在关键字(关键字种类::使用) {
+            return self.解析_使用语句(true);
+        }
+        Err(self.错误("语法错误：'异步' 之后只能是 '定义' / '循环' / '使用'"))
+    }
+
+    /// `匹配` / `为`（match / case）
+    pub(crate) fn 解析_匹配语句(&mut self) -> Result<语法树::语句节点, 编译错误> {
+        let 位置 = self.预看位置();
+        self.前进(); // 匹配
+        let 主体文本 = self.解析_表达式列表()?;
+        self.期待运算符(":")?;
+        self.期待换行()?;
+        if !self.在缩进() {
+            return Err(self.错误("语法错误：'匹配' 语句缺少缩进的分支"));
+        }
+        self.前进();
+        let mut 分支集 = Vec::new();
+        while !self.在取消缩进() && !self.在结尾() {
+            self.期待关键字(关键字种类::为)?;
+            let 模式 = self.解析_模式()?;
+            let 守卫 = if self.吃关键字(关键字种类::如果) {
+                Some(self.解析_表达式()?)
+            } else {
+                None
+            };
+            let 主体 = self.解析_块()?;
+            分支集.push(语法树::匹配分支 {
+                模式,
+                守卫,
+                函数体: 主体,
+            });
+        }
+        if self.在取消缩进() {
+            self.前进();
+        } else {
+            return Err(self.错误("语法错误：'匹配' 语句缺少反缩进"));
+        }
+        Ok(语句(语法树::语句::匹配 { 主体文本, 分支集 }, 位置))
     }
 }

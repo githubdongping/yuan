@@ -144,3 +144,23 @@ pub(crate) fn 建字符串常量() -> 值 {
         .函数("首字母大写", "capwords", 首词大写);
     b.完成("字符串常量")
 }
+
+pub(crate) fn 首词大写(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let 文本错误 = 字符串(&实参, 0)?;
+    let 词集: Vec<String> = 文本错误
+        .split_whitespace()
+        .map(|w| {
+            let mut chars = w.chars();
+            match chars.next() {
+                Some(first) => {
+                    let mut s = String::new();
+                    s.extend(first.to_uppercase());
+                    s.push_str(&chars.as_str().to_lowercase());
+                    s
+                }
+                None => String::new(),
+            }
+        })
+        .collect();
+    Ok(文本值(词集.join(" ")))
+}

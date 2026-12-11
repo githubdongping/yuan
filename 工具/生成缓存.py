@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""生成 源码/字节码缓存_操作码.rs：操作码的二进制编码/解码与若干枚举的编号映射。
+"""生成 源码/编译/字节码缓存_操作码.rs：操作码的二进制编码/解码与若干枚举的编号映射。
 
 用法：python 工具/生成缓存.py
-只依赖标准库；读取 源码/字节码.rs 与 源码/语法树.rs，输出 源码/字节码缓存_操作码.rs。
+只依赖标准库；读取 源码/编译/字节码.rs 与 源码/前端/语法树.rs，输出 源码/编译/字节码缓存_操作码.rs。
 """
 
 import io
@@ -191,8 +191,8 @@ def 解码分支(名, 变体):
 
 
 def main():
-    code = 读("源码/字节码.rs")
-    ast = 读("源码/语法树.rs")
+    code = 读("源码/编译/字节码.rs")
+    ast = 读("源码/前端/语法树.rs")
     op = 找枚举(code, "操作")
     binop = 找枚举(ast, "BinOp")
     unop = 找枚举(ast, "UnOp")
@@ -225,7 +225,7 @@ def main():
     out.append("}")
     out.append("")
     text = "\n".join(out)
-    path = os.path.join(ROOT, "源码", "字节码缓存_操作码.rs")
+    path = os.path.join(ROOT, "源码", "编译", "字节码缓存_操作码.rs")
     with io.open(path, "w", encoding="utf-8", newline="\n") as f:
         f.write(text)
     print("wrote", path, len(op), "个操作码")
