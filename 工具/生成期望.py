@@ -4797,6 +4797,16 @@ print(hashlib.blake2b(b"").hexdigest())
 print("blake2b" in hashlib.algorithms_available)
 """
 
+# 第 517 轮：逐行差异（`difflib.ndiff`）。
+CASES['322_逐行差异'] = r"""import difflib
+print(list(difflib.ndiff(['one\n', 'two\n', 'three\n'], ['ore\n', 'tree\n', 'emu\n'])))
+print(list(difflib.ndiff(['甲', '乙', '丙'], ['甲', '丙', '丁'])))
+print(list(difflib.ndiff([], ['a'])))
+print(list(difflib.ndiff(['a'], [])))
+print(list(difflib.ndiff(['hello world\n'], ['hello there\n'])))
+print(list(difflib.ndiff(['甲乙丙\n', '丁戊己\n'], ['甲乙丙\n', '丁戊庚\n'])))
+"""
+
 for name, code in CASES.items():
     src = os.path.join(tmp, name + '.py')
     io.open(src, 'w', encoding='utf-8', newline='').write(code)

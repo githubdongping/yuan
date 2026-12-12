@@ -4229,3 +4229,23 @@ CPython 的 `gettext` 依赖 `.mo` 二进制目录和 `Plural-Forms` 头，前�
 - `摘要`／`摘要字节`／`文件摘要` 三处都加了 `blake2b` 分支，`可用算法` 同步加。
 - 没做 `digest_size`／`key`／`salt`／`person` 参数（CPython `hashlib.blake2b` 有）。
 - 验收：`321_哈希BLAKE2B`（期望由 CPython 生成）；另有 Rust 单测覆盖空串、`abc`、正好一块、一块多。
+
+## 第 517 轮：差异比较补 ndiff（逐行差异）
+
+- `差异比较` 包补 `逐行差异`（`difflib.ndiff`）：给两段**行列表**，返回 `- 行`／`? 标记`／`+ 行` 这样的可读差异列表，
+  与 CPython 的 `list(difflib.ndiff(甲, 乙))` 逐字相同。
+- 为了做到逐字一致，先把 CPython 的**真 SequenceMatcher** 补齐（新建 `源码/标准库/文本/差异比较_序列匹配.rs`）：
+  - `find_longest_match`：`j2len` 字典做动态规划求最长无垃圾匹配块，再做四段扩展（向前/向后扩非垃圾相等元素，
+    再向前/向后扩垃圾相等元素）；找不到时返回 `(alo, blo, 0)`。
+  - `__chain_b`：建 `b2j` 索引，先剔垃圾元素（`isjunk`），再剔常见元素（`autojunk`，乙长 ≥ 200 时出现次数 > len/100+1 的当垃圾看）。
+  - `get_matching_blocks`：队列法递归切分，按 `(i, j, size)` 排序后合并相邻块，末尾补哨兵 `(len(a), len(b), 0)`。
+  - `get_opcodes`：由匹配块产出 `replace`／`delete`／`insert`／`equal`。
+  - `ratio()` / `real_quick_ratio()` / `quick_ratio()` 三个比值。
+- 再补 **Differ**（`difflib.Differ`）：`_fancy_replace` 在一堆改动里挑一对最像的行当同步点
+  （字符级破碎机 + `real_quick_ratio`/`quick_ratio`/`ratio` 三重上界筛选，阈值 0.74/0.75），
+  行内差异用 `^`（改动）/`-`（只有甲有）/`+`（只有乙有）/空格（没动）标出，`_qformat` 排版，
+  `_keep_original_ws` 把原文里的空白放回标记位。
+- 顺带把 `相似度`／`是否接近`／`最佳匹配` 从「最长公共子序列」换成 CPython 的「最长匹配块」算法，
+  并修正 `最佳匹配` 的比较方向（候选当甲、词当乙）与同分排序（串大的在前，与 `_nlargest` 一致）。
+- 没做：`ndiff` 的 `linejunk`／`charjunk` 参数（CPython 有，这里固定用 CPython 的默认值）。
+- 验收：`322_逐行差异`（期望由 CPython 生成，6 组输出逐字一致）；另有 5 个 Rust 单测覆盖匹配块、操作码、比值与行内标记。

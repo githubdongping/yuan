@@ -6,38 +6,13 @@ use crate::错误::运行时错误;
 use crate::值模块::值;
 use crate::虚拟机::虚拟机;
 
-/// 两个字符序列的最长公共子序列长度（动态规划，按字符比）。
-fn 最长公共长度(甲: &[char], 乙: &[char]) -> usize {
-    let n = 甲.len();
-    let m = 乙.len();
-    if n == 0 || m == 0 {
-        return 0;
-    }
-    let mut 上一行 = vec![0u32; m + 1];
-    let mut 本行 = vec![0u32; m + 1];
-    for i in 1..=n {
-        for j in 1..=m {
-            本行[j] = if 甲[i - 1] == 乙[j - 1] {
-                上一行[j - 1] + 1
-            } else {
-                上一行[j].max(本行[j - 1])
-            };
-        }
-        std::mem::swap(&mut 上一行, &mut 本行);
-        for v in 本行.iter_mut() {
-            *v = 0;
-        }
-    }
-    上一行[m] as usize
-}
-
 /// `difflib.SequenceMatcher(None, 甲, 乙).ratio()`：2 * 匹配数 / 总长度。
+///
+/// 用的是真正的「最长匹配块」算法（见 `差异比较_序列匹配.rs`），
+/// 不是最长公共子序列 —— 两者结果常常一样，但并不总是。
 fn 比值(甲: &[char], 乙: &[char]) -> f64 {
-    let 总 = 甲.len() + 乙.len();
-    if 总 == 0 {
-        return 1.0;
-    }
-    2.0 * (最长公共长度(甲, 乙) as f64) / (总 as f64)
+    let 匹配 = super::差异比较_序列匹配::匹配器::<char>::新建(甲.to_vec(), 乙.to_vec(), None);
+    匹配.比值()
 }
 
 pub(crate) fn 差异_相似度(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
@@ -128,12 +103,19 @@ pub(crate) fn 差异_最佳匹配(_虚拟机: &mut 虚拟机, 实参: Vec<值>) 
     let mut 结果: Vec<(f64, String)> = Vec::new();
     for 候选词 in 候选 {
         let 候选字符: Vec<char> = 候选词.chars().collect();
-        let 比 = 比值(&词字符, &候选字符);
-        if 比 >= 阈值值 {
-            结果.push((比, 候选词));
+        // CPython 是拿候选当甲、词当乙来比的（`set_seq2(word)` 在前）。
+        let 匹配 =
+            super::差异比较_序列匹配::匹配器::<char>::新建(候选字符, 词字符.clone(), None);
+        if 匹配.真快速比() >= 阈值值 && 匹配.快速比() >= 阈值值 && 匹配.比值() >= 阈值值 {
+            结果.push((匹配.比值(), 候选词));
         }
     }
-    结果.sort_by(|a, b| b.0.partial_cmp(&a.0).unwrap_or(std::cmp::Ordering::Equal));
+    // 分数高的在前；分数一样时，候选串大的在前（跟 CPython 的 `_nlargest` 一样）。
+    结果.sort_by(|a, b| {
+        b.0.partial_cmp(&a.0)
+            .unwrap_or(std::cmp::Ordering::Equal)
+            .then_with(|| b.1.cmp(&a.1))
+    });
     结果.truncate(个数值.max(0) as usize);
     Ok(值::列表(Rc::new(std::cell::RefCell::new(
         结果
@@ -509,6 +491,36 @@ pub(crate) fn 差异_上下文行(_虚拟机: &mut 虚拟机, 实参: Vec<值>) 
     Ok(值::新建列表(输出.into_iter().map(文本值).collect::<Vec<_>>()))
 }
 
+/// `difflib.ndiff(甲, 乙)`：给出可读的逐行差异（`- 行`、`? 标记`、`+ 行`）。
+pub(crate) fn 差异_逐行差异(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
+    let 甲 = 文本列表(&实参, 0, "逐行差异")?;
+    let 乙 = 文本列表(&实参, 1, "逐行差异")?;
+    let 输出 = super::差异比较_序列匹配::逐行比较(&甲, &乙);
+    Ok(值::新建列表(输出.into_iter().map(文本值).collect::<Vec<_>>()))
+}
+
+/// 取「列表或元组」里的文本元素。
+fn 文本列表(实参: &[值], 下标: usize, 名字: &str) -> Result<Vec<String>, 运行时错误> {
+    let 原值 = 取实参(实参, 下标)?;
+    let 取文本 = |项: &值| -> Result<String, 运行时错误> {
+        match 项 {
+            值::文本(s) => Ok(s.to_string()),
+            其它 => Err(运行时错误::新建(
+                "TypeError",
+                format!("{}：元素得是文本，却得到 {}", 名字, 其它.类型名()),
+            )),
+        }
+    };
+    match &原值 {
+        值::列表(表) => 表.borrow().iter().map(取文本).collect(),
+        值::元组(表) => 表.as_ref().iter().map(取文本).collect(),
+        其它 => Err(运行时错误::新建(
+            "TypeError",
+            format!("{}：得是列表或元组，却得到 {}", 名字, 其它.类型名()),
+        )),
+    }
+}
+
 pub(crate) fn 建差异比较() -> 值 {
     let mut b = super::模块构建器::新建();
     b.函数("相似度", "ratio", 差异_相似度);
@@ -516,6 +528,7 @@ pub(crate) fn 建差异比较() -> 值 {
     b.函数("最佳匹配", "get_close_matches", 差异_最佳匹配);
     b.函数("差异行", "unified_diff", 差异_差异行);
     b.函数("上下文差异", "context_diff", 差异_上下文行);
+    b.函数("逐行差异", "ndiff", 差异_逐行差异);
     b.完成("差异比较")
 }
 
