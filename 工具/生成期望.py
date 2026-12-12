@@ -4807,6 +4807,52 @@ print(list(difflib.ndiff(['hello world\n'], ['hello there\n'])))
 print(list(difflib.ndiff(['甲乙丙\n', '丁戊己\n'], ['甲乙丙\n', '丁戊庚\n'])))
 """
 
+# 第 519 轮：枚举补齐（`StrEnum` / `Flag` / `IntFlag`）。
+CASES['324_枚举补齐'] = r"""from enum import Enum, IntEnum, StrEnum, Flag, IntFlag
+
+class 文字色(StrEnum):
+    红 = "红"
+    绿 = "绿"
+
+print(文字色.红.name, 文字色.红.value)
+print(文字色.红)
+print(文字色.红 == "红", "红" == 文字色.红, 文字色.红 == 文字色.绿)
+print(文字色.红 + "!", "!" + 文字色.红)
+print(len(文字色.红))
+print(hash(文字色.红) == hash("红"))
+
+class 权限(Flag):
+    读 = 1
+    写 = 2
+    执行 = 4
+
+print(权限.读.name, 权限.读.value)
+print(权限.读 | 权限.写)
+print((权限.读 | 权限.写).name, (权限.读 | 权限.写).value)
+print(权限.读 & 权限.写)
+print(权限.读 & 权限.读)
+print(权限.读 ^ 权限.写)
+print(权限.读 in (权限.读 | 权限.写), 权限.执行 in (权限.读 | 权限.写))
+print(权限.读 == 权限.读, 权限.读 == 权限.写)
+print(权限.读 == 1)
+print(len(权限))
+print([m.name for m in 权限])
+print(repr(权限.读), repr(权限.读 | 权限.写))
+print(~权限.读)
+print(权限(3), 权限(0))
+
+class 整权限(IntFlag):
+    读 = 1
+    写 = 2
+
+print(整权限.读 + 1, 1 + 整权限.读)
+print(整权限.读 == 1)
+print(整权限.读 | 整权限.写)
+print(int(整权限.读))
+print(整权限.读)
+print(repr(整权限.读 | 整权限.写))
+"""
+
 for name, code in CASES.items():
     src = os.path.join(tmp, name + '.py')
     io.open(src, 'w', encoding='utf-8', newline='').write(code)
