@@ -4,6 +4,47 @@
 
 use super::*;
 
+thread_local! {
+    /// 真线程里把 `打印` 的内容**收集**起来，而不是打到屏幕上。
+    ///
+    /// 真线程（`线程.起真线程`）跑的是另一个解释器实例，它的输出要能收回主线程，
+    /// 所以这里放一个线程局部（thread-local）的收集桶：主线程是 `None`，
+    /// 行为跟从前完全一样；真线程里是 `Some(文本)`，`打印` 就往桶里追加。
+    static 输出收集处: RefCell<Option<String>> = const { RefCell::new(None) };
+}
+
+/// 开始收集本线程的 `打印` 输出（真线程用）。
+pub(crate) fn 开始收集输出() {
+    输出收集处.with(|c| {
+        *c.borrow_mut() = Some(String::new());
+    });
+}
+
+/// 结束收集并取回本线程攒下的 `打印` 输出。
+pub(crate) fn 结束收集输出() -> String {
+    输出收集处.with(|c| c.borrow_mut().take().unwrap_or_default())
+}
+
+/// 现在是不是在收集输出（收集中就别打到屏幕上了）。
+fn 正在收集输出() -> bool {
+    输出收集处.with(|c| c.borrow().is_some())
+}
+
+/// 把一段文本追加到收集桶里（不在收集中就打到屏幕）。
+fn 输出文本(全文: &str) {
+    if 正在收集输出() {
+        输出收集处.with(|c| {
+            if let Some(桶) = c.borrow_mut().as_mut() {
+                桶.push_str(全文);
+            }
+        });
+        return;
+    }
+    print!("{}", 全文);
+    use std::io::Write;
+    let _ = std::io::stdout().flush();
+}
+
 /// `垃圾回收()`：强制做一次循环垃圾回收。
 ///
 /// 可选参数是自动回收的阈值（0 = 每次自动触发都关闭自动回收），
@@ -129,9 +170,7 @@ pub(crate) fn 打印(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, �
     let 全文 = format!("{}{}", 片段.join(&分隔符), 结束);
     match 关键字.get("文件").cloned() {
         None | Some(值::空) => {
-            print!("{}", 全文);
-            use std::io::Write;
-            let _ = std::io::stdout().flush();
+            输出文本(&全文);
         }
         Some(文件对象) => {
             // 写到文件对象：调用它的「写」方法。

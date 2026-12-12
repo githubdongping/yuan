@@ -22,7 +22,17 @@ pub(crate) fn 建线程() -> 值 {
         .函数("已结束", "已完成", 线程已结束)
         .函数("线程数", "active_count", 线程数)
         .函数("睡眠", "sleep", 线程睡眠)
-        .函数("加锁", "Lock", 线程加锁);
+        // 真线程、真共享、真锁：这一组是「真并发」的那一半（见 线程_真线程.rs）。
+        .函数("起真线程", "start_thread", super::线程_真线程::起真线程)
+        .函数("等待真线程", "join_thread", super::线程_真线程::等待真线程)
+        .函数("是否结束", "is_alive", super::线程_真线程::是否结束)
+        .函数("并行执行", "run_parallel", super::线程_真线程::并行执行)
+        .函数("共享写入", "shared_write", super::线程_真线程::共享写入)
+        .函数("共享读取", "shared_read", super::线程_真线程::共享读取)
+        .函数("新建锁", "Lock", super::线程_真线程::新建锁)
+        .函数("加锁", "acquire", super::线程_真线程::加锁)
+        .函数("解锁", "release", super::线程_真线程::解锁)
+        .函数("锁是否锁定", "locked", super::线程_真线程::锁是否锁定);
     b.完成("线程")
 }
 
@@ -48,6 +58,19 @@ pub(crate) fn 线程运行一个(虚机: &mut 虚拟机, 下标: usize) -> Resul
     let r = 虚机.调用值(&任务值.函数值, 任务值.实参, vec![])?;
     线程已完成.with(|c| c.borrow_mut().push((任务值.名称.clone(), r.clone())));
     Ok((任务值.名称, r))
+}
+
+/// 跑一个排队的绿线程任务；有任务就跑一个并返回真，没有就返回假。
+///
+/// 真线程那把「真锁」在等锁时靠这个函数**让出**一下：
+/// 锁被别的绿线程占着时，让它先跑完，锁就空了。
+pub(crate) fn 跑一个待运行任务(虚机: &mut 虚拟机) -> Result<bool, 运行时错误> {
+    let 有任务 = 线程任务.with(|c| !c.borrow().is_empty());
+    if !有任务 {
+        return Ok(false);
+    }
+    线程运行一个(虚机, 0)?;
+    Ok(true)
 }
 
 pub(crate) fn 线程等待(虚机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
@@ -104,10 +127,4 @@ pub(crate) fn 线程睡眠(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Resu
         std::thread::sleep(std::time::Duration::from_millis(毫秒值.min(5000)));
     }
     Ok(值::空)
-}
-
-pub(crate) fn 线程加锁(_虚拟机: &mut 虚拟机, _args: Vec<值>) -> Result<值, 运行时错误> {
-    let mut d = crate::值模块::字典::新建();
-    d.插入(文本值("种类"), 文本值("锁"));
-    Ok(值::新建字典(d))
 }
