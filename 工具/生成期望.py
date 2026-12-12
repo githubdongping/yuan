@@ -4764,6 +4764,31 @@ print(c.记下)
 print(int(type(c.值) is str))
 """
 
+# 第 515 轮：整数枚举（`IntEnum`）——成员能当整数用。
+CASES['320_整数枚举'] = r"""from enum import IntEnum
+
+class 颜色(IntEnum):
+    红 = 1
+    绿 = 2
+    蓝 = 3
+
+print(颜色.红.name, 颜色.红.value)
+print(颜色.红 == 1, 1 == 颜色.红)
+print(int(颜色.红))
+print(颜色.红 + 1, 1 + 颜色.红)
+print(颜色.红 - 1, 1 - 颜色.红)
+print(颜色.红 * 2, 2 * 颜色.红)
+print(颜色.红 / 2)
+print(颜色.红 // 2)
+print(颜色.红 % 2)
+print(颜色.红 ** 2)
+print(-颜色.红, abs(颜色.红))
+print(颜色.红 & 1, 颜色.红 | 4, 颜色.红 ^ 1)
+print(颜色.红 << 1, 颜色.红 >> 1)
+print(hash(颜色.红) == hash(1))
+print(颜色(2).name, len(颜色))
+"""
+
 for name, code in CASES.items():
     src = os.path.join(tmp, name + '.py')
     io.open(src, 'w', encoding='utf-8', newline='').write(code)
