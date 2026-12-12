@@ -355,6 +355,27 @@ impl 正则式解析器 {
         }
     }
 
+    /// 读十六进制数字（`\xHH` 两位、`\uHHHH` 四位）。
+    fn 读十六进制(&mut self, 位数: usize) -> Result<u32, 运行时错误> {
+        let mut 值 = 0u32;
+        for _ in 0..位数 {
+            let c = self.下一个字符()?;
+            let 数字 = c.to_digit(16).ok_or_else(|| {
+                运行时错误::新建("RegexError", format!("不完整的十六进制转义：\\{}", c))
+            })?;
+            值 = 值 * 16 + 数字;
+        }
+        Ok(值)
+    }
+
+    /// `\xHH` / `\uHHHH` 转义出来的字符。
+    fn 十六进制字符(&mut self, 位数: usize) -> Result<char, 运行时错误> {
+        let 值 = self.读十六进制(位数)?;
+        char::from_u32(值).ok_or_else(|| {
+            运行时错误::新建("RegexError", format!("十六进制转义越界：\\x{:02X}", 值))
+        })
+    }
+
     fn 解析转义(&mut self, in_class: bool) -> Result<正则式, 运行时错误> {
         let c = self.下一个字符()?;
         Ok(match c {
@@ -392,16 +413,36 @@ impl 正则式解析器 {
             'B' if !in_class => 正则式::WordBoundary(false),
             'A' => 正则式::Start(false),
             'Z' => 正则式::End(false),
+            'x' => {
+                let c = self.十六进制字符(2)?;
+                self.字面量(c)
+            }
+            'u' => {
+                let c = self.十六进制字符(4)?;
+                self.字面量(c)
+            }
             其他 => self.字面量(其他),
         })
     }
 
     fn 跳过转义(&mut self) -> Result<char, 运行时错误> {
         let c = self.下一个字符()?;
-        Ok(match c {
+        if c != '\\' {
+            return Ok(match c {
+                'n' => '\n',
+                't' => '\t',
+                'r' => '\r',
+                其他 => 其他,
+            });
+        }
+        // 区间端点本身是转义（`[\x62-\x64]`）：再读一个字符才是转义种类。
+        let 码 = self.下一个字符()?;
+        Ok(match 码 {
             'n' => '\n',
             't' => '\t',
             'r' => '\r',
+            'x' => self.十六进制字符(2)?,
+            'u' => self.十六进制字符(4)?,
             其他 => 其他,
         })
     }
@@ -429,9 +470,52 @@ impl 正则式解析器 {
             'n' => 范围集.push(('\n', '\n')),
             't' => 范围集.push(('\t', '\t')),
             'r' => 范围集.push(('\r', '\r')),
+            'x' => {
+                let c = self.十六进制字符(2)?;
+                范围集.push((c, c));
+            }
+            'u' => {
+                let c = self.十六进制字符(4)?;
+                范围集.push((c, c));
+            }
             其他 => 范围集.push((其他, 其他)),
         }
         Ok(())
+    }
+
+    /// 字符类里的单字符转义（`\n` `\t` `\r` `\xHH` `\uHHHH`）。
+    ///
+    /// 这类转义能当区间端点用（`[\x62-\x64]`），所以单独拎出来。
+    /// 不是单字符转义（比如 `\d` `\w` `\s`）就返回 `None`，交回调用方处理；
+    /// 此时**不消费**任何字符。
+    fn 类单字符转义(&mut self) -> Result<Option<char>, 运行时错误> {
+        let c = match self.预看() {
+            Some(c) => c,
+            None => return Ok(None),
+        };
+        match c {
+            'n' => {
+                self.位置 += 1;
+                Ok(Some('\n'))
+            }
+            't' => {
+                self.位置 += 1;
+                Ok(Some('\t'))
+            }
+            'r' => {
+                self.位置 += 1;
+                Ok(Some('\r'))
+            }
+            'x' => {
+                self.位置 += 1;
+                Ok(Some(self.十六进制字符(2)?))
+            }
+            'u' => {
+                self.位置 += 1;
+                Ok(Some(self.十六进制字符(4)?))
+            }
+            _ => Ok(None),
+        }
     }
 
     fn 解析字符类(&mut self) -> Result<正则式, 运行时错误> {
@@ -454,6 +538,17 @@ impl 正则式解析器 {
             first = false;
             let c = self.下一个字符()?;
             if c == '\\' {
+                // 单字符转义可以当区间端点：`[\x62-\x64]`。
+                if let Some(单字符) = self.类单字符转义()? {
+                    if self.预看() == Some('-') && self.chars.get(self.位置 + 1).copied() != Some(']') {
+                        self.位置 += 1;
+                        let 高位值 = self.跳过转义()?;
+                        范围集.push((单字符, 高位值));
+                    } else {
+                        范围集.push((单字符, 单字符));
+                    }
+                    continue;
+                }
                 self.正则_类转义(&mut 范围集)?;
                 continue;
             }
