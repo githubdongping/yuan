@@ -4789,6 +4789,14 @@ print(hash(颜色.红) == hash(1))
 print(颜色(2).name, len(颜色))
 """
 
+# 第 516 轮：BLAKE2b（`哈希.摘要` 的 "blake2b" 算法）。
+CASES['321_哈希BLAKE2B'] = r"""import hashlib
+print(hashlib.blake2b(b"abc").hexdigest())
+print(len(hashlib.blake2b(b"abc").digest()))
+print(hashlib.blake2b(b"").hexdigest())
+print("blake2b" in hashlib.algorithms_available)
+"""
+
 for name, code in CASES.items():
     src = os.path.join(tmp, name + '.py')
     io.open(src, 'w', encoding='utf-8', newline='').write(code)

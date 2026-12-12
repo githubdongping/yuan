@@ -4220,3 +4220,12 @@ CPython 的 `gettext` 依赖 `.mo` 二进制目录和 `Plural-Forms` 头，前�
   所以 `1 == 成员` 不成立；现在左操作数没有可用的槽时改试右操作数的槽，
   方向按 CPython 换（`a < b` 找 `b.__大于__(a)`）。
 - 验收：`320_整数枚举`（期望由 CPython 生成，15 行输出逐字一致）。
+
+## 第 516 轮：哈希补 BLAKE2b
+
+- `哈希` 包补 `blake2b` 算法：BLAKE2b（64 字节摘要），与 CPython 的 `hashlib.blake2b` 逐位一致。
+- 实现放在 `源码/标准库/编码/哈希_blake2b.rs`：128 字节一块、12 轮、64 位字宽，
+  末块置标志位；参数块 `h[0] ^= 0x01010000 ^ 摘要长度`。
+- `摘要`／`摘要字节`／`文件摘要` 三处都加了 `blake2b` 分支，`可用算法` 同步加。
+- 没做 `digest_size`／`key`／`salt`／`person` 参数（CPython `hashlib.blake2b` 有）。
+- 验收：`321_哈希BLAKE2B`（期望由 CPython 生成）；另有 Rust 单测覆盖空串、`abc`、正好一块、一块多。

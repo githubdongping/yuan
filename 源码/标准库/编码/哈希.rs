@@ -108,6 +108,9 @@ pub(crate) fn 哈希_输入字节(实参: &[值]) -> Result<Vec<u8>, 运行时�
 #[path = "哈希_扩展.rs"]
 pub(crate) mod 哈希_扩展;
 
+#[path = "哈希_blake2b.rs"]
+pub(crate) mod 哈希_blake2b;
+
 pub(crate) fn 哈希_文件摘要(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Result<值, 运行时错误> {
     let 路径 = 字符串(&实参, 0)?;
     let 数据 = match std::fs::read(&路径) {
@@ -130,6 +133,10 @@ pub(crate) fn 哈希_文件摘要(_虚拟机: &mut 虚拟机, 实参: Vec<值>) 
             .map(|b| format!("{:02x}", b))
             .collect(),
         "sha512" => 哈希_扩展::哈希摘要_sha512(&数据)
+            .iter()
+            .map(|b| format!("{:02x}", b))
+            .collect(),
+        "blake2b" => 哈希_blake2b::哈希摘要_blake2b(&数据)
             .iter()
             .map(|b| format!("{:02x}", b))
             .collect(),
@@ -172,7 +179,7 @@ pub(crate) fn 哈希_比较摘要(_虚拟机: &mut 虚拟机, 实参: Vec<值>) 
 
 /// 支持的算法名（与 `哈希.摘要` 接受的字符串一致）。
 pub(crate) fn 哈希_可用算法(_虚拟机: &mut 虚拟机, _实参: Vec<值>) -> Result<值, 运行时错误> {
-    let 名 = ["md5", "sha1", "sha224", "sha256", "sha384", "sha512"];
+    let 名 = ["md5", "sha1", "sha224", "sha256", "sha384", "sha512", "blake2b"];
     Ok(值::列表(std::rc::Rc::new(
         std::cell::RefCell::new(名.iter().map(|n| 文本值((*n).to_string())).collect()),
     )))
@@ -333,6 +340,10 @@ pub(crate) fn 哈希_摘要(_虚拟机: &mut 虚拟机, 实参: Vec<值>) -> Res
             .iter()
             .map(|b| format!("{:02x}", b))
             .collect(),
+        "blake2b" => 哈希_blake2b::哈希摘要_blake2b(&数据)
+            .iter()
+            .map(|b| format!("{:02x}", b))
+            .collect(),
         _ => {
             return Err(运行时错误::新建(
                 "ValueError",
@@ -356,6 +367,9 @@ pub(crate) fn 哈希_摘要字节(_虚拟机: &mut 虚拟机, 实参: Vec<值>) 
         ))),
         "sha512" => Ok(值::字节串(std::rc::Rc::new(
             哈希_扩展::哈希摘要_sha512(&数据).to_vec(),
+        ))),
+        "blake2b" => Ok(值::字节串(std::rc::Rc::new(
+            哈希_blake2b::哈希摘要_blake2b(&数据).to_vec(),
         ))),
         _ => Err(运行时错误::新建(
             "ValueError",
