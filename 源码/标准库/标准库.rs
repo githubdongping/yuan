@@ -150,6 +150,25 @@ pub fn 装上模块异常(虚机: &mut crate::虚拟机::虚拟机, 名称: &str
     }
 }
 
+/// 把模块自带的「类」装进模块字典（由 [`内建查找器`](crate::虚拟机::导入器::内建查找器) 调用）。
+///
+/// CPython 里 `from datetime import date` 拿到的是类；我们的类要靠虚机才能造出来
+/// （要拿解释器里的基类），模块构建器拿不到虚机，所以在这里补。
+pub fn 装上模块类型(虚机: &mut crate::虚拟机::虚拟机, 名称: &str, 模块: &值) {
+    if 名称 != "日期时间" {
+        return;
+    }
+    let 值::模块(m) = 模块 else { return };
+    let Ok(类) = 日期类型值(虚机) else { return };
+    let m = m.borrow();
+    m.字典字段
+        .borrow_mut()
+        .insert("日期".to_string(), 类);
+    m.英文别名
+        .borrow_mut()
+        .insert("date".to_string(), "日期".to_string());
+}
+
 
 
 #[path = "数值/数学.rs"]
